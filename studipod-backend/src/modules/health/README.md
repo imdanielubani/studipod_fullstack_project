@@ -1,9 +1,12 @@
 # Health
 
-**Status:** reserved (no implementation yet).
+**Status:** implemented.
 
-**Responsibility:** Liveness and readiness endpoints for Docker, Traefik, and uptime monitoring.
+**Responsibility:** liveness and readiness endpoints for Docker, Dokploy and uptime monitoring. Owns no data.
 
-**Will own:** No data. Readiness checks PostgreSQL and Redis/Valkey connectivity.
+| Endpoint                   | Checks                                            | Use for                                               |
+| -------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| `GET /api/v1/health/live`  | Nothing external: the process answers             | Docker `HEALTHCHECK` (restarts)                       |
+| `GET /api/v1/health/ready` | PostgreSQL `SELECT 1` and Valkey `PING`, 2 s each | Uptime monitors and load balancers (503 if not ready) |
 
-Follow the module conventions in [backend-architecture.md](../../../docs/architecture/backend-architecture.md#module-conventions).
+Neither route is rate limited or authenticated, and responses never include error details: a failure reports only which dependency is `down`.

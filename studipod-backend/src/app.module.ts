@@ -12,6 +12,7 @@ import { configurations } from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
+import { HealthModule } from './modules/health/health.module';
 import { REDIS_CLIENT, RedisModule } from './shared/redis/redis.module';
 import { RedisThrottlerStorage } from './shared/redis/redis-throttler.storage';
 
@@ -46,6 +47,7 @@ const MS_PER_SECOND = 1000;
     }),
     AdminModule,
     AuthenticationModule,
+    HealthModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

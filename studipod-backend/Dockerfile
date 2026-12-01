@@ -62,8 +62,9 @@ COPY --from=build --chown=node:node /out/dist ./dist
 USER node
 EXPOSE 3000 3001
 
-# Port-level check that works before the health module exists. Replace with an
-# HTTP readiness probe (/api/v1/health/ready) once it is implemented.
+# Generic port check, valid for every process in this image (the WebSocket
+# gateway has no HTTP health route). The API service overrides it in compose
+# with an HTTP check of /api/v1/health/live.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD ["node", "-e", "require('node:net').connect(Number(process.env.PORT||3000),'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
 

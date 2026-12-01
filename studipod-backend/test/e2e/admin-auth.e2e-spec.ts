@@ -558,6 +558,19 @@ describe('request handling', () => {
     });
   });
 
+  it('reports health without authentication or rate limiting', async () => {
+    const live = await call('/api/v1/health/live', { method: 'GET', fromDashboard: false });
+    expect(live.statusCode).toBe(200);
+    expect(json(live)).toEqual({ data: { status: 'ok' } });
+    expect(live.headers['cache-control']).toBe('no-store');
+
+    const ready = await call('/api/v1/health/ready', { method: 'GET', fromDashboard: false });
+    expect(ready.statusCode).toBe(200);
+    expect(json(ready)).toEqual({
+      data: { status: 'ok', checks: { database: 'up', valkey: 'up' } },
+    });
+  });
+
   it('returns the error envelope for unknown routes', async () => {
     const response = await call('/api/v1/does-not-exist', { method: 'GET' });
     expect(response.statusCode).toBe(404);

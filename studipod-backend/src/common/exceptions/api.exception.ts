@@ -43,6 +43,7 @@ export const COMMON_ERROR_CODES = {
   unauthenticated: 'UNAUTHENTICATED',
   forbidden: 'FORBIDDEN',
   rateLimited: 'RATE_LIMITED',
+  serviceUnavailable: 'SERVICE_UNAVAILABLE',
   badRequest: 'BAD_REQUEST',
   internalError: 'INTERNAL_ERROR',
 } as const;

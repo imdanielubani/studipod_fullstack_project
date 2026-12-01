@@ -57,6 +57,15 @@ describe('OpenAPI document', () => {
     expect(exampleCodes('refresh', '401')).toEqual(['UNAUTHENTICATED']);
   });
 
+  it('documents the health endpoints, including the 503 readiness error', () => {
+    const paths = document.paths as Record<string, { get?: Operation }>;
+    expect(Object.keys(paths['/api/v1/health/live']?.get?.responses ?? {})).toEqual(['200']);
+    const ready = paths['/api/v1/health/ready']?.get;
+    expect(Object.keys(ready?.responses ?? {}).sort()).toEqual(['200', '503']);
+    const examples = ready?.responses['503']?.content?.['application/json']?.examples ?? {};
+    expect(Object.keys(examples)).toEqual(['SERVICE_UNAVAILABLE']);
+  });
+
   it('describes the session model returned by verify and refresh', () => {
     const schemas = document.components?.schemas ?? {};
     expect(Object.keys(schemas)).toEqual(
