@@ -36,7 +36,7 @@ Exact versions are pinned in `package.json`.
 ```bash
 cp .env.development.example .env.local
 pnpm install
-pnpm dev                 # http://localhost:3100
+pnpm dev                 # http://localhost:3200
 ```
 
 `.env.development.example` turns on the authentication mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
@@ -103,7 +103,7 @@ docker build \
   --build-arg NEXT_PUBLIC_WS_URL=wss://ws.studipod.com \
   -t studipod-admin-dashboard .
 
-docker compose up --build   # local production-like run on http://127.0.0.1:3100
+docker compose up --build   # local production-like run on http://127.0.0.1:3200
 ```
 
 The image runs the Next.js standalone server as the non-root `node` user on port 3000,

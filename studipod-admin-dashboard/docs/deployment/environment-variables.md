@@ -20,7 +20,7 @@
 | `NEXT_PUBLIC_ADMIN_SUPPORT_EMAIL` | Browser + server | Build time | No       | Super Admin mailbox for "Contact a Super Admin"; hidden when unset                  |
 | `NEXT_PUBLIC_ADMIN_HELP_URL`      | Browser + server | Build time | No       | Administrator help centre, linked from the account menu; hidden when unset          |
 | `NEXT_PUBLIC_AUTH_MOCK`           | Browser          | Build time | No       | `true` uses the in-memory auth mock; development builds only, ignored in production |
-| `PORT`                            | Server           | Runtime    | No       | Listening port (image default `3000`; local dev `3100`)                             |
+| `PORT`                            | Server           | Runtime    | No       | Listening port (image default `3000`; local dev `3200`)                             |
 | `HOSTNAME`                        | Server           | Runtime    | No       | Bind address (image default `0.0.0.0`)                                              |
 | `NEXT_TELEMETRY_DISABLED`         | Build + server   | Both       | No       | `1` disables Next.js telemetry                                                      |
 
@@ -40,7 +40,7 @@
 
 | Environment | `NEXT_PUBLIC_APP_URL`                      | `NEXT_PUBLIC_API_URL`                     | `NEXT_PUBLIC_WS_URL`            |
 | ----------- | ------------------------------------------ | ----------------------------------------- | ------------------------------- |
-| Local       | `http://localhost:3100`                    | `http://localhost:3000/api/v1`            | `ws://localhost:3001`           |
+| Local       | `http://localhost:3200`                    | `http://localhost:3000/api/v1`            | `ws://localhost:3001`           |
 | Staging     | `https://stuadminapp.staging.studipod.com` | `https://api.staging.studipod.com/api/v1` | `wss://ws.staging.studipod.com` |
 | Production  | `https://stuadminapp.studipod.com`         | `https://api.studipod.com/api/v1`         | `wss://ws.studipod.com`         |
 

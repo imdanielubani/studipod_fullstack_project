@@ -86,5 +86,5 @@ failures).
 
 ```bash
 docker compose up --build        # from studipod-admin-dashboard/
-curl http://127.0.0.1:3100/api/health
+curl http://127.0.0.1:3200/api/health
 ```
