@@ -25,8 +25,6 @@ export const ADMIN_AUTH_RULES = {
 
   passwordMinLength: 12,
   passwordMaxLength: 128,
-  /** A new password cannot match the current one or the ones before it, up to this many. */
-  passwordHistorySize: 5,
   /** Shortest name or email fragment treated as personal information in a password. */
   personalInfoMinLength: 3,
 
@@ -61,7 +59,12 @@ export const ADMIN_AUTH_ERROR_CODES = {
 export type AccessDeniedReason = 'NOT_STAFF' | 'NO_ADMIN_ROLE';
 
 export type PasswordPolicyRule =
-  'TOO_SHORT' | 'TOO_LONG' | 'RECENTLY_USED' | 'CONTAINS_PERSONAL_INFO' | 'BREACHED';
+  | 'TOO_SHORT'
+  | 'TOO_LONG'
+  | 'NO_UPPERCASE'
+  | 'NO_SPECIAL_CHARACTER'
+  | 'CONTAINS_PERSONAL_INFO'
+  | 'BREACHED';
 
 /** Audit log action names for administrator authentication. */
 export const ADMIN_AUTH_AUDIT = {

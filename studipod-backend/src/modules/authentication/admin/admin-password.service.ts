@@ -79,22 +79,10 @@ export class AdminPasswordService {
   ): Promise<void> {
     const token = await this.usableToken(input.token);
     const { administrator } = token;
-    const history = await this.prisma.adminPasswordHistory.findMany({
-      where: { administratorId: administrator.id },
-      orderBy: { createdAt: 'desc' },
-      take: ADMIN_AUTH_RULES.passwordHistorySize,
-      select: { passwordHash: true },
-    });
-    const previousHashes = [
-      ...(administrator.passwordHash ? [administrator.passwordHash] : []),
-      ...history.map((entry) => entry.passwordHash),
-    ];
-
     const violation = await this.policy.firstViolation(input.password, {
       email: administrator.email,
       firstName: administrator.firstName,
       lastName: administrator.lastName,
-      previousHashes,
     });
     if (violation) {
       await this.audit.recordSafely({
@@ -120,11 +108,6 @@ export class AdminPasswordService {
         where: { administratorId: administrator.id, usedAt: null },
         data: { usedAt: now },
       });
-      if (administrator.passwordHash) {
-        await tx.adminPasswordHistory.create({
-          data: { administratorId: administrator.id, passwordHash: administrator.passwordHash },
-        });
-      }
       await tx.administrator.update({
         where: { id: administrator.id },
         data: { passwordHash, passwordChangedAt: now },

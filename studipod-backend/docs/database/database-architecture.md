@@ -1,6 +1,6 @@
 # Database architecture plan
 
-> **Status:** in progress. The administration and audit tables exist (migration `admin_authentication`): `administrators`, `roles`, `permissions`, `role_permissions`, `administrator_roles`, the admin sign-in, session, refresh-token, password-reset, password-history and access-request tables, and `audit_logs`. Other domains are added one by one, each with a reviewed migration.
+> **Status:** in progress. The administration and audit tables exist (migration `admin_authentication`): `administrators`, `roles`, `permissions`, `role_permissions`, `administrator_roles`, the admin sign-in, session, refresh-token, password-reset and access-request tables, and `audit_logs`. Other domains are added one by one, each with a reviewed migration.
 
 ## Platform
 

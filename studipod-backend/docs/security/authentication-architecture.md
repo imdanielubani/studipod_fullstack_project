@@ -18,18 +18,18 @@ The HTTP contract (paths, payloads, error codes) is owned by the dashboard: `stu
 
 ### Rules
 
-| Rule                  | Value                                                                                                 |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| Who can be an admin   | Accounts on `ADMIN_EMAIL_DOMAIN` (`studipod.com`) with at least one role and status `ACTIVE`          |
-| Second step           | 6-digit code emailed to the work address (not an authenticator app); valid 10 minutes                 |
-| Code attempts         | 5 per code; a resend issues a new code and is allowed after 45 seconds, at most 5 times per challenge |
-| Challenge lifetime    | 30 minutes from the correct password; a new sign-in replaces any earlier challenge                    |
-| Lockout               | 5 failed passwords lock the email for 15 minutes; active Super Admins are emailed                     |
-| Session               | Ends after 24 hours without use (`JWT_ADMIN_REFRESH_TTL`); no absolute maximum length                 |
-| Access token          | JWT HS512, 10 minutes (`JWT_ADMIN_ACCESS_TTL`), claims `sub`, `sid`, `roles`, `aud`, `iss`, `jti`     |
-| Passwords             | 12–128 characters, not containing the name or email, not one of the last 5, not in a known breach     |
-| Reset link            | Single use, 30 minutes; a reset signs the account out everywhere                                      |
-| Setup link (new user) | Single use, 72 hours (same mechanism as reset)                                                        |
+| Rule                  | Value                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Who can be an admin   | Accounts on `ADMIN_EMAIL_DOMAIN` (`studipod.com`) with at least one role and status `ACTIVE`                                    |
+| Second step           | 6-digit code emailed to the work address (not an authenticator app); valid 10 minutes                                           |
+| Code attempts         | 5 per code; a resend issues a new code and is allowed after 45 seconds, at most 5 times per challenge                           |
+| Challenge lifetime    | 30 minutes from the correct password; a new sign-in replaces any earlier challenge                                              |
+| Lockout               | 5 failed passwords lock the email for 15 minutes; active Super Admins are emailed                                               |
+| Session               | Ends after 24 hours without use (`JWT_ADMIN_REFRESH_TTL`); no absolute maximum length                                           |
+| Access token          | JWT HS512, 10 minutes (`JWT_ADMIN_ACCESS_TTL`), claims `sub`, `sid`, `roles`, `aud`, `iss`, `jti`                               |
+| Passwords             | 12–128 characters, at least 1 uppercase letter and 1 special character, not containing the name or email, not in a known breach |
+| Reset link            | Single use, 30 minutes; a reset signs the account out everywhere                                                                |
+| Setup link (new user) | Single use, 72 hours (same mechanism as reset)                                                                                  |
 
 These values are constants in `src/modules/authentication/admin/admin-auth.constants.ts`; the dashboard copy depends on them.
 
@@ -47,7 +47,6 @@ These values are constants in `src/modules/authentication/admin/admin-auth.const
 | Data                   | Where                                            | Form                                             |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------ |
 | Password               | `administrators.password_hash`                   | Argon2id (parameters stored in the hash)         |
-| Previous passwords     | `admin_password_history`                         | Argon2id                                         |
 | Sign-in code           | `admin_sign_in_challenges.code_digest`           | HMAC-SHA256 with `JWT_ADMIN_REFRESH_SECRET`      |
 | Refresh token          | `admin_refresh_tokens.token_digest`              | HMAC-SHA256; raw value only in the cookie        |
 | Reset and setup links  | `admin_password_reset_tokens.token_digest`       | HMAC-SHA256; raw value only in the email         |
@@ -83,7 +82,9 @@ There is no self-registration. `pnpm admin:create --email … --first-name … -
 
 ## Password hashing
 
-Argon2id with `memoryCost=19456 KiB`, `timeCost=2`, `parallelism=1` (OWASP minimum), configurable via `ARGON2_*`. Parameters are stored in the hash string, so they can be raised later; hashes are upgraded on the next successful sign-in. No composition rules.
+Argon2id with `memoryCost=19456 KiB`, `timeCost=2`, `parallelism=1` (OWASP minimum), configurable via `ARGON2_*`. Parameters are stored in the hash string, so they can be raised later; hashes are upgraded on the next successful sign-in.
+
+Administrator passwords must contain at least one uppercase letter (`\p{Lu}`) and one special character (anything that is not a letter, digit or space). The patterns live in `src/modules/authentication/password/password-policy.service.ts` and are mirrored by the dashboard's live checklist.
 
 ## Authorisation
 

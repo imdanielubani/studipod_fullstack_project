@@ -11,7 +11,7 @@ import {
 
 const ADMIN = 'ada.lovelace@studipod.com';
 const PASSWORD = 'violet-harbour-lantern-92';
-const NEW_PASSWORD = 'copper-meadow-signal-47';
+const NEW_PASSWORD = 'Copper-meadow-signal-47';
 const REFRESH_COOKIE = 'studipod_admin_refresh';
 
 let t: TestApp;
@@ -488,9 +488,10 @@ describe('password reset', () => {
     expect(json<{ data: { email: string } }>(validated).data).toEqual({ email: ADMIN });
 
     const rules: [string, string][] = [
-      ['short', 'TOO_SHORT'],
-      ['ada-is-my-name-2026', 'CONTAINS_PERSONAL_INFO'],
-      [PASSWORD, 'RECENTLY_USED'],
+      ['Short-1', 'TOO_SHORT'],
+      ['copper-meadow-signal-47', 'NO_UPPERCASE'],
+      ['CopperMeadowSignal47', 'NO_SPECIAL_CHARACTER'],
+      ['Ada-is-my-name-2026', 'CONTAINS_PERSONAL_INFO'],
     ];
     for (const [password, rule] of rules) {
       const rejected = await call(`${AUTH}/password/reset`, { body: { token, password } });

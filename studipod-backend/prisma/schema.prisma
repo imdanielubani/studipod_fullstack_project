@@ -47,7 +47,6 @@ model Administrator {
   signInChallenges    AdminSignInChallenge[]
   sessions            AdminSession[]
   passwordResetTokens AdminPasswordResetToken[]
-  passwordHistory     AdminPasswordHistory[]
   accessRequests      AdminAccessRequest[]
   auditLogs           AuditLog[]
 
@@ -187,19 +186,6 @@ model AdminPasswordResetToken {
 
   @@index([administratorId])
   @@map("admin_password_reset_tokens")
-}
-
-/// Previous password hashes, so a new password cannot repeat one of the last five.
-model AdminPasswordHistory {
-  id              String   @id @default(uuid(7)) @db.Uuid
-  administratorId String   @map("administrator_id") @db.Uuid
-  passwordHash    String   @map("password_hash")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
-
-  @@index([administratorId, createdAt])
-  @@map("admin_password_history")
 }
 
 enum AdminAccessRequestStatus {

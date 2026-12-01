@@ -32,46 +32,45 @@ describe('password policy', () => {
   });
 
   it('applies the length limits by character, not byte', () => {
-    expect(checkLocalRules('short', owner)).toBe('TOO_SHORT');
-    expect(checkLocalRules('x'.repeat(129), owner)).toBe('TOO_LONG');
-    expect(checkLocalRules('🔒'.repeat(12), owner)).toBeNull();
+    expect(checkLocalRules('Short-1', owner)).toBe('TOO_SHORT');
+    expect(checkLocalRules(`A-${'x'.repeat(127)}`, owner)).toBe('TOO_LONG');
+    // 12 characters: 10 emoji, an uppercase letter and a special character.
+    expect(checkLocalRules(`${'🔒'.repeat(10)}A!`, owner)).toBeNull();
   });
 
-  it('rejects passwords containing personal information, case-insensitively', () => {
+  it('requires at least one uppercase letter, including accented ones', () => {
+    expect(checkLocalRules('violet-harbour-lantern', owner)).toBe('NO_UPPERCASE');
+    expect(checkLocalRules('Violet-harbour-lantern', owner)).toBeNull();
+    expect(checkLocalRules('Éclair-harbour-lantern', owner)).toBeNull();
+  });
+
+  it('requires a special character: anything that is not a letter, digit or space', () => {
+    expect(checkLocalRules('VioletHarbourLantern92', owner)).toBe('NO_SPECIAL_CHARACTER');
+    expect(checkLocalRules('Violet Harbour Lantern', owner)).toBe('NO_SPECIAL_CHARACTER');
+    for (const special of ['!', '@', '#', '$', '%', '&', '*', '-', '_', '.', '?', '£']) {
+      expect(checkLocalRules(`VioletHarbour${special}92`, owner)).toBeNull();
+    }
+  });
+
+  it('reports rules in order: length, uppercase, special character, personal info', () => {
+    expect(checkLocalRules('daniel', owner)).toBe('TOO_SHORT');
+    expect(checkLocalRules('daniel-is-great', owner)).toBe('NO_UPPERCASE');
+    expect(checkLocalRules('DanielIsGreat2026', owner)).toBe('NO_SPECIAL_CHARACTER');
     expect(checkLocalRules('MyNameIsDANIEL-2026', owner)).toBe('CONTAINS_PERSONAL_INFO');
-    expect(checkLocalRules('violet-harbour-lantern', owner)).toBeNull();
   });
 
-  it('rejects the current and recent passwords, then breached ones', async () => {
-    const policy = new PasswordPolicy(hasher, new FakeBreaches(['correct horse battery']));
-    const previousHashes = [await hasher.hash('violet-harbour-lantern')];
-
-    await expect(
-      policy.firstViolation('violet-harbour-lantern', { ...owner, previousHashes }),
-    ).resolves.toBe('RECENTLY_USED');
-    await expect(
-      policy.firstViolation('correct horse battery', { ...owner, previousHashes }),
-    ).resolves.toBe('BREACHED');
-    await expect(
-      policy.firstViolation('copper-meadow-signal', { ...owner, previousHashes }),
-    ).resolves.toBeNull();
-  });
-
-  it('only checks the five most recent passwords', async () => {
-    const policy = new PasswordPolicy(hasher, new FakeBreaches([]));
-    const hashes = await Promise.all(
-      [
-        'first-old-password',
-        'b-password-two',
-        'c-password-three',
-        'd-password-four',
-        'e-password-five',
-        'f-password-six',
-      ].map((password) => hasher.hash(password)),
+  it('checks for known breaches only after the local rules pass', async () => {
+    const policy = new PasswordPolicy(new FakeBreaches(['Correct-horse-battery']));
+    await expect(policy.firstViolation('Correct-horse-battery', owner)).resolves.toBe('BREACHED');
+    await expect(policy.firstViolation('correct-horse-battery', owner)).resolves.toBe(
+      'NO_UPPERCASE',
     );
-    await expect(
-      policy.firstViolation('f-password-six', { ...owner, previousHashes: hashes }),
-    ).resolves.toBeNull();
+    await expect(policy.firstViolation('Copper-meadow-signal', owner)).resolves.toBeNull();
+  });
+
+  it('allows reusing a previous password (no history rule)', async () => {
+    const policy = new PasswordPolicy(new FakeBreaches([]));
+    await expect(policy.firstViolation('Violet-harbour-lantern-92', owner)).resolves.toBeNull();
   });
 });
 

@@ -93,8 +93,8 @@ export const ADMIN_AUTH_DOC_ERRORS = {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     code: 'PASSWORD_POLICY_VIOLATION',
     message: 'Choose a different password.',
-    when: 'Rule broken: TOO_SHORT, TOO_LONG, CONTAINS_PERSONAL_INFO, RECENTLY_USED or BREACHED.',
-    meta: { rule: 'RECENTLY_USED' },
+    when: 'Rule broken: TOO_SHORT, TOO_LONG, NO_UPPERCASE, NO_SPECIAL_CHARACTER, CONTAINS_PERSONAL_INFO or BREACHED.',
+    meta: { rule: 'NO_SPECIAL_CHARACTER' },
   },
   accessRequestInvalid: {
     status: HttpStatus.GONE,

@@ -73,10 +73,10 @@ export class ResetTokenDto {
 export class ResetPasswordDto extends ResetTokenDto {
   /** Policy limits (12–128) are checked by PasswordPolicy so the client gets a precise rule. */
   @ApiProperty({
-    example: 'copper-meadow-signal-47',
+    example: 'Copper-meadow-signal-47',
     format: 'password',
     description:
-      '12–128 characters; must not contain your name or email, repeat one of your last 5 passwords, or appear in a known data breach.',
+      '12–128 characters, with at least one uppercase letter and one special character (not a letter, digit or space); must not contain your name or email or appear in a known data breach.',
   })
   @IsString()
   @MinLength(1)
