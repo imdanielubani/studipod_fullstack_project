@@ -1,12 +1,12 @@
 # Email
 
-**Status:** transactional sending implemented (`EmailService`); delivery webhooks and templates for candidate emails not yet.
+**Status:** transactional sending implemented (`EmailService`); delivery webhooks and candidate templates not yet.
 
-**Responsibility:** sending transactional email through Resend.
+**Responsibility:** sending transactional email through SMTP (Hostinger) or Resend.
 
-- With `RESEND_API_KEY` set, messages go through Resend using `EMAIL_FROM` and `EMAIL_REPLY_TO`.
-- In `development` and `test` without a key, messages are written to the log, so sign-in codes and password links can be used locally.
-- In staging and production a missing key is an error, never a silent drop.
+- `EMAIL_PROVIDER` picks the provider: `smtp`, `resend` or `log`. When empty: SMTP if `SMTP_HOST` is set, else Resend if `RESEND_API_KEY` is set, else `log`.
+- `log` (development and test only) writes each message to the API log instead of sending it, so sign-in codes and password links work without a provider.
+- The API refuses to start if the chosen provider's settings are incomplete, and never silently drops email in staging or production.
 - `sendInBackground` is used where response time must not reveal whether an account exists; failures are logged.
 
-Sending moves to a BullMQ queue (with retries) when the worker process exists; see [background-jobs.md](../../../docs/architecture/background-jobs.md).
+Sending moves to a BullMQ queue (with retries) when the worker process exists; see [background-jobs.md](../../../docs/architecture/background-jobs.md). Provider details: [integrations.md](../../../docs/integrations/integrations.md#email-hostinger-smtp-current-or-resend).

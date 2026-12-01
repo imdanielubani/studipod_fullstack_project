@@ -34,7 +34,19 @@ Each integration gets a thin wrapper in `src/integrations/<vendor>/` exposing on
 - Webhooks: `checkout.session.completed`, `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`. Verified with `STRIPE_WEBHOOK_SECRET`, deduplicated by event ID in `stripe_events`, processed in the `payments` queue.
 - The Stripe API version is pinned in the wrapper so SDK upgrades are deliberate.
 
-## Resend (email)
+## Email: Hostinger SMTP (current) or Resend
+
+`EmailService` sends through one provider, chosen by `EMAIL_PROVIDER` (see [environment variables](../deployment/environment-variables.md)).
+
+**Hostinger SMTP** (`EMAIL_PROVIDER=smtp`):
+
+- Server `smtp.hostinger.com`, port `465` with implicit TLS (or `587`, where STARTTLS is required before login). TLS 1.2 or newer only.
+- Log in with a Hostinger mailbox (for example `no-reply@<domain>`); `EMAIL_FROM` must be that same address, because Hostinger rejects mail sent as anyone else.
+- In Cloudflare DNS, keep Hostinger's SPF (`include:_spf.mail.hostinger.com`), DKIM and DMARC records for the domain, or mail lands in spam.
+- Hostinger limits how many messages a mailbox may send per day; check the plan's limit before bulk sending (candidate notifications), and switch those to Resend or a dedicated sender if needed.
+- The login is checked when the API starts; a failure is logged and the API keeps serving.
+
+**Resend** (`EMAIL_PROVIDER=resend`) remains available:
 
 - All email is sent from the `email` queue, never inline in a request.
 - Templates are versioned in the repository. Sender domain authenticated with SPF, DKIM and DMARC.

@@ -57,6 +57,9 @@ export function applyTestEnvironment(): void {
     JWT_ADMIN_ACCESS_TTL: '10m',
     JWT_ADMIN_REFRESH_TTL: '24h',
     COOKIE_SECRET: 'e2e-cookie-secret-0123456789abcdef0123',
+    // Never send real email from tests, even when .env configures SMTP.
+    EMAIL_PROVIDER: 'log',
+    SMTP_HOST: '',
     RESEND_API_KEY: '',
     PASSWORD_BREACH_CHECK_ENABLED: 'false',
     RATE_LIMIT_MAX: '10000',
