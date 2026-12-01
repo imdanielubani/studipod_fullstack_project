@@ -24,6 +24,8 @@ Every change made through them must be written to the audit log.
 | GET    | `admin/me/sign-in-activity`                  | none                                                     | `SignInEvent[]` from the last 30 days, newest first                   |
 | POST   | `admin/me/sign-in-activity/{eventId}/report` | none                                                     | `204`; flags a failed attempt as "This wasn't me" and alerts security |
 | POST   | `admin/me/password`                          | `{ currentPassword, newPassword }`                       | `{ otherSessionsSignedOut }`; revokes every other session             |
+| PUT    | `admin/me/photo`                             | multipart/form-data, one file in `photo`                 | Profile, with the new `photoUrl`                                      |
+| DELETE | `admin/me/photo`                             | none                                                     | `204`; shows initials again                                           |
 
 ### Profile
 
@@ -36,6 +38,7 @@ Every change made through them must be written to the audit log.
   "displayName": "Daniel U.",
   "jobTitle": "Platform Lead",
   "phoneMasked": "+234 803 ••• 4214",
+  "photoUrl": "https://cdn.studipod.com/admins/01a23106-…/photo-4f1c….webp",
   "status": "ACTIVE",
   "roles": ["super-admin"],
   "permissionCount": 52,
@@ -51,6 +54,21 @@ Every change made through them must be written to the audit log.
 - The phone number is never returned in full. `PATCH` omits `phone` to keep the saved number,
   sends `null` to remove it, or sends a new number in international format (`+` and 8–15 digits).
 - The work email, roles and status are read-only here; only Super Admins change them.
+- `photoUrl` is a square 512 px WebP, or `null` (show initials). The session's `administrator`
+  carries the same `photoUrl`, so the sidebar and account menu show it too.
+
+### Profile photo
+
+JPG, PNG or WebP, at most 5 MB, at least 128 × 128 pixels. The server detects the type from the
+file contents, rotates the photo upright, crops a centred square, resizes it and removes its
+metadata (camera details and location). Each upload gets a new URL, so it can be cached for good.
+
+| Code                  | Status | `meta`                                                        |
+| --------------------- | ------ | ------------------------------------------------------------- |
+| `VALIDATION_FAILED`   | 400    | No file in `photo`, or extra fields or files                  |
+| `PHOTO_TOO_LARGE`     | 413    | `{ maxBytes }`                                                |
+| `PHOTO_INVALID`       | 422    | `{ reason: NOT_AN_IMAGE \| UNSUPPORTED_FORMAT \| TOO_SMALL }` |
+| `SERVICE_UNAVAILABLE` | 503    | File storage is not configured on the server                  |
 
 ### Session
 

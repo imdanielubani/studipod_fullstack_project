@@ -15,6 +15,7 @@ export type AccountSummary = {
   fullName: string;
   email: string;
   initials: string;
+  photoUrl: string | null;
   roleLabel: string | null;
   /** "Signed in today at 08:14 · Lagos, NG"; omitted when unknown. */
   signInLine: string | null;
@@ -67,7 +68,7 @@ export function AccountMenu({
         onClick={() => setIsOpen((open) => !open)}
         className="grid place-items-center rounded-full focus-visible:shadow-focus focus-visible:outline-none"
       >
-        <Avatar initials={account.initials} />
+        <Avatar initials={account.initials} photoUrl={account.photoUrl} />
       </button>
 
       {isOpen ? (
@@ -126,7 +127,7 @@ function AccountMenuContent({
   return (
     <div role="menu" aria-label="Account" onKeyDown={handleKeyDown}>
       <div className="flex items-center gap-3 p-4">
-        <Avatar initials={account.initials} size="lg" />
+        <Avatar initials={account.initials} photoUrl={account.photoUrl} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <p className="truncate text-body-md font-medium text-fg">{account.fullName}</p>
           <p className="w-full truncate text-caption text-fg-secondary">{account.email}</p>

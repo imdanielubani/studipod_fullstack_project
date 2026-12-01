@@ -1,21 +1,21 @@
 'use client';
 
-import { Camera, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 
-import { initialsFromName } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { notify } from '@/components/ui/toast';
 import { findNavPageByHref, hasPermission } from '@/config/navigation';
 import { formatRoleLabel } from '@/features/authentication/lib/identity';
 import { useDisplayedSession } from '@/features/authentication/session/displayed-session';
 
 import type { AccountProfile } from '../api/contract';
 import { formatDay, formatMoment, formatTimeZone } from '../lib/format';
+
+import { ProfilePhoto } from './profile-photo';
 
 const PERMISSIONS_PAGE = '/roles-permissions';
 const NO_PERMISSIONS: ReadonlyArray<string> = [];
@@ -38,30 +38,7 @@ function IdentityCard({ profile }: { profile: AccountProfile }) {
 
   return (
     <Card className="items-center gap-5">
-      <div className="relative">
-        <span
-          aria-hidden
-          className="grid size-24 place-items-center rounded-full border-2 border-info-subtle bg-brand-soft text-[30px] leading-[38px] font-bold tracking-[-0.015em] text-link"
-        >
-          {initialsFromName(profile.firstName, profile.lastName)}
-        </span>
-        <button
-          type="button"
-          aria-label="Change photo"
-          title="Change photo"
-          aria-disabled
-          onClick={() =>
-            notify.info({
-              id: 'profile-photo',
-              title: 'Profile photos are coming soon',
-              description: 'For now other admins see your initials.',
-            })
-          }
-          className="absolute top-16 left-16 grid size-8 place-items-center rounded-full border border-line bg-surface text-icon-strong shadow-elevation-sm focus-visible:shadow-focus focus-visible:outline-none"
-        >
-          <Camera aria-hidden className="size-4" />
-        </button>
-      </div>
+      <ProfilePhoto profile={profile} />
 
       <div className="flex max-w-full flex-col items-center gap-1 text-center">
         <p className="text-h3 font-semibold break-words text-fg">{fullName}</p>

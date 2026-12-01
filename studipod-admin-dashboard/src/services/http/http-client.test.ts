@@ -131,6 +131,22 @@ describe('createHttpClient', () => {
     expect(onAuthenticationLost).toHaveBeenCalledTimes(1);
   });
 
+  it('sends FormData as multipart, without a JSON Content-Type', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { data: { id: 'a1' } }));
+    const form = new FormData();
+    form.append('photo', new File(['x'], 'me.jpg', { type: 'image/jpeg' }));
+
+    await createHttpClient(BASE_URL).request('admin/me/photo', {
+      method: 'PUT',
+      body: form,
+      schema: z.object({ id: z.string() }),
+    });
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(init?.body).toBe(form);
+    expect(new Headers(init?.headers).has('Content-Type')).toBe(false);
+  });
+
   it('never attaches a token to unauthenticated requests', async () => {
     registerAuthBridge({
       getAccessToken: () => 'secret-token',

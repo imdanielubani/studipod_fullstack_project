@@ -14,6 +14,7 @@ export const ACCOUNT_ENDPOINTS = {
   reportSignInEvent: (eventId: string) =>
     `admin/me/sign-in-activity/${encodeURIComponent(eventId)}/report`,
   password: 'admin/me/password',
+  photo: 'admin/me/photo',
 } as const;
 
 /** Error codes the account screens branch on (shared with the auth API where they overlap). */
@@ -22,7 +23,22 @@ export const ACCOUNT_ERROR_CODES = {
   invalidCredentials: 'INVALID_CREDENTIALS',
   accountLocked: 'ACCOUNT_LOCKED',
   passwordPolicy: 'PASSWORD_POLICY_VIOLATION',
+  photoInvalid: 'PHOTO_INVALID',
+  photoTooLarge: 'PHOTO_TOO_LARGE',
+  serviceUnavailable: 'SERVICE_UNAVAILABLE',
 } as const;
+
+/** Profile photo limits; the backend applies the same ones. */
+export const PROFILE_PHOTO_RULES = {
+  maxBytes: 5 * 1024 * 1024,
+  acceptedTypes: ['image/jpeg', 'image/png', 'image/webp'],
+  minDimension: 128,
+} as const;
+
+/** `meta.reason` of PHOTO_INVALID. */
+export const photoInvalidMetaSchema = z.object({
+  reason: z.enum(['NOT_AN_IMAGE', 'UNSUPPORTED_FORMAT', 'TOO_SMALL']),
+});
 
 const isoDateTime = z.iso.datetime({ offset: true });
 
@@ -36,6 +52,9 @@ export const accountProfileSchema = z.object({
   jobTitle: z.string().nullable(),
   /** Security-alert phone, masked by the backend, for example "+234 803 ••• 4214". */
   phoneMasked: z.string().nullable(),
+  /** Square photo; null (or absent from an older backend) shows initials. */
+  // A malformed URL shows initials instead of failing the whole response.
+  photoUrl: z.url().nullable().optional().catch(null),
   status: z.enum(['ACTIVE', 'DISABLED']),
   roles: z.array(z.string()),
   permissionCount: z.number().int().min(0),
@@ -113,4 +132,7 @@ export interface AccountApi {
   listSignInActivity(): Promise<SignInEvent[]>;
   reportSignInEvent(eventId: string): Promise<void>;
   changePassword(input: { currentPassword: string; newPassword: string }): Promise<PasswordChanged>;
+  /** Uploads or replaces the profile photo; resolves to the updated profile. */
+  uploadPhoto(photo: File): Promise<AccountProfile>;
+  removePhoto(): Promise<void>;
 }

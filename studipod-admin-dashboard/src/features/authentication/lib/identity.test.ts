@@ -31,8 +31,24 @@ describe('describeAdministrator', () => {
       firstName: 'Daniel',
       email: 'daniel.ubani@studipod.com',
       initials: 'DU',
+      photoUrl: null,
       roleLabel: 'Super Admin',
     });
+  });
+
+  it('passes the profile photo through', () => {
+    const photoUrl = 'https://cdn.studipod.com/admins/adm_1/photo-1.webp';
+    expect(
+      describeAdministrator({
+        id: 'adm_1',
+        email: 'daniel.ubani@studipod.com',
+        firstName: 'Daniel',
+        lastName: 'Ubani',
+        photoUrl,
+        roles: ['super-admin'],
+        permissions: ['*'],
+      }).photoUrl,
+    ).toBe(photoUrl);
   });
 
   it('has no role label for an account without roles', () => {

@@ -132,7 +132,7 @@ export function CollapsedSidebar({
       </nav>
 
       <span title={account.fullName} className="mt-2">
-        <Avatar initials={account.initials} />
+        <Avatar initials={account.initials} photoUrl={account.photoUrl} />
         <span className="sr-only">{`Signed in as ${account.fullName}`}</span>
       </span>
 

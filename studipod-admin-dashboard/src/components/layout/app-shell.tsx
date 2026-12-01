@@ -22,6 +22,7 @@ export type ShellAdministrator = {
   fullName: string;
   email: string;
   initials: string;
+  photoUrl: string | null;
   roleLabel: string | null;
   signInLine: string | null;
   permissions: ReadonlyArray<string>;
@@ -99,12 +100,14 @@ export function AppShell({
     fullName: administrator.fullName,
     email: administrator.email,
     initials: administrator.initials,
+    photoUrl: administrator.photoUrl,
     roleLabel: administrator.roleLabel,
     signInLine: administrator.signInLine,
   };
   const sidebarAccount = {
     fullName: administrator.fullName,
     initials: administrator.initials,
+    photoUrl: administrator.photoUrl,
     roleLabel: administrator.roleLabel,
   };
 

@@ -58,6 +58,9 @@ export const administratorSchema = z.object({
   email: z.email(),
   firstName: z.string(),
   lastName: z.string(),
+  /** Profile photo; null (or absent) shows initials. */
+  // A malformed URL shows initials instead of failing the whole response.
+  photoUrl: z.url().nullable().optional().catch(null),
   roles: z.array(z.string()),
   /** Effective `resource:action` permissions resolved by the backend. */
   permissions: z.array(z.string()),

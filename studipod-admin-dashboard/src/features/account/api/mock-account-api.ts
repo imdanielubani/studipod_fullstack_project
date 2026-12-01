@@ -8,6 +8,7 @@ import { passwordRuleChecks } from '../../authentication/schemas/auth-schemas';
 
 import {
   ACCOUNT_ERROR_CODES,
+  PROFILE_PHOTO_RULES,
   type AccountApi,
   type AccountProfile,
   type AccountSession,
@@ -84,6 +85,7 @@ function buildState(): MockState {
     displayName: isNewAdmin ? null : `${admin.firstName} ${admin.lastName.charAt(0)}.`,
     jobTitle: isNewAdmin ? null : 'Platform Lead',
     phoneMasked: isNewAdmin ? null : '+234 803 ••• 4214',
+    photoUrl: null,
     status: 'ACTIVE',
     roles: admin.roles,
     permissionCount: 52,
@@ -298,5 +300,44 @@ export function createMockAccountApi({ latencyMs = DEFAULT_LATENCY_MS } = {}): A
       ];
       return { otherSessionsSignedOut };
     },
+
+    async uploadPhoto(photo) {
+      await delay();
+      if (photo.size > PROFILE_PHOTO_RULES.maxBytes) {
+        throw new ApiError({
+          status: 413,
+          code: ACCOUNT_ERROR_CODES.photoTooLarge,
+          message: 'This photo is too large.',
+          meta: { maxBytes: PROFILE_PHOTO_RULES.maxBytes },
+        });
+      }
+      if (!(PROFILE_PHOTO_RULES.acceptedTypes as ReadonlyArray<string>).includes(photo.type)) {
+        throw new ApiError({
+          status: 422,
+          code: ACCOUNT_ERROR_CODES.photoInvalid,
+          message: 'Use a JPG, PNG or WebP image.',
+          meta: { reason: 'UNSUPPORTED_FORMAT' },
+        });
+      }
+      const data = current();
+      data.profile = { ...data.profile, photoUrl: await readAsDataUrl(photo) };
+      return data.profile;
+    },
+
+    async removePhoto() {
+      await delay();
+      const data = current();
+      data.profile = { ...data.profile, photoUrl: null };
+    },
   };
+}
+
+/** The mock keeps photos in memory as data URLs. */
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the file.'));
+    reader.readAsDataURL(file);
+  });
 }

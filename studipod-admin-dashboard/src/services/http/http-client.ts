@@ -41,6 +41,11 @@ function createRequestId(): string {
   return globalThis.crypto.randomUUID();
 }
 
+function serializeBody(body: unknown): BodyInit | undefined {
+  if (body === undefined) return undefined;
+  return body instanceof FormData ? body : JSON.stringify(body);
+}
+
 function joinUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
 }
@@ -108,6 +113,7 @@ export type HttpClient = {
  * Creates a JSON client for the Studipod API.
  *
  * - Sends cookies (`credentials: 'include'`) so the HttpOnly refresh cookie reaches the API.
+ * - Sends plain objects as JSON and FormData (file uploads) as multipart/form-data.
  * - Adds `X-Request-Id` to every request for correlation with backend logs.
  * - Unwraps `{ data }`, validates it with the given Zod schema and maps failures to ApiError.
  * - For authenticated calls, refreshes the access token once on 401 and retries.
@@ -124,7 +130,9 @@ export function createHttpClient(baseUrl: string): HttpClient {
       'X-Request-Id': requestId,
       ...options.headers,
     };
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    // FormData sets its own multipart Content-Type, including the boundary.
+    const isForm = options.body instanceof FormData;
+    if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
     const abort = linkAbortSignals(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.signal);
@@ -132,7 +140,7 @@ export function createHttpClient(baseUrl: string): HttpClient {
       const response = await fetch(joinUrl(baseUrl, path), {
         method: options.method ?? 'GET',
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: serializeBody(options.body),
         credentials: 'include',
         cache: 'no-store',
         signal: abort.signal,

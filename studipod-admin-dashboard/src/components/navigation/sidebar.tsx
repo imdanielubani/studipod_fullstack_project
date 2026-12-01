@@ -14,6 +14,7 @@ import { NavList, type NavCounts } from './nav-list';
 export type SidebarAccount = {
   fullName: string;
   initials: string;
+  photoUrl: string | null;
   roleLabel: string | null;
 };
 
@@ -114,7 +115,7 @@ function ExpandedSidebar({
       </nav>
 
       <div className="flex items-center gap-3 rounded-lg bg-sidebar-hover px-3 py-2">
-        <Avatar initials={account.initials} />
+        <Avatar initials={account.initials} photoUrl={account.photoUrl} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-body-md font-medium text-white">{account.fullName}</p>
           {account.roleLabel ? (

@@ -2,7 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { ProfileUpdate } from './contract';
+import { useSessionStore } from '@/features/authentication/session/session-store';
+
+import type { AccountProfile, ProfileUpdate } from './contract';
 import { loadAccountApi } from './index';
 
 /** Query keys for the signed-in administrator's own account. */
@@ -72,5 +74,36 @@ export function useChangePassword() {
     mutationFn: async (input: { currentPassword: string; newPassword: string }) =>
       (await loadAccountApi()).changePassword(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+  });
+}
+
+/** The sidebar and account menu read the session, so they show the new photo at once. */
+function showPhotoInSession(photoUrl: string | null) {
+  useSessionStore.setState((state) =>
+    state.administrator ? { administrator: { ...state.administrator, photoUrl } } : {},
+  );
+}
+
+export function useUploadPhoto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (photo: File) => (await loadAccountApi()).uploadPhoto(photo),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(accountKeys.profile(), profile);
+      showPhotoInSession(profile.photoUrl ?? null);
+    },
+  });
+}
+
+export function useRemovePhoto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await loadAccountApi()).removePhoto(),
+    onSuccess: () => {
+      queryClient.setQueryData<AccountProfile>(accountKeys.profile(), (profile) =>
+        profile ? { ...profile, photoUrl: null } : profile,
+      );
+      showPhotoInSession(null);
+    },
   });
 }

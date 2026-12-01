@@ -155,6 +155,7 @@ describe('mobile shell', () => {
     fullName: 'Daniel Ubani',
     email: 'daniel.ubani@studipod.com',
     initials: 'DU',
+    photoUrl: null,
     roleLabel: 'Super Admin',
     signInLine: null,
     permissions: ['*'],

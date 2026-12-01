@@ -28,6 +28,8 @@ export type AdministratorIdentity = {
   firstName: string;
   email: string;
   initials: string;
+  /** Profile photo URL, or null to show the initials. */
+  photoUrl: string | null;
   /** Label of the first role, for example "Super Admin"; null when the account has none. */
   roleLabel: string | null;
 };
@@ -39,6 +41,7 @@ export function describeAdministrator(administrator: Administrator): Administrat
     firstName: administrator.firstName,
     email: administrator.email,
     initials: initialsFromName(administrator.firstName, administrator.lastName),
+    photoUrl: administrator.photoUrl ?? null,
     roleLabel: firstRole ? formatRoleLabel(firstRole) : null,
   };
 }

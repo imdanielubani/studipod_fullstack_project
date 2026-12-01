@@ -30,6 +30,7 @@ const administrator: ShellAdministrator = {
   fullName: 'Daniel Ubani',
   email: 'daniel.ubani@studipod.com',
   initials: 'DU',
+  photoUrl: null,
   roleLabel: 'Super Admin',
   signInLine: 'Signed in today at 08:14 · Lagos, NG',
   permissions: ['dashboard.view', 'users.view', 'users.verify', 'tickets.view'],
