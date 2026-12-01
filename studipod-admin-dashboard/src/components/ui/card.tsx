@@ -80,7 +80,7 @@ export function CardHeader({
   titleId,
 }: CardHeaderProps) {
   return (
-    <div className="flex w-full items-center gap-3">
+    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
       <IconCircle icon={icon} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Heading id={titleId} className="text-h4 font-semibold text-fg">
@@ -88,7 +88,10 @@ export function CardHeader({
         </Heading>
         {subtitle ? <p className="text-caption text-fg-secondary">{subtitle}</p> : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {/* Phones: the action goes full width under the title. */}
+      {action ? (
+        <div className="w-full sm:w-auto sm:shrink-0 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>
+      ) : null}
     </div>
   );
 }

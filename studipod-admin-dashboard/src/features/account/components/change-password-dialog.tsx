@@ -81,7 +81,12 @@ export function ChangePasswordDialog({
       labelledBy={titleId}
       describedBy={descriptionId}
       onDismiss={onClose}
-      className="max-w-[480px] p-0"
+      className={cn(
+        'max-w-[480px] p-0',
+        // Phones: a bottom sheet across the full width, rounded at the top only.
+        'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none',
+        'max-sm:open:slide-in-from-bottom-8',
+      )}
     >
       <ChangePasswordForm
         email={email}
@@ -238,8 +243,14 @@ function ChangePasswordForm({
         />
       </div>
 
-      <div className="flex justify-end gap-3 border-t border-line px-6 py-4">
-        <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+      {/* Phones: two equal buttons with Update first; larger screens: right-aligned. */}
+      <div className="flex gap-3 border-t border-line px-6 py-4 sm:justify-end">
+        <Button
+          variant="secondary"
+          onClick={onClose}
+          disabled={isSubmitting}
+          className="flex-1 sm:flex-none"
+        >
           Cancel
         </Button>
         <Button
@@ -247,6 +258,7 @@ function ChangePasswordForm({
           disabled={!canSubmit}
           isLoading={isSubmitting}
           loadingLabel="Updating…"
+          className="flex-1 max-sm:order-first sm:flex-none"
         >
           Update password
         </Button>

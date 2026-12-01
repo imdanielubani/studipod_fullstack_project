@@ -36,7 +36,8 @@ export function AccountPage({ tab, children }: { tab: AccountTab; children: Reac
         description={description}
         breadcrumb={[{ label: 'Account', href: ACCOUNT_PAGES.profile.href }, { label: title }]}
       />
-      <PageContent>{children}</PageContent>
+      {/* Phones: 16px between the header and the tabs; larger screens overlap the header. */}
+      <PageContent className="pt-4 md:pt-0">{children}</PageContent>
     </>
   );
 }
@@ -71,17 +72,41 @@ export function AccountTabs({ active }: { active: AccountTab }) {
   );
 }
 
+type AccountColumnsProps = {
+  tabs: ReactNode;
+  summary: ReactNode;
+  /**
+   * Where the summary sits in the single column (phones and tablets): after the
+   * tabs on My profile, at the end on Security, as in the design.
+   */
+  summaryPlacement?: 'start' | 'end';
+  children: ReactNode;
+};
+
 /**
- * Summary column (320px, left) beside the main column. On narrow screens the
- * main column comes first, so the tabs and form stay at the top.
+ * Desktop (≥1280px, expanded sidebar): summary column (320px) on the left; tabs
+ * and the main column on the right. Phones and tablets, including 1024px
+ * landscape tablets with the collapsed sidebar: one column with the tabs first.
  */
-export function AccountColumns({ summary, children }: { summary: ReactNode; children: ReactNode }) {
+export function AccountColumns({
+  tabs,
+  summary,
+  summaryPlacement = 'start',
+  children,
+}: AccountColumnsProps) {
   return (
-    <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
-      <div className="flex min-w-0 flex-1 flex-col gap-6">{children}</div>
-      <aside aria-label="Your account" className="flex w-full flex-col gap-6 lg:w-80 lg:shrink-0">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
+      <div className="xl:col-start-2 xl:row-start-1">{tabs}</div>
+      <aside
+        aria-label="Your account"
+        className={cn(
+          'flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-span-2 xl:row-start-1',
+          summaryPlacement === 'end' && 'order-last xl:order-none',
+        )}
+      >
         {summary}
       </aside>
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-start-2">{children}</div>
     </div>
   );
 }

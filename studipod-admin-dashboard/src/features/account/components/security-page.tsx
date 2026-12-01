@@ -45,6 +45,19 @@ import { ProfileSummary, ProfileSummarySkeleton } from './profile-summary';
 const AUDIT_LOG_PAGE = '/audit-logs';
 const NO_PERMISSIONS: ReadonlyArray<string> = [];
 const ROW = 'flex items-center gap-4 border-t border-line py-3';
+/**
+ * Session row. Phones: last active sits under the location and Sign out on the
+ * right. From 640px: one line with last active and Sign out (52px) on the right.
+ */
+const SESSION_ROW =
+  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 border-t border-line py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_52px]';
+/**
+ * Activity row. Phones: the time sits under the details, except for failed
+ * attempts, where "This wasn't me" goes under the details and the time stays on
+ * the right. From 640px: one line with the action and the time on the right.
+ */
+const ACTIVITY_ROW =
+  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 border-t border-line py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]';
 
 const stillSecure = (reference: string | undefined) =>
   reference
@@ -58,8 +71,11 @@ export function SecurityPage() {
   return (
     <AccountPage tab="security">
       {profile.isPending ? (
-        <AccountColumns summary={<ProfileSummarySkeleton showAccess={false} />}>
-          <AccountTabs active="security" />
+        <AccountColumns
+          tabs={<AccountTabs active="security" />}
+          summary={<ProfileSummarySkeleton showAccess={false} />}
+          summaryPlacement="end"
+        >
           <CardSkeleton rows={1} />
           <CardSkeleton rows={3} />
           <CardSkeleton rows={3} />
@@ -83,8 +99,11 @@ export function SecurityPage() {
           </Card>
         </div>
       ) : (
-        <AccountColumns summary={<ProfileSummary profile={profile.data} />}>
-          <AccountTabs active="security" />
+        <AccountColumns
+          tabs={<AccountTabs active="security" />}
+          summary={<ProfileSummary profile={profile.data} />}
+          summaryPlacement="end"
+        >
           <SecurityCards profile={profile.data} />
         </AccountColumns>
       )}
@@ -134,7 +153,11 @@ function SecurityCards({ profile }: { profile: AccountProfile }) {
                 : describePasswordAge(profile.password.lastChangedAt, profile.password.maxAgeDays)}
             </p>
           </div>
-          <Button variant="secondary" onClick={() => setIsDialogOpen(true)}>
+          <Button
+            variant="secondary"
+            onClick={() => setIsDialogOpen(true)}
+            className="w-full sm:w-auto"
+          >
             Change password
           </Button>
         </div>
@@ -254,9 +277,15 @@ function SessionRow({ session }: { session: AccountSession }) {
   };
 
   return (
-    <li className={ROW}>
-      <IconCircle icon={DEVICE_ICONS[session.device.kind]} />
-      <div className="flex min-w-0 flex-1 flex-col">
+    <li className={SESSION_ROW}>
+      <IconCircle icon={DEVICE_ICONS[session.device.kind]} className="row-span-2 sm:row-span-1" />
+      <div
+        className={cn(
+          'col-start-2 row-start-1 flex min-w-0 flex-col',
+          // This device has no Sign out link, so on phones its name can use that space.
+          session.isCurrent && 'col-end-4 sm:col-end-auto',
+        )}
+      >
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm font-medium text-fg">
           {session.device.label}
           {session.isCurrent ? (
@@ -272,18 +301,16 @@ function SessionRow({ session }: { session: AccountSession }) {
           </p>
         ) : null}
       </div>
-      <p className="shrink-0 text-caption text-fg-secondary">
+      <p className="col-start-2 row-start-2 text-caption text-fg-secondary sm:col-start-3 sm:row-start-1">
         {formatLastActive(session.lastActiveAt, session.isCurrent)}
       </p>
-      {session.isCurrent ? (
-        <span aria-hidden className="w-[52px] shrink-0" />
-      ) : (
+      {session.isCurrent ? null : (
         <button
           type="button"
           onClick={() => void handleSignOut()}
           disabled={signOut.isPending}
           aria-label={`Sign out ${session.device.label}`}
-          className="w-[52px] shrink-0 rounded-sm text-right text-caption font-medium text-danger-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none disabled:text-fg-disabled"
+          className="col-start-3 row-span-2 row-start-1 rounded-sm text-right text-caption font-medium text-danger-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none disabled:text-fg-disabled sm:col-start-4 sm:row-span-1"
         >
           {signOut.isPending ? 'Signing…' : 'Sign out'}
         </button>
@@ -414,28 +441,42 @@ function ActivityRow({ event }: { event: SignInEvent }) {
     }
   };
 
+  const isFailed = event.type === 'SIGN_IN_FAILED';
+  const actionPlacement =
+    'col-start-2 row-start-2 justify-self-start sm:col-start-3 sm:row-start-1';
+
   return (
-    <li className={ROW}>
-      <IconCircle icon={icon} size={32} tone={tone} />
-      <div className="flex min-w-0 flex-1 flex-col">
+    <li className={ACTIVITY_ROW}>
+      <IconCircle icon={icon} size={32} tone={tone} className="row-span-2 sm:row-span-1" />
+      <div className="col-start-2 row-start-1 flex min-w-0 flex-col">
         <p className="text-body-sm font-medium text-fg">{title}</p>
-        {detail ? <p className="truncate text-caption text-fg-secondary">{detail}</p> : null}
+        {detail ? <p className="text-caption text-fg-secondary sm:truncate">{detail}</p> : null}
       </div>
-      {event.type === 'SIGN_IN_FAILED' ? (
+      {isFailed ? (
         event.reportedAt ? (
-          <p className="shrink-0 text-caption text-fg-tertiary">Reported</p>
+          <p className={cn(actionPlacement, 'text-caption text-fg-tertiary')}>Reported</p>
         ) : (
           <button
             type="button"
             onClick={() => void handleReport()}
             disabled={report.isPending}
-            className="shrink-0 rounded-sm text-caption font-medium text-danger-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none disabled:text-fg-disabled"
+            className={cn(
+              actionPlacement,
+              'rounded-sm text-caption font-medium text-danger-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none disabled:text-fg-disabled',
+            )}
           >
             This wasn’t me
           </button>
         )
       ) : null}
-      <p className="shrink-0 text-caption text-fg-tertiary">{formatMoment(event.at)}</p>
+      <p
+        className={cn(
+          'text-caption text-fg-tertiary sm:col-start-4 sm:row-start-1 sm:self-center',
+          isFailed ? 'col-start-3 row-start-1 self-start' : 'col-start-2 row-start-2',
+        )}
+      >
+        {formatMoment(event.at)}
+      </p>
     </li>
   );
 }

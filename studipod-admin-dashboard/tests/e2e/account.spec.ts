@@ -67,3 +67,62 @@ test.describe('Security', () => {
     ).toBeVisible();
   });
 });
+
+test.describe('responsive account pages @mobile', () => {
+  test('stacks My profile on a phone: tabs, summary, then the form', async ({ page }) => {
+    await signInAsAdmin(page);
+    await page.goto('/profile');
+    await expect(page.getByLabel('Display name')).toHaveValue('Daniel U.');
+
+    const tabs = await page.getByRole('navigation', { name: 'Account' }).boundingBox();
+    const summary = await page.getByRole('complementary', { name: 'Your account' }).boundingBox();
+    const form = await page.getByRole('heading', { name: 'Personal details' }).boundingBox();
+    expect(tabs && summary && form).toBeTruthy();
+    expect(tabs!.y).toBeLessThan(summary!.y);
+    expect(summary!.y).toBeLessThan(form!.y);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+  });
+
+  test('puts the summary last on Security and opens Change password as a bottom sheet', async ({
+    page,
+  }) => {
+    await signInAsAdmin(page);
+    await page.goto('/profile/security');
+    await expect(page.getByRole('list', { name: 'Sign-in activity' })).toBeVisible();
+
+    const activity = await page.getByRole('list', { name: 'Sign-in activity' }).boundingBox();
+    const summary = await page.getByRole('complementary', { name: 'Your account' }).boundingBox();
+    expect(activity!.y).toBeLessThan(summary!.y);
+
+    await page.getByRole('button', { name: 'Change password' }).click();
+    // Measure once the opening animation has finished.
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    const sheet = await page.getByRole('dialog', { name: 'Change password' }).boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(Math.round(sheet!.width)).toBe(viewport.width);
+    expect(Math.round(sheet!.y + sheet!.height)).toBe(viewport.height);
+  });
+});
+
+test.describe('responsive account pages on a tablet', () => {
+  test.use({ viewport: { width: 834, height: 1194 } });
+
+  test('uses one column with the collapsed sidebar', async ({ page }) => {
+    await signInAsAdmin(page);
+    await page.goto('/profile');
+    await expect(page.getByLabel('Display name')).toHaveValue('Daniel U.');
+
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+    const summary = await page.getByRole('complementary', { name: 'Your account' }).boundingBox();
+    const form = await page.getByRole('heading', { name: 'Personal details' }).boundingBox();
+    expect(summary!.y).toBeLessThan(form!.y);
+    // Two fields per row from 640px, as in the tablet design.
+    const first = await page.getByLabel('First name').boundingBox();
+    const last = await page.getByLabel('Last name').boundingBox();
+    expect(Math.round(first!.y)).toBe(Math.round(last!.y));
+  });
+});

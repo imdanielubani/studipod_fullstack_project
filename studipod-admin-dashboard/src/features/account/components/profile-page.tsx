@@ -43,8 +43,10 @@ export function ProfilePage() {
   return (
     <AccountPage tab="profile">
       {profile.isPending ? (
-        <AccountColumns summary={<ProfileSummarySkeleton />}>
-          <AccountTabs active="profile" />
+        <AccountColumns
+          tabs={<AccountTabs active="profile" />}
+          summary={<ProfileSummarySkeleton />}
+        >
           <PersonalDetailsSkeleton />
           <p role="status" className="text-caption text-fg-tertiary">
             Loading your profile…
@@ -68,8 +70,10 @@ export function ProfilePage() {
           </Card>
         </div>
       ) : (
-        <AccountColumns summary={<ProfileSummary profile={profile.data} />}>
-          <AccountTabs active="profile" />
+        <AccountColumns
+          tabs={<AccountTabs active="profile" />}
+          summary={<ProfileSummary profile={profile.data} />}
+        >
           <PersonalDetailsForm profile={profile.data} />
         </AccountColumns>
       )}
