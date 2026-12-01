@@ -101,43 +101,57 @@ describe('ResetPasswordForm', () => {
     );
 
     fireEvent.change(password, { target: { value: 'a calm river at dawn' } });
-    fireEvent.change(confirm, { target: { value: 'a calm river at dusk' } });
+    expect(screen.getByText('At least 1 uppercase letter (A–Z)').closest('li')).toHaveTextContent(
+      'Required',
+    );
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(password, { target: { value: 'A calm river at dawn!' } });
+    expect(screen.getByText('At least 1 uppercase letter (A–Z)').closest('li')).toHaveTextContent(
+      'Met',
+    );
+    expect(
+      screen.getByText('At least 1 special character (such as ! @ # -)').closest('li'),
+    ).toHaveTextContent('Met');
+    fireEvent.change(confirm, { target: { value: 'A calm river at dusk!' } });
     fireEvent.click(submit);
     expect(await screen.findByText('These passwords don’t match.')).toBeInTheDocument();
 
-    fireEvent.change(confirm, { target: { value: 'a calm river at dawn' } });
+    fireEvent.change(confirm, { target: { value: 'A calm river at dawn!' } });
     fireEvent.click(submit);
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
     expect(api.resetPassword).toHaveBeenCalledWith({
       token: 'valid',
-      password: 'a calm river at dawn',
+      password: 'A calm river at dawn!',
     });
     expect(useAuthFlowStore.getState().notice).toBe('password-changed');
   });
 
-  it('explains a password the backend rejects as recently used', async () => {
+  it('explains a password the backend rejects as breached', async () => {
     api.validateResetToken.mockResolvedValue({ email: 'daniel.ubani@studipod.com' });
     api.resetPassword.mockRejectedValue(
       new ApiError({
         status: 422,
         code: 'PASSWORD_POLICY_VIOLATION',
         message: 'Rejected.',
-        meta: { rule: 'RECENTLY_USED' },
+        meta: { rule: 'BREACHED' },
       }),
     );
     renderWithQueries(<ResetPasswordForm token="valid" />);
 
     fireEvent.change(await screen.findByLabelText('New password'), {
-      target: { value: 'an old favourite phrase' },
+      target: { value: 'An old favourite phrase!' },
     });
     fireEvent.change(screen.getByLabelText('Confirm new password'), {
-      target: { value: 'an old favourite phrase' },
+      target: { value: 'An old favourite phrase!' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
 
     expect(
-      await screen.findByText('You’ve used this password recently. Choose a different one.'),
+      await screen.findByText(
+        'This password has appeared in a data breach. Choose a different one.',
+      ),
     ).toBeInTheDocument();
   });
 });

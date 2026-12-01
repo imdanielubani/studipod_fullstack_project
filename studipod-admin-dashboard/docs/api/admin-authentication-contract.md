@@ -71,19 +71,19 @@ CORS allowlist with credentials enabled.
 
 ## Error codes
 
-| Code                        | HTTP | When                                        | `meta`                                                                                   |
-| --------------------------- | ---- | ------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `INVALID_CREDENTIALS`       | 401  | Wrong email or password (never says which)  | `{ attemptsRemaining }`                                                                  |
-| `ACCOUNT_LOCKED`            | 423  | 5 failed attempts; locked for 15 minutes    | `{ lockedUntil }`                                                                        |
-| `ADMIN_ACCESS_DENIED`       | 403  | Valid credentials, but not an administrator | `{ reason: NOT_STAFF \| NO_ADMIN_ROLE, email, attemptedAt, accessRequestToken? }`        |
-| `CODE_INCORRECT`            | 400  | Wrong 6-digit code                          | `{ attemptsRemaining }`                                                                  |
-| `CODE_EXPIRED`              | 410  | Code older than 10 minutes                  | none                                                                                     |
-| `CHALLENGE_EXPIRED`         | 410  | Challenge unknown, used, or out of attempts | none                                                                                     |
-| `RESEND_TOO_SOON`           | 429  | Resend before the 45-second cooldown        | `{ resendAvailableAt }`                                                                  |
-| `RESET_LINK_INVALID`        | 410  | Reset token expired, used or unknown        | none                                                                                     |
-| `PASSWORD_POLICY_VIOLATION` | 422  | New password rejected                       | `{ rule: TOO_SHORT \| TOO_LONG \| RECENTLY_USED \| CONTAINS_PERSONAL_INFO \| BREACHED }` |
-| `UNAUTHENTICATED`           | 401  | Refresh without a valid refresh cookie      | none                                                                                     |
-| `RATE_LIMITED`              | 429  | Too many requests                           | none                                                                                     |
+| Code                        | HTTP | When                                        | `meta`                                                                                                          |
+| --------------------------- | ---- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `INVALID_CREDENTIALS`       | 401  | Wrong email or password (never says which)  | `{ attemptsRemaining }`                                                                                         |
+| `ACCOUNT_LOCKED`            | 423  | 5 failed attempts; locked for 15 minutes    | `{ lockedUntil }`                                                                                               |
+| `ADMIN_ACCESS_DENIED`       | 403  | Valid credentials, but not an administrator | `{ reason: NOT_STAFF \| NO_ADMIN_ROLE, email, attemptedAt, accessRequestToken? }`                               |
+| `CODE_INCORRECT`            | 400  | Wrong 6-digit code                          | `{ attemptsRemaining }`                                                                                         |
+| `CODE_EXPIRED`              | 410  | Code older than 10 minutes                  | none                                                                                                            |
+| `CHALLENGE_EXPIRED`         | 410  | Challenge unknown, used, or out of attempts | none                                                                                                            |
+| `RESEND_TOO_SOON`           | 429  | Resend before the 45-second cooldown        | `{ resendAvailableAt }`                                                                                         |
+| `RESET_LINK_INVALID`        | 410  | Reset token expired, used or unknown        | none                                                                                                            |
+| `PASSWORD_POLICY_VIOLATION` | 422  | New password rejected                       | `{ rule: TOO_SHORT \| TOO_LONG \| NO_UPPERCASE \| NO_SPECIAL_CHARACTER \| CONTAINS_PERSONAL_INFO \| BREACHED }` |
+| `UNAUTHENTICATED`           | 401  | Refresh without a valid refresh cookie      | none                                                                                                            |
+| `RATE_LIMITED`              | 429  | Too many requests                           | none                                                                                                            |
 
 The `requestId` of an `ADMIN_ACCESS_DENIED` response is shown to the user as the reference.
 
@@ -104,8 +104,9 @@ The `requestId` of an `ADMIN_ACCESS_DENIED` response is shown to the user as the
 - Only `@studipod.com` accounts can be administrators.
 - Codes: 6 digits, valid 10 minutes, resend after 45 seconds, a resend invalidates the old code.
 - 5 failed sign-ins lock the account for 15 minutes and notify Super Admins.
-- Passwords: 12 to 128 characters, not one of the last 5, not containing the name or email,
-  not in a breached-password list.
+- Passwords: 12 to 128 characters, at least one uppercase letter and one special character
+  (anything that is not a letter, digit or space), not containing the name or email, not in a
+  breached-password list.
 - Resetting a password signs the account out everywhere.
 - Every attempt (success, failure, lock, denial) is written to the audit log.
 
@@ -115,17 +116,19 @@ With `NEXT_PUBLIC_AUTH_MOCK=true` in a non-production build, the dashboard uses 
 implementation (`src/features/authentication/api/mock-auth-api.ts`). Production builds remove
 it. Scenarios:
 
-| Input                                               | Result                                      |
-| --------------------------------------------------- | ------------------------------------------- |
-| Any `@studipod.com` email + `correct-horse-battery` | Code step                                   |
-| Wrong password                                      | `INVALID_CREDENTIALS`; locks after 5        |
-| `locked@studipod.com`                               | `ACCOUNT_LOCKED`                            |
-| `no-role@studipod.com` + correct password           | Access denied (no admin role)               |
-| Non-studipod email + correct password               | Access denied (candidate account)           |
-| `offline@studipod.com`                              | Network error                               |
-| Code `123456`                                       | Signed in                                   |
-| Code `000000`                                       | `CODE_EXPIRED`                              |
-| Any other code                                      | `CODE_INCORRECT`                            |
-| `/reset-password?token=valid-reset-token`           | Set a new password                          |
-| `/reset-password?token=expired-reset-token`         | Link expired                                |
-| New password containing "password"                  | `PASSWORD_POLICY_VIOLATION` (recently used) |
+| Input                                               | Result                                               |
+| --------------------------------------------------- | ---------------------------------------------------- |
+| Any `@studipod.com` email + `correct-horse-battery` | Code step                                            |
+| Wrong password                                      | `INVALID_CREDENTIALS`; locks after 5                 |
+| `locked@studipod.com`                               | `ACCOUNT_LOCKED`                                     |
+| `no-role@studipod.com` + correct password           | Access denied (no admin role)                        |
+| Non-studipod email + correct password               | Access denied (candidate account)                    |
+| `offline@studipod.com`                              | Network error                                        |
+| Code `123456`                                       | Signed in                                            |
+| Code `000000`                                       | `CODE_EXPIRED`                                       |
+| Any other code                                      | `CODE_INCORRECT`                                     |
+| `/reset-password?token=valid-reset-token`           | Set a new password                                   |
+| `/reset-password?token=expired-reset-token`         | Link expired                                         |
+| New password without an uppercase letter            | `PASSWORD_POLICY_VIOLATION` (`NO_UPPERCASE`)         |
+| New password without a special character            | `PASSWORD_POLICY_VIOLATION` (`NO_SPECIAL_CHARACTER`) |
+| New password containing "password"                  | `PASSWORD_POLICY_VIOLATION` (`BREACHED`)             |

@@ -98,7 +98,14 @@ export const attemptsMetaSchema = z.object({ attemptsRemaining: z.number().int()
 export const lockedMetaSchema = z.object({ lockedUntil: isoDateTime });
 export const resendMetaSchema = z.object({ resendAvailableAt: isoDateTime });
 export const passwordPolicyMetaSchema = z.object({
-  rule: z.enum(['TOO_SHORT', 'TOO_LONG', 'RECENTLY_USED', 'CONTAINS_PERSONAL_INFO', 'BREACHED']),
+  rule: z.enum([
+    'TOO_SHORT',
+    'TOO_LONG',
+    'NO_UPPERCASE',
+    'NO_SPECIAL_CHARACTER',
+    'CONTAINS_PERSONAL_INFO',
+    'BREACHED',
+  ]),
 });
 export type PasswordPolicyRule = z.infer<typeof passwordPolicyMetaSchema>['rule'];
 

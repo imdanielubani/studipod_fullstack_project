@@ -117,12 +117,12 @@ test.describe('password reset', () => {
 
   test('sets a new password and returns to sign-in', async ({ page }) => {
     await page.goto(`/reset-password?token=${MOCK.resetTokens.valid}`);
-    await page.getByLabel('New password', { exact: true }).fill('a calm river at dawn');
-    await page.getByLabel('Confirm new password').fill('a calm river at dusk');
+    await page.getByLabel('New password', { exact: true }).fill('A calm river at dawn!');
+    await page.getByLabel('Confirm new password').fill('A calm river at dusk!');
     await page.getByRole('button', { name: 'Update password' }).click();
     await expect(page.getByText('These passwords don’t match.')).toBeVisible();
 
-    await page.getByLabel('Confirm new password').fill('a calm river at dawn');
+    await page.getByLabel('Confirm new password').fill('A calm river at dawn!');
     await page.getByRole('button', { name: 'Update password' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByText('Password changed')).toBeVisible();

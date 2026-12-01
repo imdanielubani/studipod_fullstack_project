@@ -1,6 +1,7 @@
 import { ApiError, CLIENT_ERROR_CODES } from '@/services/http/api-error';
 
 import { isWorkEmail, maskEmail } from '../lib/email';
+import { SPECIAL_CHARACTER_PATTERN, UPPERCASE_PATTERN } from '../schemas/auth-schemas';
 import { AUTH_ERROR_CODES, type AuthApi, type Session, type SignInChallenge } from './contract';
 
 /**
@@ -250,9 +251,20 @@ export function createMockAuthApi({ latencyMs = DEFAULT_LATENCY_MS } = {}): Auth
       if (token !== MOCK_RESET_TOKENS.valid) {
         throw fail(410, AUTH_ERROR_CODES.resetLinkInvalid, 'This link has expired.');
       }
+      if (!UPPERCASE_PATTERN.test(password)) {
+        throw fail(422, AUTH_ERROR_CODES.passwordPolicy, 'Choose a different password.', {
+          rule: 'NO_UPPERCASE',
+        });
+      }
+      if (!SPECIAL_CHARACTER_PATTERN.test(password)) {
+        throw fail(422, AUTH_ERROR_CODES.passwordPolicy, 'Choose a different password.', {
+          rule: 'NO_SPECIAL_CHARACTER',
+        });
+      }
+      // Stands in for the backend's breached-password check.
       if (password.toLowerCase().includes('password')) {
-        throw fail(422, AUTH_ERROR_CODES.passwordPolicy, 'Choose a password you have not used.', {
-          rule: 'RECENTLY_USED',
+        throw fail(422, AUTH_ERROR_CODES.passwordPolicy, 'Choose a different password.', {
+          rule: 'BREACHED',
         });
       }
       storeSession(null);

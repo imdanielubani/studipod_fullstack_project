@@ -49,8 +49,8 @@ describe('verificationCodeSchema', () => {
 describe('setPasswordSchema', () => {
   it('reports mismatched confirmation on the confirm field', () => {
     const result = setPasswordSchema.safeParse({
-      password: 'a long new phrase',
-      confirmPassword: 'a long new phras',
+      password: 'A long new phrase!',
+      confirmPassword: 'A long new phras!',
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(['confirmPassword']);
@@ -63,15 +63,59 @@ describe('setPasswordSchema', () => {
   });
 });
 
+describe('setPasswordSchema character rules', () => {
+  it('requires an uppercase letter', () => {
+    const result = setPasswordSchema.safeParse({
+      password: 'a calm river at dawn!',
+      confirmPassword: 'a calm river at dawn!',
+    });
+    expect(firstMessage(result)).toBe('Include at least one uppercase letter.');
+  });
+
+  it('requires a special character', () => {
+    const result = setPasswordSchema.safeParse({
+      password: 'A calm river at dawn',
+      confirmPassword: 'A calm river at dawn',
+    });
+    expect(firstMessage(result)).toBe(
+      'Include at least one special character, such as ! @ # or -.',
+    );
+  });
+
+  it('accepts a password that meets every rule', () => {
+    const result = setPasswordSchema.safeParse({
+      password: 'A calm river at dawn!',
+      confirmPassword: 'A calm river at dawn!',
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
 describe('passwordRuleChecks', () => {
   const email = 'daniel.ubani@studipod.com';
 
-  it('passes a long phrase without personal details', () => {
-    expect(passwordRuleChecks('correct horse battery', email)).toEqual({
+  it('passes a long phrase with an uppercase letter, a special character and no personal details', () => {
+    expect(passwordRuleChecks('Correct horse battery!', email)).toEqual({
       minLength: true,
       maxLength: true,
+      hasUppercase: true,
+      hasSpecialCharacter: true,
       noPersonalInfo: true,
     });
+  });
+
+  it('detects missing uppercase letters and special characters', () => {
+    const checks = passwordRuleChecks('correct horse battery', email);
+    expect(checks.hasUppercase).toBe(false);
+    expect(checks.hasSpecialCharacter).toBe(false);
+    expect(passwordRuleChecks('Éclair-river-dawn', email).hasUppercase).toBe(true);
+  });
+
+  it('treats any symbol as special, but not letters, digits or spaces', () => {
+    for (const special of ['!', '@', '#', '$', '%', '&', '*', '-', '_', '.', '?', '£']) {
+      expect(passwordRuleChecks(`River${special}`, email).hasSpecialCharacter).toBe(true);
+    }
+    expect(passwordRuleChecks('River Dawn 2026', email).hasSpecialCharacter).toBe(false);
   });
 
   it('flags passwords that contain part of the name or email', () => {

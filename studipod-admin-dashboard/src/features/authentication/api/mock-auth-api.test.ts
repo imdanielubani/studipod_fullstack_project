@@ -79,16 +79,20 @@ describe('development auth mock', () => {
     expect(expired.code).toBe(AUTH_ERROR_CODES.codeExpired);
   });
 
-  it('validates reset tokens and rejects recently used passwords', async () => {
+  it('validates reset tokens and applies the password rules', async () => {
     await expect(api.validateResetToken({ token: MOCK_RESET_TOKENS.valid })).resolves.toEqual({
       email: 'daniel.ubani@studipod.com',
     });
     const expired = await rejection(api.validateResetToken({ token: MOCK_RESET_TOKENS.expired }));
     expect(expired.code).toBe(AUTH_ERROR_CODES.resetLinkInvalid);
 
-    const reused = await rejection(
-      api.resetPassword({ token: MOCK_RESET_TOKENS.valid, password: 'my old password 1' }),
-    );
-    expect(reused.meta).toEqual({ rule: 'RECENTLY_USED' });
+    const reset = (password: string) =>
+      rejection(api.resetPassword({ token: MOCK_RESET_TOKENS.valid, password }));
+    expect((await reset('a calm river at dawn!')).meta).toEqual({ rule: 'NO_UPPERCASE' });
+    expect((await reset('A calm river at dawn')).meta).toEqual({ rule: 'NO_SPECIAL_CHARACTER' });
+    expect((await reset('My password is long!')).meta).toEqual({ rule: 'BREACHED' });
+    await expect(
+      api.resetPassword({ token: MOCK_RESET_TOKENS.valid, password: 'A calm river at dawn!' }),
+    ).resolves.toBeUndefined();
   });
 });

@@ -38,7 +38,8 @@ import {
 const POLICY_MESSAGES: Record<PasswordPolicyRule, string> = {
   TOO_SHORT: 'Use at least 12 characters.',
   TOO_LONG: 'Use at most 128 characters.',
-  RECENTLY_USED: 'You’ve used this password recently. Choose a different one.',
+  NO_UPPERCASE: 'Include at least one uppercase letter.',
+  NO_SPECIAL_CHARACTER: 'Include at least one special character, such as ! @ # or -.',
   CONTAINS_PERSONAL_INFO: 'Don’t include your name or email.',
   BREACHED: 'This password has appeared in a data breach. Choose a different one.',
 };
@@ -126,7 +127,12 @@ function ChooseNewPassword({
     name: ['password', 'confirmPassword'],
   });
   const checks = passwordRuleChecks(password, email);
-  const meetsClientRules = checks.minLength && checks.maxLength && checks.noPersonalInfo;
+  const meetsClientRules =
+    checks.minLength &&
+    checks.maxLength &&
+    checks.hasUppercase &&
+    checks.hasSpecialCharacter &&
+    checks.noPersonalInfo;
   const canSubmit = meetsClientRules && confirmPassword.length > 0;
 
   const onSubmit = handleSubmit(async (values) => {
@@ -161,8 +167,17 @@ function ChooseNewPassword({
   const rules: ReadonlyArray<{ label: string; state: RuleState }> = [
     { label: 'At least 12 characters', state: checks.minLength ? 'met' : 'pending' },
     {
-      label: 'Not the same as your last 5 passwords',
-      state: rejectedRule === 'RECENTLY_USED' ? 'failed' : 'pending',
+      label: 'At least 1 uppercase letter (A–Z)',
+      state: rejectedRule === 'NO_UPPERCASE' ? 'failed' : checks.hasUppercase ? 'met' : 'pending',
+    },
+    {
+      label: 'At least 1 special character (such as ! @ # -)',
+      state:
+        rejectedRule === 'NO_SPECIAL_CHARACTER'
+          ? 'failed'
+          : checks.hasSpecialCharacter
+            ? 'met'
+            : 'pending',
     },
     {
       label: 'Doesn’t include your name or email',

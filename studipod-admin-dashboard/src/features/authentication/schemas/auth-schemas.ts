@@ -6,6 +6,15 @@ export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
 export const VERIFICATION_CODE_LENGTH = 6;
 
+/**
+ * Character rules, identical to the backend's
+ * (studipod-backend/src/modules/authentication/password/password-policy.service.ts).
+ * Uppercase: any uppercase letter, accented ones included.
+ * Special character: anything that is not a letter, a digit or a space.
+ */
+export const UPPERCASE_PATTERN = /\p{Lu}/u;
+export const SPECIAL_CHARACTER_PATTERN = /[^\p{L}\p{N}\s]/u;
+
 const emailField = z
   .string()
   .trim()
@@ -50,6 +59,8 @@ export function passwordRuleChecks(password: string, email: string) {
   return {
     minLength: password.length >= PASSWORD_MIN_LENGTH,
     maxLength: password.length <= PASSWORD_MAX_LENGTH,
+    hasUppercase: UPPERCASE_PATTERN.test(password),
+    hasSpecialCharacter: SPECIAL_CHARACTER_PATTERN.test(password),
     noPersonalInfo: password.length > 0 && !containsPersonalInfo,
   };
 }
@@ -59,7 +70,12 @@ export const setPasswordSchema = z
     password: z
       .string()
       .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)
-      .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`),
+      .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`)
+      .regex(UPPERCASE_PATTERN, 'Include at least one uppercase letter.')
+      .regex(
+        SPECIAL_CHARACTER_PATTERN,
+        'Include at least one special character, such as ! @ # or -.',
+      ),
     confirmPassword: z.string().min(1, 'Confirm your new password.'),
   })
   .refine((values) => values.password === values.confirmPassword, {
