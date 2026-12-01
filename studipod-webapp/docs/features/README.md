@@ -1,7 +1,8 @@
 # Feature modules
 
-Each product capability has a folder in `src/features`. All folders are reserved; none
-contain code yet.
+Each product capability has a folder in `src/features`. Implemented so far: `splash`
+([splash screen](splash-screen.md)) and the start-up session check in `authentication`.
+The other folders are reserved.
 
 ## Module layout
 

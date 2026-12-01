@@ -8,7 +8,7 @@ export type LaunchPhase = 'launch' | 'loading' | 'slow' | 'offline';
 
 /** Progress bar alone first; the "Getting things ready" line joins it after this delay. */
 export const LOADING_MESSAGE_DELAY_MS = 1_500;
-/** No answer by now: show "This is taking longer than usual". */
+/** No answer by now means a network problem: show "This is taking longer than usual". */
 export const SLOW_CONNECTION_DELAY_MS = 8_000;
 /** Pause between background retries after a failed check. */
 export const RETRY_DELAY_MS = 2_000;

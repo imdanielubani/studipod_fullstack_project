@@ -36,7 +36,8 @@ is registered. After sign-in the webapp loads the current candidate, then routes
 onboarding (if incomplete) or to the originally requested page. The return path is
 validated as a same-origin relative path to prevent open redirects.
 
-**Start-up.** A reload clears memory, so the app performs one **silent refresh** on start.
+**Start-up.** A reload clears memory, so the app performs one **silent refresh** on start,
+with the [splash screen](../features/splash-screen.md) shown until it answers.
 Protected content is not rendered until it completes.
 
 **Refresh.** Rotation on every use; reuse of an old refresh token revokes the token family

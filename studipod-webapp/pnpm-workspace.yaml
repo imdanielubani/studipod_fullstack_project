@@ -21,3 +21,10 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@hookform/resolvers@7.0.9'
   - lucide-react@1.79.0
+
+# Security overrides for transitive dependencies. Remove each once every parent
+# package depends on a fixed version itself.
+overrides:
+  # GHSA-ghv9-86vm-4v8m (critical): command injection on Windows below 7.1.0.
+  # Reached only through ESLint tooling; 7.1.2 is the latest patch release.
+  cross-spawn: ^7.1.2
