@@ -207,9 +207,10 @@ function MenuDivider() {
   return <div role="separator" className="h-px bg-line" />;
 }
 
+/** Keyboard hint beside a menu item. Hidden on phones, which have no keyboard shortcuts. */
 function Shortcut({ keys }: { keys: string }) {
   return (
-    <kbd className="rounded-sm bg-subtle px-1 py-0.5 font-mono text-[12px] leading-4 font-medium text-fg-secondary">
+    <kbd className="rounded-sm bg-subtle px-1 py-0.5 font-mono text-[12px] leading-4 font-medium text-fg-secondary max-md:hidden">
       {keys}
     </kbd>
   );
