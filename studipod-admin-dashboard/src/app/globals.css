@@ -242,6 +242,10 @@
   --text-overline--letter-spacing: 0.08em;
   --text-micro: 10px;
   --text-micro--line-height: 16px;
+
+  /* Motion: strong UI curves (utilities ease-ui-out, ease-ui-in-out). */
+  --ease-ui-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ui-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @layer base {

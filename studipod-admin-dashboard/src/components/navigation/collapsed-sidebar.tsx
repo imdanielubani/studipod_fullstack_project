@@ -1,5 +1,6 @@
 'use client';
 
+import { PanelLeft } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ type CollapsedSidebarProps = {
   counts?: NavCounts;
   account: SidebarAccount;
   onExpand: () => void;
+  className?: string;
 };
 
 type OpenFlyout = { groupKey: string; top: number; left: number; viaKeyboard: boolean };
@@ -36,6 +38,7 @@ export function CollapsedSidebar({
   counts = {},
   account,
   onExpand,
+  className,
 }: CollapsedSidebarProps) {
   const [flyout, setFlyout] = useState<OpenFlyout | null>(null);
   const triggerRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -75,21 +78,28 @@ export function CollapsedSidebar({
     .find((group) => group.key === flyout?.groupKey);
 
   return (
-    <aside className="sticky top-0 z-30 flex h-dvh w-[72px] shrink-0 flex-col items-center gap-1 bg-sidebar pt-5 pb-4">
+    <aside className={cn('flex h-full w-[72px] flex-col items-center gap-1 pt-5 pb-4', className)}>
+      {/* The app icon turns into the expand icon on hover or keyboard focus. */}
       <button
         type="button"
         onClick={onExpand}
         aria-label="Expand sidebar"
         title="Expand sidebar"
-        className="rounded-lg focus-visible:shadow-focus focus-visible:outline-none"
+        className="group/expand relative rounded-lg focus-visible:shadow-focus focus-visible:outline-none"
       >
-        <AppIcon />
+        <AppIcon className="transition-opacity duration-150 ease-ui-out group-hover/expand:opacity-0 group-focus-visible/expand:opacity-0" />
+        <span
+          aria-hidden
+          className="absolute inset-0 grid place-items-center rounded-lg bg-sidebar-hover text-white opacity-0 transition-opacity duration-150 ease-ui-out group-hover/expand:opacity-100 group-focus-visible/expand:opacity-100"
+        >
+          <PanelLeft className="size-[18px]" />
+        </span>
       </button>
       <div aria-hidden className="h-3" />
 
       <nav
         aria-label="Main"
-        className="flex min-h-0 w-full flex-1 [scrollbar-width:none] flex-col items-center gap-1 overflow-y-auto"
+        className="flex min-h-0 w-full flex-1 [scrollbar-width:none] flex-col items-center gap-1 overflow-y-auto [&::-webkit-scrollbar]:hidden"
       >
         {sections.map((section) => (
           <Fragment key={section.key}>
@@ -236,7 +246,12 @@ function Flyout({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       style={{ top: position.top, left: position.left }}
-      className="fixed z-40 flex w-[248px] flex-col gap-0.5 rounded-lg border border-white/8 bg-sidebar p-2 shadow-elevation-lg"
+      className={cn(
+        'fixed z-40 flex w-[248px] flex-col gap-0.5 rounded-lg border border-white/8 bg-sidebar p-2 shadow-elevation-lg',
+        // Grows out of the rail: a short fade and nudge from the trigger side.
+        'origin-top-left transition-[opacity,translate,scale] duration-150 ease-ui-out',
+        'starting:-translate-x-1 starting:scale-[0.97] starting:opacity-0',
+      )}
     >
       <p
         id={headingId}

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useId } from 'react';
@@ -75,7 +75,6 @@ function NavGroupItem({ group, active, isOpen, onToggle, counts, onNavigate }: N
   const listId = useId();
   const isActiveGroup = active?.group.key === group.key;
   const count = counts[group.key] ?? 0;
-  const Chevron = isOpen ? ChevronUp : ChevronDown;
   const Icon = group.icon;
 
   return (
@@ -103,10 +102,28 @@ function NavGroupItem({ group, active, isOpen, onToggle, counts, onNavigate }: N
             <span className="sr-only">{`, ${count} need action`}</span>
           </>
         ) : null}
-        <Chevron aria-hidden className="size-4 shrink-0" />
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 transition-transform duration-200 ease-ui-out',
+            isOpen && 'rotate-180',
+          )}
+        />
       </button>
-      {isOpen ? (
-        <ul id={listId} className="mt-0.5 flex flex-col gap-0.5">
+      {/*
+        Always rendered so the pages can slide open and closed (grid rows 0fr to 1fr);
+        a closed list is inert and hidden from assistive technology.
+      */}
+      <div
+        inert={!isOpen}
+        aria-hidden={isOpen ? undefined : true}
+        className={cn(
+          'grid transition-[grid-template-rows] duration-200 ease-ui-out',
+          isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+        )}
+      >
+        {/* The padding keeps the links' focus ring inside the clipped area. */}
+        <ul id={listId} className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-hidden px-1 py-1">
           {group.pages.map((page) => {
             const isCurrent = active?.page.key === page.key;
             const pageCount = counts[page.key] ?? 0;
@@ -138,7 +155,7 @@ function NavGroupItem({ group, active, isOpen, onToggle, counts, onNavigate }: N
             );
           })}
         </ul>
-      ) : null}
+      </div>
     </li>
   );
 }
