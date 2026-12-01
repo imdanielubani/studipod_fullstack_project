@@ -1,0 +1,113 @@
+# Admin account contract (My profile and Security)
+
+> **Status:** proposed by the dashboard; not yet implemented in `studipod-backend`.
+> The code source of truth is `src/features/account/api/contract.ts`. Any change must update
+> that file, this document and the backend together.
+
+These endpoints act on the **signed-in administrator's own account**. Every request carries
+the access token (`Authorization: Bearer …`). Paths are relative to `NEXT_PUBLIC_API_URL`, use
+the standard envelopes from `studipod-backend/docs/api/api-architecture.md` and the optional
+`error.meta` object described in the
+[authentication contract](admin-authentication-contract.md#proposed-envelope-addition-errormeta).
+Every change made through them must be written to the audit log.
+
+## Endpoints
+
+| Method | Path                                         | Body                                                     | Success (`data`)                                                      |
+| ------ | -------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------- |
+| GET    | `admin/me/profile`                           | none                                                     | Profile (below)                                                       |
+| PATCH  | `admin/me/profile`                           | `{ firstName, lastName, displayName, jobTitle, phone? }` | Profile                                                               |
+| GET    | `admin/me/sessions`                          | none                                                     | `Session[]`, this device first                                        |
+| DELETE | `admin/me/sessions/{sessionId}`              | none                                                     | `204`; revokes that session's refresh family                          |
+| POST   | `admin/me/sessions/sign-out-others`          | none                                                     | `{ signedOutCount }`                                                  |
+| GET    | `admin/me/sign-in-activity`                  | none                                                     | `SignInEvent[]` from the last 30 days, newest first                   |
+| POST   | `admin/me/sign-in-activity/{eventId}/report` | none                                                     | `204`; flags a failed attempt as "This wasn't me" and alerts security |
+| POST   | `admin/me/password`                          | `{ currentPassword, newPassword }`                       | `{ otherSessionsSignedOut }`; revokes every other session             |
+
+### Profile
+
+```json
+{
+  "id": "adm_01HV3QK9",
+  "email": "daniel.ubani@studipod.com",
+  "firstName": "Daniel",
+  "lastName": "Ubani",
+  "displayName": "Daniel U.",
+  "jobTitle": "Platform Lead",
+  "phoneMasked": "+234 803 ••• 4214",
+  "status": "ACTIVE",
+  "roles": ["super-admin"],
+  "permissionCount": 52,
+  "sensitivePermissionCount": 9,
+  "memberSince": "2026-01-12T09:30:00.000Z",
+  "timeZone": "Africa/Lagos",
+  "lastSignIn": { "at": "2026-12-01T08:14:00.000Z", "location": "Lagos" },
+  "password": { "lastChangedAt": "2026-10-20T12:00:00.000Z", "maxAgeDays": 90 }
+}
+```
+
+- `displayName`, `jobTitle` and `phoneMasked` are `null` until the administrator sets them.
+- The phone number is never returned in full. `PATCH` omits `phone` to keep the saved number,
+  sends `null` to remove it, or sends a new number in international format (`+` and 8–15 digits).
+- The work email, roles and status are read-only here; only Super Admins change them.
+
+### Session
+
+```json
+{
+  "id": "ses_…",
+  "device": { "label": "Chrome on Windows 11", "kind": "DESKTOP" },
+  "location": "Lagos, NG",
+  "ipMasked": "102.89.•••.14",
+  "lastActiveAt": "2026-12-01T16:45:00.000Z",
+  "isCurrent": true
+}
+```
+
+`kind` is `DESKTOP`, `MOBILE` or `TABLET`. The current session cannot be signed out from this
+list (the administrator uses Sign out instead).
+
+### SignInEvent
+
+```json
+{
+  "id": "evt_…",
+  "type": "SIGN_IN_FAILED",
+  "at": "2026-11-30T22:41:00.000Z",
+  "deviceLabel": null,
+  "location": "Ibadan, NG",
+  "ipMasked": "41.58.•••.7",
+  "failureReason": "WRONG_PASSWORD",
+  "otherSessionsSignedOut": null,
+  "reportedAt": null
+}
+```
+
+`type` is `SIGN_IN_SUCCEEDED`, `SIGN_IN_FAILED` or `PASSWORD_CHANGED`. `failureReason`
+(`WRONG_PASSWORD`, `WRONG_CODE`, `ACCOUNT_LOCKED`) is set for failed attempts only;
+`otherSessionsSignedOut` for password changes only.
+
+## Errors the screens handle
+
+| Code                        | Status | `meta`                  | Where                                                          |
+| --------------------------- | ------ | ----------------------- | -------------------------------------------------------------- |
+| `VALIDATION_FAILED`         | 422    | —                       | `PATCH profile`: `fieldErrors[].field` highlights those fields |
+| `INVALID_CREDENTIALS`       | 400    | `{ attemptsRemaining }` | Change password: wrong current password                        |
+| `ACCOUNT_LOCKED`            | 423    | `{ lockedUntil }`       | Change password: 5 wrong attempts lock for 15 minutes          |
+| `PASSWORD_POLICY_VIOLATION` | 422    | `{ rule }`              | Change password: same rules as password reset                  |
+
+Any other failure shows "Try again" with the `requestId` as the reference to quote.
+
+## Development mock
+
+With `NEXT_PUBLIC_AUTH_MOCK=true` (development builds only) the dashboard uses an in-memory
+mock of these endpoints. Sign in as `daniel.ubani@studipod.com` for the full profile, or as one
+of these (same mock password) to see the other states:
+
+| Email                         | Shows                                                         |
+| ----------------------------- | ------------------------------------------------------------- |
+| `new.admin@studipod.com`      | Profile not set up yet; only this device; no sign-in activity |
+| `profile-error@studipod.com`  | The profile fails to load (reference `err_7d21c`)             |
+| `sessions-error@studipod.com` | Active sessions fail to load (reference `err_3a9f0`)          |
+
+In the mock, the current password for Change password is the mock sign-in password.

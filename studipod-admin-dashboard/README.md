@@ -43,6 +43,8 @@ pnpm dev                 # http://localhost:3200
 Sign in with any `@studipod.com` email, the password `correct-horse-battery` and the code
 `123456`. Every other scenario (locked account, access denied, expired links and so on) is
 listed in the [contract document](docs/api/admin-authentication-contract.md#development-mock).
+My profile and Security use the same switch; their extra test accounts are in the
+[account contract](docs/api/admin-account-contract.md#development-mock).
 Production builds never include the mock.
 
 ## Scripts
