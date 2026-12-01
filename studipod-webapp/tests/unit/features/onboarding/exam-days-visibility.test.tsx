@@ -110,11 +110,54 @@ describe('ExamDaysStep', () => {
       'Wed 15 Sep 2027',
       'Thu 16 Sep 2027',
     ]);
-    expect(screen.getAllByText('09:00 – 12:00')).toHaveLength(2);
+    for (const label of ['Wed 15 Sep 2027', 'Thu 16 Sep 2027']) {
+      expect((screen.getByLabelText(`Start time for ${label}`) as HTMLSelectElement).value).toBe(
+        '09:00',
+      );
+      expect((screen.getByLabelText(`End time for ${label}`) as HTMLSelectElement).value).toBe(
+        '12:00',
+      );
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Wed 15 Sep 2027' }));
     expect(screen.getByText('1 day')).toBeTruthy();
     expect(day('Wednesday 15 September 2027').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('lets each part of the day be narrowed to the candidate’s own times', async () => {
+    const api = await loadOnboardingApi();
+    const saveStep = vi.spyOn(api, 'saveStep');
+    renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
+
+    fireEvent.click(day('Wednesday 15 September 2027'));
+    const optionsOf = (name: string) =>
+      Array.from((screen.getByLabelText(name) as HTMLSelectElement).options, (o) => o.value);
+    const start = 'Start time for Wed 15 Sep 2027';
+    const end = 'End time for Wed 15 Sep 2027';
+
+    // Morning: only morning times, starting from the preset hours.
+    expect(optionsOf(start)[0]).toBe('06:00');
+    expect(optionsOf(start).at(-1)).toBe('12:00');
+    expect(screen.getByText('Any time between 06:00 and 12:00')).toBeTruthy();
+
+    // Afternoon: switches to the afternoon hours and window.
+    fireEvent.click(screen.getByRole('radio', { name: 'Afternoon' }));
+    expect((screen.getByLabelText(start) as HTMLSelectElement).value).toBe('13:00');
+    expect(optionsOf(end)).toEqual(expect.arrayContaining(['12:00', '18:00']));
+    expect(optionsOf(end)).not.toContain('18:30');
+
+    // Evening, narrowed to 19:30 – 21:30.
+    fireEvent.click(screen.getByRole('radio', { name: 'Evening' }));
+    fireEvent.change(screen.getByLabelText(start), { target: { value: '19:30' } });
+    fireEvent.change(screen.getByLabelText(end), { target: { value: '21:30' } });
+    expect(optionsOf(start)).not.toContain('17:30');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(saveStep).toHaveBeenCalledWith('exam-days', {
+        days: [{ date: '2027-09-15', slot: 'evening', start: '19:30', end: '21:30' }],
+      }),
+    );
   });
 
   it('checks custom times and saves every day with its hours', async () => {

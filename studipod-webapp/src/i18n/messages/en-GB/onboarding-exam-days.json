@@ -33,7 +33,6 @@
       "evening": "evening",
       "custom": "custom"
     },
-    "range": "{start} – {end}",
     "from": "From",
     "to": "to",
     "startTime": "Start time for {date}",
@@ -107,7 +106,8 @@
       "bodyShort": "Matches are less accurate without your exam days. You can add them later in My exams.",
       "goBack": "Go back",
       "confirm": "Skip for now"
-    }
+    },
+    "windowHint": "Any time between {start} and {end}"
   },
   "Visibility": {
     "title": "Who can find you?",

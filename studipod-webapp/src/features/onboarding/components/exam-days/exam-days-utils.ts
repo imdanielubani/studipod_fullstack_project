@@ -14,6 +14,16 @@ export const SLOT_TIMES: Record<PresetSlot, { start: string; end: string }> = {
   evening: { start: '18:00', end: '21:00' },
 };
 
+/**
+ * The part of the day each preset covers. Choosing Morning, Afternoon or Evening starts at
+ * the preset hours above; the candidate can then pick their own times inside this window.
+ */
+export const SLOT_WINDOWS: Record<PresetSlot, { start: string; end: string }> = {
+  morning: { start: '06:00', end: '12:00' },
+  afternoon: { start: '12:00', end: '18:00' },
+  evening: { start: '18:00', end: '23:30' },
+};
+
 export const DEFAULT_SLOT: PresetSlot = 'morning';
 
 const MINUTES_PER_STEP = 30;
@@ -28,6 +38,24 @@ export const TIME_OPTIONS: readonly string[] = Array.from(
     return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
   },
 );
+
+/**
+ * Times offered for a slot: the preset's window (ends included), or the whole day for
+ * Custom. A saved time outside the window is kept in the list so it is never lost silently.
+ */
+export function timeOptionsFor(slot: DaySlot, current?: string): readonly string[] {
+  if (slot === 'custom') return TIME_OPTIONS;
+  const { start, end } = SLOT_WINDOWS[slot];
+  const inWindow = TIME_OPTIONS.filter((time) => time >= start && time <= end);
+  return current && !inWindow.includes(current) ? [...inWindow, current].sort() : inWindow;
+}
+
+/** Whether a day still uses its preset's own hours (shown as "morning" rather than a time). */
+export function usesPresetHours(day: Pick<ExamDay, 'slot' | 'start' | 'end'>): boolean {
+  if (day.slot === 'custom') return false;
+  const preset = SLOT_TIMES[day.slot];
+  return day.start === preset.start && day.end === preset.end;
+}
 
 /** Monday-first weekday keys, matching the messages. */
 export const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;

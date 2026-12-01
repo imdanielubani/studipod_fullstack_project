@@ -9,7 +9,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { cn } from '@/lib/utilities/cn';
 
 import { DAY_SLOTS, type DaySlot, type ExamDay } from '../../api';
-import { SLOT_TIMES, TIME_OPTIONS, isTimeRangeValid } from './exam-days-utils';
+import { SLOT_TIMES, SLOT_WINDOWS, isTimeRangeValid, timeOptionsFor } from './exam-days-utils';
 import { useExamDayFormat } from './use-exam-days-format';
 
 type ExamDayCardProps = {
@@ -19,9 +19,11 @@ type ExamDayCardProps = {
 };
 
 /**
- * One picked exam day (design 2.5): the date and a remove ✕, then the time of day. Presets
- * show their hours underneath; Custom swaps them for "From [time] to [time]" in 30-minute
- * steps. Enters with a fade and an 8px rise when the day is picked.
+ * One picked exam day (design 2.5): the date and a remove ✕, then the time of day, then
+ * "From [time] to [time]" in 30-minute steps. Morning, Afternoon and Evening start at their
+ * preset hours and offer only times inside that part of the day (Morning 06:00 – 12:00,
+ * Afternoon 12:00 – 18:00, Evening 18:00 – 23:30); Custom offers the whole day. Enters with
+ * a fade and an 8px rise when the day is picked; the times crossfade when the part changes.
  */
 export function ExamDayCard({ day, onChange, onRemove }: ExamDayCardProps) {
   const t = useTranslations('Onboarding.ExamDays');
@@ -60,18 +62,12 @@ export function ExamDayCard({ day, onChange, onRemove }: ExamDayCardProps) {
         value={day.slot}
         onChange={changeSlot}
       />
-      {day.slot === 'custom' ? (
-        <CustomTimes day={day} label={label} onChange={onChange} />
-      ) : (
-        <p className="animate-fade-in text-caption text-fg-tertiary">
-          {t('range', { start: day.start, end: day.end })}
-        </p>
-      )}
+      <DayTimes key={day.slot} day={day} label={label} onChange={onChange} />
     </li>
   );
 }
 
-function CustomTimes({
+function DayTimes({
   day,
   label,
   onChange,
@@ -91,6 +87,7 @@ function CustomTimes({
           id={`${id}-start`}
           ariaLabel={t('startTime', { date: label })}
           value={day.start}
+          options={timeOptionsFor(day.slot, day.start)}
           onChange={(start) => onChange({ ...day, start })}
         />
         <label htmlFor={`${id}-end`} className="text-body-sm text-fg-secondary">
@@ -100,6 +97,7 @@ function CustomTimes({
           id={`${id}-end`}
           ariaLabel={t('endTime', { date: label })}
           value={day.end}
+          options={timeOptionsFor(day.slot, day.end)}
           onChange={(end) => onChange({ ...day, end })}
           isInvalid={!isValid}
           describedBy={isValid ? undefined : errorId}
@@ -107,6 +105,9 @@ function CustomTimes({
         />
       </div>
       {isValid ? null : <FieldMessage id={errorId}>{t('endBeforeStart')}</FieldMessage>}
+      {isValid && day.slot !== 'custom' ? (
+        <p className="text-caption text-fg-tertiary">{t('windowHint', SLOT_WINDOWS[day.slot])}</p>
+      ) : null}
     </div>
   );
 }
@@ -115,6 +116,7 @@ type TimeSelectProps = {
   id: string;
   ariaLabel: string;
   value: string;
+  options: readonly string[];
   onChange: (value: string) => void;
   isInvalid?: boolean;
   describedBy?: string;
@@ -126,6 +128,7 @@ function TimeSelect({
   id,
   ariaLabel,
   value,
+  options,
   onChange,
   isInvalid = false,
   describedBy,
@@ -147,7 +150,7 @@ function TimeSelect({
           isInvalid ? 'border-danger' : 'border-line hover:border-line-strong',
         )}
       >
-        {TIME_OPTIONS.map((time) => (
+        {options.map((time) => (
           <option key={time} value={time}>
             {time}
           </option>

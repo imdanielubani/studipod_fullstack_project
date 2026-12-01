@@ -5,7 +5,12 @@ import { useTranslations } from 'next-intl';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { ExamDay, OnboardingProgress } from '../../api';
-import { dateParts, gmtOffset, parseExamMonth } from '../exam-days/exam-days-utils';
+import {
+  dateParts,
+  gmtOffset,
+  parseExamMonth,
+  usesPresetHours,
+} from '../exam-days/exam-days-utils';
 import { usePrimaryExamName, useExamDayFormat } from '../exam-days/use-exam-days-format';
 import { usePreviewLabels } from './use-preview-labels';
 
@@ -71,7 +76,10 @@ export function VisibilityPreview({
           .map((day) =>
             t('dayWithTime', {
               date: shortDate(day.date),
-              time: day.slot === 'custom' ? day.start : tDays(`slotsLower.${day.slot}`),
+              time:
+                day.slot !== 'custom' && usesPresetHours(day)
+                  ? tDays(`slotsLower.${day.slot}`)
+                  : day.start,
             }),
           )
           .join(t('separator'))
