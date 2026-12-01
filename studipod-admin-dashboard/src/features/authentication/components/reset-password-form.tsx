@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { Circle, CircleCheck, CircleX, Clock, LoaderCircle, Lock } from 'lucide-react';
+import { Clock, LoaderCircle, Lock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -11,7 +11,6 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { PasswordField } from '@/components/ui/text-field';
 import { getPublicLinks } from '@/config/env';
-import { cn } from '@/lib/utils';
 import { isApiError } from '@/services/http/api-error';
 
 import {
@@ -21,11 +20,7 @@ import {
   type PasswordPolicyRule,
 } from '../api';
 import { notifyRequestFailure } from '../lib/feedback';
-import {
-  passwordRuleChecks,
-  setPasswordSchema,
-  type SetPasswordValues,
-} from '../schemas/auth-schemas';
+import { setPasswordSchema, type SetPasswordValues } from '../schemas/auth-schemas';
 import { useAuthFlowStore } from '../session/auth-flow-store';
 import {
   AuthHeading,
@@ -34,15 +29,7 @@ import {
   IconBadge,
   SecurityNote,
 } from './auth-ui';
-
-const POLICY_MESSAGES: Record<PasswordPolicyRule, string> = {
-  TOO_SHORT: 'Use at least 12 characters.',
-  TOO_LONG: 'Use at most 128 characters.',
-  NO_UPPERCASE: 'Include at least one uppercase letter.',
-  NO_SPECIAL_CHARACTER: 'Include at least one special character, such as ! @ # or -.',
-  CONTAINS_PERSONAL_INFO: 'Don’t include your name or email.',
-  BREACHED: 'This password has appeared in a data breach. Choose a different one.',
-};
+import { buildPasswordRules, PasswordRules, POLICY_MESSAGES } from './password-rules';
 
 export function ResetPasswordForm({ token }: { token: string | null }) {
   const [isLinkInvalid, setIsLinkInvalid] = useState(false);
@@ -126,13 +113,7 @@ function ChooseNewPassword({
     control,
     name: ['password', 'confirmPassword'],
   });
-  const checks = passwordRuleChecks(password, email);
-  const meetsClientRules =
-    checks.minLength &&
-    checks.maxLength &&
-    checks.hasUppercase &&
-    checks.hasSpecialCharacter &&
-    checks.noPersonalInfo;
+  const { rules, meetsClientRules } = buildPasswordRules(password, email, rejectedRule);
   const canSubmit = meetsClientRules && confirmPassword.length > 0;
 
   const onSubmit = handleSubmit(async (values) => {
@@ -163,32 +144,6 @@ function ChooseNewPassword({
       notifyRequestFailure(error);
     }
   });
-
-  const rules: ReadonlyArray<{ label: string; state: RuleState }> = [
-    { label: 'At least 12 characters', state: checks.minLength ? 'met' : 'pending' },
-    {
-      label: 'At least 1 uppercase letter (A–Z)',
-      state: rejectedRule === 'NO_UPPERCASE' ? 'failed' : checks.hasUppercase ? 'met' : 'pending',
-    },
-    {
-      label: 'At least 1 special character (such as ! @ # -)',
-      state:
-        rejectedRule === 'NO_SPECIAL_CHARACTER'
-          ? 'failed'
-          : checks.hasSpecialCharacter
-            ? 'met'
-            : 'pending',
-    },
-    {
-      label: 'Doesn’t include your name or email',
-      state:
-        rejectedRule === 'CONTAINS_PERSONAL_INFO' || (password.length > 0 && !checks.noPersonalInfo)
-          ? 'failed'
-          : checks.noPersonalInfo
-            ? 'met'
-            : 'pending',
-    },
-  ];
 
   return (
     <div className="flex w-full max-w-[400px] flex-col gap-6">
@@ -233,42 +188,6 @@ function ChooseNewPassword({
       </form>
       <SecurityNote>Updating your password signs you out on every other device.</SecurityNote>
     </div>
-  );
-}
-
-type RuleState = 'met' | 'pending' | 'failed';
-
-const ruleStyles: Record<
-  RuleState,
-  { Icon: typeof Circle; icon: string; text: string; sr: string }
-> = {
-  met: { Icon: CircleCheck, icon: 'text-icon-success', text: 'text-success-fg', sr: 'Met' },
-  pending: { Icon: Circle, icon: 'text-fg-disabled', text: 'text-fg-secondary', sr: 'Required' },
-  failed: { Icon: CircleX, icon: 'text-icon-danger', text: 'text-danger-fg', sr: 'Not met' },
-};
-
-function PasswordRules({
-  id,
-  rules,
-}: {
-  id: string;
-  rules: ReadonlyArray<{ label: string; state: RuleState }>;
-}) {
-  return (
-    <ul id={id} aria-label="Password requirements" className="flex flex-col gap-1.5">
-      {rules.map(({ label, state }) => {
-        const { Icon, icon, text, sr } = ruleStyles[state];
-        return (
-          <li key={label} className={cn('flex items-center gap-2 text-caption', text)}>
-            <Icon aria-hidden className={cn('size-3.5 shrink-0', icon)} />
-            <span>
-              <span className="sr-only">{sr}: </span>
-              {label}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
