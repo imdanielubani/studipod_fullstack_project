@@ -70,6 +70,15 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           ].join('\n\n'),
         )
         .setVersion(settings.apiVersion)
+        .addTag('Health', 'Liveness and readiness checks for load balancers and orchestrators.')
+        .addTag(
+          'Admin authentication',
+          'Admin dashboard sign-in: password and emailed code, sessions, refresh, sign-out, password reset and access requests.',
+        )
+        .addTag(
+          'Admin account',
+          "The signed-in administrator's own account (My profile and Security): profile, active sessions, sign-in activity and change password. Every route needs the access token.",
+        )
         .addBearerAuth(
           {
             type: 'http',
