@@ -4,6 +4,7 @@ import { safeNextPath } from '@/constants/routes';
 import { AUTH_ERROR_CODES } from '@/features/authentication/api/contract';
 import { createMockAuthApi } from '@/features/authentication/api/mock-auth-api';
 import {
+  assessPassword,
   checkPasswordRules,
   meetsPasswordRules,
   passwordStrength,
@@ -38,9 +39,34 @@ describe('password rules', () => {
 
   it('rates strength from too weak to strong', () => {
     expect(passwordStrength('abc123')).toBe(1);
-    expect(passwordStrength('abcd1234')).toBe(2);
-    expect(passwordStrength('abcdefgh1234')).toBe(3);
-    expect(passwordStrength('Abcdefgh1234!')).toBe(4);
+    expect(passwordStrength('sunflower7')).toBe(2);
+    expect(passwordStrength('Practise2026')).toBe(3);
+    expect(passwordStrength('Tr0ub4dor&3x')).toBe(4);
+    expect(passwordStrength('correct horse battery 9')).toBe(4);
+  });
+
+  it('rates common passwords as too weak, even with look-alike swaps', () => {
+    expect(assessPassword('Password123')).toEqual({ score: 1, hint: 'common' });
+    expect(assessPassword('P@ssw0rd1')).toEqual({ score: 1, hint: 'common' });
+    expect(assessPassword('2026Welcome!')).toEqual({ score: 1, hint: 'common' });
+  });
+
+  it('marks down repeats, sequences and keyboard runs', () => {
+    expect(assessPassword('mnopqrst1')).toEqual({ score: 1, hint: 'pattern' });
+    expect(assessPassword('Qwerty7Plum!')).toMatchObject({ hint: 'pattern' });
+    expect(assessPassword('Plum0000tree')).toMatchObject({ hint: 'pattern' });
+  });
+
+  it('marks down passwords built from the candidate’s name or email', () => {
+    const context = ['Amara', 'Okafor', 'amara.okafor@example.com'];
+    expect(assessPassword('Okafor2026!x', context)).toEqual({ score: 2, hint: 'personal' });
+    expect(assessPassword('Okafor2026!x')).toEqual({ score: 4, hint: null });
+  });
+
+  it('suggests the next improvement until the password is strong', () => {
+    expect(assessPassword('sunflower7').hint).toBe('longer');
+    expect(assessPassword('sunflowerfield7').hint).toBe('variety');
+    expect(assessPassword('abc')).toEqual({ score: 1, hint: null });
   });
 });
 

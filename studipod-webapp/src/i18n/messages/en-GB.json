@@ -57,7 +57,22 @@
         "number": "A number",
         "label": "Password must have"
       },
-      "emailPlaceholder": "name@gmail.com"
+      "emailPlaceholder": "name@gmail.com",
+      "strength": {
+        "label": "Strength",
+        "tooWeak": "Too weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong",
+        "hints": {
+          "common": "This is a commonly used password",
+          "personal": "Avoid using your name or email",
+          "pattern": "Avoid repeats and sequences like 1234 or qwerty",
+          "longer": "Make it longer — 12+ characters is better",
+          "variety": "Add capitals or symbols to make it stronger"
+        }
+      },
+      "newPasswordPlaceholder": "Create a password"
     },
     "Sso": {
       "google": "Google",
@@ -173,13 +188,6 @@
       "newPassword": "New password",
       "confirmPassword": "Confirm new password",
       "mismatch": "Passwords don’t match",
-      "strength": {
-        "label": "Password strength",
-        "tooWeak": "Too weak",
-        "fair": "Fair",
-        "good": "Good",
-        "strong": "Strong"
-      },
       "logOutOthers": "Log me out of all other devices",
       "submit": "Update password",
       "submitting": "Updating password…",
@@ -191,7 +199,8 @@
       "updatedBodyKeptDevices": "Log in with your new password.",
       "logIn": "Log in",
       "toastTitle": "Password updated",
-      "toastBody": "We’ve emailed you a confirmation."
+      "toastBody": "We’ve emailed you a confirmation.",
+      "confirmPlaceholder": "Re-enter your new password"
     },
     "LogOut": {
       "title": "Log out of StudiPod?",

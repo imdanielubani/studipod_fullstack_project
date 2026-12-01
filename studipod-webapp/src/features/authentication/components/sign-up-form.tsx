@@ -22,6 +22,7 @@ import { AuthDivider, AuthFooterLink, AuthHeading, AuthNote, TextLink } from './
 import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
 import { PasswordRules } from './password-rules';
+import { PasswordStrength } from './password-strength';
 import { SsoButtons, SsoConnecting } from './sso-buttons';
 
 type Problem =
@@ -49,7 +50,10 @@ export function SignUpForm() {
     defaultValues: { firstName: '', lastName: '', email: '', password: '', acceptedTerms: false },
     reValidateMode: 'onChange',
   });
-  const password = useWatch({ control, name: 'password' });
+  const [password, firstName, lastName, email] = useWatch({
+    control,
+    name: ['password', 'firstName', 'lastName', 'email'],
+  });
 
   // Fields are disabled during the request; return focus to the email that needs changing.
   useEffect(() => {
@@ -169,17 +173,21 @@ export function SignUpForm() {
           label={t('Common.password')}
           showLabel={t('Common.show')}
           hideLabel={t('Common.hide')}
+          placeholder={t('Common.newPasswordPlaceholder')}
           autoComplete="new-password"
           maxLength={PASSWORD_MAX_LENGTH}
           disabled={disabled}
           isInvalid={Boolean(errors.password)}
           aria-describedby="sign-up-password-rules"
           footer={
-            <PasswordRules
-              id="sign-up-password-rules"
-              password={password}
-              showErrors={submitCount > 0 && Boolean(errors.password)}
-            />
+            <>
+              <PasswordStrength password={password} context={[firstName, lastName, email]} />
+              <PasswordRules
+                id="sign-up-password-rules"
+                password={password}
+                showErrors={submitCount > 0 && Boolean(errors.password)}
+              />
+            </>
           }
           {...register('password')}
         />

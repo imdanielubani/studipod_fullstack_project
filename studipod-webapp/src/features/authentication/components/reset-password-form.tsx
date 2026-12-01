@@ -120,6 +120,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       {link.kind === 'valid' && token ? (
         <ResetFields
           token={token}
+          email={link.email}
           failure={submitFailure}
           onFailure={(failure) => {
             if (isLinkInvalid(failure)) setLinkExpiredOnSubmit(true);
@@ -144,13 +145,22 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
 
 type ResetFieldsProps = {
   token: string;
+  /** Account the link belongs to; a password built from it rates lower. */
+  email: string;
   failure: AuthFailure | null;
   onFailure: (failure: AuthFailure) => void;
   onUpdated: (loggedOutOthers: boolean) => void;
   onRetryFailure: () => void;
 };
 
-function ResetFields({ token, failure, onFailure, onUpdated, onRetryFailure }: ResetFieldsProps) {
+function ResetFields({
+  token,
+  email,
+  failure,
+  onFailure,
+  onUpdated,
+  onRetryFailure,
+}: ResetFieldsProps) {
   const t = useTranslations('Auth');
   const messageFor = useMessageKey();
   const {
@@ -190,6 +200,7 @@ function ResetFields({ token, failure, onFailure, onUpdated, onRetryFailure }: R
           label={t('Reset.newPassword')}
           showLabel={t('Common.show')}
           hideLabel={t('Common.hide')}
+          placeholder={t('Common.newPasswordPlaceholder')}
           autoComplete="new-password"
           maxLength={PASSWORD_MAX_LENGTH}
           disabled={isSubmitting}
@@ -197,7 +208,7 @@ function ResetFields({ token, failure, onFailure, onUpdated, onRetryFailure }: R
           aria-describedby="reset-password-rules"
           footer={
             <>
-              <PasswordStrength password={password} />
+              <PasswordStrength password={password} context={[email]} />
               <PasswordRules
                 id="reset-password-rules"
                 password={password}
@@ -212,6 +223,7 @@ function ResetFields({ token, failure, onFailure, onUpdated, onRetryFailure }: R
           label={t('Reset.confirmPassword')}
           showLabel={t('Common.show')}
           hideLabel={t('Common.hide')}
+          placeholder={t('Reset.confirmPlaceholder')}
           autoComplete="new-password"
           maxLength={PASSWORD_MAX_LENGTH}
           disabled={isSubmitting}

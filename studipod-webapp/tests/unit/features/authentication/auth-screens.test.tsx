@@ -67,6 +67,24 @@ describe('SignUpForm', () => {
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Log in →' }).getAttribute('href')).toBe('/login');
   });
+  it('rates the password as it is typed and gives one tip', () => {
+    renderWithIntl(<SignUpForm />);
+    const password = screen.getByLabelText('Password');
+    expect(password.getAttribute('placeholder')).toBe('Create a password');
+    expect(screen.queryByText(/^Strength/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Okafor' } });
+    fireEvent.change(password, { target: { value: 'Password123' } });
+    expect(screen.getByText('Too weak')).toBeTruthy();
+    expect(screen.getByText(/This is a commonly used password/)).toBeTruthy();
+
+    fireEvent.change(password, { target: { value: 'Okafor2026!x' } });
+    expect(screen.getByText('Fair')).toBeTruthy();
+    expect(screen.getByText(/Avoid using your name or email/)).toBeTruthy();
+
+    fireEvent.change(password, { target: { value: 'Tr0ub4dor&3x' } });
+    expect(screen.getByText('Strong')).toBeTruthy();
+  });
 });
 
 describe('LogInForm', () => {
