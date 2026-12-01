@@ -61,8 +61,29 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
       app,
       new DocumentBuilder()
         .setTitle('Studipod API')
+        .setDescription(
+          [
+            'Successful responses are `{ "data": … }`; errors are `{ "error": { code, message, details?, meta?, requestId } }`.',
+            'Clients branch on `error.code`. Send an `X-Request-Id` header to correlate requests with server logs.',
+            'Admin routes need `Authorization: Bearer <accessToken>` from the sign-in or refresh response.',
+            'Refresh and sign-out use the HttpOnly `studipod_admin_refresh` cookie, which the browser sends from the admin dashboard; they cannot be tried from this page.',
+          ].join('\n\n'),
+        )
         .setVersion(settings.apiVersion)
-        .addBearerAuth()
+        .addBearerAuth(
+          {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+            description: 'Admin access token',
+          },
+          'accessToken',
+        )
+        .addCookieAuth(
+          'studipod_admin_refresh',
+          { type: 'apiKey', in: 'cookie', description: 'Admin refresh token (HttpOnly)' },
+          'refreshCookie',
+        )
         .build(),
     );
     SwaggerModule.setup(`${settings.apiPrefix}/docs`, app, document);

@@ -1,0 +1,75 @@
+import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
+import { createTestApp, type TestApp } from './support/test-app';
+
+type Operation = { responses: Record<string, { content?: Record<string, { examples?: object }> }> };
+
+let t: TestApp;
+let document: OpenAPIObject;
+
+beforeAll(async () => {
+  t = await createTestApp();
+  document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
+}, 60_000);
+
+afterAll(async () => {
+  await t.app.close();
+});
+
+function operation(path: string): Operation {
+  const post = (document.paths[`/api/v1/admin/auth/${path}`] as { post?: Operation } | undefined)
+    ?.post;
+  if (!post) throw new Error(`${path} is not documented`);
+  return post;
+}
+
+function exampleCodes(path: string, status: string): string[] {
+  const content = operation(path).responses[status]?.content?.['application/json'];
+  return Object.keys(content?.examples ?? {}).sort();
+}
+
+describe('OpenAPI document', () => {
+  it('documents every admin auth endpoint with its success status', () => {
+    const expected: Record<string, string> = {
+      'sign-in': '200',
+      'sign-in/verify': '200',
+      'sign-in/resend-code': '200',
+      refresh: '200',
+      'sign-out': '204',
+      'password/forgot': '202',
+      'password/reset/validate': '200',
+      'password/reset': '204',
+      'access-requests': '202',
+    };
+    for (const [path, status] of Object.entries(expected)) {
+      expect(Object.keys(operation(path).responses)).toContain(status);
+      expect(Object.keys(operation(path).responses)).toContain('429');
+    }
+  });
+
+  it('lists the contract error codes as examples', () => {
+    expect(exampleCodes('sign-in', '401')).toEqual(['INVALID_CREDENTIALS']);
+    expect(exampleCodes('sign-in', '403')).toEqual(['ADMIN_ACCESS_DENIED']);
+    expect(exampleCodes('sign-in', '423')).toEqual(['ACCOUNT_LOCKED']);
+    expect(exampleCodes('sign-in/verify', '400')).toEqual(['CODE_INCORRECT', 'VALIDATION_FAILED']);
+    expect(exampleCodes('sign-in/verify', '410')).toEqual(['CHALLENGE_EXPIRED', 'CODE_EXPIRED']);
+    expect(exampleCodes('sign-in/resend-code', '429')).toEqual(['RATE_LIMITED', 'RESEND_TOO_SOON']);
+    expect(exampleCodes('password/reset', '422')).toEqual(['PASSWORD_POLICY_VIOLATION']);
+    expect(exampleCodes('refresh', '401')).toEqual(['UNAUTHENTICATED']);
+  });
+
+  it('describes the session model returned by verify and refresh', () => {
+    const schemas = document.components?.schemas ?? {};
+    expect(Object.keys(schemas)).toEqual(
+      expect.arrayContaining([
+        'AdminSessionDoc',
+        'AdministratorDoc',
+        'SignInChallengeDoc',
+        'ApiErrorEnvelopeDoc',
+      ]),
+    );
+    const verify = operation('sign-in/verify').responses['200']?.content?.['application/json'] as {
+      schema?: { properties?: { data?: { $ref?: string } } };
+    };
+    expect(verify.schema?.properties?.data?.$ref).toBe('#/components/schemas/AdminSessionDoc');
+  });
+});
