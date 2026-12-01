@@ -77,8 +77,8 @@ services:
   api:
     profiles: [app]
     build:
-      context: ..
-      dockerfile: studipod-backend/Dockerfile
+      context: .
+      dockerfile: Dockerfile
       target: runtime
     restart: unless-stopped
     env_file: .env
