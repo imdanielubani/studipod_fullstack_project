@@ -13,12 +13,13 @@ Real `.env*` files are git-ignored and excluded from the Docker build context.
 Inlined into the browser bundle by `next build`. **Public by design: never put a secret in a
 `NEXT_PUBLIC_*` variable.** Changing one requires a rebuild. Validated by `src/config/env.ts`.
 
-| Variable                  | Local                          | Production                        | Purpose                   |
-| ------------------------- | ------------------------------ | --------------------------------- | ------------------------- |
-| `NEXT_PUBLIC_APP_URL`     | `http://localhost:3100`        | `https://app.studipod.com`        | This app's public origin  |
-| `NEXT_PUBLIC_API_URL`     | `http://localhost:3000/api/v1` | `https://api.studipod.com/api/v1` | REST API base (versioned) |
-| `NEXT_PUBLIC_WS_URL`      | `ws://localhost:3001`          | `wss://ws.studipod.com`           | Socket.IO gateway         |
-| `NEXT_PUBLIC_LIVEKIT_URL` | LiveKit Cloud dev project      | LiveKit Cloud production project  | Video room connection     |
+| Variable                  | Local                          | Production                        | Purpose                    |
+| ------------------------- | ------------------------------ | --------------------------------- | -------------------------- |
+| `NEXT_PUBLIC_APP_URL`     | `http://localhost:3100`        | `https://app.studipod.com`        | This app's public origin   |
+| `NEXT_PUBLIC_API_URL`     | `http://localhost:3000/api/v1` | `https://api.studipod.com/api/v1` | REST API base (versioned)  |
+| `NEXT_PUBLIC_WS_URL`      | `ws://localhost:3001`          | `wss://ws.studipod.com`           | Socket.IO gateway          |
+| `NEXT_PUBLIC_LIVEKIT_URL` | LiveKit Cloud dev project      | LiveKit Cloud production project  | Video room connection      |
+| `NEXT_PUBLIC_AUTH_MOCK`   | `true`                         | unset (ignored in production)     | Development-only auth mock |
 
 Staging uses the same keys with staging hosts (for example `https://app.staging.studipod.com`,
 `https://api.staging.studipod.com/api/v1`).

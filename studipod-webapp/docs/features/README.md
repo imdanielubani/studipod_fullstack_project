@@ -1,7 +1,7 @@
 # Feature modules
 
-Each product capability has a folder in `src/features`. Implemented so far: `splash`
-([splash screen](splash-screen.md)) and the start-up session check in `authentication`.
+Each product capability has a folder in `src/features`. Implemented so far: `splash`, `authentication` (sign up, log in, Google/Apple, verify email, forgot and reset password, log out and delete account dialogs; see [requirements](../api-integration/candidate-authentication-requirements.md))
+([splash screen](splash-screen.md)).
 The other folders are reserved.
 
 ## Module layout

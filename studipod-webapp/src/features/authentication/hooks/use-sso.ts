@@ -1,0 +1,68 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+import { useSessionStore } from '@/stores/session-store';
+
+import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
+import { classifyAuthError, isAbort, metaString, type AuthFailure } from '../lib/errors';
+
+export type SsoProblem =
+  | { kind: 'closed'; provider: SsoProvider }
+  | { kind: 'has-password'; provider: SsoProvider; email: string }
+  | { kind: 'failure'; failure: AuthFailure; provider: SsoProvider };
+
+type UseSsoOptions = {
+  onSuccess: (session: Session) => void;
+  onProblem: (problem: SsoProblem) => void;
+};
+
+/** Google / Apple sign-in: tracks the "Connecting" state and maps provider outcomes. */
+export function useSso({ onSuccess, onProblem }: UseSsoOptions) {
+  const [provider, setProvider] = useState<SsoProvider | null>(null);
+  const controllerRef = useRef<AbortController | null>(null);
+  const setSession = useSessionStore((state) => state.setSession);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  const start = async (selected: SsoProvider) => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setProvider(selected);
+    try {
+      const api = await loadAuthApi();
+      const session = await api.logInWithProvider({
+        provider: selected,
+        signal: controller.signal,
+      });
+      // Cancelled or left the page while the provider finished: ignore the result.
+      if (controller.signal.aborted) return;
+      setSession(session);
+      onSuccess(session);
+    } catch (error: unknown) {
+      if (isAbort(error) || controller.signal.aborted) return;
+      setProvider(null);
+      const failure = classifyAuthError(error);
+      if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.ssoCancelled) {
+        onProblem({ kind: 'closed', provider: selected });
+      } else if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.ssoEmailHasPassword) {
+        onProblem({
+          kind: 'has-password',
+          provider: selected,
+          email: metaString(failure.meta, 'email') ?? '',
+        });
+      } else {
+        onProblem({ kind: 'failure', failure, provider: selected });
+      }
+    }
+  };
+
+  const cancel = () => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setProvider(null);
+  };
+
+  return { connecting: provider, start: (selected: SsoProvider) => void start(selected), cancel };
+}

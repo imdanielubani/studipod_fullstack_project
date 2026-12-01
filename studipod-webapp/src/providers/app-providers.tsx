@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useState, type ReactNode } from 'react';
 
+import { Toaster } from '@/components/ui/toast';
 import { createQueryClient } from '@/lib/api/query-client';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -30,6 +31,7 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
       <QueryClientProvider client={queryClient}>
         {children}
         {isProduction ? null : <ReactQueryDevtools initialIsOpen={false} />}
+        <Toaster />
       </QueryClientProvider>
     </SerwistProvider>
   );

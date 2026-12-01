@@ -1,11 +1,54 @@
 import type { Route } from 'next';
 
 /**
- * Destinations used outside their own feature. Log in and Home are typed as routes ahead
- * of their screens, which are built next; until then they resolve to the not-found page.
+ * Destinations used outside their own feature. Routes whose screens are not built yet
+ * (Home, onboarding, marketing pages, Settings) are typed ahead of them and resolve to the
+ * not-found page until then.
  */
 export const ROUTES = {
   splash: '/',
+  signUp: '/signup' as Route,
   login: '/login' as Route,
+  verifyEmail: '/verify-email' as Route,
+  forgotPassword: '/forgot-password' as Route,
+  resetPassword: '/reset-password' as Route,
+  accountDeleted: '/account-deleted' as Route,
   home: '/home' as Route,
+  onboarding: '/onboarding' as Route,
+  settingsData: '/settings/data' as Route,
+  howItWorks: '/how-it-works' as Route,
+  pricing: '/pricing' as Route,
+  help: '/help' as Route,
+  terms: '/terms' as Route,
+  privacy: '/privacy' as Route,
 } as const satisfies Record<string, Route>;
+
+/** Public marketing site ("Go to studipod.com" after deleting an account). */
+export const MARKETING_SITE_URL = 'https://studipod.com';
+
+/** Reasons the Log in page can be opened with (`/login?reason=…`). */
+export const LOGIN_REASONS = {
+  sessionExpired: 'session-expired',
+  signedOut: 'signed-out',
+} as const;
+
+const REDIRECT_BASE = 'http://studipod.invalid';
+const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\\]/;
+
+/**
+ * Only same-site paths are accepted as a post-login destination, so a crafted `next`
+ * parameter cannot send the candidate to another site. The value is resolved the way the
+ * browser would (which strips tabs and newlines), and anything that leaves the origin, or
+ * contains control characters or backslashes, is refused.
+ */
+export function safeNextPath(next: string | null | undefined): Route | null {
+  if (!next || !next.startsWith('/') || UNSAFE_CHARACTERS.test(next)) return null;
+  let url: URL;
+  try {
+    url = new URL(next, REDIRECT_BASE);
+  } catch {
+    return null;
+  }
+  if (url.origin !== REDIRECT_BASE) return null;
+  return `${url.pathname}${url.search}${url.hash}` as Route;
+}

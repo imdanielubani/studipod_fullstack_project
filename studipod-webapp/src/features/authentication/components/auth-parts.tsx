@@ -1,0 +1,113 @@
+import Link from 'next/link';
+import type { Route } from 'next';
+import type { ReactNode } from 'react';
+
+import { cn } from '@/lib/utilities/cn';
+
+type AuthHeadingProps = {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  badge?: ReactNode;
+  /** Status screens centre their heading (e.g. "Connecting to Google…"). */
+  centred?: boolean;
+};
+
+/** H1 30/38 bold on desktop, 24/32 semibold on phones; 14/20 secondary subtitle. */
+export function AuthHeading({ title, subtitle, badge, centred = false }: AuthHeadingProps) {
+  return (
+    <div className={cn('flex flex-col gap-4', centred && 'items-center text-center')}>
+      {badge}
+      <div className="flex flex-col gap-2">
+        <h1 className="text-h2 font-semibold text-fg lg:text-h1 lg:font-bold">{title}</h1>
+        {subtitle ? <p className="text-body-md text-fg-secondary">{subtitle}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+/** "or log in with email" rule. */
+export function AuthDivider({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span aria-hidden className="h-px flex-1 bg-line" />
+      <p className="text-caption text-fg-tertiary">{children}</p>
+      <span aria-hidden className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
+
+/** Centred "Lead text + link" line, e.g. "New to StudiPod? Create an account". */
+export function AuthFooterLink({
+  lead,
+  href,
+  children,
+}: {
+  lead?: ReactNode;
+  href: Route;
+  children: ReactNode;
+}) {
+  return (
+    <p className="flex flex-wrap justify-center gap-1 text-body-md">
+      {lead ? <span className="text-fg-secondary">{lead}</span> : null}
+      <TextLink href={href} className="font-medium">
+        {children}
+      </TextLink>
+    </p>
+  );
+}
+
+/** Small print: 12/16 tertiary, centred. */
+export function AuthNote({ children }: { children: ReactNode }) {
+  return <p className="text-center text-caption text-fg-tertiary">{children}</p>;
+}
+
+/** Inline brand link with the shared focus ring. */
+export function TextLink({
+  href,
+  className,
+  children,
+}: {
+  href: Route;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'rounded-sm text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none',
+        className,
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/** Inline action styled as a link (e.g. "resend the code", "Try again →"). */
+export function TextAction({
+  onClick,
+  disabled,
+  className,
+  children,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        'cursor-pointer rounded-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none',
+        'disabled:cursor-not-allowed disabled:text-fg-disabled disabled:no-underline',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}

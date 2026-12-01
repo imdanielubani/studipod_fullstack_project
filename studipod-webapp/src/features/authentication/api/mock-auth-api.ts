@@ -1,0 +1,231 @@
+import { ApiError, CLIENT_ERROR_CODES } from '@/lib/api/api-error';
+
+import { AUTH_ERROR_CODES, type AuthApi, type Candidate, type Session } from './contract';
+
+/**
+ * Development-only stand-in for the candidate authentication API, so every designed state
+ * can be reached without a backend. Never bundled in production (see ./index.ts).
+ *
+ * Seeded account: daniel.ubani@nhs.net / Password123
+ * - Wrong password 5 times: logging in pauses for 15 minutes.
+ * - Any email starting "offline@": behaves as if the API cannot be reached.
+ * - Sign-up with an existing email: "This email already has an account".
+ * - Verification code: 123456 is correct; 5 wrong codes trigger "Too many tries".
+ * - Forgot password with an email starting "error@": "Couldn't send the link".
+ * - Reset link token "expired": "This link has expired"; any other token is valid.
+ * - Google completes sign-in; Apple reports that the email already has a password.
+ */
+
+const LOCK_AFTER_FAILURES = 5;
+const LOCK_MS = 15 * 60_000;
+const CODE_ATTEMPTS = 5;
+const RESEND_COOLDOWN_MS = 60_000;
+const ACCESS_TOKEN_TTL_MS = 15 * 60_000;
+const LATENCY_MS = 700;
+const SSO_LATENCY_MS = 2_500;
+const CORRECT_CODE = '123456';
+const EXPIRED_TOKEN = 'expired';
+
+type Account = Candidate & { password: string };
+
+const delay = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    });
+  });
+
+function fail(status: number, code: string, message: string, meta: Record<string, unknown> = {}) {
+  return new ApiError({ status, code, message, meta });
+}
+
+function networkFailure() {
+  return new ApiError({
+    status: 0,
+    code: CLIENT_ERROR_CODES.network,
+    message: 'The server could not be reached.',
+  });
+}
+
+export function createMockAuthApi(): AuthApi {
+  const accounts = new Map<string, Account>([
+    [
+      'daniel.ubani@nhs.net',
+      {
+        id: '0192f0c4-0000-7000-8000-000000000001',
+        email: 'daniel.ubani@nhs.net',
+        firstName: 'Daniel',
+        lastName: 'Ubani',
+        emailVerified: true,
+        password: 'Password123',
+      },
+    ],
+  ]);
+  const failures = new Map<string, { count: number; lockedUntil: number }>();
+  let current: Account | null = null;
+  let codeAttempts = 0;
+  let resendAvailableAt = 0;
+
+  const key = (email: string) => email.trim().toLowerCase();
+
+  const sessionFor = (account: Account): Session => {
+    current = account;
+    const { password: _password, ...candidate } = account;
+    return {
+      accessToken: `mock.${crypto.randomUUID()}`,
+      accessTokenExpiresAt: new Date(Date.now() + ACCESS_TOKEN_TTL_MS).toISOString(),
+      candidate,
+    };
+  };
+
+  const startVerification = () => {
+    codeAttempts = 0;
+    resendAvailableAt = Date.now() + RESEND_COOLDOWN_MS;
+    return { resendAvailableAt: new Date(resendAvailableAt).toISOString() };
+  };
+
+  return {
+    async signUp({ firstName, lastName, email, password }) {
+      await delay(LATENCY_MS);
+      if (key(email).startsWith('offline@')) throw networkFailure();
+      if (accounts.has(key(email))) {
+        throw fail(
+          409,
+          AUTH_ERROR_CODES.emailAlreadyRegistered,
+          'This email already has an account.',
+        );
+      }
+      const account: Account = {
+        id: crypto.randomUUID(),
+        email: email.trim(),
+        firstName,
+        lastName,
+        emailVerified: false,
+        password,
+      };
+      accounts.set(key(email), account);
+      startVerification();
+      return sessionFor(account);
+    },
+
+    async logIn({ email, password }) {
+      await delay(LATENCY_MS);
+      if (key(email).startsWith('offline@')) throw networkFailure();
+      const record = failures.get(key(email)) ?? { count: 0, lockedUntil: 0 };
+      if (record.lockedUntil > Date.now()) {
+        throw fail(429, AUTH_ERROR_CODES.accountLocked, 'Logging in is paused.', {
+          lockedUntil: new Date(record.lockedUntil).toISOString(),
+        });
+      }
+      const account = accounts.get(key(email));
+      if (!account || account.password !== password) {
+        const count = record.count + 1;
+        if (count >= LOCK_AFTER_FAILURES) {
+          const lockedUntil = Date.now() + LOCK_MS;
+          failures.set(key(email), { count: 0, lockedUntil });
+          throw fail(429, AUTH_ERROR_CODES.accountLocked, 'Logging in is paused.', {
+            lockedUntil: new Date(lockedUntil).toISOString(),
+          });
+        }
+        failures.set(key(email), { count, lockedUntil: 0 });
+        throw fail(401, AUTH_ERROR_CODES.invalidCredentials, 'Email or password is incorrect.', {
+          attemptsRemaining: LOCK_AFTER_FAILURES - count,
+        });
+      }
+      failures.delete(key(email));
+      return sessionFor(account);
+    },
+
+    async logInWithProvider({ provider, signal }) {
+      await delay(SSO_LATENCY_MS, signal);
+      const seeded = accounts.get('daniel.ubani@nhs.net');
+      if (!seeded) throw networkFailure();
+      if (provider === 'apple') {
+        throw fail(
+          409,
+          AUTH_ERROR_CODES.ssoEmailHasPassword,
+          'This email already has a password.',
+          {
+            email: seeded.email,
+          },
+        );
+      }
+      return sessionFor(seeded);
+    },
+
+    async refresh() {
+      await delay(LATENCY_MS / 2);
+      if (!current) throw fail(401, 'UNAUTHENTICATED', 'Not signed in.');
+      return sessionFor(current);
+    },
+
+    async verifyEmail({ code }) {
+      await delay(LATENCY_MS);
+      if (codeAttempts >= CODE_ATTEMPTS) {
+        throw fail(429, AUTH_ERROR_CODES.codeAttemptsExceeded, 'Too many tries.');
+      }
+      if (code !== CORRECT_CODE) {
+        codeAttempts += 1;
+        if (codeAttempts >= CODE_ATTEMPTS) {
+          throw fail(429, AUTH_ERROR_CODES.codeAttemptsExceeded, 'Too many tries.');
+        }
+        throw fail(400, AUTH_ERROR_CODES.codeIncorrect, 'That code isn’t right.');
+      }
+      if (!current) throw fail(401, 'UNAUTHENTICATED', 'Not signed in.');
+      const verified: Account = { ...current, emailVerified: true };
+      current = verified;
+      accounts.set(key(verified.email), verified);
+      const { password: _password, ...candidate } = verified;
+      return candidate;
+    },
+
+    async resendVerification() {
+      await delay(LATENCY_MS);
+      if (resendAvailableAt > Date.now()) {
+        throw fail(429, AUTH_ERROR_CODES.resendTooSoon, 'Wait before resending.', {
+          resendAvailableAt: new Date(resendAvailableAt).toISOString(),
+        });
+      }
+      return startVerification();
+    },
+
+    async requestPasswordReset({ email }) {
+      await delay(LATENCY_MS);
+      if (key(email).startsWith('offline@')) throw networkFailure();
+      if (key(email).startsWith('error@')) throw fail(500, 'SERVER_ERROR', 'Could not send.');
+    },
+
+    async validateResetToken({ token }) {
+      await delay(LATENCY_MS);
+      if (token === EXPIRED_TOKEN) {
+        throw fail(410, AUTH_ERROR_CODES.resetLinkInvalid, 'This link has expired.');
+      }
+      return { email: 'daniel.ubani@nhs.net' };
+    },
+
+    async resetPassword({ token, password }) {
+      await delay(LATENCY_MS);
+      if (token === EXPIRED_TOKEN) {
+        throw fail(410, AUTH_ERROR_CODES.resetLinkInvalid, 'This link has expired.');
+      }
+      const account = accounts.get('daniel.ubani@nhs.net');
+      if (account) accounts.set(key(account.email), { ...account, password });
+    },
+
+    async logOut() {
+      await delay(LATENCY_MS);
+      current = null;
+    },
+
+    async deleteAccount({ password }) {
+      await delay(LATENCY_MS);
+      if (!current || current.password !== password) {
+        throw fail(403, AUTH_ERROR_CODES.passwordIncorrect, 'Password is incorrect.');
+      }
+      accounts.delete(key(current.email));
+      current = null;
+    },
+  };
+}

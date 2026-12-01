@@ -27,18 +27,51 @@
   --color-text-link: #2563eb;
   --color-text-heading-brand: #172554;
   --color-text-on-brand: #ffffff;
+  --color-text-on-sidebar: #dbeafe;
+  --color-text-on-sidebar-muted: #93c5fd;
   --color-text-danger: #b91c1c;
+  --color-text-warning: #92400e;
+  --color-text-success: #166534;
+  --color-text-info: #1d4ed8;
 
   /* Actions */
   --color-action-primary: #2563eb;
   --color-action-primary-hover: #1d4ed8;
   --color-action-primary-pressed: #1e40af;
+  --color-action-secondary: #ffffff;
+  --color-action-secondary-hover: #f8fafc;
   --color-action-danger: #dc2626;
+  --color-action-danger-hover: #b91c1c;
+  --color-action-disabled: #f1f5f9;
+
+  /* Status backgrounds */
+  --color-status-danger-bg: #fef2f2;
+  --color-status-warning-bg: #fffbeb;
+  --color-status-success-bg: #f0fdf4;
+  --color-status-info-bg: #eff6ff;
+  --color-status-neutral-bg: #f1f5f9;
 
   /* Borders */
   --color-border-default: #e2e8f0;
   --color-border-strong: #cbd5e1;
   --color-border-focus: #2563eb;
+  --color-border-brand: #bfdbfe;
+  --color-border-danger: #dc2626;
+  --color-border-warning: #d97706;
+  --color-border-success: #16a34a;
+  --color-border-danger-subtle: #fecaca;
+  --color-border-warning-subtle: #fde68a;
+  --color-border-success-subtle: #bbf7d0;
+  --color-border-info-subtle: #bfdbfe;
+
+  /* Icons */
+  --color-icon-default: #64748b;
+  --color-icon-strong: #334155;
+  --color-icon-brand: #2563eb;
+  --color-icon-on-brand: #ffffff;
+  --color-icon-danger: #dc2626;
+  --color-icon-warning: #d97706;
+  --color-icon-success: #16a34a;
 
   /* shadcn/ui mapping */
   --background: var(--color-bg-surface);
@@ -71,13 +104,99 @@
   --radius-xl: 16px;
   --radius-2xl: 24px;
 
+  /* Type scale (02 · Foundations · Typography). */
+  --text-display-xl: 48px;
+  --text-display-xl--line-height: 56px;
+  --text-display-xl--letter-spacing: -1.2px;
+  --text-display-lg: 36px;
+  --text-display-lg--line-height: 44px;
+  --text-display-lg--letter-spacing: -0.72px;
+  --text-h1: 30px;
+  --text-h1--line-height: 38px;
+  --text-h1--letter-spacing: -0.45px;
+  --text-h2: 24px;
+  --text-h2--line-height: 32px;
+  --text-h2--letter-spacing: -0.24px;
+  --text-h3: 20px;
+  --text-h3--line-height: 28px;
+  --text-h3--letter-spacing: -0.1px;
+  --text-h4: 16px;
+  --text-h4--line-height: 24px;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 20px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+
+  /* Elevation and focus (02 · Foundations · Spacing, Radius, Elevation). */
+  --shadow-elevation-xs: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow-elevation-sm: 0 1px 3px 0 rgb(15 23 42 / 0.1), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+  --shadow-elevation-md: 0 4px 6px -1px rgb(15 23 42 / 0.1), 0 2px 4px -2px rgb(15 23 42 / 0.06);
+  --shadow-elevation-lg: 0 10px 15px -3px rgb(15 23 42 / 0.1), 0 4px 6px -4px rgb(15 23 42 / 0.05);
+  --shadow-elevation-xl: 0 20px 25px -5px rgb(15 23 42 / 0.1), 0 8px 10px -6px rgb(15 23 42 / 0.04);
+  --shadow-focus: 0 0 0 3px rgb(37 99 235 / 0.35);
+  --shadow-focus-danger: 0 0 0 3px rgb(220 38 38 / 0.3);
+
   --color-brand-primary: var(--color-brand-primary);
   --color-brand-dark: var(--color-brand-dark);
   --color-brand-accent: var(--color-brand-accent);
   --color-on-brand: var(--color-text-on-brand);
+  --color-on-sidebar: var(--color-text-on-sidebar);
+  --color-on-sidebar-muted: var(--color-text-on-sidebar-muted);
   --color-surface: var(--color-bg-surface);
   --color-canvas: var(--color-bg-canvas);
+  --color-subtle: var(--color-bg-subtle);
+  --color-brand-soft: var(--color-bg-brand-soft);
+  --color-overlay: var(--color-bg-overlay);
+
+  --color-fg: var(--color-text-primary);
+  --color-fg-secondary: var(--color-text-secondary);
+  --color-fg-tertiary: var(--color-text-tertiary);
+  --color-fg-disabled: var(--color-text-disabled);
+  --color-link: var(--color-text-link);
+  --color-heading-brand: var(--color-text-heading-brand);
+  --color-danger-fg: var(--color-text-danger);
+  --color-warning-fg: var(--color-text-warning);
+  --color-success-fg: var(--color-text-success);
+  --color-info-fg: var(--color-text-info);
+
   --color-action-primary: var(--color-action-primary);
+  --color-action-hover: var(--color-action-primary-hover);
+  --color-action-pressed: var(--color-action-primary-pressed);
+  --color-action-secondary: var(--color-action-secondary);
+  --color-action-secondary-hover: var(--color-action-secondary-hover);
+  --color-action-danger: var(--color-action-danger);
+  --color-action-danger-hover: var(--color-action-danger-hover);
+  --color-action-disabled: var(--color-action-disabled);
+
+  --color-danger-bg: var(--color-status-danger-bg);
+  --color-warning-bg: var(--color-status-warning-bg);
+  --color-success-bg: var(--color-status-success-bg);
+  --color-info-bg: var(--color-status-info-bg);
+  --color-neutral-bg: var(--color-status-neutral-bg);
+
+  --color-line: var(--color-border-default);
+  --color-line-strong: var(--color-border-strong);
+  --color-focus: var(--color-border-focus);
+  --color-line-brand: var(--color-border-brand);
+  --color-danger: var(--color-border-danger);
+  --color-warning: var(--color-border-warning);
+  --color-success: var(--color-border-success);
+  --color-danger-subtle: var(--color-border-danger-subtle);
+  --color-warning-subtle: var(--color-border-warning-subtle);
+  --color-success-subtle: var(--color-border-success-subtle);
+  --color-info-subtle: var(--color-border-info-subtle);
+
+  --color-icon: var(--color-icon-default);
+  --color-icon-strong: var(--color-icon-strong);
+  --color-icon-brand: var(--color-icon-brand);
+  --color-icon-on-brand: var(--color-icon-on-brand);
+  --color-icon-danger: var(--color-icon-danger);
+  --color-icon-warning: var(--color-icon-warning);
+  --color-icon-success: var(--color-icon-success);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

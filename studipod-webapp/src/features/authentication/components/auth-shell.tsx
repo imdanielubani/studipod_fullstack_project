@@ -1,0 +1,106 @@
+import Image from 'next/image';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+
+import { ROUTES } from '@/constants/routes';
+import { cn } from '@/lib/utilities/cn';
+
+type AuthShellProps = {
+  children: ReactNode;
+  /** Phones only: show the headline under the logo in the brand band (sign-up default). */
+  showMobileHeadline?: boolean;
+  /** Vertically centre the content on phones (status screens such as "Connecting"). */
+  centreOnMobile?: boolean;
+};
+
+/**
+ * Authentication layout (design 10 · Authentication & Account).
+ * Desktop: grey page, white card, brand panel on the left (620px) and the form centred on
+ * the right. Phones: white page, a short brand band with the logo, then the form.
+ */
+export function AuthShell({
+  children,
+  showMobileHeadline = false,
+  centreOnMobile = false,
+}: AuthShellProps) {
+  const t = useTranslations('Auth.Shell');
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-surface lg:h-dvh lg:min-h-[640px] lg:bg-subtle lg:p-8">
+      <div className="flex flex-1 flex-col lg:flex-row lg:rounded-2xl lg:bg-surface lg:p-4 lg:shadow-elevation-sm">
+        {/* Phones: brand band. */}
+        <header className="flex flex-col gap-4 px-5 py-6 bg-brand-glow lg:hidden">
+          <Image
+            src="/images/studipod-logo-reverse.png"
+            alt={t('logoAlt')}
+            width={112}
+            height={20}
+            preload
+            unoptimized
+            className="h-auto w-[112px]"
+          />
+          {showMobileHeadline ? (
+            <p className="text-h3 font-semibold text-on-brand">{t('headline')}</p>
+          ) : null}
+        </header>
+
+        {/* Desktop: brand panel. */}
+        <aside className="hidden w-[45%] max-w-[620px] shrink-0 flex-col justify-between overflow-hidden rounded-xl p-10 bg-brand-glow lg:flex">
+          <div className="flex items-center justify-between">
+            <Image
+              src="/images/studipod-logo-reverse.png"
+              alt={t('logoAlt')}
+              width={132}
+              height={23}
+              preload
+              unoptimized
+              className="h-auto w-[132px]"
+            />
+            <nav aria-label={t('navLabel')}>
+              <ul className="flex gap-6 text-body-md font-medium text-on-sidebar">
+                <li>
+                  <Link
+                    href={ROUTES.howItWorks}
+                    className="rounded-sm hover:text-on-brand focus-visible:shadow-focus focus-visible:outline-none"
+                  >
+                    {t('howItWorks')}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href={ROUTES.pricing}
+                    className="rounded-sm hover:text-on-brand focus-visible:shadow-focus focus-visible:outline-none"
+                  >
+                    {t('pricing')}
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href={ROUTES.help}
+                    className="rounded-sm hover:text-on-brand focus-visible:shadow-focus focus-visible:outline-none"
+                  >
+                    {t('help')}
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+          </div>
+          <div className="flex flex-col gap-5">
+            <p className="text-display-xl font-bold text-on-brand">{t('headline')}</p>
+            <p className="text-body-lg text-on-sidebar">{t('description')}</p>
+          </div>
+        </aside>
+
+        <main
+          className={cn(
+            'flex flex-1 flex-col items-center px-5 py-6 lg:justify-center lg:overflow-y-auto lg:px-10',
+            centreOnMobile && 'justify-center',
+          )}
+        >
+          <div className="flex w-full max-w-[400px] flex-col gap-4">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
