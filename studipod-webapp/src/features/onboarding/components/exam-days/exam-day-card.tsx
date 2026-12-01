@@ -19,11 +19,11 @@ type ExamDayCardProps = {
 };
 
 /**
- * One picked exam day (design 2.5): the date and a remove ✕, then the time of day, then
- * "From [time] to [time]" in 30-minute steps. Morning, Afternoon and Evening start at their
- * preset hours and offer only times inside that part of the day (Morning 06:00 – 12:00,
- * Afternoon 12:00 – 18:00, Evening 18:00 – 23:30); Custom offers the whole day. Enters with
- * a fade and an 8px rise when the day is picked; the times crossfade when the part changes.
+ * One picked exam day (design 2.5): the date and a remove ✕, the part of the day (Morning,
+ * Afternoon, Evening), then "From [time] to [time]" boxes for the candidate's preferred
+ * hours in 30-minute steps. Each part starts at its usual hours and offers only times inside
+ * it (Morning 06:00 – 12:00, Afternoon 12:00 – 18:00, Evening 18:00 – 23:30). Enters with a
+ * fade and an 8px rise when the day is picked; the times crossfade when the part changes.
  */
 export function ExamDayCard({ day, onChange, onRemove }: ExamDayCardProps) {
   const t = useTranslations('Onboarding.ExamDays');
@@ -33,8 +33,7 @@ export function ExamDayCard({ day, onChange, onRemove }: ExamDayCardProps) {
   const options = DAY_SLOTS.map((slot) => ({ value: slot, label: t(`slots.${slot}`) }));
 
   const changeSlot = (slot: DaySlot) => {
-    // Custom starts from the hours already chosen, so switching to it changes nothing yet.
-    onChange(slot === 'custom' ? { ...day, slot } : { ...day, slot, ...SLOT_TIMES[slot] });
+    onChange({ ...day, slot, ...SLOT_TIMES[slot] });
   };
 
   return (
@@ -105,7 +104,7 @@ function DayTimes({
         />
       </div>
       {isValid ? null : <FieldMessage id={errorId}>{t('endBeforeStart')}</FieldMessage>}
-      {isValid && day.slot !== 'custom' ? (
+      {isValid ? (
         <p className="text-caption text-fg-tertiary">{t('windowHint', SLOT_WINDOWS[day.slot])}</p>
       ) : null}
     </div>

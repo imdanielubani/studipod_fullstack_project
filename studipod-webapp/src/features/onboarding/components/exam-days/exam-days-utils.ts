@@ -1,13 +1,15 @@
-import type { DaySlot, ExamDay } from '../../api';
+import { DAY_SLOTS, type DaySlot, type ExamDay } from '../../api';
+
+const DAY_SLOT_SET: ReadonlySet<DaySlot> = new Set(DAY_SLOTS);
 
 /**
  * Plain calendar dates for the Exam days step. Dates are ISO strings ("2027-09-15") and all
  * arithmetic runs in UTC, so the candidate's own timezone never shifts a day.
  */
 
-export type PresetSlot = Exclude<DaySlot, 'custom'>;
+export type PresetSlot = DaySlot;
 
-/** Fixed hours for the presets (design: Morning 09:00 – 12:00, and so on). */
+/** Hours each part of the day starts with (design: Morning 09:00 – 12:00, and so on). */
 export const SLOT_TIMES: Record<PresetSlot, { start: string; end: string }> = {
   morning: { start: '09:00', end: '12:00' },
   afternoon: { start: '13:00', end: '17:00' },
@@ -15,8 +17,8 @@ export const SLOT_TIMES: Record<PresetSlot, { start: string; end: string }> = {
 };
 
 /**
- * The part of the day each preset covers. Choosing Morning, Afternoon or Evening starts at
- * the preset hours above; the candidate can then pick their own times inside this window.
+ * The hours each part of the day covers. Choosing Morning, Afternoon or Evening starts at
+ * the hours above; the candidate then sets their own preferred times inside this window.
  */
 export const SLOT_WINDOWS: Record<PresetSlot, { start: string; end: string }> = {
   morning: { start: '06:00', end: '12:00' },
@@ -30,7 +32,7 @@ const MINUTES_PER_STEP = 30;
 const MINUTES_PER_DAY = 24 * 60;
 const DAY_MS = 86_400_000;
 
-/** "00:00", "00:30" … "23:30": the custom time options. */
+/** "00:00", "00:30" … "23:30": every time option, in 30-minute steps. */
 export const TIME_OPTIONS: readonly string[] = Array.from(
   { length: MINUTES_PER_DAY / MINUTES_PER_STEP },
   (_, index) => {
@@ -40,11 +42,10 @@ export const TIME_OPTIONS: readonly string[] = Array.from(
 );
 
 /**
- * Times offered for a slot: the preset's window (ends included), or the whole day for
- * Custom. A saved time outside the window is kept in the list so it is never lost silently.
+ * Times offered for a part of the day (its window, ends included). A saved time outside the
+ * window is kept in the list so it is never lost silently.
  */
 export function timeOptionsFor(slot: DaySlot, current?: string): readonly string[] {
-  if (slot === 'custom') return TIME_OPTIONS;
   const { start, end } = SLOT_WINDOWS[slot];
   const inWindow = TIME_OPTIONS.filter((time) => time >= start && time <= end);
   return current && !inWindow.includes(current) ? [...inWindow, current].sort() : inWindow;
@@ -52,7 +53,6 @@ export function timeOptionsFor(slot: DaySlot, current?: string): readonly string
 
 /** Whether a day still uses its preset's own hours (shown as "morning" rather than a time). */
 export function usesPresetHours(day: Pick<ExamDay, 'slot' | 'start' | 'end'>): boolean {
-  if (day.slot === 'custom') return false;
   const preset = SLOT_TIMES[day.slot];
   return day.start === preset.start && day.end === preset.end;
 }
@@ -156,6 +156,22 @@ export function dateParts(iso: string): {
     month: String(date.getUTCMonth() + 1) as MonthNumber,
     year: date.getUTCFullYear(),
   };
+}
+
+/** The part of the day a time falls in (used for days saved before the parts existed). */
+export function slotForTime(time: string): DaySlot {
+  if (time < SLOT_WINDOWS.afternoon.start) return 'morning';
+  if (time < SLOT_WINDOWS.evening.start) return 'afternoon';
+  return 'evening';
+}
+
+/** Saved days with a part of the day this screen no longer offers take the one their start falls in. */
+export function normaliseDays(days: readonly ExamDay[]): ExamDay[] {
+  return days.map((day) =>
+    (DAY_SLOT_SET as ReadonlySet<string>).has(day.slot)
+      ? day
+      : { ...day, slot: slotForTime(day.start) },
+  );
 }
 
 export function sortDays(days: readonly ExamDay[]): ExamDay[] {

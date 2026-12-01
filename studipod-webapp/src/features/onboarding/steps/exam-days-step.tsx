@@ -11,6 +11,7 @@ import {
   newExamDay,
   parseExamMonth,
   resolveTimeZone,
+  normaliseDays,
   sortDays,
   todayIso,
   yearMonthOf,
@@ -33,7 +34,7 @@ export function ExamDaysStep({ progress }: StepProps) {
 
   const [today] = useState(() => todayIso());
   const [days, setDays] = useState<ExamDay[]>(() =>
-    sortDays(progress.answers['exam-days']?.days ?? []),
+    sortDays(normaliseDays(progress.answers['exam-days']?.days ?? [])),
   );
   const [isSkipOpen, setIsSkipOpen] = useState(false);
   const [initialMonth] = useState(

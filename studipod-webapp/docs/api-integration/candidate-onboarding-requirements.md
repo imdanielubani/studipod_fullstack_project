@@ -51,15 +51,15 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 
 ## Answers
 
-| Step                  | Answer                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| Where you are         | countries (1+), home country (required when 2+), region id, IANA timezone           |
-| Profession            | profession id, education level id (both optional)                                   |
-| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary           |
-| Subjects & weak areas | free-text subjects and weak areas (independent lists)                               |
-| Study style           | languages (first is main), session length 30/45/60/90, partner level similar or any |
-| Exam days             | days `{ date, slot morning/afternoon/evening/custom, start, end }`                  |
-| Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date     |
+| Step                  | Answer                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Where you are         | countries (1+), home country (required when 2+), region id, IANA timezone                                               |
+| Profession            | profession id, education level id (both optional)                                                                       |
+| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary                                               |
+| Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                   |
+| Study style           | languages (first is main), session length 30/45/60/90, partner level similar or any                                     |
+| Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day |
+| Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                         |
 
 ## Decisions to agree with the backend
 

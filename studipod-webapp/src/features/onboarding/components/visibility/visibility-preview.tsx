@@ -76,10 +76,7 @@ export function VisibilityPreview({
           .map((day) =>
             t('dayWithTime', {
               date: shortDate(day.date),
-              time:
-                day.slot !== 'custom' && usesPresetHours(day)
-                  ? tDays(`slotsLower.${day.slot}`)
-                  : day.start,
+              time: usesPresetHours(day) ? tDays(`slotsLower.${day.slot}`) : day.start,
             }),
           )
           .join(t('separator'))

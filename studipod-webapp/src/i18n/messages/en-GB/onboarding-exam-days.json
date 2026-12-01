@@ -24,14 +24,12 @@
     "slots": {
       "morning": "Morning",
       "afternoon": "Afternoon",
-      "evening": "Evening",
-      "custom": "Custom"
+      "evening": "Evening"
     },
     "slotsLower": {
       "morning": "morning",
       "afternoon": "afternoon",
-      "evening": "evening",
-      "custom": "custom"
+      "evening": "evening"
     },
     "from": "From",
     "to": "to",

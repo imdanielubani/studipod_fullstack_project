@@ -135,6 +135,7 @@ describe('ExamDaysStep', () => {
     const start = 'Start time for Wed 15 Sep 2027';
     const end = 'End time for Wed 15 Sep 2027';
 
+    expect(screen.queryByRole('radio', { name: 'Custom' })).toBeNull();
     // Morning: only morning times, starting from the preset hours.
     expect(optionsOf(start)[0]).toBe('06:00');
     expect(optionsOf(start).at(-1)).toBe('12:00');
@@ -160,7 +161,7 @@ describe('ExamDaysStep', () => {
     );
   });
 
-  it('checks custom times and saves every day with its hours', async () => {
+  it('checks the chosen times and saves every day with its hours', async () => {
     const api = await loadOnboardingApi();
     const saveStep = vi.spyOn(api, 'saveStep');
     renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
@@ -169,7 +170,6 @@ describe('ExamDaysStep', () => {
     fireEvent.click(day('Thursday 16 September 2027'));
     const [, thursday] = screen.getAllByRole('listitem');
     fireEvent.click(within(thursday!).getByRole('radio', { name: 'Afternoon' }));
-    fireEvent.click(within(thursday!).getByRole('radio', { name: 'Custom' }));
     const end = within(thursday!).getByLabelText('End time for Thu 16 Sep 2027');
     fireEvent.change(end, { target: { value: '12:30' } });
 
@@ -189,7 +189,7 @@ describe('ExamDaysStep', () => {
       expect(saveStep).toHaveBeenCalledWith('exam-days', {
         days: [
           { date: '2027-09-15', slot: 'morning', start: '09:00', end: '12:00' },
-          { date: '2027-09-16', slot: 'custom', start: '13:30', end: '16:00' },
+          { date: '2027-09-16', slot: 'afternoon', start: '13:30', end: '16:00' },
         ],
       }),
     );
@@ -291,7 +291,7 @@ describe('VisibilityStep', () => {
     'exam-days': {
       days: [
         { date: '2027-09-15', slot: 'morning', start: '09:00', end: '12:00' },
-        { date: '2027-09-16', slot: 'custom', start: '13:30', end: '16:00' },
+        { date: '2027-09-16', slot: 'afternoon', start: '13:30', end: '16:00' },
       ],
     },
   };

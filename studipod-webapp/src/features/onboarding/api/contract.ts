@@ -111,14 +111,15 @@ export type StudyStyleAnswer = {
   partnerLevel: PartnerLevel;
 };
 
-export const DAY_SLOTS = ['morning', 'afternoon', 'evening', 'custom'] as const;
+/** Part of the day; the candidate sets their own start and end inside it. */
+export const DAY_SLOTS = ['morning', 'afternoon', 'evening'] as const;
 export type DaySlot = (typeof DAY_SLOTS)[number];
 
 export type ExamDay = {
   /** ISO date, "2027-09-15". */
   date: string;
   slot: DaySlot;
-  /** "13:30"; set for every slot (presets use their fixed times). */
+  /** "13:30", within the slot's part of the day. */
   start: string;
   end: string;
 };
