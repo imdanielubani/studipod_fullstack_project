@@ -81,4 +81,33 @@ describe('OpenAPI document', () => {
     };
     expect(verify.schema?.properties?.data?.$ref).toBe('#/components/schemas/AdminSessionDoc');
   });
+
+  it('documents the account endpoints used by My profile and Security', () => {
+    type Methods = Record<string, Operation & { security?: object[] }>;
+    const paths = document.paths as Record<string, Methods>;
+    const expected: [string, string, string][] = [
+      ['get', 'profile', '200'],
+      ['patch', 'profile', '200'],
+      ['get', 'sessions', '200'],
+      ['delete', 'sessions/{sessionId}', '204'],
+      ['post', 'sessions/sign-out-others', '200'],
+      ['get', 'sign-in-activity', '200'],
+      ['post', 'sign-in-activity/{eventId}/report', '204'],
+      ['post', 'password', '200'],
+    ];
+    for (const [method, path, status] of expected) {
+      const op = paths[`/api/v1/admin/me/${path}`]?.[method];
+      if (!op) throw new Error(`${method.toUpperCase()} admin/me/${path} is not documented`);
+      expect(Object.keys(op.responses)).toEqual(expect.arrayContaining([status, '401', '429']));
+      expect(op.security).toEqual([{ accessToken: [] }]);
+    }
+    const password = paths['/api/v1/admin/me/password']?.post;
+    const examples = (status: string) =>
+      Object.keys(
+        password?.responses[status]?.content?.['application/json']?.examples ?? {},
+      ).sort();
+    expect(examples('400')).toEqual(['INVALID_CREDENTIALS', 'VALIDATION_FAILED']);
+    expect(examples('422')).toEqual(['PASSWORD_POLICY_VIOLATION']);
+    expect(examples('423')).toEqual(['ACCOUNT_LOCKED']);
+  });
 });

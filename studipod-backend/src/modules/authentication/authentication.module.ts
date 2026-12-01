@@ -3,6 +3,11 @@ import { JwtModule } from '@nestjs/jwt';
 import { TrustedOriginGuard } from '../../common/guards/trusted-origin.guard';
 import { AdminModule } from '../admin/admin.module';
 import { EmailModule } from '../email/email.module';
+import { AdminAccountSessionsService } from './admin/account/admin-account-sessions.service';
+import { AdminAccountController } from './admin/account/admin-account.controller';
+import { AdminPasswordChangeService } from './admin/account/admin-password-change.service';
+import { AdminProfileService } from './admin/account/admin-profile.service';
+import { AdminSignInActivityService } from './admin/account/admin-sign-in-activity.service';
 import { AdminAccessRequestService } from './admin/admin-access-request.service';
 import { AdminAuthController } from './admin/admin-auth.controller';
 import { AdminAuthEmails } from './admin/admin-auth.emails';
@@ -17,13 +22,14 @@ import { PasswordHasher } from './password/password-hasher.service';
 import { PasswordPolicy } from './password/password-policy.service';
 
 /**
- * Authentication. Currently the administrator realm only; candidate
+ * Authentication. Currently the administrator realm only (sign-in, sessions,
+ * passwords and the administrator's own account pages); candidate
  * authentication joins this module when the webapp needs it.
  */
 @Module({
   // Secrets are passed per call: admin and candidate tokens never share one.
   imports: [JwtModule.register({}), AdminModule, EmailModule],
-  controllers: [AdminAuthController],
+  controllers: [AdminAuthController, AdminAccountController],
   providers: [
     AuthSecretsCheck,
     AdminAuthEmails,
@@ -35,6 +41,10 @@ import { PasswordPolicy } from './password/password-policy.service';
     AdminSignInService,
     AdminPasswordService,
     AdminAccessRequestService,
+    AdminProfileService,
+    AdminAccountSessionsService,
+    AdminSignInActivityService,
+    AdminPasswordChangeService,
     AdminAuthGuard,
     PermissionsGuard,
     TrustedOriginGuard,

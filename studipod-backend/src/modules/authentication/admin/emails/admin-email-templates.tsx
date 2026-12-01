@@ -95,21 +95,33 @@ export function passwordLinkEmail(
   };
 }
 
-export function passwordChangedEmail(brand: EmailBrand, to: Person, at: Date): BuiltEmail {
+/**
+ * `everywhere`: after a reset link, every session ended. `other-devices`: changed
+ * while signed in, so the session used for the change stays signed in.
+ */
+export function passwordChangedEmail(
+  brand: EmailBrand,
+  to: Person,
+  at: Date,
+  signedOut: 'everywhere' | 'other-devices' = 'everywhere',
+): BuiltEmail {
   const when = formatUtc(at);
+  const scope =
+    signedOut === 'everywhere'
+      ? 'you have been signed out on every device'
+      : 'you have been signed out on your other devices';
   return {
     subject: 'Your StudiPod Admin password was changed',
     element: (
       <EmailLayout
         brand={brand}
-        preview="Your password was changed and you were signed out everywhere."
+        preview={`Your password was changed and ${scope.replace('you have been ', 'you were ')}.`}
         heading="Your password was changed"
         reason={ADMIN_REASON}
       >
         <Paragraph>Hi {to.firstName},</Paragraph>
         <Paragraph>
-          Your StudiPod Admin password was changed on {when}. For your security, you have been
-          signed out on every device.
+          Your StudiPod Admin password was changed on {when}. For your security, {scope}.
         </Paragraph>
         <SecurityNotice>
           <strong>Wasn&apos;t you?</strong> Contact a Super Admin immediately so they can lock the
@@ -119,7 +131,7 @@ export function passwordChangedEmail(brand: EmailBrand, to: Person, at: Date): B
     ),
     text: [
       `Hi ${to.firstName},`,
-      `Your StudiPod Admin password was changed on ${when}. For your security, you have been signed out on every device.`,
+      `Your StudiPod Admin password was changed on ${when}. For your security, ${scope}.`,
       "Wasn't you? Contact a Super Admin immediately so they can lock the account.",
     ].join('\n\n'),
   };
@@ -199,6 +211,46 @@ export function accessRequestAlertEmail(
       `Name: ${name}\nEmail: ${requester.email}`,
       `Open StudiPod Admin: ${reviewUrl}`,
       'Assign a role only if they need it for their work.',
+    ].join('\n\n'),
+  };
+}
+
+export function signInReportedAlertEmail(
+  brand: EmailBrand,
+  to: Person,
+  reporter: { email: string; firstName: string; lastName: string },
+  attempt: { at: Date; ipAddress: string | null; location: string | null },
+): BuiltEmail {
+  const name = `${reporter.firstName} ${reporter.lastName}`;
+  const rows: (readonly [string, string])[] = [
+    ['Account', reporter.email],
+    ['Attempt at', formatUtc(attempt.at)],
+    ['From', [attempt.location, attempt.ipAddress].filter(Boolean).join(' · ') || 'Unknown'],
+  ];
+  const advice =
+    'Someone may be trying to get into this account. Review the audit log, and lock the account if the attempts continue.';
+  return {
+    subject: `Suspicious sign-in reported by ${reporter.email}`,
+    element: (
+      <EmailLayout
+        brand={brand}
+        preview={`${name} reported a failed sign-in that wasn't them.`}
+        heading="A failed sign-in was reported"
+        reason={SUPER_ADMIN_REASON}
+      >
+        <Paragraph>Hi {to.firstName},</Paragraph>
+        <Paragraph>
+          {name} says this failed sign-in attempt on their account was not them.
+        </Paragraph>
+        <DetailList rows={rows} />
+        <SecurityNotice>{advice}</SecurityNotice>
+      </EmailLayout>
+    ),
+    text: [
+      `Hi ${to.firstName},`,
+      `${name} says this failed sign-in attempt on their account was not them.`,
+      rows.map(([label, value]) => `${label}: ${value}`).join('\n'),
+      advice,
     ].join('\n\n'),
   };
 }

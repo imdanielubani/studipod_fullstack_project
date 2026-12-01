@@ -42,3 +42,18 @@ export const SUPER_ADMIN_ROLE = {
   name: 'Super Admin',
   description: 'Full access, including administrator and role management.',
 } as const;
+
+/**
+ * Permissions that change data or expose security-relevant information. The
+ * profile shows how many of these an administrator holds.
+ */
+export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
+  'users.verify',
+  'exams.import',
+  'content.approve',
+  'billing.view',
+  'plans.manage',
+  'admins.view',
+  'security.view',
+  'audit.view',
+]);

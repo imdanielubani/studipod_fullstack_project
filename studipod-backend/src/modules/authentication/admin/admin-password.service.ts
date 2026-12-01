@@ -118,7 +118,7 @@ export class AdminPasswordService {
       });
     });
 
-    await this.sessions.revokeAllSessions(
+    const signedOut = await this.sessions.revokeAllSessions(
       administrator.id,
       SESSION_REVOKED_REASONS.passwordChanged,
     );
@@ -129,6 +129,7 @@ export class AdminPasswordService {
       administratorId: administrator.id,
       email: administrator.email,
       context,
+      metadata: { method: 'reset', otherSessionsSignedOut: signedOut },
     });
     this.email.sendInBackground(await this.emails.passwordChanged(administrator, now));
   }

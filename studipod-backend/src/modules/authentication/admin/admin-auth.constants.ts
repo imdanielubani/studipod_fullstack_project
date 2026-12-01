@@ -84,6 +84,7 @@ export const ADMIN_AUTH_AUDIT = {
   passwordRejected: 'admin.auth.password.rejected',
   setupLinkIssued: 'admin.auth.password.setup_link_issued',
   accessRequested: 'admin.auth.access.requested',
+  passwordChangeFailed: 'admin.auth.password.change_failed',
 } as const;
 
 /** Reasons stored on revoked sessions. */
@@ -93,4 +94,6 @@ export const SESSION_REVOKED_REASONS = {
   tokenReuse: 'REFRESH_TOKEN_REUSE',
   passwordChanged: 'PASSWORD_CHANGED',
   accessRemoved: 'ACCESS_REMOVED',
+  /** Ended by the administrator from the Security page of another session. */
+  signedOutByOwner: 'SIGNED_OUT_BY_OWNER',
 } as const;

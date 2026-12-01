@@ -33,6 +33,13 @@ model Administrator {
   email             String              @unique @db.Citext
   firstName         String              @map("first_name") @db.VarChar(100)
   lastName          String              @map("last_name") @db.VarChar(100)
+  /// How the administrator is shown to other admins, for example "Daniel U.".
+  displayName       String?             @map("display_name") @db.VarChar(60)
+  jobTitle          String?             @map("job_title") @db.VarChar(80)
+  /// Security-alert phone in international format. Only ever returned masked.
+  phone             String?             @db.VarChar(32)
+  /// IANA time zone used to show times on the dashboard.
+  timeZone          String              @default("Africa/Lagos") @map("time_zone") @db.VarChar(64)
   /// Argon2id hash. Null until the administrator sets a password from their setup link.
   passwordHash      String?             @map("password_hash")
   status            AdministratorStatus @default(ACTIVE)
@@ -49,6 +56,7 @@ model Administrator {
   passwordResetTokens AdminPasswordResetToken[]
   accessRequests      AdminAccessRequest[]
   auditLogs           AuditLog[]
+  signInReports       AdminSignInReport[]
 
   @@map("administrators")
 }
@@ -229,13 +237,31 @@ model AuditLog {
   ipAddress       String?      @map("ip_address") @db.VarChar(45)
   userAgent       String?      @map("user_agent") @db.VarChar(512)
   requestId       String?      @map("request_id") @db.VarChar(64)
+  /// "City, CC" from Cloudflare location headers, when known.
+  location        String?      @db.VarChar(120)
   metadata        Json?
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  administrator Administrator? @relation(fields: [administratorId], references: [id], onDelete: SetNull)
+  administrator Administrator?     @relation(fields: [administratorId], references: [id], onDelete: SetNull)
+  signInReport  AdminSignInReport?
 
   @@index([administratorId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+/// A failed sign-in the administrator flagged as "This wasn't me". Kept apart
+/// from the audit log so that log stays append-only.
+model AdminSignInReport {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  auditLogId      String   @unique @map("audit_log_id") @db.Uuid
+  administratorId String   @map("administrator_id") @db.Uuid
+  reportedAt      DateTime @default(now()) @map("reported_at") @db.Timestamptz(3)
+
+  auditLog      AuditLog      @relation(fields: [auditLogId], references: [id], onDelete: Cascade)
+  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId])
+  @@map("admin_sign_in_reports")
 }

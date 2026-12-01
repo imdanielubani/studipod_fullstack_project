@@ -10,6 +10,7 @@ import {
   passwordChangedEmail,
   passwordLinkEmail,
   signInCodeEmail,
+  signInReportedAlertEmail,
 } from './emails/admin-email-templates';
 
 interface Person {
@@ -39,8 +40,12 @@ export class AdminAuthEmails {
     return renderEmail(to.email, passwordLinkEmail(this.brand, to, url, kind, validFor));
   }
 
-  passwordChanged(to: Person, at: Date): Promise<EmailMessage> {
-    return renderEmail(to.email, passwordChangedEmail(this.brand, to, at));
+  passwordChanged(
+    to: Person,
+    at: Date,
+    signedOut: 'everywhere' | 'other-devices' = 'everywhere',
+  ): Promise<EmailMessage> {
+    return renderEmail(to.email, passwordChangedEmail(this.brand, to, at, signedOut));
   }
 
   accountLockedAlert(
@@ -56,5 +61,13 @@ export class AdminAuthEmails {
     reviewUrl: string,
   ): Promise<EmailMessage> {
     return renderEmail(to.email, accessRequestAlertEmail(this.brand, to, requester, reviewUrl));
+  }
+
+  signInReportedAlert(
+    to: Person,
+    reporter: { email: string; firstName: string; lastName: string },
+    attempt: { at: Date; ipAddress: string | null; location: string | null },
+  ): Promise<EmailMessage> {
+    return renderEmail(to.email, signInReportedAlertEmail(this.brand, to, reporter, attempt));
   }
 }

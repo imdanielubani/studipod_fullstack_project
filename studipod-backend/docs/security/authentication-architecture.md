@@ -44,14 +44,16 @@ These values are constants in `src/modules/authentication/admin/admin-auth.const
 
 ### Storage
 
-| Data                   | Where                                            | Form                                             |
-| ---------------------- | ------------------------------------------------ | ------------------------------------------------ |
-| Password               | `administrators.password_hash`                   | Argon2id (parameters stored in the hash)         |
-| Sign-in code           | `admin_sign_in_challenges.code_digest`           | HMAC-SHA256 with `JWT_ADMIN_REFRESH_SECRET`      |
-| Refresh token          | `admin_refresh_tokens.token_digest`              | HMAC-SHA256; raw value only in the cookie        |
-| Reset and setup links  | `admin_password_reset_tokens.token_digest`       | HMAC-SHA256; raw value only in the email         |
-| Failed attempts, locks | Valkey `admin-auth:*`, keyed by SHA-256 of email | Counters with expiry, shared by all replicas     |
-| Security events        | `audit_logs`                                     | Append-only rows with IP, user agent, request ID |
+| Data                   | Where                                            | Form                                                                |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
+| Password               | `administrators.password_hash`                   | Argon2id (parameters stored in the hash)                            |
+| Sign-in code           | `admin_sign_in_challenges.code_digest`           | HMAC-SHA256 with `JWT_ADMIN_REFRESH_SECRET`                         |
+| Refresh token          | `admin_refresh_tokens.token_digest`              | HMAC-SHA256; raw value only in the cookie                           |
+| Reset and setup links  | `admin_password_reset_tokens.token_digest`       | HMAC-SHA256; raw value only in the email                            |
+| Failed attempts, locks | Valkey `admin-auth:*`, keyed by SHA-256 of email | Counters with expiry, shared by all replicas                        |
+| Security events        | `audit_logs`                                     | Append-only rows with IP, user agent, request ID, location          |
+| "This wasn't me" flags | `admin_sign_in_reports`                          | One row per reported audit entry (the log itself stays append-only) |
+| Profile phone          | `administrators.phone`                           | Plain text; the API only ever returns it masked (`+234 ••• 4214`)   |
 
 ### Refresh cookie and CSRF
 
@@ -66,6 +68,17 @@ These values are constants in `src/modules/authentication/admin/admin-auth.const
 ### Creating administrators
 
 There is no self-registration. `pnpm admin:create --email … --first-name … --last-name … [--role super-admin]` (after `pnpm build`) creates the account without a password and emails a 72-hour setup link. Invitations from the dashboard will reuse the same setup-link mechanism.
+
+### The administrator's own account (My profile and Security)
+
+Contract: `studipod-admin-dashboard/docs/api/admin-account-contract.md`. Routes live under `/api/v1/admin/me/` (`src/modules/authentication/admin/account/`) and need only `AdminAuthGuard`: every administrator manages their own account, so no permission is required. They use the access token, not the cookie, so `TrustedOriginGuard` is not needed.
+
+- **Profile:** names (required, at most 50 characters), display name (2–60), job title (at most 80) and an international phone number (`+` and 8–15 digits). Email, roles and status are read-only here. Changes are audited with field names only.
+- **Sessions:** lists sessions that are neither revoked nor idle, this device first, with a device label from the user agent (for example "Chrome on Windows"; Windows 10 and 11 cannot be told apart) and a masked IP. Signing out another session revokes it at once (`SIGNED_OUT_BY_OWNER`); the current session cannot be signed out from the list (`409 CURRENT_SESSION`).
+- **Sign-in activity:** built from the audit log for the last 30 days (at most 100 events): sign-ins, wrong passwords, wrong codes, attempts while locked and password changes. Attempts made while the email was locked are matched by email, because they are recorded before the account is looked up. Reporting a failed attempt as "This wasn't me" stores one flag and emails every active Super Admin; repeats change nothing.
+- **Change password:** checks the current password against the same Valkey failure counter as sign-in, so 5 wrong current passwords lock the account for 15 minutes. A wrong current password answers `400 INVALID_CREDENTIALS` (not 401, which would sign the dashboard out). On success every other session is revoked, outstanding reset links and sign-in codes are cancelled, and the owner is emailed.
+- **Password age:** the profile reports `maxAgeDays: 90` so the dashboard can warn; the backend does not force a change yet.
+- **Sensitive permissions:** `SENSITIVE_PERMISSION_KEYS` in the permission catalogue lists the permissions counted as sensitive on the profile.
 
 ### Not yet covered
 

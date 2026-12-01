@@ -74,6 +74,22 @@ export function ApiDataResponse(status: number, model: Type<unknown>, descriptio
   );
 }
 
+/** A success response whose body is `{ "data": [<model>, …] }`. */
+export function ApiDataListResponse(status: number, model: Type<unknown>, description: string) {
+  return applyDecorators(
+    ApiExtraModels(model),
+    ApiResponse({
+      status,
+      description,
+      schema: {
+        type: 'object',
+        required: ['data'],
+        properties: { data: { type: 'array', items: { $ref: getSchemaPath(model) } } },
+      },
+    }),
+  );
+}
+
 /** Error responses grouped by status, each code shown as a named example. */
 export function ApiErrorResponses(...errors: readonly DocumentedError[]) {
   const byStatus = new Map<number, DocumentedError[]>();

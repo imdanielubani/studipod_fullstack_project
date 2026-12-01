@@ -32,6 +32,7 @@ export class AuditLogService {
         ipAddress: event.context?.ipAddress ?? null,
         userAgent: event.context?.userAgent ?? null,
         requestId: event.context?.requestId ?? null,
+        location: event.context?.location ?? null,
         ...(event.metadata ? { metadata: event.metadata } : {}),
       },
     });

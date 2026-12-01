@@ -110,7 +110,7 @@ export async function createTestApp(): Promise<TestApp> {
 /** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
 export async function resetState({ prisma, redis, email }: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
+    'TRUNCATE TABLE admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
   const prefix = redis.options.keyPrefix ?? '';
   const keys = await redis.keys(`${prefix}*`);

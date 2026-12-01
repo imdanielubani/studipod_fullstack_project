@@ -191,12 +191,24 @@ export class AdminSessionService {
     }
   }
 
-  /** Signs an administrator out everywhere (password change, access removed). */
-  async revokeAllSessions(administratorId: string, reason: string): Promise<void> {
-    await this.prisma.adminSession.updateMany({
-      where: { administratorId, revokedAt: null },
+  /**
+   * Signs an administrator out everywhere (password change, access removed),
+   * optionally keeping one session. Returns how many sessions were ended.
+   */
+  async revokeAllSessions(
+    administratorId: string,
+    reason: string,
+    exceptSessionId?: string,
+  ): Promise<number> {
+    const { count } = await this.prisma.adminSession.updateMany({
+      where: {
+        administratorId,
+        revokedAt: null,
+        ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
+      },
       data: { revokedAt: new Date(), revokedReason: reason },
     });
+    return count;
   }
 
   /** Verifies an access token and that its session and account are still valid. */
