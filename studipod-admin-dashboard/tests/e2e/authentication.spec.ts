@@ -169,3 +169,22 @@ test.describe('responsive layout @mobile', () => {
     expect(overflows).toBe(false);
   });
 });
+
+test.describe('tablet layout', () => {
+  test.use({ viewport: { width: 834, height: 1194 } });
+
+  test('shows the brand header, a centred form and a centred footer', async ({ page }) => {
+    await page.goto('/sign-in');
+    const banner = page.getByRole('banner');
+    await expect(banner).toContainText('Run StudiPod with confidence.');
+    await expect(page.getByRole('complementary', { name: /StudiPod/ })).toBeHidden();
+
+    const header = await banner.boundingBox();
+    const form = await page.getByRole('heading', { name: 'Welcome back' }).boundingBox();
+    const footer = await page.getByRole('contentinfo').boundingBox();
+    // The form sits in the middle of the page between the header and the footer.
+    expect(form!.y).toBeGreaterThan(header!.y + header!.height + 100);
+    expect(Math.round(footer!.y + footer!.height)).toBe(1194);
+    await expect(page.getByRole('contentinfo')).toHaveCSS('text-align', 'center');
+  });
+});

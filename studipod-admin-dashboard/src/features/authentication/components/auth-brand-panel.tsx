@@ -105,26 +105,36 @@ export function AuthBrandPanel({ className }: { className?: string }) {
   );
 }
 
-/** Compact brand header shown above authentication screens below the desktop breakpoint. */
+/**
+ * Brand header above authentication screens below the desktop breakpoint:
+ * compact on phones; on tablets (768px+) 48px side padding, a 132px logo and a
+ * 24px line, as in the tablet design.
+ */
 export function AuthMobileHeader({ className }: { className?: string }) {
   return (
     <header
       className={cn(
-        'flex flex-col gap-4 bg-[image:var(--sp-gradient-brand-panel)] px-5 py-6 text-on-brand',
+        'flex flex-col gap-4 bg-[image:var(--sp-gradient-brand-panel)] px-5 py-6 text-on-brand md:px-12 md:py-10',
         className,
       )}
     >
-      <BrandLogo priority className="w-[104px]" />
-      <p className="text-h3 font-semibold tracking-normal">
+      <BrandLogo priority className="w-[104px] md:w-[132px]" />
+      <p className="text-h3 font-semibold tracking-normal md:text-h2 md:tracking-[-0.01em]">
         Run {APP_CONFIG.productName} with confidence.
       </p>
     </header>
   );
 }
 
+/** Footer below authentication screens on phones (left-aligned) and tablets (centred). */
 export function AuthMobileFooter({ className }: { className?: string }) {
   return (
-    <footer className={cn('px-5 pt-4 pb-6 text-caption text-fg-tertiary', className)}>
+    <footer
+      className={cn(
+        'px-5 pt-4 pb-6 text-caption text-fg-tertiary md:pb-8 md:text-center',
+        className,
+      )}
+    >
       © {currentYear()} {APP_CONFIG.productName} · {APP_CONFIG.consoleName}{' '}
       {APP_CONFIG.consoleVersionLabel}
     </footer>

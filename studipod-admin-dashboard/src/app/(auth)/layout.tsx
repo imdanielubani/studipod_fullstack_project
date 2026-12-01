@@ -8,7 +8,8 @@ import {
 
 /**
  * Shell for every signed-out screen: brand panel on the left from the `lg`
- * breakpoint, compact brand header and footer on smaller screens.
+ * breakpoint; below it a brand header and footer, with the form at the top on
+ * phones and centred in the page on tablets (`md`).
  */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -18,7 +19,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <AuthMobileHeader className="lg:hidden" />
         <main
           id="main-content"
-          className="flex flex-1 justify-center px-5 pt-8 pb-6 lg:items-center lg:px-10 lg:py-16"
+          className="flex flex-1 justify-center px-5 pt-8 pb-6 md:items-center md:p-12 lg:px-10 lg:py-16"
         >
           {children}
         </main>
