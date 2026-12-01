@@ -31,7 +31,7 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: max(34dvh, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+        padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
         font-family:
           Inter,
           system-ui,
@@ -50,10 +50,15 @@
           ),
           var(--brand-dark);
       }
+      /* Same layout as the app's splash: logo, tagline and the status slot are centred,
+         and the offline message hangs below the slot so the logo sits where it does in
+         the app. Short screens fall back to normal flow. */
       main {
+        flex: 1;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: center;
         gap: 22px;
       }
       .logo {
@@ -71,7 +76,12 @@
         flex-direction: column;
         align-items: center;
         gap: 12px;
+        width: min(380px, 100%);
+        height: 20px;
         padding-top: 16px;
+      }
+      .status > * {
+        flex-shrink: 0;
       }
       .badge {
         display: flex;
@@ -119,15 +129,20 @@
         outline-offset: 2px;
       }
       footer {
-        margin-top: auto;
-        padding-top: 40px;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: max(24px, env(safe-area-inset-bottom));
         font-size: 12px;
         line-height: 16px;
         color: rgb(255 255 255 / 0.6);
       }
       @media (min-width: 768px) {
         body {
-          padding: 38dvh 80px 32px;
+          padding: 32px 80px;
+        }
+        footer {
+          bottom: 32px;
         }
         main {
           gap: 28px;
@@ -140,10 +155,20 @@
           line-height: 24px;
         }
         .status {
+          height: 28px;
           padding-top: 24px;
         }
         .description {
           max-width: 380px;
+        }
+      }
+      @media (max-height: 640px) {
+        .status {
+          height: auto;
+        }
+        footer {
+          position: static;
+          padding-top: 40px;
         }
       }
     </style>

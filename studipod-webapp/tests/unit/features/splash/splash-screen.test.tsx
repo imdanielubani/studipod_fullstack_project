@@ -64,12 +64,43 @@ describe('SplashScreen', () => {
   it.each([
     ['signed-in', '/home'],
     ['signed-out', '/login'],
-  ] as const)('sends a %s candidate to %s', async (status, route) => {
+  ] as const)('sends a %s candidate to %s once the logo is shown', async (status, route) => {
     render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve(status)} />));
 
     await act(() => vi.advanceTimersByTimeAsync(0));
+    // next/image reports the load after the image decodes, on a later tick.
+    await act(async () => {
+      fireEvent.load(screen.getByRole('img', { name: 'StudiPod' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
 
     expect(replace).toHaveBeenCalledWith(route);
+  });
+
+  it('keeps the splash up until the logo has loaded, even after a fast check', async () => {
+    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve('signed-out')} />));
+
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('still leaves the splash if the logo fails to load', async () => {
+    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve('signed-out')} />));
+
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.error(screen.getByRole('img', { name: 'StudiPod' }));
+
+    expect(replace).toHaveBeenCalledWith('/login');
+  });
+
+  it('serves the logo as a static, preloaded file rather than through the optimiser', () => {
+    render(withIntl(<SplashView phase="launch" year={2026} />));
+
+    const logo = screen.getByRole('img', { name: 'StudiPod' });
+    const src = logo.getAttribute('src') ?? '';
+    expect(new URL(src, 'http://localhost').pathname).toBe('/images/studipod-logo-reverse.png');
+    expect(logo.getAttribute('loading')).not.toBe('lazy');
   });
 
   it('fails closed to Log in until the candidate session endpoint exists', async () => {

@@ -9,6 +9,8 @@ type SplashViewProps = {
   phase: LaunchPhase;
   year: number;
   onRetry?: () => void;
+  /** Called once the logo is on screen (or failed to load), so the splash is never skipped. */
+  onLogoShown?: () => void;
 };
 
 const noop = (): void => undefined;
@@ -16,20 +18,32 @@ const noop = (): void => undefined;
 /**
  * Splash screen (design 09 · Splash Screen): brand-dark canvas, the reverse logo and the
  * tagline stay fixed while only the status area below them changes.
+ *
+ * The logo is a small static file (2x its display size), preloaded from the page head and
+ * precached by the service worker, so it appears with the first paint. It bypasses the
+ * image optimiser, which would resize it on the first request and delay it.
  */
-export function SplashView({ phase, year, onRetry = noop }: SplashViewProps) {
+export function SplashView({ phase, year, onRetry = noop, onLogoShown = noop }: SplashViewProps) {
   const t = useTranslations('Splash');
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center overflow-y-auto px-6 pt-[max(34dvh,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-on-brand bg-brand-glow md:px-20 md:pt-[38dvh] md:pb-8">
-      <main className="flex w-full flex-col items-center gap-[22px] text-center md:gap-7">
+    <div className="fixed inset-0 flex flex-col items-center overflow-y-auto px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-on-brand bg-brand-glow md:px-20 md:pt-8 md:pb-8">
+      {/*
+        The logo, tagline and progress bar are centred on screen. The status slot keeps the
+        progress bar's height, and longer status content (slow, offline) hangs below it, so
+        the logo never moves between states. Short screens fall back to normal flow.
+      */}
+      <main className="flex w-full flex-1 flex-col items-center justify-center gap-[22px] text-center md:gap-7">
         <h1 className="m-0">
           <Image
             src="/images/studipod-logo-reverse.png"
             alt={t('logoAlt')}
             width={240}
             height={43}
-            priority
+            preload
+            unoptimized
+            onLoad={onLogoShown}
+            onError={onLogoShown}
             className="h-auto w-[180px] md:w-[240px]"
           />
         </h1>
@@ -39,12 +53,12 @@ export function SplashView({ phase, year, onRetry = noop }: SplashViewProps) {
         <div
           role="status"
           aria-live="polite"
-          className="flex w-full flex-col items-center gap-3 pt-4 md:pt-6"
+          className="flex h-5 w-[min(380px,100%)] flex-col items-center gap-3 overflow-visible pt-4 *:shrink-0 md:h-7 md:pt-6 [@media(max-height:640px)]:h-auto"
         >
           <SplashStatus phase={phase} onRetry={onRetry} />
         </div>
       </main>
-      <footer className="mt-auto pt-10 text-xs leading-4 text-on-brand/60">
+      <footer className="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-xs leading-4 text-on-brand/60 md:bottom-8 [@media(max-height:640px)]:static [@media(max-height:640px)]:pt-10">
         {t('footer', { year })}
       </footer>
     </div>
