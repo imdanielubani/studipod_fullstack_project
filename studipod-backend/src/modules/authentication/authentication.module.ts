@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TrustedOriginGuard } from '../../common/guards/trusted-origin.guard';
+import { CloudflareR2Module } from '../../integrations/cloudflare-r2/cloudflare-r2.module';
 import { AdminModule } from '../admin/admin.module';
 import { EmailModule } from '../email/email.module';
 import { AdminAccountSessionsService } from './admin/account/admin-account-sessions.service';
 import { AdminAccountController } from './admin/account/admin-account.controller';
 import { AdminPasswordChangeService } from './admin/account/admin-password-change.service';
+import { AdminPhotoService } from './admin/account/admin-photo.service';
 import { AdminProfileService } from './admin/account/admin-profile.service';
 import { AdminSignInActivityService } from './admin/account/admin-sign-in-activity.service';
 import { AdminAccessRequestService } from './admin/admin-access-request.service';
@@ -28,7 +30,7 @@ import { PasswordPolicy } from './password/password-policy.service';
  */
 @Module({
   // Secrets are passed per call: admin and candidate tokens never share one.
-  imports: [JwtModule.register({}), AdminModule, EmailModule],
+  imports: [JwtModule.register({}), AdminModule, EmailModule, CloudflareR2Module],
   controllers: [AdminAuthController, AdminAccountController],
   providers: [
     AuthSecretsCheck,
@@ -45,6 +47,7 @@ import { PasswordPolicy } from './password/password-policy.service';
     AdminAccountSessionsService,
     AdminSignInActivityService,
     AdminPasswordChangeService,
+    AdminPhotoService,
     AdminAuthGuard,
     PermissionsGuard,
     TrustedOriginGuard,

@@ -28,8 +28,15 @@ export const ADMIN_ACCOUNT_AUDIT = {
   sessionSignedOut: 'admin.account.session_signed_out',
   otherSessionsSignedOut: 'admin.account.other_sessions_signed_out',
   signInReported: 'admin.account.sign_in_reported',
+  photoUpdated: 'admin.account.photo_updated',
+  photoRemoved: 'admin.account.photo_removed',
 } as const;
 
 export const ADMIN_ACCOUNT_ERROR_CODES = {
   currentSession: 'CURRENT_SESSION',
+  photoInvalid: 'PHOTO_INVALID',
+  photoTooLarge: 'PHOTO_TOO_LARGE',
 } as const;
+
+/** Multipart field that carries the profile photo. */
+export const PROFILE_PHOTO_FIELD = 'photo';

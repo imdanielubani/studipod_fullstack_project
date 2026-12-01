@@ -8,10 +8,18 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { StrictRateLimit } from '../../../../common/decorators/strict-rate-limit.decorator';
 import {
@@ -28,6 +36,7 @@ import {
   type AccountSessionView,
 } from './admin-account-sessions.service';
 import { AdminPasswordChangeService } from './admin-password-change.service';
+import { AdminPhotoService } from './admin-photo.service';
 import { AdminProfileService, type AccountProfileView } from './admin-profile.service';
 import { AdminSignInActivityService, type SignInEventView } from './admin-sign-in-activity.service';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/admin-account.dto';
@@ -53,6 +62,7 @@ export class AdminAccountController {
     private readonly sessions: AdminAccountSessionsService,
     private readonly activity: AdminSignInActivityService,
     private readonly passwords: AdminPasswordChangeService,
+    private readonly photos: AdminPhotoService,
   ) {}
 
   @Get('profile')
@@ -79,6 +89,54 @@ export class AdminAccountController {
     @Req() request: FastifyRequest,
   ): Promise<AccountProfileView> {
     return this.profiles.updateProfile(administrator, body, requestContext(request));
+  }
+
+  @Put('photo')
+  @HttpCode(HttpStatus.OK)
+  @StrictRateLimit()
+  @ApiOperation({
+    summary: 'Upload or replace my profile photo',
+    description:
+      'multipart/form-data with one file in the "photo" field: JPG, PNG or WebP, at most 5 MB, at least 128 px on the shorter side. The photo is rotated upright, cropped to a centred square, resized to 512 px and saved as WebP without its metadata (camera details and location are removed). Returns the updated profile.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['photo'],
+      properties: { photo: { type: 'string', format: 'binary', description: 'The image file.' } },
+    },
+  })
+  @ApiDataResponse(HttpStatus.OK, AccountProfileDoc, 'The updated profile, with the new photoUrl.')
+  @ApiErrorResponses(
+    E.photoMissing,
+    E.photoTooLarge,
+    E.photoInvalid,
+    E.storageUnavailable,
+    E.unauthenticated,
+    E.rateLimited,
+  )
+  async uploadPhoto(
+    @CurrentAdministrator() administrator: AuthenticatedAdministrator,
+    @Req() request: FastifyRequest,
+  ): Promise<AccountProfileView> {
+    await this.photos.upload(administrator, request, requestContext(request));
+    return this.profiles.getProfile(administrator);
+  }
+
+  @Delete('photo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Remove my profile photo',
+    description: 'Other admins see your initials again. Succeeds when there is no photo.',
+  })
+  @ApiNoContentResponse({ description: 'Removed. No body.' })
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  removePhoto(
+    @CurrentAdministrator() administrator: AuthenticatedAdministrator,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
+    return this.photos.remove(administrator, requestContext(request));
   }
 
   @Get('sessions')

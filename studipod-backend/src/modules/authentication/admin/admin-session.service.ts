@@ -6,6 +6,7 @@ import type { RequestContext } from '../../../common/utils/request-context';
 import { generateOpaqueToken, hmacDigest } from '../../../common/utils/secure-token';
 import { jwtConfig } from '../../../config/jwt.config';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
 import type { AdminSession } from '../../../database/prisma/generated/client';
 import {
   AdministratorsService,
@@ -35,6 +36,8 @@ export interface AdminSessionView {
     readonly email: string;
     readonly firstName: string;
     readonly lastName: string;
+    /** Public URL of the profile photo, or null to show initials. */
+    readonly photoUrl: string | null;
     readonly roles: readonly string[];
     readonly permissions: readonly string[];
   };
@@ -72,6 +75,7 @@ export class AdminSessionService {
     private readonly administrators: AdministratorsService,
     private readonly audit: AuditLogService,
     private readonly lockout: SignInLockoutService,
+    private readonly storage: ObjectStorage,
     @Inject(jwtConfig.KEY) private readonly config: ConfigType<typeof jwtConfig>,
   ) {}
 
@@ -267,6 +271,7 @@ export class AdminSessionService {
         email: account.email,
         firstName: account.firstName,
         lastName: account.lastName,
+        photoUrl: this.storage.publicUrlOrNull(account.photoKey),
         roles: administrator.roles,
         permissions: administrator.permissions,
       },

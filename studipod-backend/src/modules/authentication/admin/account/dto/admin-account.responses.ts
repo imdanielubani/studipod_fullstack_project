@@ -39,6 +39,16 @@ export class AccountProfileDoc {
   })
   phoneMasked!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    example:
+      'https://media.studipod.com/admins/01a23106-0cd9-7027-9cf7-7790c2bceec4/photo-4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f.webp',
+    description: 'Square 512 px WebP. Null when no photo is set: show initials.',
+  })
+  photoUrl!: string | null;
+
   @ApiProperty({ enum: ['ACTIVE', 'DISABLED'], example: 'ACTIVE' })
   status!: string;
 

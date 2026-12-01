@@ -1,5 +1,6 @@
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
+import fastifyMultipart from '@fastify/multipart';
 import { VersioningType } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -10,6 +11,7 @@ import { jwtConfig } from './config/jwt.config';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const CORS_MAX_AGE_SECONDS = 600;
+const MULTIPART_MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /**
  * Fastify adapter: trusts exactly N proxy hops (Cloudflare + Traefik = 2) so a
@@ -52,6 +54,11 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
     maxAge: CORS_MAX_AGE_SECONDS,
   });
   await app.register(fastifyCookie, { secret: jwt.cookieSecret });
+  // multipart/form-data for file uploads. Routes read files with request.file()
+  // and set their own, tighter limits; these are the ceiling for any route.
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: MULTIPART_MAX_FILE_BYTES, files: 1, fields: 10, parts: 11 },
+  });
 
   app.setGlobalPrefix(settings.apiPrefix);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: settings.apiVersion });

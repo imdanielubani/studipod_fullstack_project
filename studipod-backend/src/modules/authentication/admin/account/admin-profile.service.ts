@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { maskPhone } from '../../../../common/utils/client-device';
 import type { RequestContext } from '../../../../common/utils/request-context';
 import { PrismaService } from '../../../../database/prisma.service';
+import { ObjectStorage } from '../../../../integrations/cloudflare-r2/object-storage';
 import {
   AdministratorsService,
   type AdministratorWithAccess,
@@ -24,6 +25,8 @@ export interface AccountProfileView {
   readonly displayName: string | null;
   readonly jobTitle: string | null;
   readonly phoneMasked: string | null;
+  /** Public URL of the profile photo, or null to show initials. */
+  readonly photoUrl: string | null;
   readonly status: string;
   readonly roles: readonly string[];
   readonly permissionCount: number;
@@ -52,6 +55,7 @@ export class AdminProfileService {
     private readonly prisma: PrismaService,
     private readonly administrators: AdministratorsService,
     private readonly audit: AuditLogService,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async getProfile(current: AuthenticatedAdministrator): Promise<AccountProfileView> {
@@ -123,6 +127,7 @@ export class AdminProfileService {
       displayName: account.displayName,
       jobTitle: account.jobTitle,
       phoneMasked: maskPhone(account.phone),
+      photoUrl: this.storage.publicUrlOrNull(account.photoKey),
       status: account.status,
       roles,
       permissionCount: permissions.length,

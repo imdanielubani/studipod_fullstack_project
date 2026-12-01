@@ -46,6 +46,15 @@ export class AdministratorDoc {
   @ApiProperty({ example: 'Ubani' })
   lastName!: string;
 
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    example: null,
+    description: 'Profile photo URL (square WebP), or null to show initials.',
+  })
+  photoUrl!: string | null;
+
   @ApiProperty({ example: ['super-admin'], type: [String] })
   roles!: string[];
 

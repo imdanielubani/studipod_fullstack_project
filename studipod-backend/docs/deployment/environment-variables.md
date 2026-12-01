@@ -70,15 +70,15 @@ In staging and production the API refuses to start if an admin secret is missing
 
 ### Storage (`storage`)
 
-| Variable                                          | Description                                          |
-| ------------------------------------------------- | ---------------------------------------------------- |
-| `R2_ACCOUNT_ID`                                   | Cloudflare account ID (derives the endpoint)         |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` **S** | R2 API token scoped to this environment's buckets    |
-| `R2_ENDPOINT`                                     | Optional endpoint override                           |
-| `R2_PRIVATE_BUCKET` / `R2_PUBLIC_BUCKET`          | Bucket names                                         |
-| `R2_PUBLIC_BASE_URL`                              | Public bucket custom domain (`https://cdn.<domain>`) |
-| `STORAGE_SIGNED_URL_TTL_SECONDS`                  | Presigned URL lifetime (default 300)                 |
-| `STORAGE_MAX_UPLOAD_BYTES`                        | Max upload size (default 10 MiB)                     |
+| Variable                                          | Description                                                                                                                                                                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `R2_ACCOUNT_ID`                                   | Cloudflare account ID (derives the endpoint)                                                                                                                                                                             |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` **S** | R2 API token scoped to this environment's buckets                                                                                                                                                                        |
+| `R2_ENDPOINT`                                     | Optional endpoint override                                                                                                                                                                                               |
+| `R2_PRIVATE_BUCKET` / `R2_PUBLIC_BUCKET`          | Bucket names                                                                                                                                                                                                             |
+| `R2_PUBLIC_BASE_URL`                              | Public bucket custom domain (`https://cdn.<domain>`); locally `http://localhost:9090/studipod-dev-public` (S3Mock). Profile photo uploads answer 503 until the R2 keys, endpoint, public bucket and this URL are all set |
+| `STORAGE_SIGNED_URL_TTL_SECONDS`                  | Presigned URL lifetime (default 300)                                                                                                                                                                                     |
+| `STORAGE_MAX_UPLOAD_BYTES`                        | Max upload size (default 10 MiB)                                                                                                                                                                                         |
 
 ### Payments, email, video, push
 

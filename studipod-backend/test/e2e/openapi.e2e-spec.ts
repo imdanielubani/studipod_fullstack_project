@@ -83,7 +83,8 @@ describe('OpenAPI document', () => {
   });
 
   it('documents the account endpoints used by My profile and Security', () => {
-    type Methods = Record<string, Operation & { security?: object[] }>;
+    type Body = { content?: Record<string, { schema?: { properties?: Record<string, object> } }> };
+    type Methods = Record<string, Operation & { security?: object[]; requestBody?: Body }>;
     const paths = document.paths as Record<string, Methods>;
     const expected: [string, string, string][] = [
       ['get', 'profile', '200'],
@@ -94,6 +95,8 @@ describe('OpenAPI document', () => {
       ['get', 'sign-in-activity', '200'],
       ['post', 'sign-in-activity/{eventId}/report', '204'],
       ['post', 'password', '200'],
+      ['put', 'photo', '200'],
+      ['delete', 'photo', '204'],
     ];
     for (const [method, path, status] of expected) {
       const op = paths[`/api/v1/admin/me/${path}`]?.[method];
@@ -109,5 +112,14 @@ describe('OpenAPI document', () => {
     expect(examples('400')).toEqual(['INVALID_CREDENTIALS', 'VALIDATION_FAILED']);
     expect(examples('422')).toEqual(['PASSWORD_POLICY_VIOLATION']);
     expect(examples('423')).toEqual(['ACCOUNT_LOCKED']);
+
+    const photo = paths['/api/v1/admin/me/photo']?.put;
+    const form = photo?.requestBody?.content?.['multipart/form-data'];
+    expect(form?.schema?.properties?.photo).toMatchObject({ type: 'string', format: 'binary' });
+    const photoExamples = (status: string) =>
+      Object.keys(photo?.responses[status]?.content?.['application/json']?.examples ?? {}).sort();
+    expect(photoExamples('413')).toEqual(['PHOTO_TOO_LARGE']);
+    expect(photoExamples('422')).toEqual(['PHOTO_INVALID']);
+    expect(photoExamples('503')).toEqual(['SERVICE_UNAVAILABLE']);
   });
 });

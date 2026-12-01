@@ -38,6 +38,8 @@ model Administrator {
   jobTitle          String?             @map("job_title") @db.VarChar(80)
   /// Security-alert phone in international format. Only ever returned masked.
   phone             String?             @db.VarChar(32)
+  /// Object key of the profile photo in the public storage bucket; a new key on every change.
+  photoKey          String?             @map("photo_key") @db.VarChar(255)
   /// IANA time zone used to show times on the dashboard.
   timeZone          String              @default("Africa/Lagos") @map("time_zone") @db.VarChar(64)
   /// Argon2id hash. Null until the administrator sets a password from their setup link.

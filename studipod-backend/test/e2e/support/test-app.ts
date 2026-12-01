@@ -5,6 +5,10 @@ import type { Redis } from 'ioredis';
 import { AppModule } from '../../../src/app.module';
 import { configureApp, createFastifyAdapter } from '../../../src/bootstrap';
 import { PrismaService } from '../../../src/database/prisma.service';
+import {
+  ObjectStorage,
+  type PublicObject,
+} from '../../../src/integrations/cloudflare-r2/object-storage';
 import { SUPER_ADMIN_ROLE } from '../../../src/modules/admin/permissions/permission-catalogue';
 import {
   AdminAuthGuard,
@@ -57,6 +61,36 @@ export class CapturingEmailService {
   }
 }
 
+export const TEST_MEDIA_URL = 'https://media.test';
+
+/** Keeps public objects in memory instead of Cloudflare R2. */
+export class MemoryObjectStorage {
+  readonly objects = new Map<string, PublicObject>();
+  configured = true;
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
+
+  putPublicObject(object: PublicObject): Promise<void> {
+    this.objects.set(object.key, object);
+    return Promise.resolve();
+  }
+
+  deletePublicObjectSafely(key: string): Promise<void> {
+    this.objects.delete(key);
+    return Promise.resolve();
+  }
+
+  publicUrl(key: string): string {
+    return `${TEST_MEDIA_URL}/${key}`;
+  }
+
+  publicUrlOrNull(key: string | null): string | null {
+    return key ? this.publicUrl(key) : null;
+  }
+}
+
 /** Routes used only to exercise the admin guards. */
 @Controller({ path: 'admin/test-probe', version: '1' })
 @UseGuards(AdminAuthGuard, PermissionsGuard)
@@ -79,11 +113,13 @@ export interface TestApp {
   readonly prisma: PrismaService;
   readonly redis: Redis;
   readonly email: CapturingEmailService;
+  readonly storage: MemoryObjectStorage;
   readonly hasher: PasswordHasher;
 }
 
 export async function createTestApp(): Promise<TestApp> {
   const email = new CapturingEmailService();
+  const storage = new MemoryObjectStorage();
   const moduleRef = await Test.createTestingModule({
     // AuthenticationModule exports the guards' dependencies, as it will for feature modules.
     imports: [AppModule, AuthenticationModule],
@@ -91,6 +127,8 @@ export async function createTestApp(): Promise<TestApp> {
   })
     .overrideProvider(EmailService)
     .useValue(email)
+    .overrideProvider(ObjectStorage)
+    .useValue(storage)
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(0));
@@ -103,12 +141,13 @@ export async function createTestApp(): Promise<TestApp> {
     prisma: app.get(PrismaService),
     redis: app.get<Redis>(REDIS_CLIENT),
     email,
+    storage,
     hasher: app.get(PasswordHasher),
   };
 }
 
 /** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
-export async function resetState({ prisma, redis, email }: TestApp): Promise<void> {
+export async function resetState({ prisma, redis, email, storage }: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
@@ -119,6 +158,8 @@ export async function resetState({ prisma, redis, email }: TestApp): Promise<voi
     await redis.del(...keys.map((key) => key.slice(prefix.length)));
   }
   email.sent.length = 0;
+  storage.objects.clear();
+  storage.configured = true;
 }
 
 export interface SeedAdministrator {

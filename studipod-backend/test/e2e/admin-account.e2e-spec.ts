@@ -1,10 +1,12 @@
 import type { LightMyRequestResponse } from 'fastify';
+import sharp from 'sharp';
 import {
   AUTH,
   createTestApp,
   DASHBOARD_ORIGIN,
   resetState,
   seedAdministrator,
+  TEST_MEDIA_URL,
   type TestApp,
 } from './support/test-app';
 
@@ -21,7 +23,7 @@ const UNKNOWN_ID = '01a23106-0000-7000-8000-000000000000';
 
 let t: TestApp;
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface CallOptions {
   readonly method?: Method;
@@ -59,6 +61,51 @@ function errorOf(response: LightMyRequestResponse): {
   details?: { field: string; issue: string }[];
 } {
   return response.json<{ error: ReturnType<typeof errorOf> }>().error;
+}
+
+interface FormPart {
+  readonly name: string;
+  readonly data: Buffer | string;
+  readonly filename?: string;
+  readonly contentType?: string;
+}
+
+/** A multipart/form-data body, as a browser would send it. */
+function multipart(parts: readonly FormPart[]): { body: Buffer; contentType: string } {
+  const boundary = `----studipod${Math.random().toString(16).slice(2)}`;
+  const chunks = parts.flatMap((part) => {
+    const disposition = part.filename
+      ? `form-data; name="${part.name}"; filename="${part.filename}"`
+      : `form-data; name="${part.name}"`;
+    const type = part.contentType ? `\r\nContent-Type: ${part.contentType}` : '';
+    return [
+      Buffer.from(`--${boundary}\r\nContent-Disposition: ${disposition}${type}\r\n\r\n`),
+      Buffer.isBuffer(part.data) ? part.data : Buffer.from(part.data),
+      Buffer.from('\r\n'),
+    ];
+  });
+  return {
+    body: Buffer.concat([...chunks, Buffer.from(`--${boundary}--\r\n`)]),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+}
+
+function testImage(width: number, height: number, format: 'jpeg' | 'png' | 'gif'): Promise<Buffer> {
+  return sharp({
+    create: { width, height, channels: 3, background: { r: 40, g: 120, b: 220 } },
+  })
+    .toFormat(format)
+    .toBuffer();
+}
+
+function uploadPhoto(token: string, parts: readonly FormPart[]): Promise<LightMyRequestResponse> {
+  const { body, contentType } = multipart(parts);
+  return call(`${ME}/photo`, {
+    method: 'PUT',
+    bearer: token,
+    body,
+    headers: { 'content-type': contentType },
+  });
 }
 
 interface Session {
@@ -154,6 +201,8 @@ describe('every /admin/me endpoint', () => {
       ['GET', `${ME}/sign-in-activity`],
       ['POST', `${ME}/sign-in-activity/${UNKNOWN_ID}/report`],
       ['POST', `${ME}/password`],
+      ['PUT', `${ME}/photo`],
+      ['DELETE', `${ME}/photo`],
     ];
     for (const [method, path] of routes) {
       const response = await call(path, { method, bearer: 'not-a-token' });
@@ -540,5 +589,187 @@ describe('change password', () => {
       });
     }
     expect((await signIn()).token).toEqual(expect.any(String));
+  });
+});
+
+describe('profile photo', () => {
+  const photoPart = async (format: 'jpeg' | 'png' | 'gif' = 'jpeg', width = 800, height = 600) => ({
+    name: 'photo',
+    filename: `me.${format}`,
+    contentType: `image/${format}`,
+    data: await testImage(width, height, format),
+  });
+
+  it('stores a square WebP and returns its URL on the profile and the session', async () => {
+    const id = await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token, cookie } = await signIn();
+
+    const response = await uploadPhoto(token, [await photoPart('jpeg')]);
+    expect(response.statusCode).toBe(200);
+    const { photoUrl } = data<Profile & { photoUrl: string | null }>(response);
+    expect(photoUrl).toMatch(
+      new RegExp(`^${TEST_MEDIA_URL}/admins/${id}/photo-[0-9a-f-]{36}\\.webp$`),
+    );
+
+    const [stored] = [...t.storage.objects.values()];
+    expect(t.storage.objects.size).toBe(1);
+    expect(stored).toMatchObject({
+      contentType: 'image/webp',
+      cacheControl: 'public, max-age=31536000, immutable',
+    });
+    expect(await sharp(stored?.body).metadata()).toMatchObject({
+      format: 'webp',
+      width: 512,
+      height: 512,
+    });
+
+    const refreshed = await call(`${AUTH}/refresh`, { method: 'POST', cookie });
+    expect(
+      data<{ administrator: { photoUrl: string | null } }>(refreshed).administrator.photoUrl,
+    ).toBe(photoUrl);
+    expect(
+      await t.prisma.auditLog.count({ where: { action: 'admin.account.photo_updated' } }),
+    ).toBe(1);
+  });
+
+  it('replaces the previous photo and deletes it from storage', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    const first = data<{ photoUrl: string }>(await uploadPhoto(token, [await photoPart('jpeg')]));
+    const second = data<{ photoUrl: string }>(await uploadPhoto(token, [await photoPart('png')]));
+    expect(second.photoUrl).not.toBe(first.photoUrl);
+    expect([...t.storage.objects.keys()].map((key) => `${TEST_MEDIA_URL}/${key}`)).toEqual([
+      second.photoUrl,
+    ]);
+  });
+
+  it('removes the photo, and removing again changes nothing', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    await uploadPhoto(token, [await photoPart()]);
+
+    const removed = await call(`${ME}/photo`, { method: 'DELETE', bearer: token });
+    expect(removed.statusCode).toBe(204);
+    expect(t.storage.objects.size).toBe(0);
+    expect(
+      data<{ photoUrl: string | null }>(await call(`${ME}/profile`, { bearer: token })).photoUrl,
+    ).toBeNull();
+    expect((await call(`${ME}/photo`, { method: 'DELETE', bearer: token })).statusCode).toBe(204);
+    expect(
+      await t.prisma.auditLog.count({ where: { action: 'admin.account.photo_removed' } }),
+    ).toBe(1);
+  });
+
+  it.each([
+    [
+      'a file that is not an image',
+      { name: 'photo', filename: 'me.jpg', contentType: 'image/jpeg', data: 'hello' },
+      'NOT_AN_IMAGE',
+    ],
+    ['a GIF', 'gif', 'UNSUPPORTED_FORMAT'],
+    [
+      'an SVG',
+      {
+        name: 'photo',
+        filename: 'me.svg',
+        contentType: 'image/svg+xml',
+        data: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"></svg>',
+      },
+      'UNSUPPORTED_FORMAT',
+    ],
+    ['a tiny image', 'tiny', 'TOO_SMALL'],
+  ] as const)('rejects %s and stores nothing', async (_label, part, reason) => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    const formPart =
+      part === 'gif'
+        ? await photoPart('gif')
+        : part === 'tiny'
+          ? await photoPart('png', 400, 100)
+          : part;
+    const response = await uploadPhoto(token, [formPart]);
+    expect(response.statusCode).toBe(422);
+    expect(errorOf(response)).toMatchObject({ code: 'PHOTO_INVALID', meta: { reason } });
+    if (reason === 'TOO_SMALL') expect(errorOf(response).meta).toMatchObject({ minDimension: 128 });
+    expect(t.storage.objects.size).toBe(0);
+  });
+
+  it('rejects files over 5 MB', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    const response = await uploadPhoto(token, [
+      {
+        name: 'photo',
+        filename: 'big.jpg',
+        contentType: 'image/jpeg',
+        data: Buffer.alloc(5 * 1024 * 1024 + 1, 1),
+      },
+    ]);
+    expect(response.statusCode).toBe(413);
+    expect(errorOf(response)).toMatchObject({
+      code: 'PHOTO_TOO_LARGE',
+      meta: { maxBytes: 5242880 },
+    });
+    expect(t.storage.objects.size).toBe(0);
+  });
+
+  it('requires exactly one file in the "photo" field', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    const valid = await photoPart();
+    const attempts = [
+      uploadPhoto(token, [{ ...valid, name: 'avatar' }]),
+      uploadPhoto(token, [valid, { ...valid, filename: 'second.jpg' }]),
+      uploadPhoto(token, [{ name: 'note', data: 'hi' }, valid]),
+      call(`${ME}/photo`, { method: 'PUT', bearer: token, body: { photo: 'not-a-file' } }),
+    ];
+    for (const response of await Promise.all(attempts)) {
+      expect(response.statusCode).toBe(400);
+      expect(errorOf(response)).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: [{ field: 'photo', issue: 'isRequired' }],
+      });
+    }
+    expect(t.storage.objects.size).toBe(0);
+  });
+
+  it('answers 400, not 500, for a malformed multipart body', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    const { body, contentType } = multipart([await photoPart()]);
+    const response = await call(`${ME}/photo`, {
+      method: 'PUT',
+      bearer: token,
+      // Cut off before the closing boundary, as a dropped connection would.
+      body: body.subarray(0, Math.floor(body.length / 2)),
+      headers: { 'content-type': contentType },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+    expect(t.storage.objects.size).toBe(0);
+  });
+
+  it('deletes the new photo when saving it to the account fails', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    const transaction = jest
+      .spyOn(t.prisma, '$transaction')
+      .mockRejectedValueOnce(new Error('database unavailable'));
+    try {
+      const response = await uploadPhoto(token, [await photoPart()]);
+      expect(response.statusCode).toBe(500);
+    } finally {
+      transaction.mockRestore();
+    }
+    expect(t.storage.objects.size).toBe(0);
+  });
+
+  it('answers 503 when file storage is not configured', async () => {
+    await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+    const { token } = await signIn();
+    t.storage.configured = false;
+    const response = await uploadPhoto(token, [await photoPart()]);
+    expect(response.statusCode).toBe(503);
+    expect(errorOf(response).code).toBe('SERVICE_UNAVAILABLE');
   });
 });

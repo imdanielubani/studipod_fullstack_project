@@ -6,16 +6,16 @@
 
 ## Design properties that allow scaling out
 
-| Property                  | How                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Stateless API             | No in-memory sessions; JWT access tokens; rate-limit counters and idempotency keys in Valkey                             |
-| Separate process types    | API, WebSocket gateway and worker scale independently from one image                                                     |
-| WebSocket fan-out         | Socket.IO Redis adapter; presence in Valkey; sticky sessions only for the polling fallback                               |
-| Connection pooling        | PgBouncer in transaction mode: many app replicas share a bounded PostgreSQL pool                                         |
-| Work off the request path | Email, push, media and recomputation run in BullMQ workers                                                               |
-| Object storage separated  | Files go browser → R2 via presigned URLs; the API never streams file bodies                                              |
-| Video separated           | LiveKit Cloud carries all media; the API only issues tokens                                                              |
-| Portable data services    | PostgreSQL and Valkey are addressed by URL, so they can move to dedicated hosts or managed services without code changes |
+| Property                  | How                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stateless API             | No in-memory sessions; JWT access tokens; rate-limit counters and idempotency keys in Valkey                                                         |
+| Separate process types    | API, WebSocket gateway and worker scale independently from one image                                                                                 |
+| WebSocket fan-out         | Socket.IO Redis adapter; presence in Valkey; sticky sessions only for the polling fallback                                                           |
+| Connection pooling        | PgBouncer in transaction mode: many app replicas share a bounded PostgreSQL pool                                                                     |
+| Work off the request path | Email, push, media and recomputation run in BullMQ workers                                                                                           |
+| Object storage separated  | Files go browser → R2 via presigned URLs; the API never streams file bodies (exception: small images it must re-encode, such as 5 MB profile photos) |
+| Video separated           | LiveKit Cloud carries all media; the API only issues tokens                                                                                          |
+| Portable data services    | PostgreSQL and Valkey are addressed by URL, so they can move to dedicated hosts or managed services without code changes                             |
 
 ## Growth stages (indicative, confirmed by measurement)
 
