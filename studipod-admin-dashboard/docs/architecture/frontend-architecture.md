@@ -93,7 +93,7 @@ catch-all route `app/(dashboard)/[...slug]`. Build a screen by adding
 | Video            | `/video-sessions`, `/video-sessions/usage`, `/video-sessions/failures`                                    | `video-management`                                                                                              |
 | Notifications    | `/notifications`, `/notifications/delivery-log`, `/notifications/reminders`                               | `notification-management`                                                                                       |
 | Admin & Security | `/administrators`, `/roles-permissions`, `/audit-logs`, `/security`                                       | `administrator-management`, `role-management`, `permission-management`, `audit-management`, `system-management` |
-| Account          | `/profile`, `/profile/security`                                                                           | `administrator-management`                                                                                      |
+| Account          | `/profile`, `/profile/security`                                                                           | `account`                                                                                                       |
 | Signed out       | `/sign-in`, `/sign-in/verify`, `/forgot-password`, `/reset-password`, `/access-denied`                    | `authentication`                                                                                                |
 
 ## Data fetching and caching

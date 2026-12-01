@@ -59,9 +59,11 @@ The sidebar toggle overrides the default; the choice is remembered in this brows
 
 ## Routing
 
-- `app/(dashboard)/[...slug]/page.tsx` serves every navigation page and the account pages
-  (`/profile`, `/profile/security`) that do not have a dedicated screen yet. It shows the page
-  header and a "not available yet" state, or a "no access" state naming the missing permission.
+- `app/(dashboard)/[...slug]/page.tsx` serves every navigation page that does not have a
+  dedicated screen yet. It shows the page header and a "not available yet" state, or a "no
+  access" state naming the missing permission.
+- The account pages have their own screens: `app/(dashboard)/profile` (My profile) and
+  `app/(dashboard)/profile/security` (Security), built from `src/features/account`.
 - These addresses are generated at build time (`generateStaticParams` with
   `dynamicParams = false`), so any other address is a real `404`.
 - When you build a dedicated screen (for example `app/(dashboard)/users/page.tsx`), set

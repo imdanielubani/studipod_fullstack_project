@@ -360,17 +360,15 @@ export const ACCOUNT_PAGES = {
 } as const;
 
 /**
- * Addresses served by the catch-all route: every navigation and account page that
- * does not have its own screen yet. Any other address is a 404.
+ * Addresses served by the catch-all route: every navigation page that does not
+ * have its own screen yet. Any other address is a 404. The account pages
+ * (My profile, Security) have their own screens under app/(dashboard)/profile.
  */
 export function catchAllAddresses(sections: ReadonlyArray<NavSection> = NAVIGATION): string[] {
   const pages = sections.flatMap((section) =>
     section.groups.flatMap((group) => group.pages.filter((page) => !page.hasDedicatedPage)),
   );
-  return [
-    ...pages.map((page) => page.href),
-    ...Object.values(ACCOUNT_PAGES).map((page) => page.href),
-  ];
+  return pages.map((page) => page.href);
 }
 
 /** Grants access when the administrator holds the key or the wildcard "*". */

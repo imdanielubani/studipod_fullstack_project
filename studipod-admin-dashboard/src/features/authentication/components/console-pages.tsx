@@ -34,17 +34,6 @@ export function NavDestinationPage({
   );
 }
 
-/** Personal pages (My profile, Security): open to every administrator. */
-export function AccountDestinationPage({ title }: { title: string }) {
-  return (
-    <SectionPage
-      title={title}
-      breadcrumb={[{ label: 'Account', href: '/profile' }, { label: title }]}
-      isAllowed
-    />
-  );
-}
-
 /** Dashboard overview header with the time-of-day greeting. */
 export function DashboardOverviewPage() {
   const { administrator } = useDisplayedSession();

@@ -31,12 +31,14 @@ describe('navigation config', () => {
 });
 
 describe('catchAllAddresses', () => {
-  it('lists every page without a dedicated screen plus the account pages', () => {
+  it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(38);
+    expect(addresses).toHaveLength(36);
     expect(addresses).not.toContain('/dashboard');
     expect(addresses).toContain('/users/verification');
-    expect(addresses).toContain('/profile/security');
+    // My profile and Security have their own screens.
+    expect(addresses).not.toContain('/profile');
+    expect(addresses).not.toContain('/profile/security');
   });
 });
 

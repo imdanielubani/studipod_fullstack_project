@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContentLoading } from '@/components/shared/content-state';
 import { Button } from '@/components/ui/button';
 import {
-  AccountDestinationPage,
   DashboardOverviewPage,
   NavDestinationPage,
 } from '@/features/authentication/components/console-pages';
@@ -95,12 +94,6 @@ describe('console destination pages', () => {
       screen.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Daniel$/ }),
     ).toBeInTheDocument();
     expect(screen.getByText('The dashboard overview isn’t available yet')).toBeInTheDocument();
-  });
-
-  it('opens account pages to every administrator', () => {
-    signInAs([]);
-    render(<AccountDestinationPage title="My profile" />);
-    expect(screen.getByText('My profile isn’t available yet')).toBeInTheDocument();
   });
 });
 
