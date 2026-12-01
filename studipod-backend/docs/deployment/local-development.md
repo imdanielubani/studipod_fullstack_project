@@ -22,7 +22,19 @@ pnpm prisma:generate                   # generates the Prisma client into src/da
 pnpm start:dev                         # API on http://localhost:3000 (watch mode)
 ```
 
-Until features exist, the API starts and listens but serves no routes (requests return 404).
+### First administrator
+
+```bash
+pnpm build
+pnpm admin:create --email you@studipod.com --first-name First --last-name Last
+```
+
+Locally (no `RESEND_API_KEY`) every email, including the setup link and sign-in codes, is printed in the API log. Open the setup link, choose a password, then sign in on the admin dashboard with `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1`. The dashboard origin must be in `CORS_ALLOWED_ORIGINS`.
+
+### Tests
+
+- NestJS 12 ships ES modules only, so the test scripts run Jest with `--experimental-vm-modules`. **Running tests needs Node.js 24.9 or later**; the API itself runs on Node 22.
+- `pnpm test:e2e` uses real PostgreSQL and Valkey from `docker compose`: a separate database named after yours with `_test` appended (created and migrated automatically) and Valkey database 15. Override with `TEST_DATABASE_URL` / `TEST_REDIS_URL`; the database name must end in `_test`.
 
 ## Everyday commands (inside `studipod-backend/`)
 
@@ -37,6 +49,7 @@ Until features exist, the API starts and listens but serves no routes (requests 
 | `pnpm prisma:migrate:dev --name <change>`                                | Create and apply a migration                 |
 | `pnpm prisma:studio`                                                     | Browse the local database                    |
 | `pnpm db:seed`                                                           | Run `prisma/seed/index.ts` (once it exists)  |
+| `pnpm admin:create --email … --first-name … --last-name …`               | Create an administrator (after `pnpm build`) |
 | `pnpm infra:up` / `pnpm infra:down`                                      | Start or stop local containers               |
 | `docker compose --profile pooling up -d`                                 | Also start PgBouncer on `127.0.0.1:6432`     |
 | `docker compose --profile app up -d --build`                             | Run the API container against local services |

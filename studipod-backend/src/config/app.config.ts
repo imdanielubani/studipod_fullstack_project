@@ -3,8 +3,22 @@ import { readBool, readInt, readList, readString } from './config.helpers';
 
 export type AppEnvironment = 'development' | 'test' | 'staging' | 'production';
 
+const ENVIRONMENTS: readonly AppEnvironment[] = ['development', 'test', 'staging', 'production'];
+
+/**
+ * APP_ENV has no default: a deployment that forgets it must not silently get
+ * development behaviour (insecure cookies, emails written to the log).
+ */
+export function readEnvironment(): AppEnvironment {
+  const value = readString('APP_ENV');
+  if (!ENVIRONMENTS.includes(value as AppEnvironment)) {
+    throw new Error(`APP_ENV must be one of ${ENVIRONMENTS.join(', ')} (got "${value}")`);
+  }
+  return value as AppEnvironment;
+}
+
 export const appConfig = registerAs('app', () => ({
-  environment: readString('APP_ENV', 'development') as AppEnvironment,
+  environment: readEnvironment(),
   host: readString('HOST', '0.0.0.0'),
   port: readInt('PORT', 3000),
   websocketPort: readInt('WS_PORT', 3001),

@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { readString } from './config.helpers';
+import { readDuration, readString } from './config.helpers';
 
 // Candidate and administrator tokens use separate secrets and audiences so a
 // candidate token can never be replayed against admin routes.
@@ -14,10 +14,16 @@ export const jwtConfig = registerAs('jwt', () => ({
   },
   admin: {
     audience: readString('JWT_ADMIN_AUDIENCE', 'studipod-admin'),
+    /** Signs admin access tokens (HS512) and access-request tokens. */
     accessSecret: readString('JWT_ADMIN_ACCESS_SECRET'),
-    accessTtl: readString('JWT_ADMIN_ACCESS_TTL', '10m'),
+    accessTtlMs: readDuration('JWT_ADMIN_ACCESS_TTL', '10m'),
+    /**
+     * HMAC key for every admin secret stored at rest: refresh tokens, emailed
+     * sign-in codes and password reset tokens. Only digests are stored.
+     */
     refreshSecret: readString('JWT_ADMIN_REFRESH_SECRET'),
-    refreshTtl: readString('JWT_ADMIN_REFRESH_TTL', '12h'),
+    /** A session ends after this long without a refresh (no absolute maximum). */
+    sessionIdleTimeoutMs: readDuration('JWT_ADMIN_REFRESH_TTL', '24h'),
   },
   cookieSecret: readString('COOKIE_SECRET'),
 }));

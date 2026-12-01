@@ -15,6 +15,9 @@ overrides:
   # prisma@7.10.1 pins effect@3.20.0 (GHSA-7589-6fvf-x4pw, high: ReDoS).
   # 3.22.x is the patched, semver-compatible release line.
   effect: 3.22.4
+  # GHSA-ghv9-86vm-4v8m (critical): command injection on Windows when spawning
+  # batch files. Pulled in by argon2, Prisma, ESLint and Jest; 7.1.x is the fix.
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.1
 
 # Dependency install scripts are blocked unless listed here.
 # true  = allowed (native addons that need to build or fetch a binary)

@@ -1,0 +1,48 @@
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { TrustedOriginGuard } from '../../common/guards/trusted-origin.guard';
+import { AdminModule } from '../admin/admin.module';
+import { EmailModule } from '../email/email.module';
+import { AdminAccessRequestService } from './admin/admin-access-request.service';
+import { AdminAuthController } from './admin/admin-auth.controller';
+import { AdminPasswordService } from './admin/admin-password.service';
+import { AdminSessionService } from './admin/admin-session.service';
+import { AdminSignInService } from './admin/admin-sign-in.service';
+import { AdminAuthGuard, PermissionsGuard } from './admin/guards/admin-auth.guard';
+import { SignInLockoutService } from './admin/sign-in-lockout.service';
+import { AuthSecretsCheck } from './auth-secrets.check';
+import { BreachedPasswordChecker } from './password/breached-password.checker';
+import { PasswordHasher } from './password/password-hasher.service';
+import { PasswordPolicy } from './password/password-policy.service';
+
+/**
+ * Authentication. Currently the administrator realm only; candidate
+ * authentication joins this module when the webapp needs it.
+ */
+@Module({
+  // Secrets are passed per call: admin and candidate tokens never share one.
+  imports: [JwtModule.register({}), AdminModule, EmailModule],
+  controllers: [AdminAuthController],
+  providers: [
+    AuthSecretsCheck,
+    PasswordHasher,
+    PasswordPolicy,
+    BreachedPasswordChecker,
+    SignInLockoutService,
+    AdminSessionService,
+    AdminSignInService,
+    AdminPasswordService,
+    AdminAccessRequestService,
+    AdminAuthGuard,
+    PermissionsGuard,
+    TrustedOriginGuard,
+  ],
+  exports: [
+    AdminSessionService,
+    AdminPasswordService,
+    AdminAuthGuard,
+    PermissionsGuard,
+    PasswordHasher,
+  ],
+})
+export class AuthenticationModule {}

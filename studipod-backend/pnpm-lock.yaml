@@ -175,6 +175,7 @@ overrides:
   '@firebase/database': 1.1.5
   '@firebase/database-compat': 2.1.7
   effect: 3.22.4
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.1
 
 importers:
 
@@ -255,6 +256,9 @@ importers:
       class-validator:
         specifier: 0.15.1
         version: 0.15.1
+      fastify:
+        specifier: 5.12.8
+        version: 5.12.8
       firebase-admin:
         specifier: 14.5.1
         version: 14.5.1(supports-color@8.1.1)
@@ -3461,8 +3465,8 @@ packages:
   cross-fetch@3.2.0:
     resolution: {integrity: sha512-Q+xVJLoGOeIMXZmbUK4HYk+69cQH6LudR0Vu/pRm2YlU/hDV9CiS0gKUMaWY5f2NeUH9C1nV3bsTlCo0FsTV1Q==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
     engines: {node: '>= 8'}
 
   crypto-random-string@4.0.0:
@@ -9200,7 +9204,7 @@ snapshots:
       ci-info: 4.5.0
       cli-table3: 0.6.5
       cookie-parser: 1.4.7
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.1
       csv-parse: 4.16.3
       datadog-metrics: 0.12.1(supports-color@8.1.1)
       debug: 4.4.3(supports-color@8.1.1)
@@ -9651,7 +9655,7 @@ snapshots:
   cross-env@10.1.0:
     dependencies:
       '@epic-web/invariant': 1.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.1
 
   cross-fetch@3.2.0:
     dependencies:
@@ -9659,7 +9663,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.1:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -10041,7 +10045,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.10
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.1
       debug: 4.4.3(supports-color@8.1.1)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -10100,7 +10104,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.1
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -10306,7 +10310,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.1
       signal-exit: 4.1.0
 
   form-data-encoder@4.1.0: {}

@@ -1,8 +1,22 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, type ConfigType } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import type { Redis } from 'ioredis';
+import { usesStrictRateLimit } from './common/decorators/strict-rate-limit.decorator';
+import { ApiExceptionFilter } from './common/filters/api-exception.filter';
+import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
+import { createValidationPipe } from './common/pipes/create-validation-pipe';
+import { appConfig } from './config/app.config';
 import { configurations } from './config/configuration';
+import { DatabaseModule } from './database/database.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { AuthenticationModule } from './modules/authentication/authentication.module';
+import { REDIS_CLIENT, RedisModule } from './shared/redis/redis.module';
+import { RedisThrottlerStorage } from './shared/redis/redis-throttler.storage';
 
 const usesContainerEnvironment = ['staging', 'production'].includes(process.env.APP_ENV ?? '');
+const MS_PER_SECOND = 1000;
 
 // Root module. Feature modules from src/modules are registered here as they are implemented.
 @Module({
@@ -14,6 +28,30 @@ const usesContainerEnvironment = ['staging', 'production'].includes(process.env.
       // In staging and production, configuration comes only from the container environment.
       ignoreEnvFile: usesContainerEnvironment,
     }),
+    DatabaseModule,
+    RedisModule,
+    ThrottlerModule.forRootAsync({
+      inject: [appConfig.KEY, REDIS_CLIENT],
+      useFactory: (app: ConfigType<typeof appConfig>, redis: Redis) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: app.rateLimit.ttlSeconds * MS_PER_SECOND,
+            limit: (context) =>
+              usesStrictRateLimit(context) ? app.rateLimit.authMax : app.rateLimit.max,
+          },
+        ],
+        storage: new RedisThrottlerStorage(redis),
+      }),
+    }),
+    AdminModule,
+    AuthenticationModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
+    { provide: APP_PIPE, useFactory: createValidationPipe },
   ],
 })
 export class AppModule {}

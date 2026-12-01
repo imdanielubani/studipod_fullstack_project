@@ -1,0 +1,153 @@
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import type { Redis } from 'ioredis';
+import { AppModule } from '../../../src/app.module';
+import { configureApp, createFastifyAdapter } from '../../../src/bootstrap';
+import { PrismaService } from '../../../src/database/prisma.service';
+import { SUPER_ADMIN_ROLE } from '../../../src/modules/admin/permissions/permission-catalogue';
+import {
+  AdminAuthGuard,
+  CurrentAdministrator,
+  PermissionsGuard,
+  RequirePermissions,
+} from '../../../src/modules/authentication/admin/guards/admin-auth.guard';
+import type { AuthenticatedAdministrator } from '../../../src/modules/authentication/admin/admin-session.service';
+import { AuthenticationModule } from '../../../src/modules/authentication/authentication.module';
+import { PasswordHasher } from '../../../src/modules/authentication/password/password-hasher.service';
+import { EmailService, type EmailMessage } from '../../../src/modules/email/email.service';
+import { REDIS_CLIENT } from '../../../src/shared/redis/redis.module';
+
+export const DASHBOARD_ORIGIN = 'http://admin.test';
+export const AUTH = '/api/v1/admin/auth';
+
+/** Records emails instead of sending them. */
+export class CapturingEmailService {
+  readonly sent: EmailMessage[] = [];
+
+  send(message: EmailMessage): Promise<void> {
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+
+  sendInBackground(message: EmailMessage): void {
+    this.sent.push(message);
+  }
+
+  to(address: string): EmailMessage[] {
+    return this.sent.filter((message) => message.to === address);
+  }
+
+  lastCodeFor(address: string): string {
+    const code = this.to(address)
+      .map((message) => /sign-in code is (\d{6})/.exec(message.text)?.[1])
+      .filter((value): value is string => value !== undefined)
+      .at(-1);
+    if (!code) throw new Error(`No sign-in code was emailed to ${address}`);
+    return code;
+  }
+
+  lastLinkTokenFor(address: string): string {
+    const token = this.to(address)
+      .map((message) => /token=([A-Za-z0-9_-]+)/.exec(message.text)?.[1])
+      .filter((value): value is string => value !== undefined)
+      .at(-1);
+    if (!token) throw new Error(`No password link was emailed to ${address}`);
+    return token;
+  }
+}
+
+/** Routes used only to exercise the admin guards. */
+@Controller({ path: 'admin/test-probe', version: '1' })
+@UseGuards(AdminAuthGuard, PermissionsGuard)
+export class GuardProbeController {
+  @Get('dashboard')
+  @RequirePermissions('dashboard.view')
+  dashboard(@CurrentAdministrator() administrator: AuthenticatedAdministrator): { id: string } {
+    return { id: administrator.id };
+  }
+
+  @Get('audit')
+  @RequirePermissions('audit.view')
+  audit(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+export interface TestApp {
+  readonly app: NestFastifyApplication;
+  readonly prisma: PrismaService;
+  readonly redis: Redis;
+  readonly email: CapturingEmailService;
+  readonly hasher: PasswordHasher;
+}
+
+export async function createTestApp(): Promise<TestApp> {
+  const email = new CapturingEmailService();
+  const moduleRef = await Test.createTestingModule({
+    // AuthenticationModule exports the guards' dependencies, as it will for feature modules.
+    imports: [AppModule, AuthenticationModule],
+    controllers: [GuardProbeController],
+  })
+    .overrideProvider(EmailService)
+    .useValue(email)
+    .compile();
+
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(0));
+  await configureApp(app);
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+
+  return {
+    app,
+    prisma: app.get(PrismaService),
+    redis: app.get<Redis>(REDIS_CLIENT),
+    email,
+    hasher: app.get(PasswordHasher),
+  };
+}
+
+/** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
+export async function resetState({ prisma, redis, email }: TestApp): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE TABLE audit_logs, admin_access_requests, admin_password_history, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
+  );
+  const prefix = redis.options.keyPrefix ?? '';
+  const keys = await redis.keys(`${prefix}*`);
+  if (keys.length > 0) {
+    // KEYS returns prefixed names; strip the prefix because DEL adds it again.
+    await redis.del(...keys.map((key) => key.slice(prefix.length)));
+  }
+  email.sent.length = 0;
+}
+
+export interface SeedAdministrator {
+  readonly email: string;
+  readonly password?: string;
+  readonly firstName?: string;
+  readonly lastName?: string;
+  readonly roles?: readonly string[];
+}
+
+export async function seedAdministrator(
+  { prisma, hasher }: TestApp,
+  {
+    email,
+    password,
+    firstName = 'Ada',
+    lastName = 'Lovelace',
+    roles = [SUPER_ADMIN_ROLE.key],
+  }: SeedAdministrator,
+): Promise<string> {
+  const roleRecords = await prisma.role.findMany({ where: { key: { in: [...roles] } } });
+  const administrator = await prisma.administrator.create({
+    data: {
+      email,
+      firstName,
+      lastName,
+      passwordHash: password ? await hasher.hash(password) : null,
+      roles: { create: roleRecords.map((role) => ({ roleId: role.id })) },
+    },
+  });
+  return administrator.id;
+}

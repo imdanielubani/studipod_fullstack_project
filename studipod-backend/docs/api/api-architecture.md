@@ -45,6 +45,8 @@ Errors use one shape everywhere (produced by a global exception filter):
 ```
 
 - `code` is a stable, documented machine-readable string; clients branch on it, not on `message`.
+- `meta` (optional) carries structured context for a code that is not about a field, for example `{ "attemptsRemaining": 2 }` or `{ "lockedUntil": "…" }`.
+- `requestId` is the client's `X-Request-Id` when it sent a valid one (also echoed as a response header), otherwise a generated UUID.
 - `5xx` responses never include stack traces, SQL or vendor error text.
 
 ## Pagination, filtering, sorting
@@ -54,14 +56,14 @@ Errors use one shape everywhere (produced by a global exception filter):
 - Filtering via explicit query parameters (`?examinationId=&subjectId=`), never a free-form query language.
 - Sorting via an allowlisted `?sort=createdAt:desc`.
 
-## Bootstrap order (when implemented in `main.ts`)
+## Bootstrap order (`src/bootstrap.ts`)
 
-1. Fastify adapter with `trustProxy` from `TRUST_PROXY`, body size limit, request ID generation.
+1. Fastify adapter with `trustProxy` from `TRUST_PROXY_HOPS`, body size limit, request ID generation.
 2. `@fastify/helmet` (security headers; see [security standards](../security/security-standards.md#http-security-headers)).
 3. CORS with the exact origin allowlist from `CORS_ALLOWED_ORIGINS`, `credentials: true`.
 4. `@fastify/cookie` with `COOKIE_SECRET` (refresh-token cookie).
 5. Global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`).
-6. Global exception filter (error envelope) and logging interceptor (`nestjs-pino`).
+6. Global exception filter (error envelope) and response envelope interceptor. Structured request logging (`nestjs-pino`) is not wired yet; Nest's logger is used meanwhile.
 7. Global `ThrottlerGuard` backed by Valkey, with stricter limits on authentication routes.
 8. URI versioning and global prefix.
 9. OpenAPI document (only when `SWAGGER_ENABLED=true`).

@@ -1,0 +1,71 @@
+import fastifyCookie from '@fastify/cookie';
+import fastifyHelmet from '@fastify/helmet';
+import { VersioningType } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { resolveRequestId } from './common/utils/request-context';
+import { appConfig } from './config/app.config';
+import { jwtConfig } from './config/jwt.config';
+
+const BODY_LIMIT_BYTES = 1024 * 1024;
+const CORS_MAX_AGE_SECONDS = 600;
+
+/**
+ * Fastify adapter: trusts exactly N proxy hops (Cloudflare + Traefik = 2) so a
+ * client-supplied X-Forwarded-For cannot spoof request.ip, and reuses a valid
+ * client X-Request-Id for log correlation.
+ */
+export function createFastifyAdapter(trustedProxyHops: number): FastifyAdapter {
+  return new FastifyAdapter({
+    trustProxy: (_address, hop) => hop < trustedProxyHops,
+    bodyLimit: BODY_LIMIT_BYTES,
+    genReqId: (request: { headers: Record<string, string | string[] | undefined> }) =>
+      resolveRequestId(request.headers['x-request-id']),
+  });
+}
+
+/**
+ * Security middleware, CORS, cookies and routing, in the order defined in
+ * docs/api/api-architecture.md#bootstrap-order. Validation, the error
+ * envelope, the response envelope and rate limiting are global providers in AppModule.
+ */
+export async function configureApp(app: NestFastifyApplication): Promise<void> {
+  const settings = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
+  const jwt = app.get<ConfigType<typeof jwtConfig>>(jwtConfig.KEY);
+
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('onSend', async (request, reply) => {
+    void reply.header('X-Request-Id', request.id);
+  });
+
+  await app.register(fastifyHelmet, {
+    // JSON API: no inline content to allow. Swagger UI is only enabled outside production.
+    contentSecurityPolicy: settings.swaggerEnabled ? false : undefined,
+  });
+  app.enableCors({
+    origin: [...settings.cors.allowedOrigins],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Idempotency-Key'],
+    exposedHeaders: ['X-Request-Id'],
+    maxAge: CORS_MAX_AGE_SECONDS,
+  });
+  await app.register(fastifyCookie, { secret: jwt.cookieSecret });
+
+  app.setGlobalPrefix(settings.apiPrefix);
+  app.enableVersioning({ type: VersioningType.URI, defaultVersion: settings.apiVersion });
+
+  if (settings.swaggerEnabled) {
+    const document = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder()
+        .setTitle('Studipod API')
+        .setVersion(settings.apiVersion)
+        .addBearerAuth()
+        .build(),
+    );
+    SwaggerModule.setup(`${settings.apiPrefix}/docs`, app, document);
+  }
+  app.enableShutdownHooks();
+}

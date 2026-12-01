@@ -1,9 +1,12 @@
 # Email
 
-**Status:** reserved (no implementation yet).
+**Status:** transactional sending implemented (`EmailService`); delivery webhooks and templates for candidate emails not yet.
 
-**Responsibility:** Rendering and sending transactional email through Resend.
+**Responsibility:** sending transactional email through Resend.
 
-**Will own:** Email templates and the send log. Sending always happens from a background job.
+- With `RESEND_API_KEY` set, messages go through Resend using `EMAIL_FROM` and `EMAIL_REPLY_TO`.
+- In `development` and `test` without a key, messages are written to the log, so sign-in codes and password links can be used locally.
+- In staging and production a missing key is an error, never a silent drop.
+- `sendInBackground` is used where response time must not reveal whether an account exists; failures are logged.
 
-Follow the module conventions in [backend-architecture.md](../../../docs/architecture/backend-architecture.md#module-conventions).
+Sending moves to a BullMQ queue (with retries) when the worker process exists; see [background-jobs.md](../../../docs/architecture/background-jobs.md).

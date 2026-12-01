@@ -1,6 +1,7 @@
-# Authentication architecture plan
+# Authentication architecture
 
-> **Status:** plan only. Dependencies (`@nestjs/passport`, `passport-jwt`, `passport-local`, `@nestjs/jwt`, `argon2`, `@fastify/cookie`) are installed and configuration namespaces exist (`jwt`, `app.passwordHashing`). No authentication code exists yet.
+> **Status:** administrator authentication is **implemented** (`src/modules/authentication/admin/`).
+> Candidate authentication is still a plan; it reuses the same building blocks when the webapp needs it.
 
 ## Two separate realms
 
@@ -11,32 +12,82 @@
 
 Administrators are not candidates with a flag. Separate tables, secrets and audiences mean a stolen candidate token cannot reach admin routes, and a candidate account can never be promoted to admin by a data bug.
 
-## Tokens
+## Administrator authentication (implemented)
 
-| Token         | Lifetime (default)        | Format                                                       | Where the client keeps it                                               |
-| ------------- | ------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Access token  | 15 min (admin: 10 min)    | JWT, HS512                                                   | Memory only (never `localStorage`)                                      |
-| Refresh token | 30 days (admin: 12 hours) | Opaque random 256-bit value; only its SHA-256 hash is stored | `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/v1/auth` |
+The HTTP contract (paths, payloads, error codes) is owned by the dashboard: `studipod-admin-dashboard/docs/api/admin-authentication-contract.md`. All routes live under `/api/v1/admin/auth/`.
 
-Access token claims: `sub` (user ID), `aud`, `iss`, `iat`, `exp`, `jti`, `sid` (session ID), and for admins `roles`. Permissions are resolved server-side, not trusted from the token.
+### Rules
 
-## Flows
+| Rule                  | Value                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Who can be an admin   | Accounts on `ADMIN_EMAIL_DOMAIN` (`studipod.com`) with at least one role and status `ACTIVE`          |
+| Second step           | 6-digit code emailed to the work address (not an authenticator app); valid 10 minutes                 |
+| Code attempts         | 5 per code; a resend issues a new code and is allowed after 45 seconds, at most 5 times per challenge |
+| Challenge lifetime    | 30 minutes from the correct password; a new sign-in replaces any earlier challenge                    |
+| Lockout               | 5 failed passwords lock the email for 15 minutes; active Super Admins are emailed                     |
+| Session               | Ends after 24 hours without use (`JWT_ADMIN_REFRESH_TTL`); no absolute maximum length                 |
+| Access token          | JWT HS512, 10 minutes (`JWT_ADMIN_ACCESS_TTL`), claims `sub`, `sid`, `roles`, `aud`, `iss`, `jti`     |
+| Passwords             | 12–128 characters, not containing the name or email, not one of the last 5, not in a known breach     |
+| Reset link            | Single use, 30 minutes; a reset signs the account out everywhere                                      |
+| Setup link (new user) | Single use, 72 hours (same mechanism as reset)                                                        |
+
+These values are constants in `src/modules/authentication/admin/admin-auth.constants.ts`; the dashboard copy depends on them.
+
+### Flow
+
+1. **Password step** (`sign-in`): the email lock is checked first; then the Argon2id hash is verified. Unknown emails are verified against a dummy hash so the response time, status and shape (`INVALID_CREDENTIALS` with `attemptsRemaining`) are the same as for real accounts. Locks are keyed by the email whether or not an account exists.
+2. **Role check:** correct credentials without a role (or a disabled account) return `ADMIN_ACCESS_DENIED` (`NO_ADMIN_ROLE`). Active staff also get a 30-minute signed `accessRequestToken`; `access-requests` turns it into one pending request and emails the Super Admins.
+3. **Code step** (`sign-in/verify`): the code is compared in constant time against an HMAC digest bound to the challenge ID. Success consumes the challenge atomically, creates a session and sets the refresh cookie.
+4. **Refresh with rotation** (`refresh`): every refresh replaces the refresh token. Presenting an already-replaced token more than 10 seconds after its rotation (the grace window covers two tabs refreshing together) revokes the whole session and is audited as token theft.
+5. **Sign-out** revokes the session named by the refresh cookie and by the access token, and clears the cookie.
+6. **Every admin request** (`AdminAuthGuard`) re-checks that the session is not revoked or idle and that the account still has console access, so sign-out, a disabled account or a removed role take effect immediately, not when the access token expires.
+
+### Storage
+
+| Data                   | Where                                            | Form                                             |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------ |
+| Password               | `administrators.password_hash`                   | Argon2id (parameters stored in the hash)         |
+| Previous passwords     | `admin_password_history`                         | Argon2id                                         |
+| Sign-in code           | `admin_sign_in_challenges.code_digest`           | HMAC-SHA256 with `JWT_ADMIN_REFRESH_SECRET`      |
+| Refresh token          | `admin_refresh_tokens.token_digest`              | HMAC-SHA256; raw value only in the cookie        |
+| Reset and setup links  | `admin_password_reset_tokens.token_digest`       | HMAC-SHA256; raw value only in the email         |
+| Failed attempts, locks | Valkey `admin-auth:*`, keyed by SHA-256 of email | Counters with expiry, shared by all replicas     |
+| Security events        | `audit_logs`                                     | Append-only rows with IP, user agent, request ID |
+
+### Refresh cookie and CSRF
+
+`studipod_admin_refresh`: `HttpOnly`, `SameSite=Strict`, `Secure` (except local development over plain HTTP), `Path=/api/v1/admin/auth`, max-age 24 hours. `refresh` and `sign-out` are the only cookie-authenticated routes; `TrustedOriginGuard` requires an `Origin` from `CORS_ALLOWED_ORIGINS` and the `X-Request-Id` header, which a cross-site page cannot send without a CORS preflight that the allowlist rejects.
+
+### Roles and permissions
+
+- Permission keys use `<area>.<action>` (for example `users.view`) and must match the dashboard's `src/config/navigation.ts`. The catalogue is `src/modules/admin/permissions/permission-catalogue.ts`.
+- On every start, `PermissionCatalogueSync` upserts the catalogue and grants every permission to the `super-admin` role. Other roles are managed by Super Admins (role management is a later feature).
+- Admin routes use `@UseGuards(AdminAuthGuard, PermissionsGuard)` and `@RequirePermissions('users.view')`; permissions are resolved from the database, never trusted from the token.
+
+### Creating administrators
+
+There is no self-registration. `pnpm admin:create --email … --first-name … --last-name … [--role super-admin]` (after `pnpm build`) creates the account without a password and emails a 72-hour setup link. Invitations from the dashboard will reuse the same setup-link mechanism.
+
+### Not yet covered
+
+- `ADMIN_ACCESS_DENIED` with reason `NOT_STAFF` (a candidate signing in to the admin console) needs the candidate `users` table; until then such credentials simply fail as `INVALID_CREDENTIALS`.
+- Automatic disabling after 60 days of inactivity, the second-Super-Admin approval rule and invitations belong to administrator management.
+
+## Candidate authentication (plan)
 
 - **Registration:** validate input → hash password with Argon2id → create user (unverified) → enqueue verification email. Responses do not reveal whether an email is already registered.
-- **Login:** `passport-local` verifies the Argon2id hash (constant-time) → create session → issue access token + refresh cookie. Failed attempts are rate limited per IP and per account; repeated failures trigger temporary lockout with exponential backoff.
-- **Refresh with rotation:** every refresh issues a new refresh token and invalidates the old one. Tokens belong to a **family**; reuse of an already-rotated token revokes the whole family (theft detection) and forces re-login.
-- **Logout:** revoke the session's refresh family; clear the cookie.
-- **Password reset:** single-use token (hashed at rest, 30-minute expiry) sent by email; on success all sessions are revoked.
+- **Login:** verify the Argon2id hash (constant time) → create session → issue access token + refresh cookie. Failed attempts are rate limited per IP and per account.
+- **Tokens:** access token 15 minutes (memory only); opaque refresh token 30 days in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/v1/auth`, rotated with the same family and reuse detection as administrators.
+- **Password reset:** single-use token (digest at rest, 30-minute expiry) by email; on success all sessions are revoked.
 - **Email verification:** single-use token, 24-hour expiry. Unverified accounts cannot book sessions or message.
-- **Admin MFA:** TOTP is mandatory for administrator accounts before admin routes are reachable (planned with the admin module).
 
 ## Password hashing
 
-Argon2id with `memoryCost=19456 KiB`, `timeCost=2`, `parallelism=1` (OWASP minimum), configurable via `ARGON2_*`. Parameters are stored in the hash string, so they can be raised later and hashes upgraded on next login. Passwords: minimum 12 characters, maximum 128, checked against a breached-password list; no composition rules.
+Argon2id with `memoryCost=19456 KiB`, `timeCost=2`, `parallelism=1` (OWASP minimum), configurable via `ARGON2_*`. Parameters are stored in the hash string, so they can be raised later; hashes are upgraded on the next successful sign-in. No composition rules.
 
 ## Authorisation
 
-- Candidate routes: `JwtAuthGuard` (candidate audience) plus ownership checks in services (a candidate can only read their own bookings, conversations they belong to, and so on).
-- Admin routes: `AdminJwtGuard` (admin audience) + `PermissionsGuard` checking `resource:action` permissions resolved from roles.
+- Candidate routes: a candidate-audience guard plus ownership checks in services (a candidate can only read their own bookings, conversations they belong to, and so on).
+- Admin routes: `AdminAuthGuard` (admin audience, live session check) + `PermissionsGuard`.
 - WebSocket connections authenticate with the same access token during the Socket.IO handshake (see [WebSocket architecture](../architecture/websocket-architecture.md)).
-- Every admin action and every security event (login, failed login, password change, role change, token reuse) writes an audit log entry.
+- Every admin action and every security event (sign-in, failed sign-in, lock, password change, token reuse, sign-out) writes an audit log entry.

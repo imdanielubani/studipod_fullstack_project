@@ -1,0 +1,44 @@
+/**
+ * Every permission the API and the admin dashboard know about.
+ *
+ * Keys use "<area>.<action>" and must match the `permission` values in
+ * studipod-admin-dashboard/src/config/navigation.ts exactly: the dashboard
+ * compares them as plain strings. Add a key here before using it on a route.
+ */
+export const PERMISSION_CATALOGUE = [
+  { key: 'dashboard.view', description: 'See the dashboard overview' },
+  { key: 'analytics.view', description: 'See analytics and reports' },
+  { key: 'users.view', description: 'See candidate accounts' },
+  { key: 'users.verify', description: 'Review and decide candidate verifications' },
+  { key: 'exams.view', description: 'See examinations and the subject taxonomy' },
+  { key: 'exams.import', description: 'Import examination data' },
+  { key: 'matching.view', description: 'See matching settings and outcomes' },
+  { key: 'bookings.view', description: 'See study sessions and bookings' },
+  { key: 'groups.view', description: 'See study groups' },
+  { key: 'video.view', description: 'See video session records' },
+  { key: 'moderation.view', description: 'See reports and moderation queues' },
+  { key: 'content.view', description: 'See resources and content' },
+  { key: 'content.approve', description: 'Approve or reject content' },
+  { key: 'tickets.view', description: 'See support tickets' },
+  { key: 'tickets.assign', description: 'Assign support tickets' },
+  { key: 'helpcentre.manage', description: 'Edit help centre articles' },
+  { key: 'notifications.view', description: 'See notification campaigns and delivery' },
+  { key: 'billing.view', description: 'See subscriptions and payments' },
+  { key: 'plans.manage', description: 'Change plans and prices' },
+  { key: 'admins.view', description: 'See administrator accounts and roles' },
+  { key: 'security.view', description: 'See security settings and sign-in activity' },
+  { key: 'audit.view', description: 'See the audit log' },
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_CATALOGUE)[number]['key'];
+
+export const ALL_PERMISSION_KEYS: readonly PermissionKey[] = PERMISSION_CATALOGUE.map(
+  (permission) => permission.key,
+);
+
+/** The role that always holds every permission in the catalogue. */
+export const SUPER_ADMIN_ROLE = {
+  key: 'super-admin',
+  name: 'Super Admin',
+  description: 'Full access, including administrator and role management.',
+} as const;

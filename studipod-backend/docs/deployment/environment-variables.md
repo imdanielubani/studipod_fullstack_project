@@ -53,15 +53,20 @@ Legend: **S** = secret (unique per environment, never logged).
 
 ### JWT and cookies (`jwt`)
 
-| Variable                                                   | Description                            |
-| ---------------------------------------------------------- | -------------------------------------- |
-| `JWT_ISSUER`                                               | `iss` claim                            |
-| `JWT_CANDIDATE_AUDIENCE` / `JWT_ADMIN_AUDIENCE`            | `aud` claims per realm                 |
-| `JWT_ACCESS_SECRET` **S** / `JWT_ACCESS_TTL`               | Candidate access tokens (default 15m)  |
-| `JWT_REFRESH_SECRET` **S** / `JWT_REFRESH_TTL`             | Candidate refresh tokens (default 30d) |
-| `JWT_ADMIN_ACCESS_SECRET` **S** / `JWT_ADMIN_ACCESS_TTL`   | Admin access tokens (default 10m)      |
-| `JWT_ADMIN_REFRESH_SECRET` **S** / `JWT_ADMIN_REFRESH_TTL` | Admin refresh tokens (default 12h)     |
-| `COOKIE_SECRET` **S**                                      | Signs the refresh-token cookie         |
+| Variable                                                 | Description                                                                                                 |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `JWT_ISSUER`                                             | `iss` claim                                                                                                 |
+| `JWT_CANDIDATE_AUDIENCE` / `JWT_ADMIN_AUDIENCE`          | `aud` claims per realm                                                                                      |
+| `JWT_ACCESS_SECRET` **S** / `JWT_ACCESS_TTL`             | Candidate access tokens (default 15m)                                                                       |
+| `JWT_REFRESH_SECRET` **S** / `JWT_REFRESH_TTL`           | Candidate refresh tokens (default 30d)                                                                      |
+| `JWT_ADMIN_ACCESS_SECRET` **S** / `JWT_ADMIN_ACCESS_TTL` | Admin access tokens (default 10m)                                                                           |
+| `JWT_ADMIN_REFRESH_SECRET` **S**                         | HMAC key for stored admin refresh tokens, sign-in codes and reset links; must differ from the access secret |
+| `JWT_ADMIN_REFRESH_TTL`                                  | Admin session idle limit (default 24h)                                                                      |
+| `COOKIE_SECRET` **S**                                    | Cookie signing secret (`@fastify/cookie`)                                                                   |
+| `ADMIN_EMAIL_DOMAIN`                                     | Only this domain can hold admin accounts (default `studipod.com`)                                           |
+| `PASSWORD_BREACH_CHECK_ENABLED`                          | Check new passwords against Have I Been Pwned (default `true`)                                              |
+
+In staging and production the API refuses to start if an admin secret is missing, still a placeholder, or shorter than 32 characters.
 
 ### Storage (`storage`)
 
