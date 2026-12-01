@@ -16,6 +16,7 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'src/features/authentication/**/*.{ts,tsx}',
+        'src/features/account/**/*.{ts,tsx}',
         'src/services/**/*.ts',
         'src/components/**/*.{ts,tsx}',
         'src/config/**/*.ts',
