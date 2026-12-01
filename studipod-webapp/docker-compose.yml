@@ -24,10 +24,10 @@ services:
         NEXT_PUBLIC_LIVEKIT_URL: ${NEXT_PUBLIC_LIVEKIT_URL:-wss://your-dev-project.livekit.cloud}
     image: studipod-webapp:local
     environment:
-      PORT: 3000
+      PORT: 3100
       HOSTNAME: 0.0.0.0
     ports:
-      - '127.0.0.1:3100:3000'
+      - '127.0.0.1:3100:3100'
     read_only: true
     tmpfs:
       - /tmp

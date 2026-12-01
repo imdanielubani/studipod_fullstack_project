@@ -9,7 +9,7 @@ Docker container (Next.js standalone server). It has no database, cache or volum
 | Orchestration  | Dokploy, Traefik managed by Dokploy                             |
 | Edge           | Cloudflare DNS, CDN, WAF                                        |
 | Domain         | `app.studipod.com` (staging: `app.staging.studipod.com`)        |
-| Container port | `3000`                                                          |
+| Container port | `3100`                                                          |
 | Health check   | `GET /api/health` → `200 {"status":"ok"}`                       |
 
 Server preparation (SSH hardening, UFW allowing 80/443 from Cloudflare ranges only, Dokploy
@@ -41,7 +41,7 @@ NEXT_PUBLIC_LIVEKIT_URL=wss://<production-project>.livekit.cloud
 ## 3. Environment variables (runtime)
 
 ```text
-PORT=3000
+PORT=3100
 HOSTNAME=0.0.0.0
 NEXT_TELEMETRY_DISABLED=1
 ```
@@ -50,7 +50,7 @@ No secrets are required. Do not add backend secrets to this application.
 
 ## 4. Domain and TLS
 
-1. Dokploy → Domains: host `app.studipod.com`, container port `3000`, HTTPS on,
+1. Dokploy → Domains: host `app.studipod.com`, container port `3100`, HTTPS on,
    certificate provider Let's Encrypt.
 2. Cloudflare: proxied DNS record for `app`, SSL/TLS **Full (strict)**, cache rules from
    [Cloudflare setup](../cloudflare/README.md).

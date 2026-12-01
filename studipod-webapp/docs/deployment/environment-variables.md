@@ -27,7 +27,7 @@ Staging uses the same keys with staging hosts (for example `https://app.staging.
 
 | Variable                  | Default   | Purpose                               |
 | ------------------------- | --------- | ------------------------------------- |
-| `PORT`                    | `3000`    | Port inside the container             |
+| `PORT`                    | `3100`    | Port inside the container             |
 | `HOSTNAME`                | `0.0.0.0` | Bind address of the standalone server |
 | `NEXT_TELEMETRY_DISABLED` | `1`       | Disable Next.js telemetry             |
 

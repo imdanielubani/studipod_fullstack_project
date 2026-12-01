@@ -45,7 +45,7 @@ pnpm dev                  # http://localhost:3100
 The service worker is only registered in production builds. To test PWA behaviour:
 
 ```bash
-pnpm build && pnpm start --port 3100   # then open http://localhost:3100
+pnpm build && pnpm start:standalone   # then open http://localhost:3100
 ```
 
 ## Scripts
