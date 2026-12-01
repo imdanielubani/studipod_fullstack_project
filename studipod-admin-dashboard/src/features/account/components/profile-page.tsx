@@ -18,6 +18,7 @@ import { isApiError } from '@/services/http/api-error';
 import { ACCOUNT_ERROR_CODES, type AccountProfile } from '../api/contract';
 import { useAccountProfile, useUpdateProfile } from '../api/queries';
 import {
+  describeServerIssue,
   formValuesFromProfile,
   profileFormSchema,
   profileUpdateFromValues,
@@ -135,7 +136,11 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
         );
         if (known.length > 0) {
           known.forEach(({ field, issue }, index) =>
-            setError(field, { type: 'server', message: issue }, { shouldFocus: index === 0 }),
+            setError(
+              field,
+              { type: 'server', message: describeServerIssue(issue) },
+              { shouldFocus: index === 0 },
+            ),
           );
           setProblemCount(known.length);
           return;

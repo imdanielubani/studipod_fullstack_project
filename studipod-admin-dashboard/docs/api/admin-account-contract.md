@@ -1,6 +1,7 @@
 # Admin account contract (My profile and Security)
 
-> **Status:** proposed by the dashboard; not yet implemented in `studipod-backend`.
+> **Status:** implemented in `studipod-backend` (`src/modules/authentication/admin/account/`);
+> the OpenAPI document at `/api/docs` lists these routes under "Admin account".
 > The code source of truth is `src/features/account/api/contract.ts`. Any change must update
 > that file, this document and the backend together.
 
@@ -91,12 +92,34 @@ list (the administrator uses Sign out instead).
 
 | Code                        | Status | `meta`                  | Where                                                          |
 | --------------------------- | ------ | ----------------------- | -------------------------------------------------------------- |
-| `VALIDATION_FAILED`         | 422    | —                       | `PATCH profile`: `fieldErrors[].field` highlights those fields |
+| `VALIDATION_FAILED`         | 400    | —                       | `PATCH profile`: `fieldErrors[].field` highlights those fields |
 | `INVALID_CREDENTIALS`       | 400    | `{ attemptsRemaining }` | Change password: wrong current password                        |
 | `ACCOUNT_LOCKED`            | 423    | `{ lockedUntil }`       | Change password: 5 wrong attempts lock for 15 minutes          |
 | `PASSWORD_POLICY_VIOLATION` | 422    | `{ rule }`              | Change password: same rules as password reset                  |
 
+Also returned, and shown as a general failure:
+
+| Code              | Status | Where                                                                |
+| ----------------- | ------ | -------------------------------------------------------------------- |
+| `NOT_FOUND`       | 404    | Sign out a session, or report an event, that is not yours or unknown |
+| `CURRENT_SESSION` | 409    | Sign out the session making the request (use Sign out instead)       |
+
 Any other failure shows "Try again" with the `requestId` as the reference to quote.
+
+## Backend behaviour worth knowing
+
+- `id` is the administrator's UUID. `phoneMasked` shows the first 3 and last 4 digits
+  (`+234 ••• 4214`). Device labels name the browser and system only (`Chrome on Windows`):
+  browsers report Windows 10 and 11 the same way.
+- `PATCH profile` also accepts `displayName` and `jobTitle` omitted (kept as saved) and treats an
+  empty string like `null`. The server reports the failed rule in `issue` (for example
+  `maxLength`), not a sentence; `describeServerIssue` in `schemas/profile-schema.ts` turns it
+  into the message shown on the field.
+- `location` is filled only behind Cloudflare (visitor location headers); locally it is `null`.
+- Sign-in activity covers sign-ins, wrong passwords, wrong codes, attempts while locked and
+  password changes. Reporting the same attempt twice is accepted and changes nothing.
+- Wrong current passwords count towards the same 5-attempt lock as sign-in.
+- `password.maxAgeDays` is informational: the backend does not yet force a change.
 
 ## Development mock
 

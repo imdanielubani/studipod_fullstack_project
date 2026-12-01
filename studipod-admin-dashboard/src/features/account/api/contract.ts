@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /**
  * The signed-in administrator's own account: profile, sessions, sign-in
- * activity and password. Proposed by the dashboard; see
- * docs/api/admin-account-contract.md. Not yet implemented in studipod-backend.
+ * activity and password. See docs/api/admin-account-contract.md; implemented in
+ * studipod-backend under /api/v1/admin/me.
  */
 export const ACCOUNT_ENDPOINTS = {
   profile: 'admin/me/profile',

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { isValidPhone, profileFormSchema, profileUpdateFromValues } from './profile-schema';
+import {
+  describeServerIssue,
+  isValidPhone,
+  profileFormSchema,
+  profileUpdateFromValues,
+} from './profile-schema';
 
 const MASKED = '+234 803 ••• 4214';
 const valid = {
@@ -70,5 +75,18 @@ describe('profileUpdateFromValues', () => {
       phone: '+234 803 123 4214',
     });
     expect(profileUpdateFromValues({ ...valid, phone: '' }, MASKED).phone).toBeNull();
+  });
+});
+
+describe('describeServerIssue', () => {
+  it('turns the backend rule names into sentences', () => {
+    expect(describeServerIssue('maxLength')).toBe('This is too long.');
+    expect(describeServerIssue('isInternationalPhone')).toBe(
+      'Enter the full number, e.g. +234 803 123 4214.',
+    );
+  });
+
+  it('falls back for rules it does not know', () => {
+    expect(describeServerIssue('somethingNew')).toBe('Check this field.');
   });
 });

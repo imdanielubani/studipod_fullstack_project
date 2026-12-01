@@ -1,6 +1,6 @@
 # Admin authentication contract
 
-> **Status:** proposed by the dashboard; not yet implemented in `studipod-backend`.
+> **Status:** implemented in `studipod-backend` (`src/modules/authentication/admin/`).
 > The code source of truth is `src/features/authentication/api/contract.ts`. Any change
 > must update that file, this document and the backend together.
 

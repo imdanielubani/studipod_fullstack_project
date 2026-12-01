@@ -53,6 +53,22 @@ export function profileFormSchema(savedPhoneMasked: string | null) {
   });
 }
 
+/**
+ * The backend reports the rule a field broke (for example "maxLength"), not a
+ * sentence. These are the rules its profile validation can report.
+ */
+const SERVER_ISSUE_MESSAGES: Readonly<Record<string, string>> = {
+  isNotEmpty: 'This field is required.',
+  minLength: 'This is too short.',
+  maxLength: 'This is too long.',
+  isString: 'Enter text here.',
+  isInternationalPhone: 'Enter the full number, e.g. +234 803 123 4214.',
+};
+
+export function describeServerIssue(issue: string): string {
+  return SERVER_ISSUE_MESSAGES[issue] ?? 'Check this field.';
+}
+
 export type ProfileFormValues = z.infer<ReturnType<typeof profileFormSchema>>;
 
 export function formValuesFromProfile(profile: AccountProfile): ProfileFormValues {
