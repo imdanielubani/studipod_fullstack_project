@@ -16,7 +16,7 @@ type DialogProps = {
 
 /**
  * Popup from the design: centred 440px card (radius 16, 24px padding, 20px gap, extra-large
- * elevation) on desktop; a bottom sheet with a grabber (top radius 24, 12px by 20px padding,
+ * elevation) on tablet and desktop; a bottom sheet with a grabber (top radius 24, 12px by 20px padding,
  * 16px gap) on phones. Both sit on the 60% overlay. Built on the native <dialog>, so focus
  * trapping, the inert page and focus return come from the browser.
  */
@@ -56,13 +56,13 @@ export function Dialog({
         'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[calc(100dvh-24px)] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 shadow-elevation-xl',
         'open:animate-in open:duration-200 open:slide-in-from-bottom',
         // Desktop: centred popup.
-        'lg:inset-0 lg:m-auto lg:h-fit lg:w-[440px] lg:rounded-xl lg:open:fade-in-0 lg:open:slide-in-from-bottom-0 lg:open:zoom-in-95',
+        'md:inset-0 md:m-auto md:h-fit md:w-[440px] md:rounded-xl md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-95',
       )}
     >
       {open ? (
         // Padding lives here, not on <dialog>, so only a click on the backdrop itself closes it.
-        <div className="flex flex-col gap-4 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:gap-5 lg:p-6">
-          <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong lg:hidden" />
+        <div className="flex flex-col gap-4 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:gap-5 md:p-6">
+          <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong md:hidden" />
           {children}
         </div>
       ) : null}
@@ -70,10 +70,10 @@ export function Dialog({
   );
 }
 
-/** Dialog actions: right-aligned [Cancel] [Primary] on desktop; stacked, primary first, on phones. */
+/** Dialog actions: right-aligned [Cancel] [Primary] on tablet and desktop; stacked, primary first, on phones. */
 export function DialogActions({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col-reverse gap-3 lg:flex-row lg:justify-end [&>button]:w-full lg:[&>button]:w-auto">
+    <div className="flex flex-col-reverse gap-3 md:flex-row md:justify-end [&>button]:w-full md:[&>button]:w-auto">
       {children}
     </div>
   );

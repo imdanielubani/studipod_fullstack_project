@@ -28,3 +28,6 @@ overrides:
   # GHSA-ghv9-86vm-4v8m (critical): command injection on Windows below 7.1.0.
   # Reached only through ESLint tooling; 7.1.2 is the latest patch release.
   cross-spawn: ^7.1.2
+  # GHSA-37g9-w4hg-h9qr (high): memory exhaustion via automatic pong replies below 8.23.0.
+  # Reached through socket.io-client (Node transport only; browsers use native WebSocket).
+  ws: ^8.23.0

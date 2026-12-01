@@ -5,12 +5,12 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utilities/cn';
 
 /**
- * Buttons from the design system: 44px on desktop, 48px on phones (the mobile frames use
+ * Buttons from the design system: 44px on tablet and desktop, 48px on phones (the mobile frames use
  * larger touch targets), radius 8, 14/20 medium label.
  */
 export const buttonVariants = cva(
   [
-    'relative inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-5 lg:h-11',
+    'relative inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-5 md:h-11',
     'text-body-md font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow]',
     'focus-visible:shadow-focus focus-visible:outline-none',
     'disabled:cursor-not-allowed aria-busy:cursor-progress',

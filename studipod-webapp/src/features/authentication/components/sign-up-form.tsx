@@ -155,6 +155,7 @@ export function SignUpForm() {
         </div>
         <TextField
           label={t('Common.email')}
+          placeholder={t('Common.emailPlaceholder')}
           type="email"
           autoComplete="email"
           inputMode="email"

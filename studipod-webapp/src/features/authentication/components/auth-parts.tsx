@@ -12,13 +12,13 @@ type AuthHeadingProps = {
   centred?: boolean;
 };
 
-/** H1 30/38 bold on desktop, 24/32 semibold on phones; 14/20 secondary subtitle. */
+/** H1 30/38 bold on tablet and desktop, 24/32 semibold on phones; 14/20 secondary subtitle. */
 export function AuthHeading({ title, subtitle, badge, centred = false }: AuthHeadingProps) {
   return (
     <div className={cn('flex flex-col gap-4', centred && 'items-center text-center')}>
       {badge}
       <div className="flex flex-col gap-2">
-        <h1 className="text-h2 font-semibold text-fg lg:text-h1 lg:font-bold">{title}</h1>
+        <h1 className="text-h2 font-semibold text-fg md:text-h1 md:font-bold">{title}</h1>
         {subtitle ? <p className="text-body-md text-fg-secondary">{subtitle}</p> : null}
       </div>
     </div>

@@ -56,7 +56,8 @@
         "letter": "A letter",
         "number": "A number",
         "label": "Password must have"
-      }
+      },
+      "emailPlaceholder": "name@gmail.com"
     },
     "Sso": {
       "google": "Google",

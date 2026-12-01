@@ -26,7 +26,7 @@ function ToastCard({ title, description, dismissLabel, onDismiss }: ToastCardPro
     <div
       role="status"
       aria-live="polite"
-      className="flex w-full items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-elevation-lg lg:w-[380px]"
+      className="flex w-full items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-elevation-lg md:w-[380px]"
     >
       <Image
         src="/icons/ui/check-circle-20-success.svg"
@@ -62,7 +62,7 @@ export const notify = {
   dismiss: (id?: string | number) => sonner.dismiss(id),
 };
 
-/** Toast viewport: top-right, 32px from the edges on desktop and 16px on phones. */
+/** Toast viewport: top-right, 32px from the edges on tablet and desktop, 16px on phones. */
 export function Toaster() {
   return (
     <SonnerToaster
@@ -71,7 +71,7 @@ export function Toaster() {
       mobileOffset={16}
       visibleToasts={3}
       gap={12}
-      toastOptions={{ unstyled: true, className: 'w-full lg:w-[380px]' }}
+      toastOptions={{ unstyled: true, className: 'w-full md:w-[380px]' }}
     />
   );
 }

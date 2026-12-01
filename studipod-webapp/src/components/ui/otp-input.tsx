@@ -118,7 +118,7 @@ export function OtpInput({
       role="group"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
-      className="flex w-full items-center gap-2 lg:gap-3"
+      className="flex w-full items-center gap-2 md:gap-3"
     >
       {digits.map((digit, index) => (
         <input

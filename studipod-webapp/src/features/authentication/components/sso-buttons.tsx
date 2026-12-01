@@ -25,7 +25,7 @@ export function SsoButtons({ onSelect, disabled = false }: SsoButtonsProps) {
   const t = useTranslations('Auth.Sso');
 
   return (
-    <div className="flex flex-col gap-3 lg:flex-row">
+    <div className="flex flex-col gap-3 md:flex-row">
       {PROVIDERS.map((provider) => (
         <button
           key={provider.id}
@@ -34,7 +34,7 @@ export function SsoButtons({ onSelect, disabled = false }: SsoButtonsProps) {
           onClick={() => onSelect(provider.id)}
           aria-label={t(provider.long)}
           className={cn(
-            'flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md border px-5 text-body-md font-medium transition-colors lg:h-11 lg:w-auto lg:flex-1',
+            'flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md border px-5 text-body-md font-medium transition-colors md:h-11 md:w-auto md:flex-1',
             'focus-visible:shadow-focus focus-visible:outline-none',
             'border-line-strong bg-surface text-fg hover:bg-action-secondary-hover',
             'disabled:cursor-not-allowed disabled:border-line disabled:bg-action-disabled disabled:text-fg-disabled',
@@ -48,8 +48,8 @@ export function SsoButtons({ onSelect, disabled = false }: SsoButtonsProps) {
             unoptimized
             className={cn('size-[18px]', disabled && 'opacity-40')}
           />
-          <span className="lg:hidden">{t(provider.long)}</span>
-          <span className="hidden lg:inline">{t(provider.short)}</span>
+          <span className="md:hidden">{t(provider.long)}</span>
+          <span className="hidden md:inline">{t(provider.short)}</span>
         </button>
       ))}
     </div>
@@ -77,7 +77,7 @@ export function SsoConnecting({
         unoptimized
         className="size-[72px] animate-spin [animation-duration:1.2s] motion-reduce:animate-none"
       />
-      <h1 className="text-h2 font-semibold text-fg lg:text-h1 lg:font-bold">
+      <h1 className="text-h2 font-semibold text-fg md:text-h1 md:font-bold">
         {t('connectingTitle', { provider: name })}
       </h1>
       <p className="text-body-md text-fg-secondary">
@@ -86,7 +86,7 @@ export function SsoConnecting({
       <button
         type="button"
         onClick={onCancel}
-        className="h-12 cursor-pointer rounded-md border border-line-strong bg-surface px-5 text-body-md font-medium text-fg hover:bg-action-secondary-hover focus-visible:shadow-focus focus-visible:outline-none lg:h-11"
+        className="h-12 cursor-pointer rounded-md border border-line-strong bg-surface px-5 text-body-md font-medium text-fg hover:bg-action-secondary-hover focus-visible:shadow-focus focus-visible:outline-none md:h-11"
       >
         {t('cancel')}
       </button>

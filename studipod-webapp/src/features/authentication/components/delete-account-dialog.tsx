@@ -114,7 +114,7 @@ export function DeleteAccountDialog({ open, onClose }: DeleteAccountDialogProps)
           event.preventDefault();
           void deleteAccount();
         }}
-        className="flex flex-col gap-4 lg:gap-5"
+        className="flex flex-col gap-4 md:gap-5"
       >
         <TextField
           label={t('confirmLabel')}

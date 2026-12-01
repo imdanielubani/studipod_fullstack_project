@@ -56,7 +56,7 @@ export function TextField({
       </div>
       <div
         className={cn(
-          'flex h-12 w-full items-center gap-2 rounded-md border bg-subtle px-4 transition-[border-color,box-shadow] lg:h-11',
+          'flex h-12 w-full items-center gap-2 rounded-md border bg-subtle px-4 transition-[border-color,box-shadow] md:h-11',
           invalid
             ? 'border-danger focus-within:shadow-focus-danger'
             : 'border-line focus-within:border-focus focus-within:bg-surface focus-within:shadow-focus',

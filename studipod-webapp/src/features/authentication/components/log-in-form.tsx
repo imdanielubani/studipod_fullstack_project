@@ -210,6 +210,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
         <TextField
           label={t('Common.email')}
+          placeholder={t('Common.emailPlaceholder')}
           type="email"
           autoComplete="email"
           inputMode="email"

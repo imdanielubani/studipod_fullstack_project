@@ -16,8 +16,10 @@ type AuthShellProps = {
 
 /**
  * Authentication layout (design 10 · Authentication & Account).
- * Desktop: grey page, white card, brand panel on the left (620px) and the form centred on
- * the right. Phones: white page, a short brand band with the logo, then the form.
+ * Desktop (1024px+): grey page, white card, brand panel on the left (up to 620px) and the
+ * form centred on the right. Tablet (768–1023px): the same card with the brand panel as a
+ * full-width banner on top and the form centred below. Phones: white page, a short brand
+ * band with the logo, then the form.
  */
 export function AuthShell({
   children,
@@ -27,10 +29,10 @@ export function AuthShell({
   const t = useTranslations('Auth.Shell');
 
   return (
-    <div className="flex min-h-dvh flex-col bg-surface lg:h-dvh lg:min-h-[640px] lg:bg-subtle lg:p-8">
-      <div className="flex flex-1 flex-col lg:flex-row lg:rounded-2xl lg:bg-surface lg:p-4 lg:shadow-elevation-sm">
+    <div className="flex min-h-dvh flex-col bg-surface md:bg-subtle md:p-8 lg:h-dvh lg:min-h-[640px]">
+      <div className="flex flex-1 flex-col md:rounded-2xl md:bg-surface md:p-4 md:shadow-elevation-sm lg:flex-row">
         {/* Phones: brand band. */}
-        <header className="flex flex-col gap-4 px-5 py-6 bg-brand-glow lg:hidden">
+        <header className="flex flex-col gap-4 px-5 py-6 bg-brand-glow md:hidden">
           <Image
             src="/images/studipod-logo-reverse.png"
             alt={t('logoAlt')}
@@ -45,8 +47,8 @@ export function AuthShell({
           ) : null}
         </header>
 
-        {/* Desktop: brand panel. */}
-        <aside className="hidden w-[45%] max-w-[620px] shrink-0 flex-col justify-between overflow-hidden rounded-xl p-10 bg-brand-glow lg:flex">
+        {/* Tablet: banner on top. Desktop: panel on the left. */}
+        <aside className="hidden shrink-0 flex-col gap-10 overflow-hidden rounded-xl p-10 bg-brand-glow md:flex lg:w-[45%] lg:max-w-[620px] lg:justify-between">
           <div className="flex items-center justify-between">
             <Image
               src="/images/studipod-logo-reverse.png"
@@ -94,7 +96,7 @@ export function AuthShell({
 
         <main
           className={cn(
-            'flex flex-1 flex-col items-center px-5 py-6 lg:justify-center lg:overflow-y-auto lg:px-10',
+            'flex flex-1 flex-col items-center px-5 py-6 md:justify-center md:p-10 lg:overflow-y-auto lg:py-6',
             centreOnMobile && 'justify-center',
           )}
         >
