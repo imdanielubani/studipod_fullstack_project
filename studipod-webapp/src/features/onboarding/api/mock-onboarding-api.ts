@@ -1,0 +1,317 @@
+import { ApiError } from '@/lib/api/api-error';
+
+import { STEP_IDS, type StepId } from '../lib/steps';
+import {
+  ONBOARDING_ERROR_CODES,
+  type AnswerFor,
+  type Country,
+  type OnboardingAnswers,
+  type OnboardingApi,
+  type OnboardingProgress,
+  type PartnerMatch,
+} from './contract';
+import {
+  ALL_PROFESSIONS,
+  COUNTRY_CODES,
+  COUNTRY_SHORT_NAMES,
+  EDUCATION_LEVELS,
+  EXAMS,
+  FALLBACK_TIMEZONES,
+  LANGUAGES,
+  POPULAR_PROFESSIONS,
+  REGION_CATALOGUES,
+} from './mock-catalogue';
+
+/**
+ * In-memory onboarding API for local development (NEXT_PUBLIC_AUTH_MOCK=true, never in
+ * production builds). Answers live for the page session only.
+ *
+ * Test scenarios:
+ * - A subject or weak area containing "fail" makes saving that step fail once
+ *   ("We couldn’t save this step"); Try again then succeeds.
+ * - A primary exam other than Final FRCA or USMLE Step 2 CK finds no partners
+ *   ("No matches yet").
+ * - Photos over 5 MB, or not JPG/PNG, are refused.
+ */
+
+const LATENCY_MS = 700;
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ['image/jpeg', 'image/png'];
+const MATCHED_EXAMS = new Set(['gb-final-frca', 'us-usmle-step-2-ck']);
+
+/** Completion weights (design: 0 → 10 → 40 → 55 → 65 → 75 → 85 → 90, photo → 100%). */
+const WEIGHTS: Record<StepId, number> = {
+  welcome: 10,
+  location: 15,
+  profession: 15,
+  exam: 15,
+  subjects: 10,
+  'study-style': 10,
+  'exam-days': 10,
+  visibility: 5,
+};
+const PHOTO_WEIGHT = 10;
+
+const MATCHES: readonly PartnerMatch[] = [
+  {
+    id: 'p1',
+    displayName: 'Chidi O.',
+    profession: 'Medical doctor',
+    city: 'Leeds',
+    availability: 'free Tue & Thu evenings',
+    matchPercent: 94,
+    photoUrl: null,
+  },
+  {
+    id: 'p2',
+    displayName: 'Sarah K.',
+    profession: 'Medical doctor',
+    city: 'Manchester',
+    availability: 'free Mon evenings',
+    matchPercent: 91,
+    photoUrl: null,
+  },
+  {
+    id: 'p3',
+    displayName: 'Rahul P.',
+    profession: 'Medical doctor',
+    city: 'Edinburgh',
+    availability: 'free Sat mornings',
+    matchPercent: 88,
+    photoUrl: null,
+  },
+];
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function fail(status: number, code: string, message: string): ApiError {
+  return new ApiError({ status, code, message });
+}
+
+const regionNames = new Intl.DisplayNames(['en-GB'], { type: 'region' });
+// Three-letter months as in the design ("Sep"); en-GB's Intl short month is "Sept".
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthYear = (date: Date) => `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+const dayMonthYear = (date: Date) => `${date.getUTCDate()} ${monthYear(date)}`;
+
+function countryName(code: string): string {
+  return regionNames.of(code) ?? code;
+}
+
+function regionCatalogue(code: string) {
+  return (
+    REGION_CATALOGUES[code] ?? {
+      kind: 'region' as const,
+      regions: [
+        {
+          id: 'all',
+          name: countryName(code),
+          timezones: [{ id: FALLBACK_TIMEZONES[code] ?? 'UTC', name: countryName(code) }],
+        },
+      ],
+    }
+  );
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** "15–16 Sep 2027", "15 Sep 2027", or "3 days". */
+function examDaysSummary(dates: readonly string[]): string {
+  if (dates.length === 0) return '';
+  const first = new Date(`${dates[0]}T00:00:00Z`);
+  const last = new Date(`${dates[dates.length - 1]}T00:00:00Z`);
+  if (dates.length === 1) return dayMonthYear(first);
+  const consecutive = (last.getTime() - first.getTime()) / 86_400_000 === dates.length - 1;
+  const sameMonth = first.getUTCMonth() === last.getUTCMonth();
+  if (consecutive && sameMonth) {
+    return `${first.getUTCDate()}–${dayMonthYear(last)}`;
+  }
+  return plural(dates.length, 'day', 'days');
+}
+
+function summarise(answers: OnboardingAnswers): Partial<Record<StepId, string>> {
+  const summaries: Partial<Record<StepId, string>> = {};
+  const { location, profession, exam, subjects } = answers;
+
+  if (location) {
+    const region = regionCatalogue(location.homeCountry).regions.find(
+      (item) => item.id === location.regionId,
+    );
+    summaries.location = [countryName(location.homeCountry), region?.name]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (profession) {
+    const job = ALL_PROFESSIONS.find((item) => item.id === profession.professionId)?.label;
+    const level = EDUCATION_LEVELS.find((item) => item.id === profession.educationLevelId);
+    const levelShort = level?.shortLabel?.replace(/ degree$/, '');
+    const text = [job, levelShort].filter(Boolean).join(' · ');
+    if (text) summaries.profession = text;
+  }
+  const primary = exam?.exams[0];
+  if (primary) {
+    const name = EXAMS.find((item) => item.id === primary.examId)?.name ?? '';
+    summaries.exam = primary.month
+      ? `${name} · ${monthYear(new Date(`${primary.month}-01T00:00:00Z`))}`
+      : name;
+  }
+  if (subjects && (subjects.subjects.length > 0 || subjects.weakAreas.length > 0)) {
+    summaries.subjects = `${plural(subjects.subjects.length, 'subject', 'subjects')} · ${subjects.weakAreas.length} hardest`;
+  }
+  const style = answers['study-style'];
+  if (style) {
+    const language = LANGUAGES.find((item) => item.code === style.languages[0])?.name;
+    summaries['study-style'] = [language, `${style.sessionMinutes} min`]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  const days = answers['exam-days'];
+  if (days && days.days.length > 0) {
+    summaries['exam-days'] = examDaysSummary(days.days.map((day) => day.date));
+  }
+  const visibility = answers.visibility;
+  if (visibility) {
+    const examName = primary ? EXAMS.find((item) => item.id === primary.examId)?.name : null;
+    summaries.visibility =
+      visibility.visibility === 'same-exam'
+        ? `${examName ?? 'Exam'} candidates`
+        : visibility.visibility === 'everyone'
+          ? 'Everyone on StudiPod'
+          : 'Only people I invite';
+  }
+  return summaries;
+}
+
+export function createMockOnboardingApi(): OnboardingApi {
+  let answers: OnboardingAnswers = {};
+  let saved = new Set<StepId>();
+  let done = new Set<StepId>();
+  let hasPhoto = false;
+  let isFinished = false;
+  const failedOnce = new Set<StepId>();
+
+  const progress = (): OnboardingProgress => {
+    const completion =
+      [...saved].reduce((total, step) => total + WEIGHTS[step], 0) + (hasPhoto ? PHOTO_WEIGHT : 0);
+    return {
+      currentStep: STEP_IDS.find((step) => !done.has(step)) ?? 'visibility',
+      completedSteps: STEP_IDS.filter((step) => done.has(step)),
+      summaries: summarise(answers),
+      completion: Math.min(100, completion),
+      answers: structuredClone(answers),
+      isFinished,
+      hasPhoto,
+    };
+  };
+
+  const shouldFail = (step: StepId, answer: unknown) => {
+    const text = JSON.stringify(answer).toLowerCase();
+    if (!text.includes('fail') || failedOnce.has(step)) return false;
+    failedOnce.add(step);
+    return true;
+  };
+
+  return {
+    async getProgress() {
+      await delay(LATENCY_MS / 2);
+      return progress();
+    },
+
+    async saveStep<S extends StepId>(step: S, answer: AnswerFor<S>) {
+      await delay(LATENCY_MS);
+      if (shouldFail(step, answer)) {
+        throw fail(0, 'NETWORK_ERROR', 'The connection dropped.');
+      }
+      if (step === 'location' && !('regionId' in answer && answer.regionId)) {
+        throw fail(422, ONBOARDING_ERROR_CODES.invalidAnswer, 'A region is required.');
+      }
+      if (step !== 'welcome') answers = { ...answers, [step]: answer };
+      saved = new Set(saved).add(step);
+      done = new Set(done).add(step);
+      return progress();
+    },
+
+    async skipStep(step) {
+      await delay(LATENCY_MS / 2);
+      const { [step as keyof OnboardingAnswers]: _removed, ...rest } = answers;
+      answers = rest;
+      const nextSaved = new Set(saved);
+      nextSaved.delete(step);
+      saved = nextSaved;
+      done = new Set(done).add(step);
+      return progress();
+    },
+
+    async restart() {
+      await delay(LATENCY_MS / 2);
+      answers = {};
+      saved = new Set();
+      done = new Set();
+      isFinished = false;
+      return progress();
+    },
+
+    async finish() {
+      await delay(LATENCY_MS * 2);
+      isFinished = true;
+      const examId = answers.exam?.exams[0]?.examId;
+      return { progress: progress(), matches: examId && MATCHED_EXAMS.has(examId) ? MATCHES : [] };
+    },
+
+    async listCountries() {
+      await delay(LATENCY_MS / 3);
+      return COUNTRY_CODES.map<Country>((code) => ({
+        code,
+        name: countryName(code),
+        shortName: COUNTRY_SHORT_NAMES[code] ?? code,
+      })).sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+    },
+
+    async listRegions(country) {
+      await delay(LATENCY_MS / 3);
+      return regionCatalogue(country);
+    },
+
+    async searchProfessions(query) {
+      await delay(LATENCY_MS / 3);
+      const needle = query.trim().toLocaleLowerCase();
+      if (!needle) return POPULAR_PROFESSIONS;
+      return ALL_PROFESSIONS.filter((item) => item.label.toLocaleLowerCase().includes(needle));
+    },
+
+    async requestProfession() {
+      await delay(LATENCY_MS);
+    },
+
+    async listEducationLevels() {
+      await delay(LATENCY_MS / 3);
+      return EDUCATION_LEVELS;
+    },
+
+    async listExams(countries) {
+      await delay(LATENCY_MS * 1.5);
+      return EXAMS.filter((exam) => countries.includes(exam.country));
+    },
+
+    async requestExam() {
+      await delay(LATENCY_MS);
+    },
+
+    async listLanguages() {
+      await delay(LATENCY_MS / 3);
+      return LANGUAGES;
+    },
+
+    async uploadPhoto(file) {
+      await delay(LATENCY_MS * 1.5);
+      if (!PHOTO_TYPES.includes(file.type)) {
+        throw fail(415, ONBOARDING_ERROR_CODES.photoUnsupported, 'Choose a JPG or PNG.');
+      }
+      if (file.size > PHOTO_MAX_BYTES) {
+        throw fail(413, ONBOARDING_ERROR_CODES.photoTooLarge, 'That photo is too large.');
+      }
+      hasPhoto = true;
+      return progress();
+    },
+  };
+}

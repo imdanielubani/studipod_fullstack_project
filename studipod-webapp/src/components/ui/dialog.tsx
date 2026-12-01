@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
 
@@ -11,6 +11,10 @@ type DialogProps = {
   /** Escape or a backdrop click. Omit while a request is running to keep it open. */
   onDismiss?: () => void;
   isAlert?: boolean;
+  /** Extra classes for the <dialog>, e.g. a wider popup: `md:w-[460px]`. */
+  className?: string;
+  /** Extra classes for the padded content wrapper, e.g. the sheet's bottom padding or gap. */
+  contentClassName?: string;
   children: ReactNode;
 };
 
@@ -19,6 +23,9 @@ type DialogProps = {
  * elevation) on tablet and desktop; a bottom sheet with a grabber (top radius 24, 12px by 20px padding,
  * 16px gap) on phones. Both sit on the 60% overlay. Built on the native <dialog>, so focus
  * trapping, the inert page and focus return come from the browser.
+ *
+ * Motion: the sheet slides up on the drawer curve (300ms) and the popup fades and grows in
+ * from 96% (250ms); both leave the way they came, faster, before the dialog closes.
  */
 export function Dialog({
   open,
@@ -26,16 +33,45 @@ export function Dialog({
   describedBy,
   onDismiss,
   isAlert,
+  className,
+  contentClassName,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // Content stays mounted while the closing animation plays, then the dialog closes.
+  const [isClosing, setIsClosing] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setIsClosing(!open);
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (!dialog) return undefined;
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
+        // Children can't focus before the dialog is shown; mark the field to focus instead.
+        dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+      }
+      return undefined;
+    }
+    if (!dialog.open) return undefined;
+    // Wait for the dialog's own exit animation (not its children's, which may loop).
+    const animations = dialog.getAnimations?.() ?? [];
+    let cancelled = false;
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (cancelled) return;
+      dialog.close();
+      setIsClosing(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
+
+  const isVisible = open || isClosing;
 
   return (
     <dialog
@@ -50,18 +86,32 @@ export function Dialog({
       onClick={(event) => {
         if (event.target === event.currentTarget) onDismiss?.();
       }}
+      data-closing={isClosing || undefined}
       className={cn(
         'backdrop:bg-overlay',
-        // Phones: bottom sheet.
+        // Phones: bottom sheet that slides up from the bottom edge and leaves the same way.
         'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[calc(100dvh-24px)] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 shadow-elevation-xl',
-        'open:animate-in open:duration-200 open:slide-in-from-bottom',
-        // Desktop: centred popup.
-        'md:inset-0 md:m-auto md:h-fit md:w-[440px] md:rounded-xl md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-95',
+        'open:animate-in open:duration-300 open:ease-drawer open:slide-in-from-bottom',
+        'open:backdrop:animate-in open:backdrop:duration-300 open:backdrop:fade-in-0',
+        'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom',
+        'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
+        // Tablet and desktop: centred popup that fades and grows in from 96%.
+        'md:inset-0 md:m-auto md:h-fit md:w-[440px] md:rounded-xl',
+        'md:open:duration-250 md:open:ease-out md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-96',
+        'md:open:backdrop:duration-250',
+        'md:data-closing:duration-150 md:data-closing:fade-out-0 md:data-closing:slide-out-to-bottom-0 md:data-closing:zoom-out-96',
+        'md:data-closing:backdrop:duration-150',
+        className,
       )}
     >
-      {open ? (
+      {isVisible ? (
         // Padding lives here, not on <dialog>, so only a click on the backdrop itself closes it.
-        <div className="flex flex-col gap-4 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:gap-5 md:p-6">
+        <div
+          className={cn(
+            'flex flex-col gap-4 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:gap-5 md:p-6',
+            contentClassName,
+          )}
+        >
           <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong md:hidden" />
           {children}
         </div>

@@ -11,7 +11,9 @@ import { cn } from '@/lib/utilities/cn';
 export const buttonVariants = cva(
   [
     'relative inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-5 md:h-11',
-    'text-body-md font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow]',
+    'text-body-md font-medium whitespace-nowrap',
+    // Press feedback: a 3% squeeze that springs back (160ms, strong ease-out).
+    'transition-[background-color,border-color,color,box-shadow,transform] duration-160 ease-out active:not-disabled:scale-[0.97]',
     'focus-visible:shadow-focus focus-visible:outline-none',
     'disabled:cursor-not-allowed aria-busy:cursor-progress',
   ],

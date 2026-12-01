@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteAccountDialog } from '@/features/authentication/components/delete-account-dialog';
 import { LogInForm } from '@/features/authentication/components/log-in-form';
 import { SignUpForm } from '@/features/authentication/components/sign-up-form';
-import messages from '@/i18n/messages/en-GB.json';
+import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
 const replace = vi.fn();

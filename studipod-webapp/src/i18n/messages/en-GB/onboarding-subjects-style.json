@@ -1,0 +1,40 @@
+{
+  "Subjects": {
+    "title": "Subjects & weak areas",
+    "subtitle": "Add the subjects you’re revising for {exam}, then add the areas you find hardest. Type one and press Enter or Add.",
+    "subtitleNoExam": "Add the subjects you’re revising for your exam, then add the areas you find hardest. Type one and press Enter or Add.",
+    "subjectsLabel": "Subjects you’re revising",
+    "subjectsPlaceholder": "Type a subject, e.g. Pharmacology",
+    "weakAreasLabel": "Your weak areas",
+    "weakAreasPlaceholder": "Type an area you find hard",
+    "counter": "{count, plural, =0 {None yet} other {# added}}",
+    "add": "Add",
+    "addSubject": "Add subject",
+    "addWeakArea": "Add weak area",
+    "remove": "Remove {name}",
+    "helper": "We’ll suggest partners who are strong where you’re weak."
+  },
+  "StudyStyle": {
+    "title": "How do you like to study?",
+    "subtitle": "This helps us suggest partners and default session settings.",
+    "languageLabels": {
+      "first": "Study language",
+      "second": "Second language",
+      "third": "Third language"
+    },
+    "languagePlaceholder": "Choose a language",
+    "languagesLoading": "Loading languages…",
+    "addLanguage": "Add another language",
+    "removeLanguage": "Remove",
+    "removeLanguageLabels": {
+      "first": "Remove study language",
+      "second": "Remove second language",
+      "third": "Remove third language"
+    },
+    "sessionLabel": "Usual session length",
+    "sessionOption": "{minutes} min",
+    "partnerLabel": "Partner level",
+    "partnerSimilar": "Similar level to me",
+    "partnerAny": "Anyone preparing for my exam"
+  }
+}

@@ -1,0 +1,276 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import * as toast from '@/components/ui/toast';
+import {
+  loadOnboardingApi,
+  type OnboardingAnswers,
+  type OnboardingApi,
+  type OnboardingProgress,
+} from '@/features/onboarding/api';
+import { ExamStep } from '@/features/onboarding/steps/exam-step';
+import { ProfessionStep } from '@/features/onboarding/steps/profession-step';
+import { messages } from '@/i18n/messages';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+
+const UK_LOCATION = {
+  countries: ['GB'],
+  homeCountry: 'GB',
+  regionId: 'london',
+  timezone: 'Europe/London',
+} as const;
+
+function progressWith(answers: OnboardingAnswers = {}): OnboardingProgress {
+  return {
+    currentStep: 'profession',
+    completedSteps: ['welcome', 'location'],
+    summaries: {},
+    completion: 25,
+    answers,
+    isFinished: false,
+    hasPhoto: false,
+  };
+}
+
+function renderStep(ui: ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <NextIntlClientProvider locale="en-GB" messages={messages}>
+      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+let api: OnboardingApi;
+
+beforeEach(async () => {
+  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
+  push.mockClear();
+  api = await loadOnboardingApi();
+  // Answer straight away instead of with the mock's network delay.
+  vi.spyOn(api, 'saveStep').mockResolvedValue(progressWith());
+  vi.spyOn(api, 'skipStep').mockResolvedValue(progressWith());
+  vi.spyOn(api, 'requestProfession').mockResolvedValue();
+  vi.spyOn(api, 'requestExam').mockResolvedValue();
+  vi.spyOn(toast.notify, 'success').mockReturnValue('toast');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('ProfessionStep', () => {
+  it('saves the chosen profession and educational level', async () => {
+    renderStep(<ProfessionStep progress={progressWith()} />);
+
+    expect(screen.getByRole('heading', { name: 'What’s your profession?' })).toBeTruthy();
+    expect(screen.getByText(/Lists are kept up to date by StudiPod/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Profession/ }));
+    const doctor = await screen.findByRole('option', { name: /Medical doctor/ });
+    expect(within(doctor).getByText('Health')).toBeTruthy();
+    fireEvent.click(doctor);
+
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: /^Educational level/ }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Educational level/ }));
+    fireEvent.click(screen.getByRole('option', { name: /Postgraduate degree/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() =>
+      expect(api.saveStep).toHaveBeenCalledWith('profession', {
+        professionId: 'medical-doctor',
+        educationLevelId: 'postgraduate',
+      }),
+    );
+  });
+
+  it('offers to request a profession that is not in the list', async () => {
+    renderStep(<ProfessionStep progress={progressWith()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Profession/ }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Search professions' }), {
+      target: { value: 'Marine biologist' },
+    });
+
+    expect(
+      await screen.findByText(
+        'No profession called “Marine biologist” yet. Request it and we’ll add it — you can carry on meanwhile.',
+        {},
+        { timeout: 3_000 },
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Request “Marine biologist”' }));
+
+    await waitFor(() =>
+      expect(api.requestProfession).toHaveBeenCalledWith({ name: 'Marine biologist' }),
+    );
+    await waitFor(() =>
+      expect(toast.notify.success).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Profession request sent' }),
+      ),
+    );
+  });
+
+  it('shows the short educational level on phones', async () => {
+    globalThis.__mediaMatches = false;
+    renderStep(
+      <ProfessionStep
+        progress={progressWith({
+          profession: { professionId: null, educationLevelId: 'postgraduate' },
+        })}
+      />,
+    );
+
+    expect(await screen.findByText('Postgraduate degree')).toBeTruthy();
+    expect(screen.queryByText('Postgraduate degree (Master’s or equivalent)')).toBeNull();
+  });
+
+  it('can be skipped', async () => {
+    renderStep(<ProfessionStep progress={progressWith()} />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Skip' })[0]!);
+
+    await waitFor(() => expect(api.skipStep).toHaveBeenCalledWith('profession'));
+  });
+});
+
+describe('ExamStep', () => {
+  const ukProgress = () => progressWith({ location: UK_LOCATION });
+
+  it('shows skeletons and disables Continue while the exams load', () => {
+    vi.spyOn(api, 'listExams').mockReturnValue(new Promise(() => undefined));
+    renderStep(<ExamStep progress={ukProgress()} />);
+
+    expect(
+      screen.getByText('Showing exams in the United Kingdom. You can add more exams later.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Loading exams for the United Kingdom…')).toBeTruthy();
+    expect(screen.queryByText('Optional')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+  });
+
+  it('asks for an exam before continuing', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Choose an exam to continue')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Exam' }).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect(api.saveStep).not.toHaveBeenCalled();
+  });
+
+  it('saves the exam and month', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    const exam = await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+
+    fireEvent.click(exam);
+    fireEvent.click(screen.getByRole('option', { name: 'Final FRCA' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Exam month/ }));
+    const [firstMonth] = within(screen.getByRole('listbox', { name: 'Exam month' })).getAllByRole(
+      'option',
+    );
+    fireEvent.click(firstMonth!);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    await waitFor(() =>
+      expect(api.saveStep).toHaveBeenCalledWith('exam', {
+        exams: [{ examId: 'gb-final-frca', month }],
+      }),
+    );
+  });
+
+  it('adds a second exam and promotes it when the primary is removed', async () => {
+    renderStep(
+      <ExamStep
+        progress={progressWith({
+          location: UK_LOCATION,
+          exam: { exams: [{ examId: 'gb-final-frca', month: '2027-09' }] },
+        })}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add another exam' }, { timeout: 3_000 }),
+    );
+
+    expect(screen.getByText('Final FRCA · Sep 2027')).toBeTruthy();
+    expect(screen.getByText('Primary')).toBeTruthy();
+    expect(screen.getByText('Exam month: September 2027')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Second exam' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add another exam' })).toBeNull();
+
+    const second = screen.getByRole('combobox', { name: 'Exam' });
+    fireEvent.click(second);
+    fireEvent.click(screen.getByRole('option', { name: 'FFICM Final' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Final FRCA' }));
+
+    expect(screen.queryByRole('heading', { name: 'Second exam' })).toBeNull();
+    expect(screen.queryByText('Primary')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(api.saveStep).toHaveBeenCalledWith('exam', {
+        exams: [{ examId: 'gb-fficm-final', month: null }],
+      }),
+    );
+  });
+
+  it('requests a missing exam from an empty search', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    const exam = await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+
+    fireEvent.click(exam);
+    fireEvent.change(exam, { target: { value: 'MRCOG Part 3' } });
+    expect(screen.getByText('No exams match “MRCOG Part 3”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Request this exam' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
+    expect((within(dialog).getByLabelText('Exam name') as HTMLInputElement).value).toBe(
+      'MRCOG Part 3',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    await waitFor(() =>
+      expect(api.requestExam).toHaveBeenCalledWith({
+        country: 'GB',
+        name: 'MRCOG Part 3',
+        details: '',
+      }),
+    );
+    await waitFor(() =>
+      expect(toast.notify.success).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Exam request sent',
+          description: 'We’ll email you when MRCOG Part 3 is available.',
+        }),
+      ),
+    );
+  });
+
+  it('requires an exam name in the request popup', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Request it' }, { timeout: 3_000 }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    expect(await within(dialog).findByText('Enter the name of the exam')).toBeTruthy();
+    expect(api.requestExam).not.toHaveBeenCalled();
+  });
+});

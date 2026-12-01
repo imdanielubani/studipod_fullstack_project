@@ -50,7 +50,7 @@ export function Alert({ tone, title, children, action, className }: AlertProps) 
     <div
       role={isUrgent ? 'alert' : 'status'}
       className={cn(
-        'flex w-full items-start gap-3 rounded-lg border px-4 py-3',
+        'flex w-full animate-enter items-start gap-3 rounded-lg border px-4 py-3',
         styles.box,
         className,
       )}

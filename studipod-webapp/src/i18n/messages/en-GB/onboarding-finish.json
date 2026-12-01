@@ -1,0 +1,66 @@
+{
+  "Finish": {
+    "Finding": {
+      "title": "Finding your study partners…",
+      "matching": "Matching {exam} candidates",
+      "matchingNoExam": "Matching candidates preparing for your exam",
+      "comparing": "Comparing timezones and exam dates",
+      "ranking": "Ranking by profession, subjects and exam dates",
+      "caption": "This usually takes a few seconds.",
+      "listLabel": "Matching progress",
+      "done": "(done)",
+      "inProgress": "(in progress)",
+      "pending": "(waiting)",
+      "errorTitle": "We couldn’t find your study partners",
+      "errorBody": "Check your connection, then try again."
+    },
+    "AllSet": {
+      "title": "You’re all set, {name}",
+      "titleNoName": "You’re all set",
+      "completeTitle": "Your profile is complete",
+      "subtitle": "{count, plural, one {# candidate preparing for {exam} matches you right now.} other {# candidates preparing for {exam} match you right now.}}",
+      "subtitleNoExam": "{count, plural, one {# candidate preparing for your exam matches you right now.} other {# candidates preparing for your exam match you right now.}}",
+      "ringLabel": "Profile {percent}% complete",
+      "ringValue": "{percent}%",
+      "matchesLabel": "Your matches",
+      "matchPercent": "{percent}% match",
+      "addPhoto": "Add a profile photo to reach 100%",
+      "seeMatches": "See my matches",
+      "loadErrorTitle": "We couldn’t load your matches",
+      "loadErrorBody": "Check your connection, then try again."
+    },
+    "Empty": {
+      "title": "You’re all set — no matches yet",
+      "body": "No one preparing for {exam} has exam days close to yours yet. We’ll notify you as soon as someone does.",
+      "bodyNoExam": "No one preparing for your exam has exam days close to yours yet. We’ll notify you as soon as someone does.",
+      "soonerTitle": "Get matched sooner",
+      "changeDays": "Change your exam days",
+      "everyone": "Let everyone on StudiPod find you",
+      "studyGroup": "Join a {exam} study group",
+      "studyGroupNoExam": "Join a study group",
+      "dashboard": "Go to my dashboard"
+    },
+    "Photo": {
+      "title": "Add a profile photo",
+      "body": "A clear photo of your face helps partners recognise you when the video starts.",
+      "dropPrefix": "Drag a photo here or",
+      "dropAction": "browse",
+      "tapPrefix": "Tap to",
+      "tapAction": "choose a photo",
+      "hint": "JPG or PNG · up to 5 MB",
+      "previewAlt": "Your chosen photo",
+      "change": "Choose a different photo",
+      "cancel": "Cancel",
+      "save": "Save photo",
+      "saving": "Saving…",
+      "tooLargeTitle": "That photo is too large",
+      "wrongTypeTitle": "That file isn’t a JPG or PNG",
+      "errorBody": "Choose a JPG or PNG under 5 MB.",
+      "uploadErrorTitle": "We couldn’t save your photo",
+      "uploadErrorBody": "Check your connection, then try again.",
+      "toastTitle": "Photo added",
+      "toastBody": "Your profile is now {percent}% complete.",
+      "dismiss": "Dismiss notification"
+    }
+  }
+}

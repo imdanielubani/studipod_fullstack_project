@@ -16,7 +16,7 @@ export function FieldMessage({ id, tone = 'error', children, className }: FieldM
     <p
       id={id}
       className={cn(
-        'flex w-full items-center gap-1 text-caption',
+        'flex w-full animate-fade-in items-center gap-1 text-caption',
         tone === 'error' ? 'text-danger-fg' : 'text-fg-tertiary',
         className,
       )}

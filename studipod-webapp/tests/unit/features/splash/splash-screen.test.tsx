@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkSession } from '@/features/authentication/api/check-session';
 import { SplashScreen } from '@/features/splash/components/splash-screen';
 import { SplashView } from '@/features/splash/components/splash-view';
-import messages from '@/i18n/messages/en-GB.json';
+import { messages } from '@/i18n/messages';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));

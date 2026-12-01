@@ -6,6 +6,11 @@
  * match the design file; shadcn/ui variables are mapped onto them below. Light theme only.
  */
 :root {
+  /* Motion curves (see @theme below for how they are used). */
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Brand */
   --color-brand-primary: #2563eb;
   --color-brand-dark: #172554;
@@ -217,7 +222,25 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  /*
+   * Motion. Strong curves for UI (the built-in ease-out is too weak): ease-out for anything
+   * entering or leaving, ease-in-out for things moving on screen, drawer for bottom sheets.
+   */
+  --ease-out: var(--motion-ease-out);
+  --ease-in-out: var(--motion-ease-in-out);
+  --ease-drawer: var(--motion-ease-drawer);
+
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  /*
+   * Entrances fill backwards only: the start state holds during any delay, and once an
+   * animation ends it leaves no transform behind, so it never traps popovers beneath
+   * later content.
+   */
+  /* Content arriving: fade and an 8px rise. */
+  --animate-enter: motion-enter 320ms var(--motion-ease-out) backwards;
+  /* Something appearing in place (logo, success tick): fade and grow from 96%. */
+  --animate-pop: motion-pop 400ms var(--motion-ease-out) backwards;
+  --animate-fade-in: motion-fade-in 200ms var(--motion-ease-out) backwards;
 
   @keyframes indeterminate {
     from {
@@ -248,6 +271,164 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+
+    /*
+     * Reduced motion keeps the gentle fades that help people follow what changed, and drops
+     * the movement. These selectors are more specific than the reset above.
+     */
+    .animate-enter,
+    .animate-pop,
+    .animate-fade-in,
+    .enter-stagger > :not([class*='animate-']) {
+      animation-name: motion-fade-in !important;
+      animation-duration: 200ms !important;
+    }
+  }
+}
+
+/*
+ * Staggered entrance for a group the candidate sees occasionally (a form, a step): each child
+ * fades and rises 40ms after the previous one. Decorative only — never blocks interaction.
+ */
+@utility enter-stagger {
+  /* Children with their own animation (a pop, a spinner) keep it. */
+  & > :not([class*='animate-']) {
+    animation: var(--animate-enter);
+  }
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 200ms;
+  }
+  & > :nth-child(n + 7) {
+    animation-delay: 240ms;
+  }
+}
+
+/*
+ * Page transitions (React <ViewTransition>, see components/motion/page-transition.tsx).
+ * Old content leaves quickly so it never competes; new content arrives a beat later.
+ * Steps forward slide in from the right, steps back from the left. Clicks pass through
+ * to the live page while a transition runs.
+ */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(.page-fade) {
+  animation: 150ms var(--motion-ease-out) both vt-fade-out;
+}
+::view-transition-new(.page-fade) {
+  animation: 260ms var(--motion-ease-out) 90ms both vt-enter;
+}
+
+::view-transition-old(.nav-forward) {
+  --vt-offset: -40px;
+  animation:
+    150ms var(--motion-ease-out) both vt-fade-out,
+    300ms var(--motion-ease-out) both vt-slide-out;
+}
+::view-transition-new(.nav-forward) {
+  --vt-offset: 40px;
+  animation:
+    240ms var(--motion-ease-out) 90ms both motion-fade-in,
+    360ms var(--motion-ease-out) both vt-slide-in;
+}
+::view-transition-old(.nav-back) {
+  --vt-offset: 40px;
+  animation:
+    150ms var(--motion-ease-out) both vt-fade-out,
+    300ms var(--motion-ease-out) both vt-slide-out;
+}
+::view-transition-new(.nav-back) {
+  --vt-offset: -40px;
+  animation:
+    240ms var(--motion-ease-out) 90ms both motion-fade-in,
+    360ms var(--motion-ease-out) both vt-slide-in;
+}
+
+/* Anchors (brand panel, onboarding sidebar) stay put while the content beside them changes. */
+::view-transition-group(.anchor) {
+  animation: none;
+}
+::view-transition-old(.anchor) {
+  display: none;
+}
+::view-transition-new(.anchor) {
+  animation: none;
+}
+
+/* Shared keyframes, defined globally so view transitions and utilities can both use them. */
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes vt-slide-out {
+  to {
+    translate: var(--vt-offset) 0;
+  }
+}
+@keyframes vt-slide-in {
+  from {
+    translate: var(--vt-offset) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the crossfade, drop the movement. */
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-name: vt-fade-out !important;
+    animation-duration: 150ms !important;
+    animation-delay: 0s !important;
+  }
+  ::view-transition-new(*) {
+    animation-name: motion-fade-in !important;
+  }
+  ::view-transition-old(.anchor),
+  ::view-transition-new(.anchor),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
   }
 }
 

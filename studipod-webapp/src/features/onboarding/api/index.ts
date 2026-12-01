@@ -1,0 +1,54 @@
+import { ApiError } from '@/lib/api/api-error';
+
+import { ONBOARDING_ERROR_CODES, type OnboardingApi } from './contract';
+
+export * from './contract';
+
+let onboardingApiPromise: Promise<OnboardingApi> | null = null;
+
+/** Used until the backend publishes candidate onboarding: every call reports it as unavailable. */
+function createUnavailableOnboardingApi(): OnboardingApi {
+  const unavailable = () =>
+    Promise.reject(
+      new ApiError({
+        status: 503,
+        code: ONBOARDING_ERROR_CODES.unavailable,
+        message: 'Candidate onboarding is not available yet.',
+      }),
+    );
+  return {
+    getProgress: unavailable,
+    saveStep: unavailable,
+    skipStep: unavailable,
+    restart: unavailable,
+    finish: unavailable,
+    listCountries: unavailable,
+    listRegions: unavailable,
+    searchProfessions: unavailable,
+    requestProfession: unavailable,
+    listEducationLevels: unavailable,
+    listExams: unavailable,
+    requestExam: unavailable,
+    listLanguages: unavailable,
+    uploadPhoto: unavailable,
+  };
+}
+
+async function createOnboardingApi(): Promise<OnboardingApi> {
+  // NODE_ENV is inlined at build time, so production bundles drop this branch and never
+  // include the mock module. The flag is shared with the authentication mock.
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
+    const { createMockOnboardingApi } = await import('./mock-onboarding-api');
+    return createMockOnboardingApi();
+  }
+  return createUnavailableOnboardingApi();
+}
+
+/** The onboarding API for this environment (created once per page load). */
+export function loadOnboardingApi(): Promise<OnboardingApi> {
+  onboardingApiPromise ??= createOnboardingApi().catch((error: unknown) => {
+    onboardingApiPromise = null;
+    throw error;
+  });
+  return onboardingApiPromise;
+}

@@ -3,10 +3,11 @@
 import { SerwistProvider } from '@serwist/next/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
 import { createQueryClient } from '@/lib/api/query-client';
+import { useSessionStore } from '@/stores/session-store';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -19,6 +20,18 @@ const isProduction = process.env.NODE_ENV === 'production';
  */
 export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
   const [queryClient] = useState(createQueryClient);
+
+  // Cached data belongs to one candidate: drop it whenever the signed-in account changes
+  // (log out, delete account, another person signing in on the same device).
+  useEffect(
+    () =>
+      useSessionStore.subscribe((state, previous) => {
+        if (state.session?.candidate.id !== previous.session?.candidate.id) {
+          queryClient.clear();
+        }
+      }),
+    [queryClient],
+  );
 
   return (
     <SerwistProvider

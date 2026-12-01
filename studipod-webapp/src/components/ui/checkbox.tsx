@@ -58,14 +58,17 @@ export function Checkbox({
           <span
             aria-hidden
             className={cn(
-              'grid size-[18px] place-items-center rounded-xs border transition-colors',
+              'grid size-[18px] place-items-center rounded-xs border transition-[background-color,border-color] duration-150 ease-out',
               'peer-focus-visible:shadow-focus',
               disabled
                 ? 'border-transparent bg-subtle'
                 : invalid
                   ? 'border-danger bg-surface peer-checked:border-transparent peer-checked:bg-action-primary'
                   : 'border-line-strong bg-surface peer-checked:border-transparent peer-checked:bg-action-primary',
-              '[&>img]:invisible peer-checked:[&>img]:visible',
+              // The tick grows in from 60% when checked (instant when unchecked).
+              '[&>img]:invisible [&>img]:scale-[0.6] [&>img]:opacity-0',
+              'peer-checked:[&>img]:visible peer-checked:[&>img]:scale-100 peer-checked:[&>img]:opacity-100',
+              'peer-checked:[&>img]:transition-[opacity,transform] peer-checked:[&>img]:duration-150 peer-checked:[&>img]:ease-out',
             )}
           >
             <Image src={checkIcon} alt="" width={14} height={14} unoptimized className="size-3.5" />

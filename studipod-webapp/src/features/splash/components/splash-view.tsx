@@ -2,6 +2,9 @@
 
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
+import { Fragment } from 'react';
+
+import { PageTransition } from '@/components/motion/page-transition';
 
 import type { LaunchPhase } from '../hooks/use-launch-status';
 
@@ -22,46 +25,55 @@ const noop = (): void => undefined;
  * The logo is a small static file (2x its display size), preloaded from the page head and
  * precached by the service worker, so it appears with the first paint. It bypasses the
  * image optimiser, which would resize it on the first request and delay it.
+ *
+ * Motion (every app open): the logo grows in from 96%, the tagline rises in after it, then
+ * the status area fades in; each status change animates in afresh. The page fades out when
+ * the app moves on.
  */
 export function SplashView({ phase, year, onRetry = noop, onLogoShown = noop }: SplashViewProps) {
   const t = useTranslations('Splash');
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center overflow-y-auto px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-on-brand bg-brand-glow md:px-20 md:pt-8 md:pb-8">
-      {/*
+    <PageTransition>
+      <div className="fixed inset-0 flex flex-col items-center overflow-y-auto px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-on-brand bg-brand-glow md:px-20 md:pt-8 md:pb-8">
+        {/*
         The logo, tagline and progress bar are centred on screen. The status slot keeps the
         progress bar's height, and longer status content (slow, offline) hangs below it, so
         the logo never moves between states. Short screens fall back to normal flow.
       */}
-      <main className="flex w-full flex-1 flex-col items-center justify-center gap-[22px] text-center md:gap-7">
-        <h1 className="m-0">
-          <Image
-            src="/images/studipod-logo-reverse.png"
-            alt={t('logoAlt')}
-            width={240}
-            height={43}
-            preload
-            unoptimized
-            onLoad={onLogoShown}
-            onError={onLogoShown}
-            className="h-auto w-[180px] md:w-[240px]"
-          />
-        </h1>
-        <p className="text-sm leading-5 text-on-brand/85 md:text-base md:leading-6">
-          {t('tagline')}
-        </p>
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex h-5 w-[min(380px,100%)] flex-col items-center gap-3 overflow-visible pt-4 *:shrink-0 md:h-7 md:pt-6 [@media(max-height:640px)]:h-auto"
-        >
-          <SplashStatus phase={phase} onRetry={onRetry} />
-        </div>
-      </main>
-      <footer className="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-xs leading-4 text-on-brand/60 md:bottom-8 [@media(max-height:640px)]:static [@media(max-height:640px)]:pt-10">
-        {t('footer', { year })}
-      </footer>
-    </div>
+        <main className="flex w-full flex-1 flex-col items-center justify-center gap-[22px] text-center md:gap-7">
+          <h1 className="m-0">
+            <Image
+              src="/images/studipod-logo-reverse.png"
+              alt={t('logoAlt')}
+              width={240}
+              height={43}
+              preload
+              unoptimized
+              onLoad={onLogoShown}
+              onError={onLogoShown}
+              className="h-auto w-[180px] animate-pop md:w-[240px]"
+            />
+          </h1>
+          <p className="animate-enter text-sm leading-5 text-on-brand/85 [animation-delay:120ms] md:text-base md:leading-6">
+            {t('tagline')}
+          </p>
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex h-5 w-[min(380px,100%)] animate-fade-in flex-col items-center gap-3 overflow-visible pt-4 [animation-delay:240ms] *:shrink-0 *:animate-enter md:h-7 md:pt-6 [@media(max-height:640px)]:h-auto"
+          >
+            {/* Keyed so each status change (loading → slow → offline) animates in afresh. */}
+            <Fragment key={phase}>
+              <SplashStatus phase={phase} onRetry={onRetry} />
+            </Fragment>
+          </div>
+        </main>
+        <footer className="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-xs leading-4 text-on-brand/60 md:bottom-8 [@media(max-height:640px)]:static [@media(max-height:640px)]:pt-10">
+          {t('footer', { year })}
+        </footer>
+      </div>
+    </PageTransition>
   );
 }
 

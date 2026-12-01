@@ -1,0 +1,210 @@
+import type { StepId } from '../lib/steps';
+
+/**
+ * Candidate onboarding contract (design 11 · Onboarding & Profile Setup). The backend has not
+ * published these endpoints yet, so this describes what the screens need rather than a
+ * route list; see docs/api-integration/candidate-onboarding-requirements.md.
+ */
+
+export const ONBOARDING_ERROR_CODES = {
+  /** No onboarding backend is configured for this build. */
+  unavailable: 'ONBOARDING_UNAVAILABLE',
+  /** A required answer is missing or not in the catalogue. */
+  invalidAnswer: 'ONBOARDING_INVALID_ANSWER',
+  photoTooLarge: 'PHOTO_TOO_LARGE',
+  photoUnsupported: 'PHOTO_UNSUPPORTED_TYPE',
+} as const;
+
+// ---------------------------------------------------------------------------------------
+// Catalogue (kept up to date by StudiPod; never free text except through "Request it").
+
+/** ISO 3166-1 alpha-2, upper case ("GB", "US"). */
+export type CountryCode = string;
+
+export type Country = {
+  code: CountryCode;
+  name: string;
+  /** Short name used where space is tight ("UK", "US"). */
+  shortName: string;
+};
+
+export type Region = {
+  id: string;
+  name: string;
+  /** IANA zones used in this region. More than one means the candidate picks (Florida). */
+  timezones: readonly RegionTimezone[];
+};
+
+export type RegionTimezone = {
+  /** IANA name, e.g. "America/New_York". */
+  id: string;
+  /** "Eastern time", "Central time (Panhandle)". */
+  name: string;
+};
+
+export type RegionCatalogue = {
+  /** "Region" in most countries, "State" in the United States. */
+  kind: 'region' | 'state';
+  regions: readonly Region[];
+};
+
+export type CatalogueItem = {
+  id: string;
+  label: string;
+  /** Group ("Health") or hint ("GCSE, WASSCE or equivalent"). */
+  meta?: string;
+  /** Shorter label for small screens and summaries ("Postgraduate"). */
+  shortLabel?: string;
+};
+
+export type Exam = {
+  id: string;
+  name: string;
+  country: CountryCode;
+};
+
+export type Language = { code: string; name: string };
+
+// ---------------------------------------------------------------------------------------
+// Answers, one per step. Every step is saved when the candidate presses Continue.
+
+export type LocationAnswer = {
+  countries: readonly CountryCode[];
+  /** The country the candidate lives in: required when more than one is chosen. */
+  homeCountry: CountryCode;
+  regionId: string;
+  /** IANA timezone, set from the region (or picked when the region has several). */
+  timezone: string;
+};
+
+export type ProfessionAnswer = {
+  professionId: string | null;
+  educationLevelId: string | null;
+};
+
+export type ExamChoice = {
+  examId: string;
+  /** "2027-09"; optional. */
+  month: string | null;
+};
+
+export type ExamAnswer = {
+  /** The first exam is the primary one. At most two during onboarding. */
+  exams: readonly ExamChoice[];
+};
+
+export type SubjectsAnswer = {
+  subjects: readonly string[];
+  weakAreas: readonly string[];
+};
+
+export const SESSION_LENGTHS = [30, 45, 60, 90] as const;
+export type SessionLength = (typeof SESSION_LENGTHS)[number];
+
+export const PARTNER_LEVELS = ['similar', 'any'] as const;
+export type PartnerLevel = (typeof PARTNER_LEVELS)[number];
+
+export type StudyStyleAnswer = {
+  /** Language codes, first is the main language. */
+  languages: readonly string[];
+  sessionMinutes: SessionLength;
+  partnerLevel: PartnerLevel;
+};
+
+export const DAY_SLOTS = ['morning', 'afternoon', 'evening', 'custom'] as const;
+export type DaySlot = (typeof DAY_SLOTS)[number];
+
+export type ExamDay = {
+  /** ISO date, "2027-09-15". */
+  date: string;
+  slot: DaySlot;
+  /** "13:30"; set for every slot (presets use their fixed times). */
+  start: string;
+  end: string;
+};
+
+export type ExamDaysAnswer = {
+  /** Sorted by date. No upper limit in the design. */
+  days: readonly ExamDay[];
+};
+
+export const VISIBILITY_OPTIONS = ['same-exam', 'everyone', 'invite-only'] as const;
+export type Visibility = (typeof VISIBILITY_OPTIONS)[number];
+
+export type VisibilityAnswer = {
+  visibility: Visibility;
+  showProfession: boolean;
+  showEducationLevel: boolean;
+  showExamDate: boolean;
+};
+
+export type OnboardingAnswers = {
+  location?: LocationAnswer;
+  profession?: ProfessionAnswer;
+  exam?: ExamAnswer;
+  subjects?: SubjectsAnswer;
+  'study-style'?: StudyStyleAnswer;
+  'exam-days'?: ExamDaysAnswer;
+  visibility?: VisibilityAnswer;
+};
+
+export type AnswerFor<S extends StepId> = S extends keyof OnboardingAnswers
+  ? NonNullable<OnboardingAnswers[S]>
+  : Record<string, never>;
+
+// ---------------------------------------------------------------------------------------
+// Progress
+
+export type OnboardingProgress = {
+  /** Where "Continue where I left off" goes: the first step not yet done. */
+  currentStep: StepId;
+  /** Steps saved or skipped. */
+  completedSteps: readonly StepId[];
+  /** Server-formatted summary per saved step, e.g. "United Kingdom · London". */
+  summaries: Partial<Record<StepId, string>>;
+  /** Profile completion, 0–100 (weighted by the backend). */
+  completion: number;
+  answers: OnboardingAnswers;
+  /** The candidate finished onboarding (they may still add a photo). */
+  isFinished: boolean;
+  hasPhoto: boolean;
+};
+
+export type PartnerMatch = {
+  id: string;
+  /** "Chidi O." */
+  displayName: string;
+  /** "Medical doctor" */
+  profession: string;
+  /** "Leeds" */
+  city: string;
+  /** "free Tue & Thu evenings" */
+  availability: string;
+  /** 0–100. */
+  matchPercent: number;
+  photoUrl: string | null;
+};
+
+// ---------------------------------------------------------------------------------------
+
+export type OnboardingApi = {
+  getProgress(): Promise<OnboardingProgress>;
+  saveStep<S extends StepId>(step: S, answer: AnswerFor<S>): Promise<OnboardingProgress>;
+  skipStep(step: StepId): Promise<OnboardingProgress>;
+  /** "Start again": clears every answer. */
+  restart(): Promise<OnboardingProgress>;
+  /** Marks onboarding finished and returns suggested partners (may be empty). */
+  finish(): Promise<{ progress: OnboardingProgress; matches: readonly PartnerMatch[] }>;
+
+  listCountries(): Promise<readonly Country[]>;
+  listRegions(country: CountryCode): Promise<RegionCatalogue>;
+  /** Popular professions when `query` is empty, otherwise a search of the full list. */
+  searchProfessions(query: string): Promise<readonly CatalogueItem[]>;
+  requestProfession(input: { name: string }): Promise<void>;
+  listEducationLevels(): Promise<readonly CatalogueItem[]>;
+  listExams(countries: readonly CountryCode[]): Promise<readonly Exam[]>;
+  requestExam(input: { country: CountryCode; name: string; details: string }): Promise<void>;
+  listLanguages(): Promise<readonly Language[]>;
+
+  uploadPhoto(file: File): Promise<OnboardingProgress>;
+};

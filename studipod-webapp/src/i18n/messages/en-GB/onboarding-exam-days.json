@@ -1,0 +1,151 @@
+{
+  "ExamDays": {
+    "title": "When are your exam days?",
+    "subtitle": "Pick every day you’re sitting {exam} — one day or ten, it’s up to you. Then choose a time for each day.",
+    "examFallback": "your exam",
+    "skipForNow": "Skip for now",
+    "calendarLabel": "Exam day calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "chooseMonth": "{month}, choose month and year",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "monthPickerLabel": "Choose a month",
+    "monthSheetTitle": "Choose month and year",
+    "close": "Close",
+    "dayLabel": "{date}{isToday, select, true {, today} other {}}",
+    "legend": "Exam day — tap a day to add or remove it",
+    "listTitle": "Your exam days",
+    "count": "{count, plural, =0 {None yet} one {# day} other {# days}}",
+    "emptyTitle": "No exam days yet",
+    "emptyBody": "Tap the days you’re sitting your exam on the calendar. Pick one day or as many as you need, then choose a time for each.",
+    "removeDay": "Remove {date}",
+    "timeOfDay": "Time of day for {date}",
+    "slots": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "custom": "Custom"
+    },
+    "slotsLower": {
+      "morning": "morning",
+      "afternoon": "afternoon",
+      "evening": "evening",
+      "custom": "custom"
+    },
+    "range": "{start} – {end}",
+    "from": "From",
+    "to": "to",
+    "startTime": "Start time for {date}",
+    "endTime": "End time for {date}",
+    "endBeforeStart": "Choose an end time after the start time",
+    "footnote": "Times are in {timezone} ({offset}). Change them later in My exams.",
+    "cardDate": "{weekday} {day} {month} {year}",
+    "shortDate": "{weekday} {day} {month}",
+    "fullDate": "{weekday} {day} {month} {year}",
+    "dayMonthYear": "{day} {month} {year}",
+    "dayMonth": "{day} {month}",
+    "monthYear": "{month} {year}",
+    "weekdays": {
+      "mon": "Mo",
+      "tue": "Tu",
+      "wed": "We",
+      "thu": "Th",
+      "fri": "Fr",
+      "sat": "Sa",
+      "sun": "Su"
+    },
+    "weekdaysShort": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "weekdaysLong": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "monthsLong": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "months": {
+      "1": "Jan",
+      "2": "Feb",
+      "3": "Mar",
+      "4": "Apr",
+      "5": "May",
+      "6": "Jun",
+      "7": "Jul",
+      "8": "Aug",
+      "9": "Sep",
+      "10": "Oct",
+      "11": "Nov",
+      "12": "Dec"
+    },
+    "Skip": {
+      "title": "Skip exam days?",
+      "body": "We match you with people whose exams fall on the same days, so matches are less accurate without them. You can add your exam days later in My exams.",
+      "bodyShort": "Matches are less accurate without your exam days. You can add them later in My exams.",
+      "goBack": "Go back",
+      "confirm": "Skip for now"
+    }
+  },
+  "Visibility": {
+    "title": "Who can find you?",
+    "subtitle": "You can change this any time in Settings → Privacy.",
+    "finish": "Finish setup",
+    "optionsLabel": "Who can find you",
+    "recommended": "Recommended",
+    "examFallback": "your exam",
+    "options": {
+      "same-exam": {
+        "title": "Candidates preparing for my exam",
+        "description": "Shown in search and recommendations for {exam}."
+      },
+      "everyone": {
+        "title": "Everyone on StudiPod",
+        "description": "Any candidate can find you and send an invitation."
+      },
+      "invite-only": {
+        "title": "Only people I invite",
+        "description": "Hidden from search. You can still invite others."
+      }
+    },
+    "detailsLabel": "What your profile shows",
+    "showProfession": "Show my profession",
+    "showEducationLevel": "Show my educational level",
+    "showExamDate": "Show my exam month, date and year",
+    "Preview": {
+      "title": "How others see you",
+      "nameFallback": "You",
+      "displayName": "{firstName} {lastInitial}.",
+      "separator": " · ",
+      "exam": "Exam",
+      "location": "Location",
+      "examDays": "Exam days",
+      "place": "{region}, {country}",
+      "dayWithTime": "{date} ({time})",
+      "range": "{start}–{end}",
+      "rangeSpaced": "{start} – {end}"
+    }
+  }
+}

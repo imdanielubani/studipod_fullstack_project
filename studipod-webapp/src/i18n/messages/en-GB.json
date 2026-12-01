@@ -232,5 +232,80 @@
       "bodyNoEmail": "We’ve emailed you a confirmation. Thanks for studying with StudiPod — good luck with your exam.",
       "home": "Go to studipod.com"
     }
+  },
+  "Onboarding": {
+    "metaTitle": "Set up your profile",
+    "Shell": {
+      "logoAlt": "StudiPod",
+      "saveExit": "Save & exit",
+      "stepOf": "Step {number} of {total}",
+      "stepOfNamed": "Step {number} of {total} · {step}",
+      "trackerLabel": "Profile set-up steps",
+      "inProgress": "In progress",
+      "gettingStarted": "Getting started",
+      "completed": "Completed",
+      "completion": "Profile completion",
+      "completionValue": "{percent}%",
+      "completionHelp": "Complete profiles get better matches.",
+      "setupComplete": "Setup complete",
+      "skipToDashboard": "Skip to dashboard",
+      "skip": "Skip",
+      "completionHelpPhoto": "Add a photo to reach 100%.",
+      "completionHelpDone": "Your profile is complete."
+    },
+    "Steps": {
+      "welcome": "Welcome",
+      "location": "Where you are",
+      "profession": "Profession",
+      "exam": "Your exam",
+      "subjects": "Subjects & weak areas",
+      "study-style": "Study style",
+      "exam-days": "Exam days",
+      "visibility": "Visibility"
+    },
+    "Common": {
+      "back": "Back",
+      "skip": "Skip",
+      "continue": "Continue",
+      "saving": "Saving…",
+      "tryAgain": "Try again",
+      "saveErrorTitle": "We couldn’t save this step",
+      "saveErrorBody": "Check your connection — your choices are still here.",
+      "loadErrorTitle": "We couldn’t load your profile",
+      "loadErrorBody": "Check your connection, then try again.",
+      "loading": "Loading your profile…",
+      "close": "Close",
+      "optional": "Optional"
+    },
+    "Welcome": {
+      "title": "Welcome to StudiPod, {name}",
+      "titleNoName": "Welcome to StudiPod",
+      "subtitle": "Let’s set up your profile so we can match you with candidates preparing for the same exam.",
+      "listLabel": "What you’ll set up",
+      "examTitle": "Your exam",
+      "examBody": "Pick your exam, subjects and the areas you want to practise most.",
+      "freeTitle": "When you’re free",
+      "freeBody": "Tell us when you usually study so we can match across timezones.",
+      "visibilityTitle": "Who can find you",
+      "visibilityBody": "Choose who sees your profile. You can change it any time.",
+      "note": "Takes about 3 minutes. Only your location and exam are required — you can skip the rest and finish later.",
+      "start": "Let’s get started"
+    },
+    "Resume": {
+      "title": "Welcome back, {name}",
+      "titleNoName": "Welcome back",
+      "subtitle": "You’re on step {number} of {total}. Everything you entered last time is saved.",
+      "savedLabel": "Saved so far",
+      "next": "Next: {step}",
+      "startAgain": "Start again",
+      "continue": "Continue where I left off"
+    },
+    "SaveExit": {
+      "title": "Save and finish later?",
+      "body": "Your answers so far are saved. Until you finish, we can only suggest a few partners. We’ll remind you by email.",
+      "bodyShort": "Your answers so far are saved. Until you finish, we can only suggest a few partners.",
+      "keepGoing": "Keep going",
+      "confirm": "Save & exit"
+    }
   }
 }
