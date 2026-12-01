@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-const buttonVariants = cva(
+export const buttonVariants = cva(
   [
     'relative inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md px-4',
     'text-body-md font-medium whitespace-nowrap transition-colors',
@@ -18,6 +18,8 @@ const buttonVariants = cva(
           'bg-action text-on-brand hover:bg-action-hover active:bg-action-pressed disabled:bg-action-disabled disabled:text-fg-disabled',
         secondary:
           'border border-line-strong bg-action-secondary text-fg hover:bg-action-secondary-hover disabled:border-line disabled:bg-action-disabled disabled:text-fg-disabled',
+        ghost:
+          'text-link hover:bg-brand-soft disabled:text-fg-disabled aria-disabled:text-fg-disabled',
         danger:
           'bg-[var(--sp-action-danger)] text-on-brand hover:bg-[var(--sp-action-danger-hover)] disabled:bg-action-disabled disabled:text-fg-disabled',
       },
