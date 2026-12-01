@@ -5,6 +5,7 @@ import { AdminModule } from '../admin/admin.module';
 import { EmailModule } from '../email/email.module';
 import { AdminAccessRequestService } from './admin/admin-access-request.service';
 import { AdminAuthController } from './admin/admin-auth.controller';
+import { AdminAuthEmails } from './admin/admin-auth.emails';
 import { AdminPasswordService } from './admin/admin-password.service';
 import { AdminSessionService } from './admin/admin-session.service';
 import { AdminSignInService } from './admin/admin-sign-in.service';
@@ -25,6 +26,7 @@ import { PasswordPolicy } from './password/password-policy.service';
   controllers: [AdminAuthController],
   providers: [
     AuthSecretsCheck,
+    AdminAuthEmails,
     PasswordHasher,
     PasswordPolicy,
     BreachedPasswordChecker,

@@ -16,7 +16,7 @@ import {
 import { AuditLogService, AuditOutcome } from '../../admin/audit-logs/audit-log.service';
 import { EmailService } from '../../email/email.service';
 import { ADMIN_AUTH_AUDIT, ADMIN_AUTH_RULES } from './admin-auth.constants';
-import { accessRequestAlertEmail } from './admin-auth.emails';
+import { AdminAuthEmails } from './admin-auth.emails';
 import { accessRequestInvalid } from './admin-auth.errors';
 
 const MS_PER_SECOND = 1000;
@@ -34,6 +34,7 @@ export class AdminAccessRequestService {
     private readonly administrators: AdministratorsService,
     private readonly audit: AuditLogService,
     private readonly email: EmailService,
+    private readonly emails: AdminAuthEmails,
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
   ) {}
@@ -80,7 +81,7 @@ export class AdminAccessRequestService {
     const superAdmins = await this.administrators.findActiveSuperAdmins();
     for (const recipient of superAdmins) {
       this.email.sendInBackground(
-        accessRequestAlertEmail(recipient, account, this.app.adminDashboardUrl),
+        await this.emails.accessRequestAlert(recipient, account, this.app.adminDashboardUrl),
       );
     }
   }

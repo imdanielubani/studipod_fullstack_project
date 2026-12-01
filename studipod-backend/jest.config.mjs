@@ -6,9 +6,9 @@
 
 /** @type {Partial<import('jest').Config>} */
 const shared = {
-  moduleFileExtensions: ['js', 'json', 'ts'],
+  moduleFileExtensions: ['js', 'json', 'ts', 'tsx'],
   testEnvironment: 'node',
-  transform: { '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }] },
+  transform: { '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.json' }] },
   // The generated Prisma client imports its own .ts files with a ".js" suffix.
   moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
 };
@@ -17,9 +17,10 @@ const shared = {
 const config = {
   rootDir: '.',
   collectCoverageFrom: [
-    'src/**/*.ts',
+    'src/**/*.{ts,tsx}',
     '!src/main.ts',
     '!src/cli/create-administrator.ts',
+    '!src/cli/preview-emails.ts',
     '!src/**/*.module.ts',
     '!src/**/*.spec.ts',
     '!src/database/prisma/generated/**',

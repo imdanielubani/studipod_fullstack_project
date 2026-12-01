@@ -25,3 +25,6 @@ firebase-service-account*.json
 *.sql.gz
 
 *.log
+
+# Local email previews (pnpm email:preview)
+email-previews/

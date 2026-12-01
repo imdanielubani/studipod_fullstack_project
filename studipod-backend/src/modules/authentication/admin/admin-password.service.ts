@@ -20,7 +20,7 @@ import {
   ADMIN_AUTH_RULES,
   SESSION_REVOKED_REASONS,
 } from './admin-auth.constants';
-import { passwordChangedEmail, passwordLinkEmail } from './admin-auth.emails';
+import { AdminAuthEmails } from './admin-auth.emails';
 import { passwordPolicyViolation, resetLinkInvalid } from './admin-auth.errors';
 import { AdminSessionService } from './admin-session.service';
 import { normaliseEmail } from './admin-sign-in.service';
@@ -49,6 +49,7 @@ export class AdminPasswordService {
     private readonly lockout: SignInLockoutService,
     private readonly audit: AuditLogService,
     private readonly email: EmailService,
+    private readonly emails: AdminAuthEmails,
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
   ) {}
@@ -146,7 +147,7 @@ export class AdminPasswordService {
       email: administrator.email,
       context,
     });
-    this.email.sendInBackground(passwordChangedEmail(administrator, now));
+    this.email.sendInBackground(await this.emails.passwordChanged(administrator, now));
   }
 
   /**
@@ -159,7 +160,7 @@ export class AdminPasswordService {
     });
     const url = await this.createLink(administrator, ADMIN_AUTH_RULES.setupLinkTtlMs);
     await this.email.send(
-      passwordLinkEmail(
+      await this.emails.passwordLink(
         administrator,
         url,
         'setup',
@@ -202,7 +203,9 @@ export class AdminPasswordService {
     const ttlMs =
       kind === 'setup' ? ADMIN_AUTH_RULES.setupLinkTtlMs : ADMIN_AUTH_RULES.resetTokenTtlMs;
     const url = await this.createLink(account, ttlMs);
-    await this.email.send(passwordLinkEmail(account, url, kind, describeDuration(ttlMs)));
+    await this.email.send(
+      await this.emails.passwordLink(account, url, kind, describeDuration(ttlMs)),
+    );
   }
 
   private async createLink(administrator: Administrator, ttlMs: number): Promise<string> {

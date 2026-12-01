@@ -39,6 +39,7 @@ function settings(overrides: Overrides = {}) {
     provider: overrides.provider ?? 'log',
     from: 'Studipod <no-reply@studipod.com>',
     replyTo: overrides.replyTo ?? '',
+    brand: { productName: 'StudiPod', logoUrl: 'https://cdn.test/logo.png', supportEmail: '' },
     resendApiKey: overrides.resendApiKey ?? '',
     resendWebhookSecret: '',
     smtp: {

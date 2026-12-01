@@ -18,7 +18,7 @@ import { EmailService } from '../../email/email.service';
 import { PasswordHasher } from '../password/password-hasher.service';
 import { AdminAccessRequestService } from './admin-access-request.service';
 import { ADMIN_AUTH_AUDIT, ADMIN_AUTH_RULES } from './admin-auth.constants';
-import { accountLockedAlertEmail, signInCodeEmail } from './admin-auth.emails';
+import { AdminAuthEmails } from './admin-auth.emails';
 import {
   accessDenied,
   accountLocked,
@@ -72,6 +72,7 @@ export class AdminSignInService {
     private readonly accessRequests: AdminAccessRequestService,
     private readonly audit: AuditLogService,
     private readonly email: EmailService,
+    private readonly emails: AdminAuthEmails,
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
   ) {}
 
@@ -200,7 +201,7 @@ export class AdminSignInService {
     });
     if (count === 0) throw resendTooSoon(resendAvailableAt);
 
-    this.sendCode(administrator, code);
+    await this.sendCode(administrator, code);
     await this.audit.recordSafely({
       action: ADMIN_AUTH_AUDIT.codeResent,
       outcome: AuditOutcome.SUCCESS,
@@ -249,7 +250,7 @@ export class AdminSignInService {
       });
     });
 
-    this.sendCode(administrator, code);
+    await this.sendCode(administrator, code);
     await this.audit.recordSafely({
       action: ADMIN_AUTH_AUDIT.codeSent,
       outcome: AuditOutcome.SUCCESS,
@@ -343,7 +344,7 @@ export class AdminSignInService {
       const superAdmins = await this.administrators.findActiveSuperAdmins();
       for (const recipient of superAdmins) {
         this.email.sendInBackground(
-          accountLockedAlertEmail(recipient, {
+          await this.emails.accountLockedAlert(recipient, {
             email,
             lockedUntil: outcome.lockedUntil,
             ipAddress: context.ipAddress,
@@ -393,9 +394,14 @@ export class AdminSignInService {
     });
   }
 
-  private sendCode(administrator: AdministratorWithAccess, code: string): void {
+  /** Renders now (fast), sends in the background. */
+  private async sendCode(administrator: AdministratorWithAccess, code: string): Promise<void> {
     this.email.sendInBackground(
-      signInCodeEmail(administrator.account, code, ADMIN_AUTH_RULES.codeTtlMs / MS_PER_MINUTE),
+      await this.emails.signInCode(
+        administrator.account,
+        code,
+        ADMIN_AUTH_RULES.codeTtlMs / MS_PER_MINUTE,
+      ),
     );
   }
 

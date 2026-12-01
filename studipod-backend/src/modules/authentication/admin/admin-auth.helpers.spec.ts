@@ -1,6 +1,5 @@
 import { parseInput } from '../../../cli/create-administrator.input';
 import { findSecretProblems } from '../auth-secrets.check';
-import { escapeHtml, passwordLinkEmail, signInCodeEmail } from './admin-auth.emails';
 import { maskEmail, normaliseEmail } from './admin-sign-in.service';
 
 describe('admin auth helpers', () => {
@@ -8,36 +7,6 @@ describe('admin auth helpers', () => {
     expect(maskEmail('daniel.ubani@studipod.com')).toBe('d••••@studipod.com');
     expect(maskEmail('no-at-sign')).toBe('••••');
     expect(normaliseEmail('  Daniel.Ubani@StudiPod.com ')).toBe('daniel.ubani@studipod.com');
-  });
-
-  it('escapes HTML in emails and keeps the code in the subject and body', () => {
-    expect(escapeHtml(`<b>"Tom" & 'Jerry'</b>`)).toBe(
-      '&lt;b&gt;&quot;Tom&quot; &amp; &#39;Jerry&#39;&lt;/b&gt;',
-    );
-    const email = signInCodeEmail({ email: 'a@studipod.com', firstName: '<script>' }, '042917', 10);
-    expect(email.subject).toBe('042917 is your StudiPod Admin sign-in code');
-    expect(email.text).toContain('expires in 10 minutes');
-    expect(email.html).not.toContain('<script>');
-    expect(email.html).toContain('&lt;script&gt;');
-  });
-
-  it('writes reset and setup emails with the link and lifetime', () => {
-    const reset = passwordLinkEmail(
-      { email: 'a@studipod.com', firstName: 'Ada' },
-      'https://x/reset?token=t',
-      'reset',
-      '30 minutes',
-    );
-    expect(reset.subject).toBe('Reset your StudiPod Admin password');
-    expect(reset.text).toContain('https://x/reset?token=t');
-    expect(reset.text).toContain('30 minutes');
-    const setup = passwordLinkEmail(
-      { email: 'a@studipod.com', firstName: 'Ada' },
-      'https://x',
-      'setup',
-      '72 hours',
-    );
-    expect(setup.subject).toBe('Set up your StudiPod Admin account');
   });
 
   it('accepts local secrets but rejects placeholders and short values when deployed', () => {

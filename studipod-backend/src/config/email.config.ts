@@ -31,6 +31,11 @@ export const emailConfig = registerAs('email', () => {
   const smtpHost = readString('SMTP_HOST');
   const smtpPort = readInt('SMTP_PORT', SMTPS_PORT);
   const resendApiKey = readString('RESEND_API_KEY');
+  const replyTo = readString('EMAIL_REPLY_TO');
+  const dashboardUrl = readString('ADMIN_DASHBOARD_URL', 'http://localhost:3200').replace(
+    /\/+$/,
+    '',
+  );
   return {
     provider: resolveEmailProvider(
       readString('EMAIL_PROVIDER').toLowerCase(),
@@ -38,7 +43,13 @@ export const emailConfig = registerAs('email', () => {
       resendApiKey,
     ),
     from: readString('EMAIL_FROM', 'Studipod <no-reply@example.com>'),
-    replyTo: readString('EMAIL_REPLY_TO'),
+    replyTo,
+    brand: {
+      productName: 'StudiPod',
+      /** Must be a public HTTPS URL in production: email clients cannot load private images. */
+      logoUrl: readString('EMAIL_LOGO_URL') || `${dashboardUrl}/logos/studipod-logo.png`,
+      supportEmail: readString('EMAIL_SUPPORT_ADDRESS') || replyTo,
+    },
     resendApiKey,
     resendWebhookSecret: readString('RESEND_WEBHOOK_SECRET'),
     smtp: {
