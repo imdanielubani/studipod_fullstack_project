@@ -181,27 +181,28 @@ export class AdminPasswordService {
     const eligible = account?.status === AdministratorStatus.ACTIVE;
     const underLimit = eligible ? await this.lockout.allowResetEmail(email) : false;
 
+    // An account that never set a password gets a fresh setup link instead of a
+    // reset link. Only the newest link works, and it goes to the same inbox.
+    const kind = account && !account.passwordHash ? 'setup' : 'reset';
+    const sent = eligible && underLimit;
     await this.audit.record({
       action: ADMIN_AUTH_AUDIT.resetRequested,
-      outcome: eligible && underLimit ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,
+      outcome: sent ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,
       administratorId: account?.id ?? null,
       email,
       context,
       metadata: {
-        sent: eligible && underLimit,
+        sent,
+        ...(sent ? { kind } : {}),
         ...(eligible && !underLimit ? { limited: true } : {}),
       },
     });
-    if (!account || !eligible || !underLimit) return;
-    if (!account.passwordHash && (await this.hasLiveLink(account.id))) {
-      // A new administrator still has a valid setup link; a reset request must not void it.
-      return;
-    }
+    if (!account || !sent) return;
 
-    const url = await this.createLink(account, ADMIN_AUTH_RULES.resetTokenTtlMs);
-    await this.email.send(
-      passwordLinkEmail(account, url, 'reset', describeDuration(ADMIN_AUTH_RULES.resetTokenTtlMs)),
-    );
+    const ttlMs =
+      kind === 'setup' ? ADMIN_AUTH_RULES.setupLinkTtlMs : ADMIN_AUTH_RULES.resetTokenTtlMs;
+    const url = await this.createLink(account, ttlMs);
+    await this.email.send(passwordLinkEmail(account, url, kind, describeDuration(ttlMs)));
   }
 
   private async createLink(administrator: Administrator, ttlMs: number): Promise<string> {
@@ -224,14 +225,6 @@ export class AdminPasswordService {
     const url = new URL('/reset-password', this.app.adminDashboardUrl);
     url.searchParams.set('token', raw);
     return url.toString();
-  }
-
-  private async hasLiveLink(administratorId: string): Promise<boolean> {
-    const live = await this.prisma.adminPasswordResetToken.findFirst({
-      where: { administratorId, usedAt: null, expiresAt: { gt: new Date() } },
-      select: { id: true },
-    });
-    return live !== null;
   }
 
   private async usableToken(rawToken: string): Promise<ResetTokenWithAdministrator> {

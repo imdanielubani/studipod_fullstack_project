@@ -533,6 +533,27 @@ describe('password reset', () => {
     expect(t.email.sent).toHaveLength(0);
   });
 
+  it('sends a fresh setup link when an account without a password asks for a reset', async () => {
+    await seedAdministrator(t, { email: ADMIN });
+    expect((await call(`${AUTH}/password/forgot`, { body: { email: ADMIN } })).statusCode).toBe(
+      202,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const first = t.email.lastLinkTokenFor(ADMIN);
+    expect(t.email.to(ADMIN).at(-1)?.subject).toBe('Set up your StudiPod Admin account');
+
+    await call(`${AUTH}/password/forgot`, { body: { email: ADMIN } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const second = t.email.lastLinkTokenFor(ADMIN);
+    expect(second).not.toBe(first);
+    expect(
+      (await call(`${AUTH}/password/reset/validate`, { body: { token: first } })).statusCode,
+    ).toBe(410);
+    expect(
+      (await call(`${AUTH}/password/reset/validate`, { body: { token: second } })).statusCode,
+    ).toBe(200);
+  });
+
   it('rejects unknown and expired reset links', async () => {
     const unknown = await call(`${AUTH}/password/reset/validate`, { body: { token: 'nope' } });
     expect(unknown.statusCode).toBe(410);
