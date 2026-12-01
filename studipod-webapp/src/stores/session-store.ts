@@ -15,6 +15,8 @@ type SessionState = {
   ssoNotice: SsoNotice | null;
   setSession: (session: Session) => void;
   updateCandidate: (candidate: Candidate) => void;
+  /** Onboarding finished: later log-ins go straight to Home. */
+  markOnboardingCompleted: () => void;
   clearSession: () => void;
   setDeletedEmail: (email: string) => void;
   setSsoNotice: (notice: SsoNotice | null) => void;
@@ -28,6 +30,17 @@ export const useSessionStore = create<SessionState>()((set) => ({
   setSession: (session) => set({ session, lastEmail: session.candidate.email }),
   updateCandidate: (candidate) =>
     set((state) => (state.session ? { session: { ...state.session, candidate } } : state)),
+  markOnboardingCompleted: () =>
+    set((state) =>
+      state.session
+        ? {
+            session: {
+              ...state.session,
+              candidate: { ...state.session.candidate, onboardingCompleted: true },
+            },
+          }
+        : state,
+    ),
   clearSession: () => set({ session: null }),
   setDeletedEmail: (email) => set({ deletedEmail: email, session: null, lastEmail: null }),
   setSsoNotice: (ssoNotice) => set({ ssoNotice }),

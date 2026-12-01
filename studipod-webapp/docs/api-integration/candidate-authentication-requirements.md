@@ -26,6 +26,9 @@ the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 | Log out                    | all devices (default off)                               | none                        | none                                                                          |
 | Delete account             | password                                                | none                        | `PASSWORD_INCORRECT`                                                          |
 
+The session's candidate includes `onboardingCompleted`: until it is true, logging in leads to
+`/onboarding` (see [onboarding requirements](candidate-onboarding-requirements.md)).
+
 Errors use the standard envelope `{ error: { code, message, details, meta, requestId } }`.
 No connection and 5xx responses show "Can’t reach StudiPod" / "Something went wrong".
 

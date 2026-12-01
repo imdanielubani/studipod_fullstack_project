@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { safeNextPath } from '@/constants/routes';
+import { afterLogInPath, safeNextPath } from '@/constants/routes';
 import { AUTH_ERROR_CODES } from '@/features/authentication/api/contract';
 import { createMockAuthApi } from '@/features/authentication/api/mock-auth-api';
 import {
@@ -125,6 +125,15 @@ describe('safeNextPath', () => {
     // Still percent-encoded, so it stays a path on this site.
     const encoded = safeNextPath('/%09/evil.example');
     expect(new URL(encoded ?? '', 'http://localhost').host).toBe('localhost');
+  });
+});
+
+describe('afterLogInPath', () => {
+  it('sends candidates to onboarding until their profile set-up is done', () => {
+    expect(afterLogInPath({ onboardingCompleted: false }, '/sessions')).toBe('/onboarding');
+    expect(afterLogInPath({ onboardingCompleted: true }, '/sessions')).toBe('/sessions');
+    expect(afterLogInPath({ onboardingCompleted: true }, 'https://evil.example')).toBe('/home');
+    expect(afterLogInPath({ onboardingCompleted: true }, null)).toBe('/home');
   });
 });
 

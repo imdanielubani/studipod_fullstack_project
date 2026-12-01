@@ -68,6 +68,7 @@ beforeEach(() => {
         firstName: 'Daniel',
         lastName: 'Ubani',
         emailVerified: true,
+        onboardingCompleted: false,
       },
     },
   });

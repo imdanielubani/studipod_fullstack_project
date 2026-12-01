@@ -32,6 +32,18 @@ export const LOGIN_REASONS = {
   signedOut: 'signed-out',
 } as const;
 
+/**
+ * Where a candidate goes after logging in: onboarding until their profile set-up is done
+ * (it is required before matching), otherwise the requested page or Home.
+ */
+export function afterLogInPath(
+  candidate: { onboardingCompleted: boolean },
+  next: string | null | undefined,
+): Route {
+  if (!candidate.onboardingCompleted) return ROUTES.onboarding;
+  return safeNextPath(next) ?? ROUTES.home;
+}
+
 const REDIRECT_BASE = 'http://studipod.invalid';
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\\]/;
 

@@ -32,6 +32,8 @@ export type Candidate = {
   firstName: string;
   lastName: string;
   emailVerified: boolean;
+  /** Profile set-up is done; until then logging in leads to onboarding. */
+  onboardingCompleted: boolean;
 };
 
 export type Session = {

@@ -106,14 +106,14 @@ describe('LogInForm', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('logs in and goes to a safe next page', async () => {
+  it('logs in and goes to onboarding while the profile set-up is unfinished', async () => {
     renderWithIntl(<LogInForm reason={null} next="/sessions" />);
 
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'daniel.ubani@nhs.net' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/sessions'), { timeout: 3_000 });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/onboarding'), { timeout: 3_000 });
     expect(useSessionStore.getState().session?.candidate.firstName).toBe('Daniel');
   });
 

@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { useSessionStore } from '@/stores/session-store';
+
 import { loadOnboardingApi, type OnboardingProgress, type PartnerMatch } from '../../api';
 import { onboardingKeys, useOnboardingProgress } from '../../hooks/use-onboarding';
 import { REQUIRED_STEPS, stepRoute } from '../../lib/steps';
@@ -62,6 +64,7 @@ export function useMatches(enabled: boolean) {
     queryFn: async (): Promise<readonly PartnerMatch[]> => {
       const result = await (await loadOnboardingApi()).finish();
       queryClient.setQueryData(onboardingKeys.progress, result.progress);
+      useSessionStore.getState().markOnboardingCompleted();
       return result.matches;
     },
     staleTime: Number.POSITIVE_INFINITY,

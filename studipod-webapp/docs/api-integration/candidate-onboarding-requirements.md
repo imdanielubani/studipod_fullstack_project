@@ -73,5 +73,6 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 3. **Summaries.** Step summaries are formatted by the backend in the candidate's language.
 4. **Matching.** Finish returns suggested partners (name initial, profession, city,
    availability phrase, match percentage). An empty list shows "No matches yet".
-5. **Onboarding status on log in.** Log in should tell the webapp whether onboarding is
-   finished, so unfinished candidates land on `/onboarding` instead of Home.
+5. **Onboarding status on log in.** The session's candidate carries `onboardingCompleted`.
+   Log in (email or Google/Apple) sends candidates to `/onboarding` until it is true, then
+   to the requested page or Home. Finishing onboarding must set it to true.

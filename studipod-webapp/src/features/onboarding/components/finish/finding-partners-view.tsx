@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utilities/cn';
+import { useSessionStore } from '@/stores/session-store';
 
 import { onboardingKeys, useOnboardingProgress } from '../../hooks/use-onboarding';
 import { ONBOARDING_ROUTES } from '../../lib/steps';
@@ -40,6 +41,7 @@ export function FindingPartnersView() {
   const tCommon = useTranslations('Onboarding.Common');
   const router = useRouter();
   const queryClient = useQueryClient();
+  const markOnboardingCompleted = useSessionStore((state) => state.markOnboardingCompleted);
   const { data: progress } = useOnboardingProgress();
   const exam = usePrimaryExamName(progress);
   const canFinish = useRequiredStepsDone();
@@ -63,10 +65,11 @@ export function FindingPartnersView() {
     const timer = window.setTimeout(() => {
       queryClient.setQueryData(onboardingKeys.progress, result.progress);
       queryClient.setQueryData(finishKeys.matches, result.matches);
+      markOnboardingCompleted();
       router.replace(ONBOARDING_ROUTES.allSet);
     }, CHECKLIST_HOLD_MS);
     return () => window.clearTimeout(timer);
-  }, [isComplete, result, queryClient, router]);
+  }, [isComplete, result, queryClient, router, markOnboardingCompleted]);
 
   const lines = [
     exam.name ? t('matching', { exam: exam.name }) : t('matchingNoExam'),

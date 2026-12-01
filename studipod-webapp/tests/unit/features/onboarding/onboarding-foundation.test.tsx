@@ -140,6 +140,7 @@ describe('WelcomeStep', () => {
           firstName: 'Daniel',
           lastName: 'Ubani',
           emailVerified: true,
+          onboardingCompleted: false,
         },
       },
     });

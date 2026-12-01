@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordField, TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
-import { LOGIN_REASONS, ROUTES, safeNextPath } from '@/constants/routes';
+import { afterLogInPath, LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { useSessionStore, type SsoNotice } from '@/stores/session-store';
 
@@ -72,7 +72,6 @@ export function LogInForm({ reason, next }: LogInFormProps) {
   const lockSeconds = useCountdown(lockedUntil);
   // null = first render after locking, before the countdown's first tick: still locked.
   const isLocked = lockedUntil !== null && (lockSeconds === null || lockSeconds > 0);
-  const destination = safeNextPath(next) ?? ROUTES.home;
 
   // One-time effects on arrival: clear a consumed provider notice, confirm a log-out, and
   // put the cursor in the password field when the email is already known.
@@ -100,7 +99,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
   }, [problem, isSubmitting]);
 
   const sso = useSso({
-    onSuccess: () => router.replace(destination),
+    onSuccess: (session) => router.replace(afterLogInPath(session.candidate, next)),
     onProblem: (ssoProblem) => {
       if (ssoProblem.kind === 'has-password') {
         setProblem({ kind: 'has-password', notice: ssoProblem });
@@ -128,7 +127,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       const api = await loadAuthApi();
       const session = await api.logIn(values);
       setSession(session);
-      router.replace(destination);
+      router.replace(afterLogInPath(session.candidate, next));
     } catch (error: unknown) {
       const failure = classifyAuthError(error);
       if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.invalidCredentials) {
