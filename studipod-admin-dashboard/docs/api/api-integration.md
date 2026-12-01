@@ -1,9 +1,9 @@
 # Backend API integration
 
-> **Status:** the HTTP client (`src/services/http/`) and the administrator authentication
-> calls exist. Authentication follows the proposed
-> [admin authentication contract](admin-authentication-contract.md); every other endpoint is
-> added from the backend's OpenAPI document as each backend module ships.
+> **Status:** the HTTP client (`src/services/http/`), administrator authentication
+> ([contract](admin-authentication-contract.md)) and the account pages
+> ([contract](admin-account-contract.md)) are connected to `studipod-backend`. Every other
+> endpoint is added from the backend's OpenAPI document as each backend module ships.
 
 ## Sources of truth
 

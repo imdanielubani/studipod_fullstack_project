@@ -3,10 +3,9 @@ import { z } from 'zod';
 /**
  * Administrator authentication contract expected from studipod-backend.
  *
- * STATUS: proposed. The backend authentication module is not implemented yet;
- * these paths, payloads and error codes are the dashboard's requirements for it
- * and are documented in docs/api/admin-authentication-contract.md. Change them
- * here only together with that document and the backend.
+ * Implemented in studipod-backend under /api/v1/admin/auth. These paths,
+ * payloads and error codes are documented in docs/api/admin-authentication-contract.md;
+ * change them here only together with that document and the backend.
  *
  * Paths are relative to NEXT_PUBLIC_API_URL (for example https://api.studipod.com/api/v1).
  */
