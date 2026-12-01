@@ -3,21 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a1d54" />
+    <meta name="theme-color" content="#172554" />
     <meta name="robots" content="noindex" />
-    <title>You are offline · Studipod</title>
+    <title>You’re offline · StudiPod</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <!--
-      Offline fallback served by the service worker when a page cannot be reached.
-      Self-contained on purpose: no scripts and no external styles, so it renders from
-      the precache alone. Keep it free of candidate data.
+      Offline fallback served by the service worker when a page cannot be reached. It is
+      the "Offline" state of the splash screen (design 09 · Splash Screen), so starting the
+      app without a connection looks the same whether or not the page itself loaded.
+      Self-contained on purpose: one inline script, no external styles, and only precached
+      images, so it renders from the precache alone. Keep it free of candidate data. The
+      nonce-based CSP planned with authentication must exempt or hash this script.
     -->
     <style>
       :root {
-        color-scheme: light;
-        --navy: #0a1d54;
-        --blue: #1c61f7;
-        --muted: #55607f;
+        color-scheme: dark;
+        --brand-dark: #172554;
+        --action-primary: #2563eb;
+        --brand-soft: #eff6ff;
       }
       * {
         box-sizing: border-box;
@@ -26,60 +29,157 @@
         margin: 0;
         min-height: 100dvh;
         display: flex;
+        flex-direction: column;
         align-items: center;
-        justify-content: center;
-        padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+        padding: max(34dvh, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
         font-family:
+          Inter,
           system-ui,
           -apple-system,
           'Segoe UI',
           Roboto,
           sans-serif;
-        color: var(--navy);
-        background: #ffffff;
+        color: #ffffff;
         text-align: center;
+        background:
+          radial-gradient(
+            60% 55% at 50% 80%,
+            rgb(37 99 235 / 0.95) 0%,
+            rgb(30 64 175 / 0.45) 55%,
+            rgb(23 37 84 / 0) 100%
+          ),
+          var(--brand-dark);
       }
       main {
-        max-width: 28rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 22px;
       }
-      img {
-        width: 72px;
-        height: 72px;
+      .logo {
+        width: 180px;
+        height: auto;
       }
-      h1 {
-        font-size: 1.25rem;
-        margin: 16px 0 8px;
+      .tagline {
+        margin: 0;
+        font-size: 14px;
+        line-height: 20px;
+        color: rgb(255 255 255 / 0.85);
       }
-      p {
-        color: var(--muted);
-        line-height: 1.5;
-        margin: 0 0 24px;
+      .status {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding-top: 16px;
+      }
+      .badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 9999px;
+        background: rgb(255 255 255 / 0.14);
+      }
+      h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 600;
+        letter-spacing: -0.1px;
+      }
+      .description {
+        max-width: 300px;
+        margin: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: rgb(255 255 255 / 0.8);
       }
       a {
-        display: inline-block;
-        min-height: 44px;
-        padding: 12px 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 20px;
         border-radius: 8px;
-        background: var(--blue);
-        color: #ffffff;
-        font-weight: 600;
+        background: #ffffff;
+        color: var(--action-primary);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
         text-decoration: none;
       }
+      a:hover {
+        background: var(--brand-soft);
+      }
       a:focus-visible {
-        outline: 3px solid var(--navy);
-        outline-offset: 3px;
+        outline: 2px solid #ffffff;
+        outline-offset: 2px;
+      }
+      footer {
+        margin-top: auto;
+        padding-top: 40px;
+        font-size: 12px;
+        line-height: 16px;
+        color: rgb(255 255 255 / 0.6);
+      }
+      @media (min-width: 768px) {
+        body {
+          padding: 38dvh 80px 32px;
+        }
+        main {
+          gap: 28px;
+        }
+        .logo {
+          width: 240px;
+        }
+        .tagline {
+          font-size: 16px;
+          line-height: 24px;
+        }
+        .status {
+          padding-top: 24px;
+        }
+        .description {
+          max-width: 380px;
+        }
       }
     </style>
   </head>
   <body>
     <main>
-      <img src="/icons/icon-192.png" alt="" />
-      <h1>You are offline</h1>
-      <p>
-        Studipod needs an internet connection for messaging, matching, bookings and video sessions.
-        Check your connection, then try again.
-      </p>
-      <a href="">Try again</a>
+      <h1 style="margin: 0">
+        <img
+          class="logo"
+          src="/images/studipod-logo-reverse.png"
+          alt="StudiPod"
+          width="240"
+          height="43"
+        />
+      </h1>
+      <p class="tagline">Practise for your exam with the right partner.</p>
+      <div class="status" role="status">
+        <span class="badge"
+          ><img src="/icons/ui/wifi-off.svg" alt="" width="26" height="26"
+        /></span>
+        <h2>You’re offline</h2>
+        <p class="description">
+          StudiPod needs an internet connection to start. Check your Wi‑Fi or mobile data. We’ll
+          reload as soon as you’re back online.
+        </p>
+        <a href="">
+          <img src="/icons/ui/refresh.svg" alt="" width="18" height="18" />
+          Try again
+        </a>
+      </div>
     </main>
+    <footer>© <span id="year">2026</span> StudiPod. All rights reserved.</footer>
+    <script>
+      document.getElementById('year').textContent = String(new Date().getFullYear());
+      // Reload once the connection returns, as the splash screen does.
+      window.addEventListener('online', () => window.location.reload());
+    </script>
   </body>
 </html>

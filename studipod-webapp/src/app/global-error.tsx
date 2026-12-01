@@ -25,12 +25,12 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           padding: 24,
           textAlign: 'center',
           fontFamily: 'system-ui, sans-serif',
-          color: '#0a1d54',
+          color: '#172554',
         }}
       >
         <h1 style={{ fontSize: '1.25rem', margin: 0 }}>Something went wrong</h1>
         <p style={{ maxWidth: '28rem', margin: 0, color: '#55607f' }}>
-          Studipod could not be displayed. Try again, and contact support if the problem continues.
+          StudiPod could not be displayed. Try again, and contact support if the problem continues.
         </p>
         {error.digest ? <p style={{ fontSize: 12, margin: 0 }}>Reference: {error.digest}</p> : null}
         <button
@@ -41,7 +41,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
             padding: '10px 20px',
             border: 0,
             borderRadius: 8,
-            background: '#1c61f7',
+            background: '#2563eb',
             color: '#ffffff',
             fontWeight: 600,
             cursor: 'pointer',

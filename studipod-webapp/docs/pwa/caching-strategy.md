@@ -8,7 +8,7 @@ else goes to the network every time. Read this before adding or changing a rule 
 
 | Request                                                | Strategy                             | Cache name           | Limits                                                     |
 | ------------------------------------------------------ | ------------------------------------ | -------------------- | ---------------------------------------------------------- |
-| `/offline.html`, `/icons/*`                            | Precache (installed with the worker) | `serwist-precache-*` | Revision = content hash; precache wins over the rule below |
+| `/offline.html`, `/icons/*`, reverse logo              | Precache (installed with the worker) | `serwist-precache-*` | Revision = content hash; precache wins over the rule below |
 | `/_next/static/*` (content-hashed JS, CSS, fonts)      | Cache first                          | `next-static`        | 300 entries, 30 days                                       |
 | `/images/*`, `/fonts/*` (and non-precached `/icons/*`) | Stale while revalidate               | `public-assets`      | 100 entries, 30 days                                       |
 | Page navigations                                       | Network only, then `offline.html`    | none                 | n/a                                                        |

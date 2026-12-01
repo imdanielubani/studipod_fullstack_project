@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Studipod",
-  "short_name": "Studipod",
+  "name": "StudiPod",
+  "short_name": "StudiPod",
   "description": "Prepare for UK and US medical examinations with the right study partners.",
   "lang": "en-GB",
   "dir": "ltr",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "theme_color": "#0a1d54",
-  "background_color": "#ffffff",
+  "theme_color": "#172554",
+  "background_color": "#172554",
   "categories": ["education", "medical"],
   "prefer_related_applications": false,
   "icons": [

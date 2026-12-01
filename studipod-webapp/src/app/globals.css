@@ -2,44 +2,83 @@
 @import 'tw-animate-css';
 
 /*
- * Design tokens (shadcn/ui convention). Brand colours come from the Studipod logo:
- * navy #0a1d54, blue #1c61f7, coral #fd6076. Neutral values are placeholders until the
- * full design system is applied. Light theme only for now.
+ * Design tokens from the StudiPod design system (02 · Foundations). The semantic names
+ * match the design file; shadcn/ui variables are mapped onto them below. Light theme only.
  */
 :root {
-  --radius: 0.625rem;
-  --brand-navy: #0a1d54;
-  --brand-blue: #1c61f7;
-  --brand-coral: #fd6076;
+  /* Brand */
+  --color-brand-primary: #2563eb;
+  --color-brand-dark: #172554;
+  --color-brand-accent: #fb7185;
+  --color-brand-accent-soft: #fff1f2;
 
-  --background: oklch(1 0 0);
-  --foreground: var(--brand-navy);
-  --card: oklch(1 0 0);
-  --card-foreground: var(--brand-navy);
-  --popover: oklch(1 0 0);
-  --popover-foreground: var(--brand-navy);
-  --primary: var(--brand-blue);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.97 0.01 265);
-  --secondary-foreground: var(--brand-navy);
-  --muted: oklch(0.97 0.005 265);
-  --muted-foreground: oklch(0.5 0.03 265);
-  --accent: oklch(0.96 0.02 265);
-  --accent-foreground: var(--brand-navy);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.01 265);
-  --input: oklch(0.92 0.01 265);
-  --ring: var(--brand-blue);
+  /* Backgrounds */
+  --color-bg-canvas: #f8fafc;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #f1f5f9;
+  --color-bg-brand-soft: #eff6ff;
+  --color-bg-overlay: #02061799;
+
+  /* Text */
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-tertiary: #64748b;
+  --color-text-disabled: #94a3b8;
+  --color-text-link: #2563eb;
+  --color-text-heading-brand: #172554;
+  --color-text-on-brand: #ffffff;
+  --color-text-danger: #b91c1c;
+
+  /* Actions */
+  --color-action-primary: #2563eb;
+  --color-action-primary-hover: #1d4ed8;
+  --color-action-primary-pressed: #1e40af;
+  --color-action-danger: #dc2626;
+
+  /* Borders */
+  --color-border-default: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-border-focus: #2563eb;
+
+  /* shadcn/ui mapping */
+  --background: var(--color-bg-surface);
+  --foreground: var(--color-text-primary);
+  --card: var(--color-bg-surface);
+  --card-foreground: var(--color-text-primary);
+  --popover: var(--color-bg-surface);
+  --popover-foreground: var(--color-text-primary);
+  --primary: var(--color-action-primary);
+  --primary-foreground: var(--color-text-on-brand);
+  --secondary: var(--color-bg-subtle);
+  --secondary-foreground: var(--color-text-primary);
+  --muted: var(--color-bg-subtle);
+  --muted-foreground: var(--color-text-tertiary);
+  --accent: var(--color-bg-brand-soft);
+  --accent-foreground: var(--color-text-heading-brand);
+  --destructive: var(--color-action-danger);
+  --border: var(--color-border-default);
+  --input: var(--color-border-default);
+  --ring: var(--color-border-focus);
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-brand-navy: var(--brand-navy);
-  --color-brand-blue: var(--brand-blue);
-  --color-brand-coral: var(--brand-coral);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+
+  --color-brand-primary: var(--color-brand-primary);
+  --color-brand-dark: var(--color-brand-dark);
+  --color-brand-accent: var(--color-brand-accent);
+  --color-on-brand: var(--color-text-on-brand);
+  --color-surface: var(--color-bg-surface);
+  --color-canvas: var(--color-bg-canvas);
+  --color-action-primary: var(--color-action-primary);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -58,6 +97,17 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+
+  @keyframes indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
 }
 
 @layer base {
@@ -80,4 +130,16 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+@utility bg-brand-glow {
+  /* Brand-dark canvas with a blue glow below the centre (splash and brand panels). */
+  background:
+    radial-gradient(
+      60% 55% at 50% 80%,
+      rgb(37 99 235 / 0.95) 0%,
+      rgb(30 64 175 / 0.45) 55%,
+      rgb(23 37 84 / 0) 100%
+    ),
+    var(--color-brand-dark);
 }

@@ -12,6 +12,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/{unit,integration}/**/*.test.{ts,tsx}'],
     restoreMocks: true,
+    setupFiles: ['tests/setup/vitest.setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

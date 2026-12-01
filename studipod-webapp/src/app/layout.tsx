@@ -1,13 +1,18 @@
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { AppProviders } from '@/providers/app-providers';
 
 import './globals.css';
 
-const BRAND_NAVY = '#0a1d54';
+/** --color-brand-dark: the splash and the browser/OS chrome share it. */
+const BRAND_DARK = '#172554';
+
+/** Self-hosted at build time by next/font: no request to Google at runtime. */
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Metadata');
@@ -35,14 +40,14 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: BRAND_NAVY,
+  themeColor: BRAND_DARK,
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const locale = await getLocale();
 
   return (
-    <html lang={locale}>
+    <html lang={locale} className={inter.variable}>
       <body>
         <NextIntlClientProvider>
           <AppProviders>{children}</AppProviders>

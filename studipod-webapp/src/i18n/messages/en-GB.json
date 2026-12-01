@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "applicationName": "Studipod",
+    "applicationName": "StudiPod",
     "description": "Prepare for UK and US medical examinations with the right study partners."
   },
   "Common": {
@@ -13,5 +13,17 @@
     "reference": "Reference: {digest}",
     "notFoundTitle": "Page not found",
     "notFoundDescription": "The page you requested does not exist or has moved."
+  },
+  "Splash": {
+    "logoAlt": "StudiPod",
+    "tagline": "Practise for your exam with the right partner.",
+    "progressLabel": "Starting StudiPod",
+    "loading": "Getting things ready…",
+    "slowTitle": "This is taking longer than usual",
+    "slowDescription": "Your connection seems slow. We’ll keep trying or try again now.",
+    "offlineTitle": "You’re offline",
+    "offlineDescription": "StudiPod needs an internet connection to start. Check your Wi‑Fi or mobile data. We’ll reload as soon as you’re back online.",
+    "tryAgain": "Try again",
+    "footer": "© {year} StudiPod. All rights reserved."
   }
 }
