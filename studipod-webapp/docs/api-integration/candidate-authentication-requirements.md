@@ -1,27 +1,35 @@
 # Candidate authentication: requirements for the backend
 
-**Status:** connected. The backend serves every operation below except Google / Apple
+**Status:** connected. The backend serves every operation below
 (studipod-backend `src/gateway/candidate-auth`, Swagger tag "Candidate authentication").
 Code: `src/features/authentication/api/contract.ts` and `http-auth-api.ts`.
 
 With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, every screen uses the real
 API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 
-| Operation              | Route (`POST <API_URL>/…`)                  | Auth                    |
-| ---------------------- | ------------------------------------------- | ----------------------- |
-| Sign up                | `auth/sign-up` (201)                        | Origin + `X-Request-Id` |
-| Log in                 | `auth/log-in`                               | Origin + `X-Request-Id` |
-| Refresh                | `auth/refresh`                              | Refresh cookie          |
-| Log out                | `auth/log-out` (204), body `{ allDevices }` | Refresh cookie + token  |
-| Verify email           | `auth/email/verify`                         | Access token            |
-| Resend verification    | `auth/email/resend`                         | Access token            |
-| Request password reset | `auth/password/forgot` (202)                | None                    |
-| Validate reset link    | `auth/password/reset/validate`              | None                    |
-| Reset password         | `auth/password/reset` (204)                 | None                    |
-| Delete account         | `auth/account/delete` (204)                 | Access token            |
-| Google / Apple         | Not built: needs provider credentials       |                         |
+| Operation              | Route (`POST <API_URL>/…`)                                    | Auth                    |
+| ---------------------- | ------------------------------------------------------------- | ----------------------- |
+| Sign up                | `auth/sign-up` (201)                                          | Origin + `X-Request-Id` |
+| Log in                 | `auth/log-in`                                                 | Origin + `X-Request-Id` |
+| Refresh                | `auth/refresh`                                                | Refresh cookie          |
+| Log out                | `auth/log-out` (204), body `{ allDevices }`                   | Refresh cookie + token  |
+| Verify email           | `auth/email/verify`                                           | Access token            |
+| Resend verification    | `auth/email/resend`                                           | Access token            |
+| Request password reset | `auth/password/forgot` (202)                                  | None                    |
+| Validate reset link    | `auth/password/reset/validate`                                | None                    |
+| Reset password         | `auth/password/reset` (204)                                   | None                    |
+| Delete account         | `auth/account/delete` (204)                                   | Access token            |
+| Google / Apple         | Firebase pop-up, then `auth/oauth/firebase` with the ID token | Origin + `X-Request-Id` |
 
 Routes needing the access token refresh once and retry if it has expired.
+
+Google / Apple: `src/features/authentication/api/firebase-sign-in.ts` opens the provider
+through Firebase Authentication (loaded only when a button is pressed, no Firebase session
+kept) and sends the ID token to the API, which starts the usual StudiPod session. It needs
+the `NEXT_PUBLIC_FIREBASE_*` variables; without them the buttons report "unavailable".
+Closing the pop-up gives `SSO_CANCELLED`; an email that already has a password gives
+`SSO_EMAIL_HAS_PASSWORD` with `meta.email`. Firebase project set-up:
+`studipod-backend/docs/integrations/integrations.md`.
 
 ## Operations
 

@@ -48,7 +48,7 @@ async function createAuthApi(): Promise<AuthApi> {
     // A malformed API URL is a build mistake (next build also refuses it): fail closed.
     baseUrl = null;
   }
-  return baseUrl ? createHttpAuthApi(baseUrl, unavailable) : unavailable;
+  return baseUrl ? createHttpAuthApi(baseUrl) : unavailable;
 }
 
 /** The authentication API for this environment (created once per page load). */

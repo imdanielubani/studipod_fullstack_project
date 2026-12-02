@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AuthApi, Session } from '@/features/authentication/api/contract';
+import type { Session } from '@/features/authentication/api/contract';
 import { createHttpAuthApi } from '@/features/authentication/api/http-auth-api';
 import { ApiError } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
@@ -21,9 +21,7 @@ const session = (accessToken: string): Session => ({
   candidate: CANDIDATE,
 });
 
-const unavailable: Pick<AuthApi, 'logInWithProvider'> = {
-  logInWithProvider: () => Promise.reject(new Error('unavailable')),
-};
+const signInWithProvider = vi.fn<(provider: 'google' | 'apple') => Promise<string>>();
 
 type Reply = { status: number; body?: unknown };
 
@@ -51,7 +49,7 @@ function sent(fetch: ReturnType<typeof serve>, index: number) {
   };
 }
 
-const api = () => createHttpAuthApi(BASE, unavailable);
+const api = () => createHttpAuthApi(BASE, signInWithProvider);
 
 beforeEach(() => {
   useSessionStore.setState({ session: null });
@@ -166,5 +164,50 @@ describe('createHttpAuthApi', () => {
     await expect(api().validateResetToken({ token: 't' })).resolves.toEqual({
       email: 'amara.okafor@example.com',
     });
+  });
+
+  it('logs in with Google: the Firebase token goes to the API, which starts the session', async () => {
+    signInWithProvider.mockResolvedValue('firebase-id-token');
+    const fetch = serve({ status: 200, body: { data: session('sso') } });
+    await expect(
+      api().logInWithProvider({ provider: 'google', signal: new AbortController().signal }),
+    ).resolves.toEqual(session('sso'));
+    expect(signInWithProvider).toHaveBeenCalledWith('google', expect.any(AbortSignal));
+    expect(sent(fetch, 0)).toMatchObject({
+      url: `${BASE}/auth/oauth/firebase`,
+      body: { idToken: 'firebase-id-token' },
+      credentials: 'include',
+    });
+  });
+
+  it('passes on "this email already has a password" with the email', async () => {
+    signInWithProvider.mockResolvedValue('firebase-id-token');
+    serve({
+      status: 409,
+      body: {
+        error: {
+          code: 'SSO_EMAIL_HAS_PASSWORD',
+          message: 'x',
+          meta: { email: 'amara.okafor@example.com' },
+        },
+      },
+    });
+    await expect(
+      api().logInWithProvider({ provider: 'apple', signal: new AbortController().signal }),
+    ).rejects.toMatchObject({
+      code: 'SSO_EMAIL_HAS_PASSWORD',
+      meta: { email: 'amara.okafor@example.com' },
+    });
+  });
+
+  it('does not call the API when the pop-up was closed', async () => {
+    signInWithProvider.mockRejectedValue(
+      new ApiError({ status: 400, code: 'SSO_CANCELLED', message: 'closed' }),
+    );
+    const fetch = serve();
+    await expect(
+      api().logInWithProvider({ provider: 'google', signal: new AbortController().signal }),
+    ).rejects.toMatchObject({ code: 'SSO_CANCELLED' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

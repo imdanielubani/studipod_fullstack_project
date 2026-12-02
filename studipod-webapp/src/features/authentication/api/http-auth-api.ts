@@ -5,6 +5,7 @@ import { apiRequest } from '@/lib/api/http-client';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { AuthApi, Candidate, Session, VerificationChallenge } from './contract';
+import { signInWithFirebase } from './firebase-sign-in';
 
 /**
  * Candidate authentication routes of studipod-backend (`src/gateway/candidate-auth`),
@@ -13,6 +14,7 @@ import type { AuthApi, Candidate, Session, VerificationChallenge } from './contr
 export const AUTH_ENDPOINTS = {
   signUp: '/auth/sign-up',
   logIn: '/auth/log-in',
+  logInWithFirebase: '/auth/oauth/firebase',
   refresh: '/auth/refresh',
   logOut: '/auth/log-out',
   verifyEmail: '/auth/email/verify',
@@ -53,13 +55,15 @@ const verificationChallengeSchema: z.ZodType<VerificationChallenge> = z.object({
 
 const resetTokenInfoSchema = z.object({ email: z.string().min(1) });
 
+type SignInWithProvider = typeof signInWithFirebase;
+
 /**
- * The real API. Every operation the backend serves is implemented; Google / Apple
- * sign-in uses `unavailable` until its provider set-up exists.
+ * The real API. Google / Apple sign-in runs the Firebase pop-up in the browser, then the
+ * API verifies the Firebase ID token and starts a normal StudiPod session.
  */
 export function createHttpAuthApi(
   baseUrl: string,
-  unavailable: Pick<AuthApi, 'logInWithProvider'>,
+  signInWithProvider: SignInWithProvider = signInWithFirebase,
 ): AuthApi {
   const refresh: AuthApi['refresh'] = ({ signal } = {}) =>
     apiRequest(baseUrl, AUTH_ENDPOINTS.refresh, {
@@ -87,8 +91,19 @@ export function createHttpAuthApi(
   }
 
   return {
-    logInWithProvider: unavailable.logInWithProvider,
     refresh,
+
+    logInWithProvider: async ({ provider, signal }) => {
+      const idToken = await signInWithProvider(provider, signal);
+      const session = await apiRequest(baseUrl, AUTH_ENDPOINTS.logInWithFirebase, {
+        method: 'POST',
+        schema: sessionSchema,
+        body: { idToken },
+      });
+      // Cancelled while the API answered: the hook ignores the result.
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      return session;
+    },
 
     signUp: (input) =>
       apiRequest(baseUrl, AUTH_ENDPOINTS.signUp, {

@@ -2,8 +2,8 @@
  * Candidate authentication: what the webapp needs from studipod-backend.
  *
  * STATUS: served by the backend under `/auth/*` (studipod-backend `src/gateway/candidate-auth`,
- * Swagger tag "Candidate authentication"); see http-auth-api.ts. Only Google / Apple sign-in
- * is not available yet. Operations, payloads and error codes are documented in
+ * Swagger tag "Candidate authentication"); see http-auth-api.ts. Google / Apple sign-in
+ * goes through Firebase Authentication (firebase-sign-in.ts) and `POST /auth/oauth/firebase`. Operations, payloads and error codes are documented in
  * docs/api-integration/candidate-authentication-requirements.md.
  */
 

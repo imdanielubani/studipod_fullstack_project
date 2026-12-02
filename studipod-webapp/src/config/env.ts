@@ -66,3 +66,25 @@ export function getApiBaseUrl(): string | null {
   }
   return result.data.replace(/\/+$/, '');
 }
+
+/** Public Firebase web settings for Google / Apple sign-in. Not secrets: they identify the project. */
+export type FirebaseWebConfig = {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+};
+
+/**
+ * Firebase settings, or null when this build has none (Google / Apple sign-in then
+ * reports itself unavailable). Each variable is referenced explicitly for inlining.
+ */
+export function getFirebaseConfig(): FirebaseWebConfig | null {
+  const config = {
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? '',
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? '',
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? '',
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? '',
+  };
+  return Object.values(config).every(Boolean) ? config : null;
+}
