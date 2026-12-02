@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { CandidateOnboarding, Prisma } from '../../database/prisma/generated/client';
 import { candidateUnauthenticated } from '../candidate-auth/candidate-auth.errors';
-import { CatalogueService } from './catalogue/catalogue.service';
+import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
+import { CatalogueStore } from '../../modules/catalogue/catalogue-store.service';
 import {
   checkExam,
   checkExamDays,
@@ -37,7 +38,7 @@ const isStepId = (value: string): value is StepId =>
 export class OnboardingService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly catalogue: CatalogueService,
+    private readonly store: CatalogueStore,
     private readonly matching: OnboardingMatchingService,
   ) {}
 
@@ -60,8 +61,12 @@ export class OnboardingService {
     answer: StepAnswer,
   ): Promise<OnboardingProgressView> {
     await this.record(userId);
+    const catalogue = await this.store.snapshot();
     return this.mutate(userId, (record) => {
-      const answers = { ...answersOf(record), [step]: this.check(step, answer, answersOf(record)) };
+      const answers = {
+        ...answersOf(record),
+        [step]: this.check(catalogue, step, answer, answersOf(record)),
+      };
       return {
         answers: answers as Prisma.InputJsonValue,
         completedSteps: addStep(record.completedSteps, step),
@@ -110,6 +115,7 @@ export class OnboardingService {
     userId: string,
   ): Promise<{ progress: OnboardingProgressView; matches: readonly PartnerMatchView[] }> {
     await this.record(userId);
+    const catalogue = await this.store.snapshot();
     const now = new Date();
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lock(tx, userId);
@@ -118,7 +124,7 @@ export class OnboardingService {
       const missing = REQUIRED_STEPS.filter((step) => !answers[step as AnswerStep]);
       if (missing.length > 0) throw onboardingIncomplete(missing);
       // Countries may have changed after the exam was chosen.
-      if (answers.exam) checkExam(answers.exam, this.catalogue, answers);
+      if (answers.exam) checkExam(answers.exam, catalogue, answers);
       await tx.user.updateMany({
         where: { id: userId, onboardingCompletedAt: null },
         data: { onboardingCompletedAt: now },
@@ -138,19 +144,31 @@ export class OnboardingService {
     return isStepId(value);
   }
 
-  private check(step: AnswerStep, answer: StepAnswer, saved: OnboardingAnswers): StepAnswer {
-    const catalogue = this.catalogue;
+  private check(
+    catalogue: CatalogueSnapshot,
+    step: AnswerStep,
+    answer: StepAnswer,
+    saved: OnboardingAnswers,
+  ): StepAnswer {
     switch (step) {
       case 'location':
-        return checkLocation(answer as OnboardingAnswers['location'] & object, catalogue);
+        return checkLocation(answer as OnboardingAnswers['location'] & object, catalogue, saved);
       case 'profession':
-        return checkProfession(answer as OnboardingAnswers['profession'] & object, catalogue);
+        return checkProfession(
+          answer as OnboardingAnswers['profession'] & object,
+          catalogue,
+          saved,
+        );
       case 'exam':
         return checkExam(answer as OnboardingAnswers['exam'] & object, catalogue, saved);
       case 'subjects':
         return checkSubjects(answer as OnboardingAnswers['subjects'] & object);
       case 'study-style':
-        return checkStudyStyle(answer as OnboardingAnswers['study-style'] & object, catalogue);
+        return checkStudyStyle(
+          answer as OnboardingAnswers['study-style'] & object,
+          catalogue,
+          saved,
+        );
       case 'exam-days':
         return checkExamDays(answer as OnboardingAnswers['exam-days'] & object);
       case 'visibility':
@@ -182,11 +200,12 @@ export class OnboardingService {
   private async record(userId: string): Promise<CandidateOnboarding> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
     if (!user) throw candidateUnauthenticated();
-    return this.prisma.candidateOnboarding.upsert({
-      where: { userId },
-      create: { userId, completedSteps: [], answeredSteps: [] },
-      update: {},
+    // INSERT … ON CONFLICT DO NOTHING: parallel first saves never collide.
+    await this.prisma.candidateOnboarding.createMany({
+      data: [{ userId, completedSteps: [], answeredSteps: [] }],
+      skipDuplicates: true,
     });
+    return this.prisma.candidateOnboarding.findUniqueOrThrow({ where: { userId } });
   }
 
   private async view(userId: string, record: CandidateOnboarding): Promise<OnboardingProgressView> {
@@ -201,7 +220,7 @@ export class OnboardingService {
     return {
       currentStep: currentStepOf(completedSteps),
       completedSteps,
-      summaries: summarise(answers, this.catalogue),
+      summaries: summarise(answers, await this.store.snapshot()),
       completion: completionOf(answeredSteps, hasPhoto),
       answers,
       isFinished: record.finishedAt !== null,

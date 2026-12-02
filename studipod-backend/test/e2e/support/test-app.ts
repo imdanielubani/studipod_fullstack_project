@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -5,6 +7,7 @@ import type { Redis } from 'ioredis';
 import { AppModule } from '../../../src/app.module';
 import { configureApp, createFastifyAdapter } from '../../../src/bootstrap';
 import { PrismaService } from '../../../src/database/prisma.service';
+import { CatalogueStore } from '../../../src/modules/catalogue/catalogue-store.service';
 import {
   FirebaseAuthVerifier,
   type FirebaseVerification,
@@ -171,7 +174,23 @@ export async function createTestApp(): Promise<TestApp> {
 }
 
 /** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
+let seedStatements: string[] | null = null;
+/** The INSERT statements of the catalogue seed migration. */
+function catalogueSeed(): string[] {
+  if (!seedStatements) {
+    const dir = join(process.cwd(), 'prisma', 'migrations');
+    const folder = readdirSync(dir).find((name) => name.endsWith('_catalogue_seed'));
+    if (!folder) throw new Error('Catalogue seed migration not found');
+    seedStatements = readFileSync(join(dir, folder, 'migration.sql'), 'utf8')
+      .split(/;\s*\n/)
+      .map((statement) => statement.replace(/^--.*$/gm, '').trim())
+      .filter((statement) => statement.length > 0);
+  }
+  return seedStatements;
+}
+
 export async function resetState({
+  app,
   prisma,
   redis,
   email,
@@ -179,8 +198,14 @@ export async function resetState({
   firebase,
 }: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
+    'TRUNCATE TABLE catalogue_request_askers, catalogue_requests, user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
+  // The catalogue is seeded by a migration; tests that change it get a fresh copy each time.
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE TABLE catalogue_exams, catalogue_professions, catalogue_profession_groups, catalogue_education_levels, catalogue_languages, catalogue_country_settings, catalogue_regions CASCADE',
+  );
+  for (const statement of catalogueSeed()) await prisma.$executeRawUnsafe(statement);
+  app.get(CatalogueStore).invalidate();
   const prefix = redis.options.keyPrefix ?? '';
   const keys = await redis.keys(`${prefix}*`);
   if (keys.length > 0) {

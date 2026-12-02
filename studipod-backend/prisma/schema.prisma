@@ -51,14 +51,17 @@ model Administrator {
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles               AdministratorRole[]       @relation("AdministratorRoles")
-  rolesAssigned       AdministratorRole[]       @relation("RoleAssigner")
-  signInChallenges    AdminSignInChallenge[]
-  sessions            AdminSession[]
-  passwordResetTokens AdminPasswordResetToken[]
-  accessRequests      AdminAccessRequest[]
-  auditLogs           AuditLog[]
-  signInReports       AdminSignInReport[]
+  roles                AdministratorRole[]       @relation("AdministratorRoles")
+  rolesAssigned        AdministratorRole[]       @relation("RoleAssigner")
+  signInChallenges     AdminSignInChallenge[]
+  sessions             AdminSession[]
+  passwordResetTokens  AdminPasswordResetToken[]
+  accessRequests       AdminAccessRequest[]
+  auditLogs            AuditLog[]
+  signInReports        AdminSignInReport[]
+  catalogueExams       CatalogueExam[]           @relation("CatalogueExamEditor")
+  catalogueProfessions CatalogueProfession[]     @relation("CatalogueProfessionEditor")
+  catalogueRequests    CatalogueRequest[]        @relation("CatalogueRequestResolver")
 
   @@map("administrators")
 }
@@ -305,8 +308,7 @@ model User {
   passwordResetTokens UserPasswordResetToken[]
   identities          UserIdentity[]
   onboarding          CandidateOnboarding?
-  professionRequests  ProfessionRequest[]
-  examRequests        ExamRequest[]
+  catalogueRequests   CatalogueRequestAsker[]
 
   @@map("users")
 }
@@ -327,42 +329,6 @@ model CandidateOnboarding {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("candidate_onboarding")
-}
-
-enum CatalogueRequestStatus {
-  PENDING
-  ADDED
-  DECLINED
-}
-
-/// "Request it" for a profession that is not listed; reviewed by StudiPod.
-model ProfessionRequest {
-  id        String                 @id @default(uuid(7)) @db.Uuid
-  userId    String?                @map("user_id") @db.Uuid
-  name      String                 @db.VarChar(120)
-  status    CatalogueRequestStatus @default(PENDING)
-  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-  @@map("profession_requests")
-}
-
-/// "Request an exam" that is not listed; reviewed by StudiPod.
-model ExamRequest {
-  id          String                 @id @default(uuid(7)) @db.Uuid
-  userId      String?                @map("user_id") @db.Uuid
-  countryCode String                 @map("country_code") @db.Char(2)
-  name        String                 @db.VarChar(120)
-  details     String                 @default("") @db.VarChar(500)
-  status      CatalogueRequestStatus @default(PENDING)
-  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-  @@map("exam_requests")
 }
 
 enum IdentityProvider {
@@ -455,4 +421,181 @@ model UserRefreshToken {
 
   @@index([sessionId])
   @@map("user_refresh_tokens")
+}
+
+// -----------------------------------------------------------------------------
+// Catalogue: the lists candidates pick from in onboarding, managed in the admin
+// dashboard (Examinations › Exam catalogue, Professions & levels, Taxonomy,
+// Requests). IDs are stable slugs because onboarding answers store them.
+// The 195 countries are a fixed list in code; only their settings live here.
+// -----------------------------------------------------------------------------
+
+enum CatalogueStatus {
+  LIVE
+  HIDDEN
+}
+
+model CatalogueExam {
+  /// Stable slug, e.g. "gb-final-frca". Stored in onboarding answers.
+  id          String          @id @db.VarChar(120)
+  name        String          @db.Citext
+  countryCode String          @map("country_code") @db.Char(2)
+  status      CatalogueStatus @default(LIVE)
+  sortOrder   Int             @default(0) @map("sort_order")
+  updatedById String?         @map("updated_by_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([countryCode, name])
+  @@index([countryCode, status])
+  @@map("catalogue_exams")
+}
+
+model CatalogueProfessionGroup {
+  id        String   @id @db.VarChar(60)
+  name      String   @unique @db.Citext
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  professions CatalogueProfession[]
+
+  @@map("catalogue_profession_groups")
+}
+
+model CatalogueProfession {
+  id          String          @id @db.VarChar(80)
+  name        String          @unique @db.Citext
+  groupId     String          @map("group_id") @db.VarChar(60)
+  /// Shown in the first list on onboarding step 3, before candidates search.
+  popular     Boolean         @default(false)
+  status      CatalogueStatus @default(LIVE)
+  sortOrder   Int             @default(0) @map("sort_order")
+  updatedById String?         @map("updated_by_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  group     CatalogueProfessionGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  updatedBy Administrator?           @relation("CatalogueProfessionEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([status, popular])
+  @@map("catalogue_professions")
+}
+
+model CatalogueEducationLevel {
+  id        String          @id @db.VarChar(60)
+  name      String          @unique @db.Citext
+  /// Shorter label for summaries ("Postgraduate degree").
+  shortName String          @map("short_name") @db.VarChar(80)
+  /// Optional hint under the name ("GCSE, WASSCE or equivalent").
+  hint      String?         @db.VarChar(120)
+  /// The order candidates see.
+  sortOrder Int             @default(0) @map("sort_order")
+  status    CatalogueStatus @default(LIVE)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("catalogue_education_levels")
+}
+
+model CatalogueLanguage {
+  /// ISO 639-1 code ("en").
+  code      String          @id @db.VarChar(8)
+  name      String          @unique @db.Citext
+  status    CatalogueStatus @default(LIVE)
+  sortOrder Int             @default(0) @map("sort_order")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("catalogue_languages")
+}
+
+/// Per-country settings. Countries without a row are shown and called "regions".
+model CatalogueCountrySetting {
+  code        String   @id @db.Char(2)
+  hidden      Boolean  @default(false)
+  /// "region" in most countries, "state" in the United States, Nigeria, India…
+  regionKind  String   @default("region") @map("region_kind") @db.VarChar(10)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("catalogue_country_settings")
+}
+
+/// A region of a country. A country with no live regions is offered as one region.
+model CatalogueRegion {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  countryCode String          @map("country_code") @db.Char(2)
+  /// Stable slug within the country, e.g. "london". Stored in onboarding answers.
+  slug        String          @db.VarChar(80)
+  name        String          @db.Citext
+  /// IANA time zones, e.g. [{"id":"America/New_York","name":"Eastern time"}]. More than one: the candidate picks.
+  timezones   Json
+  status      CatalogueStatus @default(LIVE)
+  sortOrder   Int             @default(0) @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([countryCode, slug])
+  @@unique([countryCode, name])
+  @@map("catalogue_regions")
+}
+
+enum CatalogueRequestType {
+  EXAM
+  PROFESSION
+}
+
+enum CatalogueRequestStatus {
+  PENDING
+  ADDED
+  MATCHED
+  DECLINED
+}
+
+/// "Request it" from onboarding, grouped: one row per type + country + name, however many candidates asked.
+model CatalogueRequest {
+  id             String                 @id @default(uuid(7)) @db.Uuid
+  type           CatalogueRequestType
+  /// The name as first typed (trimmed).
+  name           String                 @db.VarChar(120)
+  /// type|country|lower-case name: one request per thing asked for.
+  groupKey       String                 @unique @map("group_key") @db.VarChar(200)
+  /// Exams only.
+  countryCode    String?                @map("country_code") @db.Char(2)
+  status         CatalogueRequestStatus @default(PENDING)
+  askedCount     Int                    @default(0) @map("asked_count")
+  firstAskedAt   DateTime               @map("first_asked_at") @db.Timestamptz(3)
+  lastAskedAt    DateTime               @map("last_asked_at") @db.Timestamptz(3)
+  resolvedAt     DateTime?              @map("resolved_at") @db.Timestamptz(3)
+  resolvedById   String?                @map("resolved_by_id") @db.Uuid
+  /// The exam or profession it was added as or matched to.
+  resultId       String?                @map("result_id") @db.VarChar(120)
+  resultName     String?                @map("result_name") @db.VarChar(120)
+  declineReason  String?                @map("decline_reason") @db.VarChar(40)
+  declineMessage String?                @map("decline_message") @db.VarChar(500)
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  resolvedBy Administrator?          @relation("CatalogueRequestResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  askers     CatalogueRequestAsker[]
+
+  @@index([status, lastAskedAt])
+  @@map("catalogue_requests")
+}
+
+model CatalogueRequestAsker {
+  requestId String   @map("request_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  details   String   @default("") @db.VarChar(500)
+  askedAt   DateTime @default(now()) @map("asked_at") @db.Timestamptz(3)
+
+  request CatalogueRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, userId])
+  @@index([userId])
+  @@map("catalogue_request_askers")
 }

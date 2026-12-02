@@ -23,7 +23,6 @@ import {
   ApiDataResponse,
   ApiErrorResponses,
 } from '../../../common/swagger/api-docs';
-import { PrismaService } from '../../../database/prisma.service';
 import { CandidateAuthGuard, CurrentCandidate } from '../../candidate-auth/candidate-auth.guard';
 import type { AuthenticatedCandidate } from '../../candidate-auth/candidate-session.service';
 import { CandidateExamRequestDto, CandidateProfessionRequestDto } from '../dto/onboarding.dto';
@@ -36,8 +35,16 @@ import {
 } from '../dto/onboarding.responses';
 import { ONBOARDING_DOC_ERRORS as E } from '../onboarding.docs';
 import { invalidAnswer } from '../onboarding.errors';
-import { CatalogueService } from './catalogue.service';
-import type { CatalogueItem, Country, Exam, Language, RegionCatalogue } from './catalogue.types';
+import { CatalogueRequestsService } from '../../../modules/catalogue/catalogue-requests.service';
+import { CatalogueStore } from '../../../modules/catalogue/catalogue-store.service';
+import { CatalogueRequestType } from '../../../database/prisma/generated/client';
+import type {
+  CatalogueItem,
+  Country,
+  Exam,
+  Language,
+  RegionCatalogue,
+} from '../../../modules/catalogue/catalogue.types';
 
 const MAX_QUERY_LENGTH = 80;
 const MAX_COUNTRIES = 10;
@@ -51,16 +58,16 @@ const MAX_COUNTRIES = 10;
 @Controller({ path: 'catalogue', version: '1' })
 export class CatalogueController {
   constructor(
-    private readonly catalogue: CatalogueService,
-    private readonly prisma: PrismaService,
+    private readonly store: CatalogueStore,
+    private readonly requests: CatalogueRequestsService,
   ) {}
 
   @Get('countries')
   @ApiOperation({ summary: 'List countries', description: 'The 195 countries, by English name.' })
   @ApiDataListResponse(HttpStatus.OK, CountryDoc, 'Countries.')
   @ApiErrorResponses(E.rateLimited)
-  listCountries(): readonly Country[] {
-    return this.catalogue.listCountries();
+  async listCountries(): Promise<readonly Country[]> {
+    return (await this.store.snapshot()).listCountries();
   }
 
   @Get('countries/:code/regions')
@@ -71,8 +78,8 @@ export class CatalogueController {
   })
   @ApiDataResponse(HttpStatus.OK, RegionCatalogueDoc, 'Regions with their time zones.')
   @ApiErrorResponses(E.notFound, E.rateLimited)
-  listRegions(@Param('code') code: string): RegionCatalogue {
-    const regions = this.catalogue.regionsOf(code.toUpperCase());
+  async listRegions(@Param('code') code: string): Promise<RegionCatalogue> {
+    const regions = (await this.store.snapshot()).regionsOf(code.toUpperCase());
     if (!regions) {
       throw new ApiException({
         status: HttpStatus.NOT_FOUND,
@@ -88,16 +95,18 @@ export class CatalogueController {
   @ApiOperation({ summary: 'Search professions' })
   @ApiDataListResponse(HttpStatus.OK, CatalogueItemDoc, 'Professions; `meta` is the group.')
   @ApiErrorResponses(E.rateLimited)
-  searchProfessions(@Query('query') query?: string): readonly CatalogueItem[] {
-    return this.catalogue.searchProfessions((query ?? '').slice(0, MAX_QUERY_LENGTH));
+  async searchProfessions(@Query('query') query?: string): Promise<readonly CatalogueItem[]> {
+    return (await this.store.snapshot()).searchProfessions(
+      (query ?? '').slice(0, MAX_QUERY_LENGTH),
+    );
   }
 
   @Get('education-levels')
   @ApiOperation({ summary: 'List education levels' })
   @ApiDataListResponse(HttpStatus.OK, CatalogueItemDoc, 'Levels; `meta` is a hint.')
   @ApiErrorResponses(E.rateLimited)
-  listEducationLevels(): readonly CatalogueItem[] {
-    return this.catalogue.listEducationLevels();
+  async listEducationLevels(): Promise<readonly CatalogueItem[]> {
+    return (await this.store.snapshot()).listEducationLevels();
   }
 
   @Get('exams')
@@ -110,21 +119,21 @@ export class CatalogueController {
   @ApiOperation({ summary: 'List exams for the candidate’s countries' })
   @ApiDataListResponse(HttpStatus.OK, ExamDoc, 'Exams.')
   @ApiErrorResponses(E.rateLimited)
-  listExams(@Query('countries') countries?: string): readonly Exam[] {
+  async listExams(@Query('countries') countries?: string): Promise<readonly Exam[]> {
     const codes = (countries ?? '')
       .split(',')
       .map((code) => code.trim().toUpperCase())
       .filter(Boolean)
       .slice(0, MAX_COUNTRIES);
-    return this.catalogue.listExams(codes);
+    return (await this.store.snapshot()).listExams(codes);
   }
 
   @Get('languages')
   @ApiOperation({ summary: 'List languages' })
   @ApiDataListResponse(HttpStatus.OK, LanguageDoc, 'Languages.')
   @ApiErrorResponses(E.rateLimited)
-  listLanguages(): readonly Language[] {
-    return this.catalogue.listLanguages();
+  async listLanguages(): Promise<readonly Language[]> {
+    return (await this.store.snapshot()).listLanguages();
   }
 
   @Post('professions/requests')
@@ -134,15 +143,19 @@ export class CatalogueController {
   @ApiBearerAuth('candidateAccessToken')
   @ApiOperation({
     summary: 'Request a profession that is not listed',
-    description: 'Reviewed by StudiPod.',
+    description:
+      'Reviewed by StudiPod. The same name from several candidates is one request. If it was already added, the candidate gets it straight away.',
   })
   @ApiAcceptedResponse({ description: 'Request received.' })
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.requestLimit, E.rateLimited)
   async requestProfession(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateProfessionRequestDto,
   ): Promise<void> {
-    await this.prisma.professionRequest.create({ data: { userId: candidate.id, name: body.name } });
+    await this.requests.ask(candidate.id, {
+      type: CatalogueRequestType.PROFESSION,
+      name: body.name,
+    });
   }
 
   @Post('exams/requests')
@@ -152,22 +165,23 @@ export class CatalogueController {
   @ApiBearerAuth('candidateAccessToken')
   @ApiOperation({
     summary: 'Request an exam that is not listed',
-    description: 'Reviewed by StudiPod.',
+    description:
+      'Reviewed by StudiPod. The same exam and country from several candidates is one request. If it was already added, the candidate gets it straight away.',
   })
   @ApiAcceptedResponse({ description: 'Request received.' })
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.requestLimit, E.rateLimited)
   async requestExam(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateExamRequestDto,
   ): Promise<void> {
-    if (!this.catalogue.isCountry(body.country)) throw invalidAnswer('country', 'unknownCountry');
-    await this.prisma.examRequest.create({
-      data: {
-        userId: candidate.id,
-        countryCode: body.country,
-        name: body.name,
-        details: body.details?.trim() ?? '',
-      },
+    if (!(await this.store.snapshot()).isCountry(body.country)) {
+      throw invalidAnswer('country', 'unknownCountry');
+    }
+    await this.requests.ask(candidate.id, {
+      type: CatalogueRequestType.EXAM,
+      name: body.name,
+      countryCode: body.country,
+      details: body.details ?? '',
     });
   }
 }

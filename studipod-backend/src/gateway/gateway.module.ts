@@ -4,6 +4,7 @@ import { TrustedOriginGuard } from '../common/guards/trusted-origin.guard';
 import { AuthenticationModule } from '../modules/authentication/authentication.module';
 import { CloudflareR2Module } from '../integrations/cloudflare-r2/cloudflare-r2.module';
 import { FirebaseModule } from '../integrations/firebase/firebase.module';
+import { CatalogueModule } from '../modules/catalogue/catalogue.module';
 import { EmailModule } from '../modules/email/email.module';
 import { CandidateAccountsService } from './candidate-auth/candidate-accounts.service';
 import { CandidateAuthController } from './candidate-auth/candidate-auth.controller';
@@ -15,7 +16,6 @@ import { CandidatePasswordService } from './candidate-auth/candidate-password.se
 import { CandidateSessionService } from './candidate-auth/candidate-session.service';
 import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
 import { CatalogueController } from './onboarding/catalogue/catalogue.controller';
-import { CatalogueService } from './onboarding/catalogue/catalogue.service';
 import { OnboardingMatchingService } from './onboarding/onboarding-matching.service';
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
 import { OnboardingController } from './onboarding/onboarding.controller';
@@ -35,6 +35,7 @@ import { OnboardingService } from './onboarding/onboarding.service';
     EmailModule,
     FirebaseModule,
     CloudflareR2Module,
+    CatalogueModule,
   ],
   controllers: [CandidateAuthController, OnboardingController, CatalogueController],
   providers: [
@@ -46,7 +47,6 @@ import { OnboardingService } from './onboarding/onboarding.service';
     OnboardingService,
     OnboardingMatchingService,
     OnboardingPhotoService,
-    CatalogueService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

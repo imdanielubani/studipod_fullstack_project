@@ -1,4 +1,4 @@
-import type { CatalogueService } from './catalogue/catalogue.service';
+import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
 import { COMPLETION_WEIGHTS, PHOTO_WEIGHT, STEP_IDS, type StepId } from './onboarding.constants';
 import type { OnboardingAnswers } from './onboarding.types';
 
@@ -32,7 +32,7 @@ export function examDaysSummary(dates: readonly string[]): string {
 
 export function summarise(
   answers: OnboardingAnswers,
-  catalogue: CatalogueService,
+  catalogue: CatalogueSnapshot,
 ): Partial<Record<StepId, string>> {
   const summaries: Partial<Record<StepId, string>> = {};
   const { location, profession, exam, subjects, visibility } = answers;

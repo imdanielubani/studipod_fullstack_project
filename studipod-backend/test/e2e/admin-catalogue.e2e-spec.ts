@@ -1,0 +1,493 @@
+import type { LightMyRequestResponse } from 'fastify';
+import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import {
+  AUTH,
+  createTestApp,
+  DASHBOARD_ORIGIN,
+  resetState,
+  seedAdministrator,
+  type TestApp,
+} from './support/test-app';
+
+const CATALOGUE = '/api/v1/admin/catalogue';
+const ADMIN = 'grace.hopper@studipod.com';
+const VIEWER = 'katherine.johnson@studipod.com';
+const PASSWORD = 'violet-harbour-lantern-92';
+const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
+const LOCATION = {
+  countries: ['GB'],
+  homeCountry: 'GB',
+  regionId: 'london',
+  timezone: 'Europe/London',
+};
+
+let t: TestApp;
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+function call(
+  method: Method,
+  path: string,
+  token?: string,
+  body?: unknown,
+): Promise<LightMyRequestResponse> {
+  return t.app.inject({
+    method,
+    url: path.startsWith('/api') ? path : `${CATALOGUE}${path}`,
+    headers: {
+      origin: DASHBOARD_ORIGIN,
+      'user-agent': 'e2e',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
+  });
+}
+const data = <T>(r: LightMyRequestResponse): T => r.json<{ data: T }>().data;
+const errorOf = (r: LightMyRequestResponse) =>
+  r.json<{
+    error: {
+      code: string;
+      meta?: Record<string, unknown>;
+      details?: { field: string; issue: string }[];
+    };
+  }>().error;
+
+async function signIn(email: string): Promise<string> {
+  const challenge = await call('POST', `${AUTH}/sign-in`, undefined, { email, password: PASSWORD });
+  expect(challenge.statusCode).toBe(200);
+  const verified = await call('POST', `${AUTH}/sign-in/verify`, undefined, {
+    challengeId: data<{ challengeId: string }>(challenge).challengeId,
+    code: t.email.lastCodeFor(email),
+  });
+  expect(verified.statusCode).toBe(200);
+  return data<{ accessToken: string }>(verified).accessToken;
+}
+
+async function candidate(email: string): Promise<{ id: string; token: string }> {
+  const user = await t.prisma.user.create({
+    data: { email, firstName: 'Amara', lastName: 'Okafor', emailVerifiedAt: new Date() },
+  });
+  const issued = await t.app
+    .get(CandidateSessionService)
+    .start(user, CONTEXT, { persistent: true });
+  return { id: user.id, token: issued.view.accessToken };
+}
+
+const webapp = (method: Method, path: string, token: string, body?: unknown) =>
+  call(method, `/api/v1${path}`, token, body);
+
+async function waitForEmail(address: string): Promise<{ subject: string; text: string }> {
+  for (let i = 0; i < 50; i += 1) {
+    const message = t.email.to(address)[0];
+    if (message) return message;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`No email to ${address}`);
+}
+
+async function eventually<T>(read: () => Promise<T>, ok: (value: T) => boolean): Promise<T> {
+  let value = await read();
+  for (let i = 0; i < 100 && !ok(value); i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    value = await read();
+  }
+  return value;
+}
+
+let admin: string;
+
+beforeAll(async () => {
+  t = await createTestApp();
+}, 60_000);
+afterAll(async () => {
+  await t.app.close();
+});
+beforeEach(async () => {
+  await resetState(t);
+  await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
+  admin = await signIn(ADMIN);
+});
+
+describe('access', () => {
+  it('needs an admin session', async () => {
+    expect((await call('GET', '/exams')).statusCode).toBe(401);
+  });
+
+  it('lets exams.view read but not change', async () => {
+    const role = await t.prisma.role.upsert({
+      where: { key: 'exam-viewer' },
+      create: { key: 'exam-viewer', name: 'Exam viewer', description: 'Reads exams' },
+      update: {},
+    });
+    const view = await t.prisma.permission.findUniqueOrThrow({ where: { key: 'exams.view' } });
+    await t.prisma.rolePermission.createMany({
+      data: [{ roleId: role.id, permissionId: view.id }],
+      skipDuplicates: true,
+    });
+    await seedAdministrator(t, { email: VIEWER, password: PASSWORD, roles: ['exam-viewer'] });
+    const token = await signIn(VIEWER);
+    expect((await call('GET', '/exams', token)).statusCode).toBe(200);
+    const denied = await call('POST', '/exams', token, { name: 'New exam', countryCode: 'GB' });
+    expect(denied.statusCode).toBe(403);
+    expect(errorOf(denied).meta).toMatchObject({ required: ['exams.manage'] });
+  });
+});
+
+describe('exams', () => {
+  it('adds, edits, hides and shows an exam, and the webapp follows', async () => {
+    const created = await call('POST', '/exams', admin, {
+      name: '  MRCEM   Primary ',
+      countryCode: 'gb',
+    });
+    expect(created.statusCode).toBe(201);
+    const exam = data<{ id: string; name: string; status: string; countryName: string }>(created);
+    expect(exam).toMatchObject({
+      id: 'gb-mrcem-primary',
+      name: 'MRCEM Primary',
+      status: 'live',
+      countryName: 'United Kingdom',
+    });
+
+    const { token } = await candidate('amara@example.com');
+    const listed = async () =>
+      data<{ id: string }[]>(await webapp('GET', '/catalogue/exams?countries=GB', token)).map(
+        (e) => e.id,
+      );
+    expect(await listed()).toContain('gb-mrcem-primary');
+
+    const dup = await call('POST', '/exams', admin, { name: 'mrcem primary', countryCode: 'GB' });
+    expect(dup.statusCode).toBe(409);
+    expect(errorOf(dup).code).toBe('CATALOGUE_DUPLICATE');
+
+    const edited = await call('PATCH', '/exams/gb-mrcem-primary', admin, {
+      name: 'MRCEM Primary exam',
+    });
+    expect(data<{ name: string }>(edited).name).toBe('MRCEM Primary exam');
+
+    expect(
+      data<{ status: string }>(await call('POST', '/exams/gb-mrcem-primary/hide', admin)).status,
+    ).toBe('hidden');
+    expect(await listed()).not.toContain('gb-mrcem-primary');
+    expect(
+      data<{ status: string }>(await call('POST', '/exams/gb-mrcem-primary/show', admin)).status,
+    ).toBe('live');
+    expect(await listed()).toContain('gb-mrcem-primary');
+
+    const audit = await t.prisma.auditLog.findMany({
+      where: { action: { startsWith: 'catalogue.exam.' } },
+    });
+    expect(audit.map((a) => a.action).sort()).toEqual([
+      'catalogue.exam.added',
+      'catalogue.exam.edited',
+      'catalogue.exam.hidden',
+      'catalogue.exam.shown',
+    ]);
+  });
+
+  it('rejects an unknown country', async () => {
+    const r = await call('POST', '/exams', admin, { name: 'Test', countryCode: 'ZZ' });
+    expect(r.statusCode).toBe(422);
+    expect(errorOf(r).code).toBe('CATALOGUE_INVALID');
+  });
+
+  it('keeps an exam candidates chose: delete is refused, hide keeps their answer valid', async () => {
+    const { token } = await candidate('amara@example.com');
+    await webapp('PUT', '/onboarding/steps/location', token, LOCATION);
+    expect(
+      (
+        await webapp('PUT', '/onboarding/steps/exam', token, {
+          exams: [{ examId: 'gb-final-frca', month: null }],
+        })
+      ).statusCode,
+    ).toBe(200);
+
+    const refused = await call('DELETE', '/exams/gb-final-frca', admin);
+    expect(refused.statusCode).toBe(409);
+    expect(errorOf(refused)).toMatchObject({ code: 'CATALOGUE_IN_USE', meta: { candidates: 1 } });
+
+    await call('POST', '/exams/gb-final-frca/hide', admin);
+    expect(
+      (
+        await webapp('PUT', '/onboarding/steps/exam', token, {
+          exams: [{ examId: 'gb-final-frca', month: '2027-09' }],
+        })
+      ).statusCode,
+    ).toBe(200);
+    const other = await candidate('bola@example.com');
+    await webapp('PUT', '/onboarding/steps/location', other.token, LOCATION);
+    expect(
+      (
+        await webapp('PUT', '/onboarding/steps/exam', other.token, {
+          exams: [{ examId: 'gb-final-frca', month: null }],
+        })
+      ).statusCode,
+    ).toBe(422);
+
+    await call('POST', '/exams', admin, { name: 'Unused exam', countryCode: 'GB' });
+    expect((await call('DELETE', '/exams/gb-unused-exam', admin)).statusCode).toBe(204);
+    expect((await call('DELETE', '/exams/gb-unused-exam', admin)).statusCode).toBe(404);
+  });
+});
+
+describe('professions, groups and levels', () => {
+  it('adds a profession to a group and refuses to delete a group that has professions', async () => {
+    const p = await call('POST', '/professions', admin, {
+      name: 'Radiographer',
+      groupId: 'health',
+      popular: true,
+    });
+    expect(data<{ id: string; groupName: string; popular: boolean }>(p)).toMatchObject({
+      id: 'radiographer',
+      groupName: 'Health',
+      popular: true,
+    });
+    expect(
+      (await call('POST', '/professions', admin, { name: 'X', groupId: 'nope' })).statusCode,
+    ).toBe(422);
+
+    const g = data<{ id: string }>(
+      await call('POST', '/profession-groups', admin, { name: 'Creative arts' }),
+    );
+    expect(g.id).toBe('creative-arts');
+    expect(
+      (await call('PATCH', '/profession-groups/creative-arts', admin, { name: 'Health' }))
+        .statusCode,
+    ).toBe(409);
+    const blocked = await call('DELETE', '/profession-groups/health', admin);
+    expect(errorOf(blocked).code).toBe('CATALOGUE_IN_USE');
+    expect((await call('DELETE', '/profession-groups/creative-arts', admin)).statusCode).toBe(204);
+  });
+
+  it('reorders education levels, and the webapp gets the new order', async () => {
+    const levels = data<{ id: string; position: number }[]>(
+      await call('GET', '/education-levels', admin),
+    );
+    const reversed = levels.map((l) => l.id).reverse();
+    const r = await call('PUT', '/education-levels/order', admin, { ids: reversed });
+    expect(data<{ id: string }[]>(r).map((l) => l.id)).toEqual(reversed);
+    const { token } = await candidate('amara@example.com');
+    expect(
+      data<{ id: string }[]>(await webapp('GET', '/catalogue/education-levels', token)).map(
+        (l) => l.id,
+      ),
+    ).toEqual(reversed);
+    expect(
+      (await call('PUT', '/education-levels/order', admin, { ids: reversed.slice(1) })).statusCode,
+    ).toBe(422);
+  });
+});
+
+describe('taxonomy', () => {
+  it('hides a country, adds a region with time zones, and blocks deleting a region in use', async () => {
+    const { token } = await candidate('amara@example.com');
+    await call('POST', '/countries/fr/hide', admin);
+    expect(
+      data<{ code: string }[]>(await webapp('GET', '/catalogue/countries', token)).map(
+        (c) => c.code,
+      ),
+    ).not.toContain('FR');
+    await call('POST', '/countries/FR/show', admin);
+
+    const bad = await call('POST', '/countries/KE/regions', admin, {
+      name: 'Nairobi',
+      timezones: [{ id: 'Mars/Olympus' }],
+    });
+    expect(errorOf(bad).details?.[0]).toMatchObject({
+      field: 'timezones',
+      issue: 'unknownTimeZone',
+    });
+    const region = data<{ id: string; slug: string }>(
+      await call('POST', '/countries/KE/regions', admin, {
+        name: 'Nairobi',
+        timezones: [{ id: 'Africa/Nairobi' }],
+      }),
+    );
+    expect(region.slug).toBe('nairobi');
+    const regions = data<{ regions: { id: string }[] }>(
+      await webapp('GET', '/catalogue/countries/KE/regions', token),
+    );
+    expect(regions.regions.map((r) => r.id)).toEqual(['nairobi']);
+
+    await webapp('PUT', '/onboarding/steps/location', token, LOCATION);
+    const london = (
+      await t.prisma.catalogueRegion.findFirstOrThrow({
+        where: { countryCode: 'GB', slug: 'london' },
+      })
+    ).id;
+    expect(errorOf(await call('DELETE', `/regions/${london}`, admin)).code).toBe(
+      'CATALOGUE_IN_USE',
+    );
+    expect((await call('DELETE', `/regions/${region.id}`, admin)).statusCode).toBe(204);
+  });
+
+  it('adds, renames and hides languages', async () => {
+    const added = await call('POST', '/languages', admin, { code: 'TL', name: 'Tagalog' });
+    expect(data<{ code: string }>(added).code).toBe('tl');
+    expect(
+      errorOf(await call('POST', '/languages', admin, { code: 'tl', name: 'Filipino' })).code,
+    ).toBe('CATALOGUE_DUPLICATE');
+    expect(
+      data<{ name: string }>(await call('PATCH', '/languages/tl', admin, { name: 'Filipino' }))
+        .name,
+    ).toBe('Filipino');
+    expect(data<{ status: string }>(await call('POST', '/languages/tl/hide', admin)).status).toBe(
+      'hidden',
+    );
+  });
+});
+
+describe('requests', () => {
+  it('groups asks, adds the exam to the askers and emails them', async () => {
+    const a = await candidate('amara@example.com');
+    const b = await candidate('bola@example.com');
+    for (const who of [a, b]) {
+      await webapp('PUT', '/onboarding/steps/location', who.token, LOCATION);
+      await webapp('PUT', '/onboarding/steps/exam', who.token, {
+        exams: [],
+        requestedExams: ['MRCEM Primary'],
+      });
+      await webapp('POST', '/catalogue/exams/requests', who.token, {
+        country: 'GB',
+        name: 'mrcem primary',
+      });
+    }
+    const waiting = data<{ id: string; askedCount: number }[]>(
+      await call('GET', '/requests', admin),
+    );
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]?.askedCount).toBe(2);
+    expect(
+      data<{ waiting: number; candidatesWaiting: number }>(
+        await call('GET', '/requests/counts', admin),
+      ),
+    ).toMatchObject({ waiting: 1, candidatesWaiting: 2 });
+
+    const id = waiting[0]?.id ?? '';
+    const added = await call('POST', `/requests/${id}/add`, admin, { name: 'MRCEM Primary' });
+    expect(data<{ status: string; resultId: string }>(added)).toMatchObject({
+      status: 'added',
+      resultId: 'gb-mrcem-primary',
+    });
+    const examOf = async (userId: string) =>
+      (
+        (await t.prisma.candidateOnboarding.findUniqueOrThrow({ where: { userId } })).answers as {
+          exam?: unknown;
+        }
+      ).exam;
+    const exam = await eventually(
+      () => examOf(a.id),
+      (value) => JSON.stringify(value).includes('gb-mrcem-primary'),
+    );
+    expect(exam).toEqual({ exams: [{ examId: 'gb-mrcem-primary', month: null }] });
+    expect((await waitForEmail('bola@example.com')).subject).toBe(
+      'MRCEM Primary is on your StudiPod profile',
+    );
+
+    expect(
+      errorOf(await call('POST', `/requests/${id}/decline`, admin, { reason: 'duplicate' })).code,
+    ).toBe('REQUEST_ALREADY_RESOLVED');
+  });
+
+  it('matches a profession request to an existing one', async () => {
+    const a = await candidate('amara@example.com');
+    await webapp('POST', '/catalogue/professions/requests', a.token, { name: 'Physician' });
+    const [request] = data<{ id: string }[]>(await call('GET', '/requests', admin));
+    expect(
+      (await call('POST', `/requests/${request?.id}/match`, admin, { itemId: 'unknown' }))
+        .statusCode,
+    ).toBe(422);
+    const matched = await call('POST', `/requests/${request?.id}/match`, admin, {
+      itemId: 'medical-doctor',
+      notify: false,
+    });
+    expect(data<{ status: string }>(matched).status).toBe('matched');
+    const answers = (await t.prisma.candidateOnboarding.findUnique({ where: { userId: a.id } }))
+      ?.answers;
+    expect(answers ?? null).toBeNull();
+    // A late ask for a resolved request gets the item at once, without reopening it.
+    const late = await candidate('bola@example.com');
+    await webapp('PUT', '/onboarding/steps/location', late.token, LOCATION);
+    await webapp('POST', '/catalogue/professions/requests', late.token, { name: 'physician' });
+    const lateAnswers = (
+      await t.prisma.candidateOnboarding.findUniqueOrThrow({ where: { userId: late.id } })
+    ).answers as { profession?: { professionId: string } };
+    expect(lateAnswers.profession?.professionId).toBe('medical-doctor');
+    expect(data<unknown[]>(await call('GET', '/requests', admin))).toHaveLength(0);
+  });
+
+  it('lets only one admin resolve a request', async () => {
+    const a = await candidate('amara@example.com');
+    await webapp('POST', '/catalogue/professions/requests', a.token, { name: 'Radiographer' });
+    const [request] = data<{ id: string }[]>(await call('GET', '/requests', admin));
+    const results = await Promise.all([
+      call('POST', `/requests/${request?.id}/add`, admin, {
+        name: 'Radiographer',
+        groupId: 'health',
+        notify: false,
+      }),
+      call('POST', `/requests/${request?.id}/decline`, admin, {
+        reason: 'duplicate',
+        notify: false,
+      }),
+    ]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await t.prisma.catalogueRequest.count({ where: { status: 'PENDING' } })).toBe(0);
+  });
+
+  it('puts the request back when the item cannot be added', async () => {
+    const a = await candidate('amara@example.com');
+    await webapp('POST', '/catalogue/professions/requests', a.token, { name: 'Doctor' });
+    const [request] = data<{ id: string }[]>(await call('GET', '/requests', admin));
+    const r = await call('POST', `/requests/${request?.id}/add`, admin, {
+      name: 'Medical doctor',
+      groupId: 'health',
+    });
+    expect(errorOf(r).code).toBe('CATALOGUE_DUPLICATE');
+    const now = await t.prisma.catalogueRequest.findUniqueOrThrow({ where: { id: request?.id } });
+    expect(now.status).toBe('PENDING');
+  });
+
+  it('limits how many requests one candidate can have waiting', async () => {
+    const a = await candidate('amara@example.com');
+    for (let i = 0; i < 20; i += 1) {
+      await t.prisma.catalogueRequest.create({
+        data: {
+          type: 'PROFESSION',
+          name: `Job ${i}`,
+          groupKey: `PROFESSION||job ${i}`,
+          askedCount: 1,
+          firstAskedAt: new Date(),
+          lastAskedAt: new Date(),
+          askers: { create: { userId: a.id } },
+        },
+      });
+    }
+    const r = await webapp('POST', '/catalogue/professions/requests', a.token, {
+      name: 'One more',
+    });
+    expect(r.statusCode).toBe(429);
+    expect(errorOf(r)).toMatchObject({ code: 'CATALOGUE_REQUEST_LIMIT', meta: { limit: 20 } });
+  });
+
+  it('declines with a reason and reopens when someone asks again', async () => {
+    const a = await candidate('amara@example.com');
+    await webapp('POST', '/catalogue/professions/requests', a.token, { name: 'Astronaut' });
+    const [request] = data<{ id: string }[]>(await call('GET', '/requests', admin));
+    const declined = await call('POST', `/requests/${request?.id}/decline`, admin, {
+      reason: 'not-supported',
+      message: 'Not yet.',
+    });
+    expect(data<{ status: string; declineReason: string }>(declined)).toMatchObject({
+      status: 'declined',
+      declineReason: 'not-supported',
+    });
+    expect((await waitForEmail('amara@example.com')).text).toContain('Not yet.');
+    expect(data<unknown[]>(await call('GET', '/requests?status=declined', admin))).toHaveLength(1);
+
+    const b = await candidate('bola@example.com');
+    await webapp('POST', '/catalogue/professions/requests', b.token, { name: 'astronaut' });
+    const reopened = data<{ id: string; askedCount: number }[]>(
+      await call('GET', '/requests', admin),
+    );
+    expect(reopened[0]).toMatchObject({ id: request?.id, askedCount: 2 });
+  });
+});

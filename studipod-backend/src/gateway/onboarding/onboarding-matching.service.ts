@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
-import { CatalogueService } from './catalogue/catalogue.service';
+import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
+import { CatalogueStore } from '../../modules/catalogue/catalogue-store.service';
 import { ONBOARDING_RULES } from './onboarding.constants';
 import type { ExamDay, OnboardingAnswers, PartnerMatchView } from './onboarding.types';
 
@@ -59,7 +60,7 @@ export function availabilityPhrase(days: readonly ExamDay[]): string {
 export class OnboardingMatchingService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly catalogue: CatalogueService,
+    private readonly store: CatalogueStore,
     private readonly storage: ObjectStorage,
   ) {}
 
@@ -90,6 +91,7 @@ export class OnboardingMatchingService {
       where: { userId: { in: rows.map((row) => row.user_id) } },
       include: { user: true },
     });
+    const catalogue = await this.store.snapshot();
     return others
       .map((other) => {
         const theirs = (other.answers ?? {}) as OnboardingAnswers;
@@ -98,10 +100,11 @@ export class OnboardingMatchingService {
       .filter((item) => item.percent > 0)
       .sort((a, b) => b.percent - a.percent)
       .slice(0, ONBOARDING_RULES.maxSuggestedPartners)
-      .map(({ other, theirs, percent }) => this.view(other.user, theirs, percent));
+      .map(({ other, theirs, percent }) => this.view(catalogue, other.user, theirs, percent));
   }
 
   private view(
+    catalogue: CatalogueSnapshot,
     user: { id: string; firstName: string; lastName: string; photoKey: string | null },
     answers: OnboardingAnswers,
     percent: number,
@@ -109,16 +112,14 @@ export class OnboardingMatchingService {
     const showProfession = answers.visibility?.showProfession ?? true;
     const professionId = answers.profession?.professionId;
     const location = answers.location;
-    const region = location ? this.catalogue.region(location.homeCountry, location.regionId) : null;
+    const region = location ? catalogue.region(location.homeCountry, location.regionId) : null;
     const lastInitial = user.lastName.trim().charAt(0);
     return {
       id: user.id,
       displayName: lastInitial ? `${user.firstName} ${lastInitial}.` : user.firstName,
       profession:
-        showProfession && professionId
-          ? (this.catalogue.profession(professionId)?.label ?? '')
-          : '',
-      city: region?.name ?? (location ? this.catalogue.countryName(location.homeCountry) : ''),
+        showProfession && professionId ? (catalogue.profession(professionId)?.label ?? '') : '',
+      city: region?.name ?? (location ? catalogue.countryName(location.homeCountry) : ''),
       availability: availabilityPhrase(answers['exam-days']?.days ?? []),
       matchPercent: percent,
       photoUrl: this.storage.publicUrlOrNull(user.photoKey),

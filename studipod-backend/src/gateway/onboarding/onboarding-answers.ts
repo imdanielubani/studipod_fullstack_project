@@ -1,4 +1,4 @@
-import type { CatalogueService } from './catalogue/catalogue.service';
+import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
 import { SLOT_WINDOWS } from './onboarding.constants';
 import { invalidAnswer } from './onboarding.errors';
 import type {
@@ -28,13 +28,24 @@ function uniqueText(items: readonly string[]): string[] {
   });
 }
 
-export function checkLocation(answer: LocationAnswer, catalogue: CatalogueService): LocationAnswer {
+export function checkLocation(
+  answer: LocationAnswer,
+  catalogue: CatalogueSnapshot,
+  saved: OnboardingAnswers,
+): LocationAnswer {
   const countries = unique(answer.countries);
-  const unknown = countries.find((code) => !catalogue.isCountry(code));
+  const kept = new Set(saved.location?.countries ?? []);
+  // A country hidden after the candidate chose it can stay; new choices must be shown ones.
+  const unknown = countries.find(
+    (code) => !(catalogue.isCountry(code) || (kept.has(code) && catalogue.isKnownCountry(code))),
+  );
   if (unknown) throw invalidAnswer('countries', 'unknownCountry');
   if (!countries.includes(answer.homeCountry)) throw invalidAnswer('homeCountry', 'notInCountries');
   const region = catalogue.region(answer.homeCountry, answer.regionId);
-  if (!region) throw invalidAnswer('regionId', 'unknownRegion');
+  const keptRegion =
+    saved.location?.homeCountry === answer.homeCountry &&
+    saved.location.regionId === answer.regionId;
+  if (!region || (!region.live && !keptRegion)) throw invalidAnswer('regionId', 'unknownRegion');
   if (!region.timezones.some((zone) => zone.id === answer.timezone)) {
     throw invalidAnswer('timezone', 'notInRegion');
   }
@@ -48,32 +59,46 @@ export function checkLocation(answer: LocationAnswer, catalogue: CatalogueServic
 
 export function checkProfession(
   answer: ProfessionAnswer,
-  catalogue: CatalogueService,
+  catalogue: CatalogueSnapshot,
+  saved: OnboardingAnswers,
 ): ProfessionAnswer {
   const professionId = answer.professionId ?? null;
   const educationLevelId = answer.educationLevelId ?? null;
-  if (professionId && !catalogue.profession(professionId)) {
+  const profession = professionId ? catalogue.profession(professionId) : null;
+  if (
+    professionId &&
+    (!profession || (!profession.live && saved.profession?.professionId !== professionId))
+  ) {
     throw invalidAnswer('professionId', 'unknownProfession');
   }
-  if (educationLevelId && !catalogue.educationLevel(educationLevelId)) {
+  const level = educationLevelId ? catalogue.educationLevel(educationLevelId) : null;
+  if (
+    educationLevelId &&
+    (!level || (!level.live && saved.profession?.educationLevelId !== educationLevelId))
+  ) {
     throw invalidAnswer('educationLevelId', 'unknownEducationLevel');
   }
   return { professionId, educationLevelId };
 }
 
-/** Exams must be listed for one of the candidate's countries (when location is saved). */
+/**
+ * Exams must be listed for one of the candidate's countries (when location is saved).
+ * A hidden exam the candidate already had stays allowed.
+ */
 export function checkExam(
   answer: ExamAnswer,
-  catalogue: CatalogueService,
+  catalogue: CatalogueSnapshot,
   saved: OnboardingAnswers,
 ): ExamAnswer {
   const requestedExams = uniqueText(answer.requestedExams ?? []);
   const ids = answer.exams.map((choice) => choice.examId);
   if (new Set(ids).size !== ids.length) throw invalidAnswer('exams', 'duplicateExam');
   const countries = saved.location?.countries;
+  const kept = new Set((saved.exam?.exams ?? []).map((choice) => choice.examId));
   for (const choice of answer.exams) {
     const exam = catalogue.exam(choice.examId);
-    if (!exam) throw invalidAnswer('exams.examId', 'unknownExam');
+    if (!exam || (!exam.live && !kept.has(exam.id)))
+      throw invalidAnswer('exams.examId', 'unknownExam');
     if (countries && !countries.includes(exam.country)) {
       throw invalidAnswer('exams.examId', 'notInYourCountries');
     }
@@ -93,10 +118,17 @@ export function checkSubjects(answer: SubjectsAnswer): SubjectsAnswer {
 
 export function checkStudyStyle(
   answer: StudyStyleAnswer,
-  catalogue: CatalogueService,
+  catalogue: CatalogueSnapshot,
+  saved: OnboardingAnswers,
 ): StudyStyleAnswer {
   const languages = unique(answer.languages);
-  if (languages.some((code) => !catalogue.language(code))) {
+  const kept = new Set(saved['study-style']?.languages ?? []);
+  if (
+    languages.some((code) => {
+      const l = catalogue.language(code);
+      return !l || (!l.live && !kept.has(code));
+    })
+  ) {
     throw invalidAnswer('languages', 'unknownLanguage');
   }
   return { languages, sessionMinutes: answer.sessionMinutes, partnerLevel: answer.partnerLevel };

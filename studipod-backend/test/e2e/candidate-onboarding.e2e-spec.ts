@@ -481,10 +481,23 @@ describe('catalogue', () => {
       (await request('POST', '/catalogue/professions/requests', undefined, { name: 'A' }))
         .statusCode,
     ).toBe(401);
-    expect(await t.prisma.professionRequest.findFirst()).toMatchObject({ name: 'Radiographer' });
-    expect(await t.prisma.examRequest.findFirst()).toMatchObject({
-      countryCode: 'GB',
-      details: '',
+    expect(
+      await t.prisma.catalogueRequest.findFirst({ where: { type: 'PROFESSION' } }),
+    ).toMatchObject({
+      name: 'Radiographer',
+      askedCount: 1,
+      status: 'PENDING',
     });
+    expect(await t.prisma.catalogueRequest.findFirst({ where: { type: 'EXAM' } })).toMatchObject({
+      name: 'MRCEM Primary',
+      countryCode: 'GB',
+      askedCount: 1,
+    });
+    // Asking again for the same thing (any case) counts the candidate once.
+    await request('POST', '/catalogue/professions/requests', token, { name: 'RADIOGRAPHER ' });
+    expect(await t.prisma.catalogueRequest.count({ where: { type: 'PROFESSION' } })).toBe(1);
+    expect(
+      (await t.prisma.catalogueRequest.findFirst({ where: { type: 'PROFESSION' } }))?.askedCount,
+    ).toBe(1);
   });
 });

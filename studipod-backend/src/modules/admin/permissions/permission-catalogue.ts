@@ -12,6 +12,10 @@ export const PERMISSION_CATALOGUE = [
   { key: 'users.verify', description: 'Review and decide candidate verifications' },
   { key: 'exams.view', description: 'See examinations and the subject taxonomy' },
   { key: 'exams.import', description: 'Import examination data' },
+  {
+    key: 'exams.manage',
+    description: 'Change the exam catalogue, professions, taxonomy and candidate requests',
+  },
   { key: 'matching.view', description: 'See matching settings and outcomes' },
   { key: 'bookings.view', description: 'See study sessions and bookings' },
   { key: 'groups.view', description: 'See study groups' },
@@ -50,6 +54,7 @@ export const SUPER_ADMIN_ROLE = {
 export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
   'users.verify',
   'exams.import',
+  'exams.manage',
   'content.approve',
   'billing.view',
   'plans.manage',

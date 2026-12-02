@@ -61,6 +61,13 @@ export const ONBOARDING_DOC_ERRORS = {
     message: 'Photo uploads are not available right now.',
     when: 'File storage is not configured on this server.',
   },
+  requestLimit: {
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: 'CATALOGUE_REQUEST_LIMIT',
+    message: 'You have 20 requests waiting. We’ll email you as we deal with them.',
+    when: 'The candidate already has 20 requests waiting for review. `meta.limit` gives the number.',
+    meta: { limit: 20 },
+  },
   rateLimited: {
     status: HttpStatus.TOO_MANY_REQUESTS,
     code: 'RATE_LIMITED',

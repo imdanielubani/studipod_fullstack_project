@@ -87,6 +87,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           "The signed-in administrator's own account (My profile and Security): profile, active sessions, sign-in activity and change password. Every route needs the access token.",
         )
         .addTag(
+          'Admin catalogue',
+          'Sidebar › Examinations: the exam catalogue, professions and education levels, the onboarding taxonomy (countries, regions and time zones, languages, profession groups) and candidates’ “Request it” requests. Reading needs exams.view; changes need exams.manage and are audited.',
+        )
+        .addTag(
           'Candidate authentication',
           'Webapp (PWA) accounts: sign up, log in, the session refresh used by the splash screen, log out, email verification, password reset and account deletion. Separate from the admin routes under /admin.',
         )
