@@ -61,6 +61,7 @@ export function Popover({
 
   const close = useCallback(() => {
     setIsOpen(false);
+    setPlacement(null);
     triggerRef.current?.focus();
   }, []);
   useDismiss(isOpen, close, panelRef, [triggerRef]);
@@ -87,22 +88,31 @@ export function Popover({
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    const dismiss = () => setIsOpen(false);
+    const dismiss = () => {
+      setIsOpen(false);
+      setPlacement(null);
+    };
     // Scrolling inside the panel (a long list) keeps it open.
     const dismissOnScroll = (event: Event) => {
       if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
-      setIsOpen(false);
+      dismiss();
     };
     window.addEventListener('resize', dismiss);
     window.addEventListener('scroll', dismissOnScroll, true);
-    panelRef.current
-      ?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"], input')
-      ?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener('resize', dismiss);
       window.removeEventListener('scroll', dismissOnScroll, true);
     };
   }, [isOpen]);
+
+  // Focus the chosen or first item once the panel is placed (hidden panels can't take focus).
+  const isPlaced = placement !== null;
+  useEffect(() => {
+    if (!isOpen || !isPlaced) return;
+    panelRef.current
+      ?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"], input')
+      ?.focus({ preventScroll: true });
+  }, [isOpen, isPlaced]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
@@ -118,7 +128,10 @@ export function Popover({
     else if (event.key === 'ArrowUp') move(index - 1);
     else if (event.key === 'Home') move(0);
     else if (event.key === 'End') move(items.length - 1);
-    else if (event.key === 'Tab') setIsOpen(false);
+    else if (event.key === 'Tab') {
+      setIsOpen(false);
+      setPlacement(null);
+    }
   };
 
   return (
@@ -130,7 +143,7 @@ export function Popover({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => (isOpen ? close() : setIsOpen(true))}
         className={triggerClassName}
       >
         {triggerContent}
@@ -154,7 +167,12 @@ export function Popover({
               }}
               className={cn(
                 'fixed z-50 flex flex-col gap-0.5 overflow-y-auto rounded-lg border border-line bg-surface p-1.5 shadow-elevation-lg',
-                'animate-in duration-150 ease-ui-out fade-in-0 zoom-in-95',
+                // Measured off-screen first; it appears and animates only once it sits by
+                // its trigger. The duration is the animation's only (duration-* would also
+                // transition top and left, sliding it in from the measuring position).
+                placement
+                  ? 'origin-top-right animate-in ease-ui-out animation-duration-150 fade-in-0 zoom-in-95'
+                  : 'invisible',
                 className,
               )}
             >

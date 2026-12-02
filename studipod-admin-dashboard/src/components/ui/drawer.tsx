@@ -42,7 +42,7 @@ export function Drawer({ open, onClose, label, className, children }: DrawerProp
       className={cn(
         'fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[320px] max-w-[85vw] p-0',
         'backdrop:bg-overlay',
-        'open:animate-in open:duration-200 open:slide-in-from-left',
+        'open:animate-in open:animation-duration-200 open:slide-in-from-left',
         className,
       )}
     >
