@@ -122,4 +122,27 @@ describe('OpenAPI document', () => {
     expect(photoExamples('422')).toEqual(['PHOTO_INVALID']);
     expect(photoExamples('503')).toEqual(['SERVICE_UNAVAILABLE']);
   });
+
+  it('documents the candidate session refresh used by the webapp splash screen', () => {
+    type Documented = Operation & {
+      tags?: string[];
+      security?: Array<Record<string, string[]>>;
+      parameters?: Array<{ name: string; in: string; required?: boolean }>;
+    };
+    const op = (document.paths['/api/v1/auth/refresh'] as { post?: Documented } | undefined)?.post;
+    if (!op) throw new Error('POST auth/refresh is not documented');
+    expect(op.tags).toEqual(['Candidate authentication']);
+    expect(op.security).toEqual([{ candidateRefreshCookie: [] }]);
+    expect(Object.keys(op.responses).sort()).toEqual(['200', '401', '403', '429']);
+    expect(Object.keys(op.responses['401']?.content?.['application/json']?.examples ?? {})).toEqual(
+      ['UNAUTHENTICATED'],
+    );
+    expect(op.parameters?.filter((p) => p.in === 'header').map((p) => p.name)).toEqual(
+      expect.arrayContaining(['Origin', 'X-Request-Id']),
+    );
+    const schemas = document.components?.schemas ?? {};
+    expect(Object.keys(schemas)).toEqual(
+      expect.arrayContaining(['CandidateSessionDoc', 'CandidateDoc']),
+    );
+  });
 });

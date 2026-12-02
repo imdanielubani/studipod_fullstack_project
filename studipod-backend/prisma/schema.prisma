@@ -267,3 +267,73 @@ model AdminSignInReport {
   @@index([administratorId])
   @@map("admin_sign_in_reports")
 }
+
+// -----------------------------------------------------------------------------
+// Candidates: the webapp's accounts and sessions. A separate realm from
+// administrators: separate tables, secrets, cookie and token audience.
+// -----------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// A candidate account (the webapp's user).
+model User {
+  id                    String     @id @default(uuid(7)) @db.Uuid
+  /// Case-insensitive (citext).
+  email                 String     @unique @db.Citext
+  firstName             String     @map("first_name") @db.VarChar(100)
+  lastName              String     @map("last_name") @db.VarChar(100)
+  /// Argon2id hash. Null for accounts that only sign in with Google or Apple.
+  passwordHash          String?    @map("password_hash")
+  status                UserStatus @default(ACTIVE)
+  emailVerifiedAt       DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  /// Profile set-up finished; until then the webapp sends the candidate to onboarding.
+  onboardingCompletedAt DateTime?  @map("onboarding_completed_at") @db.Timestamptz(3)
+  lastActiveAt          DateTime?  @map("last_active_at") @db.Timestamptz(3)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions UserSession[]
+
+  @@map("users")
+}
+
+/// One signed-in browser or installed app. Its refresh tokens form one rotation family.
+model UserSession {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  /// "Keep me logged in": false keeps the refresh cookie only until the browser closes.
+  persistent    Boolean   @default(true)
+  ipAddress     String?   @map("ip_address") @db.VarChar(45)
+  userAgent     String?   @map("user_agent") @db.VarChar(512)
+  location      String?   @db.VarChar(120)
+  /// Updated on every refresh; the session ends after the idle limit without use.
+  lastUsedAt    DateTime  @map("last_used_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason") @db.VarChar(64)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens UserRefreshToken[]
+
+  @@index([userId, createdAt])
+  @@map("user_sessions")
+}
+
+model UserRefreshToken {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  sessionId   String    @map("session_id") @db.Uuid
+  tokenDigest String    @unique @map("token_digest") @db.VarChar(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Set when the token is rotated. Presenting a replaced token again revokes the session.
+  replacedAt  DateTime? @map("replaced_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("user_refresh_tokens")
+}

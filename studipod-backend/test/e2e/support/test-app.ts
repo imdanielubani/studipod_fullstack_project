@@ -23,6 +23,7 @@ import { EmailService, type EmailMessage } from '../../../src/modules/email/emai
 import { REDIS_CLIENT } from '../../../src/shared/redis/redis.module';
 
 export const DASHBOARD_ORIGIN = 'http://admin.test';
+export const WEBAPP_ORIGIN = 'http://webapp.test';
 export const AUTH = '/api/v1/admin/auth';
 
 /** Records emails instead of sending them. */
@@ -149,7 +150,7 @@ export async function createTestApp(): Promise<TestApp> {
 /** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
 export async function resetState({ prisma, redis, email, storage }: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
+    'TRUNCATE TABLE user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
   const prefix = redis.options.keyPrefix ?? '';
   const keys = await redis.keys(`${prefix}*`);

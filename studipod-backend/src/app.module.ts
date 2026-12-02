@@ -10,6 +10,7 @@ import { createValidationPipe } from './common/pipes/create-validation-pipe';
 import { appConfig } from './config/app.config';
 import { configurations } from './config/configuration';
 import { DatabaseModule } from './database/database.module';
+import { GatewayModule } from './gateway/gateway.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
@@ -47,6 +48,7 @@ const MS_PER_SECOND = 1000;
     }),
     AdminModule,
     AuthenticationModule,
+    GatewayModule,
     HealthModule,
   ],
   providers: [

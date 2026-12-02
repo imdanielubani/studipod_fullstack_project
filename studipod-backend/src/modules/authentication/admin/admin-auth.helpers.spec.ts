@@ -1,5 +1,5 @@
 import { parseInput } from '../../../cli/create-administrator.input';
-import { findSecretProblems } from '../auth-secrets.check';
+import { findReusedSecrets, findSecretProblems } from '../auth-secrets.check';
 import { maskEmail, normaliseEmail } from './admin-sign-in.service';
 
 describe('admin auth helpers', () => {
@@ -19,6 +19,24 @@ describe('admin auth helpers', () => {
       'A must be at least 32 characters',
     ]);
     expect(findSecretProblems({ A: 'k'.repeat(48) }, true)).toEqual([]);
+  });
+
+  it('refuses to share a secret between token kinds', () => {
+    const distinct = {
+      admin: { accessSecret: 'a', refreshSecret: 'b' },
+      candidate: { accessSecret: 'c', refreshSecret: 'd' },
+    };
+    expect(findReusedSecrets(distinct)).toEqual([]);
+    expect(
+      findReusedSecrets({ ...distinct, candidate: { accessSecret: 'a', refreshSecret: 'd' } }),
+    ).toEqual(['JWT_ADMIN_ACCESS_SECRET and JWT_ACCESS_SECRET must differ']);
+    expect(
+      findReusedSecrets({ ...distinct, admin: { accessSecret: 'b', refreshSecret: 'b' } }),
+    ).toEqual(['JWT_ADMIN_ACCESS_SECRET and JWT_ADMIN_REFRESH_SECRET must differ']);
+    // Unset secrets are reported once by findSecretProblems, not as duplicates.
+    expect(
+      findReusedSecrets({ ...distinct, candidate: { accessSecret: '', refreshSecret: '' } }),
+    ).toEqual([]);
   });
 
   it('validates the create-administrator command input', () => {

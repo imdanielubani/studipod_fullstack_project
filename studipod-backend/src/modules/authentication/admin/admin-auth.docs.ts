@@ -80,7 +80,7 @@ export const ADMIN_AUTH_DOC_ERRORS = {
   forbiddenOrigin: {
     status: HttpStatus.FORBIDDEN,
     code: 'FORBIDDEN',
-    message: 'This request must come from the admin dashboard.',
+    message: 'This request must come from a StudiPod app.',
     when: 'Missing or unknown Origin, or no X-Request-Id header.',
   },
   resetLinkInvalid: {

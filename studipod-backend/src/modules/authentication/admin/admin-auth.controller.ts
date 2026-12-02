@@ -55,12 +55,13 @@ import {
   SignInChallengeDoc,
 } from './dto/admin-auth.responses';
 import {
+  ADMIN_REFRESH_COOKIE,
   clearRefreshCookie,
   readBearerToken,
   readRefreshCookie,
   setRefreshCookie,
   type RefreshCookieOptions,
-} from './refresh-cookie';
+} from '../../../common/utils/refresh-cookie';
 
 /**
  * Administrator authentication for the admin dashboard.
@@ -81,6 +82,7 @@ export class AdminAuthController {
     @Inject(jwtConfig.KEY) jwt: ConfigType<typeof jwtConfig>,
   ) {
     this.cookie = {
+      name: ADMIN_REFRESH_COOKIE,
       path: `/${app.apiPrefix}/v${app.apiVersion}/admin/auth`,
       maxAgeMs: jwt.admin.sessionIdleTimeoutMs,
       secure: app.environment !== 'development' && app.environment !== 'test',
@@ -173,7 +175,7 @@ export class AdminAuthController {
   ): Promise<AdminSessionView> {
     try {
       const issued = await this.sessions.refresh(
-        readRefreshCookie(request),
+        readRefreshCookie(request, this.cookie),
         requestContext(request),
       );
       setRefreshCookie(reply, issued.refreshToken, this.cookie);
@@ -202,7 +204,7 @@ export class AdminAuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
     await this.sessions.signOut(
-      readRefreshCookie(request),
+      readRefreshCookie(request, this.cookie),
       readBearerToken(request),
       requestContext(request),
     );

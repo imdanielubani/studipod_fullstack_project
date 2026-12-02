@@ -13,7 +13,7 @@ import { ApiException, COMMON_ERROR_CODES } from '../../../../common/exceptions/
 import type { PermissionKey } from '../../../admin/permissions/permission-catalogue';
 import { AdminSessionService, type AuthenticatedAdministrator } from '../admin-session.service';
 import { unauthenticated } from '../admin-auth.errors';
-import { readBearerToken } from '../refresh-cookie';
+import { readBearerToken } from '../../../../common/utils/refresh-cookie';
 
 type AdminRequest = FastifyRequest & { administrator?: AuthenticatedAdministrator };
 

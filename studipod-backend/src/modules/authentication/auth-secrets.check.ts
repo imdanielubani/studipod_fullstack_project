@@ -25,6 +25,29 @@ export function findSecretProblems(
 }
 
 /**
+ * Each token secret must be unique: a shared secret would let one kind of
+ * token (for example a candidate's) be accepted as another (an admin's).
+ */
+export function findReusedSecrets(jwt: {
+  readonly admin: { readonly accessSecret: string; readonly refreshSecret: string };
+  readonly candidate: { readonly accessSecret: string; readonly refreshSecret: string };
+}): string[] {
+  const secrets: ReadonlyArray<readonly [string, string]> = [
+    ['JWT_ADMIN_ACCESS_SECRET', jwt.admin.accessSecret],
+    ['JWT_ADMIN_REFRESH_SECRET', jwt.admin.refreshSecret],
+    ['JWT_ACCESS_SECRET', jwt.candidate.accessSecret],
+    ['JWT_REFRESH_SECRET', jwt.candidate.refreshSecret],
+  ];
+  const problems: string[] = [];
+  secrets.forEach(([name, value], index) => {
+    for (const [otherName, otherValue] of secrets.slice(index + 1)) {
+      if (value && value === otherValue) problems.push(`${name} and ${otherName} must differ`);
+    }
+  });
+  return problems;
+}
+
+/**
  * Refuses to start without usable authentication secrets. Staging and
  * production also reject placeholders and short values.
  */
@@ -41,16 +64,13 @@ export class AuthSecretsCheck implements OnModuleInit {
       {
         JWT_ADMIN_ACCESS_SECRET: this.jwt.admin.accessSecret,
         JWT_ADMIN_REFRESH_SECRET: this.jwt.admin.refreshSecret,
+        JWT_ACCESS_SECRET: this.jwt.candidate.accessSecret,
+        JWT_REFRESH_SECRET: this.jwt.candidate.refreshSecret,
         COOKIE_SECRET: this.jwt.cookieSecret,
       },
       strict,
     );
-    if (
-      this.jwt.admin.accessSecret &&
-      this.jwt.admin.accessSecret === this.jwt.admin.refreshSecret
-    ) {
-      problems.push('JWT_ADMIN_ACCESS_SECRET and JWT_ADMIN_REFRESH_SECRET must differ');
-    }
+    problems.push(...findReusedSecrets(this.jwt));
     if (strict && this.app.trustProxyHops < 1) {
       // Behind Cloudflare and Traefik, 0 hops makes every client share the proxy's IP:
       // one rate-limit bucket for everyone and wrong IPs in the audit log.

@@ -1,7 +1,8 @@
 # Authentication architecture
 
 > **Status:** administrator authentication is **implemented** (`src/modules/authentication/admin/`).
-> Candidate authentication is still a plan; it reuses the same building blocks when the webapp needs it.
+> Candidate authentication: **session refresh is implemented** (`src/gateway/candidate-auth/`,
+> used by the webapp splash screen). Sign-up, log in, verification, reset and log out are still a plan below.
 
 ## Two separate realms
 
@@ -85,6 +86,17 @@ Contract: `studipod-admin-dashboard/docs/api/admin-account-contract.md`. Routes 
 
 - `ADMIN_ACCESS_DENIED` with reason `NOT_STAFF` (a candidate signing in to the admin console) needs the candidate `users` table; until then such credentials simply fail as `INVALID_CREDENTIALS`.
 - Automatic disabling after 60 days of inactivity, the second-Super-Admin approval rule and invitations belong to administrator management.
+
+## Candidate sessions (implemented)
+
+- Code lives in the webapp gateway, `src/gateway/` (see its README): every route the webapp calls.
+- Tables: `users` (candidate accounts), `user_sessions` (one per browser or installed app, with `persistent` for "Keep me logged in"), `user_refresh_tokens` (HMAC digests keyed with `JWT_REFRESH_SECRET`).
+- `POST /api/v1/auth/refresh`: the splash screen calls it on every start. It rotates the refresh token with the same single-use rotation and reuse detection as administrators, with a 30-second grace (two tabs starting together, or the webapp retrying after an 8-second timeout), and returns `{ accessToken, accessTokenExpiresAt, candidate }`. A refused session is `401 UNAUTHENTICATED` and clears the cookie; a server error (5xx) keeps the cookie so the webapp's retry can still succeed.
+- Cookie `studipod_refresh`: `HttpOnly`, `SameSite=Strict`, `Secure` (except local plain HTTP), `Path=/api/v1/auth`, max-age 30 days; no max-age (ends with the browser) when the session is not persistent. `TrustedOriginGuard` applies, so the webapp origin must be in `CORS_ALLOWED_ORIGINS`.
+- Access token: HS512, audience `studipod-webapp`, 15 minutes, claims `sub`, `sid`, `jti`. Admin routes reject it (different secret and audience).
+- Sessions end after 30 days without a refresh, on token reuse, or when the account is suspended.
+- Refresh uses the general rate limit, not the strict sign-in one: it runs on every app start and many candidates may share one hospital network.
+- Startup refuses to run if any two of the four token secrets are equal.
 
 ## Candidate authentication (plan)
 

@@ -31,7 +31,7 @@ export class TrustedOriginGuard implements CanActivate {
     throw new ApiException({
       status: HttpStatus.FORBIDDEN,
       code: COMMON_ERROR_CODES.forbidden,
-      message: 'This request must come from the admin dashboard.',
+      message: 'This request must come from a StudiPod app.',
     });
   }
 }

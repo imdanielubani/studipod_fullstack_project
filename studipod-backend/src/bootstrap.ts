@@ -86,6 +86,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Admin account',
           "The signed-in administrator's own account (My profile and Security): profile, active sessions, sign-in activity and change password. Every route needs the access token.",
         )
+        .addTag(
+          'Candidate authentication',
+          'Webapp (PWA) sessions: the splash screen restores the session from the refresh cookie on every start.',
+        )
         .addBearerAuth(
           {
             type: 'http',
@@ -99,6 +103,11 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'studipod_admin_refresh',
           { type: 'apiKey', in: 'cookie', description: 'Admin refresh token (HttpOnly)' },
           'refreshCookie',
+        )
+        .addCookieAuth(
+          'studipod_refresh',
+          { type: 'apiKey', in: 'cookie', description: 'Candidate refresh token (HttpOnly)' },
+          'candidateRefreshCookie',
         )
         .build(),
     );

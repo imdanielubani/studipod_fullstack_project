@@ -7,10 +7,13 @@ export const jwtConfig = registerAs('jwt', () => ({
   issuer: readString('JWT_ISSUER', 'studipod-api'),
   candidate: {
     audience: readString('JWT_CANDIDATE_AUDIENCE', 'studipod-webapp'),
+    /** Signs candidate access tokens (HS512). */
     accessSecret: readString('JWT_ACCESS_SECRET'),
-    accessTtl: readString('JWT_ACCESS_TTL', '15m'),
+    accessTtlMs: readDuration('JWT_ACCESS_TTL', '15m'),
+    /** HMAC key for candidate refresh tokens at rest. Only digests are stored. */
     refreshSecret: readString('JWT_REFRESH_SECRET'),
-    refreshTtl: readString('JWT_REFRESH_TTL', '30d'),
+    /** A session ends after this long without a refresh. */
+    sessionIdleTimeoutMs: readDuration('JWT_REFRESH_TTL', '30d'),
   },
   admin: {
     audience: readString('JWT_ADMIN_AUDIENCE', 'studipod-admin'),
