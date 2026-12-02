@@ -17,8 +17,9 @@ Exam days → Visibility → Finding partners → All set (or No matches yet) �
 
 - Every step is **saved when the candidate presses Continue**. If saving fails, the answers
   stay on screen with "We couldn’t save this step" and Try again.
-- **Required:** location (country, region, timezone) and at least one exam. Every other
-  step can be skipped. Skipping marks the step done without an answer.
+- **Required:** location (country, region, timezone) and an exam. A candidate whose exam
+  isn't listed can request it and continue without choosing one (`requestedExams`). Every
+  other step can be skipped. Skipping marks the step done without an answer.
 - **Save & exit** leaves at any time; returning shows "Welcome back" with the saved answers
   and continues at the first unfinished step. "Start again" clears every answer.
 
@@ -51,15 +52,15 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 
 ## Answers
 
-| Step                  | Answer                                                                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Where you are         | countries (1+), home country (required when 2+), region id, IANA timezone                                               |
-| Profession            | profession id, education level id (both optional)                                                                       |
-| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary                                               |
-| Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                   |
-| Study style           | languages (first is main), session length 30/45/60/90, partner level similar or any                                     |
-| Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day |
-| Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                         |
+| Step                  | Answer                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Where you are         | countries (1+), home country (required when 2+), region id, IANA timezone                                                              |
+| Profession            | profession id, education level id (both optional)                                                                                      |
+| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary; or none, with `requestedExams`, when the exam is not listed |
+| Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                                  |
+| Study style           | languages (first is main), session length 30/45/60/90, partner level similar or any                                                    |
+| Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day                |
+| Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                                        |
 
 ## Decisions to agree with the backend
 

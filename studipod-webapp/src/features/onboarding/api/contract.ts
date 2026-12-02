@@ -89,8 +89,13 @@ export type ExamChoice = {
 };
 
 export type ExamAnswer = {
-  /** The first exam is the primary one. At most two during onboarding. */
+  /**
+   * The first exam is the primary one. At most two during onboarding. May be empty only
+   * when the candidate has requested an exam that isn't listed yet.
+   */
   exams: readonly ExamChoice[];
+  /** Names of exams the candidate asked StudiPod to add (from "Request an exam"). */
+  requestedExams?: readonly string[];
 };
 
 export type SubjectsAnswer = {

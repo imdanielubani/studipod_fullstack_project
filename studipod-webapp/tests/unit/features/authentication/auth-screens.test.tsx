@@ -58,7 +58,7 @@ describe('SignUpForm', () => {
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Daniel' } });
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Ubani' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'daniel.ubani@nhs.net' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Practise2026' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Practise2026!' } });
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
@@ -74,7 +74,7 @@ describe('SignUpForm', () => {
     expect(screen.queryByText(/^Strength/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Okafor' } });
-    fireEvent.change(password, { target: { value: 'Password123' } });
+    fireEvent.change(password, { target: { value: 'Password123!' } });
     expect(screen.getByText('Too weak')).toBeTruthy();
     expect(screen.getByText(/This is a commonly used password/)).toBeTruthy();
 
@@ -82,7 +82,7 @@ describe('SignUpForm', () => {
     expect(screen.getByText('Fair')).toBeTruthy();
     expect(screen.getByText(/Avoid using your name or email/)).toBeTruthy();
 
-    fireEvent.change(password, { target: { value: 'Tr0ub4dor&3x' } });
+    fireEvent.change(password, { target: { value: 'Tr0ub4dor&3x!' } });
     expect(screen.getByText('Strong')).toBeTruthy();
   });
 });

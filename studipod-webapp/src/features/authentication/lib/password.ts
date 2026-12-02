@@ -1,31 +1,42 @@
-/** Candidate password rules from the design: at least 8 characters, a letter and a number. */
+/**
+ * Candidate password rules: at least 8 characters, a letter, a number and a special
+ * character (anything that is not a letter, digit or space, e.g. ! ? # @ £).
+ */
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
-export type PasswordRule = 'length' | 'letter' | 'number';
+export type PasswordRule = 'length' | 'letter' | 'number' | 'special';
 
-export const PASSWORD_RULES: readonly PasswordRule[] = ['length', 'letter', 'number'];
+export const PASSWORD_RULES: readonly PasswordRule[] = ['length', 'letter', 'number', 'special'];
 
 const LETTER = /\p{L}/u;
 const NUMBER = /\p{Nd}/u;
+const SPECIAL = /[^\p{L}\p{Nd}\s]/u;
 
 export function checkPasswordRules(password: string): Record<PasswordRule, boolean> {
   return {
     length: password.length >= PASSWORD_MIN_LENGTH,
     letter: LETTER.test(password),
     number: NUMBER.test(password),
+    special: SPECIAL.test(password),
   };
 }
 
 export function meetsPasswordRules(password: string): boolean {
   const rules = checkPasswordRules(password);
-  return rules.length && rules.letter && rules.number && password.length <= PASSWORD_MAX_LENGTH;
+  return (
+    rules.length &&
+    rules.letter &&
+    rules.number &&
+    rules.special &&
+    password.length <= PASSWORD_MAX_LENGTH
+  );
 }
 
 export type PasswordScore = 1 | 2 | 3 | 4;
 
 /** Advice shown under the strength meter, most important first. */
-export type PasswordHint = 'common' | 'personal' | 'pattern' | 'longer' | 'variety';
+export type PasswordHint = 'common' | 'personal' | 'pattern' | 'longer' | 'capitals';
 
 export type PasswordAssessment = { score: PasswordScore; hint: PasswordHint | null };
 
@@ -147,7 +158,8 @@ function lengthPoints(length: number): number {
 
 /**
  * How hard the password would be to guess, from 1 (too weak) to 4 (strong), with one piece
- * of advice. Length counts most; mixed case and symbols add to it; common passwords, the
+ * of advice. Length counts most; mixed case and a second special character add to it (one
+ * is already required); common passwords, the
  * candidate's own name or email, and keyboard runs or repeats count against it. The meter is
  * advice only: the rules above decide whether a password is accepted.
  */
@@ -164,9 +176,12 @@ export function assessPassword(
   const isPatterned = hasPattern(password);
 
   const hasMixedCase = /\p{Ll}/u.test(password) && /\p{Lu}/u.test(password);
-  const hasSymbol = /[^\p{L}\p{Nd}]/u.test(password);
+  const hasExtraSpecial = (password.match(/[^\p{L}\p{Nd}\s]/gu)?.length ?? 0) >= 2;
   const points =
-    lengthPoints(password.length) + Number(hasMixedCase) + Number(hasSymbol) - Number(isPatterned);
+    lengthPoints(password.length) +
+    Number(hasMixedCase) +
+    Number(hasExtraSpecial) -
+    Number(isPatterned);
 
   const rated: PasswordScore = points < 0 ? 1 : points <= 1 ? 2 : points <= 3 ? 3 : 4;
   // A password made from the candidate's own name or email is never better than Fair.
@@ -177,7 +192,8 @@ export function assessPassword(
     if (isPatterned) return 'pattern';
     if (score === 4) return null;
     if (password.length < 12) return 'longer';
-    return 'variety';
+    if (!hasMixedCase) return 'capitals';
+    return 'longer';
   })();
 
   return { score, hint };

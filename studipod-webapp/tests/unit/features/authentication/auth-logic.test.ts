@@ -30,42 +30,52 @@ async function rejectionOf(promise: Promise<unknown>): Promise<ApiError> {
 }
 
 describe('password rules', () => {
-  it('requires 8+ characters, a letter and a number', () => {
-    expect(checkPasswordRules('abc12')).toEqual({ length: false, letter: true, number: true });
+  it('requires 8+ characters, a letter, a number and a special character', () => {
+    expect(checkPasswordRules('abc12')).toEqual({
+      length: false,
+      letter: true,
+      number: true,
+      special: false,
+    });
+    expect(checkPasswordRules('abc 12345').special).toBe(false);
     expect(meetsPasswordRules('password')).toBe(false);
-    expect(meetsPasswordRules('12345678')).toBe(false);
-    expect(meetsPasswordRules('Practise2026')).toBe(true);
+    expect(meetsPasswordRules('12345678!')).toBe(false);
+    expect(meetsPasswordRules('Practise2026')).toBe(false);
+    expect(meetsPasswordRules('Practise2026!')).toBe(true);
+    expect(meetsPasswordRules('Practise2026£')).toBe(true);
   });
 
   it('rates strength from too weak to strong', () => {
     expect(passwordStrength('abc123')).toBe(1);
-    expect(passwordStrength('sunflower7')).toBe(2);
-    expect(passwordStrength('Practise2026')).toBe(3);
-    expect(passwordStrength('Tr0ub4dor&3x')).toBe(4);
-    expect(passwordStrength('correct horse battery 9')).toBe(4);
+    expect(passwordStrength('Practise2026')).toBe(1);
+    expect(passwordStrength('sunflower7!')).toBe(2);
+    expect(passwordStrength('Practise2026!')).toBe(3);
+    expect(passwordStrength('Tr0ub4dor&3x!')).toBe(4);
+    expect(passwordStrength('correct horse battery 9!')).toBe(4);
   });
 
   it('rates common passwords as too weak, even with look-alike swaps', () => {
-    expect(assessPassword('Password123')).toEqual({ score: 1, hint: 'common' });
-    expect(assessPassword('P@ssw0rd1')).toEqual({ score: 1, hint: 'common' });
+    expect(assessPassword('Password123!')).toEqual({ score: 1, hint: 'common' });
+    expect(assessPassword('P@ssw0rd1!')).toEqual({ score: 1, hint: 'common' });
     expect(assessPassword('2026Welcome!')).toEqual({ score: 1, hint: 'common' });
   });
 
   it('marks down repeats, sequences and keyboard runs', () => {
-    expect(assessPassword('mnopqrst1')).toEqual({ score: 1, hint: 'pattern' });
+    expect(assessPassword('mnopqrs1!')).toEqual({ score: 1, hint: 'pattern' });
     expect(assessPassword('Qwerty7Plum!')).toMatchObject({ hint: 'pattern' });
-    expect(assessPassword('Plum0000tree')).toMatchObject({ hint: 'pattern' });
+    expect(assessPassword('Plum0000tree!')).toMatchObject({ hint: 'pattern' });
   });
 
   it('marks down passwords built from the candidate’s name or email', () => {
     const context = ['Amara', 'Okafor', 'amara.okafor@example.com'];
-    expect(assessPassword('Okafor2026!x', context)).toEqual({ score: 2, hint: 'personal' });
-    expect(assessPassword('Okafor2026!x')).toEqual({ score: 4, hint: null });
+    expect(assessPassword('Okafor2026!x?', context)).toEqual({ score: 2, hint: 'personal' });
+    expect(assessPassword('Okafor2026!x?')).toEqual({ score: 4, hint: null });
   });
 
   it('suggests the next improvement until the password is strong', () => {
-    expect(assessPassword('sunflower7').hint).toBe('longer');
-    expect(assessPassword('sunflowerfield7').hint).toBe('variety');
+    expect(assessPassword('sunflower7!').hint).toBe('longer');
+    expect(assessPassword('sunflowerfield7!').hint).toBe('capitals');
+    expect(assessPassword('Practise2026!').hint).toBe('longer');
     expect(assessPassword('abc')).toEqual({ score: 1, hint: null });
   });
 });
@@ -98,8 +108,8 @@ describe('form schemas', () => {
 
   it('flags mismatched new passwords on the confirmation field', () => {
     const result = resetPasswordSchema.safeParse({
-      password: 'Practise2026',
-      confirmPassword: 'Practise2025',
+      password: 'Practise2026!',
+      confirmPassword: 'Practise2025!',
       logOutOtherDevices: true,
     });
     expect(result.error?.issues[0]).toMatchObject({

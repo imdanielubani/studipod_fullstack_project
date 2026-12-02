@@ -32,7 +32,7 @@
     "examPlaceholder": "Choose an exam",
     "examSheetTitle": "Find your exam",
     "examSearchPlaceholder": "Search exams",
-    "examRequired": "Choose an exam to continue",
+    "examRequired": "Choose an exam to continue, or request yours if it isn’t listed",
     "monthLabel": "Exam month",
     "monthPlaceholder": "Choose a month",
     "monthSheetTitle": "Choose a month",
@@ -72,6 +72,8 @@
       "sentTitle": "Exam request sent",
       "sentBody": "We’ll email you when {examName} is available.",
       "dismiss": "Dismiss notification"
-    }
+    },
+    "requestedTitle": "{count, plural, one {Exam requested} other {Exams requested}}",
+    "requestedBody": "{count, plural, one {We’ll email you when {names} is added.} other {We’ll email you when {names} are added.}} You can continue without choosing an exam, or pick the closest one for now."
   }
 }

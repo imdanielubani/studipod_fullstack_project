@@ -24,6 +24,8 @@ type RequestExamDialogProps = {
   /** Countries chosen in Step 2; the first is preselected (the home country). */
   countries: readonly CountryCode[];
   defaultCountry: CountryCode;
+  /** Called with the exam name once the request has been sent. */
+  onSent?: (examName: string) => void;
 };
 
 /**
@@ -37,6 +39,7 @@ export function RequestExamDialog({
   initialName,
   countries,
   defaultCountry,
+  onSent,
 }: RequestExamDialogProps) {
   const titleId = useId();
 
@@ -55,6 +58,7 @@ export function RequestExamDialog({
         countries={countries}
         defaultCountry={defaultCountry}
         onClose={onClose}
+        onSent={onSent}
       />
     </Dialog>
   );
@@ -68,6 +72,7 @@ function RequestExamForm({
   countries,
   defaultCountry,
   onClose,
+  onSent,
 }: RequestExamFormProps) {
   const t = useTranslations('Onboarding.Exam.Request');
   const common = useTranslations('Onboarding.Common');
@@ -90,6 +95,7 @@ function RequestExamForm({
         description: t('sentBody', { examName: input.name }),
         dismissLabel: t('dismiss'),
       });
+      onSent?.(input.name);
       onClose();
     },
   });

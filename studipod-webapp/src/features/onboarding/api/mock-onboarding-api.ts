@@ -149,6 +149,9 @@ function summarise(answers: OnboardingAnswers): Partial<Record<StepId, string>> 
     if (text) summaries.profession = text;
   }
   const primary = exam?.exams[0];
+  if (!primary && exam?.requestedExams?.length) {
+    summaries.exam = `Requested: ${exam.requestedExams.join(', ')}`;
+  }
   if (primary) {
     const name = EXAMS.find((item) => item.id === primary.examId)?.name ?? '';
     summaries.exam = primary.month

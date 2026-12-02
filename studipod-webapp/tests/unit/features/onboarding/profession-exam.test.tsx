@@ -168,7 +168,9 @@ describe('ExamStep', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(await screen.findByText('Choose an exam to continue')).toBeTruthy();
+    expect(
+      await screen.findByText('Choose an exam to continue, or request yours if it isn’t listed'),
+    ).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Exam' }).getAttribute('aria-invalid')).toBe(
       'true',
     );
@@ -260,6 +262,53 @@ describe('ExamStep', () => {
           description: 'We’ll email you when MRCOG Part 3 is available.',
         }),
       ),
+    );
+  });
+
+  it('lets the candidate continue without an exam once they have requested theirs', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request it' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
+    fireEvent.change(within(dialog).getByLabelText('Exam name'), {
+      target: { value: 'MRCOG Part 3' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    expect(await screen.findByText('Exam requested')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'We’ll email you when MRCOG Part 3 is added. You can continue without choosing an exam, or pick the closest one for now.',
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(api.saveStep).toHaveBeenCalledWith('exam', {
+        exams: [],
+        requestedExams: ['MRCOG Part 3'],
+      }),
+    );
+  });
+
+  it('keeps a saved request so the step stays optional when the candidate returns', async () => {
+    renderStep(
+      <ExamStep
+        progress={progressWith({
+          location: UK_LOCATION,
+          exam: { exams: [], requestedExams: ['MRCOG Part 3'] },
+        })}
+      />,
+    );
+    await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+    expect(screen.getByText('Exam requested')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(api.saveStep).toHaveBeenCalledWith('exam', {
+        exams: [],
+        requestedExams: ['MRCOG Part 3'],
+      }),
     );
   });
 

@@ -34,7 +34,8 @@ No connection and 5xx responses show "Can’t reach StudiPod" / "Something went 
 
 ## Rules from the design
 
-- Passwords: at least 8 characters, with a letter and a number.
+- Passwords: at least 8 characters, with a letter, a number and a special character (anything
+  that is not a letter, digit or space). The backend must enforce the same rule.
 - Log in: 5 wrong tries pause logging in for 15 minutes; the message never says which field was wrong.
 - "Keep me logged in": 30-day session; unticked, the session ends when the browser closes.
 - Email verification: a 6-digit code and a link in one email, valid 24 hours; a new code

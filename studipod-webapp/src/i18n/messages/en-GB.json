@@ -55,6 +55,7 @@
         "length": "8+ characters",
         "letter": "A letter",
         "number": "A number",
+        "special": "A special character",
         "label": "Password must have"
       },
       "emailPlaceholder": "name@gmail.com",
@@ -69,7 +70,7 @@
           "personal": "Avoid using your name or email",
           "pattern": "Avoid repeats and sequences like 1234 or qwerty",
           "longer": "Make it longer — 12+ characters is better",
-          "variety": "Add capitals or symbols to make it stronger"
+          "capitals": "Mix capital and small letters to make it stronger"
         }
       },
       "newPasswordPlaceholder": "Create a password"

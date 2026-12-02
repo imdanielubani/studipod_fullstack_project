@@ -20,7 +20,7 @@ const ICONS = {
   pending: '/icons/ui/check-14-disabled.svg',
 } as const;
 
-/** "8+ characters · A letter · A number", ticking off as the candidate types. */
+/** "8+ characters · A letter · A number · A special character", ticking off as the candidate types. */
 export function PasswordRules({ password, showErrors, id }: PasswordRulesProps) {
   const t = useTranslations('Auth.Common.rules');
   const results = checkPasswordRules(password);

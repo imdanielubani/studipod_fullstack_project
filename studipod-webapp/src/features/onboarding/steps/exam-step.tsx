@@ -68,6 +68,10 @@ export function ExamStep({ progress }: StepProps) {
   // Blocks animate in only after the candidate changes them (the step has its own entrance).
   const [hasChanged, setHasChanged] = useState(false);
   const [request, setRequest] = useState({ isOpen: false, name: '' });
+  // Exams requested because they aren't listed: with one requested, choosing is optional.
+  const [requested, setRequested] = useState<readonly string[]>(
+    () => progress.answers.exam?.requestedExams ?? [],
+  );
   const examRef = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
   const nextKey = useRef(drafts.length);
 
@@ -139,8 +143,28 @@ export function ExamStep({ progress }: StepProps) {
   };
 
   const onContinue = () => {
-    if (exams.isPending || !requireExam()) return;
-    save({ exams: drafts.map(({ examId, month }) => ({ examId: examId ?? '', month })) });
+    if (exams.isPending) return;
+    const chosen = drafts.flatMap(({ examId, month }) => (examId ? [{ examId, month }] : []));
+    const requestedExams = requested.length > 0 ? { requestedExams: requested } : {};
+    // An exam must be chosen, unless the candidate has requested theirs because it isn't listed.
+    if (chosen.length === 0 && requested.length > 0) {
+      setErrorKey(null);
+      save({ exams: [], ...requestedExams });
+      return;
+    }
+    if (!requireExam()) return;
+    save({ exams: chosen, ...requestedExams });
+  };
+
+  const listFormat = new Intl.ListFormat(locale, { type: 'conjunction' });
+
+  const addRequested = (examName: string) => {
+    setRequested((list) =>
+      list.some((name) => name.toLocaleLowerCase() === examName.toLocaleLowerCase())
+        ? list
+        : [...list, examName],
+    );
+    setErrorKey(null);
   };
 
   const openRequest = (name: string) => setRequest({ isOpen: true, name });
@@ -260,6 +284,14 @@ export function ExamStep({ progress }: StepProps) {
         ) : (
           <p className="animate-fade-in text-caption text-fg-tertiary">{t('multiFootnote')}</p>
         )}
+        {requested.length > 0 ? (
+          <Alert tone="info" title={t('requestedTitle', { count: requested.length })}>
+            {t('requestedBody', {
+              count: requested.length,
+              names: listFormat.format(requested),
+            })}
+          </Alert>
+        ) : null}
       </div>
     );
   };
@@ -284,6 +316,7 @@ export function ExamStep({ progress }: StepProps) {
         initialName={request.name}
         countries={countries}
         defaultCountry={homeCountry ?? countries[0] ?? 'GB'}
+        onSent={addRequested}
       />
     </>
   );
