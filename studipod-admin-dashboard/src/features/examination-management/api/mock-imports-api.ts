@@ -1,0 +1,144 @@
+import { subDays, subHours } from 'date-fns';
+
+import type { RowChange } from '../lib/import-lists';
+import type { CatalogueApi } from './contract';
+import type { ImportRecord, ImportsApi } from './imports';
+
+/**
+ * Development-only imports (NEXT_PUBLIC_AUTH_MOCK=true): rows are applied to
+ * the in-browser catalogue mock one by one, and the history lives in memory
+ * for the page load. Never part of production bundles.
+ */
+const ROW_DELAY_MS = 120;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const iso = (date: Date) => date.toISOString();
+
+function seedImports(now: Date): ImportRecord[] {
+  return [
+    {
+      id: 'imp_4',
+      fileName: 'exams-nigeria-dec.csv',
+      list: 'exams',
+      importedAt: iso(subHours(now, 2)),
+      by: { name: 'Daniel Ubani' },
+      added: 12,
+      updated: 3,
+      columns: ['name', 'country_code', 'live'],
+      skipped: [
+        {
+          row: 6,
+          values: ['PLAB 3', 'ZZ', 'yes'],
+          note: 'Unknown country code ZZ',
+          display: { item: 'PLAB 3', detail: 'ZZ', flag: 'Yes' },
+        },
+        {
+          row: 7,
+          values: ['', 'NG', 'yes'],
+          note: 'Name is empty',
+          display: { item: '(empty)', detail: 'NG', flag: 'Yes' },
+        },
+      ],
+    },
+    {
+      id: 'imp_3',
+      fileName: 'professions-tech.csv',
+      list: 'professions',
+      importedAt: iso(subDays(now, 4)),
+      by: { name: 'Aisha Bello' },
+      added: 6,
+      updated: 0,
+      columns: ['name', 'group', 'popular', 'live'],
+      skipped: [],
+    },
+    {
+      id: 'imp_2',
+      fileName: 'languages.csv',
+      list: 'languages',
+      importedAt: iso(subDays(now, 7)),
+      by: { name: 'Daniel Ubani' },
+      added: 2,
+      updated: 1,
+      columns: ['code', 'name', 'live'],
+      skipped: [],
+    },
+    {
+      id: 'imp_1',
+      fileName: 'exams-uk.csv',
+      list: 'exams',
+      importedAt: iso(subDays(now, 20)),
+      by: { name: 'Daniel Ubani' },
+      added: 14,
+      updated: 0,
+      columns: ['name', 'country_code', 'live'],
+      skipped: [],
+    },
+  ];
+}
+
+async function applyChange(catalogue: CatalogueApi, change: RowChange): Promise<void> {
+  if (change.list === 'exams') {
+    if (change.id) await catalogue.setExamLive(change.id, change.live);
+    else
+      await catalogue.createExam({
+        name: change.name,
+        countryCode: change.countryCode,
+        live: change.live,
+      });
+    return;
+  }
+  if (change.list === 'professions') {
+    const profession = change.id
+      ? await catalogue.updateProfession(change.id, {
+          groupId: change.groupId,
+          popular: change.popular,
+        })
+      : await catalogue.createProfession({
+          name: change.name,
+          groupId: change.groupId,
+          popular: change.popular,
+        });
+    if ((profession.status === 'live') !== change.live)
+      await catalogue.setProfessionLive(profession.id, change.live);
+    return;
+  }
+  const language = change.exists
+    ? await catalogue.renameLanguage(change.code, change.name)
+    : await catalogue.createLanguage({ code: change.code, name: change.name });
+  if ((language.status === 'live') !== change.live)
+    await catalogue.setLanguageLive(change.code, change.live);
+}
+
+export function createMockImportsApi(catalogue: CatalogueApi): ImportsApi {
+  let imports = seedImports(new Date());
+  return {
+    async listImports() {
+      await wait(450);
+      return imports.map((record) => ({ ...record }));
+    },
+    async runImport({ list, fileName, columns, changes, skipped, by, onProgress }) {
+      let added = 0;
+      let updated = 0;
+      for (const [index, change] of changes.entries()) {
+        await wait(ROW_DELAY_MS);
+        await applyChange(catalogue, change);
+        const isUpdate = change.list === 'languages' ? change.exists : Boolean(change.id);
+        if (isUpdate) updated += 1;
+        else added += 1;
+        onProgress?.(index + 1);
+      }
+      const record: ImportRecord = {
+        id: `imp_${Date.now()}`,
+        fileName,
+        list,
+        importedAt: iso(new Date()),
+        by,
+        added,
+        updated,
+        columns,
+        skipped,
+      };
+      imports = [record, ...imports];
+      return record;
+    },
+  };
+}

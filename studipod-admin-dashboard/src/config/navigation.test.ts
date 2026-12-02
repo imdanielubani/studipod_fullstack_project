@@ -33,14 +33,14 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(34);
+    expect(addresses).toHaveLength(33);
     expect(addresses).not.toContain('/dashboard');
-    // The catalogue screens have their own pages; Import & export does not yet.
+    // The catalogue screens, Import & export included, have their own pages.
     expect(addresses).not.toContain('/examinations');
     expect(addresses).not.toContain('/examinations/professions');
     expect(addresses).not.toContain('/examinations/requests');
     expect(addresses).not.toContain('/subjects');
-    expect(addresses).toContain('/examinations/import-export');
+    expect(addresses).not.toContain('/examinations/import-export');
     expect(addresses).toContain('/users/verification');
     // My profile and Security have their own screens.
     expect(addresses).not.toContain('/profile');

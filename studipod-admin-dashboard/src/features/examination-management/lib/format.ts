@@ -89,5 +89,9 @@ export function matchesQuery(query: string, ...fields: ReadonlyArray<string | nu
 
 /** True on phones (below 768px), where toasts use the shorter designed copy. */
 export function isPhoneScreen(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 767px)').matches
+  );
 }

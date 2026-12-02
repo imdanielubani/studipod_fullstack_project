@@ -18,16 +18,23 @@ const ICON_TONES: Record<DialogTone, string> = {
 
 type DialogFrameProps = {
   open: boolean;
-  onClose: () => void;
+  /** Omit for a popup that can't be closed (for example while an import runs). */
+  onClose?: () => void;
   icon: LucideIcon;
+  /** Extra classes for the icon (for example a spinning loader). */
+  iconClassName?: string;
   tone?: DialogTone;
+  /** md: 520px; lg: 720px for popups with a table (16px sides and a grab handle on phones). */
+  size?: 'md' | 'lg';
   title: ReactNode;
   description?: ReactNode;
   /** Form dialogs submit with Enter; confirmations pass undefined. */
   onSubmit?: () => void;
   isAlert?: boolean;
   children?: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
+  /** Extra classes for the footer bar (for example equal-width buttons on phones). */
+  footerClassName?: string;
 };
 
 /**
@@ -39,41 +46,61 @@ export function DialogFrame({
   open,
   onClose,
   icon: Icon,
+  iconClassName,
   tone = 'brand',
+  size = 'md',
   title,
   description,
   onSubmit,
   isAlert = false,
   children,
   footer,
+  footerClassName,
 }: DialogFrameProps) {
   const titleId = useId();
   const descriptionId = useId();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const isForm = onSubmit !== undefined;
 
+  // Forms start on their first field; other popups on their title, so the close
+  // button doesn't open with a focus ring. Tab then moves through the buttons.
   useEffect(() => {
-    if (!open || !isForm) return;
-    bodyRef.current
-      ?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea')
-      ?.focus();
+    if (!open) return;
+    const field = isForm
+      ? bodyRef.current?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea')
+      : null;
+    (field ?? headingRef.current)?.focus();
   }, [open, isForm]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit?.();
   };
+  const isWide = size === 'lg';
+  const sides = isWide ? 'px-4 sm:px-6' : 'px-6';
   const content = (
     <>
-      <div className="flex items-start gap-4 px-6 pt-6 pb-4">
+      {isWide ? (
+        <span
+          aria-hidden
+          className="mx-auto mt-2 block h-1 w-9 rounded-full bg-line-strong sm:hidden"
+        />
+      ) : null}
+      <div className={cn('flex items-start gap-4 pb-4', sides, isWide ? 'pt-4 sm:pt-6' : 'pt-6')}>
         <span
           aria-hidden
           className={cn('grid size-11 shrink-0 place-items-center rounded-full', ICON_TONES[tone])}
         >
-          <Icon className="size-[22px]" />
+          <Icon className={cn('size-[22px]', iconClassName)} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id={titleId} className="text-h3 font-semibold text-fg">
+          <h2
+            ref={headingRef}
+            id={titleId}
+            tabIndex={-1}
+            className="text-h3 font-semibold text-fg outline-none"
+          >
             {title}
           </h2>
           {description ? (
@@ -82,23 +109,33 @@ export function DialogFrame({
             </p>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="-mt-[7px] -mr-2 grid size-8 shrink-0 place-items-center rounded-md text-icon hover:bg-subtle hover:text-icon-strong focus-visible:shadow-focus focus-visible:outline-none"
-        >
-          <X aria-hidden className="size-[18px]" />
-        </button>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-mt-[7px] -mr-2 grid size-8 shrink-0 place-items-center rounded-md text-icon hover:bg-subtle hover:text-icon-strong focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            <X aria-hidden className="size-[18px]" />
+          </button>
+        ) : null}
       </div>
       {children ? (
-        <div ref={bodyRef} className="flex flex-col gap-4 px-6 pb-6">
+        <div ref={bodyRef} className={cn('flex flex-col gap-4 pb-6', sides)}>
           {children}
         </div>
       ) : null}
-      <div className="flex justify-end gap-3 border-t border-line bg-canvas px-6 py-4 sm:rounded-b-xl">
-        {footer}
-      </div>
+      {footer ? (
+        <div
+          className={cn(
+            'flex justify-end gap-3 border-t border-line bg-canvas py-4 sm:rounded-b-xl',
+            sides,
+            footerClassName,
+          )}
+        >
+          {footer}
+        </div>
+      ) : null}
     </>
   );
 
@@ -110,7 +147,8 @@ export function DialogFrame({
       onDismiss={onClose}
       isAlert={isAlert}
       className={cn(
-        'max-w-[520px] p-0 backdrop:backdrop-blur-none',
+        size === 'lg' ? 'max-w-[720px]' : 'max-w-[520px]',
+        'p-0 backdrop:backdrop-blur-none',
         'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-t-[20px] max-sm:rounded-b-none',
         'max-sm:open:slide-in-from-bottom-8',
       )}

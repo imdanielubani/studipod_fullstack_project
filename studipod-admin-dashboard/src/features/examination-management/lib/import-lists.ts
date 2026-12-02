@@ -1,0 +1,407 @@
+import {
+  CATALOGUE_LIMITS,
+  type CatalogueCountry,
+  type CatalogueExam,
+  type CatalogueLanguage,
+  type CatalogueProfession,
+  type ProfessionGroup,
+} from '../api/contract';
+import type { CsvTable } from './csv';
+
+/** The lists that can be imported from and exported to CSV. */
+export const IMPORT_LISTS = ['exams', 'professions', 'languages'] as const;
+export type ImportListKey = (typeof IMPORT_LISTS)[number];
+
+/** File limits, as the import card states them. */
+export const IMPORT_LIMITS = { rows: 1_000, bytes: 2 * 1024 * 1024 } as const;
+
+type ListInfo = {
+  label: string;
+  /** "exam" / "exams" in sentences. */
+  one: string;
+  many: string;
+  columns: ReadonlyArray<string>;
+  /** Template card text. */
+  templateNote: string;
+  /** Check table headers: the item, its detail and the yes/no column. */
+  headers: { item: string; detail: string; flag: string };
+  templateRows: ReadonlyArray<ReadonlyArray<string>>;
+};
+
+export const LIST_INFO: Record<ImportListKey, ListInfo> = {
+  exams: {
+    label: 'Exams',
+    one: 'exam',
+    many: 'exams',
+    columns: ['name', 'country_code', 'live'],
+    templateNote:
+      'Columns: name, country_code, live. A row with the same name and country as an existing exam updates it.',
+    headers: { item: 'Exam', detail: 'Country', flag: 'Live' },
+    templateRows: [
+      ['MRCEM Primary', 'GB', 'yes'],
+      ['USMLE Step 2 CK', 'US', 'no'],
+    ],
+  },
+  professions: {
+    label: 'Professions',
+    one: 'profession',
+    many: 'professions',
+    columns: ['name', 'group', 'popular', 'live'],
+    templateNote:
+      'Columns: name, group, popular, live. A row with the same name as an existing profession updates it.',
+    headers: { item: 'Profession', detail: 'Group', flag: 'Live' },
+    templateRows: [
+      ['Radiographer', 'Health', 'no', 'yes'],
+      ['Data analyst', 'Tech', 'yes', 'yes'],
+    ],
+  },
+  languages: {
+    label: 'Languages',
+    one: 'language',
+    many: 'languages',
+    columns: ['code', 'name', 'live'],
+    templateNote:
+      'Columns: code, name, live. A row with the same code as an existing language updates it.',
+    headers: { item: 'Language', detail: 'Code', flag: 'Shown' },
+    templateRows: [
+      ['tl', 'Tagalog', 'yes'],
+      ['sw', 'Swahili', 'yes'],
+    ],
+  },
+};
+
+/** "1 exam", "12 exams". */
+export function countOf(list: ImportListKey, count: number): string {
+  const { one, many } = LIST_INFO[list];
+  return `${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
+}
+
+/** What the import does with one row of the file. */
+export type RowOutcome = 'new' | 'update' | 'unchanged' | 'skipped';
+
+export type CheckedRow = {
+  /** Line in the file (the header is line 1). */
+  row: number;
+  /** The row's cells in template column order. */
+  values: ReadonlyArray<string>;
+  display: { item: string; detail: string; flag: string };
+  outcome: RowOutcome;
+  /** "Live → Hidden", "Unknown country code ZZ"… */
+  note: string | null;
+  /** The change to apply, for new and updated rows. */
+  change?: RowChange;
+};
+
+export type RowChange =
+  | { list: 'exams'; id?: string; name: string; countryCode: string; live: boolean }
+  | {
+      list: 'professions';
+      id?: string;
+      name: string;
+      groupId: string;
+      popular: boolean;
+      live: boolean;
+    }
+  | { list: 'languages'; exists: boolean; code: string; name: string; live: boolean };
+
+export type ImportCheck = {
+  list: ImportListKey;
+  fileName: string;
+  columns: ReadonlyArray<string>;
+  rows: ReadonlyArray<CheckedRow>;
+  added: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+};
+
+export type CatalogueSnapshot = {
+  exams: ReadonlyArray<CatalogueExam>;
+  countries: ReadonlyArray<CatalogueCountry>;
+  professions: ReadonlyArray<CatalogueProfession>;
+  groups: ReadonlyArray<ProfessionGroup>;
+  languages: ReadonlyArray<CatalogueLanguage>;
+};
+
+/** A file that can't be checked at all: why, in a sentence after "… can’t be imported". */
+export type FileProblem = { title: string; detail: string };
+
+/** Header columns the template needs that the file lacks. */
+export function missingColumns(list: ImportListKey, header: ReadonlyArray<string>): string[] {
+  return LIST_INFO[list].columns.filter((column) => !header.includes(column));
+}
+
+/** Checks the file as a whole before any row: columns, size and row count. */
+export function fileProblem(
+  list: ImportListKey,
+  fileName: string,
+  table: CsvTable,
+): FileProblem | null {
+  const title = `${fileName} can’t be imported`;
+  const missing = missingColumns(list, table.header);
+  if (table.header.length === 0) {
+    return { title, detail: 'The file is empty. Download the template and add your rows to it.' };
+  }
+  if (missing.length > 0) {
+    return {
+      title,
+      detail: `The columns don’t match the ${LIST_INFO[list].many} template. Missing: ${missing.join(', ')}. Download the template and copy your rows into it.`,
+    };
+  }
+  if (table.rows.length === 0) {
+    return { title, detail: 'It has a header but no rows under it. Add your rows and try again.' };
+  }
+  if (table.rows.length > IMPORT_LIMITS.rows) {
+    return {
+      title,
+      detail: `It has ${table.rows.length.toLocaleString('en-GB')} rows; the limit is ${IMPORT_LIMITS.rows.toLocaleString('en-GB')}. Split it into smaller files.`,
+    };
+  }
+  return null;
+}
+
+const clean = (value: string | undefined) => (value ?? '').trim().replace(/\s+/g, ' ');
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** yes/no (also true/false, y/n and 1/0); empty means `fallback`; anything else is null. */
+export function readYesNo(value: string, fallback: boolean): boolean | null {
+  const text = value.trim().toLowerCase();
+  if (text === '') return fallback;
+  if (['yes', 'y', 'true', '1'].includes(text)) return true;
+  if (['no', 'n', 'false', '0'].includes(text)) return false;
+  return null;
+}
+
+const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
+const liveChange = (wasLive: boolean, live: boolean) =>
+  wasLive === live ? null : wasLive ? 'Live → Hidden' : 'Hidden → Live';
+
+type RowCheck = Omit<CheckedRow, 'row' | 'values'>;
+const skip = (display: CheckedRow['display'], note: string): RowCheck => ({
+  display,
+  outcome: 'skipped',
+  note,
+});
+const nameProblem = (name: string) =>
+  !name
+    ? 'Name is empty'
+    : name.length > CATALOGUE_LIMITS.name
+      ? `Name is longer than ${CATALOGUE_LIMITS.name} characters`
+      : null;
+
+function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
+  const name = clean(cells.name);
+  const code = clean(cells.country_code).toUpperCase();
+  const live = readYesNo(cells.live ?? '', true);
+  const display = {
+    item: name || '(empty)',
+    detail: code,
+    flag: live === null ? clean(cells.live) : yesNo(live),
+  };
+  const problem = nameProblem(name);
+  if (problem) return skip(display, problem);
+  if (!code) return skip(display, 'Country code is empty');
+  if (/^[A-Z]{3}$/.test(code)) return skip(display, 'Use the 2-letter country code, like US');
+  if (!data.countries.some((c) => c.code === code))
+    return skip(display, `Unknown country code ${code}`);
+  if (live === null) return skip(display, '“live” must be yes or no');
+
+  const existing = data.exams.find((e) => e.countryCode === code && same(e.name, name));
+  if (!existing)
+    return {
+      display,
+      outcome: 'new',
+      note: null,
+      change: { list: 'exams', name, countryCode: code, live },
+    };
+  const note = liveChange(existing.status === 'live', live);
+  return note
+    ? {
+        display,
+        outcome: 'update',
+        note,
+        change: { list: 'exams', id: existing.id, name, countryCode: code, live },
+      }
+    : { display, outcome: 'unchanged', note: 'Already in the list' };
+}
+
+function checkProfession(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
+  const name = clean(cells.name);
+  const groupName = clean(cells.group);
+  const popular = readYesNo(cells.popular ?? '', false);
+  const live = readYesNo(cells.live ?? '', true);
+  const display = {
+    item: name || '(empty)',
+    detail: groupName,
+    flag: live === null ? clean(cells.live) : yesNo(live),
+  };
+  const problem = nameProblem(name);
+  if (problem) return skip(display, problem);
+  if (!groupName) return skip(display, 'Group is empty');
+  const group = data.groups.find((g) => same(g.name, groupName));
+  if (!group) return skip(display, `Unknown group ${groupName}`);
+  if (popular === null) return skip(display, '“popular” must be yes or no');
+  if (live === null) return skip(display, '“live” must be yes or no');
+
+  const existing = data.professions.find((p) => same(p.name, name));
+  const change = { list: 'professions' as const, name, groupId: group.id, popular, live };
+  if (!existing) return { display, outcome: 'new', note: null, change };
+  const notes = [
+    existing.groupId === group.id ? null : `Group: ${existing.groupName} → ${group.name}`,
+    existing.popular === popular ? null : popular ? 'Added to popular' : 'Removed from popular',
+    liveChange(existing.status === 'live', live),
+  ].filter((note): note is string => note !== null);
+  return notes.length > 0
+    ? {
+        display,
+        outcome: 'update',
+        note: notes.join(' · '),
+        change: { ...change, id: existing.id },
+      }
+    : { display, outcome: 'unchanged', note: 'Already in the list' };
+}
+
+function checkLanguage(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
+  const code = clean(cells.code).toLowerCase();
+  const name = clean(cells.name);
+  const live = readYesNo(cells.live ?? '', true);
+  const display = {
+    item: name || '(empty)',
+    detail: code,
+    flag: live === null ? clean(cells.live) : yesNo(live),
+  };
+  const problem = nameProblem(name);
+  if (problem) return skip(display, problem);
+  if (!/^[a-z]{2,3}$/.test(code)) return skip(display, 'Use the ISO 639-1 code, like tl');
+  if (live === null) return skip(display, '“live” must be yes or no');
+
+  const existing = data.languages.find((l) => l.code === code);
+  const change = { list: 'languages' as const, exists: Boolean(existing), code, name, live };
+  if (!existing) return { display, outcome: 'new', note: null, change };
+  const notes = [
+    existing.name === name ? null : `Renamed from ${existing.name}`,
+    liveChange(existing.status === 'live', live),
+  ].filter((note): note is string => note !== null);
+  return notes.length > 0
+    ? { display, outcome: 'update', note: notes.join(' · '), change }
+    : { display, outcome: 'unchanged', note: 'Already in the list' };
+}
+
+const CHECKERS: Record<
+  ImportListKey,
+  (cells: Record<string, string>, data: CatalogueSnapshot) => RowCheck
+> = { exams: checkExam, professions: checkProfession, languages: checkLanguage };
+
+/** The key that makes two rows the same item, to catch repeats within one file. */
+function rowKey(change: RowChange | undefined): string | null {
+  if (!change) return null;
+  if (change.list === 'exams') return `${change.countryCode}|${change.name.toLowerCase()}`;
+  if (change.list === 'professions') return change.name.toLowerCase();
+  return change.code;
+}
+
+/** Checks every row of a file against the catalogue. Nothing changes until it is imported. */
+export function checkImport(
+  list: ImportListKey,
+  fileName: string,
+  table: CsvTable,
+  data: CatalogueSnapshot,
+): ImportCheck {
+  const { columns } = LIST_INFO[list];
+  const seen = new Map<string, number>();
+  const rows = table.rows.map((cells, index): CheckedRow => {
+    const byColumn = Object.fromEntries(table.header.map((column, i) => [column, cells[i] ?? '']));
+    const row = index + 2;
+    const values = columns.map((column) => byColumn[column] ?? '');
+    const result = CHECKERS[list](byColumn, data);
+    const key = rowKey(result.change);
+    if (key !== null) {
+      const first = seen.get(key);
+      if (first !== undefined)
+        return {
+          row,
+          values,
+          display: result.display,
+          outcome: 'skipped',
+          note: `Same as row ${first}`,
+        };
+      seen.set(key, row);
+    }
+    return { row, values, ...result };
+  });
+  const count = (outcome: RowOutcome) => rows.filter((r) => r.outcome === outcome).length;
+  return {
+    list,
+    fileName,
+    columns,
+    rows,
+    added: count('new'),
+    updated: count('update'),
+    unchanged: count('unchanged'),
+    skipped: count('skipped'),
+  };
+}
+
+/** Rows that will change the catalogue when imported. */
+export const importableRows = (check: ImportCheck) =>
+  check.rows.filter((row) => row.outcome === 'new' || row.outcome === 'update');
+
+/**
+ * The rows the check popup shows: the first few in file order, always
+ * including some skipped ones so problems are visible.
+ */
+export function previewRows(rows: ReadonlyArray<CheckedRow>, limit: number): CheckedRow[] {
+  const skipped = rows.filter((row) => row.outcome === 'skipped').slice(0, Math.ceil(limit / 2));
+  const others = rows.filter((row) => row.outcome !== 'skipped').slice(0, limit - skipped.length);
+  return [...others, ...skipped].sort((a, b) => a.row - b.row).slice(0, limit);
+}
+
+/** Skipped rows as CSV cells: the template columns plus why each was skipped. */
+export function skippedRowsTable(
+  columns: ReadonlyArray<string>,
+  rows: ReadonlyArray<Pick<CheckedRow, 'row' | 'values' | 'note'>>,
+): { header: string[]; rows: string[][] } {
+  return {
+    header: ['row', ...columns, 'why_skipped'],
+    rows: rows.map((row) => [String(row.row), ...row.values, row.note ?? '']),
+  };
+}
+
+/** "exams-nigeria-dec.csv" → "exams-nigeria-dec-skipped.csv". */
+export function skippedFileName(fileName: string): string {
+  return `${fileName.replace(/\.csv$/i, '')}-skipped.csv`;
+}
+
+export type ExportFilter = {
+  list: ImportListKey;
+  /** Exams: a country code, or "all". Professions: a group id, or "all". */
+  scope: string;
+  status: 'all' | 'live' | 'hidden';
+};
+
+type ExportRow = { live: boolean; cells: string[] };
+
+/** The rows an export downloads, in the template's columns so the file can be imported again. */
+export function exportRows(filter: ExportFilter, data: CatalogueSnapshot): ExportRow[] {
+  const yes = (value: boolean) => (value ? 'yes' : 'no');
+  const rows: ExportRow[] =
+    filter.list === 'exams'
+      ? data.exams
+          .filter((e) => filter.scope === 'all' || e.countryCode === filter.scope)
+          .map((e) => ({
+            live: e.status === 'live',
+            cells: [e.name, e.countryCode, yes(e.status === 'live')],
+          }))
+      : filter.list === 'professions'
+        ? data.professions
+            .filter((p) => filter.scope === 'all' || p.groupId === filter.scope)
+            .map((p) => ({
+              live: p.status === 'live',
+              cells: [p.name, p.groupName, yes(p.popular), yes(p.status === 'live')],
+            }))
+        : data.languages.map((l) => ({
+            live: l.status === 'live',
+            cells: [l.code, l.name, yes(l.status === 'live')],
+          }));
+  return rows.filter((row) => filter.status === 'all' || (filter.status === 'live') === row.live);
+}

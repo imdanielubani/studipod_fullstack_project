@@ -125,7 +125,9 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             key: 'import-export',
             label: 'Import & export',
             href: '/examinations/import-export',
-            permission: 'exams.import',
+            // Anyone who can see the catalogue can export; importing needs exams.import.
+            permission: 'exams.view',
+            hasDedicatedPage: true,
           },
         ],
       },
