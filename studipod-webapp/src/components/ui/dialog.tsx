@@ -91,13 +91,13 @@ export function Dialog({
         'backdrop:bg-overlay',
         // Phones: bottom sheet that slides up from the bottom edge and leaves the same way.
         'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[calc(100dvh-24px)] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 shadow-elevation-xl',
-        'open:animate-in open:duration-300 open:ease-drawer open:slide-in-from-bottom',
-        'open:backdrop:animate-in open:backdrop:duration-300 open:backdrop:fade-in-0',
+        'open:animate-in open:ease-drawer open:animation-duration-300 open:slide-in-from-bottom',
+        'open:backdrop:animate-in open:backdrop:animation-duration-300 open:backdrop:fade-in-0',
         'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom',
         'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
         // Tablet and desktop: centred popup that fades and grows in from 96%.
         'md:inset-0 md:m-auto md:h-fit md:w-[440px] md:rounded-xl',
-        'md:open:duration-250 md:open:ease-out md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-96',
+        'md:open:ease-out md:open:animation-duration-250 md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-96',
         'md:open:backdrop:duration-250',
         'md:data-closing:duration-150 md:data-closing:fade-out-0 md:data-closing:slide-out-to-bottom-0 md:data-closing:zoom-out-96',
         'md:data-closing:backdrop:duration-150',

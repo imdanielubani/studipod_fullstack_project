@@ -44,7 +44,7 @@ export function UserMenu({ id, data, panelRef, onClose, onLogOut }: UserMenuProp
     <div
       ref={panelRef}
       id={id}
-      className="absolute top-[calc(100%+10px)] right-0 z-40 flex w-[280px] origin-top-right animate-in flex-col gap-0.5 rounded-lg border border-line bg-surface p-2 shadow-elevation-md duration-150 ease-out fade-in-0 zoom-in-96"
+      className="absolute top-[calc(100%+10px)] right-0 z-40 flex w-[280px] origin-top-right animate-in flex-col gap-0.5 rounded-lg border border-line bg-surface p-2 shadow-elevation-md ease-out animation-duration-150 fade-in-0 zoom-in-96"
     >
       <div className="flex items-center gap-3 p-3">
         <Avatar initials={data.user?.initials} size={40} />

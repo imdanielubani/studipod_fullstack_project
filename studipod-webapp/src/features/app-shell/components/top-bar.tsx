@@ -119,7 +119,7 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
             id={bellPanelId}
             role="dialog"
             aria-label={t('Notifications.title')}
-            className="absolute top-[calc(100%+8px)] right-0 z-40 flex max-h-[min(596px,calc(100dvh-80px))] w-[400px] origin-top-right animate-in flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-elevation-md duration-150 ease-out fade-in-0 zoom-in-96"
+            className="absolute top-[calc(100%+8px)] right-0 z-40 flex max-h-[min(596px,calc(100dvh-80px))] w-[400px] origin-top-right animate-in flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-elevation-md ease-out animation-duration-150 fade-in-0 zoom-in-96"
           >
             <NotificationsList
               notifications={data.notifications}

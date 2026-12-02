@@ -203,7 +203,7 @@ export function ExamCalendar({ selected, onToggle, initialMonth, today }: ExamCa
             className={cn(
               'flex flex-col gap-1',
               direction !== 'none' &&
-                'motion-safe:animate-in motion-safe:duration-200 motion-safe:ease-out motion-safe:fade-in-0',
+                'motion-safe:animate-in motion-safe:ease-out motion-safe:animation-duration-200 motion-safe:fade-in-0',
               direction === 'next' && 'motion-safe:slide-in-from-right-2',
               direction === 'previous' && 'motion-safe:slide-in-from-left-2',
             )}
