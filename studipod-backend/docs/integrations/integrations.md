@@ -57,3 +57,36 @@ Each integration gets a thin wrapper in `src/integrations/<vendor>/` exposing on
 - Browser push uses the standard Web Push protocol with VAPID keys (`web-push`). FCM (`firebase-admin`) is used for future native mobile apps and Android browsers where appropriate.
 - Subscriptions and device tokens are stored per user and device and deleted when the push service reports them as expired (HTTP 404/410).
 - Push payloads contain no sensitive content (for example "You have a new message", not the message text).
+
+## Firebase Authentication (Google and Apple sign-in)
+
+Code: `src/integrations/firebase/firebase-auth.ts` (verifier) and
+`src/gateway/candidate-auth/candidate-sso.service.ts` (account rules).
+
+1. The webapp opens the Google or Apple pop-up with the Firebase JS SDK (no Firebase session
+   is kept) and sends the Firebase ID token to `POST /api/v1/auth/oauth/firebase`.
+2. The API verifies it with the Firebase Admin SDK: signature, this project, expiry and not
+   revoked. Only `google.com` and `apple.com` sign-ins with a verified email are accepted.
+3. The API applies StudiPod's rules and starts its own session (the usual refresh cookie):
+   a linked login logs in; a new email creates a verified account; an email that already
+   has a password answers `SSO_EMAIL_HAS_PASSWORD`; a provider-only account links the other
+   provider too. Links are stored in `user_identities` (provider + the provider's own ID).
+
+### Setting up the Firebase project (done by a project owner)
+
+1. Firebase console: create the project (the same one can send push notifications).
+2. Authentication > Sign-in method: enable **Google**. Enable **Apple** once the Apple
+   Developer Program membership exists (Services ID, Team ID, Key ID and `.p8` key go into
+   the Apple provider form).
+3. Authentication > Settings > User account linking: choose **Create multiple accounts for
+   each identity provider**, so Firebase never blocks Google and Apple for one email; the
+   API links them itself.
+4. Authentication > Settings > Authorized domains: add the webapp domains
+   (`app.studipod.com`, and `localhost` for development).
+5. Project settings > Your apps: add a **Web app**; its `apiKey`, `authDomain`, `projectId`
+   and `appId` go into the webapp's `NEXT_PUBLIC_FIREBASE_*` variables.
+6. Project settings > Service accounts: generate a private key; its `project_id`,
+   `client_email` and `private_key` go into the API's `FIREBASE_*` variables (secret).
+
+Cost: Google and Apple sign-in are free in Firebase Authentication; Apple sign-in still
+needs the paid Apple Developer Program.

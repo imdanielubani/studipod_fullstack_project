@@ -7,9 +7,9 @@ this folder. Admin dashboard routes stay under `src/modules/authentication/admin
 Webapp routes are `/api/v1/<route>`; admin routes are `/api/v1/admin/<route>`. Same API
 server, but separate routes, cookies, token secrets and tables.
 
-| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                              | Used by                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `candidate-auth/` | `sign-up`, `log-in`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset`, `account/delete` | Splash screen, authentication |
+| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                                                | Used by                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `candidate-auth/` | `sign-up`, `log-in`, `oauth/firebase`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset`, `account/delete` | Splash screen, authentication |
 
 ## Conventions
 
@@ -40,7 +40,8 @@ server, but separate routes, cookies, token secrets and tables.
 - `email/verify`, `email/resend` and `account/delete` need `Authorization: Bearer
 <accessToken>` (`CandidateAuthGuard`): candidate audience, live session, active account.
 - Emails (code, reset link, password changed) link to `WEBAPP_URL`.
-- Google and Apple sign-in are not built yet: they need provider credentials.
+- Google and Apple sign-in: the webapp signs in with Firebase and sends the ID token to
+  `oauth/firebase`; see `docs/integrations/integrations.md` for the rules and set-up.
 - Sign-up says when an email already has an account (`EMAIL_ALREADY_REGISTERED`), as the
   design shows. Log in and password reset never reveal it.
 

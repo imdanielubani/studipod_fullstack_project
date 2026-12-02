@@ -100,7 +100,7 @@ When `EMAIL_PROVIDER` is empty, SMTP is used if `SMTP_HOST` is set, otherwise Re
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` **S** | `video` | Token signing credentials |
 | `LIVEKIT_TOKEN_TTL_SECONDS` | `video` | Participant token lifetime (default 3600) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` **S** / `VAPID_SUBJECT` | `push` | Web Push keys |
-| `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` **S** | `push` | FCM service account fields |
+| `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` **S** | `push` | Firebase service account: verifies Google / Apple sign-in tokens (`POST /auth/oauth/firebase`) and sends FCM push. Without them, Google / Apple sign-in answers `SSO_UNAVAILABLE` |
 
 ### Deployment only (Dokploy compose)
 

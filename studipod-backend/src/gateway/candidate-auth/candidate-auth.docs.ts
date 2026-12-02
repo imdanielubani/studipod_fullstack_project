@@ -96,4 +96,24 @@ export const CANDIDATE_AUTH_DOC_ERRORS = {
     message: 'Password is incorrect.',
     when: 'The password typed to confirm deletion is wrong (counts toward the 5-try pause).',
   },
+  ssoEmailHasPassword: {
+    status: HttpStatus.CONFLICT,
+    code: 'SSO_EMAIL_HAS_PASSWORD',
+    message: 'This email already has a password. Log in with your email and password.',
+    when: 'The Google / Apple email belongs to an account with a password. `meta.email` prefills Log in.',
+    meta: { email: 'amara.okafor@example.com' },
+  },
+  ssoFailed: {
+    status: HttpStatus.UNAUTHORIZED,
+    code: 'SSO_FAILED',
+    message: 'We couldn’t confirm that sign-in. Try again.',
+    when: 'The Firebase ID token is invalid, expired or revoked, is not from Google or Apple, or has no verified email. `meta.reason`: INVALID_TOKEN, UNSUPPORTED_PROVIDER, NO_EMAIL or EMAIL_NOT_VERIFIED.',
+    meta: { reason: 'INVALID_TOKEN' },
+  },
+  ssoUnavailable: {
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    code: 'SSO_UNAVAILABLE',
+    message: 'Google and Apple sign-in aren’t available right now.',
+    when: 'Firebase is not configured on this server (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY).',
+  },
 } as const satisfies Record<string, DocumentedError>;

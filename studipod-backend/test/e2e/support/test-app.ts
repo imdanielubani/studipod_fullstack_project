@@ -6,6 +6,10 @@ import { AppModule } from '../../../src/app.module';
 import { configureApp, createFastifyAdapter } from '../../../src/bootstrap';
 import { PrismaService } from '../../../src/database/prisma.service';
 import {
+  FirebaseAuthVerifier,
+  type FirebaseVerification,
+} from '../../../src/integrations/firebase/firebase-auth';
+import {
   ObjectStorage,
   type PublicObject,
 } from '../../../src/integrations/cloudflare-r2/object-storage';
@@ -92,6 +96,20 @@ export class MemoryObjectStorage {
   }
 }
 
+/** Answers Firebase ID tokens from a table instead of calling Google. */
+export class FakeFirebaseVerifier {
+  readonly tokens = new Map<string, FirebaseVerification>();
+  configured = true;
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
+
+  verify(idToken: string): Promise<FirebaseVerification> {
+    return Promise.resolve(this.tokens.get(idToken) ?? { ok: false, reason: 'INVALID_TOKEN' });
+  }
+}
+
 /** Routes used only to exercise the admin guards. */
 @Controller({ path: 'admin/test-probe', version: '1' })
 @UseGuards(AdminAuthGuard, PermissionsGuard)
@@ -116,11 +134,13 @@ export interface TestApp {
   readonly email: CapturingEmailService;
   readonly storage: MemoryObjectStorage;
   readonly hasher: PasswordHasher;
+  readonly firebase: FakeFirebaseVerifier;
 }
 
 export async function createTestApp(): Promise<TestApp> {
   const email = new CapturingEmailService();
   const storage = new MemoryObjectStorage();
+  const firebase = new FakeFirebaseVerifier();
   const moduleRef = await Test.createTestingModule({
     // AuthenticationModule exports the guards' dependencies, as it will for feature modules.
     imports: [AppModule, AuthenticationModule],
@@ -130,6 +150,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(email)
     .overrideProvider(ObjectStorage)
     .useValue(storage)
+    .overrideProvider(FirebaseAuthVerifier)
+    .useValue(firebase)
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(0));
@@ -144,11 +166,18 @@ export async function createTestApp(): Promise<TestApp> {
     email,
     storage,
     hasher: app.get(PasswordHasher),
+    firebase,
   };
 }
 
 /** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
-export async function resetState({ prisma, redis, email, storage }: TestApp): Promise<void> {
+export async function resetState({
+  prisma,
+  redis,
+  email,
+  storage,
+  firebase,
+}: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
@@ -161,6 +190,8 @@ export async function resetState({ prisma, redis, email, storage }: TestApp): Pr
   email.sent.length = 0;
   storage.objects.clear();
   storage.configured = true;
+  firebase.tokens.clear();
+  firebase.configured = true;
 }
 
 export interface SeedAdministrator {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TrustedOriginGuard } from '../common/guards/trusted-origin.guard';
 import { AuthenticationModule } from '../modules/authentication/authentication.module';
+import { FirebaseModule } from '../integrations/firebase/firebase.module';
 import { EmailModule } from '../modules/email/email.module';
 import { CandidateAccountsService } from './candidate-auth/candidate-accounts.service';
 import { CandidateAuthController } from './candidate-auth/candidate-auth.controller';
@@ -11,6 +12,7 @@ import { CandidateEmailVerificationService } from './candidate-auth/candidate-em
 import { CandidateLoginLockout } from './candidate-auth/candidate-login-lockout.service';
 import { CandidatePasswordService } from './candidate-auth/candidate-password.service';
 import { CandidateSessionService } from './candidate-auth/candidate-session.service';
+import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
 
 /**
  * The webapp gateway: every endpoint the candidate webapp (PWA) calls lives in
@@ -20,13 +22,14 @@ import { CandidateSessionService } from './candidate-auth/candidate-session.serv
 @Module({
   // Secrets are passed per call: candidate and admin tokens never share one.
   // AuthenticationModule provides the shared Argon2id PasswordHasher.
-  imports: [JwtModule.register({}), AuthenticationModule, EmailModule],
+  imports: [JwtModule.register({}), AuthenticationModule, EmailModule, FirebaseModule],
   controllers: [CandidateAuthController],
   providers: [
     CandidateSessionService,
     CandidateAccountsService,
     CandidateEmailVerificationService,
     CandidatePasswordService,
+    CandidateSsoService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

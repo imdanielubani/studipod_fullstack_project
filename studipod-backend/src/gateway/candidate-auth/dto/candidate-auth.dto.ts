@@ -155,3 +155,16 @@ export class CandidateDeleteAccountDto {
   @MaxLength(MAX_PASSWORD_INPUT_LENGTH)
   password!: string;
 }
+
+export class CandidateFirebaseLogInDto {
+  @ApiProperty({
+    example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjFlOWdkazcifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2Vu…',
+    description:
+      'The Firebase Authentication ID token from Google or Apple sign-in in the webapp (`user.getIdToken()`). Valid about one hour; send it straight after the pop-up.',
+    maxLength: 8192,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(8192)
+  idToken!: string;
+}

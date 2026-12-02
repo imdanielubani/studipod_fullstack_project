@@ -91,3 +91,29 @@ export const passwordIncorrect = (): ApiException =>
     code: CODES.passwordIncorrect,
     message: 'Password is incorrect.',
   });
+
+export const ssoEmailHasPassword = (email: string): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.ssoEmailHasPassword,
+    message: 'This email already has a password. Log in with your email and password.',
+    meta: { email },
+  });
+
+export type SsoFailureReason =
+  'INVALID_TOKEN' | 'UNSUPPORTED_PROVIDER' | 'NO_EMAIL' | 'EMAIL_NOT_VERIFIED';
+
+export const ssoFailed = (reason: SsoFailureReason): ApiException =>
+  new ApiException({
+    status: HttpStatus.UNAUTHORIZED,
+    code: CODES.ssoFailed,
+    message: 'We couldn’t confirm that sign-in. Try again.',
+    meta: { reason },
+  });
+
+export const ssoUnavailable = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    code: CODES.ssoUnavailable,
+    message: 'Google and Apple sign-in aren’t available right now.',
+  });

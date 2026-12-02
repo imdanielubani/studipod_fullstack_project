@@ -301,8 +301,33 @@ model User {
   sessions            UserSession[]
   emailVerification   UserEmailVerification?
   passwordResetTokens UserPasswordResetToken[]
+  identities          UserIdentity[]
 
   @@map("users")
+}
+
+enum IdentityProvider {
+  GOOGLE
+  APPLE
+}
+
+/// A Google or Apple login linked to a candidate account (verified through Firebase Authentication).
+model UserIdentity {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  provider        IdentityProvider
+  /// The provider's own stable user ID (Google `sub`, Apple `sub`).
+  providerSubject String           @map("provider_subject") @db.VarChar(255)
+  /// The email the provider reported when the login was linked.
+  email           String           @db.Citext
+  lastUsedAt      DateTime         @map("last_used_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("user_identities")
 }
 
 /// The current email verification code of an unverified candidate (one per account).

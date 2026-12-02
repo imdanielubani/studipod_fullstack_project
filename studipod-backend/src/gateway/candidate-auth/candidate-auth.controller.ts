@@ -40,6 +40,7 @@ import { requestContext } from '../../common/utils/request-context';
 import { appConfig } from '../../config/app.config';
 import { jwtConfig } from '../../config/jwt.config';
 import { CandidateAccountsService } from './candidate-accounts.service';
+import { CandidateSsoService } from './candidate-sso.service';
 import { CANDIDATE_AUTH_DOC_ERRORS as E } from './candidate-auth.docs';
 import { CandidateAuthGuard, CurrentCandidate } from './candidate-auth.guard';
 import {
@@ -56,6 +57,7 @@ import {
 } from './candidate-session.service';
 import {
   CandidateDeleteAccountDto,
+  CandidateFirebaseLogInDto,
   CandidateForgotPasswordDto,
   CandidateLogInDto,
   CandidateLogOutDto,
@@ -91,6 +93,7 @@ export class CandidateAuthController {
     private readonly accounts: CandidateAccountsService,
     private readonly verification: CandidateEmailVerificationService,
     private readonly passwords: CandidatePasswordService,
+    private readonly sso: CandidateSsoService,
     @Inject(appConfig.KEY) app: ConfigType<typeof appConfig>,
     @Inject(jwtConfig.KEY) jwt: ConfigType<typeof jwtConfig>,
   ) {
@@ -147,6 +150,34 @@ export class CandidateAuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<CandidateSessionView> {
     return this.issue(reply, await this.accounts.logIn(body, requestContext(request)));
+  }
+
+  @Post('oauth/firebase')
+  @HttpCode(HttpStatus.OK)
+  @StrictRateLimit()
+  @UseGuards(TrustedOriginGuard)
+  @ApiTrustedOriginHeaders()
+  @ApiOperation({
+    summary: 'Log in with Google or Apple (Firebase)',
+    description:
+      'The webapp signs in with Firebase Authentication (Google or Apple pop-up) and sends the Firebase ID token. The API verifies it with the Firebase Admin SDK (signature, this project, expiry, not revoked) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD.',
+  })
+  @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
+  @ApiErrorResponses(
+    E.validation,
+    E.ssoFailed,
+    E.forbiddenOrigin,
+    E.accountSuspended,
+    E.ssoEmailHasPassword,
+    E.rateLimited,
+    E.ssoUnavailable,
+  )
+  async logInWithFirebase(
+    @Body() body: CandidateFirebaseLogInDto,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<CandidateSessionView> {
+    return this.issue(reply, await this.sso.logIn(body.idToken, requestContext(request)));
   }
 
   @Post('refresh')

@@ -58,4 +58,7 @@ export const CANDIDATE_AUTH_ERROR_CODES = {
   emailAlreadyVerified: 'EMAIL_ALREADY_VERIFIED',
   resetLinkInvalid: 'RESET_LINK_INVALID',
   passwordIncorrect: 'PASSWORD_INCORRECT',
+  ssoEmailHasPassword: 'SSO_EMAIL_HAS_PASSWORD',
+  ssoFailed: 'SSO_FAILED',
+  ssoUnavailable: 'SSO_UNAVAILABLE',
 } as const;

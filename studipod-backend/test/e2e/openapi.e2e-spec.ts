@@ -154,6 +154,7 @@ describe('OpenAPI document', () => {
     const expected: ReadonlyArray<readonly [string, string, string | null]> = [
       ['sign-up', '201', null],
       ['log-in', '200', null],
+      ['oauth/firebase', '200', null],
       ['refresh', '200', 'candidateRefreshCookie'],
       ['log-out', '204', 'candidateRefreshCookie'],
       ['email/verify', '200', 'candidateAccessToken'],
@@ -188,6 +189,11 @@ describe('OpenAPI document', () => {
     expect(examples(ops['email/resend'] as Documented, '429')).toEqual(['RESEND_TOO_SOON']);
     expect(examples(ops['password/reset'] as Documented, '410')).toEqual(['RESET_LINK_INVALID']);
     expect(examples(ops['account/delete'] as Documented, '403')).toEqual(['PASSWORD_INCORRECT']);
+    expect(examples(ops['oauth/firebase'] as Documented, '409')).toEqual([
+      'SSO_EMAIL_HAS_PASSWORD',
+    ]);
+    expect(examples(ops['oauth/firebase'] as Documented, '401')).toEqual(['SSO_FAILED']);
+    expect(examples(ops['oauth/firebase'] as Documented, '503')).toEqual(['SSO_UNAVAILABLE']);
 
     // Candidate and admin shapes never share a schema name (one would overwrite the other).
     const body = (op: unknown) =>
