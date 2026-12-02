@@ -22,7 +22,7 @@ type RequestOptions<T> = {
    * `null` for endpoints that answer without a body (202, 204).
    */
   schema: z.ZodType<T> | null;
-  /** Sent as JSON. */
+  /** Sent as JSON; a FormData (file upload) is sent as multipart. */
   body?: unknown;
   /** Sent as `Authorization: Bearer …`. */
   accessToken?: string;
@@ -57,10 +57,15 @@ export async function apiRequest<T>(
       headers: {
         Accept: 'application/json',
         'X-Request-Id': requestId,
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        // FormData sets its own multipart Content-Type with the boundary.
+        ...(body === undefined || body instanceof FormData
+          ? {}
+          : { 'Content-Type': 'application/json' }),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined
+        ? {}
+        : { body: body instanceof FormData ? body : JSON.stringify(body) }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (error: unknown) {

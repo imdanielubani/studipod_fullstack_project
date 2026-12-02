@@ -1,12 +1,14 @@
+import { getApiBaseUrl } from '@/config/env';
 import { ApiError } from '@/lib/api/api-error';
 
 import { ONBOARDING_ERROR_CODES, type OnboardingApi } from './contract';
+import { createHttpOnboardingApi } from './http-onboarding-api';
 
 export * from './contract';
 
 let onboardingApiPromise: Promise<OnboardingApi> | null = null;
 
-/** Used until the backend publishes candidate onboarding: every call reports it as unavailable. */
+/** For builds without an API URL: every call reports onboarding as unavailable. */
 function createUnavailableOnboardingApi(): OnboardingApi {
   const unavailable = () =>
     Promise.reject(
@@ -41,7 +43,14 @@ async function createOnboardingApi(): Promise<OnboardingApi> {
     const { createMockOnboardingApi } = await import('./mock-onboarding-api');
     return createMockOnboardingApi();
   }
-  return createUnavailableOnboardingApi();
+  let baseUrl: string | null;
+  try {
+    baseUrl = getApiBaseUrl();
+  } catch {
+    // A malformed API URL is a build mistake (next build also refuses it): fail closed.
+    baseUrl = null;
+  }
+  return baseUrl ? createHttpOnboardingApi(baseUrl) : createUnavailableOnboardingApi();
 }
 
 /** The onboarding API for this environment (created once per page load). */

@@ -1,14 +1,28 @@
 # Candidate onboarding: requirements for the backend
 
-**Status:** the webapp screens are built (design `11 · Onboarding & Profile Setup`). The
-backend modules involved (`candidates`, `profiles`, `examinations`, `subjects`,
-`study-preferences`, `availability`, `matching`, `file-storage`) have no candidate
-endpoints yet, so the webapp defines the **operations** it needs, not HTTP routes. Code:
-`src/features/onboarding/api/contract.ts`. Once the routes exist, an HTTP implementation of
-`OnboardingApi` replaces the "unavailable" one in `src/features/onboarding/api/index.ts`.
+**Status:** connected. studipod-backend serves every operation below
+(`src/gateway/onboarding`, Swagger tags "Candidate onboarding" and "Catalogue"). Code:
+`src/features/onboarding/api/contract.ts` and `http-onboarding-api.ts`.
 
-Until then, production builds report onboarding as unavailable, and development uses the
-built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`, shared with the authentication mock).
+With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, onboarding uses the real
+API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
+
+| Operation          | Route (`<API_URL>/…`)                                                | Auth         |
+| ------------------ | -------------------------------------------------------------------- | ------------ |
+| Get progress       | `GET onboarding`                                                     | Access token |
+| Save step          | `PUT onboarding/steps/{step}` (body: the answer; none for `welcome`) | Access token |
+| Skip step          | `POST onboarding/steps/{step}/skip`                                  | Access token |
+| Restart            | `POST onboarding/restart`                                            | Access token |
+| Finish             | `POST onboarding/finish`                                             | Access token |
+| Upload photo       | `PUT onboarding/photo` (multipart, field `photo`)                    | Access token |
+| List countries     | `GET catalogue/countries`                                            | None         |
+| List regions       | `GET catalogue/countries/{code}/regions`                             | None         |
+| Search professions | `GET catalogue/professions?query=`                                   | None         |
+| Request profession | `POST catalogue/professions/requests` (202)                          | Access token |
+| Education levels   | `GET catalogue/education-levels`                                     | None         |
+| List exams         | `GET catalogue/exams?countries=GB,US`                                | None         |
+| Request exam       | `POST catalogue/exams/requests` (202)                                | Access token |
+| List languages     | `GET catalogue/languages`                                            | None         |
 
 ## Flow
 
@@ -62,18 +76,21 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 | Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day                |
 | Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                                        |
 
-## Decisions to agree with the backend
+## Decisions agreed with the backend
 
-1. **Completion weights.** The design shows 0, 10, 40, 55, 65, 75, 85 and 90% after each
-   step and 100% with a photo. The mock uses Welcome 10, Location 15, Profession 15, Exam 15,
-   Subjects 10, Study style 10, Exam days 10, Visibility 5 and Photo 10. The backend owns
-   the real formula; the webapp only displays it.
-2. **Catalogues.** Countries, regions (with one or more timezones), professions, education
-   levels, exams per country and languages are served by the backend, kept up to date by
-   StudiPod. Requests for missing professions and exams go to a review queue.
-3. **Summaries.** Step summaries are formatted by the backend in the candidate's language.
-4. **Matching.** Finish returns suggested partners (name initial, profession, city,
-   availability phrase, match percentage). An empty list shows "No matches yet".
-5. **Onboarding status on log in.** The session's candidate carries `onboardingCompleted`.
-   Log in (email or Google/Apple) sends candidates to `/onboarding` until it is true, then
-   to the requested page or Home. Finishing onboarding must set it to true.
+1. **Completion weights:** Welcome 10, Location 15, Profession 15, Exam 15, Subjects 10,
+   Study style 10, Exam days 10, Visibility 5, photo 10. Skipped steps add nothing.
+2. **Catalogues:** served by the backend with the same IDs as the mock. Countries without a
+   detailed region list are one region (`all`) with the country's time zone, or a choice of
+   zones where it has several. Requests for missing professions and exams are stored for
+   review.
+3. **Summaries:** formatted by the backend (en-GB), the same wording as the mock.
+4. **Matching:** Finish suggests up to 3 finished, active candidates who share an exam and
+   are not invite-only; first-version score (shared exam 60, same exam month +15, shared
+   language +10, an exam day on the same date +10, same country +5, at most 99).
+5. **Onboarding status:** Finish sets the account's `onboardingCompleted`; Start again clears
+   it. Where you are and Your exam cannot be skipped and Finish requires them
+   (`ONBOARDING_INCOMPLETE`, `meta.missingSteps`).
+
+Other errors: `ONBOARDING_INVALID_ANSWER` (422, `details[0]` names the field) for answers
+not in the catalogue; `PHOTO_TOO_SMALL` (422) for photos under 128 × 128 pixels.

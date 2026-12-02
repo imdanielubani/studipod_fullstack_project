@@ -1,9 +1,10 @@
 import type { StepId } from '../lib/steps';
 
 /**
- * Candidate onboarding contract (design 11 · Onboarding & Profile Setup). The backend has not
- * published these endpoints yet, so this describes what the screens need rather than a
- * route list; see docs/api-integration/candidate-onboarding-requirements.md.
+ * Candidate onboarding contract (design 11 · Onboarding & Profile Setup). Served by
+ * studipod-backend under `/onboarding` and `/catalogue` (Swagger tags "Candidate onboarding"
+ * and "Catalogue"); see http-onboarding-api.ts and
+ * docs/api-integration/candidate-onboarding-requirements.md.
  */
 
 export const ONBOARDING_ERROR_CODES = {
