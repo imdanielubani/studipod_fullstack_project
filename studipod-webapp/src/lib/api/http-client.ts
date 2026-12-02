@@ -17,8 +17,15 @@ const errorEnvelopeSchema = z.object({
 
 type RequestOptions<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  /** Validates `data` of the success envelope; responses are never trusted unchecked. */
-  schema: z.ZodType<T>;
+  /**
+   * Validates `data` of the success envelope; responses are never trusted unchecked.
+   * `null` for endpoints that answer without a body (202, 204).
+   */
+  schema: z.ZodType<T> | null;
+  /** Sent as JSON. */
+  body?: unknown;
+  /** Sent as `Authorization: Bearer …`. */
+  accessToken?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
 };
@@ -31,7 +38,14 @@ type RequestOptions<T> = {
 export async function apiRequest<T>(
   baseUrl: string,
   path: string,
-  { method = 'GET', schema, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions<T>,
+  {
+    method = 'GET',
+    schema,
+    body,
+    accessToken,
+    signal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  }: RequestOptions<T>,
 ): Promise<T> {
   const timeout = AbortSignal.timeout(timeoutMs);
   const requestId = crypto.randomUUID();
@@ -40,7 +54,13 @@ export async function apiRequest<T>(
     response = await fetch(`${baseUrl}${path}`, {
       method,
       credentials: 'include',
-      headers: { Accept: 'application/json', 'X-Request-Id': requestId },
+      headers: {
+        Accept: 'application/json',
+        'X-Request-Id': requestId,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (error: unknown) {
@@ -55,10 +75,11 @@ export async function apiRequest<T>(
     });
   }
 
-  const body: unknown = await response.json().catch(() => undefined);
-  if (!response.ok) throw toApiError(response.status, body, requestId);
+  const payload: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) throw toApiError(response.status, payload, requestId);
+  if (schema === null) return undefined as T;
 
-  const parsed = z.object({ data: schema }).safeParse(body);
+  const parsed = z.object({ data: schema }).safeParse(payload);
   if (!parsed.success) {
     throw new ApiError({
       status: response.status,

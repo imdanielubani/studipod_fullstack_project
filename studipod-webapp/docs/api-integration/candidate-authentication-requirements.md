@@ -1,15 +1,27 @@
 # Candidate authentication: requirements for the backend
 
-**Status:** the webapp screens are built (design `10 · Authentication & Account`).
-**Refresh is live:** `POST /auth/refresh` (backend `src/gateway/candidate-auth`), used by the
-splash screen. The other operations are still requirements; the webapp defines the
-**operations** it needs, not HTTP routes. Code: `src/features/authentication/api/contract.ts`
-and `http-auth-api.ts`, which implements each operation as its backend route ships; the rest
-stay "unavailable".
+**Status:** connected. The backend serves every operation below except Google / Apple
+(studipod-backend `src/gateway/candidate-auth`, Swagger tag "Candidate authentication").
+Code: `src/features/authentication/api/contract.ts` and `http-auth-api.ts`.
 
-With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, the real API is used.
-Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`) for the screens
-whose routes are not built yet; the mock then answers refresh too.
+With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, every screen uses the real
+API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
+
+| Operation              | Route (`POST <API_URL>/…`)                  | Auth                    |
+| ---------------------- | ------------------------------------------- | ----------------------- |
+| Sign up                | `auth/sign-up` (201)                        | Origin + `X-Request-Id` |
+| Log in                 | `auth/log-in`                               | Origin + `X-Request-Id` |
+| Refresh                | `auth/refresh`                              | Refresh cookie          |
+| Log out                | `auth/log-out` (204), body `{ allDevices }` | Refresh cookie + token  |
+| Verify email           | `auth/email/verify`                         | Access token            |
+| Resend verification    | `auth/email/resend`                         | Access token            |
+| Request password reset | `auth/password/forgot` (202)                | None                    |
+| Validate reset link    | `auth/password/reset/validate`              | None                    |
+| Reset password         | `auth/password/reset` (204)                 | None                    |
+| Delete account         | `auth/account/delete` (204)                 | Access token            |
+| Google / Apple         | Not built: needs provider credentials       |                         |
+
+Routes needing the access token refresh once and retry if it has expired.
 
 ## Operations
 
@@ -46,19 +58,22 @@ No connection and 5xx responses show "Can’t reach StudiPod" / "Something went 
   expire after 1 hour; resetting logs out other devices by default.
 - Deleting an account needs "DELETE" plus the password (or Google / Apple).
 
-## Points to agree with the backend
+## Points agreed with the backend
 
-The design and the backend plan differ here; the webapp follows the design until agreed.
+The backend follows the design on each of these:
 
-1. **Existing email on sign-up.** The design shows "This email already has an account".
-   The backend plan says registration responses must not reveal whether an email is
-   registered. One of them has to change.
-2. **Reset link lifetime.** Design: 1 hour. Backend plan: 30 minutes.
-3. **Lockout.** Design: 5 tries, then 15 minutes. Backend plan: rate limited per IP and account.
-4. **Session length without "Keep me logged in".** Needs a session cookie (no `Max-Age`)
-   for the refresh token when `remember` is false.
-5. **Verification by link.** The email link needs its own endpoint; the webapp currently
-   verifies by code only.
+1. **Existing email on sign-up:** answered with `EMAIL_ALREADY_REGISTERED` (409). Log in and
+   password reset still never reveal whether an email has an account.
+2. **Reset link lifetime:** 1 hour.
+3. **Lockout:** 5 wrong passwords, then 15 minutes (`ACCOUNT_LOCKED`, 429, `meta.lockedUntil`),
+   plus the per-IP rate limit.
+4. **Session without "Keep me logged in":** a browser-session cookie (no `Max-Age`).
+5. **Verification by link:** the email carries the code and a link to the Verify email
+   screen, where the code is entered. There is no separate link-only verification.
+
+Extra codes the screens may receive: `ACCOUNT_SUSPENDED` (403, log in with the right
+password on a suspended account), `EMAIL_ALREADY_VERIFIED` (409, resend after verifying),
+and `CODE_INCORRECT` with `meta.reason: "EXPIRED"` for a code older than 24 hours.
 
 ## Development mock
 

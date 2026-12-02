@@ -1,10 +1,10 @@
 /**
  * Candidate authentication: what the webapp needs from studipod-backend.
  *
- * STATUS: `refresh` is served by the backend (`POST /auth/refresh`, see http-auth-api.ts).
- * The other operations are requirements only until their routes ship; they are documented
- * in docs/api-integration/candidate-authentication-requirements.md. Until then
- * development can use the mock for the other screens.
+ * STATUS: served by the backend under `/auth/*` (studipod-backend `src/gateway/candidate-auth`,
+ * Swagger tag "Candidate authentication"); see http-auth-api.ts. Only Google / Apple sign-in
+ * is not available yet. Operations, payloads and error codes are documented in
+ * docs/api-integration/candidate-authentication-requirements.md.
  */
 
 export type SsoProvider = 'google' | 'apple';

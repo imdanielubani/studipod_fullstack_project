@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { AuthApi, Session } from '@/features/authentication/api/contract';
+import { createHttpAuthApi } from '@/features/authentication/api/http-auth-api';
+import { ApiError } from '@/lib/api/api-error';
+import { useSessionStore } from '@/stores/session-store';
+
+const BASE = 'http://api.test/api/v1';
+
+const CANDIDATE = {
+  id: 'c1',
+  email: 'amara.okafor@example.com',
+  firstName: 'Amara',
+  lastName: 'Okafor',
+  emailVerified: false,
+  onboardingCompleted: false,
+};
+const session = (accessToken: string): Session => ({
+  accessToken,
+  accessTokenExpiresAt: '2026-12-02T10:15:00.000Z',
+  candidate: CANDIDATE,
+});
+
+const unavailable: Pick<AuthApi, 'logInWithProvider'> = {
+  logInWithProvider: () => Promise.reject(new Error('unavailable')),
+};
+
+type Reply = { status: number; body?: unknown };
+
+function serve(...replies: Reply[]) {
+  const fetch = vi.fn(() => {
+    const reply = replies.shift() ?? { status: 500 };
+    return Promise.resolve(
+      new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+        status: reply.status,
+      }),
+    );
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+function sent(fetch: ReturnType<typeof serve>, index: number) {
+  const [url, init] = (fetch.mock.calls[index] ?? []) as unknown as [string, RequestInit];
+  const headers = init.headers as Record<string, string>;
+  return {
+    url,
+    body: init.body ? (JSON.parse(String(init.body)) as unknown) : undefined,
+    authorization: headers.Authorization,
+    credentials: init.credentials,
+  };
+}
+
+const api = () => createHttpAuthApi(BASE, unavailable);
+
+beforeEach(() => {
+  useSessionStore.setState({ session: null });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('createHttpAuthApi', () => {
+  it('signs up and logs in through the candidate routes with cookies', async () => {
+    const fetch = serve(
+      { status: 201, body: { data: session('a1') } },
+      {
+        status: 200,
+        body: { data: session('a2') },
+      },
+    );
+    const input = {
+      firstName: 'Amara',
+      lastName: 'Okafor',
+      email: 'amara.okafor@example.com',
+      password: 'Harbour#Lantern92',
+      acceptedTerms: true as const,
+    };
+    await expect(api().signUp(input)).resolves.toEqual(session('a1'));
+    expect(sent(fetch, 0)).toMatchObject({
+      url: `${BASE}/auth/sign-up`,
+      body: input,
+      credentials: 'include',
+    });
+
+    await api().logIn({ email: input.email, password: input.password, remember: false });
+    expect(sent(fetch, 1)).toMatchObject({
+      url: `${BASE}/auth/log-in`,
+      body: { email: input.email, password: input.password, remember: false },
+    });
+  });
+
+  it('passes the backend error code and meta to the screens', async () => {
+    serve({
+      status: 401,
+      body: {
+        error: {
+          code: 'INVALID_CREDENTIALS',
+          message: 'Email or password is incorrect.',
+          meta: { attemptsRemaining: 3 },
+        },
+      },
+    });
+    const error = await api()
+      .logIn({ email: 'a@b.c', password: 'x', remember: true })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: 'INVALID_CREDENTIALS', meta: { attemptsRemaining: 3 } });
+  });
+
+  it('sends the in-memory access token to routes that need it', async () => {
+    useSessionStore.setState({ session: session('current') });
+    const fetch = serve({ status: 200, body: { data: { ...CANDIDATE, emailVerified: true } } });
+    await expect(api().verifyEmail({ code: '042917' })).resolves.toMatchObject({
+      emailVerified: true,
+    });
+    expect(sent(fetch, 0)).toMatchObject({
+      url: `${BASE}/auth/email/verify`,
+      body: { code: '042917' },
+      authorization: 'Bearer current',
+    });
+  });
+
+  it('refreshes once and retries when the access token has expired', async () => {
+    useSessionStore.setState({ session: session('expired') });
+    const fetch = serve(
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'x' } } },
+      { status: 200, body: { data: session('fresh') } },
+      { status: 200, body: { data: { resendAvailableAt: '2026-12-02T10:16:00.000Z' } } },
+    );
+    await expect(api().resendVerification()).resolves.toEqual({
+      resendAvailableAt: '2026-12-02T10:16:00.000Z',
+    });
+    expect(sent(fetch, 1).url).toBe(`${BASE}/auth/refresh`);
+    expect(sent(fetch, 2).authorization).toBe('Bearer fresh');
+    expect(useSessionStore.getState().session?.accessToken).toBe('fresh');
+  });
+
+  it('stops at Log in when the refresh is refused too', async () => {
+    useSessionStore.setState({ session: session('expired') });
+    serve(
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'x' } } },
+      { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'x' } } },
+    );
+    await expect(api().deleteAccount({ password: 'x' })).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('handles the routes that answer without a body', async () => {
+    useSessionStore.setState({ session: session('current') });
+    const fetch = serve({ status: 202 }, { status: 204 }, { status: 204 });
+    await expect(api().requestPasswordReset({ email: 'a@b.c' })).resolves.toBeUndefined();
+    await expect(
+      api().resetPassword({ token: 't', password: 'Copper!Meadow47', logOutOtherDevices: true }),
+    ).resolves.toBeUndefined();
+    await expect(api().logOut({ allDevices: true })).resolves.toBeUndefined();
+    expect(sent(fetch, 2)).toMatchObject({
+      url: `${BASE}/auth/log-out`,
+      body: { allDevices: true },
+      authorization: 'Bearer current',
+    });
+  });
+
+  it('validates a reset link', async () => {
+    serve({ status: 200, body: { data: { email: 'amara.okafor@example.com' } } });
+    await expect(api().validateResetToken({ token: 't' })).resolves.toEqual({
+      email: 'amara.okafor@example.com',
+    });
+  });
+});
