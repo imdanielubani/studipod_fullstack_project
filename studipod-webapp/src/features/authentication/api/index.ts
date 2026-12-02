@@ -1,12 +1,14 @@
+import { getApiBaseUrl } from '@/config/env';
 import { ApiError } from '@/lib/api/api-error';
 
 import { AUTH_ERROR_CODES, type AuthApi } from './contract';
+import { createHttpAuthApi } from './http-auth-api';
 
 export * from './contract';
 
 let authApiPromise: Promise<AuthApi> | null = null;
 
-/** Used until the backend publishes candidate authentication: every call reports it as unavailable. */
+/** For operations the backend does not serve yet (or builds without an API URL): reports them as unavailable. */
 function createUnavailableAuthApi(): AuthApi {
   const unavailable = () =>
     Promise.reject(
@@ -38,7 +40,15 @@ async function createAuthApi(): Promise<AuthApi> {
     const { createMockAuthApi } = await import('./mock-auth-api');
     return createMockAuthApi();
   }
-  return createUnavailableAuthApi();
+  const unavailable = createUnavailableAuthApi();
+  let baseUrl: string | null;
+  try {
+    baseUrl = getApiBaseUrl();
+  } catch {
+    // A malformed API URL is a build mistake (next build also refuses it): fail closed.
+    baseUrl = null;
+  }
+  return baseUrl ? createHttpAuthApi(baseUrl, unavailable) : unavailable;
 }
 
 /** The authentication API for this environment (created once per page load). */

@@ -1,8 +1,9 @@
 # Authentication and session architecture
 
-> **Status:** plan only. No authentication code exists in the webapp yet. The backend owns
-> every authentication and authorisation decision. Endpoint paths are deliberately not
-> listed: they come from the backend OpenAPI document once the authentication module exists.
+> **Status:** the start-up silent refresh is connected to the backend
+> (`POST /auth/refresh`, served by `studipod-backend/src/gateway/candidate-auth`). The other
+> flows below are still a plan. The backend owns every authentication and authorisation
+> decision; endpoint paths come from its OpenAPI document (tag "Candidate authentication").
 
 ## Principles
 
@@ -39,6 +40,16 @@ validated as a same-origin relative path to prevent open redirects.
 **Start-up.** A reload clears memory, so the app performs one **silent refresh** on start,
 with the [splash screen](../features/splash-screen.md) shown until it answers.
 Protected content is not rendered until it completes.
+
+Implemented in `src/features/authentication/api/check-session.ts`: `POST <API_URL>/auth/refresh`
+with `credentials: 'include'` and an `X-Request-Id` header (required by the backend's CSRF
+check). The response is validated with Zod and the session is kept in the in-memory store.
+
+| Answer                                              | Result                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `200` session                                       | Home, or onboarding until done                             |
+| `401`, any other 4xx, or a build without an API URL | Log in (fail closed)                                       |
+| No connection, timeout (8 s), `429` or `5xx`        | Retry after 2, 4, 8, 16, then every 30 s; "Slow" after 8 s |
 
 **Refresh.** Rotation on every use; reuse of an old refresh token revokes the token family
 (theft detection), which the webapp experiences as a forced sign-out.

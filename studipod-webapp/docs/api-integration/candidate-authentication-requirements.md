@@ -1,14 +1,15 @@
 # Candidate authentication: requirements for the backend
 
-**Status:** the webapp screens are built (design `10 · Authentication & Account`). The
-backend's candidate authentication is still a plan
-(`studipod-backend/docs/security/authentication-architecture.md`), so the webapp defines
-the **operations** it needs, not HTTP routes. Code: `src/features/authentication/api/contract.ts`.
-Once the backend publishes the routes, an HTTP implementation of `AuthApi` replaces the
-"unavailable" one in `src/features/authentication/api/index.ts`.
+**Status:** the webapp screens are built (design `10 · Authentication & Account`).
+**Refresh is live:** `POST /auth/refresh` (backend `src/gateway/candidate-auth`), used by the
+splash screen. The other operations are still requirements; the webapp defines the
+**operations** it needs, not HTTP routes. Code: `src/features/authentication/api/contract.ts`
+and `http-auth-api.ts`, which implements each operation as its backend route ships; the rest
+stay "unavailable".
 
-Until then, production builds report authentication as unavailable, and development uses
-the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
+With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, the real API is used.
+Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`) for the screens
+whose routes are not built yet; the mock then answers refresh too.
 
 ## Operations
 

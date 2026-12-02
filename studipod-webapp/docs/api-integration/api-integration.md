@@ -1,8 +1,10 @@
 # Backend API integration
 
-> **Status:** structure only. No API client or endpoint calls exist yet. Endpoints are taken
-> from the backend's OpenAPI document as each backend module ships; none are invented in
-> the webapp.
+> **Status:** the first endpoint is connected: `POST /auth/refresh` (splash screen), through
+> `src/lib/api/http-client.ts` (native `fetch`, `credentials: 'include'`, `X-Request-Id`,
+> 15-second timeout, typed `ApiError`, Zod-validated responses). The openapi-fetch layer
+> below replaces it once more endpoints ship. Endpoints are taken from the backend's
+> OpenAPI document as each backend module ships; none are invented in the webapp.
 
 ## Sources of truth
 

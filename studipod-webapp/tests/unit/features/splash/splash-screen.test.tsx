@@ -3,13 +3,28 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkSession } from '@/features/authentication/api/check-session';
+import type { Session } from '@/features/authentication/api/contract';
 import { SplashScreen } from '@/features/splash/components/splash-screen';
 import { SplashView } from '@/features/splash/components/splash-view';
 import { messages } from '@/i18n/messages';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+
+function sessionFor(onboardingCompleted: boolean): Session {
+  return {
+    accessToken: 'token',
+    accessTokenExpiresAt: '2026-12-02T10:15:00.000Z',
+    candidate: {
+      id: 'c1',
+      email: 'amara.okafor@example.com',
+      firstName: 'Amara',
+      lastName: 'Okafor',
+      emailVerified: true,
+      onboardingCompleted,
+    },
+  };
+}
 
 function withIntl(children: ReactNode) {
   return (
@@ -62,10 +77,11 @@ describe('SplashScreen', () => {
   });
 
   it.each([
-    ['signed-in', '/home'],
-    ['signed-out', '/login'],
-  ] as const)('sends a %s candidate to %s once the logo is shown', async (status, route) => {
-    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve(status)} />));
+    ['an onboarded', sessionFor(true), '/home'],
+    ['a not yet onboarded', sessionFor(false), '/onboarding'],
+    ['a signed-out', null, '/login'],
+  ] as const)('sends %s candidate to %s once the logo is shown', async (_, session, route) => {
+    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve(session)} />));
 
     await act(() => vi.advanceTimersByTimeAsync(0));
     // next/image reports the load after the image decodes, on a later tick.
@@ -78,7 +94,7 @@ describe('SplashScreen', () => {
   });
 
   it('keeps the splash up until the logo has loaded, even after a fast check', async () => {
-    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve('signed-out')} />));
+    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve(null)} />));
 
     await act(() => vi.advanceTimersByTimeAsync(0));
 
@@ -86,7 +102,7 @@ describe('SplashScreen', () => {
   });
 
   it('still leaves the splash if the logo fails to load', async () => {
-    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve('signed-out')} />));
+    render(withIntl(<SplashScreen year={2026} check={() => Promise.resolve(null)} />));
 
     await act(() => vi.advanceTimersByTimeAsync(0));
     fireEvent.error(screen.getByRole('img', { name: 'StudiPod' }));
@@ -101,9 +117,5 @@ describe('SplashScreen', () => {
     const src = logo.getAttribute('src') ?? '';
     expect(new URL(src, 'http://localhost').pathname).toBe('/images/studipod-logo-reverse.png');
     expect(logo.getAttribute('loading')).not.toBe('lazy');
-  });
-
-  it('fails closed to Log in until the candidate session endpoint exists', async () => {
-    await expect(checkSession(new AbortController().signal)).resolves.toBe('signed-out');
   });
 });

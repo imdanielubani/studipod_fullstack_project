@@ -51,3 +51,18 @@ export function getPublicEnv(): PublicEnv {
 
   return result.data;
 }
+
+/**
+ * Base URL of the REST API (including `/api/v1`), or null when this build has none.
+ * Reads only NEXT_PUBLIC_API_URL, so client code can call the API without the other
+ * public variables being set.
+ */
+export function getApiBaseUrl(): string | null {
+  const value = process.env.NEXT_PUBLIC_API_URL;
+  if (!value) return null;
+  const result = httpUrl.safeParse(value);
+  if (!result.success) {
+    throw new Error(`Invalid public environment configuration: NEXT_PUBLIC_API_URL`);
+  }
+  return result.data.replace(/\/+$/, '');
+}

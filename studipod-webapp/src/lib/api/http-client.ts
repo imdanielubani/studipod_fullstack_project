@@ -1,0 +1,92 @@
+import { z } from 'zod';
+
+import { ApiError, CLIENT_ERROR_CODES } from './api-error';
+
+/** Requests that get no answer by now fail as REQUEST_TIMEOUT. */
+export const DEFAULT_TIMEOUT_MS = 15_000;
+
+const errorEnvelopeSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    requestId: z.string().optional(),
+    details: z.array(z.object({ field: z.string(), issue: z.string() })).optional(),
+    meta: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+type RequestOptions<T> = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** Validates `data` of the success envelope; responses are never trusted unchecked. */
+  schema: z.ZodType<T>;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+/**
+ * Calls the Studipod REST API: sends cookies (`credentials: 'include'`) and a fresh
+ * `X-Request-Id`, which the API requires on cookie-authenticated routes (CSRF protection)
+ * and echoes in its logs. Every failure becomes an ApiError; `status` 0 means no response.
+ */
+export async function apiRequest<T>(
+  baseUrl: string,
+  path: string,
+  { method = 'GET', schema, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions<T>,
+): Promise<T> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const requestId = crypto.randomUUID();
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      method,
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'X-Request-Id': requestId },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+  } catch (error: unknown) {
+    // A caller's own abort is not an API failure: pass it through unchanged.
+    if (signal?.aborted) throw error;
+    const timedOut = timeout.aborted;
+    throw new ApiError({
+      status: 0,
+      code: timedOut ? CLIENT_ERROR_CODES.timeout : CLIENT_ERROR_CODES.network,
+      message: timedOut ? 'The request timed out.' : 'Could not reach the server.',
+      requestId,
+    });
+  }
+
+  const body: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) throw toApiError(response.status, body, requestId);
+
+  const parsed = z.object({ data: schema }).safeParse(body);
+  if (!parsed.success) {
+    throw new ApiError({
+      status: response.status,
+      code: CLIENT_ERROR_CODES.invalidResponse,
+      message: 'The server sent an unexpected response.',
+      requestId,
+    });
+  }
+  return parsed.data.data;
+}
+
+function toApiError(status: number, body: unknown, requestId: string): ApiError {
+  const envelope = errorEnvelopeSchema.safeParse(body);
+  if (!envelope.success) {
+    return new ApiError({
+      status,
+      code: CLIENT_ERROR_CODES.invalidResponse,
+      message: `The server answered ${status}.`,
+      requestId,
+    });
+  }
+  const { error } = envelope.data;
+  return new ApiError({
+    status,
+    code: error.code,
+    message: error.message,
+    requestId: error.requestId ?? requestId,
+    fieldErrors: error.details ?? [],
+    meta: error.meta ?? {},
+  });
+}

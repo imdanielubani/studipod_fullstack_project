@@ -1,12 +1,39 @@
-export type SessionStatus = 'signed-in' | 'signed-out';
+import { isApiError } from '@/lib/api/api-error';
+import { useSessionStore } from '@/stores/session-store';
 
-/** Resolves whether the candidate has a session. Rejects on network failure so callers can retry. */
-export type CheckSession = (signal: AbortSignal) => Promise<SessionStatus>;
+import { AUTH_ERROR_CODES, type Session } from './contract';
+import { loadAuthApi } from './index';
 
 /**
- * Start-up session check (docs/authentication/authentication-and-session.md).
- *
- * It becomes the silent refresh once the backend exposes the candidate refresh endpoint.
- * Until then the session state is unknown, so it fails closed and reports "signed out".
+ * Resolves the candidate's session (null when signed out). Rejects on network problems,
+ * timeouts, rate limiting and server errors so the caller can retry.
  */
-export const checkSession: CheckSession = () => Promise.resolve('signed-out');
+export type CheckSession = (signal: AbortSignal) => Promise<Session | null>;
+
+const TOO_MANY_REQUESTS = 429;
+
+/** Errors worth retrying: no answer yet, rather than a clear "no session". */
+function isTemporary(error: unknown): boolean {
+  if (!isApiError(error)) return true;
+  if (error.code === AUTH_ERROR_CODES.unavailable) return false;
+  return error.isRetryable || error.status === TOO_MANY_REQUESTS;
+}
+
+/**
+ * Start-up session check (docs/authentication/authentication-and-session.md): one silent
+ * refresh from the HttpOnly cookie. On success the session is kept in memory for the
+ * pages that follow. It fails closed: any clear refusal (401, an unknown 4xx, or a build
+ * without candidate authentication) means "signed out".
+ */
+export const checkSession: CheckSession = async (signal) => {
+  const api = await loadAuthApi();
+  try {
+    const session = await api.refresh({ signal });
+    useSessionStore.getState().setSession(session);
+    return session;
+  } catch (error: unknown) {
+    if (signal.aborted || isTemporary(error)) throw error;
+    useSessionStore.getState().clearSession();
+    return null;
+  }
+};

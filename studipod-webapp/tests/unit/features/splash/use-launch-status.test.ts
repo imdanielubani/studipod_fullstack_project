@@ -1,15 +1,31 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CheckSession, SessionStatus } from '@/features/authentication/api/check-session';
+import type { CheckSession } from '@/features/authentication/api/check-session';
+import type { Session } from '@/features/authentication/api/contract';
 import {
   LOADING_MESSAGE_DELAY_MS,
+  MAX_RETRY_DELAY_MS,
   RETRY_DELAY_MS,
+  retryDelay,
   SLOW_CONNECTION_DELAY_MS,
   useLaunchStatus,
 } from '@/features/splash/hooks/use-launch-status';
 
-const pending: CheckSession = () => new Promise<SessionStatus>(() => undefined);
+const pending: CheckSession = () => new Promise<Session | null>(() => undefined);
+
+const SESSION: Session = {
+  accessToken: 'token',
+  accessTokenExpiresAt: '2026-12-02T10:15:00.000Z',
+  candidate: {
+    id: 'c1',
+    email: 'amara.okafor@example.com',
+    firstName: 'Amara',
+    lastName: 'Okafor',
+    emailVerified: true,
+    onboardingCompleted: true,
+  },
+};
 
 function setOnline(isOnline: boolean): void {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(isOnline);
@@ -32,12 +48,12 @@ describe('useLaunchStatus', () => {
     vi.useRealTimers();
   });
 
-  it('reports the session status as soon as the check resolves', async () => {
-    const { onResolved } = renderLaunch(() => Promise.resolve('signed-in'));
+  it('reports the session as soon as the check resolves', async () => {
+    const { onResolved } = renderLaunch(() => Promise.resolve(SESSION));
 
     await act(() => vi.advanceTimersByTimeAsync(0));
 
-    expect(onResolved).toHaveBeenCalledWith('signed-in');
+    expect(onResolved).toHaveBeenCalledWith(SESSION);
   });
 
   it('moves from launch to loading to slow while the check is unanswered', async () => {
@@ -55,13 +71,32 @@ describe('useLaunchStatus', () => {
     const checkSession = vi
       .fn<CheckSession>()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce('signed-out');
+      .mockResolvedValueOnce(null);
     const { onResolved } = renderLaunch(checkSession);
 
     await act(() => vi.advanceTimersByTimeAsync(RETRY_DELAY_MS));
 
     expect(checkSession).toHaveBeenCalledTimes(2);
-    expect(onResolved).toHaveBeenCalledWith('signed-out');
+    expect(onResolved).toHaveBeenCalledWith(null);
+  });
+
+  it('backs off between retries, up to 30 seconds', async () => {
+    expect([1, 2, 3, 4, 5, 9].map(retryDelay)).toEqual([
+      2_000, 4_000, 8_000, 16_000, 30_000, 30_000,
+    ]);
+    expect(MAX_RETRY_DELAY_MS).toBe(30_000);
+
+    const checkSession = vi.fn<CheckSession>().mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLaunch(checkSession);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(checkSession).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(checkSession).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(3_999));
+    expect(checkSession).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(checkSession).toHaveBeenCalledTimes(3);
   });
 
   it('restarts the check and returns to loading when Try again is pressed', async () => {

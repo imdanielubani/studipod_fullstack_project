@@ -1,11 +1,10 @@
 /**
  * Candidate authentication: what the webapp needs from studipod-backend.
  *
- * STATUS: requirements only. The backend's candidate authentication is still a plan
- * (studipod-backend/docs/security/authentication-architecture.md), so no HTTP routes are
- * assumed here. The operations, payloads and error codes are documented in
- * docs/api-integration/candidate-authentication-requirements.md; the HTTP implementation
- * is added once the backend publishes the routes. Until then development uses the mock.
+ * STATUS: `refresh` is served by the backend (`POST /auth/refresh`, see http-auth-api.ts).
+ * The other operations are requirements only until their routes ship; they are documented
+ * in docs/api-integration/candidate-authentication-requirements.md. Until then
+ * development can use the mock for the other screens.
  */
 
 export type SsoProvider = 'google' | 'apple';
@@ -69,8 +68,8 @@ export interface AuthApi {
   logIn(input: { email: string; password: string; remember: boolean }): Promise<Session>;
   /** Opens the provider in a pop-up and resolves once the candidate is back. */
   logInWithProvider(input: { provider: SsoProvider; signal: AbortSignal }): Promise<Session>;
-  /** Exchanges the refresh cookie for a session; rejects when signed out. */
-  refresh(): Promise<Session>;
+  /** Exchanges the refresh cookie for a session; rejects (401) when signed out. */
+  refresh(input?: { signal?: AbortSignal }): Promise<Session>;
   verifyEmail(input: { code: string }): Promise<Candidate>;
   resendVerification(): Promise<VerificationChallenge>;
   /** Resolves whether or not the email has an account. */

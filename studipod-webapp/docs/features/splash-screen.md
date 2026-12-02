@@ -35,10 +35,13 @@ straight to Log in.
 
 ## Outcomes
 
-- Signed in: Home.
+- Signed in: Home, or onboarding while `candidate.onboardingCompleted` is false.
 - Signed out or session expired: Log in.
-- Until the backend exposes the candidate refresh endpoint, the check fails closed and
-  every start goes to Log in.
+
+The check is the backend's `POST /auth/refresh` (see
+[authentication and session](../authentication/authentication-and-session.md#flows)). Any
+clear refusal goes to Log in; only no connection, timeouts, rate limiting and server
+errors keep the splash retrying.
 
 ## Offline before the page loads
 
