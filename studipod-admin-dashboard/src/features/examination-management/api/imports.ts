@@ -6,9 +6,11 @@ export type ImportRecord = {
   fileName: string;
   list: ImportListKey;
   importedAt: string;
-  by: { name: string };
+  by: { id?: string | null; name: string };
   added: number;
   updated: number;
+  /** Rows already in the list as they are (from the server; the mock leaves it out). */
+  unchanged?: number;
   /** Template columns, for downloading the skipped rows. */
   columns: ReadonlyArray<string>;
   skipped: ReadonlyArray<Pick<CheckedRow, 'row' | 'values' | 'note' | 'display'>>;
@@ -19,37 +21,19 @@ export type RunImportInput = {
   fileName: string;
   columns: ReadonlyArray<string>;
   changes: ReadonlyArray<RowChange>;
+  /** Every row of the file in template column order; the server checks them again. */
+  rows: ReadonlyArray<{ row: number; values: ReadonlyArray<string> }>;
   skipped: ImportRecord['skipped'];
   by: { name: string };
   /** Called after each row with how many are done. */
   onProgress?: (done: number) => void;
 };
 
-/**
- * Where imports are saved and listed. There is no backend for imports yet:
- * development uses the in-browser mock, and other builds use the
- * unconnected service below.
- */
+/** Where imports are saved and listed: the API, or the in-browser mock in development. */
 export interface ImportsApi {
   listImports(): Promise<ImportRecord[]>;
   runImport(input: RunImportInput): Promise<ImportRecord>;
 }
-
-/** Thrown when an import is started where no import service is connected. */
-export class ImportsUnavailableError extends Error {
-  constructor() {
-    super('Importing isn’t connected yet.');
-    this.name = 'ImportsUnavailableError';
-  }
-}
-
-/** No import service: no history, and importing says so instead of failing silently. */
-const unconnectedImportsApi: ImportsApi = {
-  listImports: async () => [],
-  runImport: async () => {
-    throw new ImportsUnavailableError();
-  },
-};
 
 let importsApiPromise: Promise<ImportsApi> | null = null;
 
@@ -62,7 +46,12 @@ async function createImportsApi(): Promise<ImportsApi> {
     ]);
     return createMockImportsApi(await loadCatalogueApi());
   }
-  return unconnectedImportsApi;
+  const [{ createHttpImportsApi }, { createHttpClient }, { getPublicEnv }] = await Promise.all([
+    import('./http-imports-api'),
+    import('@/services/http/http-client'),
+    import('@/config/env'),
+  ]);
+  return createHttpImportsApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }
 
 /** The imports service for this environment (created once per page load). */

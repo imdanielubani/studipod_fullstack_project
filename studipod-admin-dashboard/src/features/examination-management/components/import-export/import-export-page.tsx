@@ -7,7 +7,7 @@ import { notify } from '@/components/ui/toast';
 import { useDisplayedSession } from '@/features/authentication/session/displayed-session';
 
 import { useRecentImports, useRunImport } from '../../api/import-queries';
-import { ImportsUnavailableError, type ImportRecord } from '../../api/imports';
+import type { ImportRecord } from '../../api/imports';
 import {
   useCountries,
   useExams,
@@ -179,6 +179,7 @@ export function ImportExportPage() {
         fileName: current.fileName,
         columns: current.columns,
         changes: rows.flatMap((row) => (row.change ? [row.change] : [])),
+        rows: current.rows.map(({ row, values }) => ({ row, values })),
         skipped: skipped.map(({ row, values, note, display }) => ({ row, values, note, display })),
         by: {
           name: administrator
@@ -189,26 +190,20 @@ export function ImportExportPage() {
       });
       const { many } = LIST_INFO[record.list];
       const changed = `${record.added.toLocaleString('en-GB')} ${many} added, ${record.updated.toLocaleString('en-GB')} updated.`;
+      // The server checks the rows again, so its skipped rows are the ones that count.
+      const skippedCount = record.skipped.length;
       notify.success({
         id: 'import-finished',
         title: 'Import finished',
         description:
-          skipped.length === 0
+          skippedCount === 0
             ? changed
             : isPhoneScreen()
-              ? `${changed} ${skipped.length} skipped.`
-              : `${changed} ${skipped.length} ${skipped.length === 1 ? 'row was' : 'rows were'} skipped — download them from Recent imports.`,
+              ? `${changed} ${skippedCount} skipped.`
+              : `${changed} ${skippedCount} ${skippedCount === 1 ? 'row was' : 'rows were'} skipped — download them from Recent imports.`,
       });
     } catch (error: unknown) {
-      if (error instanceof ImportsUnavailableError) {
-        notify.warning({
-          id: 'import-unavailable',
-          title: 'Importing isn’t connected yet',
-          description: 'Nothing was changed. You can still check files and export lists.',
-        });
-      } else {
-        notifyCatalogueFailure(error);
-      }
+      notifyCatalogueFailure(error);
     } finally {
       setProgress(null);
     }
