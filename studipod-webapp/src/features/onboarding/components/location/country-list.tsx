@@ -116,7 +116,11 @@ export function CountryList({ countries, selected, onToggle, isPhone }: CountryL
           </div>
         ))}
       </div>
-      <nav aria-label={t('index')} className="flex w-3.5 shrink-0 flex-col md:w-4">
+      {/* Letters share the height available, so the index never pushes the footer off short screens. */}
+      <nav
+        aria-label={t('index')}
+        className="flex min-h-0 w-3.5 shrink-0 flex-col justify-between overflow-hidden md:w-4 md:justify-start"
+      >
         {sections.map((section) => (
           <button
             key={section.key}
@@ -125,7 +129,7 @@ export function CountryList({ countries, selected, onToggle, isPhone }: CountryL
             aria-label={t('jumpTo', { letter: section.key })}
             aria-current={section.key === currentLetter || undefined}
             className={cn(
-              'h-4 cursor-pointer rounded-xs text-center text-caption transition-colors duration-150 ease-out',
+              'flex max-h-4 min-h-0 flex-1 basis-0 cursor-pointer items-center justify-center rounded-xs text-caption leading-none transition-colors duration-150 ease-out md:h-4 md:flex-none md:basis-auto',
               'focus-visible:shadow-focus focus-visible:outline-none',
               section.key === currentLetter ? 'text-link' : 'text-fg-tertiary hover:text-fg',
             )}

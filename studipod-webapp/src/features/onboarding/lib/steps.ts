@@ -29,6 +29,22 @@ export function stepRoute(step: StepId): Route {
   return `/onboarding/${step}` as Route;
 }
 
+/** `?from=setup`: the step was opened from the setup-complete screen to change one answer. */
+const FROM_SETUP = 'setup';
+
+/** A step opened from setup complete: saving returns there, Back returns without changes. */
+export function editFromSetupRoute(step: StepId): Route {
+  return `/onboarding/${step}?from=${FROM_SETUP}` as Route;
+}
+
+/** Whether the current page was opened from setup complete (read in event handlers only). */
+export function isEditingFromSetup(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('from') === FROM_SETUP
+  );
+}
+
 /** 1-based position, as shown in "Step 3 of 8". */
 export function stepNumber(step: StepId): number {
   return STEP_IDS.indexOf(step) + 1;

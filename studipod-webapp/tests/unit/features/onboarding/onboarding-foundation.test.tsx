@@ -8,7 +8,11 @@ import type { OnboardingProgress } from '@/features/onboarding/api/contract';
 import { createMockOnboardingApi } from '@/features/onboarding/api/mock-onboarding-api';
 import { ResumeView } from '@/features/onboarding/components/resume-view';
 import { StepTracker } from '@/features/onboarding/components/step-tracker';
+import { renderHook } from '@testing-library/react';
+
+import { useStepNavigation } from '@/features/onboarding/hooks/use-onboarding';
 import {
+  editFromSetupRoute,
   isStepId,
   nextStep,
   previousStep,
@@ -180,5 +184,28 @@ describe('ResumeView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     expect(push).toHaveBeenCalledWith('/onboarding/subjects', { transitionTypes: ['nav-forward'] });
+  });
+});
+
+describe('changing one answer from setup complete', () => {
+  it('saves back to the matching and returns to All set on Back', () => {
+    expect(editFromSetupRoute('exam-days')).toBe('/onboarding/exam-days?from=setup');
+    window.history.pushState({}, '', '/onboarding/exam-days?from=setup');
+    const { result } = renderHook(() => useStepNavigation('exam-days'));
+
+    result.current.goNext();
+    expect(push).toHaveBeenLastCalledWith('/onboarding/finding-partners', {
+      transitionTypes: ['nav-forward'],
+    });
+    result.current.goBack();
+    expect(push).toHaveBeenLastCalledWith('/onboarding/all-set', {
+      transitionTypes: ['nav-back'],
+    });
+
+    window.history.pushState({}, '', '/onboarding/exam-days');
+    result.current.goNext();
+    expect(push).toHaveBeenLastCalledWith('/onboarding/visibility', {
+      transitionTypes: ['nav-forward'],
+    });
   });
 });

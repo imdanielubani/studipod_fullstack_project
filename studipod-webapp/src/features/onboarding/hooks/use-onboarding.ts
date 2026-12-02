@@ -7,7 +7,14 @@ import { useCallback } from 'react';
 import { NAV_BACK, NAV_FORWARD } from '@/components/motion/page-transition';
 
 import { loadOnboardingApi, type AnswerFor, type OnboardingProgress } from '../api';
-import { ONBOARDING_ROUTES, nextStep, previousStep, stepRoute, type StepId } from '../lib/steps';
+import {
+  ONBOARDING_ROUTES,
+  isEditingFromSetup,
+  nextStep,
+  previousStep,
+  stepRoute,
+  type StepId,
+} from '../lib/steps';
 
 export const onboardingKeys = {
   progress: ['onboarding', 'progress'] as const,
@@ -25,11 +32,19 @@ export function useOnboardingProgress() {
   });
 }
 
-/** Moves between steps with the directional slide (forward → from the right). */
+/**
+ * Moves between steps with the directional slide (forward → from the right). A step opened
+ * from setup complete ("Change your exam days") goes back there instead: saving runs the
+ * matching again with the new answer, and Back returns without changes.
+ */
 export function useStepNavigation(step: StepId) {
   const router = useRouter();
 
   const goNext = useCallback(() => {
+    if (isEditingFromSetup()) {
+      router.push(ONBOARDING_ROUTES.findingPartners, { transitionTypes: [NAV_FORWARD] });
+      return;
+    }
     const next = nextStep(step);
     router.push(next ? stepRoute(next) : ONBOARDING_ROUTES.findingPartners, {
       transitionTypes: [NAV_FORWARD],
@@ -37,6 +52,10 @@ export function useStepNavigation(step: StepId) {
   }, [router, step]);
 
   const goBack = useCallback(() => {
+    if (isEditingFromSetup()) {
+      router.push(ONBOARDING_ROUTES.allSet, { transitionTypes: [NAV_BACK] });
+      return;
+    }
     const previous = previousStep(step);
     router.push(previous ? stepRoute(previous) : ONBOARDING_ROUTES.entry, {
       transitionTypes: [NAV_BACK],

@@ -7,14 +7,16 @@ import { useTranslations } from 'next-intl';
 
 import { ROUTES } from '@/constants/routes';
 
-import { stepRoute } from '../../lib/steps';
+import { editFromSetupRoute } from '../../lib/steps';
 import { FinishFrame } from './finish-frame';
 
 type Suggestion = { icon: string; label: string; href: Route };
 
 /**
  * No matches yet (design: empty All set): a users badge that pops in, the explanation, and
- * three ways to get matched sooner. The dashboard is the only action.
+ * two ways to get matched sooner. Each opens its step with the saved answers; saving there
+ * runs the matching again and comes back here, and Back returns without changes. The
+ * dashboard is the only action.
  */
 export function NoMatchesView({ examName }: { examName: string | null }) {
   const t = useTranslations('Onboarding.Finish.Empty');
@@ -23,17 +25,12 @@ export function NoMatchesView({ examName }: { examName: string | null }) {
     {
       icon: '/icons/onboarding/calendar-16-brand.svg',
       label: t('changeDays'),
-      href: stepRoute('exam-days'),
+      href: editFromSetupRoute('exam-days'),
     },
     {
       icon: '/icons/onboarding/users-16-brand.svg',
       label: t('everyone'),
-      href: stepRoute('visibility'),
-    },
-    {
-      icon: '/icons/onboarding/book-16-brand.svg',
-      label: examName ? t('studyGroup', { exam: examName }) : t('studyGroupNoExam'),
-      href: ROUTES.home,
+      href: editFromSetupRoute('visibility'),
     },
   ];
 

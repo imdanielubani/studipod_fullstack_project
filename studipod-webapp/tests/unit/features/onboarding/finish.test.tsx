@@ -209,14 +209,12 @@ describe('AllSetView', () => {
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Get matched sooner' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Change your exam days' }).getAttribute('href')).toBe(
-      '/onboarding/exam-days',
+      '/onboarding/exam-days?from=setup',
     );
     expect(
       screen.getByRole('link', { name: 'Let everyone on StudiPod find you' }).getAttribute('href'),
-    ).toBe('/onboarding/visibility');
-    expect(
-      screen.getByRole('link', { name: 'Join a Final FRCA study group' }).getAttribute('href'),
-    ).toBe('/home');
+    ).toBe('/onboarding/visibility?from=setup');
+    expect(screen.queryByRole('link', { name: /study group/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Go to my dashboard' }).getAttribute('href')).toBe(
       '/home',
     );

@@ -90,6 +90,27 @@ function FullScreenDialog({ open, labelledBy, onDismiss, children }: FullScreenD
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  // Match the visible area exactly (browser bars and the on-screen keyboard included), so the
+  // Done bar is never hidden below the screen on iOS or Android.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const viewport = window.visualViewport;
+    if (!open || !dialog || !viewport) return undefined;
+    const sync = () => {
+      dialog.style.height = `${viewport.height}px`;
+      dialog.style.top = `${viewport.offsetTop}px`;
+    };
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+      dialog.style.height = '';
+      dialog.style.top = '';
+    };
+  }, [open]);
+
   return (
     <dialog
       ref={dialogRef}
@@ -99,7 +120,8 @@ function FullScreenDialog({ open, labelledBy, onDismiss, children }: FullScreenD
         onDismiss();
       }}
       className={cn(
-        'fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 backdrop:bg-overlay',
+        // 100vh first for browsers without dvh; the effect above then tracks the visible area.
+        'fixed inset-x-0 top-0 m-0 h-[100vh] max-h-none w-full max-w-none overflow-hidden bg-surface p-0 backdrop:bg-overlay supports-[height:100dvh]:h-dvh',
         'open:animate-in open:duration-300 open:ease-drawer open:fade-in-0 open:slide-in-from-bottom-6',
         'motion-reduce:open:slide-in-from-bottom-0',
       )}
@@ -151,7 +173,13 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
 
   const chips =
     staged.length > 0 ? (
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-2',
+          // Many chips scroll in two rows on phones instead of pushing the list away.
+          isPhone && 'max-h-[60px] shrink-0 overflow-y-auto',
+        )}
+      >
         {isPhone ? null : <span className="text-caption text-fg-secondary">{tp('selected')}</span>}
         {staged.map((code) => (
           <Chip
@@ -203,8 +231,8 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
 
   if (isPhone) {
     return (
-      <div className="flex h-dvh flex-col">
-        <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2">
+      <div className="flex h-full flex-col">
+        <div className="flex min-h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 pt-[env(safe-area-inset-top)]">
           <IconButton label={tp('back')} onClick={onCancel} size={44}>
             <Image
               src="/icons/onboarding/chevron-left-24-strong.svg"
@@ -218,7 +246,7 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
             {tp('title')}
           </h2>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-[max(16px,env(safe-area-inset-left))] py-3">
           {search}
           {chips}
           {list}
