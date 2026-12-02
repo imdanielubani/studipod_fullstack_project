@@ -1,0 +1,67 @@
+# App shell
+
+Design `04 · Layout Patterns (Desktop, Tablet & Mobile Shell)`. Code: `src/features/app-shell`,
+routes under `src/app/(candidate)`. The example Home inside it lives in
+`src/features/dashboard` until the real Home (design 12) is built.
+
+The shell is UI only for now. The signed-in candidate comes from the session store; the
+navigation counts, notifications, search results and plan usage are labelled sample data
+(`lib/shell-data.ts`, `lib/search.ts`) until those services exist. No endpoints are assumed.
+
+## Layout by width
+
+| Width       | Sidebar                                                         | Top                                             | Content padding        |
+| ----------- | --------------------------------------------------------------- | ----------------------------------------------- | ---------------------- |
+| 1280px+     | 264px, collapses to the 72px rail; the choice is remembered     | 64px top bar: search (⌘K), Messages, bell, user | 8 top, 32 sides/bottom |
+| 1024–1279px | Starts on the rail; the rail logo expands it, remembered        | Same                                            | Same                   |
+| 768–1023px  | The rail; its logo opens the full sidebar over the page         | Top bar with the avatar only                    | 24                     |
+| Below 768px | None: a 64px tab bar (Home, Partners, Sessions, Messages, More) | 56px bar: title, Search, Notifications, avatar  | 16                     |
+
+Content is capped at 1200px. On tablet and up the sidebar and top bar stay put and only
+the content scrolls; on phones the page scrolls under the sticky bars. The sidebar choice
+is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal is stored.
+
+## Pieces
+
+- **Sidebar** (`sidebar.tsx`, `nav-link.tsx`, `upgrade-card.tsx`): Main menu, Study and
+  Others groups; counts become pink dots on the rail; the Upgrade card (Free plan only)
+  becomes a sparkle button. Rail links show their name in a tooltip.
+- **Top bar** (`top-bar.tsx`): the search field opens the palette; Messages links to the
+  inbox; the bell opens the notifications panel; the avatar opens the user menu (arrow keys,
+  Escape returns focus). Log out opens the existing confirmation.
+- **Search palette** (`search-palette.tsx`): ⌘K / Ctrl+K anywhere; combobox with grouped
+  results, ↑ ↓ to move, ↵ to open, esc to close. Phones use the `/search` page instead.
+- **Notifications** (`notifications-list.tsx`): All / Unread / Requests tabs, Mark all as
+  read, booking requests answered in place. Panel on tablet and up, `/notifications` page
+  on phones.
+- **Phones** (`mobile-bars.tsx`, `mobile-sheets.tsx`): pushed pages (Search,
+  Notifications) swap the tab bar for a Back bar; More and the account menu are bottom
+  sheets.
+- **Banners** (`shell-banner.tsx`): one at a time, most urgent first: Error › Offline ›
+  Verify email › Minutes low. Offline comes from the browser and Verify email from the
+  account; Retry refetches data and never reloads the page.
+- **Page states** (`page-states.tsx`): `loading.tsx` shows skeletons in the content while
+  the shell stays; `error.tsx` shows "We couldn’t load this page" with Try again and the
+  error reference; any unknown address (including screens not built yet) shows "Page not
+  found" inside the shell through `[...missing]`.
+
+## Motion
+
+- Rail labels, headings and the Upgrade card fade in when the sidebar expands; links ease
+  their colours over 150ms; the rail logo crossfades to the Expand icon with a tooltip.
+- Dropdowns fade and grow from 96% out of their top-right corner (150ms).
+- The search palette is opened often and from the keyboard, so it appears at once; only
+  the scrim fades.
+- The tablet drawer and phone sheets slide in on the drawer curve and leave faster.
+- The active tab's bar grows in; banners rise in; state cards pop in; skeletons pulse.
+- Pages fade between each other (`PageTransition`); the shell does not move.
+- Reduced motion keeps the fades and drops movement and the skeleton pulse.
+
+## Open design questions
+
+- Content cap: the notes say 1200px, the frames run wider with the rail. Built to the notes.
+- Notification and user menus: the frames align them differently on desktop and tablet;
+  both are aligned to their trigger's right edge.
+- The phone Back bar's "⋯" button has no menu designed, so it is left out.
+- The design's Messages two-pane layout and Settings layout belong to those screens and
+  are built with them.

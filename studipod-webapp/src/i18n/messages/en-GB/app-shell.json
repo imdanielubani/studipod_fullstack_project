@@ -1,0 +1,144 @@
+{
+  "Shell": {
+    "appName": "StudiPod",
+    "logoAlt": "StudiPod",
+    "homeLink": "StudiPod home",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "Nav": {
+      "label": "Main navigation",
+      "withCount": "{label}, {count}",
+      "home": "Home",
+      "partners": "Find partners",
+      "sessions": "Sessions",
+      "calendar": "Calendar",
+      "messages": "Messages",
+      "groups": "Groups",
+      "examDirectory": "Exam directory",
+      "myExams": "My exams",
+      "availability": "Availability",
+      "resources": "Resources",
+      "settings": "Settings",
+      "help": "Help & support"
+    },
+    "Groups": {
+      "main": "Main menu",
+      "study": "Study",
+      "others": "Others"
+    },
+    "Upgrade": {
+      "title": "Upgrade to Plus",
+      "body": "More video minutes and unlimited partner requests.",
+      "videoMinutes": "Video minutes",
+      "usage": "{used} of {limit} min",
+      "seePlans": "See plans"
+    },
+    "TopBar": {
+      "messages": "Messages",
+      "messagesUnread": "Messages, {count} unread",
+      "notifications": "Notifications",
+      "notificationsUnread": "Notifications, new"
+    },
+    "Search": {
+      "placeholder": "Search partners, exams, groups",
+      "shortcut": "⌘K",
+      "dialogLabel": "Search",
+      "inputLabel": "Search StudiPod",
+      "resultsLabel": "Results",
+      "escKey": "esc",
+      "noResults": "No results for “{query}”. Try a partner’s name, an exam or a group.",
+      "sections": {
+        "partners": "Partners",
+        "groups": "Groups",
+        "resources": "Resources",
+        "actions": "Actions"
+      },
+      "hints": {
+        "move": "↑ ↓ to move",
+        "open": "↵ to open",
+        "close": "esc to close"
+      },
+      "clear": "Clear search"
+    },
+    "Account": {
+      "open": "Account menu for {name}",
+      "menuLabel": "Account",
+      "emailAndPlan": "{email} · {plan} plan",
+      "planOnly": "{plan} plan",
+      "plan": {
+        "free": "Free",
+        "plus": "Plus"
+      },
+      "profile": "My profile",
+      "myExams": "My exams",
+      "subscription": "Subscription & billing",
+      "settings": "Settings",
+      "help": "Help & support",
+      "logOut": "Log out"
+    },
+    "Notifications": {
+      "title": "Notifications",
+      "markAllRead": "Mark all as read",
+      "viewAll": "View all notifications",
+      "filtersLabel": "Show notifications",
+      "tabs": {
+        "all": "All",
+        "unread": "Unread · {count}",
+        "requests": "Requests"
+      },
+      "empty": {
+        "all": "You’re all caught up.",
+        "unread": "No unread notifications.",
+        "requests": "No booking requests waiting for you."
+      },
+      "unread": "unread",
+      "accept": "Accept",
+      "decline": "Decline"
+    },
+    "MobileBar": {
+      "back": "Back",
+      "search": "Search",
+      "searchTitle": "Search"
+    },
+    "TabBar": {
+      "label": "Main",
+      "home": "Home",
+      "partners": "Partners",
+      "sessions": "Sessions",
+      "messages": "Messages",
+      "more": "More"
+    },
+    "More": {
+      "title": "More"
+    },
+    "Banner": {
+      "dismiss": "Dismiss",
+      "error": {
+        "message": "Payment failed. Update your card to keep Plus.",
+        "action": "Update card"
+      },
+      "offline": {
+        "message": "You’re offline. Changes will be saved when you reconnect.",
+        "action": "Retry"
+      },
+      "verifyEmail": {
+        "message": "Verify your email to book sessions and send messages. We sent a link to {email}.",
+        "action": "Resend email"
+      },
+      "minutesLow": {
+        "message": "{minutes, plural, one {# video minute} other {# video minutes}} left this month. Sessions won’t be cut off mid-sentence, but new ones need minutes.",
+        "action": "Upgrade to Plus"
+      }
+    },
+    "States": {
+      "errorTitle": "We couldn’t load this page",
+      "errorBody": "Something went wrong on our side. Your sessions and messages are safe — try again in a moment.",
+      "errorReference": "Error reference: {reference} · share it with support if this keeps happening",
+      "tryAgain": "Try again",
+      "goHome": "Go to Home",
+      "notFoundTitle": "Page not found",
+      "notFoundBody": "The link may be broken, or the page was moved or deleted.",
+      "contactSupport": "Contact support"
+    }
+  }
+}

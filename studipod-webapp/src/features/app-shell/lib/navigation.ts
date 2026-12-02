@@ -1,0 +1,122 @@
+import type { Route } from 'next';
+
+import { ROUTES } from '@/constants/routes';
+
+import type { ShellIconName } from '../components/shell-icon';
+
+/** Every destination the shell links to. Screens not built yet open the in-shell "Page not found". */
+export const SHELL_ROUTES = {
+  home: ROUTES.home,
+  partners: '/partners' as Route,
+  sessions: '/sessions' as Route,
+  calendar: '/calendar' as Route,
+  messages: '/messages' as Route,
+  groups: '/groups' as Route,
+  examDirectory: '/exams' as Route,
+  myExams: '/my-exams' as Route,
+  availability: '/availability' as Route,
+  resources: '/resources' as Route,
+  settings: '/settings' as Route,
+  help: ROUTES.help,
+  notifications: '/notifications' as Route,
+  search: '/search' as Route,
+  profile: '/profile' as Route,
+  subscription: '/subscription' as Route,
+  plans: '/subscription/plans' as Route,
+} as const satisfies Record<string, Route>;
+
+export type NavId =
+  | 'home'
+  | 'partners'
+  | 'sessions'
+  | 'calendar'
+  | 'messages'
+  | 'groups'
+  | 'examDirectory'
+  | 'myExams'
+  | 'availability'
+  | 'resources'
+  | 'settings'
+  | 'help';
+
+/** Count shown on a link: pending session requests, unread messages. */
+export type BadgeSource = 'sessionRequests' | 'unreadMessages';
+
+export type NavItem = {
+  id: NavId;
+  href: Route;
+  icon: ShellIconName;
+  badge?: BadgeSource;
+};
+
+export type NavGroup = {
+  id: 'main' | 'study' | 'others';
+  /** "Others" has no visible heading. */
+  hasHeading: boolean;
+  items: readonly NavItem[];
+};
+
+const item = (id: NavId, icon: ShellIconName, badge?: BadgeSource): NavItem => ({
+  id,
+  href: SHELL_ROUTES[id],
+  icon,
+  ...(badge ? { badge } : {}),
+});
+
+/** Sidebar navigation (design 04 · Layout Patterns, navigation map). */
+export const MAIN_GROUP: NavGroup = {
+  id: 'main',
+  hasHeading: true,
+  items: [
+    item('home', 'home'),
+    item('partners', 'search-user'),
+    item('sessions', 'video', 'sessionRequests'),
+    item('calendar', 'calendar'),
+    item('messages', 'message', 'unreadMessages'),
+    item('groups', 'groups'),
+    item('examDirectory', 'search'),
+  ],
+};
+
+export const STUDY_GROUP: NavGroup = {
+  id: 'study',
+  hasHeading: true,
+  items: [item('myExams', 'book'), item('availability', 'clock'), item('resources', 'folder')],
+};
+
+export const OTHERS_GROUP: NavGroup = {
+  id: 'others',
+  hasHeading: false,
+  items: [item('settings', 'settings'), item('help', 'help')],
+};
+
+export type TabItem = NavItem & { id: 'home' | 'partners' | 'sessions' | 'messages' };
+
+/** Phones: five tabs; "More" opens a sheet with everything else. */
+export const TAB_ITEMS: readonly TabItem[] = [
+  { ...item('home', 'home'), id: 'home' },
+  { ...item('partners', 'search-user'), id: 'partners' },
+  { ...item('sessions', 'video'), id: 'sessions' },
+  { ...item('messages', 'message', 'unreadMessages'), id: 'messages' },
+];
+
+/** Shortcuts at the top of the phone "More" sheet. */
+export const MORE_SHORTCUTS: readonly NavItem[] = [
+  item('calendar', 'calendar'),
+  item('groups', 'groups'),
+  item('examDirectory', 'search'),
+  item('myExams', 'book'),
+  item('availability', 'clock'),
+  item('resources', 'folder'),
+];
+
+/** Whether a link belongs to the current page (its own path or anything below it). */
+export function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The navigation entry for the current page, used for the phone top bar title. */
+export function navIdForPath(pathname: string): NavId | null {
+  const all = [...MAIN_GROUP.items, ...STUDY_GROUP.items, ...OTHERS_GROUP.items];
+  return all.find((entry) => isActivePath(pathname, entry.href))?.id ?? null;
+}

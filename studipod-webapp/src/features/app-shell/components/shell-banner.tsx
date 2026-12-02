@@ -1,0 +1,151 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { ROUTES } from '@/constants/routes';
+import { useOnlineStatus } from '@/hooks/use-online-status';
+import { cn } from '@/lib/utilities/cn';
+
+import { SHELL_ROUTES } from '../lib/navigation';
+import type { ShellData } from '../lib/shell-data';
+import { ShellIcon, type ShellIconName } from './shell-icon';
+
+/** Most urgent first: only the first applicable banner shows. */
+export const BANNER_PRIORITY = ['error', 'offline', 'verifyEmail', 'minutesLow'] as const;
+export type BannerKind = (typeof BANNER_PRIORITY)[number];
+
+const KIND_STYLE: Record<
+  BannerKind,
+  { icon: ShellIconName; box: string; tint: string; role: 'alert' | 'status' }
+> = {
+  error: {
+    icon: 'alert',
+    box: 'bg-danger-bg border-danger-subtle',
+    tint: 'text-icon-danger',
+    role: 'alert',
+  },
+  offline: {
+    icon: 'wifi-off',
+    box: 'bg-warning-bg border-warning-subtle',
+    tint: 'text-icon-warning',
+    role: 'alert',
+  },
+  verifyEmail: {
+    icon: 'mail',
+    box: 'bg-info-bg border-info-subtle',
+    tint: 'text-icon-brand',
+    role: 'status',
+  },
+  minutesLow: {
+    icon: 'video',
+    box: 'bg-warning-bg border-warning-subtle',
+    tint: 'text-icon-warning',
+    role: 'status',
+  },
+};
+
+/** Video minutes left at which the "minutes low" banner shows. */
+export const MINUTES_LOW_THRESHOLD = 10;
+
+type BannerProps = {
+  kind: BannerKind;
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+  onDismiss: () => void;
+  dismissLabel: string;
+};
+
+/**
+ * Page-level banner (design "Banner") under the top bar: icon, message, one action and a
+ * close button. Rises in when it appears.
+ */
+export function Banner({
+  kind,
+  message,
+  actionLabel,
+  onAction,
+  onDismiss,
+  dismissLabel,
+}: BannerProps) {
+  const style = KIND_STYLE[kind];
+  return (
+    <div
+      role={style.role}
+      className={cn(
+        'flex animate-enter items-center gap-3 rounded-lg border py-3 pr-2 pl-4 md:pr-3',
+        style.box,
+      )}
+    >
+      <ShellIcon name={style.icon} size={20} className={style.tint} />
+      <p className="min-w-0 flex-1 text-body-sm text-fg">{message}</p>
+      <button
+        type="button"
+        onClick={onAction}
+        className="shrink-0 cursor-pointer rounded-sm text-body-md font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        {actionLabel}
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={dismissLabel}
+        className="-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-icon transition-colors duration-150 ease-out hover:bg-black/5 focus-visible:shadow-focus focus-visible:outline-none md:size-8"
+      >
+        <ShellIcon name="x" size={18} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Chooses the banner for the shell: offline comes from the browser, verify email from the
+ * signed-in account, and minutes low from plan usage. Payment errors need the billing
+ * service, which does not exist yet. A dismissed banner stays hidden for this visit.
+ */
+export function ShellBanner({
+  data,
+  isEmailVerified,
+}: {
+  data: ShellData;
+  isEmailVerified: boolean;
+}) {
+  const t = useTranslations('Shell.Banner');
+  const isOnline = useOnlineStatus();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [dismissed, setDismissed] = useState<ReadonlySet<BannerKind>>(new Set());
+  const minutesLeft = Math.max(data.videoMinutes.limit - data.videoMinutes.used, 0);
+
+  const applies: Record<BannerKind, boolean> = {
+    error: false,
+    offline: !isOnline,
+    verifyEmail: data.user !== null && !isEmailVerified,
+    minutesLow: data.plan === 'free' && minutesLeft <= MINUTES_LOW_THRESHOLD,
+  };
+  const kind = BANNER_PRIORITY.find((value) => applies[value] && !dismissed.has(value));
+  if (!kind) return null;
+
+  const actions: Record<BannerKind, () => void> = {
+    error: () => router.push(SHELL_ROUTES.subscription),
+    // Retry reloads the page's data, never the page, so nothing typed is lost.
+    offline: () => void queryClient.refetchQueries({ type: 'active' }),
+    verifyEmail: () => router.push(ROUTES.verifyEmail),
+    minutesLow: () => router.push(SHELL_ROUTES.plans),
+  };
+
+  return (
+    <Banner
+      key={kind}
+      kind={kind}
+      message={t(`${kind}.message`, { email: data.user?.email ?? '', minutes: minutesLeft })}
+      actionLabel={t(`${kind}.action`)}
+      onAction={actions[kind]}
+      onDismiss={() => setDismissed((set) => new Set([...set, kind]))}
+      dismissLabel={t('dismiss')}
+    />
+  );
+}

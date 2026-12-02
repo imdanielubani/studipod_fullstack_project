@@ -4,7 +4,8 @@ Each product capability has a folder in `src/features`. Implemented so far: `spl
 ([splash screen](splash-screen.md)), `authentication` (sign up, log in, Google/Apple, verify
 email, forgot and reset password, log out and delete account dialogs; see
 [requirements](../api-integration/candidate-authentication-requirements.md)) and
-`onboarding` ([onboarding & profile set-up](onboarding.md)).
+`onboarding` ([onboarding & profile set-up](onboarding.md)) and `app-shell` (the
+[signed-in app frame](app-shell.md), with an example Home in `dashboard`).
 The other folders are reserved.
 
 ## Module layout
@@ -28,6 +29,7 @@ Create only the subfolders a feature needs.
 | ---------------- | ---------------------------------------------------- | --------------------------------------------- | ------------------ |
 | `authentication` | Sign-in, registration, verification, password reset  | `authentication`, `users`                     | Yes                |
 | `onboarding`     | First-run profile, examination and preference set-up | `candidates`, `profiles`, `study-preferences` | Yes                |
+| `app-shell`      | Sidebar, top bars, tab bar, menus, banners, states   | Aggregates several modules                    | Partly             |
 | `dashboard`      | Overview of upcoming sessions, matches, tasks        | Aggregates several modules                    | Yes                |
 | `profile`        | Candidate profile and background                     | `candidates`, `profiles`                      | Yes                |
 | `examinations`   | Examination selection                                | `examinations`                                | Yes                |

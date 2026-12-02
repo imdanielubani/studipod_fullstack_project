@@ -391,6 +391,17 @@
     opacity: 0;
   }
 }
+/* Plan usage fill growing from the left, and the profile ring drawing itself (Home, sidebar). */
+@keyframes usage-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-from);
+  }
+}
 @keyframes vt-fade-out {
   to {
     opacity: 0;

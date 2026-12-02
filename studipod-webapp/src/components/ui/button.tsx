@@ -6,11 +6,12 @@ import { cn } from '@/lib/utilities/cn';
 
 /**
  * Buttons from the design system: 44px on tablet and desktop, 48px on phones (the mobile frames use
- * larger touch targets), radius 8, 14/20 medium label.
+ * larger touch targets), radius 8, 14/20 medium label. The app shell also uses compact sizes:
+ * `md` (40px, page actions and popups) and `sm` (32px, actions inside a list row).
  */
 export const buttonVariants = cva(
   [
-    'relative inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-5 md:h-11',
+    'relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md',
     'text-body-md font-medium whitespace-nowrap',
     // Press feedback: a 3% squeeze that springs back (160ms, strong ease-out).
     'transition-[background-color,border-color,color,box-shadow,transform] duration-160 ease-out active:not-disabled:scale-[0.97]',
@@ -35,9 +36,14 @@ export const buttonVariants = cva(
           'aria-busy:hover:bg-action-danger',
         ],
       },
+      size: {
+        default: 'h-12 px-5 md:h-11',
+        md: 'h-10 px-4',
+        sm: 'h-8 px-3',
+      },
       fullWidth: { true: 'w-full', false: '' },
     },
-    defaultVariants: { variant: 'primary', fullWidth: false },
+    defaultVariants: { variant: 'primary', size: 'default', fullWidth: false },
   },
 );
 
@@ -51,6 +57,7 @@ type ButtonProps = ComponentProps<'button'> &
 export function Button({
   className,
   variant,
+  size,
   fullWidth,
   isLoading = false,
   loadingLabel,
@@ -62,7 +69,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={cn(buttonVariants({ variant, fullWidth }), className)}
+      className={cn(buttonVariants({ variant, size, fullWidth }), className)}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       {...props}

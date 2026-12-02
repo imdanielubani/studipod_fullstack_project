@@ -1,0 +1,210 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+
+import { LogOutDialog } from '@/features/authentication/components/log-out-dialog';
+import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utilities/cn';
+import { useSessionStore } from '@/stores/session-store';
+
+import { isActivePath, navIdForPath, SHELL_ROUTES } from '../lib/navigation';
+import { useShellData } from '../lib/shell-data';
+import { setSidebarPreference, useSidebarPreference } from '../lib/sidebar-preference';
+import { markInAppNavigation, MobileTopBar, TabBar } from './mobile-bars';
+import { MoreSheet, UserSheet } from './mobile-sheets';
+import { SearchPalette } from './search-palette';
+import { ShellBanner } from './shell-banner';
+import { Sidebar } from './sidebar';
+import { SidebarDrawer } from './sidebar-drawer';
+import { TopBar } from './top-bar';
+
+/** Laptops (1024+) can expand the rail in place; wide desktops (1280+) start expanded. */
+const LAPTOP_UP = '(min-width: 1024px)';
+const DESKTOP_UP = '(min-width: 1280px)';
+
+type LogOutOrigin = 'account' | 'more';
+
+/** Focus the first matching element that is actually shown (both layouts are in the DOM). */
+function focusVisible(selector: string): void {
+  const target = Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+    (element) => element.offsetParent !== null,
+  );
+  target?.focus();
+}
+
+/** Phone pages pushed over a tab: Back in the top bar and no tab bar. */
+const PUSHED_PAGES = [SHELL_ROUTES.notifications, SHELL_ROUTES.search] as const;
+
+/**
+ * Candidate app frame (design 04 · Layout Patterns).
+ * - Desktop (1280+): 264px sidebar, collapsible to the 72px rail; the choice is remembered.
+ * - Laptop (1024–1279): starts on the rail; expands with the logo, remembered.
+ * - Tablet (768–1023): the rail; its logo opens the full sidebar over the page.
+ * - Phones: a 56px top bar, the page and a 64px tab bar; menus are bottom sheets.
+ * On tablet and up the sidebar and top bar stay put and only the content scrolls; on phones
+ * the page scrolls under the sticky bars. Banners sit at the top of the content.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const t = useTranslations('Shell');
+  const pathname = usePathname();
+  const data = useShellData();
+  const isEmailVerified = useSessionStore(
+    (state) => state.session?.candidate.emailVerified ?? true,
+  );
+
+  const isTabletUp = useMediaQuery(TABLET_UP);
+  const isLaptopUp = useMediaQuery(LAPTOP_UP);
+  const isDesktopUp = useMediaQuery(DESKTOP_UP);
+  const preference = useSidebarPreference();
+  const isRail = !isLaptopUp || (preference ? preference === 'collapsed' : !isDesktopUp);
+
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [logOutFrom, setLogOutFrom] = useState<LogOutOrigin | null>(null);
+
+  // A modal hidden by a breakpoint would leave the page inert: close the overlays that
+  // belong to the other layout when the window crosses one (rotation, resizing).
+  const [layout, setLayout] = useState(`${isTabletUp}-${isLaptopUp}`);
+  if (layout !== `${isTabletUp}-${isLaptopUp}`) {
+    setLayout(`${isTabletUp}-${isLaptopUp}`);
+    setIsDrawerOpen(false);
+    setIsMoreOpen(false);
+    setIsAccountOpen(false);
+  }
+
+  useEffect(() => {
+    markInAppNavigation(pathname);
+  }, [pathname]);
+
+  // ⌘K / Ctrl+K opens search anywhere in the app, unless another popup is already open.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      if (document.querySelector('dialog[open]')) return;
+      setIsSearchOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const toggleSidebar = () => {
+    if (!isLaptopUp) {
+      setIsDrawerOpen(true);
+      return;
+    }
+    setSidebarPreference(isRail ? 'expanded' : 'collapsed');
+    // The button swaps between the rail logo and the panel button: keep focus on it.
+    requestAnimationFrame(() => focusVisible('[data-sidebar-toggle]'));
+  };
+
+  const openLogOut = (from: LogOutOrigin) => {
+    setIsMoreOpen(false);
+    setIsAccountOpen(false);
+    setLogOutFrom(from);
+  };
+
+  // The menu that opened Log out is gone by now: return focus to what opened that menu.
+  const closeLogOut = () => {
+    const from = logOutFrom;
+    setLogOutFrom(null);
+    requestAnimationFrame(() =>
+      focusVisible(from === 'more' ? '[data-more-trigger]' : '[data-account-trigger]'),
+    );
+  };
+
+  // Full sidebar or rail. With no remembered choice the width decides in CSS, so the first
+  // paint is already right (the rail below 1280px, the full sidebar from 1280px).
+  const railClass =
+    preference === 'collapsed'
+      ? 'md:flex'
+      : preference === 'expanded'
+        ? 'md:flex lg:hidden'
+        : 'md:flex xl:hidden';
+  const fullClass =
+    preference === 'collapsed' ? null : preference === 'expanded' ? 'lg:flex' : 'xl:flex';
+
+  const pushedPage = PUSHED_PAGES.find((href) => isActivePath(pathname, href));
+  const navId = navIdForPath(pathname);
+  const mobileTitle = pushedPage
+    ? t(pushedPage === SHELL_ROUTES.search ? 'MobileBar.searchTitle' : 'Notifications.title')
+    : navId
+      ? t(`Nav.${navId}`)
+      : t('appName');
+
+  return (
+    <div
+      className="flex min-h-dvh bg-canvas md:h-dvh md:min-h-0 md:overflow-hidden"
+      style={{ '--shell-sidebar': isRail ? '72px' : '264px' } as CSSProperties}
+    >
+      <Sidebar
+        data={data}
+        isCollapsed
+        onToggle={toggleSidebar}
+        className={cn('sticky top-0 z-20 hidden', railClass)}
+      />
+      {fullClass ? (
+        <Sidebar
+          data={data}
+          isCollapsed={false}
+          onToggle={toggleSidebar}
+          className={cn('sticky top-0 z-20 hidden', fullClass)}
+        />
+      ) : null}
+
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <TopBar
+          data={data}
+          onOpenSearch={() => setIsSearchOpen(true)}
+          onLogOut={() => openLogOut('account')}
+        />
+        {pushedPage ? (
+          <MobileTopBar kind="page" title={mobileTitle} backHref={SHELL_ROUTES.home} />
+        ) : (
+          <MobileTopBar
+            kind="home"
+            title={mobileTitle}
+            data={data}
+            onOpenAccount={() => setIsAccountOpen(true)}
+          />
+        )}
+
+        <main
+          id="main"
+          className={cn(
+            'flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:p-6 lg:px-8 lg:pt-2 lg:pb-8',
+            pushedPage ? 'max-md:p-0' : 'p-4',
+          )}
+        >
+          <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 md:gap-6">
+            {pushedPage ? null : <ShellBanner data={data} isEmailVerified={isEmailVerified} />}
+            {children}
+          </div>
+        </main>
+
+        {pushedPage ? null : (
+          <TabBar data={data} isMoreOpen={isMoreOpen} onOpenMore={() => setIsMoreOpen(true)} />
+        )}
+      </div>
+
+      <SidebarDrawer open={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} data={data} />
+      <SearchPalette open={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      <MoreSheet
+        open={isMoreOpen}
+        onClose={() => setIsMoreOpen(false)}
+        onLogOut={() => openLogOut('more')}
+      />
+      <UserSheet
+        open={isAccountOpen}
+        onClose={() => setIsAccountOpen(false)}
+        onLogOut={() => openLogOut('account')}
+        data={data}
+      />
+      <LogOutDialog open={logOutFrom !== null} onClose={closeLogOut} />
+    </div>
+  );
+}
