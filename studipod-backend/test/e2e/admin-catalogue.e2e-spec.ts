@@ -491,3 +491,154 @@ describe('requests', () => {
     expect(reopened[0]).toMatchObject({ id: request?.id, askedCount: 2 });
   });
 });
+
+describe('imports', () => {
+  const IMPORTS = '/imports';
+  const rows = (...values: string[][]) => values.map((v, i) => ({ row: i + 2, values: v }));
+
+  it('checks every row again, saves the changes together and keeps the skipped rows', async () => {
+    const r = await call('POST', IMPORTS, admin, {
+      list: 'exams',
+      fileName: 'exams-nigeria-dec.csv',
+      rows: rows(
+        ['MRCEM Primary', 'gb', 'yes'],
+        ['Final FRCA', 'GB', 'no'],
+        ['Primary FRCA', 'GB', 'yes'],
+        ['PLAB 3', 'ZZ', 'yes'],
+        ['', 'NG', 'yes'],
+        ['mrcem primary', 'GB', 'yes'],
+        ['USMLE Step 9', 'USA', 'yes'],
+        ['MDCN Part II', 'NG', 'maybe'],
+      ),
+    });
+    expect(r.statusCode).toBe(201);
+    const record = data<{
+      id: string;
+      added: number;
+      updated: number;
+      unchanged: number;
+      by: { name: string };
+      skipped: { row: number; note: string; values: string[] }[];
+    }>(r);
+    expect(record).toMatchObject({
+      added: 1,
+      updated: 1,
+      unchanged: 1,
+      by: { name: 'Ada Lovelace' },
+    });
+    expect(record.skipped.map((s) => [s.row, s.note])).toEqual([
+      [5, 'Unknown country code ZZ'],
+      [6, 'Name is empty'],
+      [7, 'Same as row 2'],
+      [8, 'Use the 2-letter country code, like US'],
+      [9, '“live” must be yes or no'],
+    ]);
+    expect(
+      await t.prisma.catalogueExam.findUnique({ where: { id: 'gb-mrcem-primary' } }),
+    ).toMatchObject({
+      status: 'LIVE',
+      countryCode: 'GB',
+    });
+    expect(
+      (await t.prisma.catalogueExam.findUniqueOrThrow({ where: { id: 'gb-final-frca' } })).status,
+    ).toBe('HIDDEN');
+
+    const { token } = await candidate('amara@example.com');
+    const listed = data<{ id: string }[]>(
+      await webapp('GET', '/catalogue/exams?countries=GB', token),
+    ).map((e) => e.id);
+    expect(listed).toContain('gb-mrcem-primary');
+    expect(listed).not.toContain('gb-final-frca');
+
+    const history = data<{ id: string; skipped: unknown[] }[]>(await call('GET', IMPORTS, admin));
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ id: record.id });
+    expect(history[0]?.skipped).toHaveLength(5);
+    expect(await t.prisma.auditLog.count({ where: { action: 'catalogue.import.completed' } })).toBe(
+      1,
+    );
+  });
+
+  it('imports professions by group name and languages by code', async () => {
+    const p = await call('POST', IMPORTS, admin, {
+      list: 'professions',
+      fileName: 'professions.csv',
+      rows: rows(
+        ['Radiographer', 'health', 'yes', ''],
+        ['Medical doctor', 'Health', 'no', 'yes'],
+        ['Chef', 'Kitchen', '', ''],
+      ),
+    });
+    expect(data<{ added: number; updated: number; skipped: { note: string }[] }>(p)).toMatchObject({
+      added: 1,
+      updated: 1,
+      skipped: [{ note: 'Unknown group Kitchen' }],
+    });
+    expect(
+      await t.prisma.catalogueProfession.findUnique({ where: { id: 'radiographer' } }),
+    ).toMatchObject({
+      groupId: 'health',
+      popular: true,
+      status: 'LIVE',
+    });
+    expect(
+      (await t.prisma.catalogueProfession.findUniqueOrThrow({ where: { id: 'medical-doctor' } }))
+        .popular,
+    ).toBe(false);
+
+    const l = await call('POST', IMPORTS, admin, {
+      list: 'languages',
+      fileName: 'languages.csv',
+      rows: rows(['TL', 'Tagalog', 'yes'], ['en', 'English', 'no'], ['english', 'English', 'yes']),
+    });
+    expect(data<{ added: number; updated: number; skipped: unknown[] }>(l)).toMatchObject({
+      added: 1,
+      updated: 1,
+    });
+    expect(
+      (await t.prisma.catalogueLanguage.findUniqueOrThrow({ where: { code: 'en' } })).status,
+    ).toBe('HIDDEN');
+  });
+
+  it('needs exams.import to import and rejects malformed bodies', async () => {
+    const role = await t.prisma.role.upsert({
+      where: { key: 'exam-viewer' },
+      create: { key: 'exam-viewer', name: 'Exam viewer', description: 'Reads exams' },
+      update: {},
+    });
+    const view = await t.prisma.permission.findUniqueOrThrow({ where: { key: 'exams.view' } });
+    await t.prisma.rolePermission.createMany({
+      data: [{ roleId: role.id, permissionId: view.id }],
+      skipDuplicates: true,
+    });
+    await seedAdministrator(t, { email: VIEWER, password: PASSWORD, roles: ['exam-viewer'] });
+    const viewer = await signIn(VIEWER);
+    expect((await call('GET', IMPORTS, viewer)).statusCode).toBe(200);
+    const denied = await call('POST', IMPORTS, viewer, {
+      list: 'exams',
+      fileName: 'a.csv',
+      rows: rows(['A', 'GB', 'yes']),
+    });
+    expect(denied.statusCode).toBe(403);
+    expect(errorOf(denied).meta).toMatchObject({ required: ['exams.import'] });
+
+    expect(
+      (
+        await call('POST', IMPORTS, admin, {
+          list: 'regions',
+          fileName: 'a.csv',
+          rows: rows(['A']),
+        })
+      ).statusCode,
+    ).toBe(400);
+    const tooMany = Array.from({ length: 1001 }, (_, i) => ({
+      row: i + 2,
+      values: ['X', 'GB', 'yes'],
+    }));
+    expect(
+      (await call('POST', IMPORTS, admin, { list: 'exams', fileName: 'a.csv', rows: tooMany }))
+        .statusCode,
+    ).toBe(400);
+    expect(await t.prisma.catalogueImport.count()).toBe(0);
+  });
+});

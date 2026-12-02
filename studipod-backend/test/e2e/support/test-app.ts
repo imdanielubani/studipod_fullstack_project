@@ -198,7 +198,7 @@ export async function resetState({
   firebase,
 }: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE catalogue_request_askers, catalogue_requests, user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
+    'TRUNCATE TABLE catalogue_imports, catalogue_request_askers, catalogue_requests, user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
   // The catalogue is seeded by a migration; tests that change it get a fresh copy each time.
   await prisma.$executeRawUnsafe(

@@ -7,15 +7,18 @@ import { AdminCatalogueListsService } from './admin-catalogue-lists.service';
 import { AdminCatalogueRequestsService } from './admin-catalogue-requests.service';
 import { AdminCatalogueTaxonomyService } from './admin-catalogue-taxonomy.service';
 import { AdminCatalogueController } from './admin-catalogue.controller';
+import { AdminCatalogueImportsController } from './imports/admin-catalogue-imports.controller';
+import { AdminCatalogueImportsService } from './imports/admin-catalogue-imports.service';
 
-/** Admin dashboard › Examinations: exam catalogue, professions & levels, taxonomy, requests. */
+/** Admin dashboard › Examinations: exam catalogue, professions & levels, taxonomy, requests, imports. */
 @Module({
   imports: [AuthenticationModule, AdminModule, CatalogueModule, EmailModule],
-  controllers: [AdminCatalogueController],
+  controllers: [AdminCatalogueImportsController, AdminCatalogueController],
   providers: [
     AdminCatalogueListsService,
     AdminCatalogueTaxonomyService,
     AdminCatalogueRequestsService,
+    AdminCatalogueImportsService,
   ],
 })
 export class AdminCatalogueModule {}

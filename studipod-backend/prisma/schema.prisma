@@ -62,6 +62,7 @@ model Administrator {
   catalogueExams       CatalogueExam[]           @relation("CatalogueExamEditor")
   catalogueProfessions CatalogueProfession[]     @relation("CatalogueProfessionEditor")
   catalogueRequests    CatalogueRequest[]        @relation("CatalogueRequestResolver")
+  catalogueImports     CatalogueImport[]
 
   @@map("administrators")
 }
@@ -598,4 +599,31 @@ model CatalogueRequestAsker {
   @@id([requestId, userId])
   @@index([userId])
   @@map("catalogue_request_askers")
+}
+
+enum CatalogueImportList {
+  EXAMS
+  PROFESSIONS
+  LANGUAGES
+}
+
+/// One CSV import from Admin › Examinations › Import & export. Rows that were skipped are kept so they can be downloaded, fixed and imported again.
+model CatalogueImport {
+  id              String              @id @default(uuid()) @db.Uuid
+  list            CatalogueImportList
+  fileName        String              @map("file_name") @db.VarChar(200)
+  /// Template columns, in the order of each skipped row's values.
+  columns         String[]
+  added           Int                 @default(0)
+  updated         Int                 @default(0)
+  unchanged       Int                 @default(0)
+  skippedCount    Int                 @default(0) @map("skipped_count")
+  /// [{ row, values, note, display: { item, detail, flag } }]
+  skipped         Json                @default("[]")
+  administratorId String?             @map("administrator_id") @db.Uuid
+  administrator   Administrator?      @relation(fields: [administratorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("catalogue_imports")
 }
