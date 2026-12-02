@@ -18,7 +18,7 @@ const HOUR_MS = 60 * 60 * 1000;
 // email as soon as the count goes past the limit, so a burst of parallel
 // requests gets at most `limit` password checks.
 // Returns [allowed (1/0), attempt number, lock expiry in ms since epoch].
-const RESERVE_SCRIPT = `
+export const RESERVE_SCRIPT = `
 local failuresKey = KEYS[1]
 local lockKey = KEYS[2]
 local limit = tonumber(ARGV[1])
@@ -41,7 +41,7 @@ end
 return { 1, attempt, 0 }
 `;
 
-function emailKey(email: string): string {
+export function emailKey(email: string): string {
   return createHash('sha256').update(email, 'utf8').digest('hex');
 }
 

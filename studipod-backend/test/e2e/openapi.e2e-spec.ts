@@ -145,4 +145,67 @@ describe('OpenAPI document', () => {
       expect.arrayContaining(['CandidateSessionDoc', 'CandidateDoc']),
     );
   });
+
+  it('documents every candidate auth endpoint with its success status and security', () => {
+    type Documented = Operation & {
+      tags?: string[];
+      security?: Array<Record<string, string[]>>;
+    };
+    const expected: ReadonlyArray<readonly [string, string, string | null]> = [
+      ['sign-up', '201', null],
+      ['log-in', '200', null],
+      ['refresh', '200', 'candidateRefreshCookie'],
+      ['log-out', '204', 'candidateRefreshCookie'],
+      ['email/verify', '200', 'candidateAccessToken'],
+      ['email/resend', '200', 'candidateAccessToken'],
+      ['password/forgot', '202', null],
+      ['password/reset/validate', '200', null],
+      ['password/reset', '204', null],
+      ['account/delete', '204', 'candidateAccessToken'],
+    ];
+    const examples = (op: Documented, status: string) =>
+      Object.keys(op.responses[status]?.content?.['application/json']?.examples ?? {}).sort();
+    const ops: Record<string, Documented> = {};
+    for (const [path, status, scheme] of expected) {
+      const op = (document.paths[`/api/v1/auth/${path}`] as { post?: Documented } | undefined)
+        ?.post;
+      if (!op) throw new Error(`POST auth/${path} is not documented`);
+      ops[path] = op;
+      expect(op.tags).toEqual(['Candidate authentication']);
+      expect(Object.keys(op.responses)).toContain(status);
+      if (scheme) expect(JSON.stringify(op.security)).toContain(scheme);
+    }
+    expect(examples(ops['sign-up'] as Documented, '409')).toEqual(['EMAIL_ALREADY_REGISTERED']);
+    expect(examples(ops['log-in'] as Documented, '401')).toEqual(['INVALID_CREDENTIALS']);
+    expect(examples(ops['log-in'] as Documented, '429')).toEqual([
+      'ACCOUNT_LOCKED',
+      'RATE_LIMITED',
+    ]);
+    expect(examples(ops['email/verify'] as Documented, '400')).toEqual([
+      'CODE_INCORRECT',
+      'VALIDATION_FAILED',
+    ]);
+    expect(examples(ops['email/resend'] as Documented, '429')).toEqual(['RESEND_TOO_SOON']);
+    expect(examples(ops['password/reset'] as Documented, '410')).toEqual(['RESET_LINK_INVALID']);
+    expect(examples(ops['account/delete'] as Documented, '403')).toEqual(['PASSWORD_INCORRECT']);
+
+    // Candidate and admin shapes never share a schema name (one would overwrite the other).
+    const body = (op: unknown) =>
+      JSON.stringify((op as { requestBody?: unknown } | undefined)?.requestBody ?? {});
+    expect(body(ops['password/reset'])).toContain('CandidateResetPasswordDto');
+    expect(body(document.paths['/api/v1/admin/auth/password/reset']?.post)).toContain(
+      '"#/components/schemas/ResetPasswordDto"',
+    );
+    const schemaNames = Object.keys(document.components?.schemas ?? {});
+    const candidateNames = schemaNames.filter((name) => name.startsWith('Candidate'));
+    expect(candidateNames).toEqual(
+      expect.arrayContaining([
+        'CandidateSignUpDto',
+        'CandidateLogInDto',
+        'CandidateResetPasswordDto',
+        'CandidateResetTokenInfoDoc',
+        'CandidateVerificationChallengeDoc',
+      ]),
+    );
+  });
 });

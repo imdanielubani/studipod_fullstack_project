@@ -1,8 +1,9 @@
 # Authentication architecture
 
 > **Status:** administrator authentication is **implemented** (`src/modules/authentication/admin/`).
-> Candidate authentication: **session refresh is implemented** (`src/gateway/candidate-auth/`,
-> used by the webapp splash screen). Sign-up, log in, verification, reset and log out are still a plan below.
+> Candidate authentication is **implemented** in the webapp gateway (`src/gateway/candidate-auth/`):
+> sign-up, log in, refresh, log out, email verification, password reset and account deletion.
+> Google and Apple sign-in are not built yet (they need provider credentials).
 
 ## Two separate realms
 
@@ -98,13 +99,15 @@ Contract: `studipod-admin-dashboard/docs/api/admin-account-contract.md`. Routes 
 - Refresh uses the general rate limit, not the strict sign-in one: it runs on every app start and many candidates may share one hospital network.
 - Startup refuses to run if any two of the four token secrets are equal.
 
-## Candidate authentication (plan)
+## Candidate authentication (implemented)
 
-- **Registration:** validate input → hash password with Argon2id → create user (unverified) → enqueue verification email. Responses do not reveal whether an email is already registered.
-- **Login:** verify the Argon2id hash (constant time) → create session → issue access token + refresh cookie. Failed attempts are rate limited per IP and per account.
-- **Tokens:** access token 15 minutes (memory only); opaque refresh token 30 days in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/v1/auth`, rotated with the same family and reuse detection as administrators.
-- **Password reset:** single-use token (digest at rest, 30-minute expiry) by email; on success all sessions are revoked.
-- **Email verification:** single-use token, 24-hour expiry. Unverified accounts cannot book sessions or message.
+Rules and routes: [`src/gateway/README.md`](../../src/gateway/README.md). Differences from the original plan, following the webapp design:
+
+- Sign-up reports `EMAIL_ALREADY_REGISTERED` (the design shows "This email already has an account"). Log in, the 5-try pause and password reset still reveal nothing.
+- Wrong passwords: 5 per email, then a 15-minute pause (in Valkey, the same atomic counting as administrators), on top of the per-IP rate limit.
+- Reset links last 1 hour (design), single use, digests only; resetting logs out every device unless the candidate unticks it.
+- Email verification uses a 6-digit code (24 hours; 5 wrong codes lock it for 10 minutes and a resend does not lift the lock). The email links to the Verify email screen.
+- "Keep me logged in" off gives a browser-session cookie (no `Max-Age`).
 
 ## Password hashing
 

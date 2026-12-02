@@ -1,5 +1,9 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiException, COMMON_ERROR_CODES } from '../../common/exceptions/api.exception';
+import { CANDIDATE_AUTH_ERROR_CODES as CODES } from './candidate-auth.constants';
+
+// One factory per error of the candidate authentication API, so status, code and
+// copy stay consistent. Codes match the webapp (src/features/authentication/api/contract.ts).
 
 /** No valid candidate session: the webapp shows Log in. */
 export const candidateUnauthenticated = (): ApiException =>
@@ -7,4 +11,83 @@ export const candidateUnauthenticated = (): ApiException =>
     status: HttpStatus.UNAUTHORIZED,
     code: COMMON_ERROR_CODES.unauthenticated,
     message: 'Your session has ended. Log in again.',
+  });
+
+export const emailAlreadyRegistered = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.emailAlreadyRegistered,
+    message: 'This email already has an account.',
+  });
+
+export const invalidCredentials = (attemptsRemaining: number): ApiException =>
+  new ApiException({
+    status: HttpStatus.UNAUTHORIZED,
+    code: CODES.invalidCredentials,
+    message: 'Email or password is incorrect.',
+    meta: { attemptsRemaining },
+  });
+
+export const accountLocked = (lockedUntil: Date): ApiException =>
+  new ApiException({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.accountLocked,
+    message: 'Too many wrong passwords. Logging in is paused for a while.',
+    meta: { lockedUntil: lockedUntil.toISOString() },
+  });
+
+export const accountSuspended = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.FORBIDDEN,
+    code: CODES.accountSuspended,
+    message: 'This account is suspended. Contact StudiPod support.',
+  });
+
+export const codeIncorrect = (
+  attemptsRemaining: number,
+  reason: 'INCORRECT' | 'EXPIRED' = 'INCORRECT',
+): ApiException =>
+  new ApiException({
+    status: HttpStatus.BAD_REQUEST,
+    code: CODES.codeIncorrect,
+    message:
+      reason === 'EXPIRED' ? 'This code has expired. Send a new one.' : 'That code isn’t right.',
+    meta: { attemptsRemaining, reason },
+  });
+
+export const codeAttemptsExceeded = (retryAt: Date): ApiException =>
+  new ApiException({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.codeAttemptsExceeded,
+    message: 'Too many wrong codes. Wait 10 minutes, then try again.',
+    meta: { retryAt: retryAt.toISOString() },
+  });
+
+export const resendTooSoon = (resendAvailableAt: Date): ApiException =>
+  new ApiException({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.resendTooSoon,
+    message: 'Wait a moment before sending another code.',
+    meta: { resendAvailableAt: resendAvailableAt.toISOString() },
+  });
+
+export const emailAlreadyVerified = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.emailAlreadyVerified,
+    message: 'This email is already verified.',
+  });
+
+export const resetLinkInvalid = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.GONE,
+    code: CODES.resetLinkInvalid,
+    message: 'This link has expired or was already used. Ask for a new one.',
+  });
+
+export const passwordIncorrect = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.FORBIDDEN,
+    code: CODES.passwordIncorrect,
+    message: 'Password is incorrect.',
   });

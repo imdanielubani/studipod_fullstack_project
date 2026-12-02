@@ -1,7 +1,15 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TrustedOriginGuard } from '../common/guards/trusted-origin.guard';
+import { AuthenticationModule } from '../modules/authentication/authentication.module';
+import { EmailModule } from '../modules/email/email.module';
+import { CandidateAccountsService } from './candidate-auth/candidate-accounts.service';
 import { CandidateAuthController } from './candidate-auth/candidate-auth.controller';
+import { CandidateAuthEmails } from './candidate-auth/candidate-auth.emails';
+import { CandidateAuthGuard } from './candidate-auth/candidate-auth.guard';
+import { CandidateEmailVerificationService } from './candidate-auth/candidate-email-verification.service';
+import { CandidateLoginLockout } from './candidate-auth/candidate-login-lockout.service';
+import { CandidatePasswordService } from './candidate-auth/candidate-password.service';
 import { CandidateSessionService } from './candidate-auth/candidate-session.service';
 
 /**
@@ -11,9 +19,19 @@ import { CandidateSessionService } from './candidate-auth/candidate-session.serv
  */
 @Module({
   // Secrets are passed per call: candidate and admin tokens never share one.
-  imports: [JwtModule.register({})],
+  // AuthenticationModule provides the shared Argon2id PasswordHasher.
+  imports: [JwtModule.register({}), AuthenticationModule, EmailModule],
   controllers: [CandidateAuthController],
-  providers: [CandidateSessionService, TrustedOriginGuard],
-  exports: [CandidateSessionService],
+  providers: [
+    CandidateSessionService,
+    CandidateAccountsService,
+    CandidateEmailVerificationService,
+    CandidatePasswordService,
+    CandidateLoginLockout,
+    CandidateAuthEmails,
+    CandidateAuthGuard,
+    TrustedOriginGuard,
+  ],
+  exports: [CandidateSessionService, CandidateAuthGuard],
 })
 export class GatewayModule {}

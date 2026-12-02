@@ -4,9 +4,12 @@ Everything the candidate webapp (`studipod-webapp`, the PWA) calls on the backen
 this folder. Admin dashboard routes stay under `src/modules/authentication/admin` and
 `/api/v1/admin`; the webapp never calls them, and these routes never accept admin tokens.
 
-| Folder            | Routes                      | Used by                         |
-| ----------------- | --------------------------- | ------------------------------- |
-| `candidate-auth/` | `POST /api/v1/auth/refresh` | Splash screen (every app start) |
+Webapp routes are `/api/v1/<route>`; admin routes are `/api/v1/admin/<route>`. Same API
+server, but separate routes, cookies, token secrets and tables.
+
+| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                              | Used by                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `candidate-auth/` | `sign-up`, `log-in`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset`, `account/delete` | Splash screen, authentication |
 
 ## Conventions
 
@@ -21,6 +24,26 @@ this folder. Admin dashboard routes stay under `src/modules/authentication/admin
 - Cookie-authenticated routes use `TrustedOriginGuard`: the webapp origin must be in
   `CORS_ALLOWED_ORIGINS` and the request must carry `X-Request-Id`.
 
+## Candidate authentication
+
+| Rule              | Value                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Password          | 8–128 characters, a letter, a number (0–9) and a special character (same as webapp)      |
+| Wrong passwords   | 5, then logging in pauses for 15 minutes (`ACCOUNT_LOCKED`, 429)                         |
+| Session           | 30 days from the last use; browser session only when "Keep me logged in" is off          |
+| Verification code | 6 digits, valid 24 hours, a new one every 60 seconds; 5 wrong, then wait 10 minutes      |
+| Reset link        | Single use, 1 hour, at most 3 emails an hour; resetting logs out every device by default |
+| Delete account    | Needs the password; wrong passwords count toward the same pause as log in                |
+
+- `sign-up`, `log-in`, `refresh` and `log-out` set or read the `studipod_refresh` cookie, so
+  they need the webapp's Origin and `X-Request-Id` (`TrustedOriginGuard`).
+- `email/verify`, `email/resend` and `account/delete` need `Authorization: Bearer
+<accessToken>` (`CandidateAuthGuard`): candidate audience, live session, active account.
+- Emails (code, reset link, password changed) link to `WEBAPP_URL`.
+- Google and Apple sign-in are not built yet: they need provider credentials.
+- Sign-up says when an email already has an account (`EMAIL_ALREADY_REGISTERED`), as the
+  design shows. Log in and password reset never reveal it.
+
 ## Session refresh
 
 `POST /api/v1/auth/refresh` restores the session from the HttpOnly refresh cookie and
@@ -31,6 +54,3 @@ rotates it. It answers:
 - `401 UNAUTHENTICATED`: no session (never signed in, signed out, 30 days unused, revoked,
   reused token, suspended account). The cookie is cleared; the webapp opens Log in.
 - `5xx`: a temporary server problem. The cookie is kept and the webapp retries.
-
-Sessions are created by Log in and Sign up, which come next; until then every start
-answers `401`.

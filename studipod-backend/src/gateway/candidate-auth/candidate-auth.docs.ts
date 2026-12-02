@@ -4,12 +4,20 @@ import type { DocumentedError } from '../../common/swagger/api-docs';
 // Errors of the candidate authentication endpoints, for the OpenAPI document.
 // Codes and statuses mirror candidate-auth.errors.ts and the shared guards.
 
+const example = (iso: string): string => iso;
+
 export const CANDIDATE_AUTH_DOC_ERRORS = {
+  validation: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'VALIDATION_FAILED',
+    message: 'Some fields are missing or invalid.',
+    when: 'A field is missing, malformed or not allowed. A weak new password is reported here, per rule (`details[].field` is `password`).',
+  },
   unauthenticated: {
     status: HttpStatus.UNAUTHORIZED,
     code: 'UNAUTHENTICATED',
     message: 'Your session has ended. Log in again.',
-    when: 'No valid refresh cookie: never signed in, signed out, unused for 30 days, revoked, a reused token, or a suspended account.',
+    when: 'No valid refresh cookie or access token: never logged in, logged out, unused for 30 days, revoked, a reused token, or a suspended account.',
   },
   forbiddenOrigin: {
     status: HttpStatus.FORBIDDEN,
@@ -22,5 +30,70 @@ export const CANDIDATE_AUTH_DOC_ERRORS = {
     code: 'RATE_LIMITED',
     message: 'Too many requests. Try again shortly.',
     when: 'Too many requests from this client.',
+  },
+  emailAlreadyRegistered: {
+    status: HttpStatus.CONFLICT,
+    code: 'EMAIL_ALREADY_REGISTERED',
+    message: 'This email already has an account.',
+    when: 'An account with this email exists (case is ignored).',
+  },
+  invalidCredentials: {
+    status: HttpStatus.UNAUTHORIZED,
+    code: 'INVALID_CREDENTIALS',
+    message: 'Email or password is incorrect.',
+    when: 'Unknown email or wrong password (the same answer for both). `meta.attemptsRemaining` before the pause.',
+    meta: { attemptsRemaining: 3 },
+  },
+  accountLocked: {
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: 'ACCOUNT_LOCKED',
+    message: 'Too many wrong passwords. Logging in is paused for a while.',
+    when: '5 wrong passwords: paused for 15 minutes until `meta.lockedUntil`.',
+    meta: { lockedUntil: example('2026-12-02T10:30:00.000Z') },
+  },
+  accountSuspended: {
+    status: HttpStatus.FORBIDDEN,
+    code: 'ACCOUNT_SUSPENDED',
+    message: 'This account is suspended. Contact StudiPod support.',
+    when: 'The password is correct but StudiPod suspended the account.',
+  },
+  codeIncorrect: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'CODE_INCORRECT',
+    message: 'That code isn’t right.',
+    when: 'Wrong code (`meta.reason` INCORRECT) or an expired one (EXPIRED: send a new one). `meta.attemptsRemaining` before the 10-minute wait.',
+    meta: { attemptsRemaining: 4, reason: 'INCORRECT' },
+  },
+  codeAttemptsExceeded: {
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: 'CODE_ATTEMPTS_EXCEEDED',
+    message: 'Too many wrong codes. Wait 10 minutes, then try again.',
+    when: '5 wrong codes: no code is accepted until `meta.retryAt`.',
+    meta: { retryAt: example('2026-12-02T10:25:00.000Z') },
+  },
+  resendTooSoon: {
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: 'RESEND_TOO_SOON',
+    message: 'Wait a moment before sending another code.',
+    when: 'Less than 60 seconds since the last code. Try again at `meta.resendAvailableAt`.',
+    meta: { resendAvailableAt: example('2026-12-02T10:16:00.000Z') },
+  },
+  emailAlreadyVerified: {
+    status: HttpStatus.CONFLICT,
+    code: 'EMAIL_ALREADY_VERIFIED',
+    message: 'This email is already verified.',
+    when: 'Nothing to resend: the email is verified.',
+  },
+  resetLinkInvalid: {
+    status: HttpStatus.GONE,
+    code: 'RESET_LINK_INVALID',
+    message: 'This link has expired or was already used. Ask for a new one.',
+    when: 'Unknown, used or expired (after 1 hour) reset link.',
+  },
+  passwordIncorrect: {
+    status: HttpStatus.FORBIDDEN,
+    code: 'PASSWORD_INCORRECT',
+    message: 'Password is incorrect.',
+    when: 'The password typed to confirm deletion is wrong (counts toward the 5-try pause).',
   },
 } as const satisfies Record<string, DocumentedError>;

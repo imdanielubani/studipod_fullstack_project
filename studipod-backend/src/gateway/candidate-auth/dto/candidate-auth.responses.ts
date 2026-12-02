@@ -47,3 +47,21 @@ export class CandidateSessionDoc {
   @ApiProperty({ type: CandidateDoc })
   candidate!: CandidateDoc;
 }
+
+export class CandidateVerificationChallengeDoc {
+  @ApiProperty({
+    format: 'date-time',
+    example: '2026-12-02T10:16:00.000Z',
+    description: 'When "Resend code" is allowed again (60 seconds after each send).',
+  })
+  resendAvailableAt!: string;
+}
+
+export class CandidateResetTokenInfoDoc {
+  @ApiProperty({
+    format: 'email',
+    example: 'amara.okafor@example.com',
+    description: 'The account the link resets, shown on the Reset password screen.',
+  })
+  email!: string;
+}

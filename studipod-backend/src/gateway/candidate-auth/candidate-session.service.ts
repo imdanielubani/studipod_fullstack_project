@@ -15,18 +15,44 @@ import {
 } from './candidate-auth.constants';
 import { candidateUnauthenticated } from './candidate-auth.errors';
 
+/** The `Candidate` object of the webapp contract. */
+export interface CandidateView {
+  readonly id: string;
+  readonly email: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly emailVerified: boolean;
+  readonly onboardingCompleted: boolean;
+}
+
+export function candidateView(user: User): CandidateView {
+  return {
+    id: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    emailVerified: user.emailVerifiedAt !== null,
+    onboardingCompleted: user.onboardingCompletedAt !== null,
+  };
+}
+
 /** The `Session` object the webapp keeps in memory. */
 export interface CandidateSessionView {
   readonly accessToken: string;
   readonly accessTokenExpiresAt: string;
-  readonly candidate: {
-    readonly id: string;
-    readonly email: string;
-    readonly firstName: string;
-    readonly lastName: string;
-    readonly emailVerified: boolean;
-    readonly onboardingCompleted: boolean;
-  };
+  readonly candidate: CandidateView;
+}
+
+/** The candidate behind a verified access token. */
+export interface AuthenticatedCandidate {
+  readonly id: string;
+  readonly email: string;
+  readonly sessionId: string;
+}
+
+interface AccessTokenClaims {
+  readonly sub: string;
+  readonly sid: string;
 }
 
 export interface IssuedCandidateSession {
@@ -141,6 +167,78 @@ export class CandidateSessionService {
     };
   }
 
+  /**
+   * Verifies an access token and that its session and account are still valid, on every
+   * request, so logging out or suspending an account takes effect immediately.
+   */
+  async authenticate(accessToken: string): Promise<AuthenticatedCandidate | null> {
+    const claims = await this.verifyAccessToken(accessToken);
+    if (!claims) return null;
+    const session = await this.prisma.userSession.findUnique({
+      where: { id: claims.sid },
+      include: { user: true },
+    });
+    if (
+      !session ||
+      session.revokedAt ||
+      session.userId !== claims.sub ||
+      session.user.status !== UserStatus.ACTIVE ||
+      this.isIdle(session, new Date())
+    ) {
+      return null;
+    }
+    return { id: session.user.id, email: session.user.email, sessionId: session.id };
+  }
+
+  /**
+   * Ends the session named by the refresh cookie and/or the access token; with
+   * `allDevices`, every session of that account. Succeeds when already logged out.
+   */
+  async logOut(
+    rawToken: string | undefined,
+    accessToken: string | null,
+    { allDevices }: { readonly allDevices: boolean },
+  ): Promise<void> {
+    const sessionIds = new Set<string>();
+    if (rawToken) {
+      const token = await this.prisma.userRefreshToken.findUnique({
+        where: { tokenDigest: this.digest(rawToken) },
+        select: { sessionId: true },
+      });
+      if (token) sessionIds.add(token.sessionId);
+    }
+    if (accessToken) {
+      // Only a token of a live session counts, so an old token cannot end other sessions.
+      const candidate = await this.authenticate(accessToken);
+      if (candidate) sessionIds.add(candidate.sessionId);
+    }
+    if (sessionIds.size === 0) return;
+
+    if (!allDevices) {
+      await this.prisma.userSession.updateMany({
+        where: { id: { in: [...sessionIds] }, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: CANDIDATE_SESSION_REVOKED_REASONS.loggedOut },
+      });
+      return;
+    }
+    const sessions = await this.prisma.userSession.findMany({
+      where: { id: { in: [...sessionIds] } },
+      select: { userId: true },
+    });
+    for (const userId of new Set(sessions.map((session) => session.userId))) {
+      await this.revokeAllSessions(userId, CANDIDATE_SESSION_REVOKED_REASONS.loggedOutEverywhere);
+    }
+  }
+
+  /** Ends every active session of a candidate. Returns how many were ended. */
+  async revokeAllSessions(userId: string, reason: string): Promise<number> {
+    const { count } = await this.prisma.userSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+    return count;
+  }
+
   private async view(user: User, session: UserSession): Promise<CandidateSessionView> {
     const accessTtlSeconds = Math.floor(this.config.candidate.accessTtlMs / MS_PER_SECOND);
     const issuedAt = Date.now();
@@ -159,15 +257,23 @@ export class CandidateSessionService {
     return {
       accessToken,
       accessTokenExpiresAt: new Date(issuedAt + accessTtlSeconds * MS_PER_SECOND).toISOString(),
-      candidate: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        emailVerified: user.emailVerifiedAt !== null,
-        onboardingCompleted: user.onboardingCompletedAt !== null,
-      },
+      candidate: candidateView(user),
     };
+  }
+
+  private async verifyAccessToken(token: string): Promise<AccessTokenClaims | null> {
+    try {
+      const claims = await this.jwt.verifyAsync<Record<string, unknown>>(token, {
+        secret: this.config.candidate.accessSecret,
+        algorithms: ['HS512'],
+        audience: this.config.candidate.audience,
+        issuer: this.config.issuer,
+      });
+      const { sub, sid } = claims;
+      return typeof sub === 'string' && typeof sid === 'string' ? { sub, sid } : null;
+    } catch {
+      return null;
+    }
   }
 
   /** True for the single caller allowed to reuse a just-rotated token. */
