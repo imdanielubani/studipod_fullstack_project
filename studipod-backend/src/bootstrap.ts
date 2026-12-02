@@ -104,6 +104,14 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           { type: 'apiKey', in: 'cookie', description: 'Admin refresh token (HttpOnly)' },
           'refreshCookie',
         )
+        .addTag(
+          'Candidate onboarding',
+          'Webapp onboarding (design 11): progress, each step saved on Continue, skip, start again, finish with suggested partners, and the profile photo. Needs the candidate access token.',
+        )
+        .addTag(
+          'Catalogue',
+          'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
+        )
         .addBearerAuth(
           {
             type: 'http',

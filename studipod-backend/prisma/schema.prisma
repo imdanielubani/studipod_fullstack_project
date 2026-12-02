@@ -292,6 +292,8 @@ model User {
   /// When the candidate accepted the Terms and Privacy Policy at sign-up.
   termsAcceptedAt       DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
   passwordChangedAt     DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  /// Object key of the profile photo in the public storage bucket; a new key on every change.
+  photoKey              String?    @map("photo_key") @db.VarChar(255)
   /// Profile set-up finished; until then the webapp sends the candidate to onboarding.
   onboardingCompletedAt DateTime?  @map("onboarding_completed_at") @db.Timestamptz(3)
   lastActiveAt          DateTime?  @map("last_active_at") @db.Timestamptz(3)
@@ -302,8 +304,65 @@ model User {
   emailVerification   UserEmailVerification?
   passwordResetTokens UserPasswordResetToken[]
   identities          UserIdentity[]
+  onboarding          CandidateOnboarding?
+  professionRequests  ProfessionRequest[]
+  examRequests        ExamRequest[]
 
   @@map("users")
+}
+
+/// Onboarding progress: answers per step, saved when the candidate presses Continue.
+model CandidateOnboarding {
+  userId         String    @id @map("user_id") @db.Uuid
+  /// Answers keyed by step id, validated against the catalogue before saving.
+  answers        Json      @default("{}")
+  /// Steps saved or skipped (they count as done).
+  completedSteps String[]  @map("completed_steps")
+  /// Steps saved with an answer (they count toward profile completion).
+  answeredSteps  String[]  @map("answered_steps")
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("candidate_onboarding")
+}
+
+enum CatalogueRequestStatus {
+  PENDING
+  ADDED
+  DECLINED
+}
+
+/// "Request it" for a profession that is not listed; reviewed by StudiPod.
+model ProfessionRequest {
+  id        String                 @id @default(uuid(7)) @db.Uuid
+  userId    String?                @map("user_id") @db.Uuid
+  name      String                 @db.VarChar(120)
+  status    CatalogueRequestStatus @default(PENDING)
+  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("profession_requests")
+}
+
+/// "Request an exam" that is not listed; reviewed by StudiPod.
+model ExamRequest {
+  id          String                 @id @default(uuid(7)) @db.Uuid
+  userId      String?                @map("user_id") @db.Uuid
+  countryCode String                 @map("country_code") @db.Char(2)
+  name        String                 @db.VarChar(120)
+  details     String                 @default("") @db.VarChar(500)
+  status      CatalogueRequestStatus @default(PENDING)
+  createdAt   DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("exam_requests")
 }
 
 enum IdentityProvider {

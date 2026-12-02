@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestContext } from '../../common/utils/request-context';
 import { PrismaService } from '../../database/prisma.service';
+import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { Prisma, UserStatus, type User } from '../../database/prisma/generated/client';
 import { PasswordHasher } from '../../modules/authentication/password/password-hasher.service';
 import {
@@ -31,6 +32,7 @@ export class CandidateAccountsService {
     private readonly sessions: CandidateSessionService,
     private readonly verification: CandidateEmailVerificationService,
     private readonly lockout: CandidateLoginLockout,
+    private readonly storage: ObjectStorage,
   ) {}
 
   /**
@@ -120,6 +122,8 @@ export class CandidateAccountsService {
     }
     await this.lockout.clearFailures(email);
     await this.prisma.user.delete({ where: { id: user.id } });
+    // The public photo goes too; a failed delete is logged by the storage client.
+    if (user.photoKey) await this.storage.deletePublicObjectSafely(user.photoKey);
   }
 }
 

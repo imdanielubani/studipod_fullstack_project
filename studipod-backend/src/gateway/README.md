@@ -11,6 +11,14 @@ server, but separate routes, cookies, token secrets and tables.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `candidate-auth/` | `sign-up`, `log-in`, `oauth/firebase`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset`, `account/delete` | Splash screen, authentication |
 
+Onboarding (`onboarding/`): `GET /api/v1/onboarding`, `PUT /api/v1/onboarding/steps/{step}`,
+`POST …/steps/{step}/skip`, `POST …/restart`, `POST …/finish`, `PUT …/photo` (candidate
+access token), and the catalogue under `/api/v1/catalogue` (public lists; requests for
+missing professions and exams need the token). Answers are checked against the catalogue
+and stored in `candidate_onboarding.answers`; Finish sets `users.onboarding_completed_at`.
+The catalogue lives in code (`onboarding/catalogue/catalogue.data.ts`, same IDs as the
+webapp) until the admin catalogue screens exist.
+
 ## Conventions
 
 - One sub-folder per webapp feature: controller, service, constants, errors, Swagger docs

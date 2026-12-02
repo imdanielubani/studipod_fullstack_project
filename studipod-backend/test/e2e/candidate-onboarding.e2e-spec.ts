@@ -1,0 +1,490 @@
+import type { LightMyRequestResponse } from 'fastify';
+import sharp from 'sharp';
+import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { createTestApp, resetState, type TestApp } from './support/test-app';
+
+const API = '/api/v1';
+const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
+
+let t: TestApp;
+let sessions: CandidateSessionService;
+
+interface Progress {
+  currentStep: string;
+  completedSteps: string[];
+  summaries: Record<string, string>;
+  completion: number;
+  answers: Record<string, unknown>;
+  isFinished: boolean;
+  hasPhoto: boolean;
+}
+interface Match {
+  id: string;
+  displayName: string;
+  profession: string;
+  city: string;
+  availability: string;
+  matchPercent: number;
+}
+
+const LOCATION = {
+  countries: ['gb'],
+  homeCountry: 'GB',
+  regionId: 'london',
+  timezone: 'Europe/London',
+};
+const EXAM = { exams: [{ examId: 'gb-final-frca', month: '2027-09' }] };
+
+function request(
+  method: 'GET' | 'PUT' | 'POST',
+  path: string,
+  token?: string,
+  body?: Record<string, unknown> | Buffer,
+  headers: Record<string, string> = {},
+): Promise<LightMyRequestResponse> {
+  return t.app.inject({
+    method,
+    url: `${API}${path}`,
+    headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+    ...(body === undefined ? {} : { payload: body }),
+  });
+}
+
+const progressOf = (response: LightMyRequestResponse): Progress =>
+  response.json<{ data: Progress }>().data;
+const errorOf = (response: LightMyRequestResponse) =>
+  response.json<{
+    error: { code: string; meta?: Record<string, unknown>; details?: { field: string }[] };
+  }>().error;
+
+async function candidate(email: string, firstName = 'Amara', lastName = 'Okafor'): Promise<string> {
+  const user = await t.prisma.user.create({
+    data: { email, firstName, lastName, emailVerifiedAt: new Date() },
+  });
+  const issued = await sessions.start(user, CONTEXT, { persistent: true });
+  return issued.view.accessToken;
+}
+
+/** Location, exam and finish: the shortest path through onboarding. */
+async function finishWith(token: string, overrides: Record<string, Record<string, unknown>> = {}) {
+  await request('PUT', '/onboarding/steps/location', token, overrides.location ?? LOCATION);
+  await request('PUT', '/onboarding/steps/exam', token, overrides.exam ?? EXAM);
+  for (const [step, answer] of Object.entries(overrides)) {
+    if (step !== 'location' && step !== 'exam') {
+      await request('PUT', `/onboarding/steps/${step}`, token, answer);
+    }
+  }
+  return request('POST', '/onboarding/finish', token);
+}
+
+function multipartPhoto(data: Buffer, type: string): { body: Buffer; contentType: string } {
+  const boundary = `----studipod${Math.random().toString(16).slice(2)}`;
+  return {
+    body: Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="photo"; filename="me"\r\nContent-Type: ${type}\r\n\r\n`,
+      ),
+      data,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+}
+
+beforeAll(async () => {
+  t = await createTestApp();
+  sessions = t.app.get(CandidateSessionService);
+}, 60_000);
+
+afterAll(async () => {
+  await t.app.close();
+});
+
+beforeEach(async () => {
+  await resetState(t);
+});
+
+describe('onboarding progress', () => {
+  it('needs a candidate access token', async () => {
+    expect((await request('GET', '/onboarding')).statusCode).toBe(401);
+  });
+
+  it('starts empty, then saves each step with summaries and completion', async () => {
+    const token = await candidate('amara@example.com');
+    const empty = progressOf(await request('GET', '/onboarding', token));
+    expect(empty).toMatchObject({
+      currentStep: 'welcome',
+      completedSteps: [],
+      completion: 0,
+      isFinished: false,
+      hasPhoto: false,
+    });
+
+    expect(progressOf(await request('PUT', '/onboarding/steps/welcome', token))).toMatchObject({
+      currentStep: 'location',
+      completion: 10,
+    });
+    const located = progressOf(await request('PUT', '/onboarding/steps/location', token, LOCATION));
+    expect(located.summaries.location).toBe('United Kingdom · London');
+    expect(located.answers.location).toEqual({ ...LOCATION, countries: ['GB'] });
+    expect(located.completion).toBe(25);
+
+    await request('PUT', '/onboarding/steps/profession', token, {
+      professionId: 'medical-doctor',
+      educationLevelId: 'postgraduate',
+    });
+    const exam = progressOf(await request('PUT', '/onboarding/steps/exam', token, EXAM));
+    expect(exam.summaries).toMatchObject({
+      profession: 'Medical doctor · Postgraduate',
+      exam: 'Final FRCA · Sep 2027',
+    });
+
+    const subjects = progressOf(
+      await request('PUT', '/onboarding/steps/subjects', token, {
+        subjects: [' Pharmacology ', 'pharmacology', 'Physiology'],
+        weakAreas: ['Pharmacology'],
+      }),
+    );
+    expect(subjects.answers.subjects).toEqual({
+      subjects: ['Pharmacology', 'Physiology'],
+      weakAreas: ['Pharmacology'],
+    });
+    expect(subjects.summaries.subjects).toBe('2 subjects · 1 hardest');
+
+    const style = progressOf(
+      await request('PUT', '/onboarding/steps/study-style', token, {
+        languages: ['en', 'yo'],
+        sessionMinutes: 60,
+        partnerLevel: 'similar',
+      }),
+    );
+    expect(style.summaries['study-style']).toBe('English · 60 min');
+
+    const days = progressOf(
+      await request('PUT', '/onboarding/steps/exam-days', token, {
+        days: [
+          { date: '2027-09-16', slot: 'evening', start: '18:00', end: '21:00' },
+          { date: '2027-09-15', slot: 'morning', start: '09:00', end: '12:00' },
+        ],
+      }),
+    );
+    expect((days.answers['exam-days'] as { days: { date: string }[] }).days[0]?.date).toBe(
+      '2027-09-15',
+    );
+    expect(days.summaries['exam-days']).toBe('15–16 Sep 2027');
+
+    const visible = progressOf(
+      await request('PUT', '/onboarding/steps/visibility', token, {
+        visibility: 'same-exam',
+        showProfession: true,
+        showEducationLevel: true,
+        showExamDate: false,
+      }),
+    );
+    expect(visible.summaries.visibility).toBe('Final FRCA candidates');
+    expect(visible.completion).toBe(90);
+    expect(visible.completedSteps).toHaveLength(8);
+  });
+
+  it('refuses answers that are not in the catalogue or do not fit together', async () => {
+    const token = await candidate('amara@example.com');
+    const cases: [string, Record<string, unknown>, string][] = [
+      ['location', { ...LOCATION, regionId: 'nowhere' }, 'regionId'],
+      ['location', { ...LOCATION, timezone: 'Asia/Tokyo' }, 'timezone'],
+      ['location', { ...LOCATION, countries: ['GB', 'XX'] }, 'countries'],
+      ['location', { ...LOCATION, homeCountry: 'US' }, 'homeCountry'],
+      ['profession', { professionId: 'astronaut', educationLevelId: null }, 'professionId'],
+      ['exam', { exams: [{ examId: 'gb-nope', month: null }] }, 'exams.examId'],
+      ['exam', { exams: [] }, 'exams'],
+      ['study-style', { languages: ['xx'], sessionMinutes: 60, partnerLevel: 'any' }, 'languages'],
+      [
+        'exam-days',
+        { days: [{ date: '2027-09-15', slot: 'morning', start: '13:00', end: '14:00' }] },
+        'days.start',
+      ],
+      [
+        'exam-days',
+        { days: [{ date: '2027-02-30', slot: 'morning', start: '09:00', end: '10:00' }] },
+        'days.date',
+      ],
+    ];
+    for (const [step, answer, field] of cases) {
+      const response = await request('PUT', `/onboarding/steps/${step}`, token, answer);
+      expect({
+        step,
+        status: response.statusCode,
+        field: errorOf(response).details?.[0]?.field,
+      }).toEqual({ step, status: 422, field });
+    }
+    const malformed = await request('PUT', '/onboarding/steps/study-style', token, {
+      languages: ['en'],
+      sessionMinutes: 50,
+      partnerLevel: 'any',
+    });
+    expect(malformed.statusCode).toBe(400);
+  });
+
+  it('only accepts exams for the candidate’s countries, or a requested exam', async () => {
+    const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    const elsewhere = await request('PUT', '/onboarding/steps/exam', token, {
+      exams: [{ examId: 'us-usmle-step-1', month: null }],
+    });
+    expect(errorOf(elsewhere).details?.[0]).toMatchObject({ issue: 'notInYourCountries' });
+
+    const requested = progressOf(
+      await request('PUT', '/onboarding/steps/exam', token, {
+        exams: [],
+        requestedExams: ['MRCEM Primary'],
+      }),
+    );
+    expect(requested.summaries.exam).toBe('Requested: MRCEM Primary');
+  });
+
+  it('skips optional steps (without completion) but never the required ones', async () => {
+    const token = await candidate('amara@example.com');
+    const required = await request('POST', '/onboarding/steps/location/skip', token);
+    expect(required.statusCode).toBe(422);
+    expect((await request('POST', '/onboarding/steps/nope/skip', token)).statusCode).toBe(404);
+
+    await request('PUT', '/onboarding/steps/profession', token, {
+      professionId: 'medical-doctor',
+      educationLevelId: null,
+    });
+    const skipped = progressOf(await request('POST', '/onboarding/steps/profession/skip', token));
+    expect(skipped.completedSteps).toContain('profession');
+    expect(skipped.answers.profession).toBeUndefined();
+    expect(skipped.completion).toBe(0);
+  });
+
+  it('keeps both answers when two steps are saved at the same moment', async () => {
+    const token = await candidate('amara@example.com');
+    await Promise.all([
+      request('PUT', '/onboarding/steps/location', token, LOCATION),
+      request('PUT', '/onboarding/steps/subjects', token, { subjects: ['A'], weakAreas: [] }),
+      request('PUT', '/onboarding/steps/profession', token, {
+        professionId: null,
+        educationLevelId: 'doctorate',
+      }),
+    ]);
+    const progress = progressOf(await request('GET', '/onboarding', token));
+    expect(Object.keys(progress.answers).sort()).toEqual(['location', 'profession', 'subjects']);
+  });
+});
+
+describe('finish and start again', () => {
+  it('needs location and exam, then marks the account onboarded', async () => {
+    const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    const early = await request('POST', '/onboarding/finish', token);
+    expect(early.statusCode).toBe(422);
+    expect(errorOf(early)).toMatchObject({
+      code: 'ONBOARDING_INCOMPLETE',
+      meta: { missingSteps: ['exam'] },
+    });
+
+    const done = await finishWith(token);
+    expect(done.statusCode).toBe(200);
+    const body = done.json<{ data: { progress: Progress; matches: Match[] } }>().data;
+    expect(body.progress.isFinished).toBe(true);
+    expect(body.matches).toEqual([]);
+    const user = await t.prisma.user.findUniqueOrThrow({ where: { email: 'amara@example.com' } });
+    expect(user.onboardingCompletedAt).toBeInstanceOf(Date);
+
+    const restarted = progressOf(await request('POST', '/onboarding/restart', token));
+    expect(restarted).toMatchObject({ completedSteps: [], answers: {}, isFinished: false });
+    const after = await t.prisma.user.findUniqueOrThrow({ where: { email: 'amara@example.com' } });
+    expect(after.onboardingCompletedAt).toBeNull();
+  });
+
+  it('suggests finished candidates sharing the exam, best match first, never invite-only ones', async () => {
+    const days = {
+      days: [
+        { date: '2027-09-14', slot: 'evening', start: '18:00', end: '21:00' },
+        { date: '2027-09-16', slot: 'evening', start: '18:00', end: '21:00' },
+      ],
+    };
+    const chidi = await candidate('chidi@example.com', 'Chidi', 'Obi');
+    await finishWith(chidi, {
+      profession: { professionId: 'medical-doctor', educationLevelId: null },
+      'exam-days': days,
+      'study-style': { languages: ['en'], sessionMinutes: 60, partnerLevel: 'any' },
+      location: {
+        countries: ['GB'],
+        homeCountry: 'GB',
+        regionId: 'north-west',
+        timezone: 'Europe/London',
+      },
+    });
+    const sarah = await candidate('sarah@example.com', 'Sarah', 'King');
+    await finishWith(sarah, { exam: { exams: [{ examId: 'gb-final-frca', month: null }] } });
+    const unverified = await candidate('unverified@example.com', 'Fake', 'Name');
+    await t.prisma.user.update({
+      where: { email: 'unverified@example.com' },
+      data: { emailVerifiedAt: null },
+    });
+    await finishWith(unverified);
+    const hidden = await candidate('hidden@example.com', 'Hidden', 'Person');
+    await finishWith(hidden, {
+      visibility: {
+        visibility: 'invite-only',
+        showProfession: true,
+        showEducationLevel: true,
+        showExamDate: true,
+      },
+    });
+    const other = await candidate('other@example.com', 'Other', 'Exam');
+    await finishWith(other, { exam: { exams: [{ examId: 'gb-primary-frca', month: null }] } });
+
+    const amara = await candidate('amara@example.com');
+    const done = await finishWith(amara, {
+      'exam-days': {
+        days: [{ date: '2027-09-14', slot: 'morning', start: '09:00', end: '12:00' }],
+      },
+      'study-style': { languages: ['en'], sessionMinutes: 45, partnerLevel: 'similar' },
+    });
+    const { matches } = done.json<{ data: { matches: Match[] } }>().data;
+    expect(matches.map((match) => match.displayName)).toEqual(['Chidi O.', 'Sarah K.']);
+    expect(matches[0]).toMatchObject({
+      profession: 'Medical doctor',
+      city: 'North West',
+      availability: 'free Tue & Thu evenings',
+      matchPercent: 99,
+    });
+    expect(matches[1]?.matchPercent).toBe(65);
+  });
+});
+
+describe('finish safeguards', () => {
+  it('re-checks the exam against the countries chosen last', async () => {
+    const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    await request('PUT', '/onboarding/steps/exam', token, EXAM);
+    await request('PUT', '/onboarding/steps/location', token, {
+      countries: ['NG'],
+      homeCountry: 'NG',
+      regionId: 'lagos',
+      timezone: 'Africa/Lagos',
+    });
+    const response = await request('POST', '/onboarding/finish', token);
+    expect(response.statusCode).toBe(422);
+    expect(errorOf(response).details?.[0]).toMatchObject({ issue: 'notInYourCountries' });
+  });
+
+  it('never leaves a finished account without answers when Start again runs at the same time', async () => {
+    const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    await request('PUT', '/onboarding/steps/exam', token, EXAM);
+    await Promise.all([
+      request('POST', '/onboarding/finish', token),
+      request('POST', '/onboarding/restart', token),
+    ]);
+    const user = await t.prisma.user.findUniqueOrThrow({ where: { email: 'amara@example.com' } });
+    const onboarding = await t.prisma.candidateOnboarding.findUniqueOrThrow({
+      where: { userId: user.id },
+    });
+    const answers = onboarding.answers as Record<string, unknown>;
+    if (user.onboardingCompletedAt) {
+      expect(answers.location).toBeDefined();
+      expect(onboarding.finishedAt).not.toBeNull();
+    } else {
+      expect(onboarding.finishedAt).toBeNull();
+    }
+  });
+});
+
+describe('profile photo', () => {
+  it('stores a processed photo and adds it to completion', async () => {
+    const token = await candidate('amara@example.com');
+    const png = await sharp({
+      create: { width: 300, height: 200, channels: 3, background: { r: 1, g: 2, b: 3 } },
+    })
+      .png()
+      .toBuffer();
+    const { body, contentType } = multipartPhoto(png, 'image/png');
+    const response = await request('PUT', '/onboarding/photo', token, body, {
+      'content-type': contentType,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(progressOf(response)).toMatchObject({ hasPhoto: true, completion: 10 });
+    const [stored] = [...t.storage.objects.values()];
+    expect(stored?.key).toMatch(/^candidates\/.+\/photo-.+\.webp$/);
+    expect(await sharp(stored?.body).metadata()).toMatchObject({ width: 512, height: 512 });
+  });
+
+  it('refuses files that are not images, and tiny photos', async () => {
+    const token = await candidate('amara@example.com');
+    const text = multipartPhoto(Buffer.from('not an image'), 'image/png');
+    const notImage = await request('PUT', '/onboarding/photo', token, text.body, {
+      'content-type': text.contentType,
+    });
+    expect(notImage.statusCode).toBe(415);
+    expect(errorOf(notImage).code).toBe('PHOTO_UNSUPPORTED_TYPE');
+
+    const tiny = await sharp({
+      create: { width: 40, height: 40, channels: 3, background: { r: 1, g: 2, b: 3 } },
+    })
+      .jpeg()
+      .toBuffer();
+    const small = multipartPhoto(tiny, 'image/jpeg');
+    const response = await request('PUT', '/onboarding/photo', token, small.body, {
+      'content-type': small.contentType,
+    });
+    expect(errorOf(response).code).toBe('PHOTO_TOO_SMALL');
+    expect(t.storage.objects.size).toBe(0);
+  });
+});
+
+describe('catalogue', () => {
+  it('serves the lists without a token', async () => {
+    const countries = await request('GET', '/catalogue/countries');
+    expect(countries.json<{ data: unknown[] }>().data).toHaveLength(195);
+    const regions = await request('GET', '/catalogue/countries/gb/regions');
+    expect(
+      regions
+        .json<{ data: { kind: string; regions: { id: string }[] } }>()
+        .data.regions.map((r) => r.id),
+    ).toContain('london');
+    expect((await request('GET', '/catalogue/countries/XX/regions')).statusCode).toBe(404);
+    const exams = await request('GET', '/catalogue/exams?countries=gb,US');
+    const countriesOfExams = new Set(
+      exams.json<{ data: { country: string }[] }>().data.map((exam) => exam.country),
+    );
+    expect([...countriesOfExams].sort()).toEqual(['GB', 'US']);
+    const doctors = await request('GET', '/catalogue/professions?query=doctor');
+    expect(doctors.json<{ data: { id: string }[] }>().data.map((item) => item.id)).toContain(
+      'medical-doctor',
+    );
+    expect((await request('GET', '/catalogue/languages')).statusCode).toBe(200);
+    expect((await request('GET', '/catalogue/education-levels')).statusCode).toBe(200);
+  });
+
+  it('stores requests for missing professions and exams', async () => {
+    const token = await candidate('amara@example.com');
+    expect(
+      (await request('POST', '/catalogue/professions/requests', token, { name: ' Radiographer ' }))
+        .statusCode,
+    ).toBe(202);
+    expect(
+      (
+        await request('POST', '/catalogue/exams/requests', token, {
+          country: 'gb',
+          name: 'MRCEM Primary',
+        })
+      ).statusCode,
+    ).toBe(202);
+    expect(
+      (await request('POST', '/catalogue/exams/requests', token, { country: 'XX', name: 'A' }))
+        .statusCode,
+    ).toBe(422);
+    expect(
+      (await request('POST', '/catalogue/professions/requests', undefined, { name: 'A' }))
+        .statusCode,
+    ).toBe(401);
+    expect(await t.prisma.professionRequest.findFirst()).toMatchObject({ name: 'Radiographer' });
+    expect(await t.prisma.examRequest.findFirst()).toMatchObject({
+      countryCode: 'GB',
+      details: '',
+    });
+  });
+});

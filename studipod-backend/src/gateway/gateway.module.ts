@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TrustedOriginGuard } from '../common/guards/trusted-origin.guard';
 import { AuthenticationModule } from '../modules/authentication/authentication.module';
+import { CloudflareR2Module } from '../integrations/cloudflare-r2/cloudflare-r2.module';
 import { FirebaseModule } from '../integrations/firebase/firebase.module';
 import { EmailModule } from '../modules/email/email.module';
 import { CandidateAccountsService } from './candidate-auth/candidate-accounts.service';
@@ -13,6 +14,12 @@ import { CandidateLoginLockout } from './candidate-auth/candidate-login-lockout.
 import { CandidatePasswordService } from './candidate-auth/candidate-password.service';
 import { CandidateSessionService } from './candidate-auth/candidate-session.service';
 import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
+import { CatalogueController } from './onboarding/catalogue/catalogue.controller';
+import { CatalogueService } from './onboarding/catalogue/catalogue.service';
+import { OnboardingMatchingService } from './onboarding/onboarding-matching.service';
+import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
+import { OnboardingController } from './onboarding/onboarding.controller';
+import { OnboardingService } from './onboarding/onboarding.service';
 
 /**
  * The webapp gateway: every endpoint the candidate webapp (PWA) calls lives in
@@ -22,14 +29,24 @@ import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
 @Module({
   // Secrets are passed per call: candidate and admin tokens never share one.
   // AuthenticationModule provides the shared Argon2id PasswordHasher.
-  imports: [JwtModule.register({}), AuthenticationModule, EmailModule, FirebaseModule],
-  controllers: [CandidateAuthController],
+  imports: [
+    JwtModule.register({}),
+    AuthenticationModule,
+    EmailModule,
+    FirebaseModule,
+    CloudflareR2Module,
+  ],
+  controllers: [CandidateAuthController, OnboardingController, CatalogueController],
   providers: [
     CandidateSessionService,
     CandidateAccountsService,
     CandidateEmailVerificationService,
     CandidatePasswordService,
     CandidateSsoService,
+    OnboardingService,
+    OnboardingMatchingService,
+    OnboardingPhotoService,
+    CatalogueService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

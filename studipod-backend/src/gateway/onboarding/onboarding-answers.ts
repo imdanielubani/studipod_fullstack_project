@@ -1,0 +1,136 @@
+import type { CatalogueService } from './catalogue/catalogue.service';
+import { SLOT_WINDOWS } from './onboarding.constants';
+import { invalidAnswer } from './onboarding.errors';
+import type {
+  ExamAnswer,
+  ExamDaysAnswer,
+  LocationAnswer,
+  OnboardingAnswers,
+  ProfessionAnswer,
+  StudyStyleAnswer,
+  SubjectsAnswer,
+  VisibilityAnswer,
+} from './onboarding.types';
+
+// Checks each answer against the catalogue and returns the normalised value to store.
+// Shapes were already checked by the DTOs; these throw ONBOARDING_INVALID_ANSWER (422).
+
+const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
+
+/** Case-insensitive de-duplication that keeps the first spelling. */
+function uniqueText(items: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = item.toLocaleLowerCase('en-GB');
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function checkLocation(answer: LocationAnswer, catalogue: CatalogueService): LocationAnswer {
+  const countries = unique(answer.countries);
+  const unknown = countries.find((code) => !catalogue.isCountry(code));
+  if (unknown) throw invalidAnswer('countries', 'unknownCountry');
+  if (!countries.includes(answer.homeCountry)) throw invalidAnswer('homeCountry', 'notInCountries');
+  const region = catalogue.region(answer.homeCountry, answer.regionId);
+  if (!region) throw invalidAnswer('regionId', 'unknownRegion');
+  if (!region.timezones.some((zone) => zone.id === answer.timezone)) {
+    throw invalidAnswer('timezone', 'notInRegion');
+  }
+  return {
+    countries,
+    homeCountry: answer.homeCountry,
+    regionId: region.id,
+    timezone: answer.timezone,
+  };
+}
+
+export function checkProfession(
+  answer: ProfessionAnswer,
+  catalogue: CatalogueService,
+): ProfessionAnswer {
+  const professionId = answer.professionId ?? null;
+  const educationLevelId = answer.educationLevelId ?? null;
+  if (professionId && !catalogue.profession(professionId)) {
+    throw invalidAnswer('professionId', 'unknownProfession');
+  }
+  if (educationLevelId && !catalogue.educationLevel(educationLevelId)) {
+    throw invalidAnswer('educationLevelId', 'unknownEducationLevel');
+  }
+  return { professionId, educationLevelId };
+}
+
+/** Exams must be listed for one of the candidate's countries (when location is saved). */
+export function checkExam(
+  answer: ExamAnswer,
+  catalogue: CatalogueService,
+  saved: OnboardingAnswers,
+): ExamAnswer {
+  const requestedExams = uniqueText(answer.requestedExams ?? []);
+  const ids = answer.exams.map((choice) => choice.examId);
+  if (new Set(ids).size !== ids.length) throw invalidAnswer('exams', 'duplicateExam');
+  const countries = saved.location?.countries;
+  for (const choice of answer.exams) {
+    const exam = catalogue.exam(choice.examId);
+    if (!exam) throw invalidAnswer('exams.examId', 'unknownExam');
+    if (countries && !countries.includes(exam.country)) {
+      throw invalidAnswer('exams.examId', 'notInYourCountries');
+    }
+  }
+  if (answer.exams.length === 0 && requestedExams.length === 0) {
+    throw invalidAnswer('exams', 'examRequired');
+  }
+  return {
+    exams: answer.exams.map((choice) => ({ examId: choice.examId, month: choice.month ?? null })),
+    ...(requestedExams.length > 0 ? { requestedExams } : {}),
+  };
+}
+
+export function checkSubjects(answer: SubjectsAnswer): SubjectsAnswer {
+  return { subjects: uniqueText(answer.subjects), weakAreas: uniqueText(answer.weakAreas) };
+}
+
+export function checkStudyStyle(
+  answer: StudyStyleAnswer,
+  catalogue: CatalogueService,
+): StudyStyleAnswer {
+  const languages = unique(answer.languages);
+  if (languages.some((code) => !catalogue.language(code))) {
+    throw invalidAnswer('languages', 'unknownLanguage');
+  }
+  return { languages, sessionMinutes: answer.sessionMinutes, partnerLevel: answer.partnerLevel };
+}
+
+function isRealDate(iso: string): boolean {
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso;
+}
+
+/** Real dates, each time inside its part of the day, start before end; sorted by date. */
+export function checkExamDays(answer: ExamDaysAnswer): ExamDaysAnswer {
+  const keys = new Set<string>();
+  for (const day of answer.days) {
+    if (!isRealDate(day.date)) throw invalidAnswer('days.date', 'notADate');
+    const window = SLOT_WINDOWS[day.slot];
+    const inside = (time: string): boolean => time >= window.start && time <= window.end;
+    if (!inside(day.start) || !inside(day.end)) throw invalidAnswer('days.start', 'outsideSlot');
+    if (day.start >= day.end) throw invalidAnswer('days.end', 'notAfterStart');
+    const key = `${day.date}|${day.slot}`;
+    if (keys.has(key)) throw invalidAnswer('days', 'duplicateDay');
+    keys.add(key);
+  }
+  const days = answer.days
+    .map((day) => ({ date: day.date, slot: day.slot, start: day.start, end: day.end }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  return { days };
+}
+
+export function checkVisibility(answer: VisibilityAnswer): VisibilityAnswer {
+  return {
+    visibility: answer.visibility,
+    showProfession: answer.showProfession,
+    showEducationLevel: answer.showEducationLevel,
+    showExamDate: answer.showExamDate,
+  };
+}

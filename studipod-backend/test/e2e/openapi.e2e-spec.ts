@@ -214,4 +214,61 @@ describe('OpenAPI document', () => {
       ]),
     );
   });
+
+  it('documents onboarding and the catalogue', () => {
+    type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
+    const op = (path: string, method: 'get' | 'put' | 'post'): Op => {
+      const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
+      if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+      return found;
+    };
+    const onboarding: ReadonlyArray<readonly [string, 'get' | 'put' | 'post', string]> = [
+      ['onboarding', 'get', '200'],
+      ['onboarding/steps/welcome', 'put', '200'],
+      ['onboarding/steps/location', 'put', '200'],
+      ['onboarding/steps/profession', 'put', '200'],
+      ['onboarding/steps/exam', 'put', '200'],
+      ['onboarding/steps/subjects', 'put', '200'],
+      ['onboarding/steps/study-style', 'put', '200'],
+      ['onboarding/steps/exam-days', 'put', '200'],
+      ['onboarding/steps/visibility', 'put', '200'],
+      ['onboarding/steps/{step}/skip', 'post', '200'],
+      ['onboarding/restart', 'post', '200'],
+      ['onboarding/finish', 'post', '200'],
+      ['onboarding/photo', 'put', '200'],
+    ];
+    for (const [path, method, status] of onboarding) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual(['Candidate onboarding']);
+      expect(Object.keys(documented.responses)).toEqual(expect.arrayContaining([status, '401']));
+      expect(JSON.stringify(documented.security)).toContain('candidateAccessToken');
+    }
+    const examples = (documented: Op, status: string) =>
+      Object.keys(
+        documented.responses[status]?.content?.['application/json']?.examples ?? {},
+      ).sort();
+    expect(examples(op('onboarding/steps/location', 'put'), '422')).toEqual([
+      'ONBOARDING_INVALID_ANSWER',
+    ]);
+    expect(examples(op('onboarding/finish', 'post'), '422')).toEqual(['ONBOARDING_INCOMPLETE']);
+    expect(examples(op('onboarding/photo', 'put'), '415')).toEqual(['PHOTO_UNSUPPORTED_TYPE']);
+
+    for (const path of [
+      'catalogue/countries',
+      'catalogue/countries/{code}/regions',
+      'catalogue/professions',
+      'catalogue/education-levels',
+      'catalogue/exams',
+      'catalogue/languages',
+    ]) {
+      const documented = op(path, 'get');
+      expect(documented.tags).toEqual(['Catalogue']);
+      expect(Object.keys(documented.responses)).toContain('200');
+    }
+    for (const path of ['catalogue/professions/requests', 'catalogue/exams/requests']) {
+      expect(Object.keys(op(path, 'post').responses)).toEqual(
+        expect.arrayContaining(['202', '401']),
+      );
+    }
+  });
 });

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import { ApiException } from '../../../../common/exceptions/api.exception';
 import type { RequestContext } from '../../../../common/utils/request-context';
 import { PrismaService } from '../../../../database/prisma.service';
 import { ObjectStorage } from '../../../../integrations/cloudflare-r2/object-storage';
 import { AuditLogService, AuditOutcome } from '../../../admin/audit-logs/audit-log.service';
 import { processProfilePhoto, PROFILE_PHOTO_RULES } from '../../../file-storage/profile-photo';
+import { readUploadedFile } from '../../../file-storage/read-uploaded-file';
 import type { AuthenticatedAdministrator } from '../admin-session.service';
 import { ADMIN_ACCOUNT_AUDIT, PROFILE_PHOTO_FIELD } from './admin-account.constants';
 import {
@@ -17,15 +17,6 @@ import {
 } from './admin-account.errors';
 
 const PHOTO_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-
-/** @fastify/multipart's code for a file over the size limit. */
-const TOO_LARGE = 'FST_REQ_FILE_TOO_LARGE';
-
-function errorCode(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
-}
 
 /** The object key of a new photo. A fresh name each time lets browsers cache it for good. */
 export function photoKeyFor(administratorId: string): string {
@@ -111,25 +102,13 @@ export class AdminPhotoService {
    * part is read, so a second file or any other field is refused, not ignored.
    */
   private async readPhoto(request: FastifyRequest): Promise<Buffer> {
-    if (!request.isMultipart()) throw photoMissing();
-    let photo: Buffer | null = null;
-    try {
-      const parts = request.files({
-        limits: { fileSize: PROFILE_PHOTO_RULES.maxBytes, files: 1, fields: 0, parts: 1 },
-        throwFileSizeLimit: true,
-      });
-      for await (const part of parts) {
-        if (photo || part.fieldname !== PROFILE_PHOTO_FIELD) throw photoMissing();
-        photo = await part.toBuffer();
-      }
-    } catch (error: unknown) {
-      if (error instanceof ApiException) throw error;
-      if (errorCode(error) === TOO_LARGE) throw photoTooLarge(PROFILE_PHOTO_RULES.maxBytes);
-      // Only multipart parsing happens above, so anything else is a malformed
-      // body (too many parts, truncated or broken boundaries): a client error.
-      throw photoMissing();
-    }
-    if (!photo) throw photoMissing();
-    return photo;
+    const upload = await readUploadedFile(
+      request,
+      PROFILE_PHOTO_FIELD,
+      PROFILE_PHOTO_RULES.maxBytes,
+    );
+    if (upload.kind === 'too-large') throw photoTooLarge(PROFILE_PHOTO_RULES.maxBytes);
+    if (upload.kind === 'missing') throw photoMissing();
+    return upload.body;
   }
 }
