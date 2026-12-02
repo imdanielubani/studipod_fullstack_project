@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ContentLoading } from '@/components/shared/content-state';
@@ -20,6 +22,16 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
   useRouter: () => ({ push: vi.fn(), replace }),
 }));
+
+const requestCounts = vi.fn();
+vi.mock('@/features/examination-management/api', () => ({
+  loadCatalogueApi: () => Promise.resolve({ requestCounts }),
+}));
+
+function renderWithQueries(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 function mockMatchMedia(widthPx: number) {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -48,6 +60,7 @@ function signInAs(permissions: string[]) {
 
 beforeEach(() => {
   pathname = '/support';
+  requestCounts.mockReset();
   replace.mockReset();
   mockMatchMedia(1440);
   useShellStore.setState({ sidebarMode: 'auto', openGroupKey: null, isMobileNavOpen: false });
@@ -127,7 +140,7 @@ describe('content states', () => {
 describe('ConsoleShell', () => {
   it('wraps pages in the shell for the signed-in administrator', () => {
     signInAs(['*']);
-    render(
+    renderWithQueries(
       <ConsoleShell>
         <p>Page body</p>
       </ConsoleShell>,
@@ -141,12 +154,43 @@ describe('ConsoleShell', () => {
 
   it('renders nothing without a session', () => {
     useSessionStore.getState().clearSession();
-    const { container } = render(
+    const { container } = renderWithQueries(
       <ConsoleShell>
         <p>Page body</p>
       </ConsoleShell>,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the waiting catalogue requests as a count on Requests', async () => {
+    pathname = '/examinations';
+    requestCounts.mockResolvedValue({
+      waiting: 9,
+      added: 0,
+      declined: 0,
+      candidatesWaiting: 46,
+      oldestWaitingAt: null,
+    });
+    signInAs(['exams.view']);
+    renderWithQueries(
+      <ConsoleShell>
+        <p>Page body</p>
+      </ConsoleShell>,
+    );
+    expect(await screen.findByRole('link', { name: 'Requests, 9 need action' })).toHaveAttribute(
+      'href',
+      '/examinations/requests',
+    );
+  });
+
+  it('does not ask for request counts without exams.view', () => {
+    signInAs(['tickets.view']);
+    renderWithQueries(
+      <ConsoleShell>
+        <p>Page body</p>
+      </ConsoleShell>,
+    );
+    expect(requestCounts).not.toHaveBeenCalled();
   });
 });
 

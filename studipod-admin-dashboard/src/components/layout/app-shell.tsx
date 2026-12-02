@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { MobileNavDrawer, MobileTopBar } from '@/components/navigation/mobile-navigation';
+import type { NavCounts } from '@/components/navigation/nav-list';
 import { Sidebar } from '@/components/navigation/sidebar';
 import { getPublicLinks } from '@/config/env';
 import { ACCOUNT_PAGES, filterNavigation, findNavLocation } from '@/config/navigation';
@@ -33,6 +34,8 @@ type AppShellProps = {
   onSignOut: () => void;
   /** The session expired: the shell stays visible behind the expired dialog but takes no input. */
   isSessionEnded?: boolean;
+  /** Items needing action per navigation group or page key (coral counts in the sidebar). */
+  navCounts?: NavCounts;
   children: ReactNode;
 };
 
@@ -46,6 +49,7 @@ export function AppShell({
   administrator,
   onSignOut,
   isSessionEnded = false,
+  navCounts,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -152,6 +156,7 @@ export function AppShell({
             onToggleCollapsed={() => setSidebarMode(isCollapsed ? 'expanded' : 'collapsed')}
             account={sidebarAccount}
             onSignOut={onSignOut}
+            counts={navCounts}
           />
         </div>
 
@@ -187,6 +192,7 @@ export function AppShell({
         onToggleGroup={toggleGroup}
         account={sidebarAccount}
         onSignOut={onSignOut}
+        counts={navCounts}
       />
       <SearchDialog
         open={isSearchOpen}

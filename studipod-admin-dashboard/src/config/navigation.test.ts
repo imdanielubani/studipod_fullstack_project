@@ -12,7 +12,7 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 4 sections, 13 groups, 37 pages', () => {
+  it('matches the designed structure: 4 sections, 13 groups, 39 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
       'Trust & safety',
@@ -20,7 +20,7 @@ describe('navigation config', () => {
       'Platform',
     ]);
     expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(13);
-    expect(allPages).toHaveLength(37);
+    expect(allPages).toHaveLength(39);
   });
 
   it('gives every page a unique key and address', () => {
@@ -33,8 +33,14 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(36);
+    expect(addresses).toHaveLength(34);
     expect(addresses).not.toContain('/dashboard');
+    // The catalogue screens have their own pages; Import & export does not yet.
+    expect(addresses).not.toContain('/examinations');
+    expect(addresses).not.toContain('/examinations/professions');
+    expect(addresses).not.toContain('/examinations/requests');
+    expect(addresses).not.toContain('/subjects');
+    expect(addresses).toContain('/examinations/import-export');
     expect(addresses).toContain('/users/verification');
     // My profile and Security have their own screens.
     expect(addresses).not.toContain('/profile');
@@ -86,6 +92,20 @@ describe('findNavLocation', () => {
 
   it('does not treat a shared prefix as a match', () => {
     expect(findNavLocation('/usersettings')).toBeNull();
+  });
+
+  it('orders the Examinations pages as designed', () => {
+    const examinations = NAVIGATION.flatMap((section) => section.groups).find(
+      (group) => group.key === 'examinations',
+    );
+    expect(examinations?.pages.map((page) => page.label)).toEqual([
+      'Exam catalogue',
+      'Professions & levels',
+      'Requests',
+      'Taxonomy',
+      'Import & export',
+    ]);
+    expect(findNavLocation('/examinations/requests')?.page.key).toBe('catalogue-requests');
   });
 
   it('finds exact pages only with findNavPageByHref', () => {

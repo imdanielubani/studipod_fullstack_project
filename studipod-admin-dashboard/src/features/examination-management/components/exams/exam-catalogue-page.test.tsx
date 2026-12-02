@@ -1,0 +1,179 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '@/services/http/api-error';
+
+import type * as CatalogueApiModule from '../../api';
+import { COUNTRIES, createApiMock, EXAMS, renderWithQueries, signInWith } from '../../test-utils';
+import { ExamCataloguePage } from './exam-catalogue-page';
+
+const api = createApiMock();
+vi.mock('../../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof CatalogueApiModule>()),
+  loadCatalogueApi: () => Promise.resolve(api),
+}));
+
+beforeEach(() => {
+  Object.values(api).forEach((fn) => fn.mockReset());
+  api.listExams.mockResolvedValue(EXAMS);
+  api.listCountries.mockResolvedValue(COUNTRIES);
+  signInWith(['exams.view', 'exams.manage']);
+});
+
+async function table() {
+  return screen.findByRole('table', { name: 'Exams' });
+}
+
+async function openRowMenu(name: string) {
+  fireEvent.click(within(await table()).getByRole('button', { name: `Actions for ${name}` }));
+  return screen.getByRole('menu', { name: `Actions for ${name}` });
+}
+
+describe('ExamCataloguePage', () => {
+  it('lists exams with their country, candidates and status, and filters by tab', async () => {
+    renderWithQueries(<ExamCataloguePage />);
+
+    const rows = within(await table()).getAllByRole('row');
+    expect(rows).toHaveLength(5);
+    expect(within(rows[1] as HTMLElement).getByText('Final FRCA')).toBeInTheDocument();
+    expect(within(rows[1] as HTMLElement).getByText('1,284')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'All · 4' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Hidden · 1' }));
+    const hiddenRows = within(await table()).getAllByRole('row');
+    expect(hiddenRows).toHaveLength(2);
+    expect(within(hiddenRows[1] as HTMLElement).getByText('SQE1')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 1 hidden exam')).toBeInTheDocument();
+  });
+
+  it('explains an empty search and clears it', async () => {
+    renderWithQueries(<ExamCataloguePage />);
+    await table();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search exams' }), {
+      target: { value: 'MRCEM' },
+    });
+
+    expect(screen.getByText('No exams match "MRCEM"')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(await table()).toBeInTheDocument();
+  });
+
+  it('hides write actions without exams.manage', async () => {
+    signInWith(['exams.view']);
+    renderWithQueries(<ExamCataloguePage />);
+    await table();
+
+    expect(screen.queryByRole('button', { name: /Add exam/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
+  });
+
+  it('shows no data without exams.view', () => {
+    signInWith(['tickets.view']);
+    renderWithQueries(<ExamCataloguePage />);
+    expect(screen.getByText('You don’t have access to this page')).toBeInTheDocument();
+  });
+
+  it('hides an exam after confirming', async () => {
+    api.setExamLive.mockResolvedValue({ ...EXAMS[1]!, status: 'hidden' });
+    renderWithQueries(<ExamCataloguePage />);
+
+    fireEvent.click(
+      within(await openRowMenu('Primary FRCA')).getByRole('menuitem', {
+        name: 'Hide from candidates',
+      }),
+    );
+    const dialog = screen.getByRole('alertdialog', { name: 'Hide Primary FRCA from candidates?' });
+    expect(
+      within(dialog).getByText(
+        'The 963 candidates who chose it keep it, and their matches carry on',
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hide exam' }));
+
+    await waitFor(() => expect(api.setExamLive).toHaveBeenCalledWith('gb-primary-frca', false));
+    await waitFor(() => expect(api.listExams).toHaveBeenCalledTimes(2));
+  });
+
+  it('offers to hide an exam candidates have chosen instead of deleting it', async () => {
+    api.setExamLive.mockResolvedValue({ ...EXAMS[0]!, status: 'hidden' });
+    renderWithQueries(<ExamCataloguePage />);
+
+    fireEvent.click(
+      within(await openRowMenu('Final FRCA')).getByRole('menuitem', { name: 'Delete exam' }),
+    );
+    const dialog = screen.getByRole('alertdialog', { name: 'You can’t delete Final FRCA' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hide instead' }));
+
+    await waitFor(() => expect(api.setExamLive).toHaveBeenCalledWith('gb-final-frca', false));
+    expect(api.deleteExam).not.toHaveBeenCalled();
+  });
+
+  it('turns a 409 in use on delete into the hide-instead dialog', async () => {
+    api.deleteExam.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'CATALOGUE_IN_USE',
+        message: 'x',
+        meta: { candidates: 3 },
+      }),
+    );
+    renderWithQueries(<ExamCataloguePage />);
+
+    fireEvent.click(
+      within(await openRowMenu('SQE1')).getByRole('menuitem', { name: 'Delete exam' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('alertdialog', { name: 'Delete SQE1?' })).getByRole('button', {
+        name: 'Delete exam',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'You can’t delete SQE1' }),
+    ).toHaveTextContent('3 candidates have chosen it.');
+  });
+
+  it('shows a duplicate name under the name field when adding', async () => {
+    api.createExam.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'CATALOGUE_DUPLICATE',
+        message: 'Final FRCA is already in the list for United Kingdom.',
+        meta: { field: 'name' },
+        fieldErrors: [{ field: 'name', issue: 'duplicate' }],
+      }),
+    );
+    renderWithQueries(<ExamCataloguePage />);
+    await table();
+    await waitFor(() => expect(api.listCountries).toHaveBeenCalled());
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add exam' })[0]!);
+    const dialog = screen.getByRole('dialog', { name: 'Add an exam' });
+    fireEvent.change(within(dialog).getByLabelText('Exam name'), {
+      target: { value: 'Final FRCA' },
+    });
+    await within(dialog).findByRole('option', { name: 'United Kingdom' });
+    fireEvent.change(within(dialog).getByLabelText('Country'), { target: { value: 'GB' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add exam' }));
+
+    expect(
+      await within(dialog).findByText('Final FRCA is already in the list for United Kingdom.'),
+    ).toBeInTheDocument();
+    expect(api.createExam).toHaveBeenCalledWith({
+      name: 'Final FRCA',
+      countryCode: 'GB',
+      live: true,
+    });
+    expect(within(dialog).getByLabelText('Exam name')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('says so when the catalogue fails to load', async () => {
+    api.listExams.mockRejectedValue(
+      new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'x', requestId: 'err_42' }),
+    );
+    renderWithQueries(<ExamCataloguePage />);
+
+    expect(await screen.findByText('We couldn’t load the catalogue')).toBeInTheDocument();
+    expect(screen.getByText(/quote reference err_42/)).toBeInTheDocument();
+  });
+});

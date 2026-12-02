@@ -4,6 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, type ReactNode } from 'react';
 
 import { AppShell, type ShellAdministrator } from '@/components/layout/app-shell';
+import type { NavCounts } from '@/components/navigation/nav-list';
+import { hasPermission } from '@/config/navigation';
+import { useRequestCounts } from '@/features/examination-management/api/queries';
 
 import { describeAdministrator, describeSignIn } from '../lib/identity';
 import { useDisplayedSession } from '../session/displayed-session';
@@ -24,6 +27,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     };
   }, [administrator, currentSignIn]);
 
+  const canSeeCatalogue = administrator
+    ? hasPermission(administrator.permissions, 'exams.view')
+    : false;
+  const requestCounts = useRequestCounts(canSeeCatalogue && !hasEnded);
+  const waiting = canSeeCatalogue ? (requestCounts.data?.waiting ?? 0) : 0;
+  const navCounts = useMemo<NavCounts>(() => ({ 'catalogue-requests': waiting }), [waiting]);
+
   const handleSignOut = useCallback(() => {
     void signOut('signed-out');
     router.replace('/sign-in');
@@ -37,6 +47,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       administrator={shellAdministrator}
       onSignOut={handleSignOut}
       isSessionEnded={hasEnded}
+      navCounts={navCounts}
     >
       {children}
     </AppShell>
