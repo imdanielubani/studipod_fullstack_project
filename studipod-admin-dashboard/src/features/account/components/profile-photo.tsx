@@ -102,7 +102,8 @@ export function ProfilePhoto({ profile }: { profile: AccountProfile }) {
               isBusy ? 'opacity-100' : 'pointer-events-none opacity-0',
             )}
           >
-            <LoaderCircle className="size-6 animate-spin text-white" />
+            {/* Spins only while busy, so the hidden overlay costs nothing. */}
+            <LoaderCircle className={cn('size-6 text-white', isBusy && 'animate-spin')} />
           </span>
         </span>
         <button
