@@ -7,12 +7,19 @@ import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Flag } from '@/components/ui/flag';
 import { isApiError } from '@/services/http/api-error';
 
 import type { ItemStatus } from '../../api/contract';
-import { flagEmoji } from '../../lib/format';
 
-const STATE_BOX = 'flex min-h-[420px] items-center justify-center px-4 py-16';
+/**
+ * Where a state sits in the list card: centred in the space a full page of
+ * rows takes (a little above the middle), under the table header on desktop.
+ */
+const STATE_BOX =
+  'flex min-h-[420px] items-center justify-center px-5 pt-16 pb-20 lg:min-h-[546px]';
+/** The explanation runs wider on tablets, as designed. */
+const STATE_WIDTH = 'max-w-none lg:max-w-[400px]';
 
 /** A list failed to load: say so, offer a retry, and quote the reference. */
 export function LoadError({
@@ -32,6 +39,7 @@ export function LoadError({
       <EmptyState
         icon={CloudOff}
         tone="danger"
+        className={STATE_WIDTH}
         title={title}
         description={
           reference
@@ -58,21 +66,30 @@ export function LoadError({
   );
 }
 
-/** Nothing in the list (yet). */
+/** Nothing in the list (yet); `neutral` is for searches and filters that match nothing. */
 export function ListEmpty({
   icon,
   title,
   description,
   action,
+  tone = 'brand',
 }: {
   icon: LucideIcon;
-  title: string;
+  title: ReactNode;
   description: ReactNode;
   action?: ReactNode;
+  tone?: 'brand' | 'neutral';
 }) {
   return (
     <div className={STATE_BOX}>
-      <EmptyState icon={icon} title={title} description={description} actions={action} />
+      <EmptyState
+        icon={icon}
+        tone={tone}
+        className={STATE_WIDTH}
+        title={title}
+        description={description}
+        actions={action}
+      />
     </div>
   );
 }
@@ -84,14 +101,15 @@ export function NoResults({
   onClear,
   clearLabel = 'Clear search',
 }: {
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
   onClear: () => void;
   clearLabel?: string;
 }) {
   return (
     <ListEmpty
       icon={SearchX}
+      tone="neutral"
       title={title}
       description={description}
       action={
@@ -139,10 +157,23 @@ export function StatusBadge({
 export function CountryName({ code, name }: { code: string; name: string }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
-      <span aria-hidden className="text-[16px] leading-none">
-        {flagEmoji(code)}
-      </span>
+      <Flag code={code} />
       <span className="truncate">{name}</span>
     </span>
+  );
+}
+
+/** Flag cropped to an 18px square, the leading icon in country lists. */
+export function FlagIcon({ code }: { code: string }) {
+  return <Flag code={code} className="size-[18px]" />;
+}
+
+/** Text with a shorter version for phones (below 768px), as designed. */
+export function ByScreen({ phone, children }: { phone: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <span className="max-md:hidden">{children}</span>
+      <span className="md:hidden">{phone}</span>
+    </>
   );
 }

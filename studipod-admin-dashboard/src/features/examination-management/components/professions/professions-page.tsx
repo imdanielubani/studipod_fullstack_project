@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, Pencil, Plus, Star, StarOff, Trash2, UserRound } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Star, StarOff, Trash, UserRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,7 @@ import {
   useEducationLevels,
   useProfessionGroups,
   useProfessions,
+  useRequests,
   useSetProfessionLive,
   useUpdateProfession,
 } from '../../api/queries';
@@ -35,13 +36,12 @@ import {
   type Column,
 } from '../shared/data-list';
 import { BlockedDialog, ConfirmDialog } from '../shared/dialogs';
-import { ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
+import { ByScreen, ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
 import { LevelsPanel } from './levels-panel';
 import { ProfessionFormDialog } from './profession-dialogs';
 
 type Tab = 'professions' | 'levels';
 const ALL_GROUPS = 'all';
-const HEADERS = ['Profession', 'Group', 'Shown in', 'Candidates', 'Status'];
 
 /** Professions & levels: what candidates pick in onboarding step 3. */
 export function ProfessionsPage() {
@@ -55,10 +55,7 @@ export function ProfessionsPage() {
   const popular = list.filter((p) => p.popular).length;
   const addLabel = tab === 'professions' ? 'Add profession' : 'Add level';
   const addButton = canManage ? (
-    <Button onClick={() => setIsAdding(true)}>
-      <Plus aria-hidden className="size-4" />
-      {addLabel}
-    </Button>
+    <Button onClick={() => setIsAdding(true)}>{addLabel}</Button>
   ) : null;
 
   const tabs = (
@@ -71,7 +68,12 @@ export function ProfessionsPage() {
       }}
       tabs={[
         { key: 'professions', label: 'Professions', count: professions.data?.length },
-        { key: 'levels', label: 'Education levels', count: levels.data?.length },
+        {
+          key: 'levels',
+          label: 'Education levels',
+          compactLabel: 'Levels',
+          count: levels.data?.length,
+        },
       ]}
     />
   );
@@ -80,6 +82,7 @@ export function ProfessionsPage() {
     <CataloguePage
       title="Professions & levels"
       description="What candidates pick in onboarding step 3. Changes reach the webapp straight away."
+      phoneDescription="What candidates pick in onboarding step 3. Changes go live straight away."
       stats={
         professions.isSuccess && levels.isSuccess
           ? [
@@ -125,6 +128,7 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
   const { canManage } = useCataloguePermissions();
   const professions = useProfessions();
   const groups = useProfessionGroups();
+  const requests = useRequests('waiting');
   const update = useUpdateProfession();
   const setLive = useSetProfessionLive();
   const remove = useDeleteProfession();
@@ -162,9 +166,9 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
   const setPopular = (p: CatalogueProfession, makePopular: boolean) =>
     run(() => update.mutateAsync({ id: p.id, popular: makePopular }), {
       id: 'profession-popular',
-      title: makePopular ? 'Added to popular' : 'Removed from popular',
+      title: makePopular ? `${p.name} is popular` : 'Removed from popular',
       description: makePopular
-        ? `${p.name} shows in the first list on onboarding step 3.`
+        ? 'It now shows first on onboarding step 3.'
         : `${p.name} stays in search as before.`,
     });
 
@@ -206,7 +210,7 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
           {
             key: 'delete',
             label: 'Delete profession',
-            icon: Trash2,
+            icon: Trash,
             tone: 'danger',
             onSelect: () =>
               setDialog(
@@ -222,20 +226,21 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
     {
       key: 'name',
       header: 'Profession',
-      className: 'w-[30%]',
+      width: 340,
       cell: (p) => <TwoLine primary={p.name} secondary={`ID ${p.id}`} />,
     },
-    { key: 'group', header: 'Group', className: 'w-[19%]', cell: (p) => p.groupName },
+    { key: 'group', header: 'Group', width: 200, cell: (p) => p.groupName },
     {
       key: 'shown',
       header: 'Shown in',
-      className: 'w-[14%]',
+      width: 150,
       cell: (p) => (p.popular ? <Badge tone="info">Popular</Badge> : 'Full list'),
     },
     {
       key: 'candidates',
       header: 'Candidates',
-      className: 'w-[13%] tabular-nums',
+      width: 140,
+      className: 'tabular-nums',
       cell: (p) => formatCount(p.candidates),
     },
     { key: 'status', header: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
@@ -243,11 +248,24 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
 
   const target = dialog?.profession;
   const isPending = update.isPending || setLive.isPending || remove.isPending;
-  const summary = `Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'profession')}`;
+  const summary =
+    paging.pageCount === 1
+      ? `Showing ${plural(visible.length, 'profession')}`
+      : `Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'profession')}`;
+  // A search for something candidates asked for points to Requests.
+  const asked = query.trim()
+    ? (requests.data ?? []).find(
+        (r) => r.type === 'profession' && r.name.toLowerCase() === query.trim().toLowerCase(),
+      )
+    : undefined;
 
   return (
     <>
-      <Toolbar tabs={tabs}>
+      <Toolbar
+        tabs={tabs}
+        action={addButton}
+        showActionOnPhone={professions.isSuccess && all.length > 0}
+      >
         <SearchField
           value={query}
           onChange={setQuery}
@@ -256,58 +274,85 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
         />
         <FilterMenu
           label="All groups"
+          phoneLabel="Group"
           value={group}
           onChange={setGroup}
+          width={230}
           options={[
-            { value: ALL_GROUPS, label: 'All groups' },
-            ...(groups.data ?? []).map((g) => ({ value: g.id, label: g.name })),
+            {
+              value: ALL_GROUPS,
+              label: 'All groups',
+              count: professions.isSuccess ? all.length : undefined,
+              leading: <UserRound aria-hidden className="size-[18px] shrink-0 text-icon-strong" />,
+            },
+            ...(groups.data ?? []).map((g) => ({
+              value: g.id,
+              label: g.name,
+              count: professions.isSuccess
+                ? all.filter((p) => p.groupId === g.id).length
+                : undefined,
+              leading: <UserRound aria-hidden className="size-[18px] shrink-0 text-icon-strong" />,
+            })),
           ]}
         />
-        {addButton ? <div className="w-full lg:hidden [&>button]:w-full">{addButton}</div> : null}
       </Toolbar>
 
       {professions.isPending ? (
-        <ListSkeleton headers={HEADERS} />
-      ) : professions.isError ? (
-        <LoadError
-          title="We couldn’t load the professions"
-          error={professions.error}
-          onRetry={() => void professions.refetch()}
-          isRetrying={professions.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={UserRound}
-          title="No professions yet"
-          description="Add the professions candidates can pick. Step 3 of onboarding stays optional until you do."
-          action={addButton}
-        />
-      ) : visible.length === 0 ? (
-        <NoResults
-          title={query ? `No professions match "${query.trim()}"` : 'No professions in this group'}
-          description="Check the spelling or clear the search. Candidates may have asked for it in Requests."
-          onClear={() => {
-            setQuery('');
-            setGroup(ALL_GROUPS);
-          }}
-        />
+        <ListSkeleton columns={columns} label="Loading professions…" />
       ) : (
-        <>
-          <DataList
-            label="Professions"
-            columns={columns}
-            rows={paging.rows}
-            rowKey={(p) => p.id}
-            menu={(p) => <RowMenu itemName={p.name} actions={actionsFor(p)} />}
-          />
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            summary={summary}
-          />
-        </>
+        <DataList
+          label="Professions"
+          columns={columns}
+          rows={professions.isError ? [] : paging.rows}
+          rowKey={(p) => p.id}
+          menu={(p) => <RowMenu itemName={p.name} actions={actionsFor(p)} width={230} />}
+          empty={
+            professions.isError ? (
+              <LoadError
+                title="We couldn’t load professions"
+                error={professions.error}
+                onRetry={() => void professions.refetch()}
+                isRetrying={professions.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={UserRound}
+                title="No professions yet"
+                description={
+                  <ByScreen phone="Add the professions candidates can pick in onboarding step 3.">
+                    Add the professions candidates can pick. Step 3 of onboarding stays optional
+                    until you do.
+                  </ByScreen>
+                }
+                action={addButton}
+              />
+            ) : (
+              <NoResults
+                title={
+                  query ? `No professions match “${query.trim()}”` : 'No professions in this group'
+                }
+                description={
+                  asked
+                    ? `${plural(asked.askedCount, 'candidate')} asked for it. Review it in Requests to add it.`
+                    : 'Check the spelling or clear the search. Candidates may have asked for it in Requests.'
+                }
+                onClear={() => {
+                  setQuery('');
+                  setGroup(ALL_GROUPS);
+                }}
+              />
+            )
+          }
+        />
       )}
+      {professions.isSuccess && visible.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          pageCount={paging.pageCount}
+          onChange={paging.setPage}
+          summary={summary}
+        />
+      ) : null}
 
       <ProfessionFormDialog
         open={isAdding || dialog?.kind === 'edit'}
@@ -342,15 +387,15 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
           const makeLive = dialog?.kind === 'show';
           void run(() => setLive.mutateAsync({ id: target.id, live: makeLive }), {
             id: 'profession-status',
-            title: makeLive ? 'Profession shown' : 'Profession hidden',
+            title: makeLive ? `${target.name} is live` : `${target.name} is hidden`,
             description: makeLive
-              ? `Candidates can pick ${target.name} again.`
-              : `New candidates can’t pick ${target.name}. ${plural(target.candidates, 'candidate')} keep it.`,
+              ? 'Candidates can pick it again.'
+              : `New candidates can’t pick it. ${plural(target.candidates, 'candidate')} keep it.`,
           });
         }}
         isPending={isPending}
         icon={dialog?.kind === 'show' ? Eye : EyeOff}
-        tone={dialog?.kind === 'show' ? 'brand' : 'warning'}
+        tone={dialog?.kind === 'show' ? 'success' : 'warning'}
         title={
           dialog?.kind === 'show'
             ? `Show ${target?.name ?? ''} to candidates?`
@@ -380,12 +425,12 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
           target &&
           void run(() => remove.mutateAsync(target.id), {
             id: 'profession-deleted',
-            title: 'Profession deleted',
-            description: `${target.name} was removed from the list.`,
+            title: `${target.name} deleted`,
+            description: 'It’s no longer in the list.',
           })
         }
         isPending={isPending}
-        icon={Trash2}
+        icon={Trash}
         tone="danger"
         title={`Delete ${target?.name ?? ''}?`}
         description="No candidate has this profession, so it can be removed for good."
@@ -413,8 +458,8 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
             ? () =>
                 void run(() => setLive.mutateAsync({ id: target.id, live: false }), {
                   id: 'profession-status',
-                  title: 'Profession hidden',
-                  description: `New candidates can’t pick ${target.name}.`,
+                  title: `${target.name} is hidden`,
+                  description: `New candidates can’t pick it. ${plural(target.candidates, 'candidate')} keep it.`,
                 })
             : undefined
         }

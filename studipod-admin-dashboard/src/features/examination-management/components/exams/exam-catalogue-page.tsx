@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Globe, GraduationCap, Pencil, Trash } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
@@ -10,7 +10,7 @@ import { notify } from '@/components/ui/toast';
 import type { CatalogueExam } from '../../api/contract';
 import { useCountries, useDeleteExam, useExams, useSetExamLive } from '../../api/queries';
 import { inUseFrom, notifyCatalogueFailure } from '../../lib/errors';
-import { formatCount, formatDay, matchesQuery, plural } from '../../lib/format';
+import { countryInSentence, formatCount, formatDay, matchesQuery, plural } from '../../lib/format';
 import { CataloguePage, Toolbar, useCataloguePermissions } from '../shared/catalogue-page';
 import {
   FilterMenu,
@@ -28,13 +28,20 @@ import {
   type Column,
 } from '../shared/data-list';
 import { BlockedDialog, ConfirmDialog } from '../shared/dialogs';
-import { CountryName, ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
+import {
+  ByScreen,
+  CountryName,
+  FlagIcon,
+  ListEmpty,
+  LoadError,
+  NoResults,
+  StatusBadge,
+} from '../shared/states';
 import { ExamFormDialog } from './exam-form-dialog';
 
 type Tab = 'all' | 'live' | 'hidden';
 const ALL_COUNTRIES = 'all';
 const IMPORT_PAGE = '/examinations/import-export';
-const HEADERS = ['Exam', 'Country', 'Candidates', 'Status', 'Last updated'];
 
 type Dialog =
   | { kind: 'add' }
@@ -46,40 +53,42 @@ const COLUMNS: ReadonlyArray<Column<CatalogueExam>> = [
   {
     key: 'exam',
     header: 'Exam',
-    className: 'w-[32%]',
+    width: 360,
     cell: (e) => <TwoLine primary={e.name} secondary={`ID ${e.id}`} />,
   },
   {
     key: 'country',
     header: 'Country',
-    className: 'w-[19%]',
+    width: 190,
     cell: (e) => <CountryName code={e.countryCode} name={e.countryName} />,
   },
   {
     key: 'candidates',
     header: 'Candidates',
-    className: 'w-[13%] tabular-nums',
+    width: 130,
+    className: 'tabular-nums',
     cell: (e) => formatCount(e.candidates),
   },
   {
     key: 'status',
     header: 'Status',
-    className: 'w-[13%]',
+    width: 140,
     cell: (e) => <StatusBadge status={e.status} />,
   },
   {
     key: 'updated',
     header: 'Last updated',
     cell: (e) => (
-      <>
-        <span className="lg:hidden">{`${formatDay(e.updatedAt)}${e.updatedBy ? ` · ${e.updatedBy.name}` : ''}`}</span>
-        <span className="max-lg:hidden">
-          <TwoLine
-            primary={formatDay(e.updatedAt)}
-            secondary={e.updatedBy ? `by ${e.updatedBy.name}` : undefined}
-          />
-        </span>
-      </>
+      <TwoLine
+        primary={formatDay(e.updatedAt)}
+        secondary={e.updatedBy ? `by ${e.updatedBy.name}` : undefined}
+      />
+    ),
+    // Tablets add who made the change; phones show the date only.
+    cardCell: (e) => (
+      <ByScreen phone={formatDay(e.updatedAt)}>
+        {`${formatDay(e.updatedAt)}${e.updatedBy ? ` · ${e.updatedBy.name}` : ''}`}
+      </ByScreen>
     ),
   },
 ];
@@ -99,9 +108,14 @@ export function ExamCataloguePage() {
   const all = useMemo(() => exams.data ?? [], [exams.data]);
   const live = all.filter((e) => e.status === 'live').length;
   const hidden = all.length - live;
+  /** Countries with exams, the busiest first: [code, name, number of exams]. */
   const examCountries = useMemo(() => {
-    const byCode = new Map(all.map((e) => [e.countryCode, e.countryName]));
-    return [...byCode].sort((a, b) => a[1].localeCompare(b[1]));
+    const byCode = new Map<string, { name: string; count: number }>();
+    for (const e of all) {
+      const entry = byCode.get(e.countryCode);
+      byCode.set(e.countryCode, { name: e.countryName, count: (entry?.count ?? 0) + 1 });
+    }
+    return [...byCode].sort(([, a], [, b]) => b.count - a.count || a.name.localeCompare(b.name));
   }, [all]);
 
   const visible = all.filter(
@@ -120,13 +134,13 @@ export function ExamCataloguePage() {
         makeLive
           ? {
               id: 'exam-shown',
-              title: 'Exam shown',
-              description: `${exam.name} is back in onboarding for ${exam.countryName}.`,
+              title: `${exam.name} is live`,
+              description: `Candidates in ${countryInSentence(exam.countryName)} can choose it now.`,
             }
           : {
               id: 'exam-hidden',
-              title: 'Exam hidden',
-              description: `New candidates can’t choose ${exam.name}. ${plural(exam.candidates, 'candidate')} keep it.`,
+              title: `${exam.name} is hidden`,
+              description: `New candidates can’t choose it. ${plural(exam.candidates, 'candidate')} keep it.`,
             },
       );
       close();
@@ -140,8 +154,8 @@ export function ExamCataloguePage() {
       await remove.mutateAsync(exam.id);
       notify.success({
         id: 'exam-deleted',
-        title: 'Exam deleted',
-        description: `${exam.name} was removed from the catalogue.`,
+        title: `${exam.name} deleted`,
+        description: 'It’s no longer in the catalogue.',
       });
       close();
     } catch (error: unknown) {
@@ -177,7 +191,7 @@ export function ExamCataloguePage() {
           {
             key: 'delete',
             label: 'Delete exam',
-            icon: Trash2,
+            icon: Trash,
             tone: 'danger',
             onSelect: () =>
               setDialog(
@@ -190,10 +204,7 @@ export function ExamCataloguePage() {
       : [];
 
   const addButton = canManage ? (
-    <Button onClick={() => setDialog({ kind: 'add' })}>
-      <Plus aria-hidden className="size-4" />
-      Add exam
-    </Button>
+    <Button onClick={() => setDialog({ kind: 'add' })}>Add exam</Button>
   ) : null;
 
   const clearFilters = () => {
@@ -212,6 +223,7 @@ export function ExamCataloguePage() {
     <CataloguePage
       title="Exam catalogue"
       description="The exams candidates choose in onboarding. Changes reach the webapp straight away."
+      phoneDescription="The exams candidates choose in onboarding. Changes go live straight away."
       stats={
         exams.isSuccess
           ? [
@@ -233,6 +245,8 @@ export function ExamCataloguePage() {
       }
       toolbar={
         <Toolbar
+          action={addButton}
+          showActionOnPhone={exams.isSuccess && all.length > 0}
           tabs={
             <SegmentedTabs
               label="Exam status"
@@ -254,65 +268,81 @@ export function ExamCataloguePage() {
           />
           <FilterMenu
             label="All countries"
+            phoneLabel="Country"
             value={country}
             onChange={setCountry}
             options={[
-              { value: ALL_COUNTRIES, label: 'All countries' },
-              ...examCountries.map(([code, name]) => ({ value: code, label: name })),
+              {
+                value: ALL_COUNTRIES,
+                label: 'All countries',
+                count: exams.isSuccess ? all.length : undefined,
+                leading: <Globe aria-hidden className="size-[18px] shrink-0 text-icon-strong" />,
+              },
+              ...examCountries.map(([code, { name, count }]) => ({
+                value: code,
+                label: name,
+                count,
+                leading: <FlagIcon code={code} />,
+              })),
             ]}
           />
-          {addButton ? <div className="w-full lg:hidden [&>button]:w-full">{addButton}</div> : null}
         </Toolbar>
       }
     >
       {exams.isPending ? (
-        <ListSkeleton headers={HEADERS} />
-      ) : exams.isError ? (
-        <LoadError
-          title="We couldn’t load the catalogue"
-          error={exams.error}
-          onRetry={() => void exams.refetch()}
-          isRetrying={exams.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={GraduationCap}
-          title="No exams in the catalogue yet"
-          description="Add the first exam or import a list. Candidates can’t finish onboarding until their country has an exam."
-          action={addButton}
-        />
-      ) : visible.length === 0 ? (
-        query ? (
-          <NoResults
-            title={`No exams match "${query.trim()}"`}
-            description="Check the spelling or clear the search. Candidates may have asked for it in Requests."
-            onClear={() => setQuery('')}
-          />
-        ) : (
-          <NoResults
-            title="No exams here"
-            description="Nothing matches these filters."
-            onClear={clearFilters}
-            clearLabel="Show all exams"
-          />
-        )
+        <ListSkeleton columns={COLUMNS} label="Loading exams…" />
       ) : (
-        <>
-          <DataList
-            label="Exams"
-            columns={COLUMNS}
-            rows={paging.rows}
-            rowKey={(e) => e.id}
-            menu={(e) => <RowMenu itemName={e.name} actions={actionsFor(e)} />}
-          />
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            summary={summary}
-          />
-        </>
+        <DataList
+          label="Exams"
+          columns={COLUMNS}
+          rows={exams.isError ? [] : paging.rows}
+          rowKey={(e) => e.id}
+          menu={(e) => <RowMenu itemName={e.name} actions={actionsFor(e)} />}
+          empty={
+            exams.isError ? (
+              <LoadError
+                title="We couldn’t load the catalogue"
+                error={exams.error}
+                onRetry={() => void exams.refetch()}
+                isRetrying={exams.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={GraduationCap}
+                title={<ByScreen phone="No exams yet">No exams in the catalogue yet</ByScreen>}
+                description={
+                  <ByScreen phone="Add the first exam. Candidates can’t finish onboarding until their country has one.">
+                    Add the first exam or import a list. Candidates can’t finish onboarding until
+                    their country has an exam.
+                  </ByScreen>
+                }
+                action={addButton}
+              />
+            ) : query ? (
+              <NoResults
+                title={`No exams match “${query.trim()}”`}
+                description="Check the spelling or clear the search. Candidates may have asked for it in Requests."
+                onClear={() => setQuery('')}
+              />
+            ) : (
+              <NoResults
+                title="No exams here"
+                description="Nothing matches these filters."
+                onClear={clearFilters}
+                clearLabel="Show all exams"
+              />
+            )
+          }
+        />
       )}
+      {exams.isSuccess && visible.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          pageCount={paging.pageCount}
+          onChange={paging.setPage}
+          summary={summary}
+        />
+      ) : null}
 
       <ExamFormDialog
         open={dialog?.kind === 'add' || dialog?.kind === 'edit'}
@@ -369,11 +399,11 @@ function ExamStatusDialogs({
         onConfirm={() => exam && onChangeStatus(exam, true)}
         isPending={isPending}
         icon={Eye}
-        tone="brand"
+        tone="success"
         title={`Show ${exam?.name ?? ''} to candidates?`}
-        description={`It goes back into onboarding and the Exam directory for ${exam?.countryName ?? 'its country'}.`}
+        description={`It goes back into onboarding and the Exam directory for ${exam ? countryInSentence(exam.countryName) : 'its country'}.`}
         effects={[
-          `New candidates in ${exam?.countryName ?? 'this country'} can choose it`,
+          `New candidates in ${exam ? countryInSentence(exam.countryName) : 'this country'} can choose it`,
           'It appears in the Exam directory again',
         ]}
         confirmLabel="Show exam"
@@ -384,7 +414,7 @@ function ExamStatusDialogs({
         onClose={onClose}
         onConfirm={() => exam && onDelete(exam)}
         isPending={isPending}
-        icon={Trash2}
+        icon={Trash}
         tone="danger"
         title={`Delete ${exam?.name ?? ''}?`}
         description="No candidate has chosen it, so it can be removed for good."

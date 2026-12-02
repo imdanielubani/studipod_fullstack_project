@@ -10,25 +10,30 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { useDismiss } from '@/hooks/use-dismiss';
 import { cn } from '@/lib/utils';
 
-const GAP_PX = 4;
+const DEFAULT_GAP_PX = 4;
 const EDGE_PX = 8;
 
 type Placement = { top: number; left: number; maxHeight: number };
 
 /**
- * Fixed-position panel under (or above) its trigger, so table rows and
- * scrolling containers never clip it. Escape, a click outside, scrolling or
- * resizing closes it. Arrow keys move between `[role^="menuitem"]` items.
+ * Panel under (or above) its trigger, rendered into the page body at a fixed
+ * position so table rows and scrolling containers never clip or offset it.
+ * Its right edge lines up with the trigger's. Escape, a click outside,
+ * scrolling the page or resizing closes it. Arrow keys move between
+ * `[role^="menuitem"]` items.
  */
 export function Popover({
   triggerLabel,
   triggerClassName,
   triggerContent,
   width,
+  gap = DEFAULT_GAP_PX,
+  alignInset = 0,
   label,
   className,
   children,
@@ -39,6 +44,10 @@ export function Popover({
   triggerContent: ReactNode;
   /** Panel width in px. */
   width: number;
+  /** Space between the trigger and the panel in px. */
+  gap?: number;
+  /** Moves the panel's right edge this many px inside the trigger's. */
+  alignInset?: number;
   label: string;
   className?: string;
   /** Menu items; choosing any `[role^="menuitem"]` closes the panel. */
@@ -64,29 +73,34 @@ export function Popover({
     const panelHeight = panelRef.current?.scrollHeight ?? 0;
     const opensUp = panelHeight > spaceBelow && spaceAbove > spaceBelow;
     const left = Math.min(
-      Math.max(EDGE_PX, rect.right - width),
+      Math.max(EDGE_PX, rect.right - alignInset - width),
       window.innerWidth - width - EDGE_PX,
     );
     setPlacement({
       left: Math.max(EDGE_PX, left),
       top: opensUp
-        ? Math.max(EDGE_PX, rect.top - GAP_PX - Math.min(panelHeight, spaceAbove))
-        : rect.bottom + GAP_PX,
+        ? Math.max(EDGE_PX, rect.top - gap - Math.min(panelHeight, spaceAbove))
+        : rect.bottom + gap,
       maxHeight: Math.max(160, opensUp ? spaceAbove : spaceBelow),
     });
-  }, [isOpen, width]);
+  }, [isOpen, width, gap, alignInset]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
     const dismiss = () => setIsOpen(false);
+    // Scrolling inside the panel (a long list) keeps it open.
+    const dismissOnScroll = (event: Event) => {
+      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
+      setIsOpen(false);
+    };
     window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('scroll', dismissOnScroll, true);
     panelRef.current
       ?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"], input')
-      ?.focus();
+      ?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener('resize', dismiss);
-      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('scroll', dismissOnScroll, true);
     };
   }, [isOpen]);
 
@@ -121,37 +135,40 @@ export function Popover({
       >
         {triggerContent}
       </button>
-      {isOpen ? (
-        <div
-          ref={panelRef}
-          id={panelId}
-          role="menu"
-          aria-label={label}
-          onKeyDown={handleKeyDown}
-          onClick={(event) => {
-            if ((event.target as HTMLElement).closest('[role^="menuitem"]')) close();
-          }}
-          style={{
-            width,
-            top: placement?.top ?? -9999,
-            left: placement?.left ?? -9999,
-            maxHeight: placement?.maxHeight,
-          }}
-          className={cn(
-            'fixed z-50 flex flex-col overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-elevation-lg',
-            'animate-in duration-150 ease-ui-out fade-in-0 zoom-in-95',
-            className,
-          )}
-        >
-          {children}
-        </div>
-      ) : null}
+      {isOpen
+        ? createPortal(
+            <div
+              ref={panelRef}
+              id={panelId}
+              role="menu"
+              aria-label={label}
+              onKeyDown={handleKeyDown}
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest('[role^="menuitem"]')) close();
+              }}
+              style={{
+                width,
+                top: placement?.top ?? -9999,
+                left: placement?.left ?? -9999,
+                maxHeight: placement?.maxHeight,
+              }}
+              className={cn(
+                'fixed z-50 flex flex-col gap-0.5 overflow-y-auto rounded-lg border border-line bg-surface p-1.5 shadow-elevation-lg',
+                'animate-in duration-150 ease-ui-out fade-in-0 zoom-in-95',
+                className,
+              )}
+            >
+              {children}
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
 
 export const MENU_ITEM_CLASS = cn(
   'flex min-h-9 w-full shrink-0 items-center gap-3 rounded-md px-3 py-2 text-left text-body-md text-fg transition-colors',
-  'hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none',
+  'hover:bg-subtle focus:bg-subtle focus:outline-none',
   'disabled:cursor-not-allowed disabled:text-fg-disabled',
 );

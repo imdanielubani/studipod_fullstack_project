@@ -1,18 +1,25 @@
 'use client';
 
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button, TextButton } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
+import { isApiError } from '@/services/http/api-error';
 
-import { CATALOGUE_LIMITS, type CatalogueCountry, type CatalogueRegion } from '../../api/contract';
+import {
+  CATALOGUE_ERROR_CODES,
+  CATALOGUE_LIMITS,
+  type CatalogueCountry,
+  type CatalogueRegion,
+} from '../../api/contract';
 import { useCreateRegion, useUpdateRegion } from '../../api/queries';
 import { fieldErrorsFrom, notifyCatalogueFailure, type FieldErrors } from '../../lib/errors';
-import { plural } from '../../lib/format';
+import { countryInSentence, plural } from '../../lib/format';
 import { SelectField } from '../shared/controls';
 import { DialogFrame, EffectList, FormFooter } from '../shared/dialogs';
+import { ByScreen } from '../shared/states';
 
 const clean = (value: string) => value.trim().replace(/\s+/g, ' ');
 
@@ -43,9 +50,14 @@ export function RegionFormDialog({
     ],
   );
   const [errors, setErrors] = useState<FieldErrors>({});
+  // "Europe/London · UK time" where the name candidates see is known.
+  const zoneNames = new Map(
+    (region?.timezones ?? []).filter((zone) => zone.name).map((zone) => [zone.id, zone.name]),
+  );
   const zoneOptions = [...new Set([...(country?.timezones ?? []), ...zones.map((zone) => zone.id)])]
     .filter(Boolean)
-    .map((id) => ({ value: id, label: id }));
+    .map((id) => ({ value: id, label: zoneNames.has(id) ? `${id} · ${zoneNames.get(id)}` : id }));
+  const inCountry = countryInSentence(country?.name ?? countryCode);
 
   const setZone = (index: number, change: Partial<Zone>) =>
     setZones((current) => current.map((zone, i) => (i === index ? { ...zone, ...change } : zone)));
@@ -68,18 +80,25 @@ export function RegionFormDialog({
         notify.success({
           id: 'region-saved',
           title: 'Changes saved',
-          description: `Candidates in ${trimmed} see the change straight away.`,
+          description:
+            region.candidates > 0
+              ? `${trimmed} is updated for ${plural(region.candidates, 'candidate')}.`
+              : `${trimmed} is updated.`,
         });
       } else {
         await create.mutateAsync({ countryCode, name: trimmed, timezones });
         notify.success({
           id: 'region-added',
           title: 'Region added',
-          description: `Candidates in ${country?.name ?? countryCode} can pick ${trimmed} in onboarding.`,
+          description: `Candidates in ${inCountry} can pick ${trimmed}.`,
         });
       }
       onClose();
     } catch (error: unknown) {
+      if (isApiError(error) && error.code === CATALOGUE_ERROR_CODES.duplicate) {
+        setErrors({ name: `${trimmed} is already a region in ${inCountry}.` });
+        return;
+      }
       const fieldErrors = fieldErrorsFrom(error);
       if (fieldErrors) setErrors(fieldErrors);
       else notifyCatalogueFailure(error);
@@ -93,9 +112,13 @@ export function RegionFormDialog({
       icon={region ? Pencil : Plus}
       title={region ? `Edit ${region.name}` : 'Add a region'}
       description={
-        region
-          ? 'Fix the name or the time zone.'
-          : 'Candidates pick a region after their country, and it sets their time zone.'
+        region ? (
+          'Fix the name or the time zone.'
+        ) : (
+          <ByScreen phone="It sets the time zone for candidates who pick it.">
+            Candidates pick a region after their country, and it sets their time zone.
+          </ByScreen>
+        )
       }
       onSubmit={() => void submit()}
       footer={
@@ -127,7 +150,10 @@ export function RegionFormDialog({
       <TextField
         label="Region name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          if (errors.name) setErrors(({ name: _name, ...rest }) => rest);
+        }}
         maxLength={CATALOGUE_LIMITS.name}
         error={errors.name}
       />
@@ -142,9 +168,11 @@ export function RegionFormDialog({
               options={zoneOptions}
               error={index === 0 ? errors.timezones : undefined}
               helper={
-                zones.length === 1
-                  ? 'Add a second time zone only if the region spans two.'
-                  : undefined
+                zones.length === 1 && !region ? (
+                  <span className="max-md:hidden">
+                    Add a second time zone only if the region spans two.
+                  </span>
+                ) : undefined
               }
             />
             {zones.length > 1 ? (
@@ -154,7 +182,7 @@ export function RegionFormDialog({
                 onClick={() => setZones((current) => current.filter((_, i) => i !== index))}
                 className="mt-7 w-10 shrink-0 px-0"
               >
-                <Trash2 aria-hidden className="size-4" />
+                <Trash aria-hidden className="size-4" />
               </Button>
             ) : null}
           </div>
@@ -164,12 +192,13 @@ export function RegionFormDialog({
               value={zone.name}
               onChange={(event) => setZone(index, { name: event.target.value })}
               maxLength={60}
-              placeholder="For example, Eastern time"
+              placeholder="e.g. Eastern time"
             />
           ) : null}
         </div>
       ))}
-      {zones.length < CATALOGUE_LIMITS.maxTimezones ? (
+      {/* A second zone is rare: offered when adding, or when the region already has several. */}
+      {zones.length < CATALOGUE_LIMITS.maxTimezones && (!region || zones.length > 1) ? (
         <TextButton
           className="self-start"
           onClick={() => setZones((current) => [...current, { id: '', name: '' }])}
@@ -250,7 +279,10 @@ export function NameDialog({
       <TextField
         label={label}
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          setError(undefined);
+        }}
         maxLength={CATALOGUE_LIMITS.name}
         error={error}
       />
@@ -305,22 +337,29 @@ export function AddLanguageDialog({
         />
       }
     >
-      <TextField
-        label="Language name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        maxLength={CATALOGUE_LIMITS.name}
-        error={errors.name}
-      />
-      <TextField
-        label="Code"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        maxLength={3}
-        placeholder="For example, tl"
-        helper="ISO 639-1 code. It can’t be changed later."
-        error={errors.code}
-      />
+      {/* Name and code side by side from 640px, as designed. */}
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+        <TextField
+          label="Language name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (errors.name) setErrors(({ name: _name, ...rest }) => rest);
+          }}
+          maxLength={CATALOGUE_LIMITS.name}
+          error={errors.name}
+        />
+        <TextField
+          label="Code (ISO 639-1)"
+          value={code}
+          onChange={(event) => {
+            setCode(event.target.value);
+            if (errors.code) setErrors(({ code: _code, ...rest }) => rest);
+          }}
+          maxLength={3}
+          error={errors.code}
+        />
+      </div>
     </DialogFrame>
   );
 }

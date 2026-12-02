@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, Globe, MapPin, Plus } from 'lucide-react';
+import { Eye, EyeOff, Globe } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,14 @@ import {
   SegmentedTabs,
   type RowAction,
 } from '../shared/controls';
-import { DataList, ListSkeleton, Pagination, usePage, type Column } from '../shared/data-list';
+import {
+  DataList,
+  ListSkeleton,
+  Pagination,
+  TwoLine,
+  usePage,
+  type Column,
+} from '../shared/data-list';
 import { ConfirmDialog } from '../shared/dialogs';
 import { CountryName, ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
 import { GroupsPanel, LanguagesPanel } from './languages-groups-panels';
@@ -56,12 +63,7 @@ export function TaxonomyPage() {
 
   const addLabel = ADD_LABELS[tab];
   const addButton =
-    canManage && addLabel ? (
-      <Button onClick={() => setIsAdding(true)}>
-        <Plus aria-hidden className="size-4" />
-        {addLabel}
-      </Button>
-    ) : null;
+    canManage && addLabel ? <Button onClick={() => setIsAdding(true)}>{addLabel}</Button> : null;
   const panel = { addButton, isAdding, onAddClosed: () => setIsAdding(false) };
   const tabs = (
     <SegmentedTabs
@@ -72,10 +74,26 @@ export function TaxonomyPage() {
         setIsAdding(false);
       }}
       tabs={[
-        { key: 'countries', label: 'Countries', count: countries.data?.length },
-        { key: 'regions', label: 'Regions & time zones' },
-        { key: 'languages', label: 'Languages', count: languages.data?.length },
-        { key: 'groups', label: 'Profession groups', count: groups.data?.length },
+        {
+          key: 'countries',
+          label: 'Countries',
+          count: countries.data?.length,
+          hideCountOnPhone: true,
+        },
+        { key: 'regions', label: 'Regions & time zones', compactLabel: 'Regions' },
+        {
+          key: 'languages',
+          label: 'Languages',
+          count: languages.data?.length,
+          hideCountOnPhone: true,
+        },
+        {
+          key: 'groups',
+          label: 'Profession groups',
+          compactLabel: 'Groups',
+          count: groups.data?.length,
+          hideCountOnPhone: true,
+        },
       ]}
     />
   );
@@ -84,6 +102,7 @@ export function TaxonomyPage() {
     <CataloguePage
       title="Taxonomy"
       description="Countries, regions, time zones, languages and profession groups used in onboarding."
+      phoneDescription="Countries, regions, languages and profession groups used in onboarding."
       stats={
         countries.isSuccess && languages.isSuccess
           ? [
@@ -123,14 +142,6 @@ export function TaxonomyPage() {
 }
 
 type Visibility = 'all' | 'shown' | 'hidden';
-const COUNTRY_HEADERS = [
-  'Country',
-  'Regions',
-  'Time zones',
-  'Exams',
-  'Candidates',
-  'In onboarding',
-];
 
 /** "12 regions", "16 states" or "Whole country". */
 export function describeRegions(country: CatalogueCountry): string {
@@ -167,10 +178,10 @@ function CountriesPanel({
       await setHidden.mutateAsync({ code: country.code, hidden: hide });
       notify.success({
         id: 'country-visibility',
-        title: hide ? 'Country hidden' : 'Country shown',
+        title: hide ? `${country.name} is hidden` : `${country.name} is shown`,
         description: hide
-          ? `New candidates can’t choose ${country.name}. ${plural(country.candidates, 'candidate')} keep it.`
-          : `Candidates can choose ${country.name} again.`,
+          ? `New candidates can’t choose it. ${plural(country.candidates, 'candidate')} keep it.`
+          : 'Candidates can choose it again.',
       });
       setPending(null);
     } catch (error: unknown) {
@@ -181,8 +192,8 @@ function CountriesPanel({
   const actionsFor = (c: CatalogueCountry): RowAction[] => [
     {
       key: 'regions',
-      label: 'Regions & time zones',
-      icon: MapPin,
+      label: 'Manage regions',
+      icon: Globe,
       onSelect: () => onShowRegions(c.code),
     },
     ...(canManage
@@ -208,31 +219,41 @@ function CountriesPanel({
     {
       key: 'country',
       header: 'Country',
-      className: 'w-[23%]',
-      cell: (c) => (
-        <span className="font-medium">
-          <CountryName code={c.code} name={c.name} />
-        </span>
+      width: 260,
+      cell: (c) => <CountryName code={c.code} name={c.name} />,
+      // Cards: the name, with the code and regions underneath.
+      cardCell: (c) => (
+        <TwoLine primary={c.name} secondary={`${c.code} · ${describeRegions(c).toLowerCase()}`} />
       ),
     },
-    { key: 'regions', header: 'Regions', className: 'w-[15%]', cell: describeRegions },
+    {
+      key: 'regions',
+      header: 'Regions',
+      width: 170,
+      cell: describeRegions,
+      cardHeader: 'Country',
+      cardCell: (c) => <CountryName code={c.code} name={c.name} />,
+    },
     {
       key: 'zones',
       header: 'Time zones',
-      className: 'w-[17%]',
+      width: 200,
       cell: (c) =>
         c.timezones.length === 1 ? c.timezones[0] : plural(c.timezones.length, 'time zone'),
     },
     {
       key: 'exams',
       header: 'Exams',
-      className: 'w-[10%] tabular-nums',
+      width: 110,
+      className: 'tabular-nums',
+      hideOnPhone: true,
       cell: (c) => formatCount(c.exams),
     },
     {
       key: 'candidates',
       header: 'Candidates',
-      className: 'w-[11%] tabular-nums',
+      width: 120,
+      className: 'tabular-nums',
       cell: (c) => formatCount(c.candidates),
     },
     {
@@ -254,6 +275,7 @@ function CountriesPanel({
         />
         <FilterMenu
           label="Shown and hidden"
+          phoneLabel="Shown"
           value={visibility}
           onChange={(value) => setVisibility(value as Visibility)}
           options={[
@@ -264,53 +286,64 @@ function CountriesPanel({
         />
       </Toolbar>
       {countries.isPending ? (
-        <ListSkeleton headers={COUNTRY_HEADERS} />
-      ) : countries.isError ? (
-        <LoadError
-          title="We couldn’t load the taxonomy"
-          error={countries.error}
-          onRetry={() => void countries.refetch()}
-          isRetrying={countries.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={Globe}
-          title="No countries"
-          description="The country list comes with StudiPod and can’t be edited here."
-        />
-      ) : visible.length === 0 ? (
-        <NoResults
-          title={query ? `No countries match "${query.trim()}"` : 'No countries here'}
-          description="Search by the country’s English name or its 2-letter code."
-          onClear={() => {
-            setQuery('');
-            setVisibility('all');
-          }}
-        />
+        <ListSkeleton columns={columns} label="Loading countries…" />
       ) : (
-        <>
-          <DataList
-            label="Countries"
-            columns={columns}
-            rows={paging.rows}
-            rowKey={(c) => c.code}
-            menu={(c) => <RowMenu itemName={c.name} actions={actionsFor(c)} />}
-          />
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            summary={`Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'country', 'countries')}`}
-          />
-        </>
+        <DataList
+          label="Countries"
+          columns={columns}
+          rows={countries.isError ? [] : paging.rows}
+          rowKey={(c) => c.code}
+          menu={(c) => <RowMenu itemName={c.name} actions={actionsFor(c)} width={260} />}
+          empty={
+            countries.isError ? (
+              <LoadError
+                title="We couldn’t load the taxonomy"
+                error={countries.error}
+                onRetry={() => void countries.refetch()}
+                isRetrying={countries.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={Globe}
+                title="No countries"
+                description="The country list comes with StudiPod and can’t be edited here."
+              />
+            ) : (
+              <NoResults
+                title={query ? `No countries match “${query.trim()}”` : 'No countries here'}
+                description={
+                  query
+                    ? 'The list has the 193 UN member states and 2 observer states. Check the spelling.'
+                    : 'Nothing matches this filter.'
+                }
+                onClear={() => {
+                  setQuery('');
+                  setVisibility('all');
+                }}
+              />
+            )
+          }
+        />
       )}
+      {countries.isSuccess && visible.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          pageCount={paging.pageCount}
+          onChange={paging.setPage}
+          summary={
+            paging.pageCount === 1
+              ? `Showing ${plural(visible.length, 'country', 'countries')}`
+              : `Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'country', 'countries')}`
+          }
+        />
+      ) : null}
       <ConfirmDialog
         open={pending !== null}
         onClose={() => setPending(null)}
         onConfirm={() => void confirm()}
         isPending={setHidden.isPending}
         icon={pending?.hide === false ? Eye : EyeOff}
-        tone={pending?.hide === false ? 'brand' : 'warning'}
+        tone={pending?.hide === false ? 'success' : 'warning'}
         title={
           pending?.hide === false
             ? `Show ${country?.name ?? ''} in onboarding?`

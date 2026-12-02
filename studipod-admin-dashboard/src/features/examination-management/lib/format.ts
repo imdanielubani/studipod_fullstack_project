@@ -37,12 +37,33 @@ export function formatAge(iso: string | null, now = new Date()): string {
   return plural(days, 'day');
 }
 
-/** Regional-indicator flag for a two-letter country code ("GB" → 🇬🇧). */
-export function flagEmoji(countryCode: string): string {
-  const code = countryCode.toUpperCase();
-  if (!/^[A-Z]{2}$/.test(code)) return '';
-  const base = 0x1f1e6 - 'A'.charCodeAt(0);
-  return String.fromCodePoint(base + code.charCodeAt(0), base + code.charCodeAt(1));
+/** Country names that take "the" in a sentence. */
+const NAMES_WITH_THE = new Set([
+  'Bahamas',
+  'Comoros',
+  'Gambia',
+  'Maldives',
+  'Netherlands',
+  'Philippines',
+  'Seychelles',
+]);
+
+/**
+ * A country name as it reads mid-sentence: "the United Kingdom",
+ * "the Philippines", but "Nigeria".
+ */
+export function countryInSentence(name: string): string {
+  const takesThe =
+    NAMES_WITH_THE.has(name) ||
+    /^United\b/.test(name) ||
+    /\b(Republic|Islands|Emirates|Kingdom|States)\b/.test(name);
+  return takesThe && !name.startsWith('the ') ? `the ${name}` : name;
+}
+
+/** Short name for tight spaces: "UK" for the United Kingdom, otherwise the code. */
+export function shortCountryName(code: string): string {
+  const upper = code.toUpperCase();
+  return upper === 'GB' ? 'UK' : upper;
 }
 
 export const DECLINE_REASON_LABELS: Record<DeclineReason, string> = {
@@ -64,4 +85,9 @@ export function matchesQuery(query: string, ...fields: ReadonlyArray<string | nu
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   return fields.some((field) => field?.toLowerCase().includes(needle));
+}
+
+/** True on phones (below 768px), where toasts use the shorter designed copy. */
+export function isPhoneScreen(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 }

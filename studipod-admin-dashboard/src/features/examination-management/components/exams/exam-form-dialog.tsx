@@ -9,9 +9,10 @@ import { notify } from '@/components/ui/toast';
 import { CATALOGUE_LIMITS, type CatalogueCountry, type CatalogueExam } from '../../api/contract';
 import { useCreateExam, useUpdateExam } from '../../api/queries';
 import { fieldErrorsFrom, notifyCatalogueFailure, type FieldErrors } from '../../lib/errors';
-import { plural } from '../../lib/format';
+import { countryInSentence, isPhoneScreen, plural } from '../../lib/format';
 import { SelectField, SwitchField } from '../shared/controls';
 import { DialogFrame, EffectList, FormFooter } from '../shared/dialogs';
+import { ByScreen } from '../shared/states';
 
 type ExamFormDialogProps = {
   open: boolean;
@@ -72,16 +73,22 @@ function ExamForm({ open, onClose, exam, countries }: ExamFormDialogProps) {
         notify.success({
           id: 'exam-saved',
           title: 'Changes saved',
-          description: `Candidates see ${trimmed} straight away.`,
+          description:
+            exam.candidates > 0
+              ? `${trimmed} is updated for ${plural(exam.candidates, 'candidate')}.`
+              : `${trimmed} is updated.`,
         });
       } else {
         await create.mutateAsync({ name: trimmed, countryCode, live });
+        const country = countryInSentence(countryName(countryCode));
         notify.success({
           id: 'exam-added',
           title: 'Exam added',
-          description: live
-            ? `${trimmed} is live for candidates in ${countryName(countryCode)}.`
-            : `${trimmed} is in the catalogue, hidden from candidates for now.`,
+          description: !live
+            ? `${trimmed} is in the catalogue, hidden from candidates for now.`
+            : isPhoneScreen()
+              ? `${trimmed} is live in ${country}.`
+              : `${trimmed} is live for candidates in ${country}.`,
         });
       }
       close();
@@ -103,9 +110,13 @@ function ExamForm({ open, onClose, exam, countries }: ExamFormDialogProps) {
       icon={exam ? Pencil : Plus}
       title={exam ? `Edit ${exam.name}` : 'Add an exam'}
       description={
-        exam
-          ? 'Fix the name or move it to another country.'
-          : 'Use the name candidates know it by. Each exam belongs to one country.'
+        exam ? (
+          'Fix the name or move it to another country.'
+        ) : (
+          <ByScreen phone="Use the name candidates know it by.">
+            Use the name candidates know it by. Each exam belongs to one country.
+          </ByScreen>
+        )
       }
       onSubmit={() => void submit()}
       footer={
@@ -120,16 +131,21 @@ function ExamForm({ open, onClose, exam, countries }: ExamFormDialogProps) {
       <TextField
         label="Exam name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          if (errors.name) setErrors(({ name: _name, ...rest }) => rest);
+        }}
         maxLength={CATALOGUE_LIMITS.name}
-        placeholder="For example, MRCEM Primary"
+        placeholder="e.g. MRCEM Primary"
         error={errors.name}
-        autoFocus
       />
       <SelectField
         label="Country"
         value={countryCode}
-        onChange={setCountryCode}
+        onChange={(code) => {
+          setCountryCode(code);
+          if (errors.countryCode) setErrors(({ countryCode: _code, ...rest }) => rest);
+        }}
         options={options}
         placeholder="Choose a country"
         error={errors.countryCode}
@@ -150,7 +166,11 @@ function ExamForm({ open, onClose, exam, countries }: ExamFormDialogProps) {
           checked={live}
           onChange={setLive}
           label="Show to candidates now"
-          description="Candidates in this country can choose it in onboarding and the Exam directory."
+          description={
+            <ByScreen phone="They can choose it in onboarding and the Exam directory.">
+              Candidates in this country can choose it in onboarding and the Exam directory.
+            </ByScreen>
+          }
         />
       )}
     </DialogFrame>

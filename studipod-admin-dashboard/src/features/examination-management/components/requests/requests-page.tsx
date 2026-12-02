@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck, CircleSlash, Inbox, Link2, Plus, X } from 'lucide-react';
+import { GraduationCap, Inbox, Link2, Plus, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -48,13 +48,13 @@ type Dialog = { kind: 'add' | 'match' | 'decline'; request: CatalogueRequest };
 const typeColumn: Column<CatalogueRequest> = {
   key: 'type',
   header: 'Type',
-  className: 'w-[13%]',
+  width: 140,
   cell: (r) => <Badge tone="info">{r.type === 'exam' ? 'Exam' : 'Profession'}</Badge>,
 };
 const countryColumn: Column<CatalogueRequest> = {
   key: 'country',
   header: 'Country',
-  className: 'w-[19%]',
+  width: 190,
   cell: (r) =>
     r.countryCode && r.countryName ? (
       <CountryName code={r.countryCode} name={r.countryName} />
@@ -62,14 +62,12 @@ const countryColumn: Column<CatalogueRequest> = {
       'Any country'
     ),
 };
-const resolvedColumn: Column<CatalogueRequest> = {
-  key: 'resolved',
-  header: 'What happened',
-  cell: (r) =>
-    r.resolvedAt
-      ? `${formatDay(r.resolvedAt)}${r.resolvedBy ? ` · ${r.resolvedBy.name}` : ''}`
-      : '—',
-};
+/** "1 Dec 2026 · Aisha Bello". */
+const resolvedLine = (r: CatalogueRequest) =>
+  r.resolvedAt ? `${formatDay(r.resolvedAt)}${r.resolvedBy ? ` · ${r.resolvedBy.name}` : ''}` : '';
+/** "Added as PLAB 2" / "Matched to Nurse or midwife". */
+const outcome = (r: CatalogueRequest) =>
+  `${r.status === 'matched' ? 'Matched to' : 'Added as'} ${r.resultName ?? r.name}`;
 const askedTitle = (r: CatalogueRequest) => (
   <TwoLine primary={r.name} secondary={`${plural(r.askedCount, 'candidate')} asked`} />
 );
@@ -79,7 +77,7 @@ const COLUMNS: Record<RequestListStatus, ReadonlyArray<Column<CatalogueRequest>>
     {
       key: 'name',
       header: 'Request',
-      className: 'w-[27%]',
+      width: 300,
       cell: (r) => (
         <TwoLine primary={r.name} secondary={`First asked ${formatDay(r.firstAskedAt)}`} />
       ),
@@ -89,48 +87,59 @@ const COLUMNS: Record<RequestListStatus, ReadonlyArray<Column<CatalogueRequest>>
     {
       key: 'asked',
       header: 'Asked by',
-      className: 'w-[16%]',
+      width: 150,
       cell: (r) => plural(r.askedCount, 'candidate'),
     },
     { key: 'last', header: 'Last asked', cell: (r) => formatRecent(r.lastAskedAt) },
   ],
   added: [
-    { key: 'name', header: 'Request', className: 'w-[24%]', cell: askedTitle },
+    { key: 'name', header: 'Request', width: 300, cell: askedTitle },
     typeColumn,
     countryColumn,
     {
       key: 'result',
       header: 'Result',
-      className: 'w-[22%]',
+      width: 150,
       cell: (r) => (
-        <span className="inline-flex items-center gap-1.5">
-          {r.status === 'matched' ? (
-            <Link2 aria-hidden className="size-4 text-icon-brand" />
-          ) : (
-            <CircleCheck aria-hidden className="size-4 text-icon-success" />
-          )}
-          {`${r.status === 'matched' ? 'Matched to' : 'Added as'} ${r.resultName ?? r.name}`}
-        </span>
+        <Badge tone="success" showDot>
+          {r.status === 'matched' ? 'Matched' : 'Added'}
+        </Badge>
       ),
     },
-    resolvedColumn,
+    {
+      key: 'resolved',
+      header: 'What happened',
+      cell: (r) => <TwoLine primary={outcome(r)} secondary={resolvedLine(r) || undefined} />,
+      cardCell: (r) => (r.resolvedAt ? `${outcome(r)} · ${formatDay(r.resolvedAt)}` : outcome(r)),
+    },
   ],
   declined: [
-    { key: 'name', header: 'Request', className: 'w-[24%]', cell: askedTitle },
+    { key: 'name', header: 'Request', width: 300, cell: askedTitle },
     typeColumn,
     countryColumn,
     {
-      key: 'reason',
-      header: 'Reason',
-      className: 'w-[22%]',
-      cell: (r) => (
-        <span title={r.declineMessage ?? undefined} className="inline-flex items-center gap-1.5">
-          <CircleSlash aria-hidden className="size-4 text-icon" />
-          {declineReasonLabel(r.declineReason, r.type)}
-        </span>
+      key: 'result',
+      header: 'Result',
+      width: 150,
+      cell: () => (
+        <Badge tone="neutral" showDot>
+          Declined
+        </Badge>
       ),
     },
-    resolvedColumn,
+    {
+      key: 'reason',
+      header: 'Reason',
+      cell: (r) => (
+        <span title={r.declineMessage ?? undefined} className="block min-w-0">
+          <TwoLine
+            primary={declineReasonLabel(r.declineReason, r.type)}
+            secondary={resolvedLine(r) || undefined}
+          />
+        </span>
+      ),
+      cardCell: (r) => declineReasonLabel(r.declineReason, r.type),
+    },
   ],
 };
 
@@ -198,6 +207,7 @@ export function RequestsPage() {
     ];
   };
 
+  const typeCount = (t: CatalogueRequest['type']) => all.filter((r) => r.type === t).length;
   const label = status === 'waiting' ? 'waiting request' : `${status} request`;
   const summary =
     paging.from === 1 && paging.to === visible.length
@@ -208,6 +218,7 @@ export function RequestsPage() {
     <CataloguePage
       title="Requests"
       description="Exams and professions candidates asked for with “Request it”. Add, match or decline them."
+      phoneDescription="Exams and professions candidates asked for. Add, match or decline them."
       stats={
         counts.isSuccess
           ? [
@@ -240,58 +251,82 @@ export function RequestsPage() {
           />
           <FilterMenu
             label="Exams and professions"
+            phoneLabel="Type"
             value={type}
             onChange={(value) => setType(value as TypeFilter)}
+            width={230}
             options={[
-              { value: 'all', label: 'Exams and professions' },
-              { value: 'exam', label: 'Exams' },
-              { value: 'profession', label: 'Professions' },
+              {
+                value: 'all',
+                label: 'Exams and professions',
+                count: requests.isSuccess ? all.length : undefined,
+                leading: <Inbox aria-hidden className="size-[18px] shrink-0 text-icon-strong" />,
+              },
+              {
+                value: 'exam',
+                label: 'Exams',
+                count: requests.isSuccess ? typeCount('exam') : undefined,
+                leading: (
+                  <GraduationCap aria-hidden className="size-[18px] shrink-0 text-icon-strong" />
+                ),
+              },
+              {
+                value: 'profession',
+                label: 'Professions',
+                count: requests.isSuccess ? typeCount('profession') : undefined,
+                leading: (
+                  <UserRound aria-hidden className="size-[18px] shrink-0 text-icon-strong" />
+                ),
+              },
             ]}
           />
         </Toolbar>
       }
     >
       {requests.isPending ? (
-        <ListSkeleton headers={COLUMNS[status].map((column) => column.header)} />
-      ) : requests.isError ? (
-        <LoadError
-          title="We couldn’t load the requests"
-          error={requests.error}
-          onRetry={() => void requests.refetch()}
-          isRetrying={requests.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={Inbox}
-          title={EMPTY[status].title}
-          description={EMPTY[status].description}
-        />
-      ) : visible.length === 0 ? (
-        <NoResults
-          title={query ? `No requests match "${query.trim()}"` : 'No requests of this type'}
-          description="Check the spelling or clear the search."
-          onClear={() => {
-            setQuery('');
-            setType('all');
-          }}
-        />
+        <ListSkeleton columns={COLUMNS[status]} label="Loading requests…" />
       ) : (
-        <>
-          <DataList
-            label={`${status[0]?.toUpperCase()}${status.slice(1)} requests`}
-            columns={COLUMNS[status]}
-            rows={paging.rows}
-            rowKey={(r) => r.id}
-            menu={(r) => <RowMenu itemName={r.name} actions={actionsFor(r)} />}
-          />
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            summary={summary}
-          />
-        </>
+        <DataList
+          label={`${status[0]?.toUpperCase()}${status.slice(1)} requests`}
+          columns={COLUMNS[status]}
+          rows={requests.isError ? [] : paging.rows}
+          rowKey={(r) => r.id}
+          menu={(r) => <RowMenu itemName={r.name} actions={actionsFor(r)} width={270} />}
+          empty={
+            requests.isError ? (
+              <LoadError
+                title="We couldn’t load requests"
+                error={requests.error}
+                onRetry={() => void requests.refetch()}
+                isRetrying={requests.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={Inbox}
+                title={EMPTY[status].title}
+                description={EMPTY[status].description}
+              />
+            ) : (
+              <NoResults
+                title={query ? `No requests match “${query.trim()}”` : 'No requests of this type'}
+                description="Check the spelling or clear the search."
+                onClear={() => {
+                  setQuery('');
+                  setType('all');
+                }}
+              />
+            )
+          }
+        />
       )}
+      {requests.isSuccess && visible.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          pageCount={paging.pageCount}
+          onChange={paging.setPage}
+          summary={summary}
+        />
+      ) : null}
 
       {dialog?.kind === 'add' ? (
         <AddRequestDialog

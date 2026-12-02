@@ -1,6 +1,6 @@
 'use client';
 
-import { Globe, Pencil, Trash2 } from 'lucide-react';
+import { Globe, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
@@ -8,7 +8,13 @@ import { notify } from '@/components/ui/toast';
 import type { CatalogueRegion } from '../../api/contract';
 import { useCountries, useDeleteRegion, useRegions } from '../../api/queries';
 import { inUseFrom, notifyCatalogueFailure } from '../../lib/errors';
-import { flagEmoji, formatCount, matchesQuery, plural } from '../../lib/format';
+import {
+  countryInSentence,
+  formatCount,
+  matchesQuery,
+  plural,
+  shortCountryName,
+} from '../../lib/format';
 import { Toolbar, useCataloguePermissions } from '../shared/catalogue-page';
 import { FilterMenu, RowMenu, SearchField, type RowAction } from '../shared/controls';
 import {
@@ -20,7 +26,7 @@ import {
   type Column,
 } from '../shared/data-list';
 import { BlockedDialog, ConfirmDialog } from '../shared/dialogs';
-import { ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
+import { ByScreen, FlagIcon, ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
 import { RegionFormDialog } from './taxonomy-dialogs';
 import type { TaxonomyPanelProps } from './taxonomy-page';
 
@@ -54,6 +60,8 @@ export function RegionsPanel({
 
   const country = countries.data?.find((c) => c.code === countryCode);
   const countryName = country?.name ?? countryCode;
+  const inCountry = countryInSentence(countryName);
+  const shortName = shortCountryName(countryCode);
   const all = regions.data ?? [];
   const visible = all.filter((r) => matchesQuery(query, r.name, r.slug));
   const paging = usePage(visible, `${countryCode}|${query}`);
@@ -63,8 +71,8 @@ export function RegionsPanel({
       await remove.mutateAsync({ id: region.id, countryCode: region.countryCode });
       notify.success({
         id: 'region-deleted',
-        title: 'Region deleted',
-        description: `${region.name} was removed from ${countryName}.`,
+        title: `${region.name} deleted`,
+        description: `It’s no longer a region in ${inCountry}.`,
       });
       close();
     } catch (error: unknown) {
@@ -87,7 +95,7 @@ export function RegionsPanel({
           {
             key: 'delete',
             label: 'Delete region',
-            icon: Trash2,
+            icon: Trash,
             tone: 'danger',
             onSelect: () =>
               setDialog(
@@ -102,15 +110,27 @@ export function RegionsPanel({
   const columns: ReadonlyArray<Column<CatalogueRegion>> = [
     {
       key: 'region',
-      header: `Region (${countryCode})`,
-      className: 'w-[30%]',
+      header: `Region (${shortName})`,
+      width: 340,
       cell: (r) => <TwoLine primary={r.name} secondary={`ID ${r.slug}`} />,
     },
-    { key: 'zone', header: 'Time zone', className: 'w-[27%]', cell: describeZones },
+    {
+      key: 'zone',
+      header: 'Time zone',
+      width: 300,
+      cell: describeZones,
+      // Phones show the zone ID only.
+      cardCell: (r) => (
+        <ByScreen phone={r.timezones.map((zone) => zone.id).join(', ')}>
+          {describeZones(r)}
+        </ByScreen>
+      ),
+    },
     {
       key: 'candidates',
       header: 'Candidates',
-      className: 'w-[14%] tabular-nums',
+      width: 160,
+      className: 'tabular-nums',
       cell: (r) => formatCount(r.candidates),
     },
     {
@@ -124,7 +144,11 @@ export function RegionsPanel({
   const formRegion = dialog?.kind === 'edit' ? dialog.region : undefined;
   return (
     <>
-      <Toolbar tabs={tabs}>
+      <Toolbar
+        tabs={tabs}
+        action={addButton}
+        showActionOnPhone={regions.isSuccess && all.length > 0}
+      >
         <SearchField
           value={query}
           onChange={setQuery}
@@ -133,63 +157,88 @@ export function RegionsPanel({
         />
         <FilterMenu
           label="Country"
+          phoneLabel={shortName}
           value={countryCode}
+          width={280}
           onChange={(code) => {
             onCountryChange(code);
             setQuery('');
           }}
+          // Countries with regions first, the busiest at the top; whole-country ones last.
           options={[...(countries.data ?? [])]
-            .sort((a, b) => a.name.localeCompare(b.name))
+            .sort(
+              (a, b) =>
+                Number(b.regions > 0) - Number(a.regions > 0) ||
+                b.candidates - a.candidates ||
+                a.name.localeCompare(b.name),
+            )
             .map((c) => ({
               value: c.code,
               label: c.name,
-              leading: <span aria-hidden>{flagEmoji(c.code)}</span>,
+              count: c.regions > 0 ? formatCount(c.regions) : 'whole country',
+              leading: <FlagIcon code={c.code} />,
             }))}
         />
-        {addButton ? <div className="w-full lg:hidden [&>button]:w-full">{addButton}</div> : null}
       </Toolbar>
 
       {regions.isPending ? (
-        <ListSkeleton headers={['Region', 'Time zone', 'Candidates', 'In onboarding']} />
-      ) : regions.isError ? (
-        <LoadError
-          title="We couldn’t load the regions"
-          error={regions.error}
-          onRetry={() => void regions.refetch()}
-          isRetrying={regions.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={Globe}
-          title={`${countryName} uses one region`}
-          description={`Candidates in ${countryName} pick the whole country${
-            country?.timezones.length === 1 ? `, on ${country.timezones[0]} time` : ''
-          }. Add regions if they need to be more precise.`}
-          action={addButton}
-        />
-      ) : visible.length === 0 ? (
-        <NoResults
-          title={`No regions match "${query.trim()}"`}
-          description="Check the spelling or clear the search."
-          onClear={() => setQuery('')}
-        />
+        <ListSkeleton columns={columns} label="Loading regions…" />
       ) : (
-        <>
-          <DataList
-            label={`Regions in ${countryName}`}
-            columns={columns}
-            rows={paging.rows}
-            rowKey={(r) => r.id}
-            menu={(r) => <RowMenu itemName={r.name} actions={actionsFor(r)} />}
-          />
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            summary={`Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'region')} in ${countryName}`}
-          />
-        </>
+        <DataList
+          label={`Regions in ${countryName}`}
+          columns={columns}
+          rows={regions.isError ? [] : paging.rows}
+          rowKey={(r) => r.id}
+          menu={(r) => <RowMenu itemName={r.name} actions={actionsFor(r)} width={240} />}
+          empty={
+            regions.isError ? (
+              <LoadError
+                title="We couldn’t load the regions"
+                error={regions.error}
+                onRetry={() => void regions.refetch()}
+                isRetrying={regions.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={Globe}
+                title={`${countryName} uses one region`}
+                description={
+                  <ByScreen
+                    phone={`Candidates there pick the whole country${
+                      country?.timezones.length === 1 ? `, on ${country.timezones[0]} time` : ''
+                    }.`}
+                  >
+                    {`Candidates in ${inCountry} pick the whole country${
+                      country?.timezones.length === 1 ? `, on ${country.timezones[0]} time` : ''
+                    }. Add regions if they need to be more precise.`}
+                  </ByScreen>
+                }
+                action={addButton}
+              />
+            ) : (
+              <NoResults
+                title={`No regions match “${query.trim()}”`}
+                description="Check the spelling or clear the search."
+                onClear={() => setQuery('')}
+              />
+            )
+          }
+        />
       )}
+      {regions.isSuccess && visible.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          pageCount={paging.pageCount}
+          onChange={paging.setPage}
+          summary={
+            <ByScreen
+              phone={`Showing ${paging.pageCount === 1 ? '' : `${paging.from}–${paging.to} of `}${formatCount(visible.length)} ${shortName} ${visible.length === 1 ? 'region' : 'regions'}`}
+            >
+              {`Showing ${paging.pageCount === 1 ? '' : `${paging.from}–${paging.to} of `}${plural(visible.length, 'region')} in ${inCountry}`}
+            </ByScreen>
+          }
+        />
+      ) : null}
 
       {isAdding || formRegion ? (
         <RegionFormDialog
@@ -208,11 +257,11 @@ export function RegionsPanel({
         onClose={close}
         onConfirm={() => target && void deleteRegion(target)}
         isPending={remove.isPending}
-        icon={Trash2}
+        icon={Trash}
         tone="danger"
         title={`Delete ${target?.name ?? ''}?`}
         description="No candidate lives there, so it can be removed for good."
-        effects={[`It’s removed from ${countryName} in onboarding`, 'This can’t be undone']}
+        effects={[`It’s removed from ${inCountry} in onboarding`, 'This can’t be undone']}
         confirmLabel="Delete region"
         pendingLabel="Deleting…"
         isDestructive
@@ -226,7 +275,7 @@ export function RegionsPanel({
             ? `${plural(dialog.candidates, 'candidate')} ${dialog.candidates === 1 ? 'lives' : 'live'} there. Rename it instead, or ask StudiPod support to move them to another region first.`
             : ''
         }
-        actionLabel="Rename instead"
+        actionLabel="Edit region"
         onAction={() => target && setDialog({ kind: 'edit', region: target })}
       />
     </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, Languages, Pencil, Shapes, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Languages, Pencil, Shapes, Trash } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -19,7 +19,7 @@ import {
   useSetLanguageLive,
 } from '../../api/queries';
 import { inUseFrom, notifyCatalogueFailure } from '../../lib/errors';
-import { matchesQuery, plural } from '../../lib/format';
+import { formatCount, matchesQuery, plural } from '../../lib/format';
 import { Toolbar, useCataloguePermissions } from '../shared/catalogue-page';
 import { RowMenu, SearchField, type RowAction } from '../shared/controls';
 import {
@@ -31,7 +31,7 @@ import {
   type Column,
 } from '../shared/data-list';
 import { BlockedDialog, ConfirmDialog } from '../shared/dialogs';
-import { ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
+import { ByScreen, ListEmpty, LoadError, NoResults, StatusBadge } from '../shared/states';
 import { AddLanguageDialog, NameDialog } from './taxonomy-dialogs';
 import type { TaxonomyPanelProps } from './taxonomy-page';
 
@@ -52,6 +52,7 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
   const visible = all.filter((l) => matchesQuery(query, l.name, l.code));
   const paging = usePage(visible, query);
   const makeLive = toggling?.status === 'hidden';
+  const speakers = toggling ? toggling.mainCandidates + toggling.otherCandidates : 0;
 
   const toggle = async () => {
     if (!toggling) return;
@@ -59,10 +60,10 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
       await setLive.mutateAsync({ code: toggling.code, live: makeLive });
       notify.success({
         id: 'language-visibility',
-        title: makeLive ? 'Language shown' : 'Language hidden',
+        title: makeLive ? `${toggling.name} is shown` : `${toggling.name} is hidden`,
         description: makeLive
-          ? `Candidates can pick ${toggling.name} again.`
-          : `New candidates can’t pick ${toggling.name}.`,
+          ? 'Candidates can pick it again.'
+          : `New candidates can’t pick it. ${plural(speakers, 'candidate')} keep it.`,
       });
       setToggling(null);
     } catch (error: unknown) {
@@ -73,7 +74,7 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
   const actionsFor = (l: CatalogueLanguage): RowAction[] =>
     canManage
       ? [
-          { key: 'rename', label: 'Rename language', icon: Pencil, onSelect: () => setRenaming(l) },
+          { key: 'rename', label: 'Edit language', icon: Pencil, onSelect: () => setRenaming(l) },
           l.status === 'live'
             ? {
                 key: 'hide',
@@ -94,20 +95,30 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
     {
       key: 'language',
       header: 'Language',
-      className: 'w-[30%]',
+      width: 340,
       cell: (l) => <TwoLine primary={l.name} secondary={`Code ${l.code}`} />,
     },
     {
       key: 'main',
       header: 'Main language of',
-      className: 'w-[20%]',
+      width: 220,
       cell: (l) => plural(l.mainCandidates, 'candidate'),
+      cardCell: (l) => (
+        <ByScreen phone={formatCount(l.mainCandidates)}>
+          {plural(l.mainCandidates, 'candidate')}
+        </ByScreen>
+      ),
     },
     {
       key: 'other',
       header: 'Also speak it',
-      className: 'w-[20%]',
+      width: 220,
       cell: (l) => plural(l.otherCandidates, 'candidate'),
+      cardCell: (l) => (
+        <ByScreen phone={formatCount(l.otherCandidates)}>
+          {plural(l.otherCandidates, 'candidate')}
+        </ByScreen>
+      ),
     },
     {
       key: 'status',
@@ -116,59 +127,66 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
     },
   ];
 
-  const speakers = toggling ? toggling.mainCandidates + toggling.otherCandidates : 0;
   return (
     <>
-      <Toolbar tabs={tabs}>
+      <Toolbar
+        tabs={tabs}
+        action={addButton}
+        showActionOnPhone={languages.isSuccess && all.length > 0}
+      >
         <SearchField
           value={query}
           onChange={setQuery}
           placeholder="Language name or code"
           label="Search languages"
         />
-        {addButton ? <div className="w-full lg:hidden [&>button]:w-full">{addButton}</div> : null}
       </Toolbar>
       {languages.isPending ? (
-        <ListSkeleton
-          headers={['Language', 'Main language of', 'Also speak it', 'In onboarding']}
-        />
-      ) : languages.isError ? (
-        <LoadError
-          title="We couldn’t load the languages"
-          error={languages.error}
-          onRetry={() => void languages.refetch()}
-          isRetrying={languages.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={Languages}
-          title="No languages yet"
-          description="Add the languages candidates can pick in onboarding step 6."
-          action={addButton}
-        />
-      ) : visible.length === 0 ? (
-        <NoResults
-          title={`No languages match "${query.trim()}"`}
-          description="Search by the English name or the ISO code."
-          onClear={() => setQuery('')}
-        />
+        <ListSkeleton columns={columns} label="Loading languages…" />
       ) : (
-        <>
-          <DataList
-            label="Languages"
-            columns={columns}
-            rows={paging.rows}
-            rowKey={(l) => l.code}
-            menu={(l) => <RowMenu itemName={l.name} actions={actionsFor(l)} />}
-          />
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            summary={`Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'language')}`}
-          />
-        </>
+        <DataList
+          label="Languages"
+          columns={columns}
+          rows={languages.isError ? [] : paging.rows}
+          rowKey={(l) => l.code}
+          menu={(l) => <RowMenu itemName={l.name} actions={actionsFor(l)} width={260} />}
+          empty={
+            languages.isError ? (
+              <LoadError
+                title="We couldn’t load the languages"
+                error={languages.error}
+                onRetry={() => void languages.refetch()}
+                isRetrying={languages.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={Languages}
+                title="No languages yet"
+                description="Add the languages candidates can pick in onboarding step 6."
+                action={addButton}
+              />
+            ) : (
+              <NoResults
+                title={`No languages match “${query.trim()}”`}
+                description="Search by the English name or the ISO code."
+                onClear={() => setQuery('')}
+              />
+            )
+          }
+        />
       )}
+      {languages.isSuccess && visible.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          pageCount={paging.pageCount}
+          onChange={paging.setPage}
+          summary={
+            paging.pageCount === 1
+              ? `Showing ${plural(visible.length, 'language')}`
+              : `Showing ${paging.from}–${paging.to} of ${plural(visible.length, 'language')}`
+          }
+        />
+      ) : null}
 
       {isAdding ? (
         <AddLanguageDialog
@@ -179,7 +197,7 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
             notify.success({
               id: 'language-added',
               title: 'Language added',
-              description: `Candidates can pick ${input.name} in step 6.`,
+              description: `Candidates can pick ${input.name} in onboarding and Settings.`,
             });
           }}
         />
@@ -187,7 +205,7 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
       {renaming ? (
         <NameDialog
           onClose={() => setRenaming(null)}
-          title={`Rename ${renaming.name}`}
+          title={`Edit ${renaming.name}`}
           description="The code never changes. The new name shows in onboarding straight away."
           label="Language name"
           initialName={renaming.name}
@@ -199,7 +217,7 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
             notify.success({
               id: 'language-renamed',
               title: 'Changes saved',
-              description: `Candidates see ${name} straight away.`,
+              description: `${renaming.name} is now ${name}.`,
             });
           }}
         />
@@ -210,7 +228,7 @@ export function LanguagesPanel({ tabs, addButton, isAdding, onAddClosed }: Taxon
         onConfirm={() => void toggle()}
         isPending={setLive.isPending}
         icon={makeLive ? Eye : EyeOff}
-        tone={makeLive ? 'brand' : 'warning'}
+        tone={makeLive ? 'success' : 'warning'}
         title={
           makeLive
             ? `Show ${toggling?.name ?? ''} in onboarding?`
@@ -260,8 +278,8 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
       await remove.mutateAsync(group.id);
       notify.success({
         id: 'group-deleted',
-        title: 'Group deleted',
-        description: `${group.name} was removed.`,
+        title: `${group.name} deleted`,
+        description: 'It’s no longer in onboarding.',
       });
       close();
     } catch (error: unknown) {
@@ -284,7 +302,7 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
           {
             key: 'delete',
             label: 'Delete group',
-            icon: Trash2,
+            icon: Trash,
             tone: 'danger',
             onSelect: () =>
               setDialog(
@@ -300,18 +318,20 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
     {
       key: 'group',
       header: 'Group',
-      className: 'w-[46%]',
+      width: 440,
       cell: (g) => (
         <TwoLine
           primary={g.name}
           secondary={`${plural(g.professions, 'profession')}${g.professionNames.length > 0 ? ` · ${g.professionNames.join(', ')}${g.professions > g.professionNames.length ? '…' : ''}` : ''}`}
         />
       ),
+      cardCell: (g) => <TwoLine primary={g.name} secondary={plural(g.professions, 'profession')} />,
     },
     {
       key: 'candidates',
       header: 'Candidates',
-      className: 'w-[22%] tabular-nums',
+      width: 300,
+      className: 'tabular-nums',
       cell: (g) => g.candidates.toLocaleString('en-GB'),
     },
     {
@@ -329,49 +349,59 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
   const target = dialog?.group;
   return (
     <>
-      <Toolbar tabs={tabs}>
+      <Toolbar
+        tabs={tabs}
+        action={addButton}
+        showActionOnPhone={groups.isSuccess && all.length > 0}
+      >
         <SearchField
           value={query}
           onChange={setQuery}
           placeholder="Group name"
           label="Search groups"
         />
-        {addButton ? <div className="w-full lg:hidden [&>button]:w-full">{addButton}</div> : null}
       </Toolbar>
       {groups.isPending ? (
-        <ListSkeleton headers={['Group', 'Candidates', 'In onboarding']} rows={6} />
-      ) : groups.isError ? (
-        <LoadError
-          title="We couldn’t load the profession groups"
-          error={groups.error}
-          onRetry={() => void groups.refetch()}
-          isRetrying={groups.isFetching}
-        />
-      ) : all.length === 0 ? (
-        <ListEmpty
-          icon={Shapes}
-          title="No profession groups yet"
-          description="Groups sort the profession list in onboarding."
-          action={addButton}
-        />
-      ) : visible.length === 0 ? (
-        <NoResults
-          title={`No groups match "${query.trim()}"`}
-          description="Check the spelling or clear the search."
-          onClear={() => setQuery('')}
-        />
+        <ListSkeleton columns={columns} rows={6} label="Loading profession groups…" />
       ) : (
-        <>
-          <DataList
-            label="Profession groups"
-            columns={columns}
-            rows={visible}
-            rowKey={(g) => g.id}
-            menu={(g) => <RowMenu itemName={g.name} actions={actionsFor(g)} />}
-          />
-          <p className="px-4 py-4 text-caption text-fg-secondary lg:px-5">{`${plural(all.length, 'group')} · they sort the profession list in onboarding`}</p>
-        </>
+        <DataList
+          label="Profession groups"
+          columns={columns}
+          rows={groups.isError ? [] : visible}
+          rowKey={(g) => g.id}
+          menu={(g) => <RowMenu itemName={g.name} actions={actionsFor(g)} width={240} />}
+          empty={
+            groups.isError ? (
+              <LoadError
+                title="We couldn’t load the profession groups"
+                error={groups.error}
+                onRetry={() => void groups.refetch()}
+                isRetrying={groups.isFetching}
+              />
+            ) : all.length === 0 ? (
+              <ListEmpty
+                icon={Shapes}
+                title="No profession groups yet"
+                description="Groups sort the profession list in onboarding."
+                action={addButton}
+              />
+            ) : (
+              <NoResults
+                title={`No groups match “${query.trim()}”`}
+                description="Check the spelling or clear the search."
+                onClear={() => setQuery('')}
+              />
+            )
+          }
+        />
       )}
+      {groups.isSuccess && visible.length > 0 ? (
+        <p className="flex min-h-11 items-center px-5 py-3 text-caption text-fg-secondary">
+          <ByScreen phone={plural(all.length, 'group')}>
+            {`${plural(all.length, 'group')} · they sort the profession list in onboarding`}
+          </ByScreen>
+        </p>
+      ) : null}
 
       {isAdding ? (
         <NameDialog
@@ -387,7 +417,7 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
             notify.success({
               id: 'group-added',
               title: 'Group added',
-              description: `Add professions to ${name} in Professions & levels.`,
+              description: `${name} is ready for professions.`,
             });
           }}
         />
@@ -399,7 +429,7 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
           description="The new name shows in onboarding straight away."
           label="Group name"
           initialName={dialog.group.name}
-          submitLabel="Save changes"
+          submitLabel="Save"
           isPending={rename.isPending}
           isRename
           onSave={async (name) => {
@@ -407,7 +437,7 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
             notify.success({
               id: 'group-renamed',
               title: 'Group renamed',
-              description: `Candidates see ${name} straight away.`,
+              description: `${dialog.group.name} is now ${name}.`,
             });
           }}
         />
@@ -417,7 +447,7 @@ export function GroupsPanel({ tabs, addButton, isAdding, onAddClosed }: Taxonomy
         onClose={close}
         onConfirm={() => target && void deleteGroup(target)}
         isPending={remove.isPending}
-        icon={Trash2}
+        icon={Trash}
         tone="danger"
         title={`Delete ${target?.name ?? ''}?`}
         description="It has no professions, so it can be removed for good."

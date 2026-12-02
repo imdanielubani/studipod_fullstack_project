@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronUp, GripVertical, Layers, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, GripVertical, Layers, Pencil, Trash } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 
 import { notify } from '@/components/ui/toast';
@@ -13,11 +13,9 @@ import { Toolbar, useCataloguePermissions } from '../shared/catalogue-page';
 import { RowMenu, type RowAction } from '../shared/controls';
 import { DataList, ListSkeleton, TwoLine, type Column } from '../shared/data-list';
 import { BlockedDialog, ConfirmDialog } from '../shared/dialogs';
-import { ListEmpty, LoadError, StatusBadge } from '../shared/states';
+import { ByScreen, ListEmpty, LoadError, StatusBadge } from '../shared/states';
 import { LevelFormDialog } from './profession-dialogs';
 import type { PanelProps } from './professions-page';
-
-const HEADERS = ['Level (order candidates see)', 'Short name in summaries', 'Candidates', 'Status'];
 
 type Dialog =
   | { kind: 'edit' | 'delete'; level: EducationLevel }
@@ -50,7 +48,7 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
       notify.success({
         id: 'levels-order',
         title: 'Order saved',
-        description: 'Candidates see the new order straight away.',
+        description: 'Candidates see the new order in onboarding straight away.',
       });
     } catch (error: unknown) {
       notifyCatalogueFailure(error);
@@ -62,8 +60,8 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
       await remove.mutateAsync(level.id);
       notify.success({
         id: 'level-deleted',
-        title: 'Education level deleted',
-        description: `${level.name} was removed from the list.`,
+        title: `${level.name} deleted`,
+        description: 'It’s no longer in the list.',
       });
       close();
     } catch (error: unknown) {
@@ -101,7 +99,7 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
     actions.push({
       key: 'delete',
       label: 'Delete level',
-      icon: Trash2,
+      icon: Trash,
       tone: 'danger',
       onSelect: () =>
         setDialog(
@@ -135,14 +133,11 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
     {
       key: 'level',
       header: 'Level (order candidates see)',
-      className: 'w-[44%]',
+      width: 420,
       cell: (level) => (
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-2.5">
           {canManage ? (
-            <GripVertical
-              aria-hidden
-              className="hidden size-4 shrink-0 cursor-grab text-icon lg:block"
-            />
+            <GripVertical aria-hidden className="size-[18px] shrink-0 cursor-grab text-icon" />
           ) : null}
           <TwoLine
             primary={level.name}
@@ -150,17 +145,26 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
           />
         </span>
       ),
+      // Cards number the levels, since they can't be dragged there.
+      cardCell: (level) => (
+        <TwoLine
+          primary={`${ids.indexOf(level.id) + 1}. ${level.name}`}
+          secondary={level.hint ? `Hint: ${level.hint}` : undefined}
+        />
+      ),
     },
     {
       key: 'short',
       header: 'Short name in summaries',
-      className: 'w-[24%]',
+      cardHeader: 'Short name',
+      width: 260,
       cell: (level) => level.shortName,
     },
     {
       key: 'candidates',
       header: 'Candidates',
-      className: 'w-[14%] tabular-nums',
+      width: 150,
+      className: 'tabular-nums',
       cell: (level) => formatCount(level.candidates),
     },
     { key: 'status', header: 'Status', cell: (level) => <StatusBadge status={level.status} /> },
@@ -169,45 +173,67 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
   const target = dialog?.level;
   return (
     <>
-      <Toolbar tabs={tabs}>
-        {addButton ? <div className="w-full lg:hidden [&>button]:w-full">{addButton}</div> : null}
-      </Toolbar>
+      <Toolbar
+        tabs={tabs}
+        action={addButton}
+        showActionOnPhone={levels.isSuccess && list.length > 0}
+      />
 
       {levels.isPending ? (
-        <ListSkeleton headers={HEADERS} rows={7} />
-      ) : levels.isError ? (
-        <LoadError
-          title="We couldn’t load the education levels"
-          error={levels.error}
-          onRetry={() => void levels.refetch()}
-          isRetrying={levels.isFetching}
-        />
-      ) : list.length === 0 ? (
-        <ListEmpty
-          icon={Layers}
-          title="No education levels yet"
-          description="Add the levels candidates choose from, in the order they should see them."
-          action={addButton}
-        />
+        <ListSkeleton columns={columns} rows={7} label="Loading education levels…" />
       ) : (
-        <>
-          <DataList
-            label="Education levels"
-            columns={columns}
-            rows={list}
-            rowKey={(level) => level.id}
-            menu={(level) => (
-              <RowMenu itemName={level.name} actions={actionsFor(level, ids.indexOf(level.id))} />
-            )}
-            dragRow={dragRow}
-          />
-          <p className="px-4 py-4 text-caption text-fg-secondary lg:px-5">
-            {canManage
-              ? `${plural(list.length, 'level')} · drag ⠿ or use Move up and Move down to change the order candidates see`
-              : `${plural(list.length, 'level')}, in the order candidates see them`}
-          </p>
-        </>
+        <DataList
+          label="Education levels"
+          columns={columns}
+          rows={levels.isError ? [] : list}
+          rowKey={(level) => level.id}
+          menu={(level) => (
+            <RowMenu
+              itemName={level.name}
+              actions={actionsFor(level, ids.indexOf(level.id))}
+              width={230}
+            />
+          )}
+          dragRow={dragRow}
+          empty={
+            levels.isError ? (
+              <LoadError
+                title="We couldn’t load education levels"
+                error={levels.error}
+                onRetry={() => void levels.refetch()}
+                isRetrying={levels.isFetching}
+              />
+            ) : (
+              <ListEmpty
+                icon={Layers}
+                title="No education levels yet"
+                description="Add the levels candidates choose from, in the order they should see them."
+                action={addButton}
+              />
+            )
+          }
+        />
       )}
+      {levels.isSuccess && list.length > 0 ? (
+        <p className="flex min-h-11 items-center px-5 py-3 text-caption text-fg-secondary">
+          {canManage ? (
+            <>
+              <span className="max-lg:hidden">
+                {`${plural(list.length, 'level')} · drag ⠿ to change the order candidates see`}
+              </span>
+              <span className="lg:hidden">
+                <ByScreen
+                  phone={`${plural(list.length, 'level')}, in the order candidates see. Use ··· to move one.`}
+                >
+                  {`${plural(list.length, 'level')} · shown in this order. Use ··· › Move up or Move down to reorder.`}
+                </ByScreen>
+              </span>
+            </>
+          ) : (
+            `${plural(list.length, 'level')}, in the order candidates see them`
+          )}
+        </p>
+      ) : null}
 
       <LevelFormDialog
         open={isAdding || dialog?.kind === 'edit'}
@@ -222,7 +248,7 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
         onClose={close}
         onConfirm={() => target && void deleteLevel(target)}
         isPending={remove.isPending}
-        icon={Trash2}
+        icon={Trash}
         tone="danger"
         title={`Delete ${target?.name ?? ''}?`}
         description="No candidate has this level, so it can be removed for good."
@@ -240,7 +266,7 @@ export function LevelsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelPro
             ? `${plural(dialog.candidates, 'candidate')} ${dialog.candidates === 1 ? 'has' : 'have'} this level. Rename it instead, or move them to another level first.`
             : ''
         }
-        actionLabel="Rename instead"
+        actionLabel="Edit level"
         onAction={() => target && setDialog({ kind: 'edit', level: target })}
       />
     </>

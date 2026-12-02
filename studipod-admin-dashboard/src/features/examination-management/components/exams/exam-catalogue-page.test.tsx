@@ -53,7 +53,7 @@ describe('ExamCataloguePage', () => {
       target: { value: 'MRCEM' },
     });
 
-    expect(screen.getByText('No exams match "MRCEM"')).toBeInTheDocument();
+    expect(screen.getByText('No exams match “MRCEM”')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(await table()).toBeInTheDocument();
   });

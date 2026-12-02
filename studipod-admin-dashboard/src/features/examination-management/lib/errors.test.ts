@@ -4,7 +4,13 @@ import { ApiError } from '@/services/http/api-error';
 
 import { pageNumbers } from '../components/shared/data-list';
 import { fieldErrorsFrom, inUseFrom, isAlreadyResolved } from './errors';
-import { declineReasonLabel, flagEmoji, formatAge, plural } from './format';
+import {
+  countryInSentence,
+  declineReasonLabel,
+  formatAge,
+  plural,
+  shortCountryName,
+} from './format';
 
 describe('fieldErrorsFrom', () => {
   it('puts a duplicate on the field named in meta', () => {
@@ -79,9 +85,16 @@ describe('format helpers', () => {
     expect(declineReasonLabel('spam-or-unclear', 'profession')).toBe('Spam or unclear');
   });
 
-  it('turns a country code into a flag', () => {
-    expect(flagEmoji('gb')).toBe('🇬🇧');
-    expect(flagEmoji('G1')).toBe('');
+  it('puts "the" before country names that take it', () => {
+    expect(countryInSentence('United Kingdom')).toBe('the United Kingdom');
+    expect(countryInSentence('United States')).toBe('the United States');
+    expect(countryInSentence('Philippines')).toBe('the Philippines');
+    expect(countryInSentence('Nigeria')).toBe('Nigeria');
+  });
+
+  it('shortens country names for tight spaces', () => {
+    expect(shortCountryName('gb')).toBe('UK');
+    expect(shortCountryName('US')).toBe('US');
   });
 
   it('collapses long page ranges', () => {

@@ -15,15 +15,23 @@ import {
 import {
   useCreateLevel,
   useCreateProfession,
+  useRequests,
   useUpdateLevel,
   useUpdateProfession,
 } from '../../api/queries';
 import { fieldErrorsFrom, notifyCatalogueFailure, type FieldErrors } from '../../lib/errors';
-import { plural } from '../../lib/format';
+import { isPhoneScreen, plural } from '../../lib/format';
 import { SelectField, SwitchField } from '../shared/controls';
 import { DialogFrame, EffectList, FormFooter } from '../shared/dialogs';
+import { ByScreen } from '../shared/states';
 
 const clean = (value: string) => value.trim().replace(/\s+/g, ' ');
+
+/** Removes one field's error once the administrator changes that field. */
+const without =
+  (field: string) =>
+  (errors: FieldErrors): FieldErrors =>
+    Object.fromEntries(Object.entries(errors).filter(([key]) => key !== field));
 
 type ProfessionDialogProps = {
   open: boolean;
@@ -40,6 +48,7 @@ export function ProfessionFormDialog(props: ProfessionDialogProps) {
 function ProfessionForm({ open, onClose, profession, groups }: ProfessionDialogProps) {
   const create = useCreateProfession();
   const update = useUpdateProfession();
+  const waiting = useRequests('waiting');
   const [name, setName] = useState(profession?.name ?? '');
   const [groupId, setGroupId] = useState(profession?.groupId ?? '');
   const [popular, setPopular] = useState(false);
@@ -72,16 +81,25 @@ function ProfessionForm({ open, onClose, profession, groups }: ProfessionDialogP
         notify.success({
           id: 'profession-saved',
           title: 'Changes saved',
-          description: `Candidates see ${trimmed} straight away.`,
+          description:
+            profession.candidates > 0
+              ? `${trimmed} is updated for ${plural(profession.candidates, 'candidate')}.`
+              : `${trimmed} is updated.`,
         });
       } else {
         await create.mutateAsync({ name: trimmed, groupId, popular });
+        // Candidates who asked for it in onboarding can pick it now.
+        const asked =
+          (waiting.data ?? []).find(
+            (r) => r.type === 'profession' && r.name.toLowerCase() === trimmed.toLowerCase(),
+          )?.askedCount ?? 0;
+        const who = isPhoneScreen()
+          ? `${plural(asked, 'candidate')} can pick it now.`
+          : `The ${plural(asked, 'candidate')} who asked can pick it now.`;
         notify.success({
           id: 'profession-added',
           title: 'Profession added',
-          description: popular
-            ? `${trimmed} shows in the popular list on onboarding step 3.`
-            : `Candidates can find ${trimmed} when they search.`,
+          description: asked > 0 ? `${trimmed} is live. ${who}` : `${trimmed} is live.`,
         });
       }
       close();
@@ -99,9 +117,13 @@ function ProfessionForm({ open, onClose, profession, groups }: ProfessionDialogP
       icon={profession ? Pencil : Plus}
       title={profession ? `Edit ${profession.name}` : 'Add a profession'}
       description={
-        profession
-          ? 'Fix the name or move it to another group.'
-          : 'Candidates search all professions; popular ones show first.'
+        profession ? (
+          'Fix the name or move it to another group.'
+        ) : (
+          <ByScreen phone="Popular ones show before candidates search.">
+            Candidates search all professions; popular ones show first.
+          </ByScreen>
+        )
       }
       onSubmit={() => void submit()}
       footer={
@@ -116,15 +138,21 @@ function ProfessionForm({ open, onClose, profession, groups }: ProfessionDialogP
       <TextField
         label="Profession name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          setErrors(without('name'));
+        }}
         maxLength={CATALOGUE_LIMITS.name}
-        placeholder="For example, Radiographer"
+        placeholder="e.g. Radiographer"
         error={errors.name}
       />
       <SelectField
         label="Group"
         value={groupId}
-        onChange={setGroupId}
+        onChange={(id) => {
+          setGroupId(id);
+          setErrors(without('groupId'));
+        }}
         placeholder="Choose a group"
         options={groups.map((group) => ({ value: group.id, label: group.name }))}
         error={errors.groupId}
@@ -145,7 +173,11 @@ function ProfessionForm({ open, onClose, profession, groups }: ProfessionDialogP
           checked={popular}
           onChange={setPopular}
           label="Show in the popular list"
-          description="The first list candidates see before they search."
+          description={
+            <ByScreen phone="The first list candidates see.">
+              The first list candidates see before they search.
+            </ByScreen>
+          }
         />
       )}
     </DialogFrame>
@@ -190,13 +222,16 @@ function LevelForm({ open, onClose, level }: LevelDialogProps) {
         notify.success({
           id: 'level-saved',
           title: 'Changes saved',
-          description: `Candidates see ${input.name} straight away.`,
+          description:
+            level.candidates > 0
+              ? `${input.name} is updated for ${plural(level.candidates, 'candidate')}.`
+              : `${input.name} is updated.`,
         });
       } else {
         await create.mutateAsync(input);
         notify.success({
           id: 'level-added',
-          title: 'Education level added',
+          title: 'Level added',
           description: `${input.name} is at the end of the list.`,
         });
       }
@@ -230,30 +265,41 @@ function LevelForm({ open, onClose, level }: LevelDialogProps) {
       }
     >
       <TextField
-        label="Level"
+        label="Level name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          setErrors(without('name'));
+        }}
         maxLength={CATALOGUE_LIMITS.name}
-        placeholder="For example, Foundation degree or HND"
+        placeholder="e.g. Foundation degree or HND"
         error={errors.name}
       />
-      <TextField
-        label="Short name in summaries"
-        value={shortName}
-        onChange={(event) => setShortName(event.target.value)}
-        maxLength={CATALOGUE_LIMITS.shortName}
-        placeholder="For example, Foundation degree"
-        error={errors.shortName}
-      />
-      <TextField
-        label="Hint (optional)"
-        value={hint}
-        onChange={(event) => setHint(event.target.value)}
-        maxLength={CATALOGUE_LIMITS.hint}
-        placeholder="For example, HND, associate degree"
-        helper="Shown under the level in onboarding."
-        error={errors.hint}
-      />
+      {/* Short name and hint sit side by side from 640px, as designed. */}
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+        <TextField
+          label="Short name in summaries"
+          value={shortName}
+          onChange={(event) => {
+            setShortName(event.target.value);
+            setErrors(without('shortName'));
+          }}
+          maxLength={CATALOGUE_LIMITS.shortName}
+          placeholder="e.g. Foundation degree"
+          error={errors.shortName}
+        />
+        <TextField
+          label="Hint (optional)"
+          value={hint}
+          onChange={(event) => {
+            setHint(event.target.value);
+            setErrors(without('hint'));
+          }}
+          maxLength={CATALOGUE_LIMITS.hint}
+          placeholder={level ? 'e.g. IB diploma' : 'e.g. HND, associate degree'}
+          error={errors.hint}
+        />
+      </div>
       {level && level.candidates > 0 ? (
         <EffectList
           title="Who this affects"

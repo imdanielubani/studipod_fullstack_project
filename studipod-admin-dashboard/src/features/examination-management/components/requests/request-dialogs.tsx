@@ -23,9 +23,17 @@ import {
   notifyCatalogueFailure,
   type FieldErrors,
 } from '../../lib/errors';
-import { DECLINE_REASON_LABELS, formatDay, formatRecentInSentence, plural } from '../../lib/format';
+import {
+  countryInSentence,
+  declineReasonLabel,
+  formatDay,
+  formatRecentInSentence,
+  isPhoneScreen,
+  plural,
+} from '../../lib/format';
 import { SelectField, SwitchField, TextAreaField } from '../shared/controls';
 import { DialogFrame, EffectList, FormFooter, SummaryBox } from '../shared/dialogs';
+import { ByScreen } from '../shared/states';
 
 type BaseProps = { request: CatalogueRequest; onClose: () => void };
 
@@ -36,11 +44,15 @@ function askedSummary(request: CatalogueRequest) {
       lines={[
         `First asked ${formatDay(request.firstAskedAt)}`,
         `Last asked ${formatRecentInSentence(request.lastAskedAt)}`,
-        ...request.details.slice(0, 2).map((detail) => `“${detail}”`),
       ]}
+      phoneLines={1}
     />
   );
 }
+
+/** "12 candidates were emailed." */
+const emailed = (request: CatalogueRequest) =>
+  `${plural(request.askedCount, 'candidate')} ${request.askedCount === 1 ? 'was' : 'were'} emailed.`;
 
 const emailLabel = (request: CatalogueRequest) =>
   request.askedCount === 1
@@ -95,15 +107,18 @@ export function AddRequestDialog({
         notify: shouldNotify,
         ...(isExam ? { countryCode } : { groupId }),
       });
+      const country = countries.find((c) => c.code === countryCode)?.name ?? countryCode;
       const where = isExam
-        ? `It’s live in ${countries.find((c) => c.code === countryCode)?.name ?? countryCode}.`
-        : 'Candidates can pick it straight away.';
+        ? `It’s live in ${countryInSentence(country)}.`
+        : 'It’s live for everyone.';
       notify.success({
         id: 'request-added',
         title: `${trimmed} added`,
-        description: shouldNotify
-          ? `${where} ${plural(request.askedCount, 'candidate')} ${request.askedCount === 1 ? 'was' : 'were'} emailed.`
-          : where,
+        description: !shouldNotify
+          ? where
+          : isPhoneScreen()
+            ? emailed(request)
+            : `${where} ${emailed(request)}`,
       });
       onClose();
     } catch (error: unknown) {
@@ -116,11 +131,23 @@ export function AddRequestDialog({
       open
       onClose={onClose}
       icon={Plus}
-      title={isExam ? `Add ${request.name} to the catalogue` : `Add ${request.name} to professions`}
+      title={
+        isExam ? (
+          <ByScreen
+            phone={`Add ${request.name}`}
+          >{`Add ${request.name} to the catalogue`}</ByScreen>
+        ) : (
+          `Add ${request.name} to professions`
+        )
+      }
       description={
-        isExam
-          ? 'Check the spelling and country — it’s added exactly as you type it.'
-          : 'Check the spelling and pick its group.'
+        isExam ? (
+          <ByScreen phone="It’s added exactly as you type it.">
+            Check the spelling and country — it’s added exactly as you type it.
+          </ByScreen>
+        ) : (
+          'Check the spelling and pick its group.'
+        )
       }
       onSubmit={() => void submit()}
       footer={
@@ -166,9 +193,13 @@ export function AddRequestDialog({
         onChange={setShouldNotify}
         label={emailLabel(request)}
         description={
-          isExam
-            ? 'They’re told it’s added and can choose it straight away.'
-            : 'They’re told it’s added and can pick it in Settings.'
+          isExam ? (
+            <ByScreen phone="They can choose it straight away.">
+              They’re told it’s added and can choose it straight away.
+            </ByScreen>
+          ) : (
+            'They’re told it’s added and can pick it in Settings.'
+          )
         }
       />
     </DialogFrame>
@@ -214,10 +245,13 @@ export function MatchRequestDialog({
     }
     try {
       await match.mutateAsync({ id: request.id, itemId, notify: shouldNotify });
+      const has = `${plural(request.askedCount, 'candidate')} ${request.askedCount === 1 ? 'has' : 'have'} it on their profile`;
       notify.success({
         id: 'request-matched',
-        title: `${request.name} matched`,
-        description: `${plural(request.askedCount, 'candidate')} now ${request.askedCount === 1 ? 'has' : 'have'} ${chosenName}.`,
+        title: `Matched to ${chosenName}`,
+        description: shouldNotify
+          ? `${has} and ${request.askedCount === 1 ? 'was' : 'were'} emailed.`
+          : `${has}.`,
       });
       onClose();
     } catch (error: unknown) {
@@ -297,8 +331,8 @@ export function DeclineRequestDialog({ request, onClose }: BaseProps) {
         id: 'request-declined',
         title: `${request.name} declined`,
         description: shouldNotify
-          ? `${plural(request.askedCount, 'candidate')} ${request.askedCount === 1 ? 'was' : 'were'} told why.`
-          : 'It moved to Declined.',
+          ? `${emailed(request)} It’s in the Declined tab.`
+          : 'It’s in the Declined tab.',
       });
       onClose();
     } catch (error: unknown) {
@@ -333,11 +367,19 @@ export function DeclineRequestDialog({ request, onClose }: BaseProps) {
           setErrors({});
         }}
         placeholder="Choose a reason"
-        options={DECLINE_REASONS.map((value) => ({ value, label: DECLINE_REASON_LABELS[value] }))}
+        options={DECLINE_REASONS.map((value) => ({
+          value,
+          label: declineReasonLabel(value, request.type),
+        }))}
         error={errors.reason}
       />
       <TextAreaField
         label="Message to candidates (optional)"
+        placeholder={
+          reason === 'not-supported' && request.type === 'exam'
+            ? 'StudiPod focuses on professional licensing exams for now. We’ll let you know if this changes.'
+            : undefined
+        }
         value={message}
         onChange={(event) => setMessage(event.target.value)}
         maxLength={CATALOGUE_LIMITS.declineMessage}

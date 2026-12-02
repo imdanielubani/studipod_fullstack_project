@@ -71,7 +71,7 @@ describe('TaxonomyPage', () => {
     renderWithQueries(<TaxonomyPage />);
     fireEvent.click(
       within(await openRowMenu('Countries', 'France')).getByRole('menuitem', {
-        name: 'Regions & time zones',
+        name: 'Manage regions',
       }),
     );
     expect(await screen.findByText('France uses one region')).toBeInTheDocument();

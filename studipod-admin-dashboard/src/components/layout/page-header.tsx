@@ -19,7 +19,11 @@ type PageHeaderProps = {
   /** Status badge beside the title (for example "Live data"). */
   badge?: ReactNode;
   stats?: ReadonlyArray<HeaderStat>;
+  /** False hides the stats on phones (below 768px). */
+  showStatsOnPhone?: boolean;
   actions?: ReactNode;
+  /** Actions shown from 1024px only (smaller screens offer them in the page body). */
+  actionsFromDesktop?: boolean;
   /** For pages opened from a list: phones show a back arrow instead of the menu. */
   back?: BackLink;
 };
@@ -35,7 +39,9 @@ export function PageHeader({
   breadcrumb = [],
   badge,
   stats = [],
+  showStatsOnPhone = true,
   actions,
+  actionsFromDesktop = false,
   back,
 }: PageHeaderProps) {
   const shell = useShell();
@@ -69,7 +75,8 @@ export function PageHeader({
       </div>
 
       <div className="relative flex flex-col gap-3 md:gap-6">
-        <div className="flex min-h-9 items-center justify-between gap-4">
+        {/* The 36px row fits the desktop utilities; phones keep the breadcrumb line only. */}
+        <div className="flex items-center justify-between gap-4 md:min-h-9">
           <Breadcrumb items={breadcrumb} />
           {shell?.headerUtilities ? (
             <div className="hidden items-center gap-3 md:flex">{shell.headerUtilities}</div>
@@ -87,10 +94,17 @@ export function PageHeader({
             {description ? (
               <p className="max-w-[620px] text-body-md text-on-sidebar">{description}</p>
             ) : null}
-            {stats.length > 0 ? <StatsPill stats={stats} /> : null}
+            {stats.length > 0 ? (
+              <StatsPill stats={stats} className={showStatsOnPhone ? undefined : 'max-md:hidden'} />
+            ) : null}
           </div>
           {actions ? (
-            <div className="flex gap-2 md:shrink-0 md:gap-3 [&>*]:flex-1 md:[&>*]:flex-none">
+            <div
+              className={cn(
+                'flex gap-2 md:shrink-0 md:gap-3 [&>*]:flex-1 md:[&>*]:flex-none',
+                actionsFromDesktop && 'max-lg:hidden',
+              )}
+            >
               {actions}
             </div>
           ) : null}
@@ -134,9 +148,14 @@ function Breadcrumb({ items }: { items: ReadonlyArray<Crumb> }) {
   );
 }
 
-function StatsPill({ stats }: { stats: ReadonlyArray<HeaderStat> }) {
+function StatsPill({ stats, className }: { stats: ReadonlyArray<HeaderStat>; className?: string }) {
   return (
-    <dl className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 rounded-full border border-glass-line bg-glass px-4 py-2 font-medium md:w-fit md:flex-nowrap">
+    <dl
+      className={cn(
+        'flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 rounded-full border border-glass-line bg-glass px-4 py-2 font-medium md:w-fit md:flex-nowrap',
+        className,
+      )}
+    >
       {stats.map((stat, index) => (
         <Fragment key={stat.label}>
           {index > 0 ? (

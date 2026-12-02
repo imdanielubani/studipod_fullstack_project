@@ -3,11 +3,20 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
+const TONES = {
+  neutral: 'bg-subtle text-icon',
+  brand: 'bg-brand-soft text-icon-brand',
+  danger: 'bg-danger-bg text-icon-danger',
+} as const;
+
 type EmptyStateProps = {
   icon: LucideIcon;
-  /** Error = a request failed (retry + reference); neutral = nothing to show yet. */
-  tone?: 'neutral' | 'danger';
-  title: string;
+  /**
+   * Danger = a request failed (retry + reference); brand = nothing here yet,
+   * with a way to add the first item; neutral = nothing matches.
+   */
+  tone?: 'neutral' | 'brand' | 'danger';
+  title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   className?: string;
@@ -34,12 +43,7 @@ export function EmptyState({
         aria-hidden
         className="grid size-24 place-items-center rounded-full border border-dashed border-line bg-canvas"
       >
-        <span
-          className={cn(
-            'grid size-14 place-items-center rounded-full',
-            tone === 'danger' ? 'bg-danger-bg text-icon-danger' : 'bg-subtle text-icon',
-          )}
-        >
+        <span className={cn('grid size-14 place-items-center rounded-full', TONES[tone])}>
           <Icon className="size-7" />
         </span>
       </span>
