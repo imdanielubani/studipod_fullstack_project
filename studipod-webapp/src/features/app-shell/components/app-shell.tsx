@@ -183,7 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main
           id="main"
           className={cn(
-            'flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:p-6 lg:px-8 lg:pt-2 lg:pb-8',
+            'scrollbar-none flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:p-6 lg:px-8 lg:pt-2 lg:pb-8',
             pushedPage ? 'max-md:p-0' : 'p-4',
           )}
         >

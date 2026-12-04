@@ -127,7 +127,7 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
         className={cn(
           'flex min-h-0 w-full flex-1 flex-col gap-5',
           // The rail's tooltips must overflow it, so only the full sidebar clips.
-          isCollapsed ? 'items-center' : '-mx-1 overflow-y-auto px-1',
+          isCollapsed ? 'items-center' : '-mx-1 scrollbar-none overflow-y-auto px-1',
         )}
       >
         {renderGroup(MAIN_GROUP, false)}

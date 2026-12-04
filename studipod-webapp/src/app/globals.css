@@ -287,6 +287,17 @@
 }
 
 /*
+ * Scrolls as usual (wheel, touch, keyboard) without showing a scrollbar: the sidebar and the
+ * page area beside it.
+ */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
  * Staggered entrance for a group the candidate sees occasionally (a form, a step): each child
  * fades and rises 40ms after the previous one. Decorative only — never blocks interaction.
  */
