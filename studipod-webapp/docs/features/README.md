@@ -6,7 +6,8 @@ email, forgot and reset password, log out and delete account dialogs; see
 [requirements](../api-integration/candidate-authentication-requirements.md)) and
 `onboarding` ([onboarding & profile set-up](onboarding.md)) and `app-shell` (the
 [signed-in app frame](app-shell.md)) and `dashboard` ([Home](home-dashboard.md), UI on
-sample data) and `examinations` ([My examinations](my-examinations.md), UI on sample data).
+sample data) and `examinations` ([My examinations](my-examinations.md) and the
+[Exam directory](exam-directory.md), UI on sample data).
 The other folders are reserved.
 
 ## Module layout
@@ -33,7 +34,7 @@ Create only the subfolders a feature needs.
 | `app-shell`      | Sidebar, top bars, tab bar, menus, banners, states   | Aggregates several modules                    | Partly             |
 | `dashboard`      | Overview of upcoming sessions, matches, tasks        | Aggregates several modules                    | Yes                |
 | `profile`        | Candidate profile and background                     | `candidates`, `profiles`                      | Yes                |
-| `examinations`   | My examinations: list, detail, subjects & weak areas | `examinations`                                | Yes                |
+| `examinations`   | My examinations and the Exam directory               | `examinations`                                | Yes                |
 | `subjects`       | Subject management                                   | `subjects`                                    | Yes                |
 | `matching`       | Discovery, recommendations, partner requests         | `study-preferences`, `matching`               | Yes                |
 | `availability`   | Weekly availability                                  | `availability`                                | Yes                |

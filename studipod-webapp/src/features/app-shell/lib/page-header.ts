@@ -21,6 +21,12 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.myExams}/`)) {
     return { backHref: SHELL_ROUTES.myExams, hasTabBar: false };
   }
+  if (pathname === SHELL_ROUTES.examDirectory) {
+    return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  }
+  if (pathname.startsWith(`${SHELL_ROUTES.examDirectory}/`)) {
+    return { backHref: SHELL_ROUTES.examDirectory, hasTabBar: true };
+  }
   return null;
 }
 

@@ -61,7 +61,9 @@ export function useDropdown<TTrigger extends HTMLElement = HTMLButtonElement>() 
  */
 export function handleMenuKeyDown(event: React.KeyboardEvent<HTMLElement>): void {
   const items = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled])'),
+    event.currentTarget.querySelectorAll<HTMLElement>(
+      ':is([role="menuitem"], [role="menuitemradio"]):not([aria-disabled])',
+    ),
   );
   if (items.length === 0) return;
   const index = items.indexOf(document.activeElement as HTMLElement);

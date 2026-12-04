@@ -1,0 +1,126 @@
+{
+  "ExamDirectory": {
+    "metaTitle": "Exam directory",
+    "title": "Exam directory",
+    "subtitle": "Exams across Medical, Tech, Art and more. Add the ones you’re sitting to My exams.",
+    "request": "Request an exam",
+    "notice": "Exams are added and updated by StudiPod, so details are always correct. Can’t find yours? Request it and we’ll let you know when it’s added.",
+    "search": {
+      "label": "Search exams",
+      "placeholder": "Search exams"
+    },
+    "filters": {
+      "label": "Filter exams",
+      "category": "Category:",
+      "country": "Country:",
+      "categoryMenu": "Category",
+      "countryMenu": "Country"
+    },
+    "categories": {
+      "all": "All categories",
+      "medical": "Medical",
+      "tech": "Tech",
+      "art": "Art",
+      "law": "Law",
+      "business": "Business & finance"
+    },
+    "countries": {
+      "all": "All countries"
+    },
+    "count": {
+      "all": "{count, plural, one {# exam} other {# exams}}",
+      "category": "{count, plural, one {# {category} exam} other {# {category} exams}}",
+      "results": "{count, plural, one {# result} other {# results}} for “{query}”",
+      "noResults": "No results for “{query}”",
+      "loading": "Loading exams…"
+    },
+    "listLabel": "Exams",
+    "card": {
+      "preparing": "{count, number} candidates preparing",
+      "inMyExams": "In My exams",
+      "add": "Add to My exams",
+      "addLabel": "Add {exam} to My exams",
+      "details": "View details",
+      "detailsLabel": "View details of {exam}"
+    },
+    "phoneRequest": {
+      "prompt": "Can’t find your exam?",
+      "action": "Request it"
+    },
+    "empty": {
+      "searchTitle": "No exams match “{query}”",
+      "searchBody": "It might not be listed yet. Request it and we’ll email you as soon as it’s added to the directory.",
+      "categoryTitle": "No {category} exams yet",
+      "filtersTitle": "No exams match these filters",
+      "categoryBody": "We’re adding exams for more fields. Request yours and we’ll email you as soon as it’s in the directory.",
+      "clear": "Clear filters"
+    },
+    "error": {
+      "title": "We couldn’t load the directory",
+      "body": "Check your connection and try again. Your exams in My exams aren’t affected.",
+      "retry": "Try again"
+    },
+    "toast": {
+      "dismiss": "Dismiss",
+      "addedTitle": "Added to My exams",
+      "addedBody": "{exam} is in My exams. You can find partners for it now.",
+      "removedTitle": "Exam removed",
+      "removedBody": "{exam} was removed from My exams.",
+      "requestTitle": "Request sent",
+      "requestBody": "We’ll email you when {exam} is in the directory."
+    },
+    "requestDialog": {
+      "title": "Request an exam",
+      "body": "Our team checks every request and adds the exam with its subjects. We’ll email you when it’s in the directory.",
+      "bodyShort": "We’ll email you when it’s added.",
+      "category": "Category",
+      "categorySheet": "Choose a category",
+      "country": "Country",
+      "countrySheet": "Choose a country",
+      "name": "Exam name",
+      "namePlaceholder": "e.g. MRCEM Primary",
+      "nameRequired": "Enter the exam’s name.",
+      "nameTooShort": "Enter at least 2 characters.",
+      "details": "Anything else?",
+      "detailsPlaceholder": "The exam body, a link, or anything that helps us find it",
+      "optional": "Optional",
+      "footnote": "You can’t add exams yourself — this keeps the directory accurate for everyone.",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "close": "Close"
+    },
+    "detail": {
+      "back": "Exam directory",
+      "loading": "Loading exam…",
+      "source": "{organisation} · {country}",
+      "inMyExams": "In My exams",
+      "goToMyExams": "Go to My exams",
+      "add": "Add to My exams",
+      "stats": {
+        "preparing": "Candidates preparing",
+        "inTimezone": "In your timezone",
+        "usualMonths": "Usual exam months",
+        "examDay": "Your exam day",
+        "examDayNotSet": "Not set yet",
+        "partners": "Your partners"
+      },
+      "about": "About this exam",
+      "covers": "What it covers",
+      "coversBody": "Subjects from the official syllabus. You add your own subjects and weak areas in My exams.",
+      "partners": {
+        "title": "Study partners",
+        "notAdded": "{preparing, number} candidates are preparing for {exam} — {inTimezone, number} in or near your timezone. Add an exam to My exams before you can find a partner for it.",
+        "added": "{preparing, number} candidates are preparing for {exam}. {partners, plural, =0 {You don’t have partners for it yet.} one {You have # partner for it already.} other {You have # partners for it already.}}",
+        "find": "Find partners for {exam}"
+      },
+      "report": "Something wrong with this exam? Tell us",
+      "remove": "Remove from My exams",
+      "removeDialog": {
+        "title": "Remove {exam}?",
+        "body": "Its subjects and weak areas will be deleted. Past sessions stay in your history.",
+        "cancel": "Cancel",
+        "confirm": "Remove exam"
+      }
+    }
+  }
+}

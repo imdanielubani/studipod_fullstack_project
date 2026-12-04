@@ -68,4 +68,5 @@ in-shell Page not found.
   partners; the list keeps Open everywhere until that behaviour is confirmed.
 - The phone subject bars have no stated meaning; they show each subject's sessions against
   the most-practised subject (no scores).
-- "Request an exam" has no screen yet; it opens the Exam directory.
+- "Request an exam" opens the [Exam directory](exam-directory.md), where the request popup
+  lives.

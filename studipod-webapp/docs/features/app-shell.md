@@ -38,7 +38,7 @@ is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal 
   Notifications) swap the tab bar for a Back bar; More and the account menu are bottom
   sheets. Any other page can ask for the Back bar with its own title and Back target through
   `usePhonePageHeader` (`lib/page-header.ts`), keeping the tab bar or not (My examinations
-  keeps it, an exam's detail doesn't).
+  and the Exam directory keep it, an exam's page in My exams doesn't).
 - **Banners** (`shell-banner.tsx`): one at a time, most urgent first: Error › Offline ›
   Verify email › Minutes low. Offline comes from the browser and Verify email from the
   account; Retry refetches data and never reloads the page.
