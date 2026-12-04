@@ -1,8 +1,8 @@
 # App shell
 
 Design `04 · Layout Patterns (Desktop, Tablet & Mobile Shell)`. Code: `src/features/app-shell`,
-routes under `src/app/(candidate)`. The example Home inside it lives in
-`src/features/dashboard` until the real Home (design 12) is built.
+routes under `src/app/(candidate)`. Home inside it lives in
+`src/features/dashboard` ([Home dashboard](home-dashboard.md)).
 
 The shell is UI only for now. The signed-in candidate comes from the session store; the
 navigation counts, notifications, search results and plan usage are labelled sample data

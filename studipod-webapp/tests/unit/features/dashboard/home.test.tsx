@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { HomeDashboard } from '@/features/dashboard/components/home-dashboard';
+import {
+  parseHomePreview,
+  sampleSessionTiming,
+  type HomePreview,
+} from '@/features/dashboard/lib/sample-home';
+import { messages } from '@/i18n/messages';
+import { useSessionStore } from '@/stores/session-store';
+
+const notifySuccess = vi.fn();
+vi.mock('@/components/ui/toast', () => ({
+  notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/home',
+}));
+
+function renderHome(preview: HomePreview = 'default') {
+  const client = new QueryClient();
+  const wrap = (ui: ReactNode) => (
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>
+  );
+  return render(wrap(<HomeDashboard preview={preview} />));
+}
+
+function signIn(emailVerified = true) {
+  useSessionStore.setState({
+    session: {
+      accessToken: 't',
+      accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+      candidate: {
+        id: 'c1',
+        email: 'daniel@example.com',
+        firstName: 'Daniel',
+        lastName: 'Ubani',
+        emailVerified,
+        onboardingCompleted: true,
+      },
+    },
+  });
+}
+
+beforeEach(() => {
+  // Thu 26 Nov 2026, 16:45 on the device, as in the design.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 26, 16, 45));
+  notifySuccess.mockClear();
+  signIn();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('sample session timing', () => {
+  it('keeps Join locked until 10 minutes before, then counts down', () => {
+    const early = sampleSessionTiming(new Date(2026, 10, 26, 18, 49), 'default');
+    expect(early).toMatchObject({ day: 'today', join: 'waiting', minutesToStart: 11 });
+
+    const open = sampleSessionTiming(new Date(2026, 10, 26, 18, 52), 'default');
+    expect(open).toMatchObject({ join: 'open', minutesToStart: 8 });
+
+    const started = sampleSessionTiming(new Date(2026, 10, 26, 19, 20), 'default');
+    expect(started).toMatchObject({ day: 'today', join: 'open', minutesToStart: 0 });
+  });
+
+  it("moves to tomorrow once today's session has ended", () => {
+    const timing = sampleSessionTiming(new Date(2026, 10, 26, 20, 5), 'default');
+    expect(timing.day).toBe('tomorrow');
+    expect(timing.start.getDate()).toBe(27);
+  });
+
+  it('accepts only known previews', () => {
+    expect(parseHomePreview('new')).toBe('new');
+    expect(parseHomePreview(['new'])).toBe('default');
+    expect(parseHomePreview('admin')).toBe('default');
+  });
+});
+
+describe('HomeDashboard', () => {
+  it('greets the candidate and shows the week, the next session, partners and groups', () => {
+    renderHome();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Good afternoon, Daniel' })).toBeTruthy();
+    expect(screen.getByText('Final FRCA · 15 Sep 2027 · 293 days to go')).toBeTruthy();
+    const tiles = screen.getByRole('list', { name: 'This week at a glance' });
+    expect(within(tiles).getByText('Next: today, 19:00')).toBeTruthy();
+    expect(within(tiles).getByText('In 2 conversations')).toBeTruthy();
+
+    const session = screen.getByRole('region', { name: 'Your next session' });
+    expect(within(session).getByText('Today · 19:00–20:00 · 60 min')).toBeTruthy();
+    expect(within(session).getByText('Opens at 18:50')).toBeTruthy();
+    expect(within(session).getByRole('button', { name: /Join/ })).toHaveProperty('disabled', true);
+
+    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
+    const groups = screen.getByRole('region', { name: 'Study groups' });
+    expect(within(groups).getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('opens Join ten minutes before the start', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 18, 52));
+    renderHome();
+    const session = screen.getByRole('region', { name: 'Your next session' });
+    expect(within(session).getByRole('link', { name: /Join now/ })).toBeTruthy();
+    expect(within(session).getByText('Starts in 8 min')).toBeTruthy();
+  });
+
+  it('sends a connection request from the popup and confirms it', () => {
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma N.' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Connect with Ifeoma N.' });
+    const message = within(dialog).getByRole('textbox', { name: /Message/ });
+    expect((message as HTMLTextAreaElement).value).toContain('Hi Ifeoma');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    expect(screen.getByRole('button', { name: 'Request sent to Ifeoma N.' })).toBeTruthy();
+    expect(notifySuccess).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Connection request sent',
+        description: 'We’ll let you know when Ifeoma N. replies.',
+      }),
+    );
+  });
+
+  it('joins an open group and requests a private one', () => {
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Join Pharmacology nightly' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request to join London exam practice' }));
+    expect(screen.getByRole('button', { name: 'Joined: Pharmacology nightly' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Requested: London exam practice' })).toBeTruthy();
+  });
+
+  it('locks booking until the email is verified', () => {
+    signIn(false);
+    renderHome();
+    const book = screen.getByRole('button', { name: 'Book a session' });
+    expect(book).toHaveProperty('disabled', true);
+    expect(book.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('walks a new candidate through getting started', () => {
+    renderHome('new');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Welcome to StudiPod, Daniel' }),
+    ).toBeTruthy();
+    const steps = screen.getByRole('list', { name: 'Getting started' });
+    expect(within(steps).getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe('step');
+    expect(screen.getByText('No sessions booked yet')).toBeTruthy();
+    const groups = screen.getByRole('region', { name: 'Study groups' });
+    expect(within(groups).getAllByRole('listitem')).toHaveLength(6);
+  });
+
+  it('keeps a sessions error inside its card and retries', () => {
+    renderHome('error');
+    expect(screen.getByRole('alert').textContent).toContain('We couldn’t load your sessions');
+    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Pharmacology practice')).toBeTruthy();
+  });
+
+  it('shows skeletons while loading', () => {
+    renderHome('loading');
+    expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByText('Loading your dashboard…')).toBeTruthy();
+  });
+});

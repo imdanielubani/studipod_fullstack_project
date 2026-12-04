@@ -1,0 +1,131 @@
+{
+  "Home": {
+    "metaTitle": "Home",
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}",
+      "noName": "Welcome back"
+    },
+    "welcomeNew": "Welcome to StudiPod, {name}",
+    "welcomeNewNoName": "Welcome to StudiPod",
+    "welcomeNewBody": "Your profile is ready. Here’s how to get your first practice session.",
+    "welcomeNewBodyShort": "Your profile is ready. Start by connecting with a partner.",
+    "examLine": "{exam} · {date} · {days, plural, one {# day} other {# days}} to go",
+    "examLineShort": "{exam} · {days, plural, one {# day} other {# days}} to go",
+    "quickActions": "Quick actions",
+    "findPartner": "Find a partner",
+    "bookSession": "Book a session",
+    "bookLocked": "Verify your email to book sessions.",
+    "gettingStarted": {
+      "label": "Getting started",
+      "current": "Current step",
+      "connect": {
+        "title": "Connect with a partner",
+        "body": "Send a request to someone who matches you."
+      },
+      "book": {
+        "title": "Book your first session",
+        "body": "Pick a time that works in both timezones."
+      },
+      "practise": {
+        "title": "Practise together on video",
+        "body": "Your sessions and partners show up here as you practise."
+      }
+    },
+    "tiles": {
+      "label": "This week at a glance",
+      "sessions": {
+        "label": "Sessions this week",
+        "short": "This week",
+        "helper": "Booked · goal {goal}",
+        "helperShort": "booked · goal {goal}"
+      },
+      "practice": {
+        "label": "Practice time",
+        "short": "Practice time",
+        "value": "{hours} h",
+        "helper": "Practised so far",
+        "helperShort": "practised so far"
+      },
+      "unread": {
+        "label": "Unread messages",
+        "short": "Unread",
+        "helper": "In {count, plural, one {# conversation} other {# conversations}}",
+        "helperShort": "messages"
+      },
+      "upcoming": {
+        "label": "Upcoming sessions",
+        "short": "Upcoming",
+        "helper": "Next: {day, select, today {today} other {tomorrow}}, {time}",
+        "helperShort": "Next: {day, select, today {today} other {tomorrow}} {time}"
+      }
+    },
+    "nextSession": {
+      "title": "Your next session",
+      "viewCalendar": "View calendar",
+      "allSessions": "All sessions",
+      "confirmed": "Confirmed",
+      "when": "{day, select, today {Today} other {Tomorrow}} · {start}–{end} · {minutes} min",
+      "with": "with {name}",
+      "join": "Join",
+      "joinNow": "Join now",
+      "joinOpensAt": "Join · opens at {time}",
+      "joinNowStartsIn": "Join now · starts in {minutes, plural, one {# min} other {# min}}",
+      "joinNowStarted": "Join now · started",
+      "opensAt": "Opens at {time}",
+      "startsIn": "Starts in {minutes, plural, one {# min} other {# min}}",
+      "started": "Started",
+      "joinLocked": "Opens 10 minutes before the start",
+      "emptyTitle": "No sessions booked yet",
+      "emptyBody": "Connect with a partner, then book a time that suits you both.",
+      "errorTitle": "We couldn’t load your sessions",
+      "errorBody": "The rest of your dashboard is up to date.",
+      "errorBodyShort": "The rest of Home is up to date.",
+      "tryAgain": "Try again"
+    },
+    "partners": {
+      "title": "Recommended partners",
+      "seeAll": "See all",
+      "match": "{percent}% match",
+      "whyMatch": "Why you match",
+      "connect": "Connect",
+      "connectLabel": "Connect with {name}",
+      "requestSent": "Request sent",
+      "requestSentLabel": "Request sent to {name}"
+    },
+    "connect": {
+      "title": "Connect with {name}",
+      "summary": "{name} · {percent}% match",
+      "details": "{profession} · {city} · {exam}",
+      "message": "Message",
+      "messageOptional": "Message (optional)",
+      "optional": "Optional",
+      "defaultMessage": "Hi {firstName}, I’m preparing for the {exam} in September. Would you like to practise together?",
+      "note": "{firstName} will see your profile and can accept or decline. You can message each other once they accept.",
+      "invite": "Invite to a session instead",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "sentTitle": "Connection request sent",
+      "sentBody": "We’ll let you know when {name} replies.",
+      "dismiss": "Dismiss"
+    },
+    "groups": {
+      "title": "Study groups",
+      "seeAll": "See all",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "join": "Join",
+      "joinLabel": "Join {name}",
+      "request": "Request",
+      "requestLabel": "Request to join {name}",
+      "joined": "Joined",
+      "requested": "Requested"
+    },
+    "profile": {
+      "complete": "Profile {percent}% complete",
+      "hint": "Add a profile photo to reach 100%.",
+      "addPhoto": "Add photo"
+    },
+    "loading": "Loading your dashboard…"
+  }
+}

@@ -11,7 +11,7 @@ import { SHELL_ROUTES } from '../lib/navigation';
 import { ShellIcon } from './shell-icon';
 
 /** Skeleton block: a soft grey bar that breathes gently (no pulse under reduced motion). */
-function Bone({ className }: { className?: string }) {
+export function Bone({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
@@ -89,7 +89,7 @@ export function PageSkeleton() {
   );
 }
 
-function ListBone({ circle }: { circle: string }) {
+export function ListBone({ circle }: { circle: string }) {
   return (
     <div className="flex items-center gap-3">
       <Bone className={cn('shrink-0 rounded-full', circle)} />

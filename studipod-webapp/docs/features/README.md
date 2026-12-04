@@ -5,7 +5,8 @@ Each product capability has a folder in `src/features`. Implemented so far: `spl
 email, forgot and reset password, log out and delete account dialogs; see
 [requirements](../api-integration/candidate-authentication-requirements.md)) and
 `onboarding` ([onboarding & profile set-up](onboarding.md)) and `app-shell` (the
-[signed-in app frame](app-shell.md), with an example Home in `dashboard`).
+[signed-in app frame](app-shell.md)) and `dashboard` ([Home](home-dashboard.md), UI on
+sample data).
 The other folders are reserved.
 
 ## Module layout
