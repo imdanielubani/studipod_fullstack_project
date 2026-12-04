@@ -11,6 +11,7 @@ reports
 *.key
 *.p12
 firebase-service-account*.json
+*-firebase-adminsdk-*.json
 src/database/prisma/generated
 docs
 infrastructure

@@ -19,6 +19,7 @@ src/database/prisma/generated/
 *.key
 *.p12
 firebase-service-account*.json
+*-firebase-adminsdk-*.json
 
 # Database dumps
 *.dump
