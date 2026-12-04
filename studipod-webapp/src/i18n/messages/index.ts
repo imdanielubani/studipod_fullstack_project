@@ -1,5 +1,6 @@
 import core from './en-GB.json';
 import appShell from './en-GB/app-shell.json';
+import exams from './en-GB/exams.json';
 import home from './en-GB/home.json';
 import onboardingDays from './en-GB/onboarding-exam-days.json';
 import onboardingDone from './en-GB/onboarding-finish.json';
@@ -10,13 +11,14 @@ import onboardingSubjectsStyle from './en-GB/onboarding-subjects-style.json';
 /**
  * British English messages. Shared and authentication copy lives in en-GB.json; each group
  * of onboarding steps keeps its copy in its own file under en-GB/, merged into the
- * "Onboarding" namespace here. The app shell ("Shell") and Home ("Home")
- * keep theirs in en-GB/ too.
+ * "Onboarding" namespace here. The app shell ("Shell"), Home ("Home") and My
+ * examinations ("Exams") keep theirs in en-GB/ too.
  */
 export const messages = {
   ...core,
   ...appShell,
   ...home,
+  ...exams,
   Onboarding: {
     ...core.Onboarding,
     ...onboardingLocation,

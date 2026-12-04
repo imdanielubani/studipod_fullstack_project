@@ -1,0 +1,92 @@
+{
+  "Exams": {
+    "metaTitle": "My examinations",
+    "title": "My examinations",
+    "subtitle": "Exams you’re preparing for. They decide your matches and what you see on Home.",
+    "subtitleShort": "Your exams decide your matches and Home.",
+    "listLabel": "Your exams",
+    "new": "New",
+    "examDay": "Exam day {date}",
+    "daysToGo": "{days, plural, one {# day} other {# days}} to go",
+    "stats": {
+      "label": "Progress for {exam}",
+      "partners": "{count, plural, one {Partner} other {Partners}}",
+      "sessions": "{count, plural, one {Session} other {Sessions}}",
+      "weakAreas": "{count, plural, one {Weak area} other {Weak areas}}"
+    },
+    "weakAreasLabel": "Weak areas for {exam}",
+    "open": "Open",
+    "openLabel": "Open {exam}",
+    "actions": "More actions for {exam}",
+    "viewDetails": "View details",
+    "removeExam": "Remove exam",
+    "addMore": {
+      "title": "Preparing for something else?",
+      "body": "Find it in the Exam directory and add it here. Can’t find it? Request it and we’ll add it.",
+      "browse": "Browse exam directory",
+      "request": "Request an exam",
+      "notListed": "Exam not listed?",
+      "requestShort": "Request it"
+    },
+    "remove": {
+      "title": "Remove {exam}?",
+      "body": "Its subjects and weak areas will be deleted. Past sessions stay in your history.",
+      "cancel": "Cancel",
+      "confirm": "Remove exam"
+    },
+    "toast": {
+      "dismiss": "Dismiss",
+      "addedTitle": "Exam added",
+      "addedBody": "{exam} is in your list. You can find partners for it now.",
+      "removedTitle": "Exam removed",
+      "removedBody": "{exam} was removed from your list.",
+      "savedTitle": "Changes saved",
+      "savedBody": "Your partner matches for {exam} now use these subjects."
+    },
+    "loading": "Loading your exams…",
+    "error": {
+      "title": "We couldn’t load your exams",
+      "body": "Your exams are safe. Try again in a moment.",
+      "retry": "Try again",
+      "reference": "Error reference: {reference}"
+    },
+    "detail": {
+      "loading": "Loading this exam…",
+      "phoneFacts": "{country} · {date} · {days, plural, one {# day} other {# days}} to go",
+      "breadcrumb": "Breadcrumb",
+      "sessionsCount": "{count, plural, one {# session} other {# sessions}}",
+      "bookSession": "Book a session",
+      "bookLocked": "Verify your email to book sessions.",
+      "tabsLabel": "Exam sections",
+      "overview": "Overview",
+      "subjectsTab": "Subjects & topics",
+      "subjectsTabShort": "Subjects",
+      "preparation": "Your preparation",
+      "noPartners": "None yet",
+      "practised": "{hours} h {minutes} m practised",
+      "notPractised": "No sessions yet",
+      "noWeakAreas": "None added",
+      "yourSubjects": "Your subjects",
+      "subjectColumn": "Subject",
+      "sessionsColumn": "Sessions",
+      "lastPractisedColumn": "Last practised",
+      "notYet": "Not yet",
+      "weakArea": "Weak area",
+      "subjectSessions": "{subject}: {count, plural, one {# session} other {# sessions}}",
+      "noSubjects": "No subjects yet. Add the ones you’re revising in Subjects & topics.",
+      "upcoming": "Upcoming for this exam",
+      "calendar": "Calendar",
+      "today": "Today",
+      "noUpcoming": "No sessions booked for this exam yet.",
+      "details": "Exam details",
+      "country": "Country",
+      "examDay": "Exam day",
+      "officialNote": "Official dates and rules are published by the exam body. Always check their official website.",
+      "editorTitle": "Subjects & weak areas",
+      "editorBody": "Add or remove the subjects you’re revising for {exam} and the areas you find hardest. Type one and press Enter or Add.",
+      "editorBodyShort": "Add or remove subjects and the areas you find hardest.",
+      "editorFooter": "Changes update your partner matches straight away.",
+      "save": "Save changes"
+    }
+  }
+}

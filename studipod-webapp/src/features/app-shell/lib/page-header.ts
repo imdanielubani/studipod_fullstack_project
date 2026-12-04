@@ -1,0 +1,40 @@
+import type { Route } from 'next';
+import { useLayoutEffect } from 'react';
+import { create } from 'zustand';
+
+import { SHELL_ROUTES } from './navigation';
+
+export type PhonePageHeader = {
+  title: string;
+  /** Where Back goes when there is no in-app history to return to. */
+  backHref: Route;
+  /** List pages keep the tab bar; detail pages are full-screen with their own actions. */
+  hasTabBar: boolean;
+};
+
+/**
+ * Pages whose phone bar is known from the path alone, so the server render and route
+ * loading states already show Back (and the tab bar or not). The title can come later.
+ */
+export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'title'> | null {
+  if (pathname === SHELL_ROUTES.myExams) return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  if (pathname.startsWith(`${SHELL_ROUTES.myExams}/`)) {
+    return { backHref: SHELL_ROUTES.myExams, hasTabBar: false };
+  }
+  return null;
+}
+
+export const usePageHeaderStore = create<{ header: PhonePageHeader | null }>(() => ({
+  header: null,
+}));
+
+/**
+ * Gives a page the phone "pushed page" top bar (Back and a title) instead of the tab-page
+ * bar. Set before paint, and cleared when the page leaves.
+ */
+export function usePhonePageHeader({ title, backHref, hasTabBar }: PhonePageHeader): void {
+  useLayoutEffect(() => {
+    usePageHeaderStore.setState({ header: { title, backHref, hasTabBar } });
+    return () => usePageHeaderStore.setState({ header: null });
+  }, [title, backHref, hasTabBar]);
+}

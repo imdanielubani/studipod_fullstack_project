@@ -10,6 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
 import { isActivePath, navIdForPath, SHELL_ROUTES } from '../lib/navigation';
+import { phoneHeaderForPath, usePageHeaderStore } from '../lib/page-header';
 import { useShellData } from '../lib/shell-data';
 import { setSidebarPreference, useSidebarPreference } from '../lib/sidebar-preference';
 import { markInAppNavigation, MobileTopBar, TabBar } from './mobile-bars';
@@ -129,12 +130,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     preference === 'collapsed' ? null : preference === 'expanded' ? 'lg:flex' : 'xl:flex';
 
   const pushedPage = PUSHED_PAGES.find((href) => isActivePath(pathname, href));
+  // A page can ask for Back and its own title on phones (My exams, an exam's detail).
+  const storedHeader = usePageHeaderStore((state) => state.header);
+  const pageHeader = storedHeader ?? phoneHeaderForPath(pathname);
   const navId = navIdForPath(pathname);
   const mobileTitle = pushedPage
     ? t(pushedPage === SHELL_ROUTES.search ? 'MobileBar.searchTitle' : 'Notifications.title')
-    : navId
-      ? t(`Nav.${navId}`)
-      : t('appName');
+    : (storedHeader?.title ?? (navId ? t(`Nav.${navId}`) : t('appName')));
+  const hasTabBar = !pushedPage && (pageHeader?.hasTabBar ?? true);
 
   return (
     <div
@@ -162,8 +165,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           onOpenSearch={() => setIsSearchOpen(true)}
           onLogOut={() => openLogOut('account')}
         />
-        {pushedPage ? (
-          <MobileTopBar kind="page" title={mobileTitle} backHref={SHELL_ROUTES.home} />
+        {pushedPage || pageHeader ? (
+          <MobileTopBar
+            kind="page"
+            title={mobileTitle}
+            backHref={pageHeader?.backHref ?? SHELL_ROUTES.home}
+          />
         ) : (
           <MobileTopBar
             kind="home"
@@ -186,9 +193,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        {pushedPage ? null : (
+        {hasTabBar ? (
           <TabBar data={data} isMoreOpen={isMoreOpen} onOpenMore={() => setIsMoreOpen(true)} />
-        )}
+        ) : null}
       </div>
 
       <SidebarDrawer open={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} data={data} />

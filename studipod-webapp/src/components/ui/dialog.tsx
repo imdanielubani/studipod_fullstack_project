@@ -11,6 +11,11 @@ type DialogProps = {
   /** Escape or a backdrop click. Omit while a request is running to keep it open. */
   onDismiss?: () => void;
   isAlert?: boolean;
+  /**
+   * After the closing animation, once the page is interactive again: the place to move focus
+   * when the element that opened the dialog is gone (a removed list item).
+   */
+  onClosed?: () => void;
   /** Extra classes for the <dialog>, e.g. a wider popup: `md:w-[460px]`. */
   className?: string;
   /** Extra classes for the padded content wrapper, e.g. the sheet's bottom padding or gap. */
@@ -32,12 +37,17 @@ export function Dialog({
   labelledBy,
   describedBy,
   onDismiss,
+  onClosed,
   isAlert,
   className,
   contentClassName,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const onClosedRef = useRef(onClosed);
+  useEffect(() => {
+    onClosedRef.current = onClosed;
+  });
   // Content stays mounted while the closing animation plays, then the dialog closes.
   const [isClosing, setIsClosing] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
@@ -65,6 +75,7 @@ export function Dialog({
       if (cancelled) return;
       dialog.close();
       setIsClosing(false);
+      onClosedRef.current?.();
     });
     return () => {
       cancelled = true;

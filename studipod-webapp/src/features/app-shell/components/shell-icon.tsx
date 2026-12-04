@@ -32,6 +32,7 @@ export const SHELL_ICONS = [
   'settings',
   'sidebar',
   'sparkle',
+  'trash',
   'user',
   'video',
   'wifi-off',
