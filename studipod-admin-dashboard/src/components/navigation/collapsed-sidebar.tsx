@@ -107,23 +107,32 @@ export function CollapsedSidebar({
             <ul aria-label={section.label} className="flex flex-col items-center gap-1">
               {section.groups.map((group) => (
                 <li key={group.key}>
-                  <RailButton
-                    group={group}
-                    isActive={active?.group.key === group.key}
-                    isOpen={flyout?.groupKey === group.key}
-                    count={counts[group.key] ?? 0}
-                    registerRef={(node) => {
-                      if (node) triggerRefs.current.set(group.key, node);
-                      else triggerRefs.current.delete(group.key);
-                    }}
-                    onPointerEnter={() => openFor(group.key, false)}
-                    onPointerLeave={scheduleClose}
-                    onActivate={(viaKeyboard) =>
-                      flyout?.groupKey === group.key
-                        ? close(false)
-                        : openFor(group.key, viaKeyboard)
-                    }
-                  />
+                  {group.isDirectLink ? (
+                    <RailLink
+                      group={group}
+                      isActive={active?.group.key === group.key}
+                      count={counts[group.key] ?? 0}
+                      onPointerEnter={() => close(false)}
+                    />
+                  ) : (
+                    <RailButton
+                      group={group}
+                      isActive={active?.group.key === group.key}
+                      isOpen={flyout?.groupKey === group.key}
+                      count={counts[group.key] ?? 0}
+                      registerRef={(node) => {
+                        if (node) triggerRefs.current.set(group.key, node);
+                        else triggerRefs.current.delete(group.key);
+                      }}
+                      onPointerEnter={() => openFor(group.key, false)}
+                      onPointerLeave={scheduleClose}
+                      onActivate={(viaKeyboard) =>
+                        flyout?.groupKey === group.key
+                          ? close(false)
+                          : openFor(group.key, viaKeyboard)
+                      }
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -148,6 +157,53 @@ export function CollapsedSidebar({
         />
       ) : null}
     </aside>
+  );
+}
+
+const RAIL_ITEM =
+  'relative grid h-9 w-12 place-items-center rounded-md transition-colors focus-visible:shadow-focus focus-visible:outline-none';
+
+function RailDot({ count }: { count: number }) {
+  return count > 0 ? (
+    <span
+      aria-hidden
+      className="absolute top-1.5 right-3 size-2 rounded-full bg-accent-coral ring-2 ring-sidebar"
+    />
+  ) : null;
+}
+
+/** A single-link group on the rail (Dashboard, Analytics): goes straight to its page. */
+function RailLink({
+  group,
+  isActive,
+  count,
+  onPointerEnter,
+}: {
+  group: NavGroup;
+  isActive: boolean;
+  count: number;
+  onPointerEnter: () => void;
+}) {
+  const page = group.pages[0];
+  if (!page) return null;
+  const Icon = group.icon;
+  return (
+    <Link
+      href={page.href as Route}
+      title={group.label}
+      aria-label={count > 0 ? `${group.label}, ${count} need action` : group.label}
+      aria-current={isActive ? 'page' : undefined}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && onPointerEnter()}
+      className={cn(
+        RAIL_ITEM,
+        isActive
+          ? 'bg-sidebar-active text-white'
+          : 'text-on-sidebar hover:bg-sidebar-hover hover:text-white',
+      )}
+    >
+      <Icon aria-hidden className="size-[18px]" />
+      <RailDot count={count} />
+    </Link>
   );
 }
 

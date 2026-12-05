@@ -86,8 +86,8 @@ function ExpandedSidebar({
   className,
 }: Omit<SidebarProps, 'isCollapsed'> & { className?: string }) {
   return (
-    <aside className={cn('flex h-full w-[264px] flex-col px-3 pt-5 pb-4', className)}>
-      <div className="flex items-center justify-between pr-2 pb-2 pl-3">
+    <aside className={cn('flex h-full w-[264px] flex-col px-3 pt-4 pb-4', className)}>
+      <div className="flex items-center justify-between pr-2 pb-1 pl-3">
         <BrandLogo className="w-[124px]" />
         <button
           type="button"

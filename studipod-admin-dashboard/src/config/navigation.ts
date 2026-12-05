@@ -2,12 +2,12 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  ChartColumn,
   CreditCard,
   GraduationCap,
   LayoutDashboard,
   LifeBuoy,
   Flag,
-  MessagesSquare,
   ShieldCheck,
   Shuffle,
   Users,
@@ -41,6 +41,8 @@ export type NavGroup = {
   label: string;
   icon: LucideIcon;
   pages: ReadonlyArray<NavPage>;
+  /** A single link to its only page (no chevron and no list of pages). */
+  isDirectLink?: true;
 };
 
 export type NavSection = {
@@ -58,6 +60,7 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
         key: 'dashboard',
         label: 'Dashboard',
         icon: LayoutDashboard,
+        isDirectLink: true,
         pages: [
           {
             key: 'overview',
@@ -65,12 +68,6 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             href: '/dashboard',
             permission: 'dashboard.view',
             hasDedicatedPage: true,
-          },
-          {
-            key: 'analytics',
-            label: 'Analytics',
-            href: '/analytics',
-            permission: 'analytics.view',
           },
         ],
       },
@@ -170,11 +167,25 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
           },
         ],
       },
+    ],
+  },
+  {
+    key: 'intelligence',
+    label: 'Intelligence',
+    groups: [
       {
-        key: 'community',
-        label: 'Community',
-        icon: MessagesSquare,
-        pages: [{ key: 'groups', label: 'Groups', href: '/groups', permission: 'groups.view' }],
+        key: 'analytics',
+        label: 'Analytics',
+        icon: ChartColumn,
+        isDirectLink: true,
+        pages: [
+          {
+            key: 'analytics',
+            label: 'Analytics',
+            href: '/analytics',
+            permission: 'analytics.view',
+          },
+        ],
       },
     ],
   },

@@ -6,6 +6,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { AppShell, type ShellAdministrator } from '@/components/layout/app-shell';
 import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
+import { useDashboardOverview } from '@/features/dashboard-overview/api/queries';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
 
 import { describeAdministrator, describeSignIn } from '../lib/identity';
@@ -32,7 +33,17 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     : false;
   const requestCounts = useRequestCounts(canSeeCatalogue && !hasEnded);
   const waiting = canSeeCatalogue ? (requestCounts.data?.waiting ?? 0) : 0;
-  const navCounts = useMemo<NavCounts>(() => ({ 'catalogue-requests': waiting }), [waiting]);
+  // Tickets waiting for a first reply, from the dashboard overview (refreshed every minute).
+  const canSeeTickets = administrator
+    ? hasPermission(administrator.permissions, 'dashboard.view') &&
+      hasPermission(administrator.permissions, 'tickets.view')
+    : false;
+  const overview = useDashboardOverview(canSeeTickets && !hasEnded);
+  const pendingTickets = canSeeTickets ? (overview.data?.pendingTickets?.total ?? 0) : 0;
+  const navCounts = useMemo<NavCounts>(
+    () => ({ 'catalogue-requests': waiting, support: pendingTickets, tickets: pendingTickets }),
+    [waiting, pendingTickets],
+  );
 
   const handleSignOut = useCallback(() => {
     void signOut('signed-out');

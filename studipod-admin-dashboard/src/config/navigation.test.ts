@@ -12,15 +12,22 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 4 sections, 13 groups, 39 pages', () => {
+  it('matches the designed structure: 5 sections, 13 groups, 38 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
+      'Intelligence',
       'Trust & safety',
       'Business',
       'Platform',
     ]);
     expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(13);
-    expect(allPages).toHaveLength(39);
+    expect(allPages).toHaveLength(38);
+    // Dashboard and Analytics are single links in the sidebar.
+    expect(
+      NAVIGATION.flatMap((section) => section.groups)
+        .filter((group) => group.isDirectLink)
+        .map((group) => group.key),
+    ).toEqual(['dashboard', 'analytics']);
   });
 
   it('gives every page a unique key and address', () => {
@@ -33,7 +40,7 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(33);
+    expect(addresses).toHaveLength(32);
     expect(addresses).not.toContain('/dashboard');
     // The catalogue screens, Import & export included, have their own pages.
     expect(addresses).not.toContain('/examinations');
@@ -68,7 +75,7 @@ describe('filterNavigation', () => {
   });
 
   it('shows everything for the wildcard and nothing without permissions', () => {
-    expect(filterNavigation(['*'])).toHaveLength(4);
+    expect(filterNavigation(['*'])).toHaveLength(5);
     expect(filterNavigation([])).toEqual([]);
   });
 

@@ -51,7 +51,7 @@ describe('search destinations', () => {
   const destinations = buildSearchDestinations(filterNavigation(['*']));
 
   it('includes every permitted page and the account pages', () => {
-    expect(destinations).toHaveLength(41);
+    expect(destinations).toHaveLength(40);
     expect(destinations.at(-1)).toMatchObject({ label: 'Security', context: 'Account' });
   });
 
@@ -93,9 +93,9 @@ describe('AppShell', () => {
   it('keeps one group open at a time', () => {
     renderShell();
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
-    fireEvent.click(within(nav).getByRole('button', { name: 'Dashboard' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Support' }));
 
-    expect(within(nav).getByRole('button', { name: 'Dashboard' })).toHaveAttribute(
+    expect(within(nav).getByRole('button', { name: 'Support' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
@@ -103,6 +103,17 @@ describe('AppShell', () => {
       'aria-expanded',
       'false',
     );
+  });
+
+  it('links straight to the Dashboard', () => {
+    renderShell();
+    const nav = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard',
+    );
+    expect(within(nav).queryByRole('button', { name: 'Dashboard' })).not.toBeInTheDocument();
+    expect(within(nav).queryByText('Community')).not.toBeInTheDocument();
   });
 
   it('collapses to the icon rail and opens a group flyout from the keyboard', () => {
