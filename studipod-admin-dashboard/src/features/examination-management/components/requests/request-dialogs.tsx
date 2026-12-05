@@ -88,7 +88,8 @@ export function AddRequestDialog({
   const isExam = request.type === 'exam';
   const [name, setName] = useState(request.name);
   const [countryCode, setCountryCode] = useState(request.countryCode ?? '');
-  const [groupId, setGroupId] = useState('');
+  // Exams start in the category they were asked under; professions must choose a group.
+  const [groupId, setGroupId] = useState(isExam ? (request.groupId ?? '') : '');
   const [shouldNotify, setShouldNotify] = useState(true);
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -105,7 +106,7 @@ export function AddRequestDialog({
         id: request.id,
         name: trimmed,
         notify: shouldNotify,
-        ...(isExam ? { countryCode } : { groupId }),
+        ...(isExam ? { countryCode, groupId: groupId || null } : { groupId }),
       });
       const country = countries.find((c) => c.code === countryCode)?.name ?? countryCode;
       const where = isExam
@@ -168,16 +169,31 @@ export function AddRequestDialog({
         error={errors.name}
       />
       {isExam ? (
-        <SelectField
-          label="Country"
-          value={countryCode}
-          onChange={setCountryCode}
-          placeholder="Choose a country"
-          options={[...countries]
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map((c) => ({ value: c.code, label: c.name }))}
-          error={errors.countryCode}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            label="Country"
+            value={countryCode}
+            onChange={setCountryCode}
+            placeholder="Choose a country"
+            options={[...countries]
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((c) => ({ value: c.code, label: c.name }))}
+            error={errors.countryCode}
+          />
+          <SelectField
+            label="Category"
+            value={groupId}
+            onChange={setGroupId}
+            options={[
+              { value: '', label: 'No category' },
+              ...groups.map((g) => ({ value: g.id, label: g.name })),
+            ]}
+            helper={
+              request.groupName ? `Asked under ${request.groupName}.` : 'The Exam directory filter.'
+            }
+            error={errors.groupId}
+          />
+        </div>
       ) : (
         <SelectField
           label="Group"

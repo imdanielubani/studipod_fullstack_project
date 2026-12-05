@@ -12,6 +12,7 @@ import {
   type CatalogueRegion,
   type CatalogueRequest,
   type EducationLevel,
+  type ExamDetailsInput,
   type ProfessionGroup,
 } from './contract';
 
@@ -61,6 +62,51 @@ const COUNTRIES: Array<[string, string, CatalogueCountry['regionKind'], string[]
   ['IE', 'Ireland', 'region', ['Europe/Dublin']],
 ];
 
+type ExamDetails = Pick<
+  CatalogueExam,
+  'groupId' | 'groupName' | 'organisation' | 'summary' | 'about' | 'covers' | 'usualMonths'
+>;
+const NO_DETAILS: ExamDetails = {
+  groupId: null,
+  groupName: null,
+  organisation: '',
+  summary: '',
+  about: '',
+  covers: [],
+  usualMonths: [],
+};
+const health = (organisation: string, rest: Partial<ExamDetails> = {}): ExamDetails => ({
+  ...NO_DETAILS,
+  groupId: 'health',
+  groupName: 'Health',
+  organisation,
+  ...rest,
+});
+const EXAM_DETAILS: Record<string, ExamDetails> = {
+  'gb-final-frca': health('Royal College of Anaesthetists', {
+    summary: 'The final anaesthesia exam: written papers and structured oral exams.',
+    about:
+      'The Final FRCA is the last Royal College of Anaesthetists exam before completing specialty training.',
+    covers: ['Clinical anaesthesia', 'Pharmacology', 'Physiology', 'Intensive care'],
+    usualMonths: [3, 9],
+  }),
+  'gb-primary-frca': health('Royal College of Anaesthetists'),
+  'gb-mrcp-uk-part-1': health('Federation of the Royal Colleges of Physicians'),
+  'gb-plab-1': health('General Medical Council', { usualMonths: [2, 5, 8, 11] }),
+  'us-usmle-step-1': health('NBME and FSMB', {
+    usualMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  }),
+  'us-nclex-rn': health('NCSBN'),
+  'ng-mdcn-assessment': health('Medical and Dental Council of Nigeria'),
+  'gb-sqe1': {
+    ...NO_DETAILS,
+    groupId: 'law',
+    groupName: 'Law',
+    organisation: 'Solicitors Regulation Authority',
+  },
+  'gb-mrcs-part-a': health('Royal College of Surgeons of England'),
+};
+
 function seed() {
   const exams: CatalogueExam[] = [
     ['gb-final-frca', 'Final FRCA', 'GB', 1284, 20],
@@ -77,6 +123,7 @@ function seed() {
     name: String(name),
     countryCode: String(code),
     countryName: COUNTRIES.find(([c]) => c === code)?.[1] ?? String(code),
+    ...(EXAM_DETAILS[String(id)] ?? NO_DETAILS),
     status: index >= 7 ? 'hidden' : 'live',
     candidates: Number(candidates),
     updatedAt: iso(subDays(new Date(), Number(days))),
@@ -195,6 +242,9 @@ function seed() {
     declineReason: null,
     declineMessage: null,
     details: [],
+    ...(type === 'exam'
+      ? { groupId: 'health', groupName: 'Health' }
+      : { groupId: null, groupName: null }),
     ...resolved,
   });
   const requests: CatalogueRequest[] = [
@@ -263,6 +313,7 @@ function groupList(state: State): ProfessionGroup[] {
     return {
       ...group,
       professions: members.length,
+      exams: state.exams.filter((exam) => exam.groupId === group.id).length,
       professionNames: members.slice(0, 3).map((profession) => profession.name),
       candidates: members.reduce((sum, profession) => sum + profession.candidates, 0),
     };
@@ -286,13 +337,28 @@ export function createMockCatalogueApi(): CatalogueApi {
     COUNTRIES.find(([c]) => c === code)?.[1] ?? notFound('country');
   const groupName = (id: string) => find(state.groups, (g) => g.id === id, 'group').name;
   const stamp = () => ({ updatedAt: iso(new Date()), updatedBy: EDITOR });
+  /** The details given (left out: unchanged), as the backend applies them. */
+  const withDetails = (current: ExamDetails, input: ExamDetailsInput): ExamDetails => {
+    const groupId = input.groupId === undefined ? current.groupId : input.groupId || null;
+    return {
+      groupId,
+      groupName: groupId ? groupName(groupId) : null,
+      organisation: input.organisation ?? current.organisation,
+      summary: input.summary ?? current.summary,
+      about: input.about ?? current.about,
+      covers: input.covers ? [...input.covers] : current.covers,
+      usualMonths: input.usualMonths
+        ? [...input.usualMonths].sort((a, b) => a - b)
+        : current.usualMonths,
+    };
+  };
 
   const api: CatalogueApi = {
     async listExams() {
       await wait();
       return [...state.exams];
     },
-    async createExam({ name, countryCode, live = true }) {
+    async createExam({ name, countryCode, live = true, ...details }) {
       await wait();
       if (
         state.exams.some(
@@ -305,6 +371,7 @@ export function createMockCatalogueApi(): CatalogueApi {
         name,
         countryCode,
         countryName: countryName(countryCode),
+        ...withDetails(NO_DETAILS, details),
         status: live ? 'live' : 'hidden',
         candidates: 0,
         ...stamp(),
@@ -315,10 +382,18 @@ export function createMockCatalogueApi(): CatalogueApi {
     async updateExam(id, input) {
       await wait();
       const exam = find(state.exams, (e) => e.id === id, 'exam');
-      const code = input.countryCode ?? exam.countryCode;
+      const { name, countryCode, ...details } = input;
+      const code = countryCode ?? exam.countryCode;
       return replace(
         state.exams,
-        { ...exam, ...input, countryName: countryName(code), ...stamp() },
+        {
+          ...exam,
+          ...withDetails(exam, details),
+          name: name ?? exam.name,
+          countryCode: code,
+          countryName: countryName(code),
+          ...stamp(),
+        },
         (e) => e.id === id,
       );
     },
@@ -458,6 +533,7 @@ export function createMockCatalogueApi(): CatalogueApi {
       state.professions = state.professions.map((p) =>
         p.groupId === id ? { ...p, groupName: name } : p,
       );
+      state.exams = state.exams.map((e) => (e.groupId === id ? { ...e, groupName: name } : e));
       return find(groupList(state), (g) => g.id === id, 'group');
     },
     async deleteGroup(id) {
@@ -467,6 +543,11 @@ export function createMockCatalogueApi(): CatalogueApi {
         inUse(
           `${group.name} has ${group.professions} professions. Move them to another group first.`,
           { professions: group.professions },
+        );
+      if (group.exams > 0)
+        inUse(
+          `${group.name} is the category of ${group.exams} exams. Give them another category first.`,
+          { exams: group.exams },
         );
       state.groups = state.groups.filter((g) => g.id !== id);
     },
@@ -587,6 +668,7 @@ export function createMockCatalogueApi(): CatalogueApi {
           ? await api.createExam({
               name: input.name,
               countryCode: input.countryCode ?? request.countryCode ?? 'GB',
+              groupId: input.groupId !== undefined ? input.groupId : request.groupId,
             })
           : await api.createProfession({ name: input.name, groupId: input.groupId ?? 'health' });
       return resolve(request, { status: 'added', resultId: item.id, resultName: item.name });

@@ -149,6 +149,33 @@ describe('RequestsPage', () => {
     );
   });
 
+  it('adds a requested exam in the category it was asked under, or none', async () => {
+    api.addRequest.mockResolvedValue(buildRequest({ status: 'added' }));
+    renderWithQueries(<RequestsPage />);
+    await waitFor(() => expect(api.listGroups).toHaveBeenCalled());
+
+    fireEvent.click(
+      within(await openRowMenu('MRCEM Primary')).getByRole('menuitem', {
+        name: 'Add to the catalogue',
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: /Add MRCEM Primary/ });
+    await within(dialog).findByRole('option', { name: 'Health' });
+    expect(within(dialog).getByLabelText('Category')).toHaveValue('health');
+    expect(within(dialog).getByText('Asked under Health.')).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Category'), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add exam' }));
+
+    await waitFor(() =>
+      expect(api.addRequest).toHaveBeenCalledWith('req_1', {
+        name: 'MRCEM Primary',
+        countryCode: 'GB',
+        groupId: null,
+        notify: true,
+      }),
+    );
+  });
+
   it('closes the dialog when someone else already resolved the request', async () => {
     api.matchRequest.mockRejectedValue(
       new ApiError({

@@ -55,6 +55,11 @@ export const CATALOGUE_LIMITS = {
   hint: 120,
   declineMessage: 500,
   maxTimezones: 4,
+  organisation: 120,
+  summary: 160,
+  about: 1000,
+  maxCovers: 12,
+  cover: 80,
 } as const;
 
 export const DECLINE_REASONS = ['not-supported', 'duplicate', 'spam-or-unclear'] as const;
@@ -71,6 +76,19 @@ export const examSchema = z.object({
   name: z.string(),
   countryCode: z.string(),
   countryName: z.string(),
+  /** The category (a profession group) the Exam directory lists it under. */
+  groupId: z.string().nullable(),
+  groupName: z.string().nullable(),
+  /** The body that sets it. Empty: not shown. */
+  organisation: z.string(),
+  /** One line on the Exam directory card. */
+  summary: z.string(),
+  /** "About this exam" on its directory page. */
+  about: z.string(),
+  /** "What it covers", in order. */
+  covers: z.array(z.string()),
+  /** Months it is usually sat (1-12, ascending). All twelve: all year. Empty: not stated. */
+  usualMonths: z.array(z.number().int().min(1).max(12)),
   status: itemStatus,
   candidates: count,
   updatedAt: isoDateTime,
@@ -105,6 +123,8 @@ export const groupSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
   professions: count,
+  /** Exams in this category; the group can't be deleted while it has any. */
+  exams: count,
   professionNames: z.array(z.string()),
   candidates: count,
 });
@@ -151,6 +171,9 @@ export const requestSchema = z.object({
   name: z.string(),
   countryCode: z.string().nullable(),
   countryName: z.string().nullable(),
+  /** Exams: the category it was asked under. */
+  groupId: z.string().nullable().catch(null),
+  groupName: z.string().nullable().catch(null),
   status: z.enum(['waiting', 'added', 'matched', 'declined']),
   askedCount: count,
   firstAskedAt: isoDateTime,
@@ -178,17 +201,28 @@ export type RequestCounts = z.infer<typeof requestCountsSchema>;
 
 /** `meta` of CATALOGUE_IN_USE: how many candidates (or professions) use the item. */
 export const inUseMetaSchema = z
-  .object({ candidates: count.optional(), professions: count.optional() })
+  .object({ candidates: count.optional(), professions: count.optional(), exams: count.optional() })
   .catch({});
 
-export type ExamInput = { name: string; countryCode: string; live?: boolean };
+/** What candidates see about an exam in the Exam directory. */
+export type ExamDetailsInput = {
+  /** Null: no category. */
+  groupId?: string | null;
+  organisation?: string;
+  summary?: string;
+  about?: string;
+  covers?: string[];
+  usualMonths?: number[];
+};
+export type ExamInput = { name: string; countryCode: string; live?: boolean } & ExamDetailsInput;
 export type ProfessionInput = { name: string; groupId: string; popular?: boolean };
 export type LevelInput = { name: string; shortName: string; hint?: string | null };
 export type RegionInput = { name: string; timezones: Array<{ id: string; name?: string }> };
 export type AddFromRequestInput = {
   name: string;
   countryCode?: string;
-  groupId?: string;
+  /** Professions: the group. Exams: the category (null: none). */
+  groupId?: string | null;
   notify?: boolean;
 };
 export type MatchRequestInput = { itemId: string; notify?: boolean };

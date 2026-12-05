@@ -54,7 +54,12 @@ const COLUMNS: ReadonlyArray<Column<CatalogueExam>> = [
     key: 'exam',
     header: 'Exam',
     width: 360,
-    cell: (e) => <TwoLine primary={e.name} secondary={`ID ${e.id}`} />,
+    cell: (e) => (
+      <TwoLine
+        primary={e.name}
+        secondary={e.groupName ? `${e.groupName} · ID ${e.id}` : `ID ${e.id}`}
+      />
+    ),
   },
   {
     key: 'country',

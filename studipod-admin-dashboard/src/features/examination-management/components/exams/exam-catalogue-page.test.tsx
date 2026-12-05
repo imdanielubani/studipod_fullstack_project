@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/http/api-error';
 
 import type * as CatalogueApiModule from '../../api';
-import { COUNTRIES, createApiMock, EXAMS, renderWithQueries, signInWith } from '../../test-utils';
+import {
+  COUNTRIES,
+  createApiMock,
+  EXAMS,
+  GROUPS,
+  renderWithQueries,
+  signInWith,
+} from '../../test-utils';
+import { coversFrom } from './exam-form-dialog';
 import { ExamCataloguePage } from './exam-catalogue-page';
 
 const api = createApiMock();
@@ -17,6 +25,7 @@ beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   api.listExams.mockResolvedValue(EXAMS);
   api.listCountries.mockResolvedValue(COUNTRIES);
+  api.listGroups.mockResolvedValue(GROUPS);
   signInWith(['exams.view', 'exams.manage']);
 });
 
@@ -167,6 +176,91 @@ describe('ExamCataloguePage', () => {
     expect(within(dialog).getByLabelText('Exam name')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('adds an exam with its directory details, sending only what was filled in', async () => {
+    api.createExam.mockResolvedValue(EXAMS[0]!);
+    renderWithQueries(<ExamCataloguePage />);
+    await table();
+    await waitFor(() => expect(api.listGroups).toHaveBeenCalled());
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add exam' })[0]!);
+    const dialog = screen.getByRole('dialog', { name: 'Add an exam' });
+    fireEvent.change(within(dialog).getByLabelText('Exam name'), {
+      target: { value: 'MRCEM Primary' },
+    });
+    await within(dialog).findByRole('option', { name: 'United Kingdom' });
+    fireEvent.change(within(dialog).getByLabelText('Country'), { target: { value: 'GB' } });
+    await within(dialog).findByRole('option', { name: 'Health' });
+    fireEvent.change(within(dialog).getByLabelText('Category'), { target: { value: 'health' } });
+    fireEvent.change(within(dialog).getByLabelText('What it covers (optional)'), {
+      target: { value: 'Anatomy\n\n anatomy \nPhysiology' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'September' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'March' }));
+    expect(within(dialog).getByRole('button', { name: 'March' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add exam' }));
+
+    await waitFor(() =>
+      expect(api.createExam).toHaveBeenCalledWith({
+        name: 'MRCEM Primary',
+        countryCode: 'GB',
+        live: true,
+        groupId: 'health',
+        covers: ['Anatomy', 'Physiology'],
+        usualMonths: [3, 9],
+      }),
+    );
+  });
+
+  it('edits only the directory details that changed', async () => {
+    api.updateExam.mockResolvedValue(EXAMS[0]!);
+    renderWithQueries(<ExamCataloguePage />);
+    fireEvent.click(
+      within(await openRowMenu('Final FRCA')).getByRole('menuitem', { name: /^Edit/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit Final FRCA' });
+    expect(within(dialog).getByLabelText('Exam body (optional)')).toHaveValue(
+      'Royal College of Anaesthetists',
+    );
+    fireEvent.change(within(dialog).getByLabelText('Summary (optional)'), {
+      target: { value: '  Written papers and orals.  ' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'All year' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(api.updateExam).toHaveBeenCalledWith('gb-final-frca', {
+        summary: 'Written papers and orals.',
+        usualMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      }),
+    );
+  });
+
+  it('refuses more subjects than the directory shows', async () => {
+    renderWithQueries(<ExamCataloguePage />);
+    fireEvent.click(
+      within(await openRowMenu('Final FRCA')).getByRole('menuitem', { name: /^Edit/ }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Edit Final FRCA' });
+    const many = Array.from({ length: 13 }, (_, n) => `Subject ${n + 1}`).join('\n');
+    fireEvent.change(within(dialog).getByLabelText('What it covers (optional)'), {
+      target: { value: many },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    expect(await within(dialog).findByText('List up to 12 subjects.')).toBeInTheDocument();
+    expect(api.updateExam).not.toHaveBeenCalled();
+  });
+
+  it('shows each exam’s category under its name', async () => {
+    renderWithQueries(<ExamCataloguePage />);
+    expect(within(await table()).getAllByText('Health · ID gb-final-frca').length).toBeGreaterThan(
+      0,
+    );
+  });
+
   it('says so when the catalogue fails to load', async () => {
     api.listExams.mockRejectedValue(
       new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'x', requestId: 'err_42' }),
@@ -175,5 +269,15 @@ describe('ExamCataloguePage', () => {
 
     expect(await screen.findByText('We couldn’t load the catalogue')).toBeInTheDocument();
     expect(screen.getByText(/quote reference err_42/)).toBeInTheDocument();
+  });
+});
+
+describe('coversFrom', () => {
+  it('keeps one tidy subject per line, without blanks or repeats', () => {
+    expect(coversFrom(' Anatomy \n\nPhysiology\nanatomy\n  Renal   physiology ')).toEqual([
+      'Anatomy',
+      'Physiology',
+      'Renal physiology',
+    ]);
   });
 });

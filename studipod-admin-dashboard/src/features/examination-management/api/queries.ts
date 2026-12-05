@@ -73,14 +73,16 @@ function useCatalogueMutation<TVars, TResult>(
   });
 }
 
-const examLists = () => [catalogueKeys.exams(), catalogueKeys.countries()];
+// Groups are the exams' categories: each shows its exam count, each exam its group's name.
+const examLists = () => [catalogueKeys.exams(), catalogueKeys.countries(), catalogueKeys.groups()];
 const professionLists = () => [catalogueKeys.professions(), catalogueKeys.groups()];
+const groupLists = () => [...professionLists(), catalogueKeys.exams()];
 
 export const useCreateExam = () =>
   useCatalogueMutation((api, input: ExamInput) => api.createExam(input), examLists);
 export const useUpdateExam = () =>
   useCatalogueMutation(
-    (api, { id, ...input }: { id: string; name?: string; countryCode?: string }) =>
+    (api, { id, ...input }: { id: string } & Partial<Omit<ExamInput, 'live'>>) =>
       api.updateExam(id, input),
     examLists,
   );
@@ -146,14 +148,14 @@ export const useDeleteLevel = () =>
   useCatalogueMutation((api, id: string) => api.deleteLevel(id), levelLists);
 
 export const useCreateGroup = () =>
-  useCatalogueMutation((api, name: string) => api.createGroup(name), professionLists);
+  useCatalogueMutation((api, name: string) => api.createGroup(name), groupLists);
 export const useRenameGroup = () =>
   useCatalogueMutation(
     (api, { id, name }: { id: string; name: string }) => api.renameGroup(id, name),
-    professionLists,
+    groupLists,
   );
 export const useDeleteGroup = () =>
-  useCatalogueMutation((api, id: string) => api.deleteGroup(id), professionLists);
+  useCatalogueMutation((api, id: string) => api.deleteGroup(id), groupLists);
 
 const languageLists = () => [catalogueKeys.languages()];
 export const useCreateLanguage = () =>

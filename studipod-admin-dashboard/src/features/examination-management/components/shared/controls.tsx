@@ -452,12 +452,14 @@ export function SelectField({
 export function TextAreaField({
   label,
   helper,
+  error,
   className,
   id,
   ...props
-}: ComponentProps<'textarea'> & { label: string; helper?: ReactNode }) {
+}: ComponentProps<'textarea'> & { label: string; helper?: ReactNode; error?: ReactNode }) {
   const generatedId = useId();
   const areaId = id ?? generatedId;
+  const message = error ?? helper;
   return (
     <div className={cn('flex w-full flex-col gap-2', className)}>
       <label htmlFor={areaId} className="text-body-md font-medium text-fg">
@@ -465,14 +467,20 @@ export function TextAreaField({
       </label>
       <textarea
         id={areaId}
-        aria-describedby={helper ? `${areaId}-message` : undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={message ? `${areaId}-message` : undefined}
         rows={4}
-        className="w-full resize-none rounded-md border border-line bg-surface px-3 py-2 text-body-md text-fg outline-none placeholder:text-fg-tertiary focus:border-focus focus:shadow-[0_0_0_1px_var(--sp-border-focus),0_0_0_4px_rgb(37_99_235/0.35)]"
+        className={cn(
+          'w-full resize-none rounded-md border bg-surface px-3 py-2 text-body-md text-fg outline-none placeholder:text-fg-tertiary',
+          error
+            ? 'border-danger'
+            : 'border-line focus:border-focus focus:shadow-[0_0_0_1px_var(--sp-border-focus),0_0_0_4px_rgb(37_99_235/0.35)]',
+        )}
         {...props}
       />
-      {helper ? (
-        <FieldMessage id={`${areaId}-message`} tone="neutral">
-          {helper}
+      {message ? (
+        <FieldMessage id={`${areaId}-message`} tone={error ? 'error' : 'neutral'}>
+          {message}
         </FieldMessage>
       ) : null}
     </div>
