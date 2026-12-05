@@ -44,9 +44,11 @@ const PUSHED_PAGES = [SHELL_ROUTES.notifications, SHELL_ROUTES.search] as const;
  * - Laptop (1024–1279): starts on the rail; expands with the logo, remembered.
  * - Tablet (768–1023): the rail; its logo opens the full sidebar over the page.
  * - Phones: a 56px top bar, the page and a 64px tab bar; menus are bottom sheets.
- * At every width the frame is exactly one screen tall and only the content scrolls: the
- * sidebar, top bar and phone tab bar never move, even as phone browsers show and hide their
- * own toolbars or bounce at the ends. Banners sit at the top of the content.
+ * Tablet and up: the frame is one screen tall and only the content scrolls beside the
+ * sidebar. Phones: the page itself scrolls, so the browser can tuck its own address bar away,
+ * and the top bar and tab bar are fixed to the screen edges (spacers keep the content clear
+ * of them), so they never move, even while the browser's toolbars slide or the page reaches
+ * an end. Banners sit at the top of the content.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations('Shell');
@@ -153,8 +155,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div
-      // 100vh first for browsers without dvh, which then track the visible area.
-      className="flex h-[100vh] overflow-hidden bg-canvas supports-[height:100dvh]:h-dvh"
+      data-app-shell
+      className="flex min-h-dvh bg-canvas md:h-dvh md:min-h-0 md:overflow-hidden"
       style={{ '--shell-sidebar': isRail ? '72px' : '264px' } as CSSProperties}
     >
       <div
@@ -181,7 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         ) : null}
       </div>
 
-      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col md:min-h-0">
         <TopBar
           data={data}
           onOpenSearch={() => setIsSearchOpen(true)}
@@ -201,12 +203,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             onOpenAccount={() => setIsAccountOpen(true)}
           />
         )}
+        {/* Phones: room for the fixed top bar (56px). */}
+        <div aria-hidden className="h-14 shrink-0 md:hidden" />
 
         <main
           id="main"
           className={cn(
-            // overscroll-none: the content doesn't rubber-band or hand its scroll to the page.
-            'scrollbar-none flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-none md:p-6 lg:px-8 lg:pt-2 lg:pb-8',
+            'scrollbar-none flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overscroll-y-none md:p-6 lg:px-8 lg:pt-2 lg:pb-8',
             pushedPage ? 'max-md:p-0' : 'p-4',
           )}
         >
@@ -217,7 +220,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
 
         {hasTabBar ? (
-          <TabBar data={data} isMoreOpen={isMoreOpen} onOpenMore={() => setIsMoreOpen(true)} />
+          <>
+            {/* Phones: room for the fixed tab bar (64px, its border and the home indicator). */}
+            <div
+              aria-hidden
+              className="h-[calc(65px+env(safe-area-inset-bottom))] shrink-0 md:hidden"
+            />
+            <TabBar data={data} isMoreOpen={isMoreOpen} onOpenMore={() => setIsMoreOpen(true)} />
+          </>
         ) : null}
       </div>
 

@@ -54,7 +54,7 @@ export function MobileTopBar(props: MobileTopBarProps) {
       else router.push(props.backHref as typeof SHELL_ROUTES.home, { transitionTypes: [NAV_BACK] });
     };
     return (
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:hidden">
+      <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-surface px-2 md:hidden">
         <button
           type="button"
           onClick={goBack}
@@ -72,7 +72,7 @@ export function MobileTopBar(props: MobileTopBarProps) {
 
   const { data, onOpenAccount } = props;
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-4 md:hidden">
+    <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-surface px-4 md:hidden">
       <Link
         href={SHELL_ROUTES.home}
         aria-label={t('homeLink')}
@@ -142,7 +142,7 @@ export function TabBar({ data, isMoreOpen, onOpenMore }: TabBarProps) {
   return (
     <nav
       aria-label={t('TabBar.label')}
-      className="sticky bottom-0 z-30 flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {TAB_ITEMS.map((tab) => (
         <TabLink

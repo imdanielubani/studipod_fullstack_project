@@ -306,6 +306,16 @@
 }
 
 /*
+ * Phones: the app's pages don't rubber-band, so nothing pinned to the top of the content (Find
+ * partners' search) is dragged down at the ends. The fixed bars never move either way.
+ */
+@media (max-width: 767px) {
+  html:has([data-app-shell]) {
+    overscroll-behavior-y: none;
+  }
+}
+
+/*
  * Scrolls as usual (wheel, touch, keyboard) without showing a scrollbar: the sidebar and the
  * page area beside it.
  */

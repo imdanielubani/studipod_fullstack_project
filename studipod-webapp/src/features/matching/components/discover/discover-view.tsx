@@ -264,8 +264,8 @@ export function DiscoverView({
           </div>
         ) : null}
 
-        {/* Phones: pinned right below the tabs (see FindPartners: 68px tall, 16px above the start). */}
-        <div className="sticky top-[52px] z-10 -mx-4 -mt-4 -mb-4 flex flex-col gap-3 bg-canvas px-4 py-4 md:static md:m-0 md:gap-4 md:bg-transparent md:p-0">
+        {/* Phones: pinned right below the tabs (see FindPartners), so only the cards scroll. */}
+        <div className="sticky top-[124px] z-10 -mx-4 -mt-4 -mb-4 flex flex-col gap-3 bg-canvas px-4 py-4 md:static md:m-0 md:gap-4 md:bg-transparent md:p-0">
           <div className="flex gap-3 md:flex-wrap">
             <div className="relative min-w-0 flex-1 md:flex-[1_1_220px]">
               <label htmlFor={searchId} className="sr-only">
