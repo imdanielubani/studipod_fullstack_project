@@ -62,3 +62,9 @@ catalogues and keeps answers in memory for the page session. To try the failure 
 
 - **The 22 countries shown in the design:** exported from the design file.
 - **The rest:** from the `flag-icons` set (MIT, `public/flags/LICENSE-flag-icons.txt`).
+
+Each is a WebP image of 78px or more across (3× the largest size a flag is shown at, 26×18
+including its bleed), about 1 KB each, 176 KB for all 195. They were made from the vector
+flags, which are in the git history (before this change), with `sharp`: rendered at 300 dpi,
+resized to cover 78×54 and saved as WebP at quality 90. The vectors themselves were up to
+181 KB each, because of detailed coats of arms nobody can see at this size.

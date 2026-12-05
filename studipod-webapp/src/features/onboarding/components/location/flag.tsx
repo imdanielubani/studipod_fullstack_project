@@ -11,6 +11,8 @@ type FlagProps = {
 /**
  * Country flag: a 24×16 (or 20×14) box with a 3px radius and a hairline drawn over the
  * artwork, which fills the box 1px past its edge so no white shows at the corners.
+ * The flags are small WebP images, sharp on 3x screens at this size (about 1 KB each).
+ * Lazy-loaded, so a long country list only fetches the rows on screen.
  */
 export function Flag({ code, className }: FlagProps) {
   return (
@@ -23,7 +25,7 @@ export function Flag({ code, className }: FlagProps) {
       )}
     >
       <Image
-        src={`/flags/${code.toLowerCase()}.svg`}
+        src={`/flags/${code.toLowerCase()}.webp`}
         alt=""
         width={24}
         height={16}
