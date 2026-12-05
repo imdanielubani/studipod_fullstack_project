@@ -22,6 +22,7 @@ const SESSION: Session = {
     lastName: 'Okafor',
     emailVerified: true,
     onboardingCompleted: false,
+    homeIntroSeen: true,
   },
 };
 

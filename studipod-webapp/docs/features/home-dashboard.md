@@ -38,14 +38,17 @@ window, so a collapsed or expanded sidebar is handled for free.
 
 ## New-candidate intro
 
-The first time a new candidate opens Home, a welcome popup explains the three things
+The first time a candidate opens Home after onboarding, a welcome popup explains the three things
 StudiPod does (find a partner, book sessions, stay in touch) with **Skip for now** and
 **Take a quick tour**. The tour lights up Find partners, Sessions and Messages in turn (in
 the sidebar, or the tab bar on phones) with a small card beside each: step dots, Skip tour,
 Back and Next, then Done. Escape skips.
 
-Skipping or finishing at any point is remembered in this browser (`studipod.intro-seen` in
-localStorage, a UI flag only), so it shows on the first visit only. The welcome is a
+Skipping or finishing at any point is saved to the account (`homeIntroSeen` on the session's
+candidate, set by `POST onboarding/home-intro/seen`), so it shows once per account, not once
+per device. It hides at once on this device; the save is retried twice, and if it still fails
+the intro shows again next time rather than being lost silently. `?preview=intro` always
+shows it and saves nothing. The welcome is a
 centred card on every size, phones included.
 
 ## States
@@ -68,7 +71,7 @@ shell shows its banner and Book a session is disabled.
 ## Open questions from the design
 
 - "Replay it any time from Help & support": there is no Help & support page yet, so replay
-  isn't wired. Once seen is remembered per browser; per account needs the backend.
+  isn't wired.
 
 - Weekly session goal is set by the candidate (shown as 4).
 - Free-plan video minutes are a placeholder (60).

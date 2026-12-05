@@ -17,6 +17,8 @@ type SessionState = {
   updateCandidate: (candidate: Candidate) => void;
   /** Onboarding finished: later log-ins go straight to Home. */
   markOnboardingCompleted: () => void;
+  /** The Home intro was skipped or finished; the account remembers it too. */
+  markHomeIntroSeen: () => void;
   clearSession: () => void;
   setDeletedEmail: (email: string) => void;
   setSsoNotice: (notice: SsoNotice | null) => void;
@@ -37,6 +39,17 @@ export const useSessionStore = create<SessionState>()((set) => ({
             session: {
               ...state.session,
               candidate: { ...state.session.candidate, onboardingCompleted: true },
+            },
+          }
+        : state,
+    ),
+  markHomeIntroSeen: () =>
+    set((state) =>
+      state.session
+        ? {
+            session: {
+              ...state.session,
+              candidate: { ...state.session.candidate, homeIntroSeen: true },
             },
           }
         : state,

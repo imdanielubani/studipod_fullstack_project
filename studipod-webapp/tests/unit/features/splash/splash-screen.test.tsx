@@ -22,6 +22,7 @@ function sessionFor(onboardingCompleted: boolean): Session {
       lastName: 'Okafor',
       emailVerified: true,
       onboardingCompleted,
+      homeIntroSeen: true,
     },
   };
 }

@@ -23,6 +23,8 @@ export const candidateSchema: z.ZodType<Candidate> = z.object({
   lastName: z.string(),
   emailVerified: z.boolean(),
   onboardingCompleted: z.boolean(),
+  // An API from before this field existed never shows the intro rather than failing log in.
+  homeIntroSeen: z.boolean().default(true),
 });
 
 export const sessionSchema: z.ZodType<Session> = z.object({

@@ -33,6 +33,8 @@ export type Candidate = {
   emailVerified: boolean;
   /** Profile set-up is done; until then logging in leads to onboarding. */
   onboardingCompleted: boolean;
+  /** The Home welcome and tour were seen on any device; Home shows them once per account. */
+  homeIntroSeen: boolean;
 };
 
 export type Session = {

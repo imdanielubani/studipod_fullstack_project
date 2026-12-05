@@ -24,6 +24,7 @@ function createUnavailableOnboardingApi(): OnboardingApi {
     skipStep: unavailable,
     restart: unavailable,
     finish: unavailable,
+    markHomeIntroSeen: unavailable,
     listCountries: unavailable,
     listRegions: unavailable,
     searchProfessions: unavailable,

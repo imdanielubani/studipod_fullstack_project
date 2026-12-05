@@ -1,54 +1,60 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 
-import { hasSeenIntro, markIntroSeen } from '../../lib/intro-seen';
+import { loadOnboardingApi } from '@/features/onboarding/api';
+import { useSessionStore } from '@/stores/session-store';
+
 import { IntroTour, TOUR_STEPS, type TourStep } from './intro-tour';
 import { WelcomeDialog } from './welcome-dialog';
 
+/** A dropped connection gets two more tries before the intro may show again next time. */
+const SAVE_RETRIES = 2;
+
 type HomeIntroProps = {
-  /** A new candidate's first visit shows it once; `?preview=intro` always does. */
+  /** `?preview=intro`: always shown, and nothing is saved to the account. */
   isForced: boolean;
-  isNewCandidate: boolean;
   firstName?: string;
   exam: string;
 };
 
-type Stage = 'hidden' | 'welcome' | TourStep;
-
-/** The flag only changes from this tab, through `finish`, which hides the intro itself. */
-function subscribeNever(): () => void {
-  return () => undefined;
-}
+type Stage = 'welcome' | TourStep;
 
 /**
  * New-candidate intro (design "new user intro"): the welcome popup, then an optional
- * three-step tour of Find partners, Sessions and Messages. Skipping or finishing at any
- * point remembers it in this browser, so it shows on the first visit only.
+ * three-step tour of Find partners, Sessions and Messages. Shown once per account: until
+ * the account's `homeIntroSeen` is true, on whichever device the candidate opens Home.
+ * Skipping or finishing at any point saves it to the account.
  */
-export function HomeIntro({ isForced, isNewCandidate, firstName, exam }: HomeIntroProps) {
-  const [chosen, setStage] = useState<Stage>('welcome');
-  // Whether it was seen is only known in the browser, so the server never shows it.
-  const isDue = useSyncExternalStore(
-    subscribeNever,
-    () => isForced || (isNewCandidate && !hasSeenIntro()),
-    () => false,
-  );
+export function HomeIntro({ isForced, firstName, exam }: HomeIntroProps) {
+  const candidate = useSessionStore((state) => state.session?.candidate);
+  const markSeenLocally = useSessionStore((state) => state.markHomeIntroSeen);
+  const [stage, setStage] = useState<Stage>('welcome');
   const [isDone, setIsDone] = useState(false);
-  const stage: Stage = isDue && !isDone ? chosen : 'hidden';
+  const saveSeen = useMutation({
+    mutationFn: async () => (await loadOnboardingApi()).markHomeIntroSeen(),
+    retry: SAVE_RETRIES,
+  });
+
+  const isDue = isForced || (candidate !== undefined && !candidate.homeIntroSeen);
+  const isOpen = isDue && !isDone;
 
   const finish = () => {
-    markIntroSeen();
     setIsDone(true);
+    if (isForced || !candidate) return;
+    // Hidden at once on this device; if saving still fails, the account shows it next time.
+    markSeenLocally();
+    saveSeen.mutate();
   };
 
-  const step: TourStep | null = stage === 'hidden' || stage === 'welcome' ? null : stage;
+  const step: TourStep | null = isOpen && stage !== 'welcome' ? stage : null;
   const index = step ? TOUR_STEPS.indexOf(step) : -1;
 
   return (
     <>
       <WelcomeDialog
-        open={stage === 'welcome'}
+        open={isOpen && stage === 'welcome'}
         firstName={firstName}
         exam={exam}
         onSkip={finish}

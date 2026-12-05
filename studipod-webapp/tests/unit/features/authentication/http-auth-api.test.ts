@@ -14,6 +14,7 @@ const CANDIDATE = {
   lastName: 'Okafor',
   emailVerified: false,
   onboardingCompleted: false,
+  homeIntroSeen: true,
 };
 const session = (accessToken: string): Session => ({
   accessToken,
@@ -209,5 +210,21 @@ describe('createHttpAuthApi', () => {
       api().logInWithProvider({ provider: 'google', signal: new AbortController().signal }),
     ).rejects.toMatchObject({ code: 'SSO_CANCELLED' });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('reads homeIntroSeen from the account, and treats an API without it as seen', async () => {
+    const { homeIntroSeen: _omitted, ...withoutFlag } = CANDIDATE;
+    serve(
+      {
+        status: 200,
+        body: { data: { ...session('a1'), candidate: { ...CANDIDATE, homeIntroSeen: false } } },
+      },
+      { status: 200, body: { data: { ...session('a2'), candidate: withoutFlag } } },
+    );
+    const logIn = () =>
+      api().logIn({ email: CANDIDATE.email, password: 'Harbour#Lantern92', remember: false });
+
+    expect((await logIn()).candidate.homeIntroSeen).toBe(false);
+    expect((await logIn()).candidate.homeIntroSeen).toBe(true);
   });
 });

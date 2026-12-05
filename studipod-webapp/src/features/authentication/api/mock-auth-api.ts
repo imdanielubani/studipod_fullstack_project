@@ -60,6 +60,7 @@ export function createMockAuthApi(): AuthApi {
         lastName: 'Ubani',
         emailVerified: true,
         onboardingCompleted: false,
+        homeIntroSeen: false,
         password: 'Password123',
       },
     ],
@@ -105,6 +106,7 @@ export function createMockAuthApi(): AuthApi {
         lastName,
         emailVerified: false,
         onboardingCompleted: false,
+        homeIntroSeen: false,
         password,
       };
       accounts.set(key(email), account);

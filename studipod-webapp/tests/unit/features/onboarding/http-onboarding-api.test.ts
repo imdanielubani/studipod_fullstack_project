@@ -25,6 +25,7 @@ const SESSION = {
     lastName: 'Okafor',
     emailVerified: true,
     onboardingCompleted: false,
+    homeIntroSeen: true,
   },
 };
 
@@ -189,6 +190,16 @@ describe('createHttpOnboardingApi', () => {
       status: 422,
       code: 'ONBOARDING_INVALID_ANSWER',
       fieldErrors: [{ field: 'regionId', issue: 'unknownRegion' }],
+    });
+  });
+
+  it('marks the Home intro as seen on the account', async () => {
+    const fetch = serve({ status: 204 });
+    await expect(api().markHomeIntroSeen()).resolves.toBeUndefined();
+    expect(sent(fetch, 0)).toMatchObject({
+      url: `${BASE}/onboarding/home-intro/seen`,
+      method: 'POST',
+      authorization: 'Bearer current',
     });
   });
 });

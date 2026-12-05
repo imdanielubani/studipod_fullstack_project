@@ -48,7 +48,9 @@ Closing the pop-up gives `SSO_CANCELLED`; an email that already has a password g
 | Delete account             | password                                                | none                        | `PASSWORD_INCORRECT`                                                          |
 
 The session's candidate includes `onboardingCompleted`: until it is true, logging in leads to
-`/onboarding` (see [onboarding requirements](candidate-onboarding-requirements.md)).
+`/onboarding` (see [onboarding requirements](candidate-onboarding-requirements.md)). It
+also includes `homeIntroSeen`: while it is false, Home shows the welcome and tour once. An
+API without the field is read as `true`, so an older backend never shows the intro.
 
 Errors use the standard envelope `{ error: { code, message, details, meta, requestId } }`.
 No connection and 5xx responses show "Can’t reach StudiPod" / "Something went wrong".

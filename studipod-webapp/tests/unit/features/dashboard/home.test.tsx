@@ -47,6 +47,7 @@ function signIn(emailVerified = true) {
         lastName: 'Ubani',
         emailVerified,
         onboardingCompleted: true,
+        homeIntroSeen: true,
       },
     },
   });

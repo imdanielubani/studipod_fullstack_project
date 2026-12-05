@@ -34,7 +34,7 @@ type HomeDashboardProps = {
  * columns (fluid + 352px) once the content is 1000px wide, one column below that. Phones
  * hide the profile card; tablets show it full width between partners and groups.
  *
- * A new candidate's first visit opens the welcome popup and optional tour (`HomeIntro`).
+ * An account that hasn't seen it yet gets the welcome popup and optional tour (`HomeIntro`).
  *
  * Motion: the band and cards rise in one after another the first time the page opens.
  */
@@ -81,7 +81,6 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
 
       <HomeIntro
         isForced={preview === 'intro'}
-        isNewCandidate={isNewCandidate}
         firstName={candidate?.firstName}
         exam={SAMPLE_EXAM.name}
       />

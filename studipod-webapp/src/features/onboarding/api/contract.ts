@@ -202,6 +202,8 @@ export type OnboardingApi = {
   restart(): Promise<OnboardingProgress>;
   /** Marks onboarding finished and returns suggested partners (may be empty). */
   finish(): Promise<{ progress: OnboardingProgress; matches: readonly PartnerMatch[] }>;
+  /** The Home welcome and tour were skipped or finished: no device shows them again. */
+  markHomeIntroSeen(): Promise<void>;
 
   listCountries(): Promise<readonly Country[]>;
   listRegions(country: CountryCode): Promise<RegionCatalogue>;

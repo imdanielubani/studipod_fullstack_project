@@ -26,6 +26,7 @@ export const ONBOARDING_ENDPOINTS = {
   skip: (step: StepId) => `/onboarding/steps/${step}/skip`,
   restart: '/onboarding/restart',
   finish: '/onboarding/finish',
+  homeIntroSeen: '/onboarding/home-intro/seen',
   photo: '/onboarding/photo',
   countries: '/catalogue/countries',
   regions: (country: string) => `/catalogue/countries/${encodeURIComponent(country)}/regions`,
@@ -130,6 +131,9 @@ export function createHttpOnboardingApi(baseUrl: string): OnboardingApi {
       authorized(ONBOARDING_ENDPOINTS.restart, { method: 'POST', schema: progressSchema }),
 
     finish: () => authorized(ONBOARDING_ENDPOINTS.finish, { method: 'POST', schema: finishSchema }),
+
+    markHomeIntroSeen: () =>
+      authorized(ONBOARDING_ENDPOINTS.homeIntroSeen, { method: 'POST', schema: null }),
 
     listCountries: () => list(ONBOARDING_ENDPOINTS.countries, countrySchema),
 

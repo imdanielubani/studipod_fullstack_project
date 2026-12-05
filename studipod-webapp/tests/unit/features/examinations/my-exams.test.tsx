@@ -55,6 +55,7 @@ beforeEach(() => {
         lastName: 'Ubani',
         emailVerified: true,
         onboardingCompleted: true,
+        homeIntroSeen: true,
       },
     },
   });

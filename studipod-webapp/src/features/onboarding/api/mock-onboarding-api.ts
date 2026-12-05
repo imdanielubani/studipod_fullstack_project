@@ -261,6 +261,10 @@ export function createMockOnboardingApi(): OnboardingApi {
       return { progress: progress(), matches: examId && MATCHED_EXAMS.has(examId) ? MATCHES : [] };
     },
 
+    async markHomeIntroSeen() {
+      await delay(LATENCY_MS / 3);
+    },
+
     async listCountries() {
       await delay(LATENCY_MS / 3);
       return COUNTRY_CODES.map<Country>((code) => ({

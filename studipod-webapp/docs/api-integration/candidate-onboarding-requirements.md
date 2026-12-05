@@ -14,6 +14,7 @@ API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 | Skip step          | `POST onboarding/steps/{step}/skip`                                  | Access token |
 | Restart            | `POST onboarding/restart`                                            | Access token |
 | Finish             | `POST onboarding/finish`                                             | Access token |
+| Home intro seen    | `POST onboarding/home-intro/seen` (no body, 204)                     | Access token |
 | Upload photo       | `PUT onboarding/photo` (multipart, field `photo`)                    | Access token |
 | List countries     | `GET catalogue/countries`                                            | None         |
 | List regions       | `GET catalogue/countries/{code}/regions`                             | None         |
@@ -91,6 +92,10 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 5. **Onboarding status:** Finish sets the account's `onboardingCompleted`; Start again clears
    it. Where you are and Your exam cannot be skipped and Finish requires them
    (`ONBOARDING_INCOMPLETE`, `meta.missingSteps`).
+6. **Home intro:** the session's candidate has `homeIntroSeen`. While it is false, Home shows
+   the welcome and tour once; skipping or finishing calls Home intro seen, which sets it for
+   the account on every device. Repeating it changes nothing and Start again keeps it.
+   Accounts that had finished onboarding before the field existed count as seen.
 
 Other errors: `ONBOARDING_INVALID_ANSWER` (422, `details[0]` names the field) for answers
 not in the catalogue; `PHOTO_TOO_SMALL` (422) for photos under 128 × 128 pixels.
