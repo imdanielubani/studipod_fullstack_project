@@ -156,6 +156,7 @@ describe('UserProfilePage', () => {
     expect(screen.getByText('Masked to protect privacy.')).toBeTruthy();
     expect(screen.getByText('1 device')).toBeTruthy();
     expect(screen.getByText('Email and password')).toBeTruthy();
+    expect(screen.queryByText('Email confirmed')).toBeNull();
   });
 
   it('hides the header action without users.manage', async () => {

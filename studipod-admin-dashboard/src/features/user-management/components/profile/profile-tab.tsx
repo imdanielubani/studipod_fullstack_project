@@ -158,10 +158,6 @@ export function ProfileTab({
             <Facts
               rows={[
                 { label: 'Status', value: STATUS_LABELS[profile.status] },
-                {
-                  label: 'Verification',
-                  value: account.emailConfirmedAt ? 'Email confirmed' : 'Email not confirmed',
-                },
                 { label: 'Joined', value: formatDay(profile.joinedAt) },
                 { label: 'Sign-in', value: formatSignIn(account.signIn) },
                 { label: 'Open sessions', value: formatOpenSessions(account.openSessions) },
