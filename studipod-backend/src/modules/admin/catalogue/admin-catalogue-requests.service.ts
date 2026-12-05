@@ -38,6 +38,9 @@ export interface AdminRequestView {
   name: string;
   countryCode: string | null;
   countryName: string | null;
+  /** Exams: the category it was asked under. */
+  groupId: string | null;
+  groupName: string | null;
   status: 'waiting' | 'added' | 'matched' | 'declined';
   askedCount: number;
   firstAskedAt: string;
@@ -67,6 +70,7 @@ const STATUS_VIEW: Record<CatalogueRequestStatus, AdminRequestView['status']> = 
 };
 const WITH_VIEW = {
   resolvedBy: true,
+  group: { select: { name: true } },
   askers: { orderBy: { askedAt: 'desc' }, take: 5, select: { details: true } },
 } as const satisfies Prisma.CatalogueRequestInclude;
 
@@ -158,7 +162,13 @@ export class AdminCatalogueRequestsService {
       item =
         request.type === CatalogueRequestType.EXAM
           ? await this.lists.createExam(
-              { name: input.name, countryCode: countryCode as string, live: true },
+              {
+                name: input.name,
+                countryCode: countryCode as string,
+                // Left out: the category it was asked under. Null: no category.
+                groupId: input.groupId !== undefined ? input.groupId : request.groupId,
+                live: true,
+              },
               actor,
               context,
             )
@@ -397,6 +407,7 @@ export class AdminCatalogueRequestsService {
   private view(
     r: CatalogueRequest & {
       resolvedBy: { id: string; firstName: string; lastName: string } | null;
+      group: { name: string } | null;
       askers: { details: string }[];
     },
   ): AdminRequestView {
@@ -406,6 +417,8 @@ export class AdminCatalogueRequestsService {
       name: r.name,
       countryCode: r.countryCode,
       countryName: r.countryCode ? countryName(r.countryCode) : null,
+      groupId: r.groupId,
+      groupName: r.group?.name ?? null,
       status: STATUS_VIEW[r.status],
       askedCount: r.askedCount,
       firstAskedAt: r.firstAskedAt.toISOString(),

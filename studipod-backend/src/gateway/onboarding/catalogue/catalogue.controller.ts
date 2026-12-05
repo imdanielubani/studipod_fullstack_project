@@ -37,6 +37,7 @@ import {
 } from '../dto/onboarding.responses';
 import { ONBOARDING_DOC_ERRORS as E } from '../onboarding.docs';
 import { invalidAnswer } from '../onboarding.errors';
+import { CandidateExamsService } from '../../exams/candidate-exams.service';
 import { CatalogueRequestsService } from '../../../modules/catalogue/catalogue-requests.service';
 import { CatalogueStore } from '../../../modules/catalogue/catalogue-store.service';
 import { CatalogueRequestType } from '../../../database/prisma/generated/client';
@@ -64,6 +65,7 @@ export class CatalogueController {
   constructor(
     private readonly store: CatalogueStore,
     private readonly requests: CatalogueRequestsService,
+    private readonly exams: CandidateExamsService,
   ) {}
 
   @Get('countries')
@@ -220,10 +222,16 @@ export class CatalogueController {
   @ApiOperation({
     summary: 'Request an exam that is not listed',
     description:
-      'Reviewed by StudiPod. The same exam and country from several candidates is one request. If it was already added, the candidate gets it straight away.',
+      'Reviewed by StudiPod. The same exam and country from several candidates is one request, filed under the first category given (`category`, or the candidate’s profession’s). If it was already added, the candidate gets it straight away: during onboarding when it is in one of their countries and they have fewer than 2 exams, afterwards when they have fewer than 5.',
   })
   @ApiAcceptedResponse({ description: 'Request received.' })
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.requestLimit, E.rateLimited)
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.invalidAnswer,
+    E.requestLimit,
+    E.rateLimited,
+  )
   async requestExam(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateExamRequestDto,
@@ -236,6 +244,7 @@ export class CatalogueController {
       name: body.name,
       countryCode: body.country,
       details: body.details ?? '',
+      groupId: await this.exams.requestCategory(candidate.id, body.category),
     });
   }
 }

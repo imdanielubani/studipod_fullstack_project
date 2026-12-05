@@ -113,6 +113,14 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Webapp onboarding (design 11): progress, each step saved on Continue, skip, start again, finish with suggested partners, and the profile photo. Needs the candidate access token.',
         )
         .addTag(
+          'Exam directory',
+          'Webapp Exam directory (design 13B): every listed exam with its details and how many candidates prepare for it, and the filters. Needs the candidate access token.',
+        )
+        .addTag(
+          'My exams',
+          'Webapp My examinations (design 13): the exams a candidate prepares for, kept in their onboarding exam answer. Add from the directory, remove, and save subjects and weak areas. Needs the candidate access token.',
+        )
+        .addTag(
           'Catalogue',
           'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
         )

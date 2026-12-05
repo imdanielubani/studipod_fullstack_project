@@ -2,7 +2,9 @@ import type { PrismaService } from '../../database/prisma.service';
 import { CatalogueRequestType, type Prisma } from '../../database/prisma/generated/client';
 
 /** Most exams a candidate can choose in onboarding. */
-const MAX_EXAMS = 2;
+const MAX_ONBOARDING_EXAMS = 2;
+/** Most exams in My exams once onboarding is finished (the Exam directory's limit). */
+export const MAX_MY_EXAMS = 5;
 
 type Answers = Record<string, unknown> & {
   exam?: { exams?: { examId: string; month: string | null }[]; requestedExams?: string[] };
@@ -22,8 +24,10 @@ export interface RequestResult {
 
 /**
  * Gives a resolved request's item to one candidate, under the same row lock onboarding uses:
- * an exam (up to 2, in one of their countries) replacing the typed request, or a profession
- * when they have none. Returns true when their answers changed to include the item.
+ * an exam replacing the typed request (during onboarding: up to 2, in one of their
+ * countries; once it is finished: up to MAX_MY_EXAMS, any country, as the Exam directory
+ * allows), or a profession when they have none. Returns true when their answers changed to
+ * include the item.
  */
 export async function applyRequestResult(
   prisma: PrismaService,
@@ -32,8 +36,10 @@ export async function applyRequestResult(
 ): Promise<boolean> {
   const asked = result.askedName.toLocaleLowerCase('en-GB');
   return prisma.$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<{ answers: Answers; answered_steps: string[] }[]>`
-      SELECT answers, answered_steps FROM candidate_onboarding WHERE user_id = ${userId}::uuid FOR UPDATE`;
+    const rows = await tx.$queryRaw<
+      { answers: Answers; answered_steps: string[]; finished_at: Date | null }[]
+    >`
+      SELECT answers, answered_steps, finished_at FROM candidate_onboarding WHERE user_id = ${userId}::uuid FOR UPDATE`;
     const row = rows[0];
     if (!row) return false;
     const answers: Answers = { ...row.answers };
@@ -53,10 +59,14 @@ export async function applyRequestResult(
       const before = current.requestedExams ?? [];
       const requested = before.filter((n) => n.toLocaleLowerCase('en-GB') !== asked);
       const countries = answers.location?.countries;
+      // Onboarding lists exams of the candidate's countries only; My exams takes any country.
       const fits =
-        !countries || (result.examCountry !== null && countries.includes(result.examCountry));
+        row.finished_at !== null ||
+        !countries ||
+        (result.examCountry !== null && countries.includes(result.examCountry));
       const already = exams.some((e) => e.examId === result.itemId);
-      if (fits && !already && exams.length < MAX_EXAMS) {
+      const limit = row.finished_at ? MAX_MY_EXAMS : MAX_ONBOARDING_EXAMS;
+      if (fits && !already && exams.length < limit) {
         exams.push({ examId: result.itemId, month: null });
         given = true;
       }

@@ -25,11 +25,63 @@ import type {
 } from './dto/admin-catalogue.dto';
 
 export type ItemStatus = 'live' | 'hidden';
+
+const EXAM_INCLUDE = { updatedBy: true, group: true } as const;
+
+interface ExamDetailsInput {
+  groupId?: string | null;
+  organisation?: string;
+  summary?: string;
+  about?: string;
+  covers?: string[];
+  usualMonths?: number[];
+}
+
+/** The directory details given (left out: unchanged), months in ascending order. */
+function examDetails(input: ExamDetailsInput): ExamDetailsInput {
+  return {
+    ...(input.groupId !== undefined ? { groupId: input.groupId || null } : {}),
+    ...(input.organisation !== undefined ? { organisation: input.organisation } : {}),
+    ...(input.summary !== undefined ? { summary: input.summary } : {}),
+    ...(input.about !== undefined ? { about: input.about } : {}),
+    ...(input.covers !== undefined ? { covers: [...input.covers] } : {}),
+    ...(input.usualMonths !== undefined
+      ? { usualMonths: [...input.usualMonths].sort((a, b) => a - b) }
+      : {}),
+  };
+}
+
+/** The directory details recorded in the audit log. */
+function examAudit(e: {
+  groupId: string | null;
+  organisation: string;
+  summary: string;
+  about: string;
+  covers: string[];
+  usualMonths: number[];
+}): Record<string, unknown> {
+  return {
+    groupId: e.groupId,
+    organisation: e.organisation,
+    summary: e.summary,
+    about: e.about,
+    covers: e.covers,
+    usualMonths: e.usualMonths,
+  };
+}
 export interface AdminExamView {
   id: string;
   name: string;
   countryCode: string;
   countryName: string;
+  /** The category (profession group). */
+  groupId: string | null;
+  groupName: string | null;
+  organisation: string;
+  summary: string;
+  about: string;
+  covers: string[];
+  usualMonths: number[];
   status: ItemStatus;
   candidates: number;
   updatedAt: string;
@@ -58,6 +110,7 @@ export interface AdminGroupView {
   id: string;
   name: string;
   professions: number;
+  exams: number;
   professionNames: string[];
   candidates: number;
 }
@@ -92,7 +145,7 @@ export class AdminCatalogueListsService {
   async listExams(): Promise<AdminExamView[]> {
     const [rows, usage] = await Promise.all([
       this.prisma.catalogueExam.findMany({
-        include: { updatedBy: true },
+        include: EXAM_INCLUDE,
         orderBy: [{ countryCode: 'asc' }, { sortOrder: 'asc' }],
       }),
       this.usage.usage(),
@@ -106,6 +159,7 @@ export class AdminCatalogueListsService {
     context: RequestContext,
   ): Promise<AdminExamView> {
     this.assertCountry(input.countryCode);
+    if (input.groupId) await this.assertGroup(input.groupId);
     const id = await this.freeId(
       `${input.countryCode.toLowerCase()}-${slugify(input.name)}`,
       (candidate) => this.prisma.catalogueExam.findUnique({ where: { id: candidate } }),
@@ -117,16 +171,18 @@ export class AdminCatalogueListsService {
           id,
           name: input.name,
           countryCode: input.countryCode,
+          ...examDetails(input),
           status: input.live === false ? CatalogueStatus.HIDDEN : CatalogueStatus.LIVE,
           sortOrder: (max._max.sortOrder ?? 0) + 1,
           updatedById: actor.id,
         },
-        include: { updatedBy: true },
+        include: EXAM_INCLUDE,
       });
       await this.changed(AUDIT.examAdded, actor, context, {
         examId: id,
         name: input.name,
         countryCode: input.countryCode,
+        ...examAudit(exam),
       });
       return this.examView(exam, 0);
     } catch (e: unknown) {
@@ -148,20 +204,22 @@ export class AdminCatalogueListsService {
     const current = await this.prisma.catalogueExam.findUnique({ where: { id } });
     if (!current) throw catalogueNotFound('exam');
     if (input.countryCode) this.assertCountry(input.countryCode);
+    if (input.groupId) await this.assertGroup(input.groupId);
     try {
       const exam = await this.prisma.catalogueExam.update({
         where: { id },
         data: {
           ...(input.name ? { name: input.name } : {}),
           ...(input.countryCode ? { countryCode: input.countryCode } : {}),
+          ...examDetails(input),
           updatedById: actor.id,
         },
-        include: { updatedBy: true },
+        include: EXAM_INCLUDE,
       });
       await this.changed(AUDIT.examEdited, actor, context, {
         examId: id,
-        from: { name: current.name, countryCode: current.countryCode },
-        to: { name: exam.name, countryCode: exam.countryCode },
+        from: { name: current.name, countryCode: current.countryCode, ...examAudit(current) },
+        to: { name: exam.name, countryCode: exam.countryCode, ...examAudit(exam) },
       });
       return this.examView(exam, await this.examUse(id));
     } catch (e: unknown) {
@@ -187,7 +245,7 @@ export class AdminCatalogueListsService {
           status: live ? CatalogueStatus.LIVE : CatalogueStatus.HIDDEN,
           updatedById: actor.id,
         },
-        include: { updatedBy: true },
+        include: EXAM_INCLUDE,
       })
       .catch((e: unknown) => {
         throw this.notFoundOr(e, 'exam');
@@ -218,6 +276,13 @@ export class AdminCatalogueListsService {
       id: string;
       name: string;
       countryCode: string;
+      groupId: string | null;
+      group: { name: string } | null;
+      organisation: string;
+      summary: string;
+      about: string;
+      covers: string[];
+      usualMonths: number[];
       status: CatalogueStatus;
       updatedAt: Date;
       updatedBy: { id: string; firstName: string; lastName: string } | null;
@@ -229,6 +294,13 @@ export class AdminCatalogueListsService {
       name: e.name,
       countryCode: e.countryCode,
       countryName: countryName(e.countryCode),
+      groupId: e.groupId,
+      groupName: e.group?.name ?? null,
+      organisation: e.organisation,
+      summary: e.summary,
+      about: e.about,
+      covers: [...e.covers],
+      usualMonths: [...e.usualMonths].sort((a, b) => a - b),
       status: status(e.status),
       candidates,
       updatedAt: e.updatedAt.toISOString(),
@@ -380,7 +452,10 @@ export class AdminCatalogueListsService {
   async listGroups(): Promise<AdminGroupView[]> {
     const [groups, usage] = await Promise.all([
       this.prisma.catalogueProfessionGroup.findMany({
-        include: { professions: { orderBy: { sortOrder: 'asc' } } },
+        include: {
+          professions: { orderBy: { sortOrder: 'asc' } },
+          _count: { select: { exams: true } },
+        },
         orderBy: { sortOrder: 'asc' },
       }),
       this.usage.usage(),
@@ -389,6 +464,7 @@ export class AdminCatalogueListsService {
       id: g.id,
       name: g.name,
       professions: g.professions.length,
+      exams: g._count.exams,
       professionNames: g.professions.slice(0, 3).map((p) => p.name),
       candidates: g.professions.reduce((n, p) => n + (usage.professions.get(p.id) ?? 0), 0),
     }));
@@ -404,7 +480,14 @@ export class AdminCatalogueListsService {
         data: { id, name, sortOrder: (max._max.sortOrder ?? 0) + 1 },
       });
       await this.changed(AUDIT.groupAdded, actor, context, { groupId: id, name });
-      return { id: g.id, name: g.name, professions: 0, professionNames: [], candidates: 0 };
+      return {
+        id: g.id,
+        name: g.name,
+        professions: 0,
+        exams: 0,
+        professionNames: [],
+        candidates: 0,
+      };
     } catch (e: unknown) {
       if (isUnique(e)) throw catalogueDuplicate('name', `${name} is already a group.`);
       throw e;
@@ -438,13 +521,18 @@ export class AdminCatalogueListsService {
   async deleteGroup(id: string, actor: Actor, context: RequestContext): Promise<void> {
     const g = await this.prisma.catalogueProfessionGroup.findUnique({
       where: { id },
-      include: { _count: { select: { professions: true } } },
+      include: { _count: { select: { professions: true, exams: true } } },
     });
     if (!g) throw catalogueNotFound('group');
     if (g._count.professions > 0)
       throw catalogueInUse(
         `${g.name} has ${g._count.professions} professions. Move them to another group first.`,
         { professions: g._count.professions },
+      );
+    if (g._count.exams > 0)
+      throw catalogueInUse(
+        `${g.name} is the category of ${g._count.exams} exams. Give them another category first.`,
+        { exams: g._count.exams },
       );
     await this.prisma.catalogueProfessionGroup.delete({ where: { id } });
     await this.changed(AUDIT.groupDeleted, actor, context, { groupId: id, name: g.name });

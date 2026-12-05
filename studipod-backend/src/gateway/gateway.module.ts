@@ -15,6 +15,9 @@ import { CandidateLoginLockout } from './candidate-auth/candidate-login-lockout.
 import { CandidatePasswordService } from './candidate-auth/candidate-password.service';
 import { CandidateSessionService } from './candidate-auth/candidate-session.service';
 import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
+import { CandidateExamsService } from './exams/candidate-exams.service';
+import { ExamsController } from './exams/exams.controller';
+import { MyExamsController } from './exams/my-exams.controller';
 import { CatalogueController } from './onboarding/catalogue/catalogue.controller';
 import { OnboardingMatchingService } from './onboarding/onboarding-matching.service';
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
@@ -37,7 +40,13 @@ import { OnboardingService } from './onboarding/onboarding.service';
     CloudflareR2Module,
     CatalogueModule,
   ],
-  controllers: [CandidateAuthController, OnboardingController, CatalogueController],
+  controllers: [
+    CandidateAuthController,
+    OnboardingController,
+    CatalogueController,
+    ExamsController,
+    MyExamsController,
+  ],
   providers: [
     CandidateSessionService,
     CandidateAccountsService,
@@ -47,6 +56,7 @@ import { OnboardingService } from './onboarding/onboarding.service';
     OnboardingService,
     OnboardingMatchingService,
     OnboardingPhotoService,
+    CandidateExamsService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

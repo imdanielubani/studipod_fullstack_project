@@ -43,6 +43,11 @@ export class CatalogueUsageService {
     return usage;
   }
 
+  /** Drops the reused counts, after a change the next list should show at once. */
+  invalidate(): void {
+    this.cached = null;
+  }
+
   private async count(): Promise<CatalogueUsage> {
     const [exams, professions, levels, main, other, countries, regions] = await Promise.all([
       this.prisma.$queryRaw<

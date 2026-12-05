@@ -106,8 +106,18 @@ export function checkExam(
   if (answer.exams.length === 0 && requestedExams.length === 0) {
     throw invalidAnswer('exams', 'examRequired');
   }
+  const savedChoices = new Map((saved.exam?.exams ?? []).map((choice) => [choice.examId, choice]));
   return {
-    exams: answer.exams.map((choice) => ({ examId: choice.examId, month: choice.month ?? null })),
+    exams: answer.exams.map((choice, index) => {
+      // Subjects set in My exams for an exam after the first stay with it while it is kept.
+      const kept = index > 0 ? savedChoices.get(choice.examId) : undefined;
+      return {
+        examId: choice.examId,
+        month: choice.month ?? null,
+        ...(kept?.subjects?.length ? { subjects: [...kept.subjects] } : {}),
+        ...(kept?.weakAreas?.length ? { weakAreas: [...kept.weakAreas] } : {}),
+      };
+    }),
     ...(requestedExams.length > 0 ? { requestedExams } : {}),
   };
 }

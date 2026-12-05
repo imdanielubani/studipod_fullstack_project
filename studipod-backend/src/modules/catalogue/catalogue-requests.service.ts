@@ -14,6 +14,8 @@ export interface CandidateAsk {
   /** Exams only. */
   readonly countryCode?: string | null;
   readonly details?: string;
+  /** Exams only: the category (profession group id) it was asked under. */
+  readonly groupId?: string | null;
 }
 
 const UNIQUE_VIOLATION = 'P2002';
@@ -113,6 +115,7 @@ export class CatalogueRequestsService {
             name,
             groupKey,
             countryCode: ask.countryCode ?? null,
+            groupId: ask.groupId ?? null,
             firstAskedAt: now,
             lastAskedAt: now,
           },
@@ -135,6 +138,8 @@ export class CatalogueRequestsService {
         data: {
           askedCount: { increment: 1 },
           lastAskedAt: now,
+          // The first category given sticks; a later asker can fill one that is missing.
+          ...(!request.groupId && ask.groupId ? { groupId: ask.groupId } : {}),
           ...(reopen
             ? {
                 status: CatalogueRequestStatus.PENDING,

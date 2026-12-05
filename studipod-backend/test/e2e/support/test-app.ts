@@ -177,7 +177,11 @@ export async function createTestApp(): Promise<TestApp> {
 let seedStatements: string[] | null = null;
 /** The INSERT statements of the catalogue seed migration. */
 /** Migrations that write catalogue rows (rather than change the schema). */
-const CATALOGUE_DATA_MIGRATIONS = ['_catalogue_seed', '_catalogue_profession_categories'];
+const CATALOGUE_DATA_MIGRATIONS = [
+  '_catalogue_seed',
+  '_catalogue_profession_categories',
+  '_exam_directory_seed',
+];
 
 function catalogueSeed(): string[] {
   if (!seedStatements) {

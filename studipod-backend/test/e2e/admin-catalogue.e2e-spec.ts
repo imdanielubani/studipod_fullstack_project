@@ -642,3 +642,114 @@ describe('imports', () => {
     expect(await t.prisma.catalogueImport.count()).toBe(0);
   });
 });
+
+describe('exam directory details', () => {
+  interface AdminExam {
+    id: string;
+    groupId: string | null;
+    groupName: string | null;
+    organisation: string;
+    summary: string;
+    about: string;
+    covers: string[];
+    usualMonths: number[];
+  }
+
+  it('sets an exam’s category and directory text, audits it, and the directory shows it', async () => {
+    const created = await call('POST', '/exams', admin, {
+      name: 'MRCEM Primary',
+      countryCode: 'GB',
+      groupId: 'health',
+      organisation: ' Royal College of Emergency Medicine ',
+      summary: 'Basic sciences for emergency medicine.',
+      covers: ['Anatomy', ' Physiology '],
+      usualMonths: [9, 3],
+    });
+    expect(created.statusCode).toBe(201);
+    expect(data<AdminExam>(created)).toMatchObject({
+      groupId: 'health',
+      groupName: 'Medical',
+      organisation: 'Royal College of Emergency Medicine',
+      covers: ['Anatomy', 'Physiology'],
+      usualMonths: [3, 9],
+      about: '',
+    });
+
+    const edited = await call('PATCH', '/exams/gb-mrcem-primary', admin, {
+      groupId: null,
+      about: 'A single-best-answer paper.',
+      usualMonths: [],
+    });
+    expect(data<AdminExam>(edited)).toMatchObject({
+      groupId: null,
+      groupName: null,
+      about: 'A single-best-answer paper.',
+      usualMonths: [],
+      summary: 'Basic sciences for emergency medicine.',
+    });
+    const audit = await t.prisma.auditLog.findFirstOrThrow({
+      where: { action: 'catalogue.exam.edited' },
+    });
+    expect(JSON.stringify(audit.metadata)).toContain('A single-best-answer paper.');
+
+    const { token } = await candidate('amara@example.com');
+    const page = data<{ about: string; organisation: string; categoryId: string | null }>(
+      await webapp('GET', '/exams/gb-mrcem-primary', token),
+    );
+    expect(page).toMatchObject({
+      about: 'A single-best-answer paper.',
+      organisation: 'Royal College of Emergency Medicine',
+      categoryId: null,
+    });
+  });
+
+  it('rejects an unknown category and out-of-range months', async () => {
+    const unknown = await call('PATCH', '/exams/gb-final-frca', admin, { groupId: 'nope' });
+    expect(unknown.statusCode).toBe(422);
+    const months = await call('PATCH', '/exams/gb-final-frca', admin, { usualMonths: [0, 13] });
+    expect(months.statusCode).toBe(400);
+  });
+
+  it('refuses to delete a category that exams use', async () => {
+    const group = data<{ id: string }>(
+      await call('POST', '/profession-groups', admin, { name: 'Aviation' }),
+    );
+    await call('PATCH', '/exams/gb-final-frca', admin, { groupId: group.id });
+    const groups = data<{ id: string; exams: number }[]>(
+      await call('GET', '/profession-groups', admin),
+    );
+    expect(groups.find((g) => g.id === group.id)?.exams).toBe(1);
+    const refused = await call('DELETE', `/profession-groups/${group.id}`, admin);
+    expect(refused.statusCode).toBe(409);
+    expect(errorOf(refused).meta).toMatchObject({ exams: 1 });
+  });
+
+  it('files an exam request under a category and adds the exam there', async () => {
+    const a = await candidate('amara@example.com');
+    await webapp('PUT', '/onboarding/steps/location', a.token, LOCATION);
+    await webapp('PUT', '/onboarding/steps/profession', a.token, {
+      professionId: 'medical-doctor',
+      educationLevelId: null,
+    });
+    await webapp('POST', '/catalogue/exams/requests', a.token, { country: 'GB', name: 'Bar exam' });
+    await webapp('POST', '/catalogue/exams/requests', a.token, {
+      country: 'GB',
+      name: 'Law finals',
+      category: 'law',
+    });
+    const waiting = data<{ id: string; name: string; groupId: string | null; groupName: string }[]>(
+      await call('GET', '/requests', admin),
+    );
+    expect(waiting.find((r) => r.name === 'Bar exam')).toMatchObject({ groupId: 'health' });
+    const law = waiting.find((r) => r.name === 'Law finals');
+    expect(law).toMatchObject({ groupId: 'law', groupName: 'Law' });
+
+    const added = data<{ resultId: string }>(
+      await call('POST', `/requests/${law?.id}/add`, admin, { name: 'Law finals' }),
+    );
+    const exam = data<AdminExam[]>(await call('GET', '/exams', admin)).find(
+      (e) => e.id === added.resultId,
+    );
+    expect(exam?.groupId).toBe('law');
+  });
+});

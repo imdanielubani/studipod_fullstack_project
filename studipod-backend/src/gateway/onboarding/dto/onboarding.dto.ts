@@ -256,4 +256,15 @@ export class CandidateExamRequestDto {
   @IsString()
   @MaxLength(500)
   details?: string;
+
+  @ApiPropertyOptional({
+    example: 'health',
+    maxLength: 60,
+    description:
+      'The category (a profession category id) it was asked under. Left out: the category of the candidate’s profession. An unknown id is ignored.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  category?: string;
 }

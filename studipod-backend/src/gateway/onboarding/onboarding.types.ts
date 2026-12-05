@@ -17,6 +17,12 @@ export interface ProfessionAnswer {
 export interface ExamChoice {
   readonly examId: string;
   readonly month: string | null;
+  /**
+   * Subjects and weak areas of an exam after the first, set in My exams. The first (primary)
+   * exam's are the `subjects` answer, so onboarding step 5 and My exams show the same lists.
+   */
+  readonly subjects?: readonly string[];
+  readonly weakAreas?: readonly string[];
 }
 
 export interface ExamAnswer {

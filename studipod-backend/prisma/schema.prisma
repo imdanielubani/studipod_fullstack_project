@@ -440,19 +440,33 @@ enum CatalogueStatus {
 
 model CatalogueExam {
   /// Stable slug, e.g. "gb-final-frca". Stored in onboarding answers.
-  id          String          @id @db.VarChar(120)
-  name        String          @db.Citext
-  countryCode String          @map("country_code") @db.Char(2)
-  status      CatalogueStatus @default(LIVE)
-  sortOrder   Int             @default(0) @map("sort_order")
-  updatedById String?         @map("updated_by_id") @db.Uuid
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id           String          @id @db.VarChar(120)
+  name         String          @db.Citext
+  countryCode  String          @map("country_code") @db.Char(2)
+  /// The category (a profession group) the Exam directory lists it under. Null: only under "All".
+  groupId      String?         @map("group_id") @db.VarChar(60)
+  /// The body that sets the exam ("Royal College of Anaesthetists"). Empty until an admin adds it.
+  organisation String          @default("") @db.VarChar(120)
+  /// One line for the Exam directory card.
+  summary      String          @default("") @db.VarChar(160)
+  /// "About this exam" on its Exam directory page.
+  about        String          @default("") @db.VarChar(1000)
+  /// "What it covers": subjects from the official syllabus, in order.
+  covers       String[]        @default([])
+  /// Months it is usually sat (1-12, ascending). All twelve: all year. Empty: not stated.
+  usualMonths  Int[]           @default([]) @map("usual_months")
+  status       CatalogueStatus @default(LIVE)
+  sortOrder    Int             @default(0) @map("sort_order")
+  updatedById  String?         @map("updated_by_id") @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  updatedBy Administrator? @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  group     CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  updatedBy Administrator?            @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@unique([countryCode, name])
   @@index([countryCode, status])
+  @@index([groupId])
   @@map("catalogue_exams")
 }
 
@@ -464,6 +478,8 @@ model CatalogueProfessionGroup {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   professions CatalogueProfession[]
+  exams       CatalogueExam[]
+  requests    CatalogueRequest[]
 
   @@map("catalogue_profession_groups")
 }
@@ -568,6 +584,8 @@ model CatalogueRequest {
   groupKey       String                 @unique @map("group_key") @db.VarChar(200)
   /// Exams only.
   countryCode    String?                @map("country_code") @db.Char(2)
+  /// Exams only: the category the first candidate asked under, used when the exam is added.
+  groupId        String?                @map("group_id") @db.VarChar(60)
   status         CatalogueRequestStatus @default(PENDING)
   askedCount     Int                    @default(0) @map("asked_count")
   firstAskedAt   DateTime               @map("first_asked_at") @db.Timestamptz(3)
@@ -582,7 +600,8 @@ model CatalogueRequest {
   createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  resolvedBy Administrator?          @relation("CatalogueRequestResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedBy Administrator?            @relation("CatalogueRequestResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  group      CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
   askers     CatalogueRequestAsker[]
 
   @@index([status, lastAskedAt])

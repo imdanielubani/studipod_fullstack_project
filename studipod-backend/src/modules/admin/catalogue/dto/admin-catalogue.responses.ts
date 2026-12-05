@@ -19,6 +19,17 @@ export class AdminExamDoc {
   @ApiProperty({ example: 'Final FRCA' }) name!: string;
   @ApiProperty({ example: 'GB' }) countryCode!: string;
   @ApiProperty({ example: 'United Kingdom' }) countryName!: string;
+  @ApiProperty({ example: 'health', nullable: true, type: String, description: 'Category.' })
+  groupId!: string | null;
+  @ApiProperty({ example: 'Health', nullable: true, type: String }) groupName!: string | null;
+  @ApiProperty({ example: 'Royal College of Anaesthetists' }) organisation!: string;
+  @ApiProperty({ example: 'The final anaesthesia exam: written papers and structured oral exams.' })
+  summary!: string;
+  @ApiProperty({ example: 'The Final FRCA is the last Royal College of Anaesthetists exam…' })
+  about!: string;
+  @ApiProperty({ example: ['Clinical anaesthesia', 'Pharmacology'] }) covers!: string[];
+  @ApiProperty({ example: [3, 9], description: 'Usual months, 1-12 ascending.' })
+  usualMonths!: number[];
   @ApiProperty(STATUS) status!: string;
   @ApiProperty({ example: 1284, description: 'Candidates who chose it.' }) candidates!: number;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
@@ -52,6 +63,7 @@ export class AdminGroupDoc {
   @ApiProperty({ example: 'health' }) id!: string;
   @ApiProperty({ example: 'Health' }) name!: string;
   @ApiProperty({ example: 9 }) professions!: number;
+  @ApiProperty({ example: 30, description: 'Exams in this category.' }) exams!: number;
   @ApiProperty({
     example: ['Medical doctor', 'Nurse or midwife', 'Pharmacist'],
     description: 'The first three.',
@@ -108,6 +120,14 @@ export class AdminRequestDoc {
   @ApiProperty({ example: 'GB', nullable: true, type: String }) countryCode!: string | null;
   @ApiProperty({ example: 'United Kingdom', nullable: true, type: String }) countryName!:
     string | null;
+  @ApiProperty({
+    example: 'health',
+    nullable: true,
+    type: String,
+    description: 'Exams: the category it was asked under.',
+  })
+  groupId!: string | null;
+  @ApiProperty({ example: 'Health', nullable: true, type: String }) groupName!: string | null;
   @ApiProperty({ enum: ['waiting', 'added', 'matched', 'declined'] }) status!: string;
   @ApiProperty({ example: 12 }) askedCount!: number;
   @ApiProperty({ format: 'date-time' }) firstAskedAt!: string;

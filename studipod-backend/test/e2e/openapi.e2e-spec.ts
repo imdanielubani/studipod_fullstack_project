@@ -274,4 +274,37 @@ describe('OpenAPI document', () => {
       );
     }
   });
+
+  it('documents the Exam directory and My exams', () => {
+    type Method = 'get' | 'post' | 'put' | 'delete';
+    type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
+    const op = (path: string, method: Method): Op => {
+      const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
+      if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+      return found;
+    };
+    const routes: ReadonlyArray<readonly [string, Method, string, string]> = [
+      ['exams/filters', 'get', '200', 'Exam directory'],
+      ['exams', 'get', '200', 'Exam directory'],
+      ['exams/{id}', 'get', '404', 'Exam directory'],
+      ['me/exams', 'get', '200', 'My exams'],
+      ['me/exams', 'post', '422', 'My exams'],
+      ['me/exams/{examId}', 'get', '404', 'My exams'],
+      ['me/exams/{examId}', 'delete', '409', 'My exams'],
+      ['me/exams/{examId}/subjects', 'put', '200', 'My exams'],
+    ];
+    for (const [path, method, status, tag] of routes) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual([tag]);
+      expect(Object.keys(documented.responses)).toEqual(expect.arrayContaining([status, '401']));
+      expect(JSON.stringify(documented.security)).toContain('candidateAccessToken');
+    }
+    const examples = (documented: Op, status: string) =>
+      Object.keys(documented.responses[status]?.content?.['application/json']?.examples ?? {});
+    expect(examples(op('me/exams', 'post'), '422')).toEqual(['MY_EXAMS_LIMIT']);
+    expect(examples(op('me/exams/{examId}', 'delete'), '409')).toEqual(['MY_EXAMS_LAST_EXAM']);
+    expect(Object.keys(document.components?.schemas ?? {})).toEqual(
+      expect.arrayContaining(['DirectoryExamDoc', 'DirectoryExamDetailDoc', 'MyExamDoc']),
+    );
+  });
 });

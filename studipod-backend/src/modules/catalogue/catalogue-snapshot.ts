@@ -23,6 +23,14 @@ export interface SnapshotExam {
   readonly id: string;
   readonly name: string;
   readonly countryCode: string;
+  /** Category (profession group) in the Exam directory; null lists it under "All" only. */
+  readonly groupId: string | null;
+  readonly organisation: string;
+  readonly summary: string;
+  readonly about: string;
+  readonly covers: readonly string[];
+  /** 1-12, ascending. */
+  readonly usualMonths: readonly number[];
   readonly live: boolean;
   readonly sortOrder: number;
 }
@@ -207,6 +215,20 @@ export class CatalogueSnapshot {
     return this.groups.has(id);
   }
 
+  /** Every category in its order, with or without professions or exams (the directory filter). */
+  listCategories(): readonly ProfessionCategory[] {
+    return [...this.groups.values()].sort(bySort).map((g) => ({ id: g.id, label: g.name }));
+  }
+
+  categoryName(id: string | null): string | null {
+    return id ? (this.groups.get(id)?.name ?? null) : null;
+  }
+
+  /** The category of a profession, live or hidden; null for an unknown one. */
+  categoryOfProfession(professionId: string | null | undefined): string | null {
+    return professionId ? (this.professions.get(professionId)?.groupId ?? null) : null;
+  }
+
   /**
    * Without a category: the popular list, or a search of every profession. With one: every
    * profession in it (popular first), or a search within it.
@@ -248,6 +270,18 @@ export class CatalogueSnapshot {
   exam(id: string): (Exam & { live: boolean }) | null {
     const e = this.exams.get(id);
     return e ? { id: e.id, name: e.name, country: e.countryCode, live: e.live } : null;
+  }
+
+  /** An exam with its directory details, live or hidden. */
+  examDetails(id: string): SnapshotExam | null {
+    return this.exams.get(id) ?? null;
+  }
+
+  /** What the Exam directory lists: live exams of countries that are shown, in order. */
+  listDirectoryExams(): readonly SnapshotExam[] {
+    return [...this.exams.values()]
+      .filter((e) => e.live && this.isCountry(e.countryCode))
+      .sort(bySort);
   }
 
   listExams(countries: readonly string[]): readonly Exam[] {

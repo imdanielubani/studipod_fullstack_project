@@ -6,10 +6,14 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  ArrayUnique,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -32,7 +36,106 @@ class Named {
   name!: string;
 }
 
-export class AdminCreateExamDto extends Named {
+const trimEach = ({ value }: TransformFnParams): unknown =>
+  Array.isArray(value)
+    ? value.map((item: unknown) =>
+        typeof item === 'string' ? item.trim().replace(/\s+/g, ' ') : item,
+      )
+    : value;
+const trimText = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+/** Exam directory limits (webapp Exam directory and the admin exam form). */
+export const EXAM_DETAIL_LIMITS = {
+  organisation: 120,
+  summary: 160,
+  about: 1000,
+  covers: 12,
+  cover: 80,
+} as const;
+
+/** What candidates see about an exam in the Exam directory. All optional. */
+class ExamDetailsDto {
+  @ApiPropertyOptional({
+    example: 'health',
+    nullable: true,
+    type: String,
+    description: 'The category (a profession group id). Null: none.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  groupId?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Royal College of Anaesthetists',
+    maxLength: EXAM_DETAIL_LIMITS.organisation,
+    description: 'The body that runs it. Empty: not shown.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(EXAM_DETAIL_LIMITS.organisation)
+  organisation?: string;
+
+  @ApiPropertyOptional({
+    example: 'The final anaesthesia exam: written papers and structured oral exams.',
+    maxLength: EXAM_DETAIL_LIMITS.summary,
+    description: 'One line on the directory card.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(EXAM_DETAIL_LIMITS.summary)
+  summary?: string;
+
+  @ApiPropertyOptional({
+    example: 'The Final FRCA is the last Royal College of Anaesthetists exam…',
+    maxLength: EXAM_DETAIL_LIMITS.about,
+    description: 'The About section of the exam’s page.',
+  })
+  @IsOptional()
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(EXAM_DETAIL_LIMITS.about)
+  about?: string;
+
+  @ApiPropertyOptional({
+    example: ['Clinical anaesthesia', 'Pharmacology'],
+    description: `What it covers: up to ${EXAM_DETAIL_LIMITS.covers}, ${EXAM_DETAIL_LIMITS.cover} characters each, in order.`,
+  })
+  @IsOptional()
+  @Transform(trimEach)
+  @IsArray()
+  @ArrayMaxSize(EXAM_DETAIL_LIMITS.covers)
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  @MaxLength(EXAM_DETAIL_LIMITS.cover, { each: true })
+  covers?: string[];
+
+  @ApiPropertyOptional({
+    example: [3, 9],
+    description:
+      'Months it is usually sat (1-12, each once). All twelve: all year. Empty: not stated.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(12, { each: true })
+  usualMonths?: number[];
+}
+
+export class AdminCreateExamDto extends ExamDetailsDto {
+  @ApiProperty({ example: 'MRCEM Primary', maxLength: 120 })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  name!: string;
+
   @ApiProperty({ example: 'GB', description: 'ISO 3166-1 alpha-2 country the exam belongs to.' })
   @Transform(upper)
   @Matches(COUNTRY)
@@ -44,7 +147,7 @@ export class AdminCreateExamDto extends Named {
   live?: boolean;
 }
 
-export class AdminUpdateExamDto {
+export class AdminUpdateExamDto extends ExamDetailsDto {
   @ApiPropertyOptional({ example: 'Final FRCA', maxLength: 120 })
   @IsOptional()
   @Transform(trim)
@@ -252,11 +355,17 @@ export class AdminAddFromRequestDto extends Notify {
   @Matches(COUNTRY)
   countryCode?: string;
 
-  @ApiPropertyOptional({ example: 'health', description: 'Professions: the group (required).' })
+  @ApiPropertyOptional({
+    example: 'health',
+    nullable: true,
+    type: String,
+    description:
+      'Professions: the group (required). Exams: the category; left out, the one it was asked under; null, none.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(60)
-  groupId?: string;
+  groupId?: string | null;
 }
 
 export class AdminMatchRequestDto extends Notify {
