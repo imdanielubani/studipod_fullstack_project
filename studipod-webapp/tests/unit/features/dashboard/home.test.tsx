@@ -84,6 +84,7 @@ describe('sample session timing', () => {
 
   it('accepts only known previews', () => {
     expect(parseHomePreview('new')).toBe('new');
+    expect(parseHomePreview('empty')).toBe('empty');
     expect(parseHomePreview(['new'])).toBe('default');
     expect(parseHomePreview('admin')).toBe('default');
   });
@@ -151,16 +152,47 @@ describe('HomeDashboard', () => {
     expect(book.getAttribute('aria-describedby')).toBeTruthy();
   });
 
-  it('walks a new candidate through getting started', () => {
+  it('welcomes a new candidate with empty tiles', () => {
     renderHome('new');
     expect(
       screen.getByRole('heading', { level: 1, name: 'Welcome to StudiPod, Daniel' }),
     ).toBeTruthy();
-    const steps = screen.getByRole('list', { name: 'Getting started' });
-    expect(within(steps).getAllByRole('listitem')[0]?.getAttribute('aria-current')).toBe('step');
+    expect(
+      screen.getByText(
+        'Your profile is ready. Find a partner to book your first practice session.',
+      ),
+    ).toBeTruthy();
+    const tiles = within(screen.getByRole('list', { name: 'This week at a glance' }));
+    expect(tiles.getByText('None booked yet')).toBeTruthy();
+    expect(tiles.getByText('0 h')).toBeTruthy();
+    expect(tiles.getByText('No practice yet')).toBeTruthy();
+    expect(tiles.getByText('No messages yet')).toBeTruthy();
+    expect(tiles.getByText('Nothing booked yet')).toBeTruthy();
     expect(screen.getByText('No sessions booked yet')).toBeTruthy();
+    expect(screen.queryByText('Profile 90% complete')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
     const groups = screen.getByRole('region', { name: 'Study groups' });
     expect(within(groups).getAllByRole('listitem')).toHaveLength(6);
+  });
+
+  it('shows empty partner and group cards when there is nothing to suggest yet', () => {
+    renderHome('empty');
+    const partners = within(screen.getByRole('region', { name: 'Recommended partners' }));
+    expect(partners.getByText('No partner suggestions yet')).toBeTruthy();
+    expect(
+      partners.getByText('We’ll suggest partners as more candidates prepare for Final FRCA.'),
+    ).toBeTruthy();
+    expect(partners.getByRole('link', { name: 'Browse partners' }).getAttribute('href')).toBe(
+      '/partners',
+    );
+    expect(partners.queryByRole('link', { name: 'See all' })).toBeNull();
+    const groups = within(screen.getByRole('region', { name: 'Study groups' }));
+    expect(groups.getByText('No study groups yet')).toBeTruthy();
+    expect(groups.getByText('Groups for your exam will show up here.')).toBeTruthy();
+    expect(groups.getByRole('link', { name: 'Browse groups' }).getAttribute('href')).toBe(
+      '/groups',
+    );
+    expect(groups.queryByRole('list')).toBeNull();
   });
 
   it('keeps a sessions error inside its card and retries', () => {

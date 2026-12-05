@@ -21,6 +21,14 @@ const NAME_MIN = 2;
 const NAME_MAX = 120;
 const DETAILS_MAX = 500;
 
+/** Wording a place can set for itself (onboarding's own design); the rest is shared. */
+export type RequestExamCopy = {
+  body: string;
+  footnote: string;
+  sentTitle: string;
+  sentBody: (examName: string) => string;
+};
+
 export type ExamRequest = {
   /** Absent where the field is already known (onboarding: the chosen profession). */
   category?: ExamCategory;
@@ -46,6 +54,8 @@ type RequestExamDialogProps = {
   onSend?: (request: ExamRequest) => Promise<void>;
   /** After sending: the popup has closed itself and shown "Request sent". */
   onSent?: (request: ExamRequest) => void;
+  /** Overrides the description, footnote and toast; the Exam directory's by default. */
+  copy?: RequestExamCopy;
 };
 
 /**
@@ -80,6 +90,7 @@ function RequestExamForm({
   initialName,
   onSend,
   onSent,
+  copy,
 }: RequestExamFormProps) {
   const t = useTranslations('ExamDirectory.requestDialog');
   const toast = useTranslations('ExamDirectory.toast');
@@ -112,8 +123,8 @@ function RequestExamForm({
   const finish = (request: ExamRequest) => {
     notify.success({
       id: 'exam-request',
-      title: toast('requestTitle'),
-      description: toast('requestBody', { exam: request.name }),
+      title: copy?.sentTitle ?? toast('requestTitle'),
+      description: copy?.sentBody(request.name) ?? toast('requestBody', { exam: request.name }),
       dismissLabel: toast('dismiss'),
     });
     onSent?.(request);
@@ -158,7 +169,9 @@ function RequestExamForm({
         <h2 id={titleId} className="text-h3 font-semibold text-fg">
           {t('title')}
         </h2>
-        <p className="text-body-md text-fg-secondary">{isWide ? t('body') : t('bodyShort')}</p>
+        <p className="text-body-md text-fg-secondary">
+          {isWide ? (copy?.body ?? t('body')) : t('bodyShort')}
+        </p>
       </div>
 
       {hasSendError ? (
@@ -224,7 +237,7 @@ function RequestExamForm({
               )}
             />
           </div>
-          <p className="text-caption text-fg-tertiary">{t('footnote')}</p>
+          <p className="text-caption text-fg-tertiary">{copy?.footnote ?? t('footnote')}</p>
         </>
       ) : null}
 

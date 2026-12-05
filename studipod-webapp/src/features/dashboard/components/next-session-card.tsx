@@ -11,7 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { formatTime, formatWeekday } from '../lib/format';
 import { JOIN_OPENS_BEFORE_MIN, SAMPLE_NEXT_SESSION, type SessionTiming } from '../lib/sample-home';
-import { CARD, CardHeader, CardLink, PILL } from './home-card';
+import { CARD, CardEmpty, CardHeader, CardLink, PILL } from './home-card';
 
 const MINUTE_MS = 60_000;
 
@@ -148,19 +148,12 @@ function EmptySessions() {
   const t = useTranslations('Home.nextSession');
   const home = useTranslations('Home');
   return (
-    <div className="flex animate-fade-in flex-col items-center gap-2 px-2 py-3 text-center md:py-6">
-      <span className="mb-2 grid size-12 place-items-center rounded-full bg-brand-soft">
-        <ShellIcon name="calendar" size={20} className="text-icon-brand" />
-      </span>
-      <p className="text-body-md font-medium text-fg">{t('emptyTitle')}</p>
-      <p className="text-body-sm text-fg-secondary">{t('emptyBody')}</p>
-      <Link
-        href={SHELL_ROUTES.partners}
-        className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'mt-1 max-md:h-10')}
-      >
-        {home('findPartner')}
-      </Link>
-    </div>
+    <CardEmpty
+      icon="calendar"
+      title={t('emptyTitle')}
+      body={t('emptyBody')}
+      action={{ href: SHELL_ROUTES.partners, label: home('findPartner') }}
+    />
   );
 }
 

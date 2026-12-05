@@ -9,7 +9,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import type { SampleGroup } from '../lib/sample-home';
-import { CARD, CardHeader, CardLink } from './home-card';
+import { CARD, CardEmpty, CardHeader, CardLink } from './home-card';
 
 /** Group avatar fills from the design (an initials palette, like the person avatars). */
 const GROUP_TONES: Record<SampleGroup['tone'], string> = {
@@ -30,7 +30,8 @@ type StudyGroupsCardProps = {
 /**
  * Study groups (design "Study groups"): suggested groups with their size. Open groups show
  * a primary Join; private ones a secondary Request. Answering swaps the button for a quiet
- * "Joined" / "Requested" so it can't be sent twice.
+ * "Joined" / "Requested" so it can't be sent twice. With no groups for the exam yet, an
+ * empty state points to Groups.
  */
 export function StudyGroupsCard({ groups, className }: StudyGroupsCardProps) {
   const t = useTranslations('Home.groups');
@@ -41,18 +42,32 @@ export function StudyGroupsCard({ groups, className }: StudyGroupsCardProps) {
       <CardHeader
         id="study-groups"
         title={t('title')}
-        action={<CardLink href={SHELL_ROUTES.groups}>{t('seeAll')}</CardLink>}
+        action={
+          groups.length > 0 ? (
+            <CardLink href={SHELL_ROUTES.groups}>{t('seeAll')}</CardLink>
+          ) : undefined
+        }
       />
-      <ul className="flex flex-1 flex-col justify-between divide-y divide-line">
-        {groups.map((group) => (
-          <GroupRow
-            key={group.id}
-            group={group}
-            isAnswered={answered.has(group.id)}
-            onAnswer={() => setAnswered((ids) => new Set(ids).add(group.id))}
-          />
-        ))}
-      </ul>
+      {groups.length === 0 ? (
+        <CardEmpty
+          icon="groups"
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={{ href: SHELL_ROUTES.groups, label: t('browse') }}
+          className="flex-1 justify-center"
+        />
+      ) : (
+        <ul className="flex flex-1 flex-col justify-between divide-y divide-line">
+          {groups.map((group) => (
+            <GroupRow
+              key={group.id}
+              group={group}
+              isAnswered={answered.has(group.id)}
+              onAnswer={() => setAnswered((ids) => new Set(ids).add(group.id))}
+            />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

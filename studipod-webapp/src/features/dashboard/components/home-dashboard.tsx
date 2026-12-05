@@ -5,7 +5,13 @@ import { useState } from 'react';
 import { useSessionStore } from '@/stores/session-store';
 
 import { useHomeClock } from '../hooks/use-home-clock';
-import { sampleGroups, sampleSessionTiming, type HomePreview } from '../lib/sample-home';
+import {
+  isNewCandidatePreview,
+  sampleGroups,
+  samplePartners,
+  sampleSessionTiming,
+  type HomePreview,
+} from '../lib/sample-home';
 import { HomeSkeleton } from './home-skeleton';
 import { NextSessionCard } from './next-session-card';
 import { PartnersCard } from './partners-card';
@@ -35,7 +41,7 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
 
   if (preview === 'loading') return <HomeSkeleton />;
 
-  const isNewCandidate = preview === 'new';
+  const isNewCandidate = isNewCandidatePreview(preview);
   // Signed out (sample data) counts as verified so the screen matches the default design.
   const canBook = candidate?.emailVerified ?? true;
   const timing = sampleSessionTiming(now, preview);
@@ -60,12 +66,12 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
             timing={timing}
             onRetry={() => setHasSessionsError(false)}
           />
-          <PartnersCard />
+          <PartnersCard partners={samplePartners(preview)} />
         </div>
         {/* Below partners when narrow; the 352px right column when wide, groups filling it. */}
         <div className="flex flex-col gap-4 md:gap-6 @min-[1000px]/home:w-[352px] @min-[1000px]/home:shrink-0">
           {isNewCandidate ? null : <ProfileCard />}
-          <StudyGroupsCard groups={sampleGroups(isNewCandidate)} className="flex-1" />
+          <StudyGroupsCard groups={sampleGroups(preview)} className="flex-1" />
         </div>
       </div>
     </div>

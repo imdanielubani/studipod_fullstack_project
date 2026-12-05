@@ -23,16 +23,18 @@ window, so a collapsed or expanded sidebar is handled for free.
 ## Cards
 
 - **Welcome band**: greeting by time of day, exam countdown, Find a partner and Book a
-  session, then this week's four tiles. A new candidate sees three getting-started steps
-  instead (tablet and desktop).
+  session, then this week's four tiles. A new candidate is welcomed instead ("Find a partner
+  to book your first practice session") and the tiles read 0 with what's missing ("None
+  booked yet", "No practice yet", …).
 - **Your next session**: only the next one. Join stays locked until 10 minutes before the
   start, then becomes the primary "Join now" with a countdown. Times use the device clock, so
   they read in the viewer's timezone.
 - **Recommended partners**: three cards with "why you match". Connect opens a popup (a sheet
   on phones) with an editable message; Send request swaps the button to "Request sent" and
-  shows a toast.
+  shows a toast. With no suggestions yet: "No partner suggestions yet" and Browse partners.
 - **Profile completion**: ring and the missing item (tablet and desktop).
-- **Study groups**: Join for open groups, Request for private ones.
+- **Study groups**: Join for open groups, Request for private ones. With none for the exam
+  yet: "No study groups yet" and Browse groups.
 
 ## States
 
@@ -42,7 +44,8 @@ All states from the design can be reviewed with `?preview=`:
 | --------- | -------------------------------------------------------------- |
 | (none)    | Default                                                        |
 | `soon`    | Next session starts in 8 minutes: Join now                     |
-| `new`     | New candidate: getting started, empty next session, six groups |
+| `new`     | New candidate: zero tiles, empty next session, six groups      |
+| `empty`   | New candidate with no partner suggestions or groups yet        |
 | `error`   | Sessions failed to load: error inside that card with Try again |
 | `loading` | Skeletons (also the route's `loading.tsx`)                     |
 

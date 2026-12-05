@@ -10,16 +10,17 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_PARTNERS, type SamplePartner } from '../lib/sample-home';
+import { SAMPLE_EXAM, type SamplePartner } from '../lib/sample-home';
 import { ConnectDialog } from './connect-dialog';
-import { CARD, CardHeader, CardLink, PILL } from './home-card';
+import { CARD, CardEmpty, CardHeader, CardLink, PILL } from './home-card';
 
 /**
  * Recommended partners (design "Recommended partners"): three cards with the match score
  * and why they match. Connect opens the request popup; once sent, the button reads
  * "Request sent" and a toast confirms it. Phones scroll the cards sideways with snapping.
+ * With no suggestions yet, an empty state points to Find partners.
  */
-export function PartnersCard() {
+export function PartnersCard({ partners }: { partners: readonly SamplePartner[] }) {
   const t = useTranslations('Home.partners');
   const connect = useTranslations('Home.connect');
   const [connecting, setConnecting] = useState<SamplePartner | null>(null);
@@ -41,18 +42,31 @@ export function PartnersCard() {
       <CardHeader
         id="partners"
         title={t('title')}
-        action={<CardLink href={SHELL_ROUTES.partners}>{t('seeAll')}</CardLink>}
+        action={
+          partners.length > 0 ? (
+            <CardLink href={SHELL_ROUTES.partners}>{t('seeAll')}</CardLink>
+          ) : undefined
+        }
       />
-      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:snap-none md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0">
-        {SAMPLE_PARTNERS.map((partner) => (
-          <PartnerCard
-            key={partner.id}
-            partner={partner}
-            isSent={sentIds.has(partner.id)}
-            onConnect={() => setConnecting(partner)}
-          />
-        ))}
-      </ul>
+      {partners.length === 0 ? (
+        <CardEmpty
+          icon="search-user"
+          title={t('emptyTitle')}
+          body={t('emptyBody', { exam: SAMPLE_EXAM.name })}
+          action={{ href: SHELL_ROUTES.partners, label: t('browse') }}
+        />
+      ) : (
+        <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:snap-none md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0">
+          {partners.map((partner) => (
+            <PartnerCard
+              key={partner.id}
+              partner={partner}
+              isSent={sentIds.has(partner.id)}
+              onConnect={() => setConnecting(partner)}
+            />
+          ))}
+        </ul>
+      )}
       <ConnectDialog partner={connecting} onCancel={() => setConnecting(null)} onSend={send} />
     </section>
   );

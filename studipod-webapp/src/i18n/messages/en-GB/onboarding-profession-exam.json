@@ -21,8 +21,8 @@
   },
   "Exam": {
     "title": "Which exam are you preparing for?",
-    "subtitle": "Showing exams in {article, select, the {the {country}} other {{country}}}. You can add more exams later.",
-    "subtitleNoCountry": "You can add more exams later.",
+    "subtitle": "Showing exams in {article, select, the {the {country}} other {{country}}}. You can add more from the Exam directory later.",
+    "subtitleNoCountry": "You can add more from the Exam directory later.",
     "loading": "Loading exams for {article, select, the {the {country}} other {{country}}}…",
     "loadingNoCountry": "Loading exams…",
     "loadErrorTitle": "We couldn’t load the exams",
@@ -50,9 +50,15 @@
     "secondExam": "Second exam",
     "remove": "Remove",
     "removeSecond": "Remove second exam",
-    "multiFootnote": "Your primary exam decides your first matches. Change it any time in My examinations.",
+    "multiFootnote": "Both exams shape your matches. Manage them any time in My examinations.",
     "close": "Close",
     "requestedTitle": "{count, plural, one {Exam requested} other {Exams requested}}",
-    "requestedBody": "{count, plural, one {We’ll email you when {names} is added.} other {We’ll email you when {names} are added.}} You can continue without choosing an exam, or pick the closest one for now."
+    "requestedBody": "{count, plural, one {We’ll email you when {names} is added.} other {We’ll email you when {names} are added.}} You can continue without choosing an exam, or pick the closest one for now.",
+    "Request": {
+      "body": "Our team reviews requests and adds exams with their formats and subjects. We’ll email you when it’s ready.",
+      "footnote": "Meanwhile, you can continue with the closest exam and add yours from the Exam directory once it’s listed.",
+      "sentTitle": "Exam request sent",
+      "sentBody": "We’ll email you when {exam} is available."
+    }
   }
 }

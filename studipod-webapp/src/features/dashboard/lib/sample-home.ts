@@ -65,9 +65,9 @@ export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
     reasons: [
       'Same exam: Final FRCA',
       'Free Tue & Thu evenings, like you',
-      'Strong in Physics — your weak area',
+      'Not weak in Physics — your weak area',
     ],
-    reasonsShort: ['Same exam: Final FRCA', 'Free Tue & Thu evenings', 'Strong in Physics'],
+    reasonsShort: ['Same exam: Final FRCA', 'Free Tue & Thu evenings', 'Not weak in Physics'],
   },
   {
     id: 'tw',
@@ -79,8 +79,8 @@ export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
     city: 'Bristol',
     exam: 'Final FRCA',
     match: 90,
-    reasons: ['Same exam: Final FRCA', 'Free weekend mornings', 'Also revising Pharmacology'],
-    reasonsShort: ['Same exam: Final FRCA', 'Free weekend mornings', 'Also revising Pharmacology'],
+    reasons: ['Same exam: Final FRCA', 'Free weekend mornings', 'Same subject: Pharmacology'],
+    reasonsShort: ['Same exam: Final FRCA', 'Free weekend mornings', 'Same subject: Pharmacology'],
   },
   {
     id: 'hl',
@@ -158,21 +158,36 @@ const GROUPS: readonly SampleGroup[] = [
   },
 ];
 
-/** Four suggestions on a busy Home; six for a new candidate with nothing else to show. */
-export function sampleGroups(isNewCandidate: boolean): readonly SampleGroup[] {
-  return isNewCandidate ? GROUPS : GROUPS.slice(0, 4);
+/**
+ * Four suggestions on a busy Home; six for a new candidate with nothing else to show; none
+ * when there are no groups for the exam yet (the `empty` preview).
+ */
+export function sampleGroups(preview: HomePreview): readonly SampleGroup[] {
+  if (preview === 'empty') return [];
+  return isNewCandidatePreview(preview) ? GROUPS : GROUPS.slice(0, 4);
+}
+
+/** Partner suggestions; none yet in the `empty` preview. */
+export function samplePartners(preview: HomePreview): readonly SamplePartner[] {
+  return preview === 'empty' ? [] : SAMPLE_PARTNERS;
 }
 
 export const SAMPLE_PROFILE_COMPLETION = 90;
-
-export const GETTING_STARTED = ['connect', 'book', 'practise'] as const;
 
 /**
  * Which Home to show. Only `default` is real once data exists; the others let the states
  * from the design be reviewed with `?preview=` while Home runs on sample data.
  */
-export const HOME_PREVIEWS = ['default', 'soon', 'new', 'error', 'loading'] as const;
+export const HOME_PREVIEWS = ['default', 'soon', 'new', 'empty', 'error', 'loading'] as const;
 export type HomePreview = (typeof HOME_PREVIEWS)[number];
+
+/**
+ * A candidate who has just finished onboarding: nothing booked or practised yet. `empty` is
+ * the same candidate when there are no partner suggestions or study groups for the exam yet.
+ */
+export function isNewCandidatePreview(preview: HomePreview): boolean {
+  return preview === 'new' || preview === 'empty';
+}
 
 export function parseHomePreview(value: unknown): HomePreview {
   return HOME_PREVIEWS.find((preview) => preview === value) ?? 'default';

@@ -152,7 +152,9 @@ describe('ExamStep', () => {
     renderStep(<ExamStep progress={ukProgress()} />);
 
     expect(
-      screen.getByText('Showing exams in the United Kingdom. You can add more exams later.'),
+      screen.getByText(
+        'Showing exams in the United Kingdom. You can add more from the Exam directory later.',
+      ),
     ).toBeTruthy();
     expect(screen.getByText('Loading exams for the United Kingdom…')).toBeTruthy();
     expect(screen.queryByText('Optional')).toBeNull();
@@ -258,8 +260,8 @@ describe('ExamStep', () => {
     await waitFor(() =>
       expect(toast.notify.success).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'Request sent',
-          description: 'We’ll email you when MRCOG Part 3 is in the directory.',
+          title: 'Exam request sent',
+          description: 'We’ll email you when MRCOG Part 3 is available.',
         }),
       ),
     );
@@ -337,7 +339,7 @@ describe('ExamStep', () => {
 
     expect(await within(dialog).findByText('We couldn’t send your request')).toBeTruthy();
     expect(toast.notify.success).not.toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Request sent' }),
+      expect.objectContaining({ title: 'Exam request sent' }),
     );
     expect(screen.queryByText('Exam requested')).toBeNull();
   });

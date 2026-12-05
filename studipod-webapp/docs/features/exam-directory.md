@@ -60,8 +60,9 @@ tablet and desktop. Sending closes it and shows "Request sent".
 - **My exams**: starts on Medical and the home country. Nothing is sent yet.
 - **Onboarding**: sends to the onboarding request endpoint, offering the countries from
   Step 2 (home first). There's no Category, because the profession chosen in Step 1 already
-  gives the field and the endpoint takes none. While sending it shows "Sending…"; if sending
-  fails it stays open with "We couldn’t send your request".
+  gives the field and the endpoint takes none. Its description, footnote and toast use
+  onboarding's own wording ("Exam request sent"). While sending it shows "Sending…"; if
+  sending fails it stays open with "We couldn’t send your request".
 
 ## States
 

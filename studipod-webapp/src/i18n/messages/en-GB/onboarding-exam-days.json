@@ -36,7 +36,7 @@
     "startTime": "Start time for {date}",
     "endTime": "End time for {date}",
     "endBeforeStart": "Choose an end time after the start time",
-    "footnote": "Times are in {timezone} ({offset}). Change them later in My exams.",
+    "footnote": "Times are in {timezone} ({offset}).",
     "cardDate": "{weekday} {day} {month} {year}",
     "shortDate": "{weekday} {day} {month}",
     "fullDate": "{weekday} {day} {month} {year}",

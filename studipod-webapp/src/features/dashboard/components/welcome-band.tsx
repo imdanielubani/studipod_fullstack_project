@@ -13,7 +13,6 @@ import { formatExamDate, formatTime } from '../lib/format';
 import {
   dayPart,
   daysUntil,
-  GETTING_STARTED,
   SAMPLE_EXAM,
   SAMPLE_TILES,
   SAMPLE_UNREAD_CONVERSATIONS,
@@ -26,7 +25,7 @@ type WelcomeBandProps = {
   firstName?: string;
   now: Date;
   session: SessionTiming;
-  /** A new candidate sees the getting-started steps instead of this week's numbers. */
+  /** A new candidate gets the welcome, and the tiles read zero with "None booked yet" etc. */
   isNewCandidate: boolean;
   /** Booking stays locked until the email address is verified. */
   canBook: boolean;
@@ -34,8 +33,8 @@ type WelcomeBandProps = {
 
 /**
  * Welcome band (design "Welcome band"): greeting and exam countdown, quick actions, then
- * this week's four tiles, or the three getting-started steps for a new candidate. Phones get
- * one full-width "Find a partner" and a 2×2 grid; the band lays out by its own width, so the
+ * this week's four tiles (zero, with what's missing, for a new candidate). Phones get one
+ * full-width "Find a partner" and a 2×2 grid; the band lays out by its own width, so the
  * tiles sit four across once there is room (wide laptop and desktop).
  */
 export function WelcomeBand({
@@ -132,23 +131,26 @@ export function WelcomeBand({
         </div>
       </div>
 
-      {isNewCandidate ? (
-        <GettingStarted />
-      ) : (
-        <ul
-          aria-label={t('tiles.label')}
-          className="grid grid-cols-2 gap-2 md:gap-4 @min-[880px]/home:grid-cols-4"
-        >
-          {SAMPLE_TILES.map((tile) => (
-            <Tile key={tile.id} tile={tile} session={session} />
-          ))}
-        </ul>
-      )}
+      <ul
+        aria-label={t('tiles.label')}
+        className="grid grid-cols-2 gap-2 md:gap-4 @min-[880px]/home:grid-cols-4"
+      >
+        {SAMPLE_TILES.map((tile) => (
+          <Tile key={tile.id} tile={tile} session={session} isEmpty={isNewCandidate} />
+        ))}
+      </ul>
     </section>
   );
 }
 
-function Tile({ tile, session }: { tile: HomeTile; session: SessionTiming }) {
+type TileProps = {
+  tile: HomeTile;
+  session: SessionTiming;
+  /** Nothing yet: the value reads 0 and the helper says what's missing. */
+  isEmpty: boolean;
+};
+
+function Tile({ tile, session, isEmpty }: TileProps) {
   const t = useTranslations('Home.tiles');
   const values = {
     goal: SAMPLE_WEEKLY_GOAL,
@@ -156,7 +158,10 @@ function Tile({ tile, session }: { tile: HomeTile; session: SessionTiming }) {
     day: session.day,
     time: formatTime(session.start),
   };
-  const value = tile.id === 'practice' ? t('practice.value', { hours: tile.value }) : tile.value;
+  const count = isEmpty ? 0 : tile.value;
+  const value = tile.id === 'practice' ? t('practice.value', { hours: count }) : count;
+  const helper = isEmpty ? t(`${tile.id}.empty`) : t(`${tile.id}.helper`, values);
+  const helperShort = isEmpty ? t(`${tile.id}.emptyShort`) : t(`${tile.id}.helperShort`, values);
   return (
     <li className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3 transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong md:gap-2 md:p-4">
       <p className="flex items-center gap-2 text-caption font-medium text-fg-secondary">
@@ -166,54 +171,9 @@ function Tile({ tile, session }: { tile: HomeTile; session: SessionTiming }) {
       </p>
       <p className="text-h3 font-semibold text-fg md:text-h2 md:font-bold">{value}</p>
       <p className="text-caption text-fg-tertiary">
-        <span className="md:hidden">{t(`${tile.id}.helperShort`, values)}</span>
-        <span className="hidden md:inline">{t(`${tile.id}.helper`, values)}</span>
+        <span className="md:hidden">{helperShort}</span>
+        <span className="hidden md:inline">{helper}</span>
       </p>
     </li>
-  );
-}
-
-/**
- * Getting started (new candidate, tablet and desktop): three numbered steps, the current
- * one outlined in blue with a filled number. Phones skip it; the band's button is the step.
- */
-function GettingStarted() {
-  const t = useTranslations('Home.gettingStarted');
-  return (
-    <ol
-      aria-label={t('label')}
-      className="hidden flex-col gap-3 md:flex @min-[880px]/home:flex-row @min-[880px]/home:items-stretch"
-    >
-      {GETTING_STARTED.map((step, index) => {
-        const isCurrent = index === 0;
-        return (
-          <li
-            key={step}
-            aria-current={isCurrent ? 'step' : undefined}
-            className={cn(
-              'flex flex-1 items-start gap-3 rounded-lg border bg-surface p-4',
-              isCurrent ? 'border-focus' : 'border-line',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'grid size-7 shrink-0 place-items-center rounded-full text-caption font-medium',
-                isCurrent ? 'bg-action-primary text-on-brand' : 'bg-subtle text-fg-secondary',
-              )}
-            >
-              {index + 1}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="text-body-md font-medium text-fg">
-                {t(`${step}.title`)}
-                {isCurrent ? <span className="sr-only"> ({t('current')})</span> : null}
-              </p>
-              <p className="text-body-sm text-fg-secondary">{t(`${step}.body`)}</p>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

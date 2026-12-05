@@ -9,7 +9,7 @@
     },
     "welcomeNew": "Welcome to StudiPod, {name}",
     "welcomeNewNoName": "Welcome to StudiPod",
-    "welcomeNewBody": "Your profile is ready. Here’s how to get your first practice session.",
+    "welcomeNewBody": "Your profile is ready. Find a partner to book your first practice session.",
     "welcomeNewBodyShort": "Your profile is ready. Start by connecting with a partner.",
     "examLine": "{exam} · {date} · {days, plural, one {# day} other {# days}} to go",
     "examLineShort": "{exam} · {days, plural, one {# day} other {# days}} to go",
@@ -17,48 +17,40 @@
     "findPartner": "Find a partner",
     "bookSession": "Book a session",
     "bookLocked": "Verify your email to book sessions.",
-    "gettingStarted": {
-      "label": "Getting started",
-      "current": "Current step",
-      "connect": {
-        "title": "Connect with a partner",
-        "body": "Send a request to someone who matches you."
-      },
-      "book": {
-        "title": "Book your first session",
-        "body": "Pick a time that works in both timezones."
-      },
-      "practise": {
-        "title": "Practise together on video",
-        "body": "Your sessions and partners show up here as you practise."
-      }
-    },
     "tiles": {
       "label": "This week at a glance",
       "sessions": {
         "label": "Sessions this week",
         "short": "This week",
         "helper": "Booked · goal {goal}",
-        "helperShort": "booked · goal {goal}"
+        "helperShort": "booked · goal {goal}",
+        "empty": "None booked yet",
+        "emptyShort": "none booked yet"
       },
       "practice": {
         "label": "Practice time",
         "short": "Practice time",
         "value": "{hours} h",
         "helper": "Practised so far",
-        "helperShort": "practised so far"
+        "helperShort": "practised so far",
+        "empty": "No practice yet",
+        "emptyShort": "no practice yet"
       },
       "unread": {
         "label": "Unread messages",
         "short": "Unread",
         "helper": "In {count, plural, one {# conversation} other {# conversations}}",
-        "helperShort": "messages"
+        "helperShort": "messages",
+        "empty": "No messages yet",
+        "emptyShort": "no messages yet"
       },
       "upcoming": {
         "label": "Upcoming sessions",
         "short": "Upcoming",
         "helper": "Next: {day, select, today {today} other {tomorrow}}, {time}",
-        "helperShort": "Next: {day, select, today {today} other {tomorrow}} {time}"
+        "helperShort": "Next: {day, select, today {today} other {tomorrow}} {time}",
+        "empty": "Nothing booked yet",
+        "emptyShort": "nothing booked yet"
       }
     },
     "nextSession": {
@@ -92,7 +84,10 @@
       "connect": "Connect",
       "connectLabel": "Connect with {name}",
       "requestSent": "Request sent",
-      "requestSentLabel": "Request sent to {name}"
+      "requestSentLabel": "Request sent to {name}",
+      "emptyTitle": "No partner suggestions yet",
+      "emptyBody": "We’ll suggest partners as more candidates prepare for {exam}.",
+      "browse": "Browse partners"
     },
     "connect": {
       "title": "Connect with {name}",
@@ -119,7 +114,10 @@
       "request": "Request",
       "requestLabel": "Request to join {name}",
       "joined": "Joined",
-      "requested": "Requested"
+      "requested": "Requested",
+      "emptyTitle": "No study groups yet",
+      "emptyBody": "Groups for your exam will show up here.",
+      "browse": "Browse groups"
     },
     "profile": {
       "complete": "Profile {percent}% complete",

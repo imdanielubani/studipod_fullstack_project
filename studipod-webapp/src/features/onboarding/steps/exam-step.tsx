@@ -48,6 +48,7 @@ function initialDrafts(saved: readonly ExamChoice[] | undefined): ExamDraft[] {
 export function ExamStep({ progress }: StepProps) {
   const t = useTranslations('Onboarding.Exam');
   const common = useTranslations('Onboarding.Common');
+  const requestCopy = useTranslations('Onboarding.Exam.Request');
   const locale = useLocale();
   const { save, goBack, isSaving, hasError } = useSaveStep('exam');
 
@@ -321,6 +322,12 @@ export function ExamStep({ progress }: StepProps) {
           (await loadOnboardingApi()).requestExam({ country, name, details })
         }
         onSent={({ name }) => addRequested(name)}
+        copy={{
+          body: requestCopy('body'),
+          footnote: requestCopy('footnote'),
+          sentTitle: requestCopy('sentTitle'),
+          sentBody: (exam) => requestCopy('sentBody', { exam }),
+        }}
       />
     </>
   );
