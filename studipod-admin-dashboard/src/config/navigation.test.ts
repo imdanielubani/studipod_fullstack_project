@@ -22,12 +22,12 @@ describe('navigation config', () => {
     ]);
     expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(13);
     expect(allPages).toHaveLength(37);
-    // Dashboard and Analytics are single links in the sidebar.
+    // Dashboard, Users and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)
         .filter((group) => group.isDirectLink)
         .map((group) => group.key),
-    ).toEqual(['dashboard', 'analytics']);
+    ).toEqual(['dashboard', 'users', 'analytics']);
   });
 
   it('gives every page a unique key and address', () => {

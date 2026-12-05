@@ -75,6 +75,7 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
         key: 'users',
         label: 'Users',
         icon: Users,
+        isDirectLink: true,
         pages: [
           {
             key: 'all-users',

@@ -33,7 +33,7 @@ const administrator: ShellAdministrator = {
   photoUrl: null,
   roleLabel: 'Super Admin',
   signInLine: 'Signed in today at 08:14 · Lagos, NG',
-  permissions: ['dashboard.view', 'users.view', 'tickets.view'],
+  permissions: ['dashboard.view', 'users.view', 'exams.view', 'tickets.view'],
 };
 
 function renderShell(onSignOut = vi.fn()) {
@@ -77,18 +77,17 @@ describe('AppShell', () => {
     mockMatchMedia(1440);
   });
 
-  it('shows only permitted groups and opens the current page’s group (a user inside All users)', () => {
+  it('shows only permitted groups and marks Users current on a user’s profile', () => {
     renderShell();
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
 
-    expect(within(nav).getByRole('button', { name: 'Users' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(within(nav).getByRole('link', { name: 'All users' })).toHaveAttribute(
+    // Users has a single page, so it is a plain link with no dropdown.
+    expect(within(nav).getByRole('link', { name: 'Users' })).toHaveAttribute(
       'aria-current',
       'page',
     );
+    expect(within(nav).getByRole('link', { name: 'Users' })).toHaveAttribute('href', '/users');
+    expect(within(nav).queryByRole('button', { name: 'Users' })).not.toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: 'Support' })).toBeInTheDocument();
     expect(within(nav).queryByRole('button', { name: 'Billing' })).not.toBeInTheDocument();
     expect(within(nav).queryByText('Business')).not.toBeInTheDocument();
@@ -103,7 +102,8 @@ describe('AppShell', () => {
       'aria-expanded',
       'true',
     );
-    expect(within(nav).getByRole('button', { name: 'Users' })).toHaveAttribute(
+    fireEvent.click(within(nav).getByRole('button', { name: 'Examinations' }));
+    expect(within(nav).getByRole('button', { name: 'Support' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
@@ -125,15 +125,15 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(useShellStore.getState().sidebarMode).toBe('collapsed');
 
-    const usersButton = screen.getByRole('button', { name: 'Users' });
+    const examsButton = screen.getByRole('button', { name: 'Examinations' });
     // detail: 0 is how browsers report a keyboard-activated click.
-    fireEvent.click(usersButton, { detail: 0 });
-    const flyout = screen.getByRole('group', { name: 'Users' });
-    expect(within(flyout).getByRole('link', { name: 'All users' })).toHaveFocus();
+    fireEvent.click(examsButton, { detail: 0 });
+    const flyout = screen.getByRole('group', { name: 'Examinations' });
+    expect(within(flyout).getByRole('link', { name: 'Exam catalogue' })).toHaveFocus();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('group', { name: 'Users' })).not.toBeInTheDocument();
-    expect(usersButton).toHaveFocus();
+    expect(screen.queryByRole('group', { name: 'Examinations' })).not.toBeInTheDocument();
+    expect(examsButton).toHaveFocus();
   });
 
   it('starts collapsed on tablets in auto mode', () => {
