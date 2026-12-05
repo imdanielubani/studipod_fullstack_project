@@ -34,11 +34,11 @@ export function AuthShell({
 
   return (
     <PageTransition>
-      <div className="flex min-h-dvh flex-col bg-surface md:bg-subtle md:p-8 lg:h-dvh lg:min-h-[640px]">
-        <div className="flex flex-1 flex-col md:rounded-2xl md:bg-surface md:p-4 md:shadow-elevation-sm lg:flex-row">
+      <div className="flex min-h-dvh flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:bg-subtle md:p-8 lg:h-dvh lg:min-h-[640px] phone-landscape:bg-surface phone-landscape:p-0">
+        <div className="flex flex-1 flex-col md:rounded-2xl md:bg-surface md:p-4 md:shadow-elevation-sm lg:flex-row phone-landscape:rounded-none phone-landscape:p-0 phone-landscape:shadow-none">
           {/* Phones: brand band. */}
           <TransitionAnchor name="auth-brand-band">
-            <header className="flex flex-col gap-4 px-5 py-6 bg-brand-glow md:hidden">
+            <header className="flex flex-col gap-4 px-5 py-6 bg-brand-glow md:hidden phone-landscape:flex">
               <Image
                 src="/images/studipod-logo-reverse.png"
                 alt={t('logoAlt')}
@@ -56,7 +56,7 @@ export function AuthShell({
 
           {/* Tablet: banner on top. Desktop: panel on the left. */}
           <TransitionAnchor name="auth-brand-panel">
-            <aside className="hidden shrink-0 flex-col gap-10 overflow-hidden rounded-xl p-10 bg-brand-glow md:flex lg:w-[45%] lg:max-w-[620px] lg:justify-between">
+            <aside className="hidden shrink-0 flex-col gap-10 overflow-hidden rounded-xl p-10 bg-brand-glow md:flex lg:w-[45%] lg:max-w-[620px] lg:justify-between phone-landscape:hidden">
               <div className="flex items-center justify-between">
                 <Image
                   src="/images/studipod-logo-reverse.png"
@@ -105,7 +105,7 @@ export function AuthShell({
 
           <main
             className={cn(
-              'flex flex-1 flex-col items-center px-5 py-6 md:justify-center md:p-10 lg:overflow-y-auto lg:py-6',
+              'flex flex-1 flex-col items-center px-5 py-6 md:justify-center md:p-10 lg:overflow-y-auto lg:py-6 phone-landscape:px-5 phone-landscape:py-6',
               centreOnMobile && 'justify-center',
             )}
           >

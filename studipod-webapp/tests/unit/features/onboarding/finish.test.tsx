@@ -49,7 +49,7 @@ const PROGRESS: OnboardingProgress = {
 const MATCHES: readonly PartnerMatch[] = [
   {
     id: 'p1',
-    displayName: 'Chidi O.',
+    displayName: 'Chidi Okafor',
     profession: 'Medical doctor',
     city: 'Leeds',
     availability: 'free Tue & Thu evenings',
@@ -58,7 +58,7 @@ const MATCHES: readonly PartnerMatch[] = [
   },
   {
     id: 'p2',
-    displayName: 'Sarah K.',
+    displayName: 'Sarah Kelly',
     profession: 'Medical doctor',
     city: 'Manchester',
     availability: 'free Mon evenings',
@@ -67,7 +67,7 @@ const MATCHES: readonly PartnerMatch[] = [
   },
   {
     id: 'p3',
-    displayName: 'Rahul P.',
+    displayName: 'Rahul Patel',
     profession: 'Medical doctor',
     city: 'Edinburgh',
     availability: 'free Sat mornings',
@@ -175,7 +175,7 @@ describe('AllSetView', () => {
       'listitem',
     );
     expect(rows).toHaveLength(3);
-    expect(within(rows[0]!).getByText('Chidi O.')).toBeTruthy();
+    expect(within(rows[0]!).getByText('Chidi Okafor')).toBeTruthy();
     expect(
       within(rows[0]!).getByText('Medical doctor · Leeds · free Tue & Thu evenings'),
     ).toBeTruthy();
@@ -338,7 +338,7 @@ describe('Profile photo', () => {
 
 describe('helpers', () => {
   it('builds initials from a display name', () => {
-    expect(initialsOf('Chidi O.')).toBe('CO');
+    expect(initialsOf('Chidi Okafor')).toBe('CO');
     expect(initialsOf('sarah')).toBe('S');
   });
 

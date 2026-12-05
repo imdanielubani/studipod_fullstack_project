@@ -315,7 +315,7 @@ describe('VisibilityStep', () => {
     ).toBe(true);
 
     expect(screen.getByText('DU')).toBeTruthy();
-    expect(screen.getByText('Daniel U.')).toBeTruthy();
+    expect(screen.getByText('Daniel Ubani')).toBeTruthy();
     expect(
       await screen.findByText('Medical doctor · Postgraduate degree', {}, { timeout: 3_000 }),
     ).toBeTruthy();

@@ -135,7 +135,6 @@
     "Preview": {
       "title": "How others see you",
       "nameFallback": "You",
-      "displayName": "{firstName} {lastInitial}.",
       "separator": " · ",
       "exam": "Exam",
       "location": "Location",

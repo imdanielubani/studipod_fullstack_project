@@ -61,15 +61,15 @@ export const FINAL_FRCA: SampleExam = {
   ],
   weakAreas: ['Physics & clinical measurement', 'Paediatric anaesthesia'],
   upcoming: [
-    { id: 'u1', topic: 'Pharmacology practice', partner: 'Sarah K.', inDays: 0, hour: 19 },
+    { id: 'u1', topic: 'Pharmacology practice', partner: 'Sarah Kelly', inDays: 0, hour: 19 },
     {
       id: 'u2',
       topic: 'Physics & clinical measurement',
-      partner: 'Rahul P.',
+      partner: 'Rahul Patel',
       inDays: 2,
       hour: 10,
     },
-    { id: 'u3', topic: 'Exam practice', partner: 'Chidi O.', inDays: 5, hour: 19 },
+    { id: 'u3', topic: 'Exam practice', partner: 'Chidi Okafor', inDays: 5, hour: 19 },
   ],
 };
 

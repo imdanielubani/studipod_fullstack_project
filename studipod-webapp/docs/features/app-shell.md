@@ -22,6 +22,15 @@ side padding, so search and the avatar line up with the content's edges. On tabl
 the content scrolls; on phones the page scrolls under the sticky bars. The sidebar choice
 is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal is stored.
 
+Devices:
+
+- Notches and the home indicator: the page pads only the sides (landscape notch); the bars
+  and footers that touch the top or bottom edge pad themselves, so full-height layouts
+  stay exactly one screen tall.
+- A phone on its side (768–1023px wide, under 660px tall): the rail scrolls as a whole, and
+  sign-in and onboarding drop the framed tablet card and use the phone header.
+- On touch screens text fields use 16px text, so iOS doesn't zoom into a field on tap.
+
 ## Pieces
 
 - **Sidebar** (`sidebar.tsx`, `nav-link.tsx`, `upgrade-card.tsx`): Main menu, Study and

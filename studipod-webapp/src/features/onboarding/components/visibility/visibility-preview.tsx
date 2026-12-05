@@ -42,11 +42,8 @@ export function VisibilityPreview({
 
   const firstName = candidate?.firstName.trim() ?? '';
   const lastName = candidate?.lastName.trim() ?? '';
-  const name = firstName
-    ? lastName
-      ? t('displayName', { firstName, lastInitial: lastName[0]?.toUpperCase() ?? '' })
-      : firstName
-    : t('nameFallback');
+  // Partners see the full name, so the preview shows it too.
+  const name = firstName ? [firstName, lastName].filter(Boolean).join(' ') : t('nameFallback');
   const initials = `${(firstName || name)[0] ?? ''}${lastName[0] ?? ''}`.toUpperCase();
 
   const identityLine = [

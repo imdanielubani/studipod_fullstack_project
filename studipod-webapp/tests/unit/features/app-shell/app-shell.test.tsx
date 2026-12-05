@@ -91,7 +91,7 @@ describe('search', () => {
       'actions',
     ]);
     expect(searchResults('maya pharm').map((result) => result.label)).toEqual([
-      'Maya T. · Pharmacology',
+      'Maya Thompson · Pharmacology',
     ]);
     expect(searchResults('zzz')).toEqual([]);
   });

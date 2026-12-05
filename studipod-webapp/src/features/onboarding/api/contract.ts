@@ -195,7 +195,7 @@ export type OnboardingProgress = {
 
 export type PartnerMatch = {
   id: string;
-  /** "Chidi O." */
+  /** "Chidi Okafor" */
   displayName: string;
   /** "Medical doctor" */
   profession: string;

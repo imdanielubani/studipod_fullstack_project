@@ -121,18 +121,18 @@ describe('HomeDashboard', () => {
 
   it('sends a connection request from the popup and confirms it', () => {
     renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma N.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Connect with Ifeoma N.' });
+    const dialog = screen.getByRole('dialog', { name: 'Connect with Ifeoma Nwosu' });
     const message = within(dialog).getByRole('textbox', { name: /Message/ });
     expect((message as HTMLTextAreaElement).value).toContain('Hi Ifeoma');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
 
-    expect(screen.getByRole('button', { name: 'Request sent to Ifeoma N.' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Request sent to Ifeoma Nwosu' })).toBeTruthy();
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Connection request sent',
-        description: 'We’ll let you know when Ifeoma N. replies.',
+        description: 'We’ll let you know when Ifeoma Nwosu replies.',
       }),
     );
   });

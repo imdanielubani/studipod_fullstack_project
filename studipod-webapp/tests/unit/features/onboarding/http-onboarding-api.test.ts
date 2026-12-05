@@ -104,7 +104,7 @@ describe('createHttpOnboardingApi', () => {
   it('skips, restarts and finishes with suggested partners', async () => {
     const match = {
       id: 'p1',
-      displayName: 'Chidi O.',
+      displayName: 'Chidi Okafor',
       profession: 'Medical doctor',
       city: 'Leeds',
       availability: 'free Tue & Thu evenings',

@@ -202,7 +202,7 @@ function candidate(seed: CandidateSeed): Candidate {
 export const CANDIDATES: readonly Candidate[] = [
   candidate({
     id: 'ifeoma',
-    name: 'Ifeoma N.',
+    name: 'Ifeoma Nwosu',
     initials: 'IN',
     tone: 'green',
     city: 'Birmingham',
@@ -221,7 +221,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'tom',
-    name: 'Tom W.',
+    name: 'Tom Walker',
     initials: 'TW',
     tone: 'brand',
     city: 'Bristol',
@@ -239,7 +239,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'hannah',
-    name: 'Hannah L.',
+    name: 'Hannah Lewis',
     initials: 'HL',
     tone: 'rose',
     city: 'Glasgow',
@@ -254,7 +254,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'aisha',
-    name: 'Aisha R.',
+    name: 'Aisha Rahman',
     initials: 'AR',
     tone: 'amber',
     city: 'Cardiff',
@@ -269,7 +269,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'james',
-    name: 'James M.',
+    name: 'James Mitchell',
     initials: 'JM',
     tone: 'blue',
     city: 'Newcastle',
@@ -284,7 +284,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'oluwaseun',
-    name: 'Oluwaseun B.',
+    name: 'Oluwaseun Bello',
     initials: 'OB',
     tone: 'green',
     city: 'Lagos',
@@ -306,7 +306,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'mei',
-    name: 'Mei C.',
+    name: 'Mei Chen',
     initials: 'MC',
     tone: 'blue',
     city: 'London',
@@ -322,7 +322,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'niamh',
-    name: 'Niamh K.',
+    name: 'Niamh Keane',
     initials: 'NK',
     tone: 'rose',
     city: 'Dublin',
@@ -340,7 +340,7 @@ export const CANDIDATES: readonly Candidate[] = [
   }),
   candidate({
     id: 'priya',
-    name: 'Priya S.',
+    name: 'Priya Sharma',
     initials: 'PS',
     tone: 'amber',
     city: 'Leicester',
@@ -423,7 +423,7 @@ export type Partner = {
 export const SAMPLE_PARTNERS: readonly Partner[] = [
   {
     id: 'chidi',
-    name: 'Chidi O.',
+    name: 'Chidi Okafor',
     firstName: 'Chidi',
     profession: 'Medical doctor',
     initials: 'CO',
@@ -436,7 +436,7 @@ export const SAMPLE_PARTNERS: readonly Partner[] = [
   },
   {
     id: 'sarah',
-    name: 'Sarah K.',
+    name: 'Sarah Kelly',
     firstName: 'Sarah',
     profession: 'Medical doctor',
     initials: 'SK',
@@ -449,7 +449,7 @@ export const SAMPLE_PARTNERS: readonly Partner[] = [
   },
   {
     id: 'rahul',
-    name: 'Rahul P.',
+    name: 'Rahul Patel',
     firstName: 'Rahul',
     profession: 'Medical doctor',
     initials: 'RP',
@@ -462,7 +462,7 @@ export const SAMPLE_PARTNERS: readonly Partner[] = [
   },
   {
     id: 'ben',
-    name: 'Ben T.',
+    name: 'Ben Turner',
     firstName: 'Ben',
     profession: 'Medical doctor',
     initials: 'BT',
@@ -492,7 +492,7 @@ export type PartnerRequest = {
 export const SAMPLE_REQUESTS: readonly PartnerRequest[] = [
   {
     id: 'grace',
-    name: 'Grace E.',
+    name: 'Grace Eze',
     firstName: 'Grace',
     profession: 'Medical doctor',
     initials: 'GE',
@@ -506,7 +506,7 @@ export const SAMPLE_REQUESTS: readonly PartnerRequest[] = [
   },
   {
     id: 'kwame',
-    name: 'Kwame A.',
+    name: 'Kwame Asante',
     firstName: 'Kwame',
     profession: 'Medical doctor',
     initials: 'KA',

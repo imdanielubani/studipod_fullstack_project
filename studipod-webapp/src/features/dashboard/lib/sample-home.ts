@@ -30,7 +30,7 @@ export type SamplePerson = { name: string; initials: string; tone: AvatarTone };
 
 export const SAMPLE_NEXT_SESSION = {
   topic: 'Pharmacology practice',
-  partner: { name: 'Sarah K.', initials: 'SK', tone: 'rose' } satisfies SamplePerson,
+  partner: { name: 'Sarah Kelly', initials: 'SK', tone: 'rose' } satisfies SamplePerson,
   /** Local start time and length; the session is today, or tomorrow once today's has ended. */
   startHour: 19,
   minutes: 60,
@@ -54,7 +54,7 @@ export type SamplePartner = SamplePerson & {
 export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
   {
     id: 'in',
-    name: 'Ifeoma N.',
+    name: 'Ifeoma Nwosu',
     firstName: 'Ifeoma',
     initials: 'IN',
     tone: 'green',
@@ -71,7 +71,7 @@ export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
   },
   {
     id: 'tw',
-    name: 'Tom W.',
+    name: 'Tom Walker',
     firstName: 'Tom',
     initials: 'TW',
     tone: 'brand',
@@ -84,7 +84,7 @@ export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
   },
   {
     id: 'hl',
-    name: 'Hannah L.',
+    name: 'Hannah Lewis',
     firstName: 'Hannah',
     initials: 'HL',
     tone: 'rose',

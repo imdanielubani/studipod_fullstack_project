@@ -89,7 +89,7 @@ export function usePrimaryExamName(progress: OnboardingProgress | undefined) {
   return { name, isSettled };
 }
 
-/** "Chidi O." → "CO". */
+/** "Chidi Okafor" → "CO". */
 export function initialsOf(displayName: string): string {
   return displayName
     .split(/\s+/)

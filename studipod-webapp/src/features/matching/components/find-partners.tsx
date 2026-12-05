@@ -237,12 +237,18 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
       </header>
       <h1 className="sr-only md:hidden">{t('title')}</h1>
 
-      <PartnersTabs
-        value={tab}
-        counts={{ partners: partners.length, requests: received.length }}
-        onChange={changeTab}
-        idFor={idFor}
-      />
+      {/* Phones: pinned under the top bar (with Discover's search below it), so only the list scrolls. */}
+      <div
+        data-pinned-toolbar
+        className="sticky top-14 z-20 -mx-4 -mt-4 -mb-3 bg-canvas px-4 pt-4 pb-3 md:static md:m-0 md:bg-transparent md:p-0"
+      >
+        <PartnersTabs
+          value={tab}
+          counts={{ partners: partners.length, requests: received.length }}
+          onChange={changeTab}
+          idFor={idFor}
+        />
+      </div>
 
       <div
         key={tab}

@@ -244,8 +244,8 @@ describe('ExamDetail', () => {
     expect(within(physics).getByText('Mon 23 Nov')).toBeTruthy();
 
     const upcoming = screen.getByRole('region', { name: 'Upcoming for this exam' });
-    expect(within(upcoming).getByText('Today · 19:00 · Sarah K.')).toBeTruthy();
-    expect(within(upcoming).getByText('Sat 28 Nov · 10:00 · Rahul P.')).toBeTruthy();
+    expect(within(upcoming).getByText('Today · 19:00 · Sarah Kelly')).toBeTruthy();
+    expect(within(upcoming).getByText('Sat 28 Nov · 10:00 · Rahul Patel')).toBeTruthy();
     expect(usePageHeaderStore.getState().header).toMatchObject({
       title: 'Final FRCA',
       backHref: '/my-exams',

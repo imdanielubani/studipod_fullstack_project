@@ -55,7 +55,7 @@ const PHOTO_WEIGHT = 10;
 const MATCHES: readonly PartnerMatch[] = [
   {
     id: 'p1',
-    displayName: 'Chidi O.',
+    displayName: 'Chidi Okafor',
     profession: 'Medical doctor',
     city: 'Leeds',
     availability: 'free Tue & Thu evenings',
@@ -64,7 +64,7 @@ const MATCHES: readonly PartnerMatch[] = [
   },
   {
     id: 'p2',
-    displayName: 'Sarah K.',
+    displayName: 'Sarah Kelly',
     profession: 'Medical doctor',
     city: 'Manchester',
     availability: 'free Mon evenings',
@@ -73,7 +73,7 @@ const MATCHES: readonly PartnerMatch[] = [
   },
   {
     id: 'p3',
-    displayName: 'Rahul P.',
+    displayName: 'Rahul Patel',
     profession: 'Medical doctor',
     city: 'Edinburgh',
     availability: 'free Sat mornings',

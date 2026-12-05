@@ -30,14 +30,14 @@ export const SAMPLE_SEARCH_RESULTS: readonly SearchResult[] = [
   {
     id: 'p-sk',
     section: 'partners',
-    label: 'Sarah K. · Pharmacology, Physiology',
+    label: 'Sarah Kelly · Pharmacology, Physiology',
     href: SHELL_ROUTES.partners,
     avatar: { initials: 'SK', tone: 'rose' },
   },
   {
     id: 'p-mt',
     section: 'partners',
-    label: 'Maya T. · Pharmacology',
+    label: 'Maya Thompson · Pharmacology',
     href: SHELL_ROUTES.partners,
     avatar: { initials: 'MT', tone: 'green' },
   },

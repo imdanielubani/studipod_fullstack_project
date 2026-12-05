@@ -30,6 +30,10 @@ Discover · My partners · Requests, with counts. The tab is in the URL (`?tab=p
 `?tab=requests`; Discover is the default) without a navigation. Arrow keys, Home and End
 move between tabs. Phones show the tabs as a segmented control ("Partners · 4").
 
+On phones the tabs, and on Discover the search, the Filters button and the filter chips,
+are pinned under the top bar: scrolling the cards never moves them. The page doesn't
+rubber-band at either end there either.
+
 ## Discover
 
 | Width                   | Filters                                    | Grid      |
@@ -90,6 +94,10 @@ it stops or becomes a plain fade with reduced motion.
 - The phone profile is a tall sheet rather than a separate page, so it works like the
   other popups.
 - Sort is a dropdown on phones too (the design shows a sheet).
+- On phones the Filters button sits beside the search as a square button with the count
+  badge, so the pinned area stays short on small screens. Its spoken label still says
+  "Filters, 3 applied".
+- Names are shown in full ("Ifeoma Nwosu"), here and everywhere else in the app.
 - The connected profile and the requests use the same sample profile shape as Discover.
 
 ## Open questions

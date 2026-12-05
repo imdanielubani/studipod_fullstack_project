@@ -264,77 +264,91 @@ export function DiscoverView({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-3">
-          <div className="relative min-w-0 flex-[1_1_220px]">
-            <label htmlFor={searchId} className="sr-only">
-              {t('search.label')}
-            </label>
-            <ShellIcon
-              name="search"
-              size={18}
-              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-icon"
-            />
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              maxLength={MAX_QUERY_LENGTH}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setVisibleCount(PAGE_SIZE);
-              }}
-              placeholder={isWide ? t('search.placeholder') : t('search.placeholderShort')}
-              autoComplete="off"
+        {/* Phones: pinned below the tabs (see FindPartners), so only the cards scroll. */}
+        <div className="sticky top-[124px] z-10 -mx-4 -mt-4 -mb-4 flex flex-col gap-3 bg-canvas px-4 py-4 md:static md:m-0 md:gap-4 md:bg-transparent md:p-0">
+          <div className="flex gap-3 md:flex-wrap">
+            <div className="relative min-w-0 flex-1 md:flex-[1_1_220px]">
+              <label htmlFor={searchId} className="sr-only">
+                {t('search.label')}
+              </label>
+              <ShellIcon
+                name="search"
+                size={18}
+                className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-icon"
+              />
+              <input
+                id={searchId}
+                type="search"
+                value={query}
+                maxLength={MAX_QUERY_LENGTH}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+                placeholder={isWide ? t('search.placeholder') : t('search.placeholderShort')}
+                autoComplete="off"
+                className={cn(
+                  'h-11 w-full rounded-[10px] border border-line bg-surface pr-3 pl-10 text-body-md text-fg outline-none placeholder:text-fg-tertiary md:h-10',
+                  'transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong focus:border-focus focus:shadow-focus',
+                )}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsDrawerOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={t('filters.buttonLabel', { count: filterCount })}
               className={cn(
-                'h-11 w-full rounded-[10px] border border-line bg-surface pr-3 pl-10 text-body-md text-fg outline-none placeholder:text-fg-tertiary md:h-10',
-                'transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong focus:border-focus focus:shadow-focus',
+                'relative flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line bg-surface text-body-md font-medium text-fg max-md:w-11 md:h-10 md:px-3.5 xl:hidden',
+                'transition-[background-color,border-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-subtle active:scale-[0.98]',
+                'focus-visible:shadow-focus focus-visible:outline-none',
               )}
+            >
+              <ShellIcon name="menu" size={18} />
+              <span className="hidden md:inline">
+                {t('filters.button', { count: filterCount })}
+              </span>
+              {filterCount > 0 ? (
+                <span
+                  aria-hidden
+                  key={filterCount}
+                  className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 animate-pop place-items-center rounded-full border-2 border-canvas bg-action-primary px-1 text-caption font-semibold text-on-brand md:hidden"
+                >
+                  {filterCount}
+                </span>
+              ) : null}
+            </button>
+            <FilterMenu
+              prefix={t('sort.prefix')}
+              menuLabel={t('sort.menu')}
+              options={sortOptions}
+              value={sort}
+              onChange={setSort}
+              align="end"
+              className="hidden md:block"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setIsDrawerOpen(true)}
-            aria-haspopup="dialog"
-            aria-label={t('filters.buttonLabel', { count: filterCount })}
-            className={cn(
-              'flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-body-md font-medium text-fg md:h-10 xl:hidden',
-              'transition-[background-color,border-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-subtle active:scale-[0.98]',
-              'focus-visible:shadow-focus focus-visible:outline-none',
-            )}
-          >
-            <ShellIcon name="menu" size={18} />
-            {t('filters.button', { count: filterCount })}
-          </button>
-          <FilterMenu
-            prefix={t('sort.prefix')}
-            menuLabel={t('sort.menu')}
-            options={sortOptions}
-            value={sort}
-            onChange={setSort}
-            align="end"
-            className="hidden md:block"
-          />
-        </div>
 
-        {chips.length > 0 ? (
-          <ul
-            aria-label={t('filters.chips')}
-            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:hidden"
-          >
-            {chips.map((chip) => (
-              <li key={chip} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsDrawerOpen(true)}
-                  className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line-brand bg-brand-soft px-3 text-body-sm font-medium text-link focus-visible:shadow-focus focus-visible:outline-none"
-                >
-                  <ShellIcon name="check" size={14} />
-                  {chip}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+          {chips.length > 0 ? (
+            <ul
+              aria-label={t('filters.chips')}
+              className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:hidden"
+            >
+              {chips.map((chip) => (
+                <li key={chip} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsDrawerOpen(true)}
+                    className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line-brand bg-brand-soft px-3 text-body-sm font-medium text-link focus-visible:shadow-focus focus-visible:outline-none"
+                  >
+                    <ShellIcon name="check" size={14} />
+                    {chip}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
 
         <div className="flex items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">

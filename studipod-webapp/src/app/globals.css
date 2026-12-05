@@ -99,6 +99,11 @@
   --ring: var(--color-border-focus);
 }
 
+/* Screens too short for the full navigation rail (650px): phones held sideways. */
+@custom-variant short (@media (max-height: 659px));
+/* A phone on its side: tablet width but too short for the tablet layouts; they use the phone's. */
+@custom-variant phone-landscape (@media (min-width: 48rem) and (max-width: 63.999rem) and (max-height: 659px));
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
@@ -258,9 +263,12 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    /* Keep content clear of notches and home indicators in standalone (installed) mode. */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-      env(safe-area-inset-left);
+    /*
+     * Keep content clear of the notch in landscape. The top and bottom insets belong to the
+     * bars and footers that touch those edges (each pads itself), not to the page: padding
+     * here would make every full-height layout taller than the screen.
+     */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -283,6 +291,24 @@
       animation-name: motion-fade-in !important;
       animation-duration: 200ms !important;
     }
+  }
+}
+
+/*
+ * iOS Safari zooms the whole page into any text field under 16px and leaves it zoomed, which
+ * pushes the layout off screen. On touch screens the small-text fields use 16px. Unlayered on
+ * purpose, so it outranks the text utilities; larger fields (the code boxes) keep their size.
+ */
+@media (pointer: coarse) {
+  :is(input, textarea, select):is(.text-body-md, .text-body-sm, .text-caption, .text-\[11px\]) {
+    font-size: 16px;
+  }
+}
+
+/* Find partners on phones: the page doesn't rubber-band, so its pinned search stays put. */
+@media (max-width: 767px) {
+  html:has([data-pinned-toolbar]) {
+    overscroll-behavior-y: none;
   }
 }
 

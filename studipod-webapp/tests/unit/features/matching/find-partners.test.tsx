@@ -80,8 +80,8 @@ describe('Discover', () => {
 
   it('sends a connection request from the popup and confirms it with a toast', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma N.' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Connect with Ifeoma N.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Connect with Ifeoma Nwosu' });
     expect((within(dialog).getByRole('textbox') as HTMLTextAreaElement).value).toBe(
       'Hi Ifeoma, I’m preparing for the Final FRCA in September. Would you like to practise together?',
     );
@@ -89,18 +89,18 @@ describe('Discover', () => {
 
     expect(lastToast()).toMatchObject({
       title: 'Connection request sent',
-      description: 'We’ll let you know when Ifeoma N. replies.',
+      description: 'We’ll let you know when Ifeoma Nwosu replies.',
     });
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Connect with Ifeoma N.' })).toBeNull(),
+      expect(screen.queryByRole('button', { name: 'Connect with Ifeoma Nwosu' })).toBeNull(),
     );
     expect(screen.getAllByText('Requested').length).toBeGreaterThan(0);
   });
 
   it('opens the profile with compatibility and locks Message until connected', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'View Ifeoma N.’s profile' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ifeoma N.' });
+    fireEvent.click(screen.getByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
     expect(within(dialog).getAllByText('93% compatibility').length).toBeGreaterThan(0);
     expect(within(dialog).getByText('You can message Ifeoma once you’re connected.')).toBeTruthy();
     expect(
@@ -112,11 +112,11 @@ describe('Discover', () => {
 
   it('shows the request limit instead of the connect popup once the week’s requests are used', async () => {
     renderPage('limit');
-    fireEvent.click(screen.getByRole('button', { name: 'Connect with Tom W.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Tom Walker' }));
     expect(
       await screen.findByRole('dialog', { name: 'You’ve reached this week’s request limit' }),
     ).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Connect with Tom W.' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Connect with Tom Walker' })).toBeNull();
   });
 
   it('suggests how to widen the search when nothing matches', () => {
@@ -137,10 +137,10 @@ describe('Discover', () => {
   it('disables Connect until the email is verified', () => {
     renderPage('unverified');
     expect(screen.getByText(/Verify your email to connect/)).toBeTruthy();
-    const connect = screen.getByRole('button', { name: 'Connect with Ifeoma N.' });
+    const connect = screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' });
     expect(connect.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(connect);
-    expect(screen.queryByRole('dialog', { name: 'Connect with Ifeoma N.' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Connect with Ifeoma Nwosu' })).toBeNull();
   });
 });
 
@@ -160,25 +160,25 @@ describe('tabs', () => {
 describe('My partners', () => {
   it('removes a partner after confirming and says so', async () => {
     renderPage('default', 'partners');
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben T.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben Turner' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove connection' }));
     const dialog = await screen.findByRole('alertdialog', {
-      name: /Remove Ben T\. from your partners\?/,
+      name: /Remove Ben Turner from your partners\?/,
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
-    expect(lastToast()).toMatchObject({ title: 'Ben T. removed' });
+    expect(lastToast()).toMatchObject({ title: 'Ben Turner removed' });
     expect(
-      within(screen.getByRole('list', { name: 'Your partners' })).queryByText('Ben T.'),
+      within(screen.getByRole('list', { name: 'Your partners' })).queryByText('Ben Turner'),
     ).toBeNull();
     expect(screen.getByText('3 partners')).toBeTruthy();
   });
 
   it('asks for a reason before sending a report', async () => {
     renderPage('default', 'partners');
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben T.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben Turner' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Report' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Report Ben T.' });
+    const dialog = await screen.findByRole('dialog', { name: 'Report Ben Turner' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
     expect(within(dialog).getByText('Choose what the problem is.')).toBeTruthy();
     expect(notifySuccess).not.toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe('My partners', () => {
 
   it('goes to sessions to schedule with a partner', () => {
     renderPage('default', 'partners');
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Chidi O.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Chidi Okafor' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Schedule a session' }));
     expect(push).toHaveBeenCalledWith('/sessions');
   });
@@ -208,20 +208,20 @@ describe('My partners', () => {
 describe('Requests', () => {
   it('accepting adds a new partner and confirms the connection', () => {
     renderPage('default', 'requests');
-    fireEvent.click(screen.getByRole('button', { name: 'Accept Grace E.’s request' }));
-    expect(lastToast()).toMatchObject({ title: 'You’re connected with Grace E.' });
-    expect(screen.queryByText('Grace E.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept Grace Eze’s request' }));
+    expect(lastToast()).toMatchObject({ title: 'You’re connected with Grace Eze' });
+    expect(screen.queryByText('Grace Eze')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /My partners/ }));
     expect(screen.getAllByText('New partner').length).toBeGreaterThan(0);
   });
 
   it('declining is private and removes the request', () => {
     renderPage('default', 'requests');
-    fireEvent.click(screen.getByRole('button', { name: 'Decline Kwame A.’s request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline Kwame Asante’s request' }));
     expect(lastToast()).toMatchObject({
       title: 'Request declined',
-      description: 'Kwame A. won’t be told why.',
+      description: 'Kwame Asante won’t be told why.',
     });
-    expect(screen.queryByText('Kwame A.')).toBeNull();
+    expect(screen.queryByText('Kwame Asante')).toBeNull();
   });
 });

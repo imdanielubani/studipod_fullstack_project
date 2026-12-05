@@ -77,6 +77,9 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
       className={cn(
         'flex h-full shrink-0 flex-col gap-5 border-r border-line bg-canvas py-4',
         isCollapsed ? 'w-[72px] items-center px-4' : 'w-[264px] px-4',
+        // A rail taller than the screen (a phone on its side) scrolls as a whole. Its hover
+        // tooltips are clipped then, which only touch screens that short ever see.
+        isCollapsed && 'short:scrollbar-none short:overflow-y-auto',
         className,
       )}
     >
@@ -127,7 +130,9 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
         className={cn(
           'flex min-h-0 w-full flex-1 flex-col gap-5',
           // The rail's tooltips must overflow it, so only the full sidebar clips.
-          isCollapsed ? 'items-center' : '-mx-1 scrollbar-none overflow-y-auto px-1',
+          isCollapsed
+            ? 'items-center short:flex-none'
+            : '-mx-1 scrollbar-none overflow-y-auto px-1',
         )}
       >
         {renderGroup(MAIN_GROUP, false)}
