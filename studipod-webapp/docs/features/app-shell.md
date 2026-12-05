@@ -30,7 +30,8 @@ is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal 
   inbox; the bell opens the notifications panel; the avatar opens the user menu (arrow keys,
   Escape returns focus). Log out opens the existing confirmation.
 - **Search palette** (`search-palette.tsx`): ⌘K / Ctrl+K anywhere; combobox with grouped
-  results, ↑ ↓ to move, ↵ to open, esc to close. Phones use the `/search` page instead.
+  results, ↑ ↓ to move, ↵ to open, esc to close. Centred on the screen. Phones use the
+  `/search` page instead.
 - **Notifications** (`notifications-list.tsx`): All / Unread / Requests tabs, Mark all as
   read, booking requests answered in place. Panel on tablet and up, `/notifications` page
   on phones.

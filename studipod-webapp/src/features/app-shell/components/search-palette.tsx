@@ -89,12 +89,12 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
     >
       {open ? (
         <div
-          className="pointer-events-none flex h-full justify-center px-4 pt-6 md:pt-24 md:pr-6 md:pl-[calc(var(--shell-sidebar,0px)+24px)]"
+          className="pointer-events-none flex h-full items-start justify-center px-4 pt-6 md:items-center md:p-6"
           onClick={(event) => {
             if (event.target === event.currentTarget) close();
           }}
         >
-          <div className="pointer-events-auto flex h-fit max-h-[calc(100dvh-48px)] w-full max-w-[640px] flex-col overflow-hidden rounded-xl bg-surface shadow-elevation-xl md:max-h-[calc(100dvh-192px)]">
+          <div className="pointer-events-auto flex h-fit max-h-[calc(100dvh-48px)] w-full max-w-[640px] flex-col overflow-hidden rounded-xl bg-surface shadow-elevation-xl md:max-h-[min(640px,calc(100dvh-96px))]">
             <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-4">
               <ShellIcon name="search" size={20} className="text-icon" />
               <input
