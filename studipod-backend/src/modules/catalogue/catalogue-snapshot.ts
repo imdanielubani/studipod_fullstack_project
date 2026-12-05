@@ -3,6 +3,8 @@ import type {
   Country,
   Exam,
   Language,
+  Profession,
+  ProfessionCategory,
   Region,
   RegionCatalogue,
 } from './catalogue.types';
@@ -77,6 +79,8 @@ export interface SnapshotData {
 }
 
 const bySort = <T extends { sortOrder: number }>(a: T, b: T): number => a.sortOrder - b.sortOrder;
+const byPopularThenSort = (a: SnapshotProfession, b: SnapshotProfession): number =>
+  Number(b.popular) - Number(a.popular) || a.sortOrder - b.sortOrder;
 
 /**
  * An in-memory view of the catalogue with synchronous lookups. Lookups include hidden
@@ -182,12 +186,39 @@ export class CatalogueSnapshot {
       : null;
   }
 
-  searchProfessions(query: string): readonly CatalogueItem[] {
-    const live = [...this.professions.values()].filter((p) => p.live).sort(bySort);
+  /** A profession with its category, live or hidden (a saved answer still shows). */
+  professionWithCategory(id: string): Profession | null {
+    const p = this.professions.get(id);
+    return p ? { id: p.id, label: p.name, categoryId: p.groupId } : null;
+  }
+
+  /** Categories in their order, leaving out any without a live profession to choose. */
+  listProfessionCategories(): readonly ProfessionCategory[] {
+    const inUse = new Set(
+      [...this.professions.values()].filter((p) => p.live).map((p) => p.groupId),
+    );
+    return [...this.groups.values()]
+      .filter((g) => inUse.has(g.id))
+      .sort(bySort)
+      .map((g) => ({ id: g.id, label: g.name }));
+  }
+
+  hasProfessionCategory(id: string): boolean {
+    return this.groups.has(id);
+  }
+
+  /**
+   * Without a category: the popular list, or a search of every profession. With one: every
+   * profession in it (popular first), or a search within it.
+   */
+  searchProfessions(query: string, categoryId?: string): readonly CatalogueItem[] {
+    const live = [...this.professions.values()]
+      .filter((p) => p.live && (categoryId === undefined || p.groupId === categoryId))
+      .sort(categoryId === undefined ? bySort : byPopularThenSort);
     const needle = query.trim().toLocaleLowerCase('en-GB');
-    const list = needle
-      ? live.filter((p) => p.name.toLocaleLowerCase('en-GB').includes(needle))
-      : live.filter((p) => p.popular);
+    let list = live;
+    if (needle) list = live.filter((p) => p.name.toLocaleLowerCase('en-GB').includes(needle));
+    else if (categoryId === undefined) list = live.filter((p) => p.popular);
     return list.map((p) => ({ id: p.id, label: p.name, meta: this.groups.get(p.groupId)?.name }));
   }
 

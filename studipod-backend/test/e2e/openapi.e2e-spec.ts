@@ -257,7 +257,9 @@ describe('OpenAPI document', () => {
     for (const path of [
       'catalogue/countries',
       'catalogue/countries/{code}/regions',
+      'catalogue/profession-categories',
       'catalogue/professions',
+      'catalogue/professions/{id}',
       'catalogue/education-levels',
       'catalogue/exams',
       'catalogue/languages',

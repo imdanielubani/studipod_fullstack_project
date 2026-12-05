@@ -176,15 +176,25 @@ export async function createTestApp(): Promise<TestApp> {
 /** Empties every table the tests write to (roles and permissions are kept) and Valkey test keys. */
 let seedStatements: string[] | null = null;
 /** The INSERT statements of the catalogue seed migration. */
+/** Migrations that write catalogue rows (rather than change the schema). */
+const CATALOGUE_DATA_MIGRATIONS = ['_catalogue_seed', '_catalogue_profession_categories'];
+
 function catalogueSeed(): string[] {
   if (!seedStatements) {
     const dir = join(process.cwd(), 'prisma', 'migrations');
-    const folder = readdirSync(dir).find((name) => name.endsWith('_catalogue_seed'));
-    if (!folder) throw new Error('Catalogue seed migration not found');
-    seedStatements = readFileSync(join(dir, folder, 'migration.sql'), 'utf8')
-      .split(/;\s*\n/)
-      .map((statement) => statement.replace(/^--.*$/gm, '').trim())
-      .filter((statement) => statement.length > 0);
+    // The seed, then the data migrations that change it, in migration order.
+    const folders = readdirSync(dir)
+      .filter((name) => CATALOGUE_DATA_MIGRATIONS.some((suffix) => name.endsWith(suffix)))
+      .sort();
+    if (folders.length !== CATALOGUE_DATA_MIGRATIONS.length) {
+      throw new Error('Catalogue data migrations not found');
+    }
+    seedStatements = folders.flatMap((folder) =>
+      readFileSync(join(dir, folder, 'migration.sql'), 'utf8')
+        .split(/;\s*\n/)
+        .map((statement) => statement.replace(/^--.*$/gm, '').trim())
+        .filter((statement) => statement.length > 0),
+    );
   }
   return seedStatements;
 }

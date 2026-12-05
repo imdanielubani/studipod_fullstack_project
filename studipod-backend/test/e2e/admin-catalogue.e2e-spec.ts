@@ -231,13 +231,13 @@ describe('exams', () => {
 describe('professions, groups and levels', () => {
   it('adds a profession to a group and refuses to delete a group that has professions', async () => {
     const p = await call('POST', '/professions', admin, {
-      name: 'Radiographer',
+      name: 'Sonographer',
       groupId: 'health',
       popular: true,
     });
     expect(data<{ id: string; groupName: string; popular: boolean }>(p)).toMatchObject({
-      id: 'radiographer',
-      groupName: 'Health',
+      id: 'sonographer',
+      groupName: 'Medical',
       popular: true,
     });
     expect(
@@ -249,7 +249,7 @@ describe('professions, groups and levels', () => {
     );
     expect(g.id).toBe('creative-arts');
     expect(
-      (await call('PATCH', '/profession-groups/creative-arts', admin, { name: 'Health' }))
+      (await call('PATCH', '/profession-groups/creative-arts', admin, { name: 'Medical' }))
         .statusCode,
     ).toBe(409);
     const blocked = await call('DELETE', '/profession-groups/health', admin);
@@ -416,11 +416,11 @@ describe('requests', () => {
 
   it('lets only one admin resolve a request', async () => {
     const a = await candidate('amara@example.com');
-    await webapp('POST', '/catalogue/professions/requests', a.token, { name: 'Radiographer' });
+    await webapp('POST', '/catalogue/professions/requests', a.token, { name: 'Sonographer' });
     const [request] = data<{ id: string }[]>(await call('GET', '/requests', admin));
     const results = await Promise.all([
       call('POST', `/requests/${request?.id}/add`, admin, {
-        name: 'Radiographer',
+        name: 'Sonographer',
         groupId: 'health',
         notify: false,
       }),
@@ -564,8 +564,8 @@ describe('imports', () => {
       list: 'professions',
       fileName: 'professions.csv',
       rows: rows(
-        ['Radiographer', 'health', 'yes', ''],
-        ['Medical doctor', 'Health', 'no', 'yes'],
+        ['Sonographer', 'medical', 'yes', ''],
+        ['Medical doctor', 'Medical', 'no', 'yes'],
         ['Chef', 'Kitchen', '', ''],
       ),
     });
@@ -575,7 +575,7 @@ describe('imports', () => {
       skipped: [{ note: 'Unknown group Kitchen' }],
     });
     expect(
-      await t.prisma.catalogueProfession.findUnique({ where: { id: 'radiographer' } }),
+      await t.prisma.catalogueProfession.findUnique({ where: { id: 'sonographer' } }),
     ).toMatchObject({
       groupId: 'health',
       popular: true,

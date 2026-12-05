@@ -36,7 +36,9 @@ export const ONBOARDING_RULES = {
   maxChipLength: 60,
   maxLanguages: 5,
   maxExamDays: 60,
-  sessionLengths: [30, 45, 60, 90] as const,
+  /** Usual session length in minutes: 30, 45, 60, 90 or a custom whole number in range. */
+  minSessionMinutes: 5,
+  maxSessionMinutes: 180,
   partnerLevels: ['similar', 'any'] as const,
   visibility: ['same-exam', 'everyone', 'invite-only'] as const,
   daySlots: ['morning', 'afternoon', 'evening'] as const,

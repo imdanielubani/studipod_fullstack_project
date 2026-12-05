@@ -6,10 +6,13 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -157,9 +160,16 @@ export class CandidateStudyStyleAnswerDto {
   @MaxLength(8, { each: true })
   languages!: string[];
 
-  @ApiProperty({ example: 60, enum: RULES.sessionLengths })
-  @IsIn(RULES.sessionLengths)
-  sessionMinutes!: 30 | 45 | 60 | 90;
+  @ApiProperty({
+    example: 60,
+    minimum: RULES.minSessionMinutes,
+    maximum: RULES.maxSessionMinutes,
+    description: 'Whole minutes: 30, 45, 60 or 90, or a custom length from 5 to 180.',
+  })
+  @IsInt()
+  @Min(RULES.minSessionMinutes)
+  @Max(RULES.maxSessionMinutes)
+  sessionMinutes!: number;
 
   @ApiProperty({ example: 'similar', enum: RULES.partnerLevels })
   @IsIn(RULES.partnerLevels)

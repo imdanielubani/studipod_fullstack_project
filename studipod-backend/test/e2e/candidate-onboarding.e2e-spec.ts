@@ -216,12 +216,23 @@ describe('onboarding progress', () => {
         field: errorOf(response).details?.[0]?.field,
       }).toEqual({ step, status: 422, field });
     }
-    const malformed = await request('PUT', '/onboarding/steps/study-style', token, {
-      languages: ['en'],
-      sessionMinutes: 50,
-      partnerLevel: 'any',
-    });
-    expect(malformed.statusCode).toBe(400);
+    for (const sessionMinutes of [4, 181, 62.5]) {
+      const malformed = await request('PUT', '/onboarding/steps/study-style', token, {
+        languages: ['en'],
+        sessionMinutes,
+        partnerLevel: 'any',
+      });
+      expect(malformed.statusCode).toBe(400);
+    }
+    const custom = progressOf(
+      await request('PUT', '/onboarding/steps/study-style', token, {
+        languages: ['en'],
+        sessionMinutes: 75,
+        partnerLevel: 'any',
+      }),
+    );
+    expect(custom.answers['study-style']).toMatchObject({ sessionMinutes: 75 });
+    expect(custom.summaries['study-style']).toBe('English · 75 min');
   });
 
   it('only accepts exams for the candidate’s countries, or a requested exam', async () => {
@@ -480,6 +491,57 @@ describe('catalogue', () => {
     expect(doctors.json<{ data: { id: string }[] }>().data.map((item) => item.id)).toContain(
       'medical-doctor',
     );
+
+    const ids = (response: LightMyRequestResponse) =>
+      response.json<{ data: { id: string }[] }>().data.map((item) => item.id);
+    const categories = await request('GET', '/catalogue/profession-categories');
+    expect(categories.json<{ data: { id: string; label: string }[] }>().data).toEqual([
+      { id: 'health', label: 'Medical' },
+      { id: 'tech', label: 'Tech' },
+      { id: 'art', label: 'Art' },
+      { id: 'law', label: 'Law' },
+      { id: 'business-and-finance', label: 'Business & finance' },
+      { id: 'engineering', label: 'Engineering' },
+      { id: 'education', label: 'Education' },
+    ]);
+    expect(ids(await request('GET', '/catalogue/professions?category=tech'))).toEqual([
+      'software-engineer',
+      'data-analyst',
+      'product-designer',
+      'product-manager',
+      'cyber-security-analyst',
+      'it-support-specialist',
+      'devops-engineer',
+      'software-tester',
+      'software-pm',
+    ]);
+    expect(ids(await request('GET', '/catalogue/professions?category=health'))).toEqual([
+      'medical-doctor',
+      'nurse-midwife',
+      'pharmacist',
+      'dentist',
+      'physiotherapist',
+      'paramedic',
+      'radiographer',
+      'resident',
+      'medical-student',
+    ]);
+    expect(ids(await request('GET', '/catalogue/professions?category=tech&query=soft'))).toEqual([
+      'software-engineer',
+      'software-tester',
+      'software-pm',
+    ]);
+    expect(ids(await request('GET', '/catalogue/professions?category=law&query=doctor'))).toEqual(
+      [],
+    );
+    expect((await request('GET', '/catalogue/professions?category=nope')).statusCode).toBe(404);
+    const doctor = await request('GET', '/catalogue/professions/medical-doctor');
+    expect(doctor.json<{ data: unknown }>().data).toEqual({
+      id: 'medical-doctor',
+      label: 'Medical doctor',
+      categoryId: 'health',
+    });
+    expect((await request('GET', '/catalogue/professions/nope')).statusCode).toBe(404);
     expect((await request('GET', '/catalogue/languages')).statusCode).toBe(200);
     expect((await request('GET', '/catalogue/education-levels')).statusCode).toBe(200);
   });
@@ -487,7 +549,7 @@ describe('catalogue', () => {
   it('stores requests for missing professions and exams', async () => {
     const token = await candidate('amara@example.com');
     expect(
-      (await request('POST', '/catalogue/professions/requests', token, { name: ' Radiographer ' }))
+      (await request('POST', '/catalogue/professions/requests', token, { name: ' Sonographer ' }))
         .statusCode,
     ).toBe(202);
     expect(
@@ -509,7 +571,7 @@ describe('catalogue', () => {
     expect(
       await t.prisma.catalogueRequest.findFirst({ where: { type: 'PROFESSION' } }),
     ).toMatchObject({
-      name: 'Radiographer',
+      name: 'Sonographer',
       askedCount: 1,
       status: 'PENDING',
     });
@@ -519,7 +581,7 @@ describe('catalogue', () => {
       askedCount: 1,
     });
     // Asking again for the same thing (any case) counts the candidate once.
-    await request('POST', '/catalogue/professions/requests', token, { name: 'RADIOGRAPHER ' });
+    await request('POST', '/catalogue/professions/requests', token, { name: 'SONOGRAPHER ' });
     expect(await t.prisma.catalogueRequest.count({ where: { type: 'PROFESSION' } })).toBe(1);
     expect(
       (await t.prisma.catalogueRequest.findFirst({ where: { type: 'PROFESSION' } }))?.askedCount,

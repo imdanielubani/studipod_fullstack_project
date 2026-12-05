@@ -31,6 +31,8 @@ import {
   CountryDoc,
   ExamDoc,
   LanguageDoc,
+  ProfessionCategoryDoc,
+  ProfessionDoc,
   RegionCatalogueDoc,
 } from '../dto/onboarding.responses';
 import { ONBOARDING_DOC_ERRORS as E } from '../onboarding.docs';
@@ -43,6 +45,8 @@ import type {
   Country,
   Exam,
   Language,
+  Profession,
+  ProfessionCategory,
   RegionCatalogue,
 } from '../../../modules/catalogue/catalogue.types';
 
@@ -90,15 +94,65 @@ export class CatalogueController {
     return regions;
   }
 
-  @Get('professions')
-  @ApiQuery({ name: 'query', required: false, description: 'Empty: the popular list.' })
-  @ApiOperation({ summary: 'Search professions' })
-  @ApiDataListResponse(HttpStatus.OK, CatalogueItemDoc, 'Professions; `meta` is the group.')
+  @Get('profession-categories')
+  @ApiOperation({
+    summary: 'List profession categories',
+    description:
+      'Chosen before the profession on step 3 (Medical, Tech, …), in order. Categories without a profession to choose are left out.',
+  })
+  @ApiDataListResponse(HttpStatus.OK, ProfessionCategoryDoc, 'Categories.')
   @ApiErrorResponses(E.rateLimited)
-  async searchProfessions(@Query('query') query?: string): Promise<readonly CatalogueItem[]> {
-    return (await this.store.snapshot()).searchProfessions(
-      (query ?? '').slice(0, MAX_QUERY_LENGTH),
-    );
+  async listProfessionCategories(): Promise<readonly ProfessionCategory[]> {
+    return (await this.store.snapshot()).listProfessionCategories();
+  }
+
+  @Get('professions')
+  @ApiQuery({
+    name: 'query',
+    required: false,
+    description: 'Empty: the popular list, or every profession in the category.',
+  })
+  @ApiQuery({
+    name: 'category',
+    required: false,
+    description: 'A category id from `profession-categories`: only professions in it.',
+  })
+  @ApiOperation({ summary: 'Search professions' })
+  @ApiDataListResponse(HttpStatus.OK, CatalogueItemDoc, 'Professions; `meta` is the category.')
+  @ApiErrorResponses(E.notFound, E.rateLimited)
+  async searchProfessions(
+    @Query('query') query?: string,
+    @Query('category') category?: string,
+  ): Promise<readonly CatalogueItem[]> {
+    const catalogue = await this.store.snapshot();
+    if (category !== undefined && !catalogue.hasProfessionCategory(category)) {
+      throw new ApiException({
+        status: HttpStatus.NOT_FOUND,
+        code: COMMON_ERROR_CODES.notFound,
+        message: 'Unknown profession category.',
+      });
+    }
+    return catalogue.searchProfessions((query ?? '').slice(0, MAX_QUERY_LENGTH), category);
+  }
+
+  @Get('professions/:id')
+  @ApiOperation({
+    summary: 'Get one profession with its category',
+    description:
+      'Restores a saved answer: the profession’s name and the category to show it under.',
+  })
+  @ApiDataResponse(HttpStatus.OK, ProfessionDoc, 'The profession.')
+  @ApiErrorResponses(E.notFound, E.rateLimited)
+  async getProfession(@Param('id') id: string): Promise<Profession> {
+    const profession = (await this.store.snapshot()).professionWithCategory(id);
+    if (!profession) {
+      throw new ApiException({
+        status: HttpStatus.NOT_FOUND,
+        code: COMMON_ERROR_CODES.notFound,
+        message: 'Unknown profession.',
+      });
+    }
+    return profession;
   }
 
   @Get('education-levels')

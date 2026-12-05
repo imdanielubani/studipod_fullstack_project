@@ -132,10 +132,26 @@ export class CatalogueItemDoc {
   id!: string;
   @ApiProperty({ example: 'Medical doctor' })
   label!: string;
-  @ApiPropertyOptional({ example: 'Health', description: 'Group, or a hint.' })
+  @ApiPropertyOptional({ example: 'Medical', description: 'Category (group), or a hint.' })
   meta?: string;
   @ApiPropertyOptional({ example: 'Postgraduate degree' })
   shortLabel?: string;
+}
+
+export class ProfessionCategoryDoc {
+  @ApiProperty({ example: 'health' })
+  id!: string;
+  @ApiProperty({ example: 'Medical' })
+  label!: string;
+}
+
+export class ProfessionDoc {
+  @ApiProperty({ example: 'medical-doctor' })
+  id!: string;
+  @ApiProperty({ example: 'Medical doctor' })
+  label!: string;
+  @ApiProperty({ example: 'health', description: 'The profession category (group) id.' })
+  categoryId!: string;
 }
 
 export class ExamDoc {

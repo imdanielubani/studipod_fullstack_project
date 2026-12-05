@@ -31,7 +31,8 @@ export interface SubjectsAnswer {
 
 export interface StudyStyleAnswer {
   readonly languages: readonly string[];
-  readonly sessionMinutes: 30 | 45 | 60 | 90;
+  /** Whole minutes, 5 to 180 (30, 45, 60 and 90 are the presets). */
+  readonly sessionMinutes: number;
   readonly partnerLevel: 'similar' | 'any';
 }
 
