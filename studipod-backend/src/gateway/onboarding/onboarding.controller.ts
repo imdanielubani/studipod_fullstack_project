@@ -14,6 +14,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
+  ApiNoContentResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -226,6 +227,19 @@ export class OnboardingController {
     @CurrentCandidate() candidate: AuthenticatedCandidate,
   ): Promise<{ progress: OnboardingProgressView; matches: readonly PartnerMatchView[] }> {
     return this.onboarding.finish(candidate.id);
+  }
+
+  @Post('home-intro/seen')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Mark the Home welcome and tour as seen',
+    description:
+      'Call when the candidate skips or finishes the Home intro. Sets the account’s `homeIntroSeen`, so no device shows it again. Repeating it changes nothing. No request body.',
+  })
+  @ApiNoContentResponse({ description: 'Saved.' })
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  markHomeIntroSeen(@CurrentCandidate() candidate: AuthenticatedCandidate): Promise<void> {
+    return this.onboarding.markHomeIntroSeen(candidate.id);
   }
 
   @Put('photo')

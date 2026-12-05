@@ -92,6 +92,17 @@ export class OnboardingService {
     });
   }
 
+  /**
+   * The Home welcome and tour were skipped or finished, so no device shows them again.
+   * Keeps the first time; repeating it changes nothing.
+   */
+  async markHomeIntroSeen(userId: string): Promise<void> {
+    await this.prisma.user.updateMany({
+      where: { id: userId, homeIntroSeenAt: null },
+      data: { homeIntroSeenAt: new Date() },
+    });
+  }
+
   /** "Start again": clears every answer. A finished candidate goes back to onboarding. */
   async restart(userId: string): Promise<OnboardingProgressView> {
     await this.record(userId);

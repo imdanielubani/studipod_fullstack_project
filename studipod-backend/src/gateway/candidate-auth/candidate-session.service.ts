@@ -23,6 +23,7 @@ export interface CandidateView {
   readonly lastName: string;
   readonly emailVerified: boolean;
   readonly onboardingCompleted: boolean;
+  readonly homeIntroSeen: boolean;
 }
 
 export function candidateView(user: User): CandidateView {
@@ -33,6 +34,7 @@ export function candidateView(user: User): CandidateView {
     lastName: user.lastName,
     emailVerified: user.emailVerifiedAt !== null,
     onboardingCompleted: user.onboardingCompletedAt !== null,
+    homeIntroSeen: user.homeIntroSeenAt !== null,
   };
 }
 

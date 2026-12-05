@@ -118,6 +118,7 @@ describe('sign up', () => {
       email: EMAIL,
       emailVerified: false,
       onboardingCompleted: false,
+      homeIntroSeen: false,
     });
     expect(setCookie(response)?.raw).toMatch(/Max-Age=2592000/);
 

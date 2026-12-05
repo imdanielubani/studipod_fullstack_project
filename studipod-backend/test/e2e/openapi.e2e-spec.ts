@@ -235,6 +235,7 @@ describe('OpenAPI document', () => {
       ['onboarding/steps/{step}/skip', 'post', '200'],
       ['onboarding/restart', 'post', '200'],
       ['onboarding/finish', 'post', '200'],
+      ['onboarding/home-intro/seen', 'post', '204'],
       ['onboarding/photo', 'put', '200'],
     ];
     for (const [path, method, status] of onboarding) {

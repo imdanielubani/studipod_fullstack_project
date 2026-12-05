@@ -300,6 +300,8 @@ model User {
   photoKey              String?    @map("photo_key") @db.VarChar(255)
   /// Profile set-up finished; until then the webapp sends the candidate to onboarding.
   onboardingCompletedAt DateTime?  @map("onboarding_completed_at") @db.Timestamptz(3)
+  /// The Home welcome and tour were seen (skipped or finished); shown once per account.
+  homeIntroSeenAt       DateTime?  @map("home_intro_seen_at") @db.Timestamptz(3)
   lastActiveAt          DateTime?  @map("last_active_at") @db.Timestamptz(3)
   createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)

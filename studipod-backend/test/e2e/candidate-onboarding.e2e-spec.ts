@@ -355,6 +355,31 @@ describe('finish and start again', () => {
   });
 });
 
+describe('Home intro', () => {
+  it('needs a candidate access token', async () => {
+    expect((await request('POST', '/onboarding/home-intro/seen')).statusCode).toBe(401);
+  });
+
+  it('is remembered on the account, keeps the first time and survives Start again', async () => {
+    const token = await candidate('amara@example.com');
+    const before = await t.prisma.user.findUniqueOrThrow({ where: { email: 'amara@example.com' } });
+    expect(before.homeIntroSeenAt).toBeNull();
+
+    expect((await request('POST', '/onboarding/home-intro/seen', token)).statusCode).toBe(204);
+    const seen = await t.prisma.user.findUniqueOrThrow({ where: { email: 'amara@example.com' } });
+    expect(seen.homeIntroSeenAt).toBeInstanceOf(Date);
+
+    expect((await request('POST', '/onboarding/home-intro/seen', token)).statusCode).toBe(204);
+    await request('POST', '/onboarding/restart', token);
+    const after = await t.prisma.user.findUniqueOrThrow({ where: { email: 'amara@example.com' } });
+    expect(after.homeIntroSeenAt).toEqual(seen.homeIntroSeenAt);
+
+    // A new session (another device) sees the flag on the account.
+    const issued = await sessions.start(after, CONTEXT, { persistent: true });
+    expect(issued.view.candidate.homeIntroSeen).toBe(true);
+  });
+});
+
 describe('finish safeguards', () => {
   it('re-checks the exam against the countries chosen last', async () => {
     const token = await candidate('amara@example.com');

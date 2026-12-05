@@ -28,6 +28,13 @@ export class CandidateDoc {
       'Profile set-up is done. Until it is, the webapp sends the candidate to onboarding.',
   })
   onboardingCompleted!: boolean;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'The Home welcome and tour were seen on any device. While false, Home shows them once; see `POST /onboarding/home-intro/seen`.',
+  })
+  homeIntroSeen!: boolean;
 }
 
 export class CandidateSessionDoc {
