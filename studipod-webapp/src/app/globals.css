@@ -305,13 +305,6 @@
   }
 }
 
-/* Find partners on phones: the page doesn't rubber-band, so its pinned search stays put. */
-@media (max-width: 767px) {
-  html:has([data-pinned-toolbar]) {
-    overscroll-behavior-y: none;
-  }
-}
-
 /*
  * Scrolls as usual (wheel, touch, keyboard) without showing a scrollbar: the sidebar and the
  * page area beside it.

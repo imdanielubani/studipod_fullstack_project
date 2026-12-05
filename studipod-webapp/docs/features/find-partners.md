@@ -31,8 +31,7 @@ Discover · My partners · Requests, with counts. The tab is in the URL (`?tab=p
 move between tabs. Phones show the tabs as a segmented control ("Partners · 4").
 
 On phones the tabs, and on Discover the search, the Filters button and the filter chips,
-are pinned under the top bar: scrolling the cards never moves them. The page doesn't
-rubber-band at either end there either.
+are pinned under the top bar: scrolling the cards never moves them.
 
 ## Discover
 

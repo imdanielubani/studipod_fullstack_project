@@ -18,8 +18,9 @@ navigation counts, notifications, search results and plan usage are labelled sam
 | Below 768px | None: a 64px tab bar (Home, Partners, Sessions, Messages, More) | 56px bar: title, Search, Notifications, avatar  | 16                     |
 
 Content fills the width beside the sidebar, full or rail, and the top bar uses the same
-side padding, so search and the avatar line up with the content's edges. On tablet and up the sidebar and top bar stay put and only
-the content scrolls; on phones the page scrolls under the sticky bars. The sidebar choice
+side padding, so search and the avatar line up with the content's edges. At every width the frame is one screen tall and only
+the content scrolls: the sidebar, the top bar and the phone tab bar never move, even while a
+phone browser shows or hides its toolbars. The content doesn't rubber-band at its ends. The sidebar choice
 is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal is stored.
 
 Devices:
