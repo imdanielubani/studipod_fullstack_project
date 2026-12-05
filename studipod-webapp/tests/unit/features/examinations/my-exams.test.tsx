@@ -150,9 +150,7 @@ describe('MyExams', () => {
     expect(within(dialog).getByRole('button', { name: /^Category/ }).textContent).toContain(
       'Medical',
     );
-    expect(within(dialog).getByRole('button', { name: /^Country/ }).textContent).toContain(
-      'United Kingdom',
-    );
+    expect(within(dialog).queryByRole('button', { name: /^Country/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
     expect(within(dialog).getByText('Enter the exam’s name.')).toBeTruthy();
     expect(notifySuccess).not.toHaveBeenCalled();

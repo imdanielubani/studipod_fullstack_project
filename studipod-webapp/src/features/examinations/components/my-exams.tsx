@@ -153,7 +153,7 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
         open={isRequestOpen}
         onClose={() => setIsRequestOpen(false)}
         initialCategory="medical"
-        initialCountry={PRESELECTED_COUNTRY}
+        country={PRESELECTED_COUNTRY}
         initialName=""
       />
     </div>

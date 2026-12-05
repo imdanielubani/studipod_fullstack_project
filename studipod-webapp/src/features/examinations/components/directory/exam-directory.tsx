@@ -271,7 +271,7 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
         open={isRequestOpen}
         onClose={() => setIsRequestOpen(false)}
         initialCategory={filters.category === 'all' ? 'medical' : filters.category}
-        initialCountry={filters.country === 'all' ? PRESELECTED_COUNTRY : filters.country}
+        country={filters.country === 'all' ? PRESELECTED_COUNTRY : filters.country}
         initialName={query}
       />
     </div>

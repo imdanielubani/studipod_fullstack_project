@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
 import { Alert } from '@/components/ui/alert';
@@ -9,8 +9,6 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
-import { countryName } from '@/features/onboarding/components/exam/exam-format';
-import { DEFAULT_COUNTRIES } from '@/features/onboarding/components/location/location-data';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
@@ -42,9 +40,8 @@ type RequestExamDialogProps = {
   onClose: () => void;
   /** Shows the Category field, starting on this one. Leave out where the field is known. */
   initialCategory?: ExamCategory;
-  initialCountry: string;
-  /** The countries offered; the initial one is added when missing. Defaults to the usual list. */
-  countries?: readonly string[];
+  /** Sent with the request without being asked: the filter's country or the home country. */
+  country: string;
   /** Prefilled exam name: usually the search the candidate typed. */
   initialName: string;
   /**
@@ -60,7 +57,7 @@ type RequestExamDialogProps = {
 
 /**
  * Request an exam, the same popup everywhere it's offered (Exam directory, My exams,
- * onboarding). Category → Country → Exam name, plus "Anything else?" on tablet and desktop;
+ * onboarding). Category → Exam name, plus "Anything else?" on tablet and desktop;
  * phones get a sheet with Send on top. Sending closes it and confirms with a toast.
  */
 export function RequestExamDialog({ open, onClose, ...formProps }: RequestExamDialogProps) {
@@ -85,8 +82,7 @@ function RequestExamForm({
   titleId,
   onClose,
   initialCategory,
-  initialCountry,
-  countries = DEFAULT_COUNTRIES,
+  country,
   initialName,
   onSend,
   onSent,
@@ -95,12 +91,10 @@ function RequestExamForm({
   const t = useTranslations('ExamDirectory.requestDialog');
   const toast = useTranslations('ExamDirectory.toast');
   const categories = useTranslations('ExamDirectory.categories');
-  const locale = useLocale();
   const isWide = useMediaQuery(TABLET_UP);
   const detailsId = useId();
 
   const [category, setCategory] = useState<ExamCategory | undefined>(initialCategory);
-  const [country, setCountry] = useState(initialCountry);
   const [name, setName] = useState(initialName.trim().slice(0, NAME_MAX));
   const [details, setDetails] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -114,12 +108,6 @@ function RequestExamForm({
   };
 
   const categoryOptions = EXAM_CATEGORIES.map((value) => ({ value, label: categories(value) }));
-  const countryCodes = countries.includes(country) ? countries : [country, ...countries];
-  const countryOptions = countryCodes.map((code) => ({
-    value: code,
-    label: countryName(code, locale),
-  }));
-
   const finish = (request: ExamRequest) => {
     notify.success({
       id: 'exam-request',
@@ -191,15 +179,6 @@ function RequestExamForm({
           onChange={(value) => setCategory(value as ExamCategory)}
         />
       ) : null}
-      <SelectField
-        label={t('country')}
-        placeholder={t('country')}
-        sheetTitle={t('countrySheet')}
-        closeLabel={t('close')}
-        options={countryOptions}
-        value={country}
-        onChange={setCountry}
-      />
       <TextField
         label={t('name')}
         placeholder={t('namePlaceholder')}

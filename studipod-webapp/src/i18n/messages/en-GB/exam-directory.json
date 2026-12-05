@@ -75,8 +75,6 @@
       "bodyShort": "We’ll email you when it’s added.",
       "category": "Category",
       "categorySheet": "Choose a category",
-      "country": "Country",
-      "countrySheet": "Choose a country",
       "name": "Exam name",
       "namePlaceholder": "e.g. MRCEM Primary",
       "nameRequired": "Enter the exam’s name.",

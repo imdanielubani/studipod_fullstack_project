@@ -316,8 +316,7 @@ export function ExamStep({ progress }: StepProps) {
         open={request.isOpen}
         onClose={() => setRequest((state) => ({ ...state, isOpen: false }))}
         initialName={request.name}
-        countries={countries.length > 0 ? countries : undefined}
-        initialCountry={homeCountry ?? countries[0] ?? PRESELECTED_COUNTRY}
+        country={homeCountry ?? countries[0] ?? PRESELECTED_COUNTRY}
         onSend={async ({ country, name, details }) =>
           (await loadOnboardingApi()).requestExam({ country, name, details })
         }

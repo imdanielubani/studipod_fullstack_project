@@ -69,5 +69,5 @@ in-shell Page not found.
 - The phone subject bars have no stated meaning; they show each subject's sessions against
   the most-practised subject (no scores).
 - "Request an exam" (and "Request it" on phones) opens the
-  [Exam directory's request popup](exam-directory.md#request-an-exam), starting on Medical and
-  the home country. Nothing is sent yet; it confirms with "Request sent".
+  [Exam directory's request popup](exam-directory.md#request-an-exam), starting on Medical.
+  Nothing is sent yet; it confirms with "Request sent".
