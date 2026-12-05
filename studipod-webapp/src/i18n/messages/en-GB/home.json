@@ -124,6 +124,47 @@
       "hint": "Add a profile photo to reach 100%.",
       "addPhoto": "Add photo"
     },
-    "loading": "Loading your dashboard…"
+    "loading": "Loading your dashboard…",
+    "intro": {
+      "title": "Welcome to StudiPod, {firstName}",
+      "titleNoName": "Welcome to StudiPod",
+      "body": "Your profile is ready. Here’s how StudiPod helps you prepare for {exam}.",
+      "points": {
+        "partner": {
+          "title": "Find a study partner",
+          "body": "Candidates sitting your exam, matched on subjects, weak areas and free times."
+        },
+        "sessions": {
+          "title": "Book practice sessions",
+          "body": "Pick a time you’re both free and practise together on video."
+        },
+        "messages": {
+          "title": "Stay in touch",
+          "body": "Message partners and groups, and get reminders before each session."
+        }
+      },
+      "skip": "Skip for now",
+      "start": "Take a quick tour",
+      "footnote": "Takes under a minute. Replay it any time from Help & support.",
+      "step": "Step {step} of {total}",
+      "steps": {
+        "partners": {
+          "title": "Find a study partner",
+          "body": "See candidates sitting {exam}, ranked by how well you match. Connect with anyone who looks right."
+        },
+        "sessions": {
+          "title": "Book practice sessions",
+          "body": "Invite a partner to a time you’re both free, then join the video session right here in StudiPod."
+        },
+        "messages": {
+          "title": "Message your partners",
+          "body": "Chat one-to-one or in study groups. Session invitations show up here too."
+        }
+      },
+      "skipTour": "Skip tour",
+      "back": "Back",
+      "next": "Next",
+      "done": "Done"
+    }
   }
 }

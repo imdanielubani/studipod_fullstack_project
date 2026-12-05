@@ -10,9 +10,11 @@ import {
   sampleGroups,
   samplePartners,
   sampleSessionTiming,
+  SAMPLE_EXAM,
   type HomePreview,
 } from '../lib/sample-home';
 import { HomeSkeleton } from './home-skeleton';
+import { HomeIntro } from './intro/home-intro';
 import { NextSessionCard } from './next-session-card';
 import { PartnersCard } from './partners-card';
 import { ProfileCard } from './profile-card';
@@ -31,6 +33,8 @@ type HomeDashboardProps = {
  * Layout follows the space Home actually gets (a container query), not the window: two
  * columns (fluid + 352px) once the content is 1000px wide, one column below that. Phones
  * hide the profile card; tablets show it full width between partners and groups.
+ *
+ * A new candidate's first visit opens the welcome popup and optional tour (`HomeIntro`).
  *
  * Motion: the band and cards rise in one after another the first time the page opens.
  */
@@ -74,6 +78,13 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
           <StudyGroupsCard groups={sampleGroups(preview)} className="flex-1" />
         </div>
       </div>
+
+      <HomeIntro
+        isForced={preview === 'intro'}
+        isNewCandidate={isNewCandidate}
+        firstName={candidate?.firstName}
+        exam={SAMPLE_EXAM.name}
+      />
     </div>
   );
 }

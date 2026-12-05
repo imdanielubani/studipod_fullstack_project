@@ -20,6 +20,8 @@ type DialogProps = {
   className?: string;
   /** Extra classes for the padded content wrapper, e.g. the sheet's bottom padding or gap. */
   contentClassName?: string;
+  /** A centred card on phones too, instead of the bottom sheet (e.g. the welcome popup). */
+  isCentredOnPhone?: boolean;
   children: ReactNode;
 };
 
@@ -41,6 +43,7 @@ export function Dialog({
   isAlert,
   className,
   contentClassName,
+  isCentredOnPhone = false,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -100,12 +103,21 @@ export function Dialog({
       data-closing={isClosing || undefined}
       className={cn(
         'backdrop:bg-overlay',
-        // Phones: bottom sheet that slides up from the bottom edge and leaves the same way.
-        'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[calc(100dvh-24px)] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 shadow-elevation-xl',
-        'open:animate-in open:ease-drawer open:animation-duration-300 open:slide-in-from-bottom',
         'open:backdrop:animate-in open:backdrop:animation-duration-300 open:backdrop:fade-in-0',
-        'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom',
         'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
+        isCentredOnPhone
+          ? [
+              // Phones: a centred card 16px from the edges that fades and grows in from 96%.
+              'fixed inset-0 m-auto h-fit max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-none overflow-y-auto rounded-2xl bg-surface p-0 shadow-elevation-xl',
+              'open:animate-in open:ease-out open:animation-duration-250 open:fade-in-0 open:zoom-in-96',
+              'data-closing:animate-out data-closing:duration-150 data-closing:ease-out data-closing:fade-out-0 data-closing:fill-mode-forwards data-closing:zoom-out-96',
+            ]
+          : [
+              // Phones: bottom sheet that slides up from the bottom edge and leaves the same way.
+              'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[calc(100dvh-24px)] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 shadow-elevation-xl',
+              'open:animate-in open:ease-drawer open:animation-duration-300 open:slide-in-from-bottom',
+              'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom',
+            ],
         // Tablet and desktop: centred popup that fades and grows in from 96%.
         'md:inset-0 md:m-auto md:h-fit md:w-[440px] md:rounded-xl',
         'md:open:ease-out md:open:animation-duration-250 md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-96',
@@ -119,11 +131,14 @@ export function Dialog({
         // Padding lives here, not on <dialog>, so only a click on the backdrop itself closes it.
         <div
           className={cn(
-            'flex flex-col gap-4 px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:gap-5 md:p-6',
+            'flex flex-col gap-4 md:gap-5 md:p-6',
+            isCentredOnPhone ? 'p-5' : 'px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]',
             contentClassName,
           )}
         >
-          <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong md:hidden" />
+          {isCentredOnPhone ? null : (
+            <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong md:hidden" />
+          )}
           {children}
         </div>
       ) : null}

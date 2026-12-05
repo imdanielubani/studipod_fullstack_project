@@ -178,15 +178,24 @@ export const SAMPLE_PROFILE_COMPLETION = 90;
  * Which Home to show. Only `default` is real once data exists; the others let the states
  * from the design be reviewed with `?preview=` while Home runs on sample data.
  */
-export const HOME_PREVIEWS = ['default', 'soon', 'new', 'empty', 'error', 'loading'] as const;
+export const HOME_PREVIEWS = [
+  'default',
+  'soon',
+  'new',
+  'empty',
+  'intro',
+  'error',
+  'loading',
+] as const;
 export type HomePreview = (typeof HOME_PREVIEWS)[number];
 
 /**
  * A candidate who has just finished onboarding: nothing booked or practised yet. `empty` is
- * the same candidate when there are no partner suggestions or study groups for the exam yet.
+ * the same candidate when there are no partner suggestions or study groups for the exam yet;
+ * `intro` is the new candidate on their first visit, with the welcome popup and tour.
  */
 export function isNewCandidatePreview(preview: HomePreview): boolean {
-  return preview === 'new' || preview === 'empty';
+  return preview === 'new' || preview === 'empty' || preview === 'intro';
 }
 
 export function parseHomePreview(value: unknown): HomePreview {
