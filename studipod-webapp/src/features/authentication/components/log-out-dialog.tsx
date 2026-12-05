@@ -19,7 +19,7 @@ type LogOutDialogProps = { open: boolean; onClose: () => void };
 
 /**
  * Log out (design 10 · Log out): Confirm and Logging out. Opened from the avatar menu.
- * Popup on tablet and desktop, bottom sheet on phones. Ends on Log in with the "You’ve logged out" toast.
+ * Centred popup on every screen. Ends on Log in with the "You’ve logged out" toast.
  */
 export function LogOutDialog({ open, onClose }: LogOutDialogProps) {
   const t = useTranslations('Auth.LogOut');

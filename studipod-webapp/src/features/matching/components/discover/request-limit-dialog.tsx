@@ -36,7 +36,6 @@ export function RequestLimitDialog({ open, used, onClose }: RequestLimitDialogPr
       describedBy={bodyId}
       onDismiss={onClose}
       className="md:w-[460px]"
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))] md:pb-6"
     >
       <span
         aria-hidden

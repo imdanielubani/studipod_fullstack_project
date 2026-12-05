@@ -24,7 +24,7 @@ type ConnectDialogProps = {
 
 /**
  * Connect with a partner (design "connect with partner"): a 480px popup on tablet and
- * desktop, a bottom sheet on phones. Shows who the request goes to, an optional message
+ * desktop, a centred card on phones. Shows who the request goes to, an optional message
  * already written for them, and what happens next.
  */
 export function ConnectDialog({ partner, onCancel, onSend }: ConnectDialogProps) {

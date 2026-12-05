@@ -20,19 +20,24 @@ type DialogProps = {
   className?: string;
   /** Extra classes for the padded content wrapper, e.g. the sheet's bottom padding or gap. */
   contentClassName?: string;
-  /** A centred card on phones too, instead of the bottom sheet (e.g. the welcome popup). */
-  isCentredOnPhone?: boolean;
+  /**
+   * A bottom sheet on phones instead of the centred card: for menus and pickers (a select's
+   * list, the More menu, a row's actions), never for a popup that asks or confirms something.
+   */
+  isSheetOnPhone?: boolean;
   children: ReactNode;
 };
 
 /**
- * Popup from the design: centred 440px card (radius 16, 24px padding, 20px gap, extra-large
- * elevation) on tablet and desktop; a bottom sheet with a grabber (top radius 24, 12px by 20px padding,
- * 16px gap) on phones. Both sit on the 60% overlay. Built on the native <dialog>, so focus
- * trapping, the inert page and focus return come from the browser.
+ * Popup from the design: a centred card on every screen, on the 60% overlay. Tablet and
+ * desktop: 440px wide (radius 16, 24px padding, 20px gap, extra-large elevation). Phones:
+ * 16px from the screen edges (20px padding, 16px gap), scrolling inside when taller than the
+ * screen. Menus and pickers can ask for a bottom sheet with a grabber on phones instead
+ * (`isSheetOnPhone`: top radius 24, 12px by 20px padding). Built on the native <dialog>, so
+ * focus trapping, the inert page and focus return come from the browser.
  *
- * Motion: the sheet slides up on the drawer curve (300ms) and the popup fades and grows in
- * from 96% (250ms); both leave the way they came, faster, before the dialog closes.
+ * Motion: the popup fades and grows in from 96% (250ms) and the sheet slides up on the
+ * drawer curve (300ms); both leave the way they came, faster, before the dialog closes.
  */
 export function Dialog({
   open,
@@ -43,7 +48,7 @@ export function Dialog({
   isAlert,
   className,
   contentClassName,
-  isCentredOnPhone = false,
+  isSheetOnPhone = false,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -105,7 +110,7 @@ export function Dialog({
         'backdrop:bg-overlay',
         'open:backdrop:animate-in open:backdrop:animation-duration-300 open:backdrop:fade-in-0',
         'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
-        isCentredOnPhone
+        !isSheetOnPhone
           ? [
               // Phones: a centred card 16px from the edges that fades and grows in from 96%.
               'fixed inset-0 m-auto h-fit max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-none overflow-y-auto rounded-2xl bg-surface p-0 shadow-elevation-xl',
@@ -132,13 +137,13 @@ export function Dialog({
         <div
           className={cn(
             'flex flex-col gap-4 md:gap-5 md:p-6',
-            isCentredOnPhone ? 'p-5' : 'px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]',
+            isSheetOnPhone ? 'px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]' : 'p-5',
             contentClassName,
           )}
         >
-          {isCentredOnPhone ? null : (
+          {isSheetOnPhone ? (
             <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong md:hidden" />
-          )}
+          ) : null}
           {children}
         </div>
       ) : null}

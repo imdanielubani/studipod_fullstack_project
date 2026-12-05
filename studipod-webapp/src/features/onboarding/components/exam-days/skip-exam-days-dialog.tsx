@@ -16,7 +16,7 @@ type SkipExamDaysDialogProps = {
 
 /**
  * "Skip exam days?" (design 2.6). Tablet and desktop: a 460px popup with the clock badge.
- * Phones: a sheet with shorter copy, no badge, and Skip for now above Go back.
+ * Phones: a centred card with shorter copy, no badge, and Skip for now above Go back.
  */
 export function SkipExamDaysDialog({ open, onCancel, onConfirm }: SkipExamDaysDialogProps) {
   const t = useTranslations('Onboarding.ExamDays.Skip');
@@ -31,7 +31,6 @@ export function SkipExamDaysDialog({ open, onCancel, onConfirm }: SkipExamDaysDi
       describedBy={bodyId}
       onDismiss={onCancel}
       className="md:w-[460px]"
-      contentClassName="pb-[max(32px,env(safe-area-inset-bottom))]"
     >
       {isWide ? (
         <IconBadge icon="/icons/onboarding/clock-22-warning.svg" size="sm" tone="warning" />

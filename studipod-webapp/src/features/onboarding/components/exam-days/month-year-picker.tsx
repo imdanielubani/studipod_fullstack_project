@@ -62,6 +62,7 @@ export function MonthYearPicker({
   if (!isWide) {
     return (
       <Dialog
+        isSheetOnPhone
         open={open}
         labelledBy={titleId}
         onDismiss={close}

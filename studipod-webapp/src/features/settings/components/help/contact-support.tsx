@@ -1,0 +1,290 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useId, useRef, useState, type FormEvent } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FieldMessage } from '@/components/ui/field-message';
+import { SelectField } from '@/components/ui/select-field';
+import { TextField } from '@/components/ui/text-field';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { cn } from '@/lib/utilities/cn';
+
+import {
+  MESSAGE_MAX,
+  RELATED_SESSIONS,
+  SAMPLE_TICKET,
+  SEND_ERROR_REFERENCE,
+  SUBJECT_MAX,
+  SUPPORT_TOPICS,
+  type SettingsPreview,
+  type SupportTopic,
+} from '../../lib/sample-settings';
+import { HELP_ROOT } from '../../lib/sections';
+import { photoProblem } from '../sections/profile-photo';
+import { PhoneTitle, useAccountSummary } from '../settings-frame';
+import { Note, SettingsCard, useSampleRequest, useSettingsToast } from '../settings-ui';
+
+type Draft = { topic: SupportTopic; session: string; subject: string; message: string };
+const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: '' };
+
+/**
+ * Contact support (design "Help — contact support"): topic, an optional related session,
+ * subject and message, an optional screenshot and device details. Sending shows the ticket
+ * number and returns to Help. `?preview=error` fails the first send.
+ */
+export function ContactSupport({ preview }: { preview: SettingsPreview }) {
+  const t = useTranslations('Help.Contact');
+  const th = useTranslations('Help');
+  const tc = useTranslations('Settings.Common');
+  const router = useRouter();
+  const toast = useSettingsToast();
+  const summary = useAccountSummary();
+  const titleId = useId();
+  const messageId = useId();
+  const countId = useId();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { isBusy, run } = useSampleRequest();
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [screenshot, setScreenshot] = useState<File | null>(null);
+  const [fileProblem, setFileProblem] = useState<'type' | 'size' | null>(null);
+  const [includeDevice, setIncludeDevice] = useState(true);
+  const [hasTried, setHasTried] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [isError, setIsError] = useState(false);
+  const isPlus = summary.planId === 'plus';
+
+  const subjectError = draft.subject.trim() ? null : t('subjectRequired');
+  const messageError = draft.message.trim() ? null : t('messageRequired');
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+
+  const send = () =>
+    run(() => {
+      if (preview === 'error' && !hasFailed) {
+        setHasFailed(true);
+        setIsError(true);
+        return;
+      }
+      setIsError(false);
+      toast(
+        'help-sent',
+        t('sentTitle', { ticket: SAMPLE_TICKET }),
+        isPlus
+          ? t('sentBodyPlus', { email: summary.email })
+          : t('sentBody', { email: summary.email }),
+      );
+      router.push(HELP_ROOT);
+    });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setHasTried(true);
+    if (subjectError || messageError) return;
+    send();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PhoneTitle title={th('Contact.title')} backHref={HELP_ROOT} />
+      {isError ? (
+        <div
+          role="alert"
+          className="flex animate-enter flex-col gap-3 rounded-xl border border-danger-subtle bg-danger-bg px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-body-md font-medium text-danger-fg">{t('errorTitle')}</p>
+            <p className="text-body-sm text-fg">
+              {t('errorBody', { reference: SEND_ERROR_REFERENCE })}
+            </p>
+          </div>
+          <Button size="md" onClick={send} isLoading={isBusy} className="gap-1.5">
+            {isBusy ? null : <ShellIcon name="refresh" size={16} />}
+            {tc('retry')}
+          </Button>
+        </div>
+      ) : null}
+
+      <SettingsCard
+        title={t('title')}
+        subtitle={
+          isPlus
+            ? t('subtitlePlus', { email: summary.email })
+            : t('subtitle', { email: summary.email })
+        }
+        titleId={titleId}
+        isPlainOnPhone
+      >
+        <p className="text-body-sm text-fg-secondary md:hidden">
+          {isPlus
+            ? t('subtitlePlus', { email: summary.email })
+            : t('subtitle', { email: summary.email })}
+        </p>
+        <form
+          noValidate
+          aria-labelledby={titleId}
+          onSubmit={submit}
+          className="flex flex-col gap-4 md:gap-5"
+        >
+          <div className="flex flex-col gap-4 @md:flex-row">
+            <SelectField
+              appearance="outline"
+              label={t('topic')}
+              placeholder={t('topic')}
+              sheetTitle={t('topic')}
+              closeLabel={tc('close')}
+              options={SUPPORT_TOPICS.map((topic) => ({
+                value: topic,
+                label: t(`topics.${topic}`),
+              }))}
+              value={draft.topic}
+              onChange={(topic) => set('topic', topic as SupportTopic)}
+              className="@md:flex-1"
+            />
+            <SelectField
+              appearance="outline"
+              label={t('session')}
+              placeholder={t('sessionNone')}
+              sheetTitle={t('session')}
+              closeLabel={tc('close')}
+              options={RELATED_SESSIONS.map((session) => ({
+                value: session.id,
+                label: session.id === 'none' ? t('sessionNone') : session.label,
+              }))}
+              value={draft.session}
+              onChange={(session) => set('session', session)}
+              className="@md:flex-1"
+            />
+          </div>
+
+          <TextField
+            appearance="outline"
+            label={t('subject')}
+            placeholder={t('subjectPlaceholder')}
+            maxLength={SUBJECT_MAX}
+            value={draft.subject}
+            onChange={(event) => set('subject', event.target.value)}
+            error={hasTried ? subjectError : null}
+            disabled={isBusy}
+          />
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={messageId} className="text-body-md font-medium text-fg">
+              {t('message')}
+            </label>
+            <textarea
+              id={messageId}
+              rows={5}
+              maxLength={MESSAGE_MAX}
+              placeholder={t('messagePlaceholder')}
+              value={draft.message}
+              disabled={isBusy}
+              aria-invalid={hasTried && messageError ? true : undefined}
+              aria-describedby={countId}
+              onChange={(event) => set('message', event.target.value)}
+              className={cn(
+                'min-h-[120px] w-full resize-y rounded-md border bg-surface px-4 py-3 text-body-md text-fg outline-none placeholder:text-fg-tertiary',
+                'transition-[border-color,box-shadow] duration-150 ease-out',
+                hasTried && messageError
+                  ? 'border-danger focus:shadow-focus-danger'
+                  : 'border-line-strong focus:border-focus focus:shadow-focus',
+              )}
+            />
+            <div className="flex items-start gap-3">
+              {hasTried && messageError ? <FieldMessage>{messageError}</FieldMessage> : null}
+              <p
+                id={countId}
+                className="ml-auto shrink-0 text-caption text-fg-tertiary tabular-nums"
+              >
+                {draft.message.length} / {MESSAGE_MAX}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {screenshot ? (
+              <div className="flex animate-fade-in items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-body-sm">
+                <ShellIcon name="folder" size={16} className="text-icon-strong" />
+                <span className="min-w-0 flex-1 truncate text-fg">{screenshot.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setScreenshot(null)}
+                  aria-label={t('attachRemove', { name: screenshot.name })}
+                  className="grid size-8 cursor-pointer place-items-center rounded-full text-icon hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+                >
+                  <ShellIcon name="x" size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={isBusy}
+                className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-body-sm font-medium text-fg-secondary transition-colors duration-150 ease-out hover:border-focus hover:text-link focus-visible:shadow-focus focus-visible:outline-none"
+              >
+                <ShellIcon name="plus" size={16} />
+                {t('attach')}
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                const problem = photoProblem(file);
+                setFileProblem(problem);
+                if (!problem) setScreenshot(file);
+              }}
+            />
+            {fileProblem ? (
+              <FieldMessage>
+                {fileProblem === 'type' ? t('attachType') : t('attachSize')}
+              </FieldMessage>
+            ) : null}
+          </div>
+
+          <Checkbox
+            label={t('device')}
+            checked={includeDevice}
+            onChange={(event) => setIncludeDevice(event.target.checked)}
+            disabled={isBusy}
+            labelClassName="text-body-sm"
+          />
+
+          <div className="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => router.push(HELP_ROOT)}
+              disabled={isBusy}
+              className="max-md:h-12"
+            >
+              {tc('cancel')}
+            </Button>
+            <Button
+              type="submit"
+              size="md"
+              isLoading={isBusy}
+              loadingLabel={t('sending')}
+              className="max-md:h-12"
+            >
+              {t('send')}
+            </Button>
+          </div>
+        </form>
+      </SettingsCard>
+
+      <Note tone="neutral" icon="info">
+        {t('safety')}
+      </Note>
+    </div>
+  );
+}

@@ -43,7 +43,7 @@ type PhotoDialogProps = {
 
 /**
  * Add a profile photo (design 26:1041; phones 26:2185): a 460px popup on tablet and desktop,
- * a bottom sheet on phones. The drop zone opens the file picker and accepts a dropped
+ * a centred card on phones. The drop zone opens the file picker and accepts a dropped
  * photo; the chosen photo pops in as a round preview. Photos that are too large or not
  * JPG/PNG show the danger alert and a red dashed border. Saving updates the profile, closes
  * the dialog and confirms with a toast.
@@ -124,7 +124,6 @@ export function PhotoDialog({ open, onClose }: PhotoDialogProps) {
       describedBy={bodyId}
       onDismiss={upload.isPending ? undefined : onClose}
       className="md:w-[460px]"
-      contentClassName="pb-[max(32px,env(safe-area-inset-bottom))] md:pb-6"
     >
       <div className="flex flex-col gap-2">
         <h2 id={titleId} className="text-h3 font-semibold text-fg">

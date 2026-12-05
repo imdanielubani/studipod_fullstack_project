@@ -39,7 +39,6 @@ export function WelcomeDialog({ open, firstName, exam, onSkip, onStartTour }: We
       labelledBy={titleId}
       describedBy={bodyId}
       onDismiss={onSkip}
-      isCentredOnPhone
       className="md:w-[400px]"
     >
       <span

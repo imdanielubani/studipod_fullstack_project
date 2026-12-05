@@ -18,11 +18,13 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'size'> & {
   isInvalid?: boolean;
   /** Extra content under the field, such as password rules. */
   footer?: ReactNode;
+  /** `filled`: subtle grey field (most forms). `outline`: white with a strong border (Settings). */
+  appearance?: 'filled' | 'outline';
 };
 
 /**
- * Labelled input from the design system: 44px (48px on phones), subtle fill, 1px border,
- * radius 8. Invalid fields get the danger border; disabled fields dim label and value.
+ * Labelled input from the design system: 44px (48px on phones), subtle fill (or white with a
+ * strong border, `outline`), 1px border, radius 8. Invalid fields get the danger border; disabled fields dim label and value.
  */
 export function TextField({
   label,
@@ -31,6 +33,7 @@ export function TextField({
   error,
   isInvalid = false,
   footer,
+  appearance = 'filled',
   id,
   className,
   disabled,
@@ -56,10 +59,14 @@ export function TextField({
       </div>
       <div
         className={cn(
-          'flex h-12 w-full items-center gap-2 rounded-md border bg-subtle px-4 transition-[border-color,box-shadow,background-color] duration-150 ease-out md:h-11',
+          'flex h-12 w-full items-center gap-2 rounded-md border px-4 transition-[border-color,box-shadow,background-color] duration-150 ease-out md:h-11',
+          appearance === 'outline' && !disabled ? 'bg-surface' : 'bg-subtle',
           invalid
             ? 'border-danger focus-within:shadow-focus-danger'
-            : 'border-line focus-within:border-focus focus-within:bg-surface focus-within:shadow-focus',
+            : cn(
+                appearance === 'outline' ? 'border-line-strong' : 'border-line',
+                'focus-within:border-focus focus-within:bg-surface focus-within:shadow-focus',
+              ),
         )}
       >
         <input

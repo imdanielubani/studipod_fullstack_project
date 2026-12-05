@@ -27,6 +27,19 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.examDirectory}/`)) {
     return { backHref: SHELL_ROUTES.examDirectory, hasTabBar: true };
   }
+  // Settings and Help: the menu and the Help page keep the tab bar; each page under them
+  // is pushed over it, with Back to its list.
+  if (pathname === SHELL_ROUTES.settings || pathname === SHELL_ROUTES.help) {
+    return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  }
+  const terms = `${SHELL_ROUTES.settings}/terms`;
+  if (pathname.startsWith(`${terms}/`)) return { backHref: terms as Route, hasTabBar: false };
+  if (pathname.startsWith(`${SHELL_ROUTES.settings}/`)) {
+    return { backHref: SHELL_ROUTES.settings, hasTabBar: false };
+  }
+  if (pathname.startsWith(`${SHELL_ROUTES.help}/`)) {
+    return { backHref: SHELL_ROUTES.help, hasTabBar: false };
+  }
   return null;
 }
 

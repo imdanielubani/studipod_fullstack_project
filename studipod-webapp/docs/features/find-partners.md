@@ -52,8 +52,8 @@ profile.
 
 ## Popups
 
-All popups are centred on tablet and desktop and bottom sheets on phones (the shared
-`Dialog`). Focus goes back to the card or row they came from, or to the tab when the row
+All popups are centred on every screen, phones included (the shared `Dialog`); only the
+phone partner-actions menu is a bottom sheet. Focus goes back to the card or row they came from, or to the tab when the row
 is gone.
 
 | Popup           | Contents                                                              |
@@ -90,8 +90,8 @@ it stops or becomes a plain fade with reduced motion.
 
 ## Differences from the design
 
-- The phone profile is a tall sheet rather than a separate page, so it works like the
-  other popups.
+- The phone profile is a tall centred popup (scrolling inside) rather than a separate
+  page, so it works like the other popups.
 - Sort is a dropdown on phones too (the design shows a sheet).
 - On phones the Filters button sits beside the search as a square button with the count
   badge, so the pinned area stays short on small screens. Its spoken label still says

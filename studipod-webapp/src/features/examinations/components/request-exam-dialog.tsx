@@ -58,18 +58,12 @@ type RequestExamDialogProps = {
 /**
  * Request an exam, the same popup everywhere it's offered (Exam directory, My exams,
  * onboarding). Category → Exam name, plus "Anything else?" on tablet and desktop;
- * phones get a sheet with Send on top. Sending closes it and confirms with a toast.
+ * phones get a centred card with Send on top. Sending closes it and confirms with a toast.
  */
 export function RequestExamDialog({ open, onClose, ...formProps }: RequestExamDialogProps) {
   const titleId = useId();
   return (
-    <Dialog
-      open={open}
-      labelledBy={titleId}
-      onDismiss={onClose}
-      className="md:w-[460px]"
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))] md:pb-6"
-    >
+    <Dialog open={open} labelledBy={titleId} onDismiss={onClose} className="md:w-[460px]">
       {/* The dialog mounts its content only while shown, so each opening starts afresh. */}
       <RequestExamForm titleId={titleId} onClose={onClose} {...formProps} />
     </Dialog>

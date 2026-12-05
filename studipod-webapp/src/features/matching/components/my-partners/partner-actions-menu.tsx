@@ -120,6 +120,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
       ) : null}
 
       <Dialog
+        isSheetOnPhone
         open={isSheetOpen}
         labelledBy={sheetTitleId}
         onDismiss={() => setIsSheetOpen(false)}

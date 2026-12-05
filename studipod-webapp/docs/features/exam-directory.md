@@ -51,7 +51,7 @@ covers (syllabus subjects) and Study partners.
 ## Request an exam
 
 One popup (`components/request-exam-dialog.tsx`) wherever an exam can be requested: here,
-My exams and onboarding's exam step. Popup on tablet and desktop, sheet on phones:
+My exams and onboarding's exam step. A centred popup on every screen:
 Category and Exam name (required, 2–120 characters), plus "Anything else?" on tablet and
 desktop. There's no Country field: the request carries the Country filter, or the home
 country, without asking. Sending closes it and shows "Request sent".

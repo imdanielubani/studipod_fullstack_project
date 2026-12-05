@@ -6,30 +6,45 @@ import { cn } from '@/lib/utilities/cn';
 
 type SwitchProps = {
   label: ReactNode;
+  /** Grey line under the label, e.g. what the setting shows ("Medical doctor"). */
+  description?: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
 };
 
 /**
- * Switch row (design Switch): label on the left, a 40×24 track on the right. On is brand
- * blue with the white knob to the right; the knob slides (160ms, strong ease-out).
+ * Switch row (design Switch): label on the left (with an optional grey description under
+ * it), a 40×24 track on the right. On is brand blue with the white knob to the right; the
+ * knob slides (160ms, strong ease-out).
  */
-export function Switch({ label, checked, onChange, disabled = false }: SwitchProps) {
+export function Switch({ label, description, checked, onChange, disabled = false }: SwitchProps) {
   const id = useId();
+  const descriptionId = `${id}-description`;
   return (
     <div className="flex items-center gap-4">
-      <label
-        htmlFor={id}
-        className="min-w-0 flex-1 cursor-pointer text-body-md font-medium text-fg"
-      >
-        {label}
-      </label>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <label
+          htmlFor={id}
+          className={cn(
+            'text-body-md font-medium text-fg',
+            disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+          )}
+        >
+          {label}
+        </label>
+        {description ? (
+          <p id={descriptionId} className="text-body-sm text-fg-secondary">
+            {description}
+          </p>
+        ) : null}
+      </div>
       <button
         id={id}
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-describedby={description ? descriptionId : undefined}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(

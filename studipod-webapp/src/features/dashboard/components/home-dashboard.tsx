@@ -6,6 +6,7 @@ import { useSessionStore } from '@/stores/session-store';
 
 import { useHomeClock } from '../hooks/use-home-clock';
 import {
+  isIntroPreview,
   isNewCandidatePreview,
   sampleGroups,
   samplePartners,
@@ -80,7 +81,7 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
       </div>
 
       <HomeIntro
-        isForced={preview === 'intro'}
+        isForced={isIntroPreview(preview)}
         firstName={candidate?.firstName}
         exam={SAMPLE_EXAM.name}
       />

@@ -394,6 +394,7 @@ export function SelectField({
 
       {isWide ? null : (
         <Dialog
+          isSheetOnPhone
           open={isOpen}
           labelledBy={`${fieldId}-sheet-title`}
           onDismiss={() => close()}

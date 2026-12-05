@@ -34,7 +34,7 @@ type CustomLengthDialogProps = {
 
 /**
  * "Custom session length" (design Study style / Custom length). Tablet and desktop: a 460px
- * popup with the clock badge, Cancel then Save. Phones: a sheet with Save above Cancel.
+ * popup with the clock badge, Cancel then Save. Phones: a centred card with Save above Cancel.
  * The field takes whole minutes from 5 to 180; Save checks it and shows the error until the
  * value is fixed.
  */
@@ -77,7 +77,6 @@ export function CustomLengthDialog({
       describedBy={bodyId}
       onDismiss={onCancel}
       className="md:w-[460px]"
-      contentClassName="pb-[max(32px,env(safe-area-inset-bottom))]"
     >
       {isWide ? (
         <IconBadge icon="/icons/onboarding/clock-22-brand.svg" size="sm" tone="brand" />

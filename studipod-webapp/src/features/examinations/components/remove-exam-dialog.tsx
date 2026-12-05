@@ -19,7 +19,7 @@ type RemoveExamDialogProps = {
 
 /**
  * Remove exam (design "remove exam (popup)" / "(sheet)"): a centred popup on tablet and
- * desktop, a bottom sheet on phones with Remove on top. Cancel takes the first focus, so
+ * desktop, a centred card on phones with Remove on top. Cancel takes the first focus, so
  * Enter never removes by accident.
  */
 export function RemoveExamDialog({
@@ -41,7 +41,6 @@ export function RemoveExamDialog({
       describedBy={bodyId}
       onDismiss={onCancel}
       onClosed={onClosed}
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))]"
     >
       <span
         aria-hidden

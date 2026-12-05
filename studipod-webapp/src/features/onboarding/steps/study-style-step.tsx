@@ -45,7 +45,7 @@ function labelKey(index: number): (typeof LANGUAGE_LABELS)[number] {
  * a default (English, 60 min, similar level), so Continue always saves; the step can also
  * be skipped. Partner cards sit in a row on tablet and desktop and stack on phones.
  *
- * Session length: 30, 45, 60, 90 or Custom. Custom opens a popup (a sheet on phones) for
+ * Session length: 30, 45, 60, 90 or Custom. Custom opens a centred popup for
  * 5 to 180 minutes; once set, "Custom: 75 minutes · Change" shows under the control.
  * Cancelling a first custom length goes back to the previous choice.
  */

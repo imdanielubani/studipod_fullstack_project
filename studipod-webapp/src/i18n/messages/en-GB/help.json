@@ -1,0 +1,431 @@
+{
+  "Help": {
+    "metaTitle": "Help & support",
+    "title": "Help & support",
+    "subtitle": "Answers, guides and a way to reach us.",
+    "greeting": "How can we help, {name}?",
+    "greetingNoName": "How can we help?",
+    "searchLabel": "Search help",
+    "searchPlaceholder": "Search help — e.g. “video minutes”, “cancel a session”",
+    "searchPlaceholderShort": "Search help",
+    "searchSubmit": "Search",
+    "clearSearch": "Clear search",
+    "results": "{count, plural, one {# result} other {# results}}",
+    "resultMeta": "{topic} · {summary}",
+    "noResultsTitle": "No results for “{query}”",
+    "noResultsBody": "Try other words, or contact support and we’ll help.",
+    "tourTitle": "New to StudiPod? Take the tour again",
+    "tourBody": "A 1-minute walk-through of Find partners, Sessions and Messages.",
+    "tourStart": "Start tour",
+    "tourRow": "Take the tour again",
+    "topicsLabel": "Help topics",
+    "stuckTitle": "Still stuck?",
+    "stuckBody": "Our team replies within 3 working days on Free, and within 1 working day on Plus.",
+    "contact": "Contact support",
+    "status": "All systems working · video, messages and payments",
+    "statusShort": "All systems working",
+    "breadcrumb": "Breadcrumb",
+    "home": "Help",
+    "topicTitle": "{topic}",
+    "articlesIn": "Articles in {topic}",
+    "updated": "Updated {date} · {minutes} min read",
+    "helpful": "Was this helpful?",
+    "yes": "Yes",
+    "no": "No",
+    "thanks": "Thanks for letting us know.",
+    "thanksNo": "Thanks — contact support and we’ll help with the rest.",
+    "related": "Related",
+    "topics": {
+      "getting-started": "Getting started",
+      "sessions": "Sessions & bookings",
+      "video": "Video room",
+      "partners": "Partners & safety",
+      "billing": "Plans & billing",
+      "account": "Account & privacy",
+      "messages": "Messages",
+      "exams": "Exams"
+    },
+    "Contact": {
+      "title": "Contact support",
+      "subtitle": "We’ll reply to {email}. Typical reply: within 3 working days on Free.",
+      "subtitlePlus": "We’ll reply to {email}. Typical reply: within 1 working day on Plus.",
+      "topic": "What’s it about?",
+      "topics": {
+        "video": "Video room",
+        "sessions": "Sessions & bookings",
+        "partners": "Partners & safety",
+        "billing": "Plans & billing",
+        "account": "Account & privacy",
+        "messages": "Messages",
+        "exams": "Exams",
+        "other": "Something else"
+      },
+      "session": "Related session (optional)",
+      "sessionNone": "No session",
+      "subject": "Subject",
+      "subjectPlaceholder": "A few words about the problem",
+      "subjectRequired": "Add a subject.",
+      "message": "Message",
+      "messagePlaceholder": "What happened, and what did you expect?",
+      "messageRequired": "Tell us what happened.",
+      "tooLong": "Use {max} characters or fewer.",
+      "attach": "Attach a screenshot (optional, up to 5 MB)",
+      "attachRemove": "Remove {name}",
+      "attachType": "Choose a JPG or PNG image.",
+      "attachSize": "Choose an image up to 5 MB.",
+      "device": "Include device and connection details to help us fix it faster",
+      "send": "Send message",
+      "sending": "Sending…",
+      "safety": "Feel unsafe or need to report someone? Use Report on their profile or message — it goes straight to our safety team.",
+      "sentTitle": "Message sent · ticket #{ticket}",
+      "sentBody": "We’ll reply to {email} within 3 working days.",
+      "sentBodyPlus": "We’ll reply to {email} within 1 working day.",
+      "errorTitle": "We couldn’t send your message",
+      "errorBody": "Check your connection and try again — your message is still here. Error reference: {reference}."
+    },
+    "articles": {
+      "set-up-profile": {
+        "title": "Set up your profile",
+        "summary": "What partners see, and how to complete it…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "What partners see",
+            "body": "Your first name and last initial, profession, educational level and exam. Your email is never shown."
+          },
+          {
+            "title": "Complete your profile",
+            "body": "Go to Settings → Profile. Adding a photo takes your profile to 100% — partners are more likely to accept."
+          }
+        ]
+      },
+      "how-matching-works": {
+        "title": "How matching works",
+        "summary": "Why a candidate is suggested to you…",
+        "updated": "Nov 2026",
+        "minutes": 2,
+        "sections": [
+          {
+            "title": "What we compare",
+            "body": "Matching weighs your exam, level, availability and study style against each candidate’s."
+          },
+          {
+            "title": "Make your matches better",
+            "body": "Keep your exam days, availability and usual session length up to date in Settings → Profile."
+          }
+        ]
+      },
+      "category-profession": {
+        "title": "Choose your category and profession",
+        "summary": "Pick a category first, then your profession…",
+        "updated": "Dec 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Pick a category first",
+            "body": "Choose Medical, Tech, Art, Law or Business & finance. The Profession list then shows jobs from that category only."
+          },
+          {
+            "title": "Changing category later",
+            "body": "Go to Settings → Profile. If you change category, your profession is cleared so you can choose one that fits."
+          },
+          {
+            "title": "Can’t find your profession?",
+            "body": "Search the list and choose “Request it”. We’ll email you when it’s added."
+          }
+        ]
+      },
+      "cancel-reschedule": {
+        "title": "Cancel or reschedule",
+        "summary": "Change a booked session from Sessions…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "From Sessions",
+            "body": "Open the session in Sessions and choose Reschedule or Cancel. Your partner is told straight away."
+          },
+          {
+            "title": "Times stay right",
+            "body": "Booked sessions keep their real time, even if you or your partner change timezone."
+          }
+        ]
+      },
+      "late-cancellation": {
+        "title": "What counts as a late cancellation",
+        "summary": "Cancelling close to the start time…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Close to the start",
+            "body": "Cancelling shortly before a session starts counts as late. Your partner may already be getting ready, so let them know in Messages."
+          },
+          {
+            "title": "Rather than cancelling",
+            "body": "Try Reschedule first — your partner can accept a new time without losing the session."
+          }
+        ]
+      },
+      "custom-length": {
+        "title": "Set a custom session length",
+        "summary": "Any length from 5 to 180 minutes…",
+        "updated": "Dec 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Choose Custom",
+            "body": "Under Usual session length, choose Custom and enter any length from 5 to 180 minutes."
+          },
+          {
+            "title": "What it’s used for",
+            "body": "Your usual length helps us suggest partners who like to study for a similar time."
+          },
+          {
+            "title": "Change it later",
+            "body": "Go to Settings → Profile → Usual session length and choose Change."
+          }
+        ]
+      },
+      "video-pause": {
+        "title": "Why did my video session pause?",
+        "summary": "Free plans include 60 video minutes a month…",
+        "updated": "Nov 2026",
+        "minutes": 2,
+        "sections": [
+          {
+            "title": "You ran out of video minutes",
+            "body": "On the Free plan you get 60 video minutes a month. When they run out the call pauses — your chat and notes keep working. Minutes reset on the 1st of each month."
+          },
+          {
+            "title": "Your connection dropped",
+            "body": "We hold your place for 2 minutes and pause the timer while you reconnect. Try moving closer to your router or switching to mobile data."
+          },
+          {
+            "title": "Your partner left",
+            "body": "The timer pauses until they rejoin. You can keep waiting, message them, or end the session."
+          }
+        ]
+      },
+      "fix-camera": {
+        "title": "Fix camera or microphone",
+        "summary": "Let your browser use your camera…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Allow access",
+            "body": "When the video room asks, allow your browser to use your camera and microphone. If you said no before, change it in your browser’s site settings and rejoin."
+          },
+          {
+            "title": "Still nothing?",
+            "body": "Close other apps that might be using your camera, then leave and rejoin the room."
+          }
+        ]
+      },
+      "block-report": {
+        "title": "Block or report someone",
+        "summary": "From their profile, a message or a session…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Block",
+            "body": "Choose Block on their profile, a message or a session. They can’t find you, message you or send you requests, and they aren’t told."
+          },
+          {
+            "title": "Report",
+            "body": "Choose Report to send it straight to our safety team. Unblocking someone later never removes your report."
+          }
+        ]
+      },
+      "request-limits": {
+        "title": "Partner request limits",
+        "summary": "How many requests you can send each week…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "On the Free plan",
+            "body": "You can send 5 partner requests a week. The count resets each week."
+          },
+          {
+            "title": "On Plus",
+            "body": "Partner requests are unlimited."
+          }
+        ]
+      },
+      "sort-filter": {
+        "title": "Sort and filter partners",
+        "summary": "Best match, online now and more…",
+        "updated": "Dec 2026",
+        "minutes": 2,
+        "sections": [
+          {
+            "title": "Sort your results",
+            "body": "Use Sort to show Best match, Online now, Most sessions completed or Newest members first."
+          },
+          {
+            "title": "Filter",
+            "body": "Narrow results by exam, level, availability and more. Active filters show above the list — choose × to remove one."
+          },
+          {
+            "title": "What “Best match” means",
+            "body": "It weighs your exam, level, availability and study style against each candidate’s."
+          }
+        ]
+      },
+      "free-vs-plus": {
+        "title": "Free vs Plus",
+        "summary": "Plus includes unlimited video minutes…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Free",
+            "body": "60 video minutes a month and 5 partner requests a week."
+          },
+          {
+            "title": "Plus",
+            "body": "Plus includes unlimited video minutes and unlimited partner requests, and support replies within 1 working day."
+          }
+        ]
+      },
+      "get-invoice": {
+        "title": "Get an invoice",
+        "summary": "Download receipts from Plan & billing…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Your invoices",
+            "body": "Go to Plan & billing to see each payment and download its invoice. Receipts are also emailed to your log-in address."
+          }
+        ]
+      },
+      "check-video-minutes": {
+        "title": "Check your video minutes",
+        "summary": "See how many minutes you have left…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Where to look",
+            "body": "Your minutes for this month show under Upgrade to Plus in the side menu, and in Plan & billing."
+          },
+          {
+            "title": "When they reset",
+            "body": "Minutes reset on the 1st of each month."
+          }
+        ]
+      },
+      "change-visibility": {
+        "title": "Change who can find you",
+        "summary": "Candidates for your exam, everyone, or only people you invite…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Your choices",
+            "body": "In Settings → Privacy & visibility, choose Candidates preparing for my exam, Everyone on StudiPod, or Only people I invite."
+          },
+          {
+            "title": "Hidden but still inviting",
+            "body": "With Only people I invite you’re hidden from search, and you can still invite others."
+          }
+        ]
+      },
+      "delete-account": {
+        "title": "Delete your account",
+        "summary": "You have 30 days to change your mind…",
+        "updated": "Nov 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "What happens",
+            "body": "Your profile leaves search straight away and upcoming sessions are cancelled. Notes and history are deleted after 30 days."
+          },
+          {
+            "title": "Changed your mind?",
+            "body": "Log in within 30 days to keep your account. Cancelled sessions aren’t brought back."
+          }
+        ]
+      },
+      "archive-chats": {
+        "title": "Archive and unarchive chats",
+        "summary": "Tidy your list without deleting anything…",
+        "updated": "Dec 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Archive a chat",
+            "body": "Hover a conversation and choose Archive from its menu. On your phone, tap ⋯ in the chat. Groups can be archived from the group ⋯ menu."
+          },
+          {
+            "title": "Find archived chats",
+            "body": "Open the Archived tab next to All, Unread and Groups."
+          },
+          {
+            "title": "Unarchive",
+            "body": "Open the chat and choose Unarchive. It moves back to All."
+          }
+        ]
+      },
+      "online-dots": {
+        "title": "Online and offline dots",
+        "summary": "Green when online, grey with “Last seen” when offline…",
+        "updated": "Dec 2026",
+        "minutes": 1,
+        "sections": [
+          { "title": "Green dot", "body": "The person is using StudiPod right now." },
+          {
+            "title": "Grey dot",
+            "body": "They’re offline. You’ll see when they were last seen, for example “Last seen 2h ago”."
+          },
+          {
+            "title": "Hide your status",
+            "body": "Turn off “When you’re online or last seen” in Settings → Privacy & visibility. You then won’t see other people’s status either."
+          }
+        ]
+      },
+      "request-exam": {
+        "title": "Request an exam",
+        "summary": "Can’t find your exam in the directory…",
+        "updated": "Dec 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "Can’t find your exam?",
+            "body": "Search the Exam directory. If it isn’t listed, choose “Request it” and tell us the exam name and country."
+          },
+          {
+            "title": "What happens next",
+            "body": "We check every request and email you when the exam is added."
+          },
+          {
+            "title": "In the meantime",
+            "body": "You can still find partners by profession and category."
+          }
+        ]
+      },
+      "exam-categories": {
+        "title": "Exam categories",
+        "summary": "Exams are grouped like your profile category…",
+        "updated": "Dec 2026",
+        "minutes": 1,
+        "sections": [
+          {
+            "title": "How exams are grouped",
+            "body": "Exams are grouped by category — Medical, Tech, Art, Law and Business & finance — the same as the category in your profile."
+          },
+          {
+            "title": "Your category first",
+            "body": "The Exam directory shows exams from your category first. You can still browse the others."
+          },
+          { "title": "Change your category", "body": "Go to Settings → Profile → Category." }
+        ]
+      }
+    }
+  }
+}

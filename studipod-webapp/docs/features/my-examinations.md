@@ -23,7 +23,7 @@ removing an exam and saving subjects change the screen only.
 Each exam is a card: name, country, exam day and days to go, then partners, sessions and
 weak areas. The first exam is the main one (blue border). More opens a menu under the
 button on tablet and desktop (arrow keys move, Escape closes) and a bottom sheet on phones.
-Remove exam asks first (popup, or a sheet on phones); after removing, a toast confirms and
+Remove exam asks first (a centred popup); after removing, a toast confirms and
 focus moves to the page heading. Cancelling returns focus to the More button.
 
 | List width   | Layout                                                                    |

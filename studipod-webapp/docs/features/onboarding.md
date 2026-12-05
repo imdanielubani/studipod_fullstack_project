@@ -32,7 +32,7 @@ with "Saving…" and "Try again".
 - **Profession:** Category first (Medical, Tech, Art, Law, Business & finance, …), then a
   profession from that category with search and "Request it". A saved profession brings
   back its category; a new category clears the profession.
-- **Study style:** 30, 45, 60, 90 min or Custom. Custom opens a popup (a sheet on phones)
+- **Study style:** 30, 45, 60, 90 min or Custom. Custom opens a centred popup
   for 5 to 180 whole minutes; once set, "Custom: 75 minutes · Change" shows under the
   control. Cancelling a first custom length keeps the previous length.
 

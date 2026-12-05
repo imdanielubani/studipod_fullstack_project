@@ -25,7 +25,6 @@ export function SaveExitDialog({ open, onClose }: { open: boolean; onClose: () =
       describedBy="save-exit-body"
       onDismiss={onClose}
       className="md:w-[460px]"
-      contentClassName="pb-[max(32px,env(safe-area-inset-bottom))] md:pb-6"
     >
       <IconBadge
         icon="/icons/onboarding/save-22-brand.svg"

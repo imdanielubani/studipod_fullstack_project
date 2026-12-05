@@ -184,6 +184,7 @@ export const HOME_PREVIEWS = [
   'new',
   'empty',
   'intro',
+  'tour',
   'error',
   'loading',
 ] as const;
@@ -193,7 +194,13 @@ export type HomePreview = (typeof HOME_PREVIEWS)[number];
  * A candidate who has just finished onboarding: nothing booked or practised yet. `empty` is
  * the same candidate when there are no partner suggestions or study groups for the exam yet;
  * `intro` is the new candidate on their first visit, with the welcome popup and tour.
+ * (`tour` replays that intro over the usual Home: Help › "Take the tour again".)
  */
+/** The welcome popup and tour show whatever the account has seen, and nothing is saved. */
+export function isIntroPreview(preview: HomePreview): boolean {
+  return preview === 'intro' || preview === 'tour';
+}
+
 export function isNewCandidatePreview(preview: HomePreview): boolean {
   return preview === 'new' || preview === 'empty' || preview === 'intro';
 }

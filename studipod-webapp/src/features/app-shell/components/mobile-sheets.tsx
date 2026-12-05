@@ -62,6 +62,7 @@ export function MoreSheet({ open, onClose, onLogOut }: SheetProps) {
   const titleId = useId();
   return (
     <Dialog
+      isSheetOnPhone
       open={open}
       labelledBy={titleId}
       onDismiss={onClose}
@@ -110,6 +111,7 @@ export function UserSheet({ open, onClose, onLogOut, data }: SheetProps & { data
   const titleId = useId();
   return (
     <Dialog
+      isSheetOnPhone
       open={open}
       labelledBy={titleId}
       onDismiss={onClose}

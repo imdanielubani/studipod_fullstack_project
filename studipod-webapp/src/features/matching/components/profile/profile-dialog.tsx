@@ -27,7 +27,7 @@ type ProfileDialogProps = {
 
 /**
  * A candidate's profile (design "profile preview (popup)"): a centred 880px popup on
- * tablet and desktop, a tall sheet on phones. Header with the online and exam pills, three
+ * tablet and desktop, a tall centred card on phones (scrolling inside). Header with the online and exam pills, three
  * stats, about, subjects, weak areas and their exam days on the left; compatibility and
  * why you match on the right. Not connected: Message is locked and Connect is the action.
  * Connected (design "profile, connected partner"): Message and Book a session.
@@ -234,7 +234,7 @@ function ProfileActions({ profile, relation, onConnect }: ProfileActionsProps) {
   const noteId = useId();
 
   return (
-    <footer className="sticky bottom-0 -mx-5 flex flex-col gap-2 border-t border-line bg-surface px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:-mx-6 md:px-6 md:pb-6">
+    <footer className="sticky bottom-0 -mx-5 flex flex-col gap-2 border-t border-line bg-surface px-5 pt-3 pb-5 md:-mx-6 md:px-6 md:pb-6">
       <div className="flex gap-3 md:justify-end">
         {isConnected ? (
           <>

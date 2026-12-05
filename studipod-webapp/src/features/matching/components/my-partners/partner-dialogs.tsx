@@ -29,7 +29,7 @@ type ConfirmProps = {
 
 /**
  * Remove connection (design "remove connection (popup)"): a centred alert popup on tablet
- * and desktop, a sheet on phones. Cancel is focused first, so Enter never removes by accident.
+ * and desktop, a centred card on phones. Cancel is focused first, so Enter never removes by accident.
  */
 export function RemovePartnerDialog({ partner, onCancel, onConfirm, onClosed }: ConfirmProps) {
   const t = useTranslations('Partners');
@@ -45,7 +45,6 @@ export function RemovePartnerDialog({ partner, onCancel, onConfirm, onClosed }: 
       describedBy={bodyId}
       onDismiss={onCancel}
       onClosed={onClosed}
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))] md:pb-6"
     >
       {shown ? (
         <>
@@ -98,7 +97,6 @@ export function BlockPartnerDialog({ partner, onCancel, onConfirm, onClosed }: C
       describedBy={bodyId}
       onDismiss={onCancel}
       onClosed={onClosed}
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))] md:pb-6"
     >
       {shown ? (
         <>
@@ -166,7 +164,6 @@ export function ReportPartnerDialog({ partner, onCancel, onSend, onClosed }: Rep
       onDismiss={onCancel}
       onClosed={onClosed}
       className="md:max-h-[calc(100dvh-48px)] md:w-[480px] md:overflow-y-auto"
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))] md:pb-6"
     >
       {shown ? (
         <ReportForm

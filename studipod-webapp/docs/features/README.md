@@ -8,7 +8,8 @@ email, forgot and reset password, log out and delete account dialogs; see
 [signed-in app frame](app-shell.md)) and `dashboard` ([Home](home-dashboard.md), UI on
 sample data) and `examinations` ([My examinations](my-examinations.md) and the
 [Exam directory](exam-directory.md), UI on sample data) and `matching`
-([Find partners](find-partners.md), UI on sample data).
+([Find partners](find-partners.md), UI on sample data) and `settings`
+([Settings & Help](settings-help.md), UI on sample data).
 The other folders are reserved.
 
 ## Module layout
@@ -49,7 +50,7 @@ Create only the subfolders a feature needs.
 | `notifications`  | In-app inbox, push subscription, reminders           | `notifications`, `push-notifications`         | Yes                |
 | `resources`      | Study resources                                      | `resources`, `file-storage`                   | Yes                |
 | `subscriptions`  | Plans, checkout, billing portal                      | `subscriptions`, `payments`                   | Yes                |
-| `settings`       | Account and notification settings                    | `users`, `notifications`                      | Yes                |
+| `settings`       | Account settings, privacy, data, Help & support      | `users`, `notifications`                      | Yes                |
 
 Backend module names come from `studipod-backend/docs/architecture/backend-architecture.md`.
 Endpoints are taken from the backend OpenAPI document when each module ships.

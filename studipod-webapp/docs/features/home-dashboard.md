@@ -29,8 +29,8 @@ window, so a collapsed or expanded sidebar is handled for free.
 - **Your next session**: only the next one. Join stays locked until 10 minutes before the
   start, then becomes the primary "Join now" with a countdown. Times use the device clock, so
   they read in the viewer's timezone.
-- **Recommended partners**: three cards with "why you match". Connect opens a popup (a sheet
-  on phones) with an editable message; Send request swaps the button to "Request sent" and
+- **Recommended partners**: three cards with "why you match". Connect opens a centred popup
+  with an editable message; Send request swaps the button to "Request sent" and
   shows a toast. With no suggestions yet: "No partner suggestions yet" and Browse partners.
 - **Profile completion**: ring and the missing item (tablet and desktop).
 - **Study groups**: Join for open groups, Request for private ones. With none for the exam
@@ -48,7 +48,8 @@ Skipping or finishing at any point is saved to the account (`homeIntroSeen` on t
 candidate, set by `POST onboarding/home-intro/seen`), so it shows once per account, not once
 per device. It hides at once on this device; the save is retried twice, and if it still fails
 the intro shows again next time rather than being lost silently. `?preview=intro` always
-shows it and saves nothing. The welcome is a
+shows it and saves nothing; `?preview=tour` replays it over the usual Home (Help & support ›
+"Take the tour again"). The welcome is a
 centred card on every size, phones included.
 
 ## States
@@ -62,6 +63,7 @@ All states from the design can be reviewed with `?preview=`:
 | `new`     | New candidate: zero tiles, empty next session, six groups      |
 | `empty`   | New candidate with no partner suggestions or groups yet        |
 | `intro`   | New candidate's first visit: welcome popup and the tour        |
+| `tour`    | The usual Home with the intro replayed (nothing is saved)      |
 | `error`   | Sessions failed to load: error inside that card with Try again |
 | `loading` | Skeletons (also the route's `loading.tsx`)                     |
 

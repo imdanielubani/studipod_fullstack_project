@@ -120,6 +120,7 @@ export function ExamActions({ exam, canRemove, onRemove, className }: ExamAction
       ) : null}
 
       <Dialog
+        isSheetOnPhone
         open={isSheetOpen}
         labelledBy={sheetTitleId}
         onDismiss={() => setIsSheetOpen(false)}

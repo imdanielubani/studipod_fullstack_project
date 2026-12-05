@@ -19,7 +19,7 @@ type ConnectDialogProps = {
 
 /**
  * Connect with a candidate (design "connect (popup)"): a centred 480px popup on tablet and
- * desktop, a bottom sheet on phones. Who the request goes to, an optional note already
+ * desktop, a centred card on phones. Who the request goes to, an optional note already
  * written for them, and what happens next.
  */
 export function ConnectDialog({ candidate, onCancel, onSend, onClosed }: ConnectDialogProps) {
@@ -36,7 +36,6 @@ export function ConnectDialog({ candidate, onCancel, onSend, onClosed }: Connect
       onDismiss={onCancel}
       onClosed={onClosed}
       className="md:w-[480px]"
-      contentClassName="pb-[max(24px,env(safe-area-inset-bottom))] md:pb-6"
     >
       {shown ? (
         <ConnectForm

@@ -1,0 +1,131 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ContactSupport } from '@/features/settings/components/help/contact-support';
+import {
+  HelpArticleView,
+  HelpHome,
+  HelpTopicView,
+} from '@/features/settings/components/help/help-views';
+import { useSettingsStore } from '@/features/settings/lib/settings-store';
+import { messages } from '@/i18n/messages';
+
+const notifySuccess = vi.fn();
+vi.mock('@/components/ui/toast', () => ({
+  notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
+}));
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/help',
+}));
+
+function renderWithIntl(ui: ReactNode) {
+  return render(
+    <NextIntlClientProvider locale="en-GB" messages={messages}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  useSettingsStore.getState().reset();
+  notifySuccess.mockClear();
+  push.mockClear();
+});
+
+describe('Help centre', () => {
+  it('greets the candidate and lists topics with their articles', () => {
+    renderWithIntl(<HelpHome query="" />);
+    expect(screen.getByText('How can we help, Daniel?')).toBeTruthy();
+    expect(
+      screen.getAllByRole('link', { name: 'Why did my video session pause?' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen
+        .getAllByRole('link', { name: /Start tour|Take the tour again/ })[0]!
+        .getAttribute('href'),
+    ).toBe('/home?preview=tour');
+    expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
+      '/help/contact',
+    );
+  });
+
+  it('searches from the field', () => {
+    renderWithIntl(<HelpHome query="" />);
+    const field = screen.getByRole('searchbox', { name: 'Search help' });
+    fireEvent.change(field, { target: { value: 'video minutes' } });
+    fireEvent.submit(field.closest('form')!);
+    expect(push).toHaveBeenCalledWith('/help?q=video%20minutes');
+  });
+
+  it('shows results, or a message when nothing matches', () => {
+    const { unmount } = renderWithIntl(<HelpHome query="video minutes" />);
+    expect(screen.getByText('3 results')).toBeTruthy();
+    expect(screen.getByText('Plans & billing · See how many minutes you have left…')).toBeTruthy();
+    unmount();
+    renderWithIntl(<HelpHome query="zebra" />);
+    expect(screen.getByText('No results for “zebra”')).toBeTruthy();
+  });
+});
+
+describe('Topics and articles', () => {
+  it('lists every article in a topic', () => {
+    renderWithIntl(<HelpTopicView topic="billing" />);
+    expect(screen.getByRole('link', { name: /Check your video minutes/ })).toBeTruthy();
+  });
+
+  it('shows an article, its related articles and takes feedback', () => {
+    renderWithIntl(<HelpArticleView article="video-pause" />);
+    expect(screen.getByRole('heading', { name: 'Why did my video session pause?' })).toBeTruthy();
+    expect(screen.getByText('Updated Nov 2026 · 2 min read')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Free vs Plus' }).getAttribute('href')).toBe(
+      '/help/articles/free-vs-plus',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(screen.getByText('Thanks for letting us know.')).toBeTruthy();
+  });
+});
+
+describe('Contact support', () => {
+  const fill = () => {
+    fireEvent.change(screen.getByLabelText('Subject'), {
+      target: { value: 'My call paused after 18 minutes' },
+    });
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'My session with Sarah paused at about 19:18.' },
+    });
+  };
+
+  it('asks for a subject and message', () => {
+    renderWithIntl(<ContactSupport preview="default" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(screen.getByText('Add a subject.')).toBeTruthy();
+    expect(screen.getByText('Tell us what happened.')).toBeTruthy();
+  });
+
+  it('sends, shows the ticket and returns to Help', async () => {
+    renderWithIntl(<ContactSupport preview="default" />);
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/help'));
+    expect(notifySuccess.mock.calls.at(-1)?.[0]).toMatchObject({
+      title: 'Message sent · ticket #48213',
+      description: 'We’ll reply to daniel.ubani@nhs.net within 3 working days.',
+    });
+  });
+
+  it('keeps the message when sending fails in the error preview', async () => {
+    renderWithIntl(<ContactSupport preview="error" />);
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByText('We couldn’t send your message')).toBeTruthy();
+    expect((screen.getByLabelText('Subject') as HTMLInputElement).value).toBe(
+      'My call paused after 18 minutes',
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
+});

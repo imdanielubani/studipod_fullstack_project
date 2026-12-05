@@ -50,7 +50,7 @@ type PartnerDialog = { kind: 'remove' | 'block' | 'report'; partner: Partner } |
 /**
  * Find partners (design 4 "Find Partners & Matching"): Discover, My partners and Requests
  * in tabs (the tab lives in the URL). Connecting, the profile and the partner actions are
- * centred popups on tablet and desktop and sheets on phones, each confirmed with a toast.
+ * centred popups on every screen, each confirmed with a toast.
  * UI only, on sample data: nothing is sent anywhere.
  */
 export function FindPartners({ preview, initialTab }: FindPartnersProps) {
