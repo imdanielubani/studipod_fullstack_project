@@ -17,7 +17,8 @@ navigation counts, notifications, search results and plan usage are labelled sam
 | 768–1023px  | The rail; its logo opens the full sidebar over the page         | Top bar with the avatar only                    | 24                     |
 | Below 768px | None: a 64px tab bar (Home, Partners, Sessions, Messages, More) | 56px bar: title, Search, Notifications, avatar  | 16                     |
 
-Content is capped at 1200px. On tablet and up the sidebar and top bar stay put and only
+Content is capped at 1200px, and the top bar uses the same column, so search and the avatar
+line up with the content's edges whether the sidebar is full or the rail. On tablet and up the sidebar and top bar stay put and only
 the content scrolls; on phones the page scrolls under the sticky bars. The sidebar choice
 is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal is stored.
 
@@ -50,7 +51,9 @@ is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal 
 
 ## Motion
 
-- Rail labels, headings and the Upgrade card fade in when the sidebar expands; links ease
+- Expanding or collapsing the sidebar eases its width over 200ms, so the page slides
+  across instead of jumping (only after a toggle, never on page load). Rail labels,
+  headings and the Upgrade card fade in when the sidebar expands; links ease
   their colours over 150ms; the rail logo crossfades to the Expand icon with a tooltip.
 - Dropdowns fade and grow from 96% out of their top-right corner (150ms).
 - The search palette is opened often and from the keyboard, so it appears at once; only

@@ -61,6 +61,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const preference = useSidebarPreference();
   const isRail = !isLaptopUp || (preference ? preference === 'collapsed' : !isDesktopUp);
 
+  // The sidebar's width only animates after the candidate toggles it, never on page load.
+  const [hasToggledSidebar, setHasToggledSidebar] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
@@ -98,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       setIsDrawerOpen(true);
       return;
     }
+    setHasToggledSidebar(true);
     setSidebarPreference(isRail ? 'expanded' : 'collapsed');
     // The button swaps between the rail logo and the panel button: keep focus on it.
     requestAnimationFrame(() => focusVisible('[data-sidebar-toggle]'));
@@ -128,6 +131,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         : 'md:flex xl:hidden';
   const fullClass =
     preference === 'collapsed' ? null : preference === 'expanded' ? 'lg:flex' : 'xl:flex';
+  // The column the sidebar takes. Its width eases between the rail and the full sidebar so
+  // the page slides over instead of jumping (the full sidebar's labels fade in on their own).
+  const columnClass =
+    preference === 'collapsed'
+      ? 'md:w-[72px]'
+      : preference === 'expanded'
+        ? 'md:w-[72px] lg:w-[264px]'
+        : 'md:w-[72px] xl:w-[264px]';
 
   const pushedPage = PUSHED_PAGES.find((href) => isActivePath(pathname, href));
   // A page can ask for Back and its own title on phones (My exams, an exam's detail).
@@ -144,20 +155,29 @@ export function AppShell({ children }: { children: ReactNode }) {
       className="flex min-h-dvh bg-canvas md:h-dvh md:min-h-0 md:overflow-hidden"
       style={{ '--shell-sidebar': isRail ? '72px' : '264px' } as CSSProperties}
     >
-      <Sidebar
-        data={data}
-        isCollapsed
-        onToggle={toggleSidebar}
-        className={cn('sticky top-0 z-20 hidden', railClass)}
-      />
-      {fullClass ? (
+      <div
+        className={cn(
+          'sticky top-0 z-20 hidden shrink-0 md:flex',
+          columnClass,
+          hasToggledSidebar &&
+            'transition-[width] duration-200 ease-out motion-reduce:transition-none',
+        )}
+      >
         <Sidebar
           data={data}
-          isCollapsed={false}
+          isCollapsed
           onToggle={toggleSidebar}
-          className={cn('sticky top-0 z-20 hidden', fullClass)}
+          className={cn('hidden', railClass)}
         />
-      ) : null}
+        {fullClass ? (
+          <Sidebar
+            data={data}
+            isCollapsed={false}
+            onToggle={toggleSidebar}
+            className={cn('hidden', fullClass)}
+          />
+        ) : null}
+      </div>
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <TopBar
