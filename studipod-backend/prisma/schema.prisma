@@ -51,19 +51,22 @@ model Administrator {
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles                AdministratorRole[]       @relation("AdministratorRoles")
-  rolesAssigned        AdministratorRole[]       @relation("RoleAssigner")
+  roles                AdministratorRole[]        @relation("AdministratorRoles")
+  rolesAssigned        AdministratorRole[]        @relation("RoleAssigner")
   signInChallenges     AdminSignInChallenge[]
   sessions             AdminSession[]
   passwordResetTokens  AdminPasswordResetToken[]
   accessRequests       AdminAccessRequest[]
   auditLogs            AuditLog[]
   signInReports        AdminSignInReport[]
-  catalogueExams       CatalogueExam[]           @relation("CatalogueExamEditor")
-  catalogueProfessions CatalogueProfession[]     @relation("CatalogueProfessionEditor")
-  catalogueRequests    CatalogueRequest[]        @relation("CatalogueRequestResolver")
+  catalogueExams       CatalogueExam[]            @relation("CatalogueExamEditor")
+  catalogueProfessions CatalogueProfession[]      @relation("CatalogueProfessionEditor")
+  catalogueRequests    CatalogueRequest[]         @relation("CatalogueRequestResolver")
   catalogueImports     CatalogueImport[]
-  supportTickets       SupportTicket[]           @relation("SupportTicketAssignee")
+  supportTickets       SupportTicket[]            @relation("SupportTicketAssignee")
+  userActions          AdminUserActionChallenge[]
+  contactReveals       AdminContactReveal[]
+  deactivationsDecided UserDeactivationRequest[]  @relation("DeactivationDecider")
 
   @@map("administrators")
 }
@@ -280,7 +283,14 @@ model AdminSignInReport {
 
 enum UserStatus {
   ACTIVE
+  /// Set automatically after upheld reports (Moderation); an administrator can reactivate.
   SUSPENDED
+  /// Set by an administrator for serious or repeated harm. The row stays, so the
+  /// address can't be used for a new account.
+  BLOCKED
+  /// Closed after an approved deactivation request. Signing in within 30 days
+  /// reopens it; after that the account is erased.
+  DEACTIVATED
 }
 
 /// A candidate account (the webapp's user).
@@ -304,6 +314,12 @@ model User {
   /// The Home welcome and tour were seen (skipped or finished); shown once per account.
   homeIntroSeenAt       DateTime?  @map("home_intro_seen_at") @db.Timestamptz(3)
   lastActiveAt          DateTime?  @map("last_active_at") @db.Timestamptz(3)
+  /// When the status last changed to SUSPENDED or BLOCKED; null while ACTIVE.
+  restrictedAt          DateTime?  @map("restricted_at") @db.Timestamptz(3)
+  /// Why: a block reason key (see admin-users.constants.ts) or the suspension trigger.
+  restrictionReason     String?    @map("restriction_reason") @db.VarChar(40)
+  /// The administrator's details for a block. Never shown to the candidate.
+  restrictionDetails    String?    @map("restriction_details") @db.VarChar(1000)
   createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -314,7 +330,11 @@ model User {
   onboarding          CandidateOnboarding?
   catalogueRequests   CatalogueRequestAsker[]
   supportTickets      SupportTicket[]
+  deactivationRequest UserDeactivationRequest?
+  adminActions        AdminUserActionChallenge[]
+  contactReveals      AdminContactReveal[]
 
+  @@index([status, createdAt])
   @@map("users")
 }
 
@@ -723,4 +743,99 @@ model SupportTicketScreenshot {
   ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@map("support_ticket_screenshots")
+}
+
+// -----------------------------------------------------------------------------
+// User management: deactivation requests from the webapp, and the emailed-code
+// check administrators pass before sensitive changes to a candidate account.
+// -----------------------------------------------------------------------------
+
+enum DeactivationRequestStatus {
+  /// Waiting for an administrator; answered within 30 days.
+  PENDING
+  /// Declined with a message; the candidate keeps the account and can ask again.
+  DECLINED
+  /// Approved: the account is closed and erased at eraseAt unless they sign in first.
+  APPROVED
+}
+
+/// A candidate's request to close their account. Approving closes the account and
+/// schedules its erasure 30 days later; signing in before then cancels it.
+model UserDeactivationRequest {
+  id             String                    @id @default(uuid(7)) @db.Uuid
+  userId         String                    @unique @map("user_id") @db.Uuid
+  /// Reason key the candidate picked in Settings (see deactivation.constants.ts).
+  reason         String                    @db.VarChar(40)
+  /// Optional note from the candidate.
+  details        String?                   @db.VarChar(1000)
+  status         DeactivationRequestStatus @default(PENDING)
+  requestedAt    DateTime                  @map("requested_at") @db.Timestamptz(3)
+  /// requestedAt + 30 days: the answer is due by then.
+  dueAt          DateTime                  @map("due_at") @db.Timestamptz(3)
+  decidedAt      DateTime?                 @map("decided_at") @db.Timestamptz(3)
+  decidedById    String?                   @map("decided_by_id") @db.Uuid
+  /// What the candidate was told when the request was declined.
+  declineMessage String?                   @map("decline_message") @db.VarChar(1000)
+  /// Set on approval: the account and its data are erased after this.
+  eraseAt        DateTime?                 @map("erase_at") @db.Timestamptz(3)
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy Administrator? @relation("DeactivationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@index([status, eraseAt])
+  @@map("user_deactivation_requests")
+}
+
+enum AdminUserAction {
+  REACTIVATE
+  BLOCK
+  UNBLOCK
+  SHOW_CONTACT
+  APPROVE_DEACTIVATION
+}
+
+/// A sensitive change waiting for the code emailed to the administrator. Only the
+/// newest challenge per administrator works; the change happens when the code matches.
+model AdminUserActionChallenge {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  administratorId   String          @map("administrator_id") @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  action            AdminUserAction
+  /// Reason key (block) or the administrator's written reason.
+  reason            String          @db.VarChar(1000)
+  details           String?         @db.VarChar(1000)
+  codeDigest        String          @map("code_digest") @db.VarChar(64)
+  codeExpiresAt     DateTime        @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime        @map("resend_available_at") @db.Timestamptz(3)
+  attemptsRemaining Int             @map("attempts_remaining")
+  resendCount       Int             @default(0) @map("resend_count")
+  expiresAt         DateTime        @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime?       @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId])
+  @@index([userId])
+  @@map("admin_user_action_challenges")
+}
+
+/// An administrator may see one candidate's full email and phone until expiresAt (10 minutes).
+model AdminContactReveal {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  administratorId String   @map("administrator_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, userId, expiresAt])
+  @@map("admin_contact_reveals")
 }

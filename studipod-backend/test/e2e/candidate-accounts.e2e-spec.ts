@@ -513,33 +513,3 @@ describe('password reset', () => {
     expect(reset.statusCode).toBe(410);
   });
 });
-
-describe('delete account', () => {
-  it('needs the right password, then deletes everything', async () => {
-    const { accessToken, cookie, userId } = await signUp();
-    const wrong = await call('account/delete', {
-      bearer: accessToken,
-      body: { password: 'Wrong#pass1' },
-    });
-    expect(wrong.statusCode).toBe(403);
-    expect(error(wrong).code).toBe('PASSWORD_INCORRECT');
-
-    const deleted = await call('account/delete', {
-      bearer: accessToken,
-      body: { password: PASSWORD },
-    });
-    expect(deleted.statusCode).toBe(204);
-    expect(await t.prisma.user.findUnique({ where: { id: userId } })).toBeNull();
-    expect(await t.prisma.userSession.count()).toBe(0);
-    expect((await call('refresh', { cookie })).statusCode).toBe(401);
-    expect(
-      (await call('log-in', { body: { email: EMAIL, password: PASSWORD, remember: true } }))
-        .statusCode,
-    ).toBe(401);
-  });
-
-  it('needs an access token', async () => {
-    const response = await call('account/delete', { body: { password: PASSWORD } });
-    expect(response.statusCode).toBe(401);
-  });
-});

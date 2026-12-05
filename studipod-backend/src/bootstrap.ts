@@ -96,7 +96,7 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Candidate authentication',
-          'Webapp (PWA) accounts: sign up, log in, the session refresh used by the splash screen, log out, email verification, password reset and account deletion. Separate from the admin routes under /admin.',
+          'Webapp (PWA) accounts: sign up, log in, the session refresh used by the splash screen, log out, email verification and password reset. Blocked accounts can’t log in; logging in to a closed account within 30 days reopens it. Separate from the admin routes under /admin.',
         )
         .addBearerAuth(
           {
@@ -127,6 +127,14 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         .addTag(
           'Support',
           'Webapp Help › Contact support: send a ticket (with an optional screenshot) and list your own tickets. Tickets appear on the admin dashboard. Needs the candidate access token.',
+        )
+        .addTag(
+          'Account deactivation',
+          'Webapp Settings › Delete account: ask StudiPod to deactivate the account, see the answer, or cancel while it waits. An administrator answers within 30 days; once approved the account closes and its data is erased 30 days later unless they log in again. Needs the candidate access token.',
+        )
+        .addTag(
+          'Admin users',
+          'Sidebar › Users › All users: candidate accounts (contact details masked), profiles and the Account deactivation queue. Reading needs users.view. Reactivate, block, unblock, show contact details and approving a deactivation need users.manage, a reason and a code emailed to the administrator; everything is audited.',
         )
         .addTag(
           'Catalogue',

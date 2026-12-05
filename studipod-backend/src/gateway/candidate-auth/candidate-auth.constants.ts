@@ -52,6 +52,7 @@ export const CANDIDATE_AUTH_ERROR_CODES = {
   invalidCredentials: 'INVALID_CREDENTIALS',
   accountLocked: 'ACCOUNT_LOCKED',
   accountSuspended: 'ACCOUNT_SUSPENDED',
+  accountBlocked: 'ACCOUNT_BLOCKED',
   codeIncorrect: 'CODE_INCORRECT',
   codeAttemptsExceeded: 'CODE_ATTEMPTS_EXCEEDED',
   resendTooSoon: 'RESEND_TOO_SOON',

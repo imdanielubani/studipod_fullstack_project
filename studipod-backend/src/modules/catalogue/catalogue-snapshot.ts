@@ -229,6 +229,14 @@ export class CatalogueSnapshot {
     return professionId ? (this.professions.get(professionId)?.groupId ?? null) : null;
   }
 
+  /** Every live profession, by name (the admin Users filter). */
+  listProfessions(): readonly CatalogueItem[] {
+    return [...this.professions.values()]
+      .filter((p) => p.live)
+      .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'))
+      .map((p) => ({ id: p.id, label: p.name }));
+  }
+
   /**
    * Without a category: the popular list, or a search of every profession. With one: every
    * profession in it (popular first), or a search within it.

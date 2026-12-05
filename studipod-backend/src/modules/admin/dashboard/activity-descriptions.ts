@@ -2,6 +2,8 @@
 // Events that are noise on a dashboard (codes sent, failed attempts, token refreshes)
 // return null and are left out; they stay in the full audit log.
 
+import { userReference } from '../users/admin-users-present';
+
 type Metadata = Record<string, unknown> | null;
 
 const text = (metadata: Metadata, key: string): string | null => {
@@ -43,6 +45,23 @@ const ACCOUNT_LINES: Record<string, string> = {
   'admin.auth.sign_out': 'Signed out',
 };
 
+const USER_LINES: Record<string, string> = {
+  'admin.users.reactivated': 'Reactivated',
+  'admin.users.blocked': 'Blocked',
+  'admin.users.unblocked': 'Unblocked',
+  'admin.users.contact_shown': 'Viewed the contact details of',
+  'admin.users.deactivation_approved': 'Closed the account of',
+  'admin.users.deactivation_declined': 'Declined the deactivation request of',
+};
+
+/** "Blocked usr_2f81c0aa": candidates are named by reference, never by contact details. */
+function userLine(action: string, metadata: Metadata): string | null {
+  const doing = USER_LINES[action];
+  if (!doing) return null;
+  const userId = text(metadata, 'userId');
+  return userId ? `${doing} ${userReference(userId)}` : `${doing} a candidate`;
+}
+
 function catalogueLine(action: string, metadata: Metadata): string | null {
   const [, thing, verb] = action.split('.');
   if (!thing || !verb) return null;
@@ -74,6 +93,7 @@ export function describeActivity(
   const account = ACCOUNT_LINES[action];
   if (account) return account;
   if (action.startsWith('catalogue.')) return catalogueLine(action, metadata);
+  if (action.startsWith('admin.users.')) return userLine(action, metadata);
   return null;
 }
 
@@ -83,4 +103,5 @@ export const ACTIVITY_ACTIONS = [
   'admin.auth.sign_in.succeeded',
   'admin.auth.password.changed',
   'admin.auth.sign_out',
+  ...Object.keys(USER_LINES),
 ] as const;

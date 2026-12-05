@@ -7,9 +7,9 @@ this folder. Admin dashboard routes stay under `src/modules/authentication/admin
 Webapp routes are `/api/v1/<route>`; admin routes are `/api/v1/admin/<route>`. Same API
 server, but separate routes, cookies, token secrets and tables.
 
-| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                                                | Used by                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `candidate-auth/` | `sign-up`, `log-in`, `oauth/firebase`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset`, `account/delete` | Splash screen, authentication |
+| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                              | Used by                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `candidate-auth/` | `sign-up`, `log-in`, `oauth/firebase`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset` | Splash screen, authentication |
 
 Onboarding (`onboarding/`): `GET /api/v1/onboarding`, `PUT /api/v1/onboarding/steps/{step}`,
 `POST …/steps/{step}/skip`, `POST …/restart`, `POST …/finish`, `PUT …/photo` (candidate
@@ -18,6 +18,13 @@ missing professions and exams need the token). Answers are checked against the c
 and stored in `candidate_onboarding.answers`; Finish sets `users.onboarding_completed_at`.
 The catalogue lives in code (`onboarding/catalogue/catalogue.data.ts`, same IDs as the
 webapp) until the admin catalogue screens exist.
+
+Account deactivation (`account-deactivation/`): `GET`, `POST` and `DELETE
+/api/v1/account/deactivation-request` (candidate access token). Candidates can't delete their
+own account: they ask, and an administrator answers within 30 days (Users › All users ›
+Account deactivation). Approved accounts close at once and are erased 30 days later; logging
+in before then reopens the account (`accountRestored: true` on the session). Blocked
+accounts can't log in (`ACCOUNT_BLOCKED`, 403) and their email can't sign up again.
 
 ## Conventions
 
@@ -41,11 +48,10 @@ webapp) until the admin catalogue screens exist.
 | Session           | 30 days from the last use; browser session only when "Keep me logged in" is off          |
 | Verification code | 6 digits, valid 24 hours, a new one every 60 seconds; 5 wrong, then wait 10 minutes      |
 | Reset link        | Single use, 1 hour, at most 3 emails an hour; resetting logs out every device by default |
-| Delete account    | Needs the password; wrong passwords count toward the same pause as log in                |
 
 - `sign-up`, `log-in`, `refresh` and `log-out` set or read the `studipod_refresh` cookie, so
   they need the webapp's Origin and `X-Request-Id` (`TrustedOriginGuard`).
-- `email/verify`, `email/resend` and `account/delete` need `Authorization: Bearer
+- `email/verify` and `email/resend` need `Authorization: Bearer
 <accessToken>` (`CandidateAuthGuard`): candidate audience, live session, active account.
 - Emails (code, reset link, password changed) link to `WEBAPP_URL`.
 - Google and Apple sign-in: the webapp signs in with Firebase and sends the ID token to

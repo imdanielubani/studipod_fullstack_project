@@ -57,6 +57,12 @@ export const CANDIDATE_AUTH_DOC_ERRORS = {
     message: 'This account is suspended. Contact StudiPod support.',
     when: 'The password is correct but StudiPod suspended the account.',
   },
+  accountBlocked: {
+    status: HttpStatus.FORBIDDEN,
+    code: 'ACCOUNT_BLOCKED',
+    message: 'This account is blocked. Contact StudiPod support.',
+    when: 'The password is correct but an administrator blocked the account.',
+  },
   codeIncorrect: {
     status: HttpStatus.BAD_REQUEST,
     code: 'CODE_INCORRECT',
@@ -94,7 +100,7 @@ export const CANDIDATE_AUTH_DOC_ERRORS = {
     status: HttpStatus.FORBIDDEN,
     code: 'PASSWORD_INCORRECT',
     message: 'Password is incorrect.',
-    when: 'The password typed to confirm deletion is wrong (counts toward the 5-try pause).',
+    when: 'The password typed to confirm the deactivation request is wrong (counts toward the 5-try pause).',
   },
   ssoEmailHasPassword: {
     status: HttpStatus.CONFLICT,

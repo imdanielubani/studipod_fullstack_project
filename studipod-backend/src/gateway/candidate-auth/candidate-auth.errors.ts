@@ -1,5 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiException, COMMON_ERROR_CODES } from '../../common/exceptions/api.exception';
+import { UserStatus } from '../../database/prisma/generated/client';
 import { CANDIDATE_AUTH_ERROR_CODES as CODES } from './candidate-auth.constants';
 
 // One factory per error of the candidate authentication API, so status, code and
@@ -42,6 +43,17 @@ export const accountSuspended = (): ApiException =>
     code: CODES.accountSuspended,
     message: 'This account is suspended. Contact StudiPod support.',
   });
+
+export const accountBlocked = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.FORBIDDEN,
+    code: CODES.accountBlocked,
+    message: 'This account is blocked. Contact StudiPod support.',
+  });
+
+/** The account can't be used: blocked, or suspended (closed accounts past reopening count as suspended). */
+export const accountUnavailable = (status: UserStatus): ApiException =>
+  status === UserStatus.BLOCKED ? accountBlocked() : accountSuspended();
 
 export const codeIncorrect = (
   attemptsRemaining: number,

@@ -43,6 +43,8 @@ export interface CandidateSessionView {
   readonly accessToken: string;
   readonly accessTokenExpiresAt: string;
   readonly candidate: CandidateView;
+  /** True when this log-in reopened an account closed after a deactivation request. */
+  readonly accountRestored?: true;
 }
 
 /** The candidate behind a verified access token. */
@@ -87,7 +89,10 @@ export class CandidateSessionService {
   async start(
     user: User,
     context: RequestContext,
-    { persistent }: { readonly persistent: boolean },
+    {
+      persistent,
+      accountRestored = false,
+    }: { readonly persistent: boolean; readonly accountRestored?: boolean },
   ): Promise<IssuedCandidateSession> {
     const now = new Date();
     const session = await this.prisma.userSession.create({
@@ -108,7 +113,12 @@ export class CandidateSessionService {
         expiresAt: this.idleDeadline(now),
       },
     });
-    return { view: await this.view(user, session), refreshToken, persistent };
+    const view = await this.view(user, session);
+    return {
+      view: accountRestored ? { ...view, accountRestored: true } : view,
+      refreshToken,
+      persistent,
+    };
   }
 
   /**

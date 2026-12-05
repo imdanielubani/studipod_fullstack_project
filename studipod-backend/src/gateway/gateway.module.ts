@@ -4,7 +4,11 @@ import { TrustedOriginGuard } from '../common/guards/trusted-origin.guard';
 import { AuthenticationModule } from '../modules/authentication/authentication.module';
 import { CloudflareR2Module } from '../integrations/cloudflare-r2/cloudflare-r2.module';
 import { FirebaseModule } from '../integrations/firebase/firebase.module';
+import { AdminModule } from '../modules/admin/admin.module';
 import { CatalogueModule } from '../modules/catalogue/catalogue.module';
+import { UsersModule } from '../modules/users/users.module';
+import { AccountDeactivationController } from './account-deactivation/account-deactivation.controller';
+import { AccountDeactivationService } from './account-deactivation/account-deactivation.service';
 import { EmailModule } from '../modules/email/email.module';
 import { CandidateAccountsService } from './candidate-auth/candidate-accounts.service';
 import { CandidateAuthController } from './candidate-auth/candidate-auth.controller';
@@ -41,6 +45,8 @@ import { SupportController } from './support/support.controller';
     FirebaseModule,
     CloudflareR2Module,
     CatalogueModule,
+    AdminModule,
+    UsersModule,
   ],
   controllers: [
     CandidateAuthController,
@@ -49,6 +55,7 @@ import { SupportController } from './support/support.controller';
     ExamsController,
     MyExamsController,
     SupportController,
+    AccountDeactivationController,
   ],
   providers: [
     CandidateSessionService,
@@ -61,6 +68,7 @@ import { SupportController } from './support/support.controller';
     OnboardingPhotoService,
     CandidateExamsService,
     SupportTicketsService,
+    AccountDeactivationService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

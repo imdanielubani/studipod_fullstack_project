@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 // Swagger shapes of the candidate authentication responses (the webapp's `Session`).
 
@@ -53,6 +53,13 @@ export class CandidateSessionDoc {
 
   @ApiProperty({ type: CandidateDoc })
   candidate!: CandidateDoc;
+
+  @ApiPropertyOptional({
+    enum: [true],
+    description:
+      'Only on log-in: present when this log-in reopened an account that was closed after an approved deactivation request (within its 30 days). The webapp shows “Welcome back”.',
+  })
+  accountRestored?: true;
 }
 
 export class CandidateVerificationChallengeDoc {

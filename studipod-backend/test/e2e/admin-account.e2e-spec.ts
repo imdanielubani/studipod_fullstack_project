@@ -230,8 +230,8 @@ describe('profile', () => {
       phoneMasked: null,
       status: 'ACTIVE',
       roles: ['super-admin'],
-      permissionCount: 23,
-      sensitivePermissionCount: 9,
+      permissionCount: 24,
+      sensitivePermissionCount: 10,
       timeZone: 'Africa/Lagos',
       password: { maxAgeDays: 90 },
     });

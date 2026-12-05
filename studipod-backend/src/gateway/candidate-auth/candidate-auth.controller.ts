@@ -56,7 +56,6 @@ import {
   type IssuedCandidateSession,
 } from './candidate-session.service';
 import {
-  CandidateDeleteAccountDto,
   CandidateFirebaseLogInDto,
   CandidateForgotPasswordDto,
   CandidateLogInDto,
@@ -141,6 +140,7 @@ export class CandidateAuthController {
     E.invalidCredentials,
     E.forbiddenOrigin,
     E.accountSuspended,
+    E.accountBlocked,
     E.accountLocked,
     E.rateLimited,
   )
@@ -168,6 +168,7 @@ export class CandidateAuthController {
     E.ssoFailed,
     E.forbiddenOrigin,
     E.accountSuspended,
+    E.accountBlocked,
     E.ssoEmailHasPassword,
     E.rateLimited,
     E.ssoUnavailable,
@@ -316,33 +317,6 @@ export class CandidateAuthController {
   @ApiErrorResponses(E.validation, E.resetLinkInvalid, E.rateLimited)
   resetPassword(@Body() body: CandidateResetPasswordDto): Promise<void> {
     return this.passwords.reset(body.token, body.password, body.logOutOtherDevices);
-  }
-
-  @Post('account/delete')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @StrictRateLimit()
-  @UseGuards(CandidateAuthGuard)
-  @ApiBearerAuth('candidateAccessToken')
-  @ApiOperation({
-    summary: 'Delete the account permanently',
-    description:
-      'Checks the password, then deletes the account, its sessions and its data, and clears the refresh cookie. Cannot be undone. Wrong passwords count toward the 5-try pause.',
-  })
-  @ApiNoContentResponse({ description: 'Account deleted.' })
-  @ApiErrorResponses(
-    E.validation,
-    E.unauthenticated,
-    E.passwordIncorrect,
-    E.accountLocked,
-    E.rateLimited,
-  )
-  async deleteAccount(
-    @Body() body: CandidateDeleteAccountDto,
-    @CurrentCandidate() candidate: AuthenticatedCandidate,
-    @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<void> {
-    await this.accounts.deleteAccount(candidate.id, body.password);
-    clearRefreshCookie(reply, this.cookie);
   }
 
   /** Sets the refresh cookie for a new or refreshed session and returns its view. */

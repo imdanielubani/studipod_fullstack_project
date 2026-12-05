@@ -10,5 +10,22 @@
 | `roles/`          | Named roles that group permissions (`super-admin` is maintained automatically)         |
 | `permissions/`    | Permission catalogue (`<area>.<action>`, matching the dashboard) and its start-up sync |
 | `audit-logs/`     | Append-only record of privileged and security-relevant actions                         |
+| `users/`          | Users › All users: candidate list, profiles, deactivation queue and account actions    |
+
+## Users (`users/`)
+
+- `GET /admin/users`, `/admin/users/filters`, `/admin/users/deactivation-requests` and
+  `/admin/users/{id}` need `users.view`. Contact details are masked (`c•••@g•••.com`).
+- Reactivate, block, unblock, show contact details and approve a deactivation need
+  `users.manage`: `POST /admin/users/{id}/actions` (reason, plus a category when blocking)
+  emails the administrator a 6-digit code (10 minutes, resend after 45 seconds, 5 tries);
+  `POST /admin/users/actions/{challengeId}/confirm` makes the change. After the last wrong
+  code the administrator is signed out and locked for 15 minutes.
+- Blocking signs the candidate out everywhere; the row is kept so the email can't sign up
+  again. Suspension is automatic (Moderation) and only reactivated here.
+- Approving a deactivation needs every support ticket closed. The account closes at once and
+  is erased 30 days later (`users/account-erasure.service.ts`, hourly); logging in before then
+  reopens it. Declining emails the candidate the administrator's message.
+- Plan is Free for everyone until billing exists.
 
 See [authentication-architecture.md](../../../docs/security/authentication-architecture.md) and [security-standards.md](../../../docs/security/security-standards.md#audit-logging).

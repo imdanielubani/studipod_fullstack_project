@@ -14,8 +14,10 @@ import { GatewayModule } from './gateway/gateway.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AdminCatalogueModule } from './modules/admin/catalogue/admin-catalogue.module';
 import { AdminDashboardModule } from './modules/admin/dashboard/admin-dashboard.module';
+import { AdminUsersModule } from './modules/admin/users/admin-users.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
+import { UsersModule } from './modules/users/users.module';
 import { REDIS_CLIENT, RedisModule } from './shared/redis/redis.module';
 import { RedisThrottlerStorage } from './shared/redis/redis-throttler.storage';
 
@@ -51,9 +53,11 @@ const MS_PER_SECOND = 1000;
     AdminModule,
     AdminCatalogueModule,
     AdminDashboardModule,
+    AdminUsersModule,
     AuthenticationModule,
     GatewayModule,
     HealthModule,
+    UsersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

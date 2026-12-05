@@ -9,6 +9,11 @@ export const PERMISSION_CATALOGUE = [
   { key: 'dashboard.view', description: 'See the dashboard overview' },
   { key: 'analytics.view', description: 'See analytics and reports' },
   { key: 'users.view', description: 'See candidate accounts' },
+  {
+    key: 'users.manage',
+    description:
+      'Reactivate, block and unblock candidates, show their contact details and answer deactivation requests',
+  },
   { key: 'users.verify', description: 'Review and decide candidate verifications' },
   { key: 'exams.view', description: 'See examinations and the subject taxonomy' },
   { key: 'exams.import', description: 'Import examination data' },
@@ -52,6 +57,7 @@ export const SUPER_ADMIN_ROLE = {
  * profile shows how many of these an administrator holds.
  */
 export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
+  'users.manage',
   'users.verify',
   'exams.import',
   'exams.manage',

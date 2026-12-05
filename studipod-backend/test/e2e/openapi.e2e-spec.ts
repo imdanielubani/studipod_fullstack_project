@@ -162,7 +162,6 @@ describe('OpenAPI document', () => {
       ['password/forgot', '202', null],
       ['password/reset/validate', '200', null],
       ['password/reset', '204', null],
-      ['account/delete', '204', 'candidateAccessToken'],
     ];
     const examples = (op: Documented, status: string) =>
       Object.keys(op.responses[status]?.content?.['application/json']?.examples ?? {}).sort();
@@ -188,7 +187,6 @@ describe('OpenAPI document', () => {
     ]);
     expect(examples(ops['email/resend'] as Documented, '429')).toEqual(['RESEND_TOO_SOON']);
     expect(examples(ops['password/reset'] as Documented, '410')).toEqual(['RESET_LINK_INVALID']);
-    expect(examples(ops['account/delete'] as Documented, '403')).toEqual(['PASSWORD_INCORRECT']);
     expect(examples(ops['oauth/firebase'] as Documented, '409')).toEqual([
       'SSO_EMAIL_HAS_PASSWORD',
     ]);
@@ -305,6 +303,76 @@ describe('OpenAPI document', () => {
     expect(examples(op('me/exams/{examId}', 'delete'), '409')).toEqual(['MY_EXAMS_LAST_EXAM']);
     expect(Object.keys(document.components?.schemas ?? {})).toEqual(
       expect.arrayContaining(['DirectoryExamDoc', 'DirectoryExamDetailDoc', 'MyExamDoc']),
+    );
+  });
+
+  it('documents account deactivation and Users › All users', () => {
+    type Method = 'get' | 'post' | 'delete';
+    type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
+    const op = (path: string, method: Method): Op => {
+      const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
+      if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+      return found;
+    };
+    const examples = (documented: Op, status: string) =>
+      Object.keys(
+        documented.responses[status]?.content?.['application/json']?.examples ?? {},
+      ).sort();
+
+    const candidateRoutes: ReadonlyArray<readonly [Method, string]> = [
+      ['get', '200'],
+      ['post', '201'],
+      ['delete', '204'],
+    ];
+    for (const [method, status] of candidateRoutes) {
+      const documented = op('account/deactivation-request', method);
+      expect(documented.tags).toEqual(['Account deactivation']);
+      expect(Object.keys(documented.responses)).toEqual(expect.arrayContaining([status, '401']));
+      expect(JSON.stringify(documented.security)).toContain('candidateAccessToken');
+    }
+    expect(document.paths['/api/v1/auth/account/delete']).toBeUndefined();
+    expect(examples(op('auth/log-in', 'post'), '403')).toEqual(
+      expect.arrayContaining(['ACCOUNT_BLOCKED']),
+    );
+
+    const adminRoutes: ReadonlyArray<readonly [string, Method, string]> = [
+      ['admin/users', 'get', '200'],
+      ['admin/users/filters', 'get', '200'],
+      ['admin/users/deactivation-requests', 'get', '200'],
+      ['admin/users/{id}', 'get', '404'],
+      ['admin/users/{id}/actions', 'post', '201'],
+      ['admin/users/actions/{challengeId}/resend', 'post', '200'],
+      ['admin/users/actions/{challengeId}/confirm', 'post', '200'],
+      ['admin/users/{id}/contact', 'delete', '204'],
+      ['admin/users/{id}/deactivation-request/decline', 'post', '204'],
+    ];
+    for (const [path, method, status] of adminRoutes) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual(['Admin users']);
+      expect(Object.keys(documented.responses)).toEqual(
+        expect.arrayContaining([status, '401', '403']),
+      );
+      expect(JSON.stringify(documented.security)).toContain('accessToken');
+    }
+    const confirm = op('admin/users/actions/{challengeId}/confirm', 'post');
+    expect(examples(confirm, '400')).toEqual([
+      'CODE_EXPIRED',
+      'CODE_INCORRECT',
+      'VALIDATION_FAILED',
+    ]);
+    expect(examples(confirm, '423')).toEqual(['ACCOUNT_LOCKED']);
+    expect(examples(op('admin/users/{id}/actions', 'post'), '409')).toEqual([
+      'DEACTIVATION_BLOCKED',
+      'NO_DEACTIVATION_REQUEST',
+      'USER_ACTION_NOT_ALLOWED',
+    ]);
+    expect(Object.keys(document.components?.schemas ?? {})).toEqual(
+      expect.arrayContaining([
+        'AdminUserListDoc',
+        'AdminUserProfileDoc',
+        'AdminDeactivationRequestDoc',
+        'DeactivationRequestDoc',
+      ]),
     );
   });
 });

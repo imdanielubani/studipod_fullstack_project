@@ -148,14 +148,6 @@ export class CandidateResetPasswordDto extends CandidateResetTokenDto {
   logOutOtherDevices!: boolean;
 }
 
-export class CandidateDeleteAccountDto {
-  @ApiProperty({ example: 'Harbour#Lantern92', format: 'password' })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(MAX_PASSWORD_INPUT_LENGTH)
-  password!: string;
-}
-
 export class CandidateFirebaseLogInDto {
   @ApiProperty({
     example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjFlOWdkazcifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2Vu…',

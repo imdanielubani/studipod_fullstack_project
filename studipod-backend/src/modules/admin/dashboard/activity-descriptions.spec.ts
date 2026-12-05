@@ -24,6 +24,15 @@ describe('describeActivity', () => {
     );
   });
 
+  it('names candidates by reference only', () => {
+    const userId = '0193a0b4-6f1e-7c3a-9d2e-5b8f2f81c0aa';
+    expect(describeActivity('admin.users.blocked', { userId }, null)).toBe('Blocked usr_2f81c0aa');
+    expect(describeActivity('admin.users.contact_shown', { userId }, null)).toBe(
+      'Viewed the contact details of usr_2f81c0aa',
+    );
+    expect(describeActivity('admin.users.code_sent', { userId }, null)).toBeNull();
+  });
+
   it('leaves out noise', () => {
     expect(describeActivity('admin.auth.sign_in.code_sent', null, null)).toBeNull();
     expect(describeActivity('catalogue.unknown.thing', null, null)).toBeNull();

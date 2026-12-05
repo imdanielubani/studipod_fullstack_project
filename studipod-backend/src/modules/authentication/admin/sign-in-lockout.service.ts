@@ -99,6 +99,20 @@ export class SignInLockoutService {
     return { locked: true, lockedUntil: (await this.lockedUntil(email)) ?? lockedUntil };
   }
 
+  /** Locks sign-in now, for example after too many wrong confirmation codes. */
+  async lockNow(email: string): Promise<Date> {
+    const key = emailKey(email);
+    const lockedUntil = new Date(Date.now() + ADMIN_AUTH_RULES.lockDurationMs);
+    await this.redis.set(
+      `admin-auth:lock:${key}`,
+      String(lockedUntil.getTime()),
+      'PX',
+      ADMIN_AUTH_RULES.lockDurationMs,
+      'NX',
+    );
+    return (await this.lockedUntil(email)) ?? lockedUntil;
+  }
+
   async clearFailures(email: string): Promise<void> {
     const key = emailKey(email);
     await this.redis.del(`admin-auth:failures:${key}`, `admin-auth:lock:${key}`);

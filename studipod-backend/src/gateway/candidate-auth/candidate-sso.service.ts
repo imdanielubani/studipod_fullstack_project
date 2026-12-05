@@ -11,9 +11,10 @@ import {
   FirebaseAuthVerifier,
   type FirebaseIdentity,
 } from '../../integrations/firebase/firebase-auth';
+import { AccountReopenService } from '../../modules/users/account-reopen.service';
 import { normaliseEmail } from './candidate-accounts.service';
 import {
-  accountSuspended,
+  accountUnavailable,
   ssoEmailHasPassword,
   ssoFailed,
   ssoUnavailable,
@@ -52,6 +53,7 @@ export class CandidateSsoService {
     private readonly prisma: PrismaService,
     private readonly firebase: FirebaseAuthVerifier,
     private readonly sessions: CandidateSessionService,
+    private readonly reopen: AccountReopenService,
   ) {}
 
   async logIn(idToken: string, context: RequestContext): Promise<IssuedCandidateSession> {
@@ -66,8 +68,10 @@ export class CandidateSsoService {
       if (isUniqueViolation(error)) return this.findOrCreate(identity);
       throw error;
     });
-    if (user.status !== UserStatus.ACTIVE) throw accountSuspended();
-    return this.sessions.start(user, context, { persistent: true });
+    // Logging in within 30 days of an approved deactivation keeps the account.
+    const { user: current, reopened } = await this.reopen.reopenIfClosed(user);
+    if (current.status !== UserStatus.ACTIVE) throw accountUnavailable(current.status);
+    return this.sessions.start(current, context, { persistent: true, accountRestored: reopened });
   }
 
   private async findOrCreate(identity: FirebaseIdentity): Promise<User> {

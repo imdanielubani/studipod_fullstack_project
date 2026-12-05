@@ -58,6 +58,7 @@ import { PasswordPolicy } from './password/password-policy.service';
     AdminAuthGuard,
     PermissionsGuard,
     PasswordHasher,
+    SignInLockoutService,
   ],
 })
 export class AuthenticationModule {}

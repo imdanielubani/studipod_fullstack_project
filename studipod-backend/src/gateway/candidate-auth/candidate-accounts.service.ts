@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestContext } from '../../common/utils/request-context';
 import { PrismaService } from '../../database/prisma.service';
-import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { Prisma, UserStatus, type User } from '../../database/prisma/generated/client';
 import { PasswordHasher } from '../../modules/authentication/password/password-hasher.service';
+import { AccountReopenService } from '../../modules/users/account-reopen.service';
 import {
   accountLocked,
-  accountSuspended,
-  candidateUnauthenticated,
+  accountUnavailable,
   emailAlreadyRegistered,
   invalidCredentials,
-  passwordIncorrect,
 } from './candidate-auth.errors';
 import { CandidateEmailVerificationService } from './candidate-email-verification.service';
 import { CandidateLoginLockout } from './candidate-login-lockout.service';
@@ -23,7 +21,10 @@ export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Candidate accounts: sign up, log in with a password, and delete the account. */
+/**
+ * Candidate accounts: sign up and log in with a password. Deleting an account is a
+ * request an administrator answers (gateway/account-deactivation).
+ */
 @Injectable()
 export class CandidateAccountsService {
   constructor(
@@ -32,7 +33,7 @@ export class CandidateAccountsService {
     private readonly sessions: CandidateSessionService,
     private readonly verification: CandidateEmailVerificationService,
     private readonly lockout: CandidateLoginLockout,
-    private readonly storage: ObjectStorage,
+    private readonly reopen: AccountReopenService,
   ) {}
 
   /**
@@ -90,40 +91,20 @@ export class CandidateAccountsService {
     }
 
     await this.lockout.clearFailures(email);
-    // Only someone who knows the password learns that the account is suspended.
-    if (user.status !== UserStatus.ACTIVE) throw accountSuspended();
-    if (user.passwordHash && this.hasher.needsRehash(user.passwordHash)) {
+    // Logging in within 30 days of an approved deactivation keeps the account.
+    const { user: current, reopened } = await this.reopen.reopenIfClosed(user);
+    // Only someone who knows the password learns that the account can't be used.
+    if (current.status !== UserStatus.ACTIVE) throw accountUnavailable(current.status);
+    if (current.passwordHash && this.hasher.needsRehash(current.passwordHash)) {
       await this.prisma.user.update({
-        where: { id: user.id },
+        where: { id: current.id },
         data: { passwordHash: await this.hasher.hash(input.password) },
       });
     }
-    return this.sessions.start(user, context, { persistent: input.remember });
-  }
-
-  /**
-   * Permanently deletes the account and everything that cascades from it, after
-   * checking the password. Wrong passwords count toward the same 5-try pause as log in.
-   */
-  async deleteAccount(userId: string, password: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw candidateUnauthenticated();
-    const email = normaliseEmail(user.email);
-    const reservation = await this.lockout.reserveAttempt(email);
-    if (!reservation.allowed) throw accountLocked(reservation.lockedUntil);
-
-    const matches = user.passwordHash
-      ? await this.hasher.verify(user.passwordHash, password)
-      : await this.hasher.verifyAgainstDummy(password);
-    if (!matches) {
-      const outcome = await this.lockout.registerFailure(email, reservation.attempt);
-      if (outcome.locked) throw accountLocked(outcome.lockedUntil);
-      throw passwordIncorrect();
-    }
-    await this.lockout.clearFailures(email);
-    await this.prisma.user.delete({ where: { id: user.id } });
-    // The public photo goes too; a failed delete is logged by the storage client.
-    if (user.photoKey) await this.storage.deletePublicObjectSafely(user.photoKey);
+    return this.sessions.start(current, context, {
+      persistent: input.remember,
+      accountRestored: reopened,
+    });
   }
 }
 
