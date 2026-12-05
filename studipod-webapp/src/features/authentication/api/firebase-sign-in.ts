@@ -55,6 +55,9 @@ export async function signInWithFirebase(
   const authProvider =
     provider === 'google' ? new auth.GoogleAuthProvider() : new auth.OAuthProvider('apple.com');
   if (authProvider instanceof auth.GoogleAuthProvider) {
+    // The API finds or creates the account by email, so the email must be asked for.
+    authProvider.addScope('email');
+    authProvider.addScope('profile');
     authProvider.setCustomParameters({ prompt: 'select_account' });
   } else {
     authProvider.addScope('email');

@@ -196,6 +196,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       {problem?.kind === 'failure' ? (
         <FailureAlert
           failure={problem.failure}
+          provider={problem.provider}
           onRetry={() => {
             const provider = problem.provider;
             if (provider) sso.start(provider);

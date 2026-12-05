@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { Alert } from '@/components/ui/alert';
 
-import { AUTH_ERROR_CODES, type SsoProvider } from '../api/contract';
+import { AUTH_ERROR_CODES, SSO_FAILURE_REASONS, type SsoProvider } from '../api/contract';
 import { metaString, type AuthFailure } from '../lib/errors';
 import { TextAction } from './auth-parts';
 
@@ -12,10 +12,18 @@ import { TextAction } from './auth-parts';
  * Generic problems shared by the auth screens:
  * - no connection: "Can’t reach StudiPod" with "Try again →";
  * - a provider window closed early: "Google sign-in didn’t finish";
+ * - a provider sign-in the API refused: why (no email shared, email not verified);
  * - a blocked or suspended account: why it can't log in (no retry);
  * - anything else (server error, unavailable): "Something went wrong" with "Try again →".
  */
-export function FailureAlert({ failure, onRetry }: { failure: AuthFailure; onRetry?: () => void }) {
+type FailureAlertProps = {
+  failure: AuthFailure;
+  onRetry?: () => void;
+  /** Set when the failure came from Google / Apple sign-in. */
+  provider?: SsoProvider;
+};
+
+export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) {
   const t = useTranslations('Auth');
   const retry = onRetry ? (
     <TextAction onClick={onRetry}>{t('Common.tryAgainLink')}</TextAction>
@@ -51,6 +59,22 @@ export function FailureAlert({ failure, onRetry }: { failure: AuthFailure; onRet
     return (
       <Alert tone="danger" title={t('Sso.closedTitle', { provider: name })}>
         {t('Sso.closedBody', { provider: name })}
+      </Alert>
+    );
+  }
+
+  if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.ssoFailed) {
+    const name = t(`Sso.${provider ?? 'google'}`);
+    const reason = metaString(failure.meta, 'reason');
+    const body =
+      reason === SSO_FAILURE_REASONS.noEmail
+        ? t('Sso.failedNoEmailBody', { provider: name })
+        : reason === SSO_FAILURE_REASONS.emailNotVerified
+          ? t('Sso.failedUnverifiedBody', { provider: name })
+          : t('Sso.failedBody', { provider: name });
+    return (
+      <Alert tone="danger" title={t('Sso.failedTitle', { provider: name })} action={retry}>
+        {body}
       </Alert>
     );
   }

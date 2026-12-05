@@ -25,8 +25,18 @@ export const AUTH_ERROR_CODES = {
   accountSuspended: 'ACCOUNT_SUSPENDED',
   ssoCancelled: 'SSO_CANCELLED',
   ssoEmailHasPassword: 'SSO_EMAIL_HAS_PASSWORD',
+  /** The API refused the Google / Apple sign-in; `meta.reason` says why (SSO_FAILURE_REASONS). */
+  ssoFailed: 'SSO_FAILED',
   /** No candidate authentication backend is configured for this build. */
   unavailable: 'AUTH_UNAVAILABLE',
+} as const;
+
+/** `meta.reason` of SSO_FAILED. */
+export const SSO_FAILURE_REASONS = {
+  /** The provider didn't share the email address. */
+  noEmail: 'NO_EMAIL',
+  /** The provider hasn't confirmed the email address belongs to the candidate. */
+  emailNotVerified: 'EMAIL_NOT_VERIFIED',
 } as const;
 
 export type Candidate = {

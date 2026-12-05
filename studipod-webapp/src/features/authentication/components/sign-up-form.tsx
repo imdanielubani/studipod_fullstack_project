@@ -125,6 +125,7 @@ export function SignUpForm() {
       {problem?.kind === 'failure' ? (
         <FailureAlert
           failure={problem.failure}
+          provider={problem.provider}
           onRetry={() => {
             const provider = problem.provider;
             if (provider) sso.start(provider);

@@ -26,8 +26,12 @@ Google / Apple: `src/features/authentication/api/firebase-sign-in.ts` opens the 
 through Firebase Authentication (loaded only when a button is pressed, no Firebase session
 kept) and sends the ID token to the API, which starts the usual StudiPod session. It needs
 the `NEXT_PUBLIC_FIREBASE_*` variables; without them the buttons report "unavailable".
+Google is asked for the `email` and `profile` scopes (Apple for `email` and `name`): the API
+finds or creates the account by email and refuses a sign-in without one.
 Closing the pop-up gives `SSO_CANCELLED`; an email that already has a password gives
-`SSO_EMAIL_HAS_PASSWORD` with `meta.email`. Firebase project set-up:
+`SSO_EMAIL_HAS_PASSWORD` with `meta.email`; a sign-in the API refuses gives `SSO_FAILED`
+with `meta.reason` (`NO_EMAIL`, `EMAIL_NOT_VERIFIED`, `INVALID_TOKEN`,
+`UNSUPPORTED_PROVIDER`), shown as "{provider} sign-in didn't go through" with the reason. Firebase project set-up:
 `studipod-backend/docs/integrations/integrations.md`.
 
 ## Operations
@@ -36,7 +40,7 @@ Closing the pop-up gives `SSO_CANCELLED`; an email that already has a password g
 | -------------------------- | ------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
 | Sign up                    | first name, last name, email, password, accepted terms  | Session (unverified)        | `EMAIL_ALREADY_REGISTERED`                                                    |
 | Log in                     | email, password, remember (30 days or browser session)  | Session                     | `INVALID_CREDENTIALS` (`attemptsRemaining`), `ACCOUNT_LOCKED` (`lockedUntil`) |
-| Log in with Google / Apple | provider (pop-up)                                       | Session                     | `SSO_CANCELLED`, `SSO_EMAIL_HAS_PASSWORD` (`email`)                           |
+| Log in with Google / Apple | provider (pop-up)                                       | Session                     | `SSO_CANCELLED`, `SSO_EMAIL_HAS_PASSWORD` (`email`), `SSO_FAILED` (`reason`)  |
 | Refresh                    | refresh cookie                                          | Session                     | 401 when signed out                                                           |
 | Verify email               | 6-digit code                                            | Candidate (`emailVerified`) | `CODE_INCORRECT`, `CODE_ATTEMPTS_EXCEEDED`                                    |
 | Resend verification        | none                                                    | `resendAvailableAt`         | `RESEND_TOO_SOON` (`resendAvailableAt`)                                       |

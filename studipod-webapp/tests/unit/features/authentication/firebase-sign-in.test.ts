@@ -20,6 +20,7 @@ vi.mock('firebase/auth', () => {
       firebase.providerIds.push('google.com');
     }
     setCustomParameters = firebase.setCustomParameters;
+    addScope = firebase.addScope;
   }
   class OAuthProvider {
     constructor(id: string) {
@@ -54,6 +55,7 @@ beforeEach(() => {
   for (const [name, value] of Object.entries(FIREBASE_ENV)) vi.stubEnv(name, value);
   firebase.signInWithPopup.mockReset();
   firebase.signOut.mockClear();
+  firebase.addScope.mockClear();
   firebase.providerIds.length = 0;
 });
 
@@ -70,6 +72,16 @@ describe('signInWithFirebase', () => {
     expect(firebase.providerIds).toEqual(['google.com']);
     expect(firebase.setPersistence).toHaveBeenCalledWith(expect.anything(), 'memory');
     expect(firebase.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks Google for the email, which the API needs to find the account', async () => {
+    firebase.signInWithPopup.mockResolvedValue({
+      user: { getIdToken: () => Promise.resolve('google-token') },
+    });
+    await expect(signIn('google')).resolves.toBe('google-token');
+    expect(firebase.addScope).toHaveBeenCalledWith('email');
+    expect(firebase.addScope).toHaveBeenCalledWith('profile');
+    expect(firebase.setCustomParameters).toHaveBeenCalledWith({ prompt: 'select_account' });
   });
 
   it('asks Apple for the email and name', async () => {

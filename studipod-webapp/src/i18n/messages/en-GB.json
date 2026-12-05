@@ -88,7 +88,11 @@
       "closedTitle": "{provider} sign-in didn’t finish",
       "closedBody": "The {provider} window was closed before you finished. Try again, or log in with your email.",
       "hasPasswordTitle": "This email already has a password",
-      "hasPasswordBody": "{email} signed up with a password. Log in with it once, then connect {provider} in Settings → Connected accounts."
+      "hasPasswordBody": "{email} signed up with a password. Log in with it once, then connect {provider} in Settings → Connected accounts.",
+      "failedTitle": "{provider} sign-in didn’t go through",
+      "failedNoEmailBody": "{provider} didn’t share your email address with StudiPod. Try again and allow access to your email, or log in with your email.",
+      "failedUnverifiedBody": "Your {provider} email address isn’t verified yet. Verify it with {provider} and try again, or log in with your email.",
+      "failedBody": "We couldn’t confirm your {provider} sign-in. Try again, or log in with your email."
     },
     "SignUp": {
       "metaTitle": "Create your account",
