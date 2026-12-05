@@ -207,7 +207,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             pushedPage ? 'max-md:p-0' : 'p-4',
           )}
         >
-          <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-4 md:gap-6">
+          <div className="flex w-full flex-1 flex-col gap-4 md:gap-6">
             {pushedPage ? null : <ShellBanner data={data} isEmailVerified={isEmailVerified} />}
             {children}
           </div>

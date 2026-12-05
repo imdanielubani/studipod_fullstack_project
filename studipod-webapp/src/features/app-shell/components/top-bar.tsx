@@ -60,10 +60,10 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
   const hasUnreadMessages = data.counts.unreadMessages > 0;
 
   return (
-    // Same padding and 1200px column as the page below, so search lines up with the content's
-    // left edge and the avatar with its right edge, whatever the sidebar's width.
+    // Same side padding as the page below, so search lines up with the content's left edge
+    // and the avatar with its right edge, whatever the sidebar's width.
     <header className="hidden h-16 shrink-0 bg-canvas md:flex md:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-[1200px] items-center gap-4">
+      <div className="flex w-full items-center gap-4">
         <button
           type="button"
           onClick={onOpenSearch}

@@ -17,8 +17,8 @@ navigation counts, notifications, search results and plan usage are labelled sam
 | 768–1023px  | The rail; its logo opens the full sidebar over the page         | Top bar with the avatar only                    | 24                     |
 | Below 768px | None: a 64px tab bar (Home, Partners, Sessions, Messages, More) | 56px bar: title, Search, Notifications, avatar  | 16                     |
 
-Content is capped at 1200px, and the top bar uses the same column, so search and the avatar
-line up with the content's edges whether the sidebar is full or the rail. On tablet and up the sidebar and top bar stay put and only
+Content fills the width beside the sidebar, full or rail, and the top bar uses the same
+side padding, so search and the avatar line up with the content's edges. On tablet and up the sidebar and top bar stay put and only
 the content scrolls; on phones the page scrolls under the sticky bars. The sidebar choice
 is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal is stored.
 
@@ -65,7 +65,8 @@ is a layout preference in `localStorage` (`studipod.sidebar`); nothing personal 
 
 ## Open design questions
 
-- Content cap: the notes say 1200px, the frames run wider with the rail. Built to the notes.
+- Content width: the notes say a 1200px cap, the frames run wider with the rail. Built to the
+  frames: content fills the width (decided with the product owner).
 - Notification and user menus: the frames align them differently on desktop and tablet;
   both are aligned to their trigger's right edge.
 - The phone Back bar's "⋯" button has no menu designed, so it is left out.
