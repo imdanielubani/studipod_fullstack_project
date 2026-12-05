@@ -18,7 +18,6 @@ API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 | Request password reset | `auth/password/forgot` (202)                                  | None                    |
 | Validate reset link    | `auth/password/reset/validate`                                | None                    |
 | Reset password         | `auth/password/reset` (204)                                   | None                    |
-| Delete account         | `auth/account/delete` (204)                                   | Access token            |
 | Google / Apple         | Firebase pop-up, then `auth/oauth/firebase` with the ID token | Origin + `X-Request-Id` |
 
 Routes needing the access token refresh once and retry if it has expired.
@@ -45,7 +44,6 @@ Closing the pop-up gives `SSO_CANCELLED`; an email that already has a password g
 | Validate reset link        | token                                                   | account email               | `RESET_LINK_INVALID`                                                          |
 | Reset password             | token, new password, log out other devices (default on) | none                        | `RESET_LINK_INVALID`                                                          |
 | Log out                    | all devices (default off)                               | none                        | none                                                                          |
-| Delete account             | password                                                | none                        | `PASSWORD_INCORRECT`                                                          |
 
 The session's candidate includes `onboardingCompleted`: until it is true, logging in leads to
 `/onboarding` (see [onboarding requirements](candidate-onboarding-requirements.md)). It
@@ -66,7 +64,12 @@ No connection and 5xx responses show "Can’t reach StudiPod" / "Something went 
   but not book or message.
 - Password reset: same confirmation whether or not the email exists; links work once and
   expire after 1 hour; resetting logs out other devices by default.
-- Deleting an account needs "DELETE" plus the password (or Google / Apple).
+- Candidates can't delete their own account: Settings › Delete account asks StudiPod
+  (`GET`/`POST`/`DELETE /account/deactivation-request`, see
+  `src/features/settings/api/http-deactivation-api.ts`). StudiPod answers within 30 days.
+  Logging in to a closed account within 30 days reopens it: the session has
+  `accountRestored: true` and Log in goes to `/account-restored`.
+- Blocked and suspended accounts can't log in (`ACCOUNT_BLOCKED`, `ACCOUNT_SUSPENDED`, 403).
 
 ## Points agreed with the backend
 
@@ -99,6 +102,7 @@ and `CODE_INCORRECT` with `meta.reason: "EXPIRED"` for a code older than 24 hour
 | Couldn’t send the reset link | Forgot password with an email starting `error@`                   |
 | Reset link expired           | `/reset-password?token=expired` (any other token is valid)        |
 | Provider sign-in             | Google completes; Apple shows "This email already has a password" |
-| Wrong password on delete     | Any password except the account’s                                 |
+| Blocked / suspended account  | Log in with an email starting `blocked@` or `suspended@`          |
+| Wrong password on delete     | Any password except the account’s (Settings › Delete account)     |
 
 The mock keeps its state in memory, so a page reload starts again from the seeded account.

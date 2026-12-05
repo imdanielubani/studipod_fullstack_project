@@ -27,13 +27,8 @@ export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png'] as const;
 export const PASSWORD_MIN = 10;
 export const TWO_STEP_CODE = /^\d{6}$/;
-/** Days a deleted account can still be restored by logging in. */
-export const DELETION_GRACE_DAYS = 30;
 /** Days a data export link keeps working. */
 export const EXPORT_LINK_DAYS = 7;
-export const UPCOMING_SESSIONS = 3;
-/** Account deletion is confirmed by typing this word. */
-export const DELETE_WORD = 'DELETE';
 
 export const SAMPLE_EXAM = { name: 'Final FRCA', date: '2027-09-15' } as const;
 export const SAMPLE_PASSWORD_CHANGED = '2026-09-12';

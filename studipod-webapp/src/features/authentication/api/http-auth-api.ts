@@ -29,7 +29,6 @@ export const AUTH_ENDPOINTS = {
   forgotPassword: '/auth/password/forgot',
   validateResetToken: '/auth/password/reset/validate',
   resetPassword: '/auth/password/reset',
-  deleteAccount: '/auth/account/delete',
 } as const;
 
 const verificationChallengeSchema: z.ZodType<VerificationChallenge> = z.object({
@@ -129,15 +128,5 @@ export function createHttpAuthApi(
         body: { allDevices },
         accessToken: useSessionStore.getState().session?.accessToken,
       }),
-
-    deleteAccount: ({ password }) =>
-      withAccessToken((accessToken) =>
-        apiRequest(baseUrl, AUTH_ENDPOINTS.deleteAccount, {
-          method: 'POST',
-          schema: null,
-          body: { password },
-          accessToken,
-        }),
-      ),
   };
 }

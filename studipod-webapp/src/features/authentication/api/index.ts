@@ -29,7 +29,6 @@ function createUnavailableAuthApi(): AuthApi {
     validateResetToken: unavailable,
     resetPassword: unavailable,
     logOut: unavailable,
-    deleteAccount: unavailable,
   };
 }
 

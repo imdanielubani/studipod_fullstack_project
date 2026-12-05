@@ -1,7 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BlockedUsers } from '@/features/settings/components/sections/blocked-users';
 import { DeleteAccount } from '@/features/settings/components/sections/delete-account';
@@ -27,10 +28,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 function renderWithIntl(ui: ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      {ui}
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -38,9 +44,14 @@ const lastToast = () =>
   notifySuccess.mock.calls.at(-1)?.[0] as { title: string; description?: string } | undefined;
 
 beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   useSettingsStore.getState().reset();
   notifySuccess.mockClear();
   replace.mockClear();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('Personal information', () => {
@@ -198,21 +209,43 @@ describe('Download your data', () => {
 });
 
 describe('Delete account', () => {
-  it('needs DELETE and the password, then signs out to the scheduled page', async () => {
+  it('asks StudiPod with a reason and the password, then can cancel', async () => {
     renderWithIntl(<DeleteAccount />);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ask to delete my account' }, { timeout: 3_000 }),
+    );
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete your account?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Delete account' });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText('Type DELETE to confirm'), {
-      target: { value: 'DELETE' },
-    });
+    const send = within(dialog).getByRole('button', { name: 'Send request' });
+
+    fireEvent.click(send);
+    expect(within(dialog).getByText('Choose a reason.')).toBeTruthy();
+    expect(within(dialog).getByText('Enter your password.')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Why are you leaving\?/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'I passed my exam' }));
     fireEvent.change(within(dialog).getByLabelText('Your password'), {
-      target: { value: 'secret' },
+      target: { value: 'wrong' },
     });
-    expect((confirm as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(confirm);
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/account-deletion-scheduled'));
+    fireEvent.click(send);
+    expect(
+      await within(dialog).findByText('Password is incorrect.', {}, { timeout: 3_000 }),
+    ).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'Password123' },
+    });
+    fireEvent.click(send);
+    expect(await screen.findByText('Your request is with us', {}, { timeout: 3_000 })).toBeTruthy();
+    expect(lastToast()?.title).toBe('Request sent');
+    expect(screen.getByText('I passed my exam')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel request' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Cancel your request?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel request' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Request cancelled'), { timeout: 3_000 });
+    expect(
+      await screen.findByRole('button', { name: 'Ask to delete my account' }, { timeout: 3_000 }),
+    ).toBeTruthy();
   });
 });
 

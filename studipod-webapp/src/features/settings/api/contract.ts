@@ -36,3 +36,58 @@ export interface SupportApi {
   /** Adds a JPG or PNG to a ticket sent in the last 15 minutes. */
   attachScreenshot(ticketId: string, file: File): Promise<SupportTicket>;
 }
+
+/** Why the candidate wants to leave (studipod-backend `src/modules/users/account-deactivation.ts`). */
+export const DEACTIVATION_REASONS = [
+  'passed-exam',
+  'not-useful',
+  'privacy',
+  'taking-a-break',
+  'other',
+] as const;
+export type DeactivationReason = (typeof DEACTIVATION_REASONS)[number];
+
+export const DEACTIVATION_DETAILS_MAX = 1000;
+/** StudiPod answers within this many days. */
+export const DEACTIVATION_ANSWER_DAYS = 30;
+/** A closed account is erased this many days later; logging in before then reopens it. */
+export const DEACTIVATION_ERASE_DAYS = 30;
+
+/**
+ * Settings › Delete account: candidates ask, and StudiPod answers within 30 days
+ * (studipod-backend `src/gateway/account-deactivation`).
+ */
+export type DeactivationRequest = {
+  /** none: never asked or cancelled. pending: waiting. declined: StudiPod kept the account. */
+  status: 'none' | 'pending' | 'declined';
+  /** Asking needs the password; false for accounts that only use Google or Apple. */
+  needsPassword: boolean;
+  reason?: DeactivationReason;
+  details?: string | null;
+  requestedAt?: string;
+  /** StudiPod answers by then. */
+  answerBy?: string;
+  decidedAt?: string | null;
+  /** Only when declined: what StudiPod said (also emailed). */
+  declineMessage?: string | null;
+};
+
+export type NewDeactivationRequest = {
+  reason: DeactivationReason;
+  details?: string;
+  password?: string;
+};
+
+export const DEACTIVATION_ERROR_CODES = {
+  unavailable: 'DEACTIVATION_UNAVAILABLE',
+  alreadyRequested: 'DEACTIVATION_ALREADY_REQUESTED',
+  passwordIncorrect: 'PASSWORD_INCORRECT',
+  accountLocked: 'ACCOUNT_LOCKED',
+} as const;
+
+export interface DeactivationApi {
+  current(): Promise<DeactivationRequest>;
+  request(input: NewDeactivationRequest): Promise<DeactivationRequest>;
+  /** Withdraws a waiting request. */
+  cancel(): Promise<void>;
+}

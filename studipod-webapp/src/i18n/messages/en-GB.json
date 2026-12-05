@@ -131,7 +131,11 @@
       "expiredTitle": "You’ve been logged out",
       "expiredBody": "Your session ended for security. Log in again and we’ll take you back to where you were.",
       "loggedOutTitle": "You’ve logged out",
-      "loggedOutBody": "See you at your next session."
+      "loggedOutBody": "See you at your next session.",
+      "blockedTitle": "This account is blocked",
+      "blockedBody": "StudiPod blocked it for breaking the community rules. We emailed you the details.",
+      "suspendedTitle": "This account is suspended",
+      "suspendedBody": "It was paused after reports from other candidates. We emailed you the details."
     },
     "Verify": {
       "metaTitle": "Verify your email",
@@ -210,28 +214,6 @@
       "cancel": "Cancel",
       "confirm": "Log out",
       "confirming": "Logging out…"
-    },
-    "DeleteAccount": {
-      "title": "Delete your account?",
-      "body": "This permanently deletes your profile, sessions, messages, feedback and connections, and cancels any paid plan. It can’t be undone.",
-      "copyLead": "Want a copy first?",
-      "copyLink": "Download your data",
-      "confirmLabel": "Type DELETE to confirm",
-      "confirmWord": "DELETE",
-      "passwordLabel": "Your password",
-      "ssoHelper": "Signed up with Google or Apple? You’ll confirm with them instead.",
-      "cancel": "Cancel",
-      "confirm": "Delete account",
-      "confirming": "Deleting account…",
-      "wrongTitle": "Password is incorrect",
-      "wrongBody": "Your account hasn’t been deleted. Try again or reset your password."
-    },
-    "Deleted": {
-      "metaTitle": "Account deleted",
-      "title": "Your account has been deleted",
-      "body": "We’ve emailed a confirmation to {email}. Thanks for studying with StudiPod — good luck with your exam.",
-      "bodyNoEmail": "We’ve emailed you a confirmation. Thanks for studying with StudiPod — good luck with your exam.",
-      "home": "Go to studipod.com"
     }
   },
   "Onboarding": {

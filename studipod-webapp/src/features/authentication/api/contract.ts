@@ -19,6 +19,10 @@ export const AUTH_ERROR_CODES = {
   resendTooSoon: 'RESEND_TOO_SOON',
   resetLinkInvalid: 'RESET_LINK_INVALID',
   passwordIncorrect: 'PASSWORD_INCORRECT',
+  /** Blocked by StudiPod for serious or repeated harm. */
+  accountBlocked: 'ACCOUNT_BLOCKED',
+  /** Suspended automatically after upheld reports, until StudiPod reactivates it. */
+  accountSuspended: 'ACCOUNT_SUSPENDED',
   ssoCancelled: 'SSO_CANCELLED',
   ssoEmailHasPassword: 'SSO_EMAIL_HAS_PASSWORD',
   /** No candidate authentication backend is configured for this build. */
@@ -42,6 +46,8 @@ export type Session = {
   accessToken: string;
   accessTokenExpiresAt: string;
   candidate: Candidate;
+  /** Logging in reopened an account StudiPod had closed on request (within 30 days). */
+  accountRestored?: boolean;
 };
 
 export type VerificationChallenge = {
@@ -84,5 +90,4 @@ export interface AuthApi {
     logOutOtherDevices: boolean;
   }): Promise<void>;
   logOut(input: { allDevices: boolean }): Promise<void>;
-  deleteAccount(input: { password: string }): Promise<void>;
 }

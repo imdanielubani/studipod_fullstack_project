@@ -12,8 +12,6 @@ export const ROUTES = {
   verifyEmail: '/verify-email' as Route,
   forgotPassword: '/forgot-password' as Route,
   resetPassword: '/reset-password' as Route,
-  accountDeleted: '/account-deleted' as Route,
-  accountDeletionScheduled: '/account-deletion-scheduled' as Route,
   accountRestored: '/account-restored' as Route,
   home: '/home' as Route,
   onboarding: '/onboarding' as Route,

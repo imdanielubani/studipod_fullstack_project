@@ -117,6 +117,12 @@ export function createMockAuthApi(): AuthApi {
     async logIn({ email, password }) {
       await delay(LATENCY_MS);
       if (key(email).startsWith('offline@')) throw networkFailure();
+      if (key(email).startsWith('blocked@')) {
+        throw fail(403, AUTH_ERROR_CODES.accountBlocked, 'This account is blocked.');
+      }
+      if (key(email).startsWith('suspended@')) {
+        throw fail(403, AUTH_ERROR_CODES.accountSuspended, 'This account is suspended.');
+      }
       const record = failures.get(key(email)) ?? { count: 0, lockedUntil: 0 };
       if (record.lockedUntil > Date.now()) {
         throw fail(429, AUTH_ERROR_CODES.accountLocked, 'Logging in is paused.', {
@@ -220,15 +226,6 @@ export function createMockAuthApi(): AuthApi {
 
     async logOut() {
       await delay(LATENCY_MS);
-      current = null;
-    },
-
-    async deleteAccount({ password }) {
-      await delay(LATENCY_MS);
-      if (!current || current.password !== password) {
-        throw fail(403, AUTH_ERROR_CODES.passwordIncorrect, 'Password is incorrect.');
-      }
-      accounts.delete(key(current.email));
       current = null;
     },
   };

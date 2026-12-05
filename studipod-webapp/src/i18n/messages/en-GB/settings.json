@@ -370,14 +370,14 @@
     },
     "Delete": {
       "title": "Delete account",
-      "subtitle": "This permanently deletes your StudiPod account.",
+      "subtitle": "Ask StudiPod to close your account and erase your data.",
       "points": {
-        "search": "Your profile disappears from search straight away.",
-        "sessions": "Upcoming sessions are cancelled and partners are told ({count} upcoming, including today’s 19:00 with Sarah Kelly).",
+        "answer": "We answer within {days} days. Your account works as usual until then.",
+        "search": "Once it’s closed, you’re logged out everywhere and your profile disappears from search.",
         "messages": "Messages you sent stay with the people you sent them to, shown as “Former member”.",
-        "notes": "Notes and history are deleted after {days} days."
+        "notes": "Your notes and history are erased {days} days after it closes."
       },
-      "grace": "You have {days} days to change your mind — just log in again.",
+      "grace": "Changed your mind after it closes? Log in within {days} days to keep your account.",
       "beforeTitle": "Before you go",
       "downloadTitle": "Download your data",
       "downloadBody": "Keep a copy of your history and notes.",
@@ -385,16 +385,49 @@
       "hideTitle": "Hide your profile instead",
       "hideBody": "Choose “Only people I invite” in Privacy.",
       "privacy": "Privacy settings",
-      "submit": "Delete my account",
+      "submit": "Ask to delete my account",
+      "reasons": {
+        "passed-exam": "I passed my exam",
+        "not-useful": "It isn’t useful for me",
+        "privacy": "Privacy concerns",
+        "taking-a-break": "I’m taking a break",
+        "other": "Something else"
+      },
+      "declinedTitle": "We kept your account",
+      "declinedBody": "{message} You can ask again below.",
+      "pendingTitle": "Your request is with us",
+      "pendingSubtitle": "Asked on {date}",
+      "pendingNote": "We’ll answer by {date} and email you. Your account works as usual until then.",
+      "pendingReason": "Reason",
+      "pendingDetails": "What you told us",
+      "cancel": "Cancel request",
+      "loadErrorTitle": "We couldn’t load this page",
+      "loadErrorBody": "Check your connection and try again.",
       "Dialog": {
         "title": "Delete your account?",
-        "body": "You can undo this by logging in within {days} days.",
-        "confirmLabel": "Type DELETE to confirm",
-        "confirmWord": "DELETE",
-        "warning": "Your {count} upcoming sessions will be cancelled and your partners told.",
+        "body": "Tell us why, then confirm. We answer within {days} days.",
+        "reasonLabel": "Why are you leaving?",
+        "reasonPlaceholder": "Choose a reason",
+        "reasonRequired": "Choose a reason.",
+        "detailsLabel": "Anything else? (optional)",
+        "detailsPlaceholder": "What could we have done better?",
+        "passwordIncorrect": "Password is incorrect.",
+        "locked": "Too many wrong passwords. Try again in 15 minutes.",
+        "failed": "We couldn’t send your request. Check your connection and try again.",
         "keep": "Keep my account",
-        "submit": "Delete account",
-        "submitting": "Deleting…"
+        "submit": "Send request",
+        "submitting": "Sending…",
+        "sentTitle": "Request sent",
+        "sentBody": "We’ll answer by {date} and email you."
+      },
+      "Cancel": {
+        "title": "Cancel your request?",
+        "body": "Your account stays open and nothing changes.",
+        "confirm": "Cancel request",
+        "keep": "Keep request",
+        "doneTitle": "Request cancelled",
+        "doneBody": "Your account stays open.",
+        "failed": "We couldn’t cancel your request. Try again."
       }
     },
     "Terms": {
@@ -447,14 +480,10 @@
       }
     },
     "Account": {
-      "scheduledMeta": "Account scheduled for deletion",
-      "scheduledTitle": "Your account is scheduled for deletion",
-      "scheduledBody": "We’ve logged you out and cancelled your upcoming sessions. Everything is deleted on {date}. Changed your mind? Log in before then to keep your account.",
-      "keep": "Log in to keep my account",
-      "sentTo": "We’ve sent a confirmation to {email}.",
       "restoredMeta": "Welcome back",
       "restoredTitle": "Welcome back, {name}",
-      "restoredBody": "Your account is active again and won’t be deleted. Sessions cancelled when you asked to delete aren’t brought back — book them again from Sessions.",
+      "restoredTitleNoName": "Welcome back",
+      "restoredBody": "Your account is open again and won’t be deleted. Sessions cancelled when it closed aren’t brought back — book them again from Sessions.",
       "home": "Go to Home",
       "restoredSentTo": "We’ve emailed a confirmation to {email}."
     }

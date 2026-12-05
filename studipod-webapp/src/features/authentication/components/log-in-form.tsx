@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { afterLogInPath, LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { useSessionStore, type SsoNotice } from '@/stores/session-store';
 
-import { AUTH_ERROR_CODES, loadAuthApi, type SsoProvider } from '../api';
+import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
 import { useSso } from '../hooks/use-sso';
 import { classifyAuthError, metaNumber, metaString, type AuthFailure } from '../lib/errors';
 import { logInSchema, type LogInValues } from '../schemas/auth-schemas';
@@ -37,6 +38,11 @@ type LogInFormProps = {
 };
 
 const LOGGED_OUT_TOAST_ID = 'logged-out';
+
+/** A closed account reopened by logging in shows "Welcome back" first. */
+function pathAfterLogIn(session: Session, next: string | null): Route {
+  return session.accountRestored ? ROUTES.accountRestored : afterLogInPath(session.candidate, next);
+}
 
 /**
  * Log in (design 10 · Log in): Default, Loading, Wrong email or password, Too many attempts,
@@ -99,7 +105,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
   }, [problem, isSubmitting]);
 
   const sso = useSso({
-    onSuccess: (session) => router.replace(afterLogInPath(session.candidate, next)),
+    onSuccess: (session) => router.replace(pathAfterLogIn(session, next)),
     onProblem: (ssoProblem) => {
       if (ssoProblem.kind === 'has-password') {
         setProblem({ kind: 'has-password', notice: ssoProblem });
@@ -127,7 +133,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       const api = await loadAuthApi();
       const session = await api.logIn(values);
       setSession(session);
-      router.replace(afterLogInPath(session.candidate, next));
+      router.replace(pathAfterLogIn(session, next));
     } catch (error: unknown) {
       const failure = classifyAuthError(error);
       if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.invalidCredentials) {

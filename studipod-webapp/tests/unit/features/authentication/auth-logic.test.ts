@@ -213,12 +213,15 @@ describe('mock authentication API', () => {
     });
   });
 
-  it('only deletes the account with the right password', async () => {
+  it('refuses blocked and suspended accounts', async () => {
     const api = createMockAuthApi();
-    await api.logIn({ ...SEEDED, remember: true });
-    expect((await rejectionOf(api.deleteAccount({ password: 'wrong' }))).code).toBe(
-      AUTH_ERROR_CODES.passwordIncorrect,
+    const blocked = await rejectionOf(
+      api.logIn({ email: 'blocked@example.com', password: SEEDED.password, remember: true }),
     );
-    await expect(api.deleteAccount({ password: SEEDED.password })).resolves.toBeUndefined();
+    expect(blocked.code).toBe(AUTH_ERROR_CODES.accountBlocked);
+    const suspended = await rejectionOf(
+      api.logIn({ email: 'suspended@example.com', password: SEEDED.password, remember: true }),
+    );
+    expect(suspended.code).toBe(AUTH_ERROR_CODES.accountSuspended);
   });
 });

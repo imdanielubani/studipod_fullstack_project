@@ -12,6 +12,7 @@ import { TextAction } from './auth-parts';
  * Generic problems shared by the auth screens:
  * - no connection: "Can’t reach StudiPod" with "Try again →";
  * - a provider window closed early: "Google sign-in didn’t finish";
+ * - a blocked or suspended account: why it can't log in (no retry);
  * - anything else (server error, unavailable): "Something went wrong" with "Try again →".
  */
 export function FailureAlert({ failure, onRetry }: { failure: AuthFailure; onRetry?: () => void }) {
@@ -24,6 +25,22 @@ export function FailureAlert({ failure, onRetry }: { failure: AuthFailure; onRet
     return (
       <Alert tone="danger" title={t('Common.networkTitle')} action={retry}>
         {t('Common.networkBody')}
+      </Alert>
+    );
+  }
+
+  if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.accountBlocked) {
+    return (
+      <Alert tone="danger" title={t('LogIn.blockedTitle')}>
+        {t('LogIn.blockedBody')}
+      </Alert>
+    );
+  }
+
+  if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.accountSuspended) {
+    return (
+      <Alert tone="danger" title={t('LogIn.suspendedTitle')}>
+        {t('LogIn.suspendedBody')}
       </Alert>
     );
   }

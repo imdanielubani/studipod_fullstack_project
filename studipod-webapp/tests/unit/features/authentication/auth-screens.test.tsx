@@ -1,9 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DeleteAccountDialog } from '@/features/authentication/components/delete-account-dialog';
 import { LogInForm } from '@/features/authentication/components/log-in-form';
 import { SignUpForm } from '@/features/authentication/components/sign-up-form';
 import { messages } from '@/i18n/messages';
@@ -25,7 +24,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
   replace.mockClear();
   push.mockClear();
-  useSessionStore.setState({ session: null, lastEmail: null, deletedEmail: null, ssoNotice: null });
+  useSessionStore.setState({ session: null, lastEmail: null, ssoNotice: null });
   // jsdom has no <dialog> modal support.
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -117,34 +116,23 @@ describe('LogInForm', () => {
     expect(useSessionStore.getState().session?.candidate.firstName).toBe('Daniel');
   });
 
+  it('explains that a blocked account can’t log in', async () => {
+    renderWithIntl(<LogInForm reason={null} next={null} />);
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'blocked@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(await screen.findByText('This account is blocked', {}, { timeout: 3_000 })).toBeTruthy();
+    expect(screen.queryByText('Try again →')).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('prefills the email and explains an expired session', () => {
     useSessionStore.setState({ lastEmail: 'daniel.ubani@nhs.net' });
     renderWithIntl(<LogInForm reason="session-expired" next={null} />);
 
     expect(screen.getByText('You’ve been logged out')).toBeTruthy();
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('daniel.ubani@nhs.net');
-  });
-});
-
-describe('DeleteAccountDialog', () => {
-  it('keeps Delete account off until DELETE and a password are entered', () => {
-    renderWithIntl(<DeleteAccountDialog open onClose={() => undefined} />);
-    const deleteButton = screen.getByRole('button', {
-      name: 'Delete account',
-    }) as HTMLButtonElement;
-
-    expect(deleteButton.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Type DELETE to confirm'), {
-      target: { value: 'delete' },
-    });
-    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'Password123' } });
-    expect(deleteButton.disabled).toBe(true);
-
-    act(() => {
-      fireEvent.change(screen.getByLabelText('Type DELETE to confirm'), {
-        target: { value: 'DELETE' },
-      });
-    });
-    expect(deleteButton.disabled).toBe(false);
   });
 });

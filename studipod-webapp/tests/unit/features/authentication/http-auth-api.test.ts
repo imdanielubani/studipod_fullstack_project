@@ -142,7 +142,7 @@ describe('createHttpAuthApi', () => {
       { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'x' } } },
       { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'x' } } },
     );
-    await expect(api().deleteAccount({ password: 'x' })).rejects.toMatchObject({ status: 401 });
+    await expect(api().resendVerification()).rejects.toMatchObject({ status: 401 });
   });
 
   it('handles the routes that answer without a body', async () => {

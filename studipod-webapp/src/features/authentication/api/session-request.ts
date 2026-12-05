@@ -31,6 +31,7 @@ export const sessionSchema: z.ZodType<Session> = z.object({
   accessToken: z.string().min(1),
   accessTokenExpiresAt: z.iso.datetime({ offset: true }),
   candidate: candidateSchema,
+  accountRestored: z.boolean().optional(),
 });
 
 /** Exchanges the HttpOnly refresh cookie for a new session. */
