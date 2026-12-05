@@ -52,27 +52,6 @@
     "removeSecond": "Remove second exam",
     "multiFootnote": "Your primary exam decides your first matches. Change it any time in My examinations.",
     "close": "Close",
-    "Request": {
-      "title": "Request an exam",
-      "body": "Our team reviews requests and adds exams with their formats and subjects. We’ll email you when it’s ready.",
-      "bodyShort": "We’ll email you when it’s added.",
-      "country": "Country",
-      "countrySheetTitle": "Choose a country",
-      "name": "Exam name",
-      "namePlaceholder": "For example, MRCOG Part 3",
-      "nameRequired": "Enter the name of the exam",
-      "details": "Anything else?",
-      "detailsPlaceholder": "Parts, formats or anything that helps us find it",
-      "footnote": "Meanwhile, you can continue with the closest exam and change it later in My examinations.",
-      "cancel": "Cancel",
-      "send": "Send request",
-      "sending": "Sending…",
-      "errorTitle": "We couldn’t send your request",
-      "errorBody": "Check your connection, then try again.",
-      "sentTitle": "Exam request sent",
-      "sentBody": "We’ll email you when {examName} is available.",
-      "dismiss": "Dismiss notification"
-    },
     "requestedTitle": "{count, plural, one {Exam requested} other {Exams requested}}",
     "requestedBody": "{count, plural, one {We’ll email you when {names} is added.} other {We’ll email you when {names} are added.}} You can continue without choosing an exam, or pick the closest one for now."
   }

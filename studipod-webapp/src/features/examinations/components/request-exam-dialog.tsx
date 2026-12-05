@@ -3,16 +3,18 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
+import { notify } from '@/components/ui/toast';
 import { countryName } from '@/features/onboarding/components/exam/exam-format';
 import { DEFAULT_COUNTRIES } from '@/features/onboarding/components/location/location-data';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { EXAM_CATEGORIES, type ExamCategory } from '../../lib/directory-exams';
+import { EXAM_CATEGORIES, type ExamCategory } from '../lib/directory-exams';
 
 /** Shortest and longest exam name accepted; anything else is a typo or a paste. */
 const NAME_MIN = 2;
@@ -20,7 +22,8 @@ const NAME_MAX = 120;
 const DETAILS_MAX = 500;
 
 export type ExamRequest = {
-  category: ExamCategory;
+  /** Absent where the field is already known (onboarding: the chosen profession). */
+  category?: ExamCategory;
   country: string;
   name: string;
   details: string;
@@ -29,17 +32,26 @@ export type ExamRequest = {
 type RequestExamDialogProps = {
   open: boolean;
   onClose: () => void;
-  /** Prefills: the current category filter, the country filter (or home) and the search. */
-  initialCategory: ExamCategory;
+  /** Shows the Category field, starting on this one. Leave out where the field is known. */
+  initialCategory?: ExamCategory;
   initialCountry: string;
+  /** The countries offered; the initial one is added when missing. Defaults to the usual list. */
+  countries?: readonly string[];
+  /** Prefilled exam name: usually the search the candidate typed. */
   initialName: string;
-  onSent: (request: ExamRequest) => void;
+  /**
+   * Sends the request. While it runs the popup shows "Sending…"; if it fails the popup stays
+   * open with an error. Leave out where nothing is sent yet.
+   */
+  onSend?: (request: ExamRequest) => Promise<void>;
+  /** After sending: the popup has closed itself and shown "Request sent". */
+  onSent?: (request: ExamRequest) => void;
 };
 
 /**
- * Request an exam (design "Request an exam (popup)" / "(sheet)"). Category → Country →
- * Exam name, plus "Anything else?" on tablet and desktop. Phones get a sheet with Send
- * on top. Candidates can't add exams themselves; the request is for StudiPod to review.
+ * Request an exam, the same popup everywhere it's offered (Exam directory, My exams,
+ * onboarding). Category → Country → Exam name, plus "Anything else?" on tablet and desktop;
+ * phones get a sheet with Send on top. Sending closes it and confirms with a toast.
  */
 export function RequestExamDialog({ open, onClose, ...formProps }: RequestExamDialogProps) {
   const titleId = useId();
@@ -64,20 +76,25 @@ function RequestExamForm({
   onClose,
   initialCategory,
   initialCountry,
+  countries = DEFAULT_COUNTRIES,
   initialName,
+  onSend,
   onSent,
 }: RequestExamFormProps) {
   const t = useTranslations('ExamDirectory.requestDialog');
+  const toast = useTranslations('ExamDirectory.toast');
   const categories = useTranslations('ExamDirectory.categories');
   const locale = useLocale();
   const isWide = useMediaQuery(TABLET_UP);
   const detailsId = useId();
 
-  const [category, setCategory] = useState<ExamCategory>(initialCategory);
+  const [category, setCategory] = useState<ExamCategory | undefined>(initialCategory);
   const [country, setCountry] = useState(initialCountry);
   const [name, setName] = useState(initialName.trim().slice(0, NAME_MAX));
   const [details, setDetails] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [hasSendError, setHasSendError] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
   const showNameError = (message: string) => {
@@ -86,20 +103,52 @@ function RequestExamForm({
   };
 
   const categoryOptions = EXAM_CATEGORIES.map((value) => ({ value, label: categories(value) }));
-  const countryCodes = DEFAULT_COUNTRIES.includes(country as (typeof DEFAULT_COUNTRIES)[number])
-    ? DEFAULT_COUNTRIES
-    : [country, ...DEFAULT_COUNTRIES];
+  const countryCodes = countries.includes(country) ? countries : [country, ...countries];
   const countryOptions = countryCodes.map((code) => ({
     value: code,
     label: countryName(code, locale),
   }));
 
+  const finish = (request: ExamRequest) => {
+    notify.success({
+      id: 'exam-request',
+      title: toast('requestTitle'),
+      description: toast('requestBody', { exam: request.name }),
+      dismissLabel: toast('dismiss'),
+    });
+    onSent?.(request);
+    onClose();
+  };
+
+  const send = async (request: ExamRequest) => {
+    if (!onSend) return finish(request);
+    setIsSending(true);
+    setHasSendError(false);
+    try {
+      await onSend(request);
+    } catch {
+      // The form stays filled in, so Send request can simply be tried again.
+      setIsSending(false);
+      setHasSendError(true);
+      return undefined;
+    }
+    return finish(request);
+  };
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Keep a surrounding form (an onboarding step) from seeing this submit.
+    event.stopPropagation();
+    if (isSending) return;
     const examName = name.trim();
     if (!examName) return showNameError(t('nameRequired'));
     if (examName.length < NAME_MIN) return showNameError(t('nameTooShort'));
-    onSent({ category, country, name: examName, details: isWide ? details.trim() : '' });
+    void send({
+      ...(category ? { category } : {}),
+      country,
+      name: examName,
+      details: isWide ? details.trim() : '',
+    });
     return undefined;
   };
 
@@ -112,15 +161,23 @@ function RequestExamForm({
         <p className="text-body-md text-fg-secondary">{isWide ? t('body') : t('bodyShort')}</p>
       </div>
 
-      <SelectField
-        label={t('category')}
-        placeholder={t('category')}
-        sheetTitle={t('categorySheet')}
-        closeLabel={t('close')}
-        options={categoryOptions}
-        value={category}
-        onChange={(value) => setCategory(value as ExamCategory)}
-      />
+      {hasSendError ? (
+        <Alert tone="danger" title={t('errorTitle')} className="animate-fade-in">
+          {t('errorBody')}
+        </Alert>
+      ) : null}
+
+      {category ? (
+        <SelectField
+          label={t('category')}
+          placeholder={t('category')}
+          sheetTitle={t('categorySheet')}
+          closeLabel={t('close')}
+          options={categoryOptions}
+          value={category}
+          onChange={(value) => setCategory(value as ExamCategory)}
+        />
+      ) : null}
       <SelectField
         label={t('country')}
         placeholder={t('country')}
@@ -172,10 +229,15 @@ function RequestExamForm({
       ) : null}
 
       <DialogActions>
-        <Button variant="secondary" onClick={onClose} className="h-12 md:h-11">
+        <Button variant="secondary" onClick={onClose} disabled={isSending} className="h-12 md:h-11">
           {t('cancel')}
         </Button>
-        <Button type="submit" className="h-12 md:h-11">
+        <Button
+          type="submit"
+          isLoading={isSending}
+          loadingLabel={t('sending')}
+          className="h-12 md:h-11"
+        >
           {t('send')}
         </Button>
       </DialogActions>

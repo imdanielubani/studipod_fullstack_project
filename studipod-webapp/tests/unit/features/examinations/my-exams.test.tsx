@@ -142,6 +142,45 @@ describe('MyExams', () => {
     );
   });
 
+  it('requests an exam in the same popup as the Exam directory, and says so', async () => {
+    renderList();
+    fireEvent.click(screen.getByRole('button', { name: 'Request an exam' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Request an exam' });
+    expect(within(dialog).getByRole('button', { name: /^Category/ }).textContent).toContain(
+      'Medical',
+    );
+    expect(within(dialog).getByRole('button', { name: /^Country/ }).textContent).toContain(
+      'United Kingdom',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    expect(within(dialog).getByText('Enter the exam’s name.')).toBeTruthy();
+    expect(notifySuccess).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText('Exam name'), {
+      target: { value: 'MRCEM Primary' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    await waitFor(() =>
+      expect(notifySuccess).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          title: 'Request sent',
+          description: 'We’ll email you when MRCEM Primary is in the directory.',
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Request an exam' })).toBeNull(),
+    );
+  });
+
+  it('opens the request popup from the phone “Request it” line too', () => {
+    renderList();
+    fireEvent.click(screen.getByRole('button', { name: 'Request it' }));
+    expect(screen.getByRole('dialog', { name: 'Request an exam' })).toBeTruthy();
+  });
+
   it('removes an exam after confirmation and says so', async () => {
     renderList('added');
     fireEvent.click(screen.getByRole('button', { name: 'More actions for FFICM Final' }));

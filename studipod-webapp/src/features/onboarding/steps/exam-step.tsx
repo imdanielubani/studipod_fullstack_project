@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import type { SelectOption } from '@/components/ui/select-field';
 import { TextAction } from '@/features/authentication/components/auth-parts';
+import { RequestExamDialog } from '@/features/examinations/components/request-exam-dialog';
 import { cn } from '@/lib/utilities/cn';
 
 import { loadOnboardingApi, type ExamChoice } from '../api';
@@ -21,7 +22,7 @@ import {
 } from '../components/exam/exam-format';
 import { ExamLoading } from '../components/exam/exam-loading';
 import { ExamSummaryCard } from '../components/exam/exam-summary-card';
-import { RequestExamDialog } from '../components/exam/request-exam-dialog';
+import { PRESELECTED_COUNTRY } from '../components/location/location-data';
 import type { StepProps } from '../components/onboarding-step-view';
 import { StepFrame } from '../components/step-frame';
 import { onboardingKeys, useSaveStep } from '../hooks/use-onboarding';
@@ -314,9 +315,12 @@ export function ExamStep({ progress }: StepProps) {
         open={request.isOpen}
         onClose={() => setRequest((state) => ({ ...state, isOpen: false }))}
         initialName={request.name}
-        countries={countries}
-        defaultCountry={homeCountry ?? countries[0] ?? 'GB'}
-        onSent={addRequested}
+        countries={countries.length > 0 ? countries : undefined}
+        initialCountry={homeCountry ?? countries[0] ?? PRESELECTED_COUNTRY}
+        onSend={async ({ country, name, details }) =>
+          (await loadOnboardingApi()).requestExam({ country, name, details })
+        }
+        onSent={({ name }) => addRequested(name)}
       />
     </>
   );

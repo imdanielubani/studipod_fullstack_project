@@ -87,6 +87,9 @@
       "footnote": "You can’t add exams yourself — this keeps the directory accurate for everyone.",
       "cancel": "Cancel",
       "send": "Send request",
+      "sending": "Sending…",
+      "errorTitle": "We couldn’t send your request",
+      "errorBody": "Check your connection, then try again.",
       "close": "Close"
     },
     "detail": {

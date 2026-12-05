@@ -32,10 +32,10 @@ import {
   type DirectoryPreview,
 } from '../../lib/directory-exams';
 import { resetMyExamIds, useMyExamIds } from '../../lib/my-exam-ids';
+import { RequestExamDialog } from '../request-exam-dialog';
 import { DirectoryCard } from './directory-card';
 import { DirectoryEmpty, DirectoryError, DirectoryGridSkeleton } from './directory-states';
 import { FilterMenu, type FilterOption } from './filter-menu';
-import { RequestExamDialog, type ExamRequest } from './request-exam-dialog';
 
 type ExamDirectoryProps = {
   preview: DirectoryPreview;
@@ -104,16 +104,6 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
   const retry = () => {
     setStatus('ready');
     requestAnimationFrame(() => headingRef.current?.focus());
-  };
-
-  const sendRequest = (request: ExamRequest) => {
-    setIsRequestOpen(false);
-    notify.success({
-      id: 'directory-request',
-      title: t('toast.requestTitle'),
-      description: t('toast.requestBody', { exam: request.name }),
-      dismissLabel: t('toast.dismiss'),
-    });
   };
 
   const exams = filterDirectory(DIRECTORY_EXAMS, filters);
@@ -283,7 +273,6 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
         initialCategory={filters.category === 'all' ? 'medical' : filters.category}
         initialCountry={filters.country === 'all' ? PRESELECTED_COUNTRY : filters.country}
         initialName={query}
-        onSent={sendRequest}
       />
     </div>
   );

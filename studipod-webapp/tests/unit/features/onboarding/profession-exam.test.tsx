@@ -258,8 +258,8 @@ describe('ExamStep', () => {
     await waitFor(() =>
       expect(toast.notify.success).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'Exam request sent',
-          description: 'We’ll email you when MRCOG Part 3 is available.',
+          title: 'Request sent',
+          description: 'We’ll email you when MRCOG Part 3 is in the directory.',
         }),
       ),
     );
@@ -319,7 +319,26 @@ describe('ExamStep', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
 
-    expect(await within(dialog).findByText('Enter the name of the exam')).toBeTruthy();
+    expect(await within(dialog).findByText('Enter the exam’s name.')).toBeTruthy();
     expect(api.requestExam).not.toHaveBeenCalled();
+  });
+
+  it('keeps the request popup open with an error when sending fails', async () => {
+    vi.mocked(api.requestExam).mockRejectedValueOnce(new Error('offline'));
+    renderStep(<ExamStep progress={ukProgress()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Request it' }, { timeout: 3_000 }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
+    expect(within(dialog).queryByRole('button', { name: /^Category/ })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Exam name'), {
+      target: { value: 'MRCOG Part 3' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    expect(await within(dialog).findByText('We couldn’t send your request')).toBeTruthy();
+    expect(toast.notify.success).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Request sent' }),
+    );
+    expect(screen.queryByText('Exam requested')).toBeNull();
   });
 });

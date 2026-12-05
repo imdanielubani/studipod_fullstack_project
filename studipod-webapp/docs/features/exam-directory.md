@@ -50,10 +50,18 @@ covers (syllabus subjects) and Study partners.
 
 ## Request an exam
 
-Popup on tablet and desktop, sheet on phones: Category, Country and Exam name (required,
-2–120 characters), plus "Anything else?" on tablet and desktop. It is prefilled from the
-current filters (or Medical and the home country) and the search. Sending closes it and
-shows "Request sent".
+One popup (`components/request-exam-dialog.tsx`) wherever an exam can be requested: here,
+My exams and onboarding's exam step. Popup on tablet and desktop, sheet on phones:
+Category, Country and Exam name (required, 2–120 characters), plus "Anything else?" on
+tablet and desktop. Sending closes it and shows "Request sent".
+
+- **Exam directory**: prefilled from the current filters (or Medical and the home country)
+  and the search. Nothing is sent yet.
+- **My exams**: starts on Medical and the home country. Nothing is sent yet.
+- **Onboarding**: sends to the onboarding request endpoint, offering the countries from
+  Step 2 (home first). There's no Category, because the profession chosen in Step 1 already
+  gives the field and the endpoint takes none. While sending it shows "Sending…"; if sending
+  fails it stays open with "We couldn’t send your request".
 
 ## States
 

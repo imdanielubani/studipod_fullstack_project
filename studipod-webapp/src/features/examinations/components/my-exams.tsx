@@ -10,6 +10,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useHomeClock } from '@/features/dashboard/hooks/use-home-clock';
+import { PRESELECTED_COUNTRY } from '@/features/onboarding/components/location/location-data';
 import { cn } from '@/lib/utilities/cn';
 
 import {
@@ -21,6 +22,7 @@ import {
 import { ExamCard } from './exam-card';
 import { ExamsError, ExamsListSkeleton } from './exams-states';
 import { RemoveExamDialog } from './remove-exam-dialog';
+import { RequestExamDialog } from './request-exam-dialog';
 
 const LINK =
   'rounded-sm text-body-md font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none';
@@ -41,6 +43,7 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
   const [exams, setExams] = useState<readonly SampleExam[]>(() => sampleExamList(preview));
   const [removing, setRemoving] = useState<SampleExam | null>(null);
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
+  const [isRequestOpen, setIsRequestOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Where focus goes once the remove dialog has closed.
   const focusAfterClose = useRef<HTMLElement | null>(null);
@@ -134,7 +137,7 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
               />
             ))}
           </ul>
-          <AddMoreHint />
+          <AddMoreHint onRequest={() => setIsRequestOpen(true)} />
         </>
       ) : null}
 
@@ -145,15 +148,23 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
         onConfirm={confirmRemove}
         onClosed={restoreFocus}
       />
+      {/* The same popup as the Exam directory's; nothing is sent yet. */}
+      <RequestExamDialog
+        open={isRequestOpen}
+        onClose={() => setIsRequestOpen(false)}
+        initialCategory="medical"
+        initialCountry={PRESELECTED_COUNTRY}
+        initialName=""
+      />
     </div>
   );
 }
 
 /**
  * How to add another exam (design "Add more hint"): a dashed card on tablet and desktop; a
- * full-width primary button and a "Request it" line on phones.
+ * full-width primary button and a "Request it" line on phones. Request opens the popup.
  */
-function AddMoreHint() {
+function AddMoreHint({ onRequest }: { onRequest: () => void }) {
   const t = useTranslations('Exams.addMore');
   return (
     <>
@@ -176,9 +187,9 @@ function AddMoreHint() {
             <ShellIcon name="plus" size={16} className="text-icon-strong" />
             {t('browse')}
           </Link>
-          <Link href={SHELL_ROUTES.examDirectory} className={LINK}>
+          <button type="button" onClick={onRequest} className={cn(LINK, 'cursor-pointer')}>
             {t('request')}
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -192,9 +203,13 @@ function AddMoreHint() {
         </Link>
         <p className="text-body-sm text-fg-secondary">
           {t('notListed')}{' '}
-          <Link href={SHELL_ROUTES.examDirectory} className={cn(LINK, 'text-body-sm')}>
+          <button
+            type="button"
+            onClick={onRequest}
+            className={cn(LINK, 'inline-flex h-11 cursor-pointer items-center text-body-sm')}
+          >
             {t('requestShort')}
-          </Link>
+          </button>
         </p>
       </div>
     </>

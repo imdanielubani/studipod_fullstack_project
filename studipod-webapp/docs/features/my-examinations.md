@@ -11,7 +11,7 @@ removing an exam and saving subjects change the screen only.
 ## Rules from the design
 
 - Exams are added only during onboarding or from the Exam directory (`/exams`). "Browse exam
-  directory" and "Request an exam" both go there.
+  directory" goes there; "Request an exam" opens the same request popup as the directory.
 - Exam details (name, country, exam day) can't be edited. Candidates can view an exam, edit
   its subjects and weak areas, or remove it.
 - The last exam can't be removed: its menu only has View details.
@@ -68,5 +68,6 @@ in-shell Page not found.
   partners; the list keeps Open everywhere until that behaviour is confirmed.
 - The phone subject bars have no stated meaning; they show each subject's sessions against
   the most-practised subject (no scores).
-- "Request an exam" opens the [Exam directory](exam-directory.md), where the request popup
-  lives.
+- "Request an exam" (and "Request it" on phones) opens the
+  [Exam directory's request popup](exam-directory.md#request-an-exam), starting on Medical and
+  the home country. Nothing is sent yet; it confirms with "Request sent".
