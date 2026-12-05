@@ -11,10 +11,10 @@ import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
 import { examHref } from '../lib/routes';
-import type { SampleExam } from '../lib/sample-exams';
+import type { MyExam } from '../api';
 
 type ExamActionsProps = {
-  exam: SampleExam;
+  exam: Pick<MyExam, 'id' | 'name'>;
   /** The last exam can't be removed, so its menu only has View details. */
   canRemove: boolean;
   onRemove: () => void;

@@ -1,28 +1,51 @@
 'use client';
 
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ReactNode } from 'react';
 
+import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
-import { formatExamDate } from '@/features/dashboard/lib/format';
+import { useHomeClock } from '@/features/dashboard/hooks/use-home-clock';
 import { countryName } from '@/features/onboarding/components/exam/exam-format';
 import { Flag } from '@/features/onboarding/components/location/flag';
 import { cn } from '@/lib/utilities/cn';
 
-import type { DirectoryExam } from '../../lib/directory-exams';
-import { useMyExamIds } from '../../lib/my-exam-ids';
-import { findSampleExam } from '../../lib/sample-exams';
+import type { DirectoryExamDetail as DirectoryExamDetailData } from '../../api';
+import { useAddMyExam, useDirectoryExam, useMyExams, useRemoveMyExam } from '../../hooks/use-exams';
+import { formatUsualMonths } from '../../lib/directory-filters';
+import { useExamProblem } from '../../hooks/use-exam-problem';
+import { useScheduleLabel } from '../exam-dates';
 import { RemoveExamDialog } from '../remove-exam-dialog';
 import { InMyExamsChip } from './directory-card';
+import { DirectoryDetailSkeleton, DirectoryError } from './directory-states';
 
 const CARD = 'rounded-2xl border border-line bg-surface';
 
 type Stat = { value: string; label: string };
+
+/** Loads an exam's directory page: skeleton, then the page, "not found", or Try again. */
+export function DirectoryExamPage({ examId }: { examId: string }) {
+  const t = useTranslations('ExamDirectory');
+  const exam = useDirectoryExam(examId);
+
+  if (exam.isPending) return <DirectoryDetailSkeleton />;
+  if (exam.isError) {
+    return (
+      <div className="flex flex-col gap-4 md:gap-5">
+        <h1 className="sr-only">{t('title')}</h1>
+        <DirectoryError onRetry={() => void exam.refetch()} />
+      </div>
+    );
+  }
+  if (!exam.data) notFound();
+  return <DirectoryExamDetail exam={exam.data} />;
+}
 
 /**
  * An exam's page in the directory (design "Primary FRCA (not added)" / "Final FRCA (in My
@@ -30,16 +53,20 @@ type Stat = { value: string; label: string };
  * partners can only be found for exams in My exams. Added: the candidate's exam day and
  * partners, Find partners, and Remove from My exams (never for the last exam).
  */
-export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
+export function DirectoryExamDetail({ exam }: { exam: DirectoryExamDetailData }) {
   const t = useTranslations('ExamDirectory');
   const format = useFormatter();
   const locale = useLocale();
-  const myExamIds = useMyExamIds((state) => state.ids);
-  const addToMyExams = useMyExamIds((state) => state.add);
-  const removeFromMyExams = useMyExamIds((state) => state.remove);
+  const now = useHomeClock();
+  const scheduleLabel = useScheduleLabel();
+  const myExams = useMyExams();
+  const addExam = useAddMyExam();
+  const removeExam = useRemoveMyExam();
+  const problem = useExamProblem();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const goToMyExamsRef = useRef<HTMLAnchorElement>(null);
-  const [isRemoving, setIsRemoving] = useState(false);
+  const [isRemoveOpen, setIsRemoveOpen] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const focusAfterClose = useRef<HTMLElement | null>(null);
 
   usePhonePageHeader({
@@ -48,11 +75,11 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
     hasTabBar: true,
   });
 
-  const isInMyExams = myExamIds.includes(exam.id);
-  const canRemove = isInMyExams && myExamIds.length > 1;
-  // The candidate's own plan for the exam, where the sample account has one.
-  const myExam = findSampleExam(exam.id);
-  const partnerCount = myExam?.partners.length ?? 0;
+  const isInMyExams = exam.isInMyExams;
+  const canRemove = isInMyExams && (myExams.data?.length ?? 0) > 1;
+  // Sessions and partners aren't connected yet: nobody is paired for an exam so far.
+  const partnerCount = 0;
+  const country = countryName(exam.countryCode, locale);
 
   const toast = (title: string, description: string) =>
     notify.success({
@@ -63,21 +90,33 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
     });
 
   const add = () => {
-    addToMyExams(exam.id);
-    toast(t('toast.addedTitle'), t('toast.addedBody', { exam: exam.name }));
-    // Add gives way to "In My exams": keep focus on the next step, Go to My exams.
-    requestAnimationFrame(() => goToMyExamsRef.current?.focus());
+    setAddError(null);
+    addExam.mutate(exam.id, {
+      onSuccess: () => {
+        toast(t('toast.addedTitle'), t('toast.addedBody', { exam: exam.name }));
+        // Add gives way to "In My exams": keep focus on the next step, Go to My exams.
+        requestAnimationFrame(() => goToMyExamsRef.current?.focus());
+      },
+      onError: (error) => setAddError(problem(error)),
+    });
   };
 
-  const confirmRemove = () => {
-    removeFromMyExams(exam.id);
-    setIsRemoving(false);
-    focusAfterClose.current = headingRef.current;
-    toast(t('toast.removedTitle'), t('toast.removedBody', { exam: exam.name }));
+  const confirmRemove = () =>
+    removeExam.mutate(exam.id, {
+      onSuccess: () => {
+        setIsRemoveOpen(false);
+        focusAfterClose.current = headingRef.current;
+        toast(t('toast.removedTitle'), t('toast.removedBody', { exam: exam.name }));
+      },
+    });
+
+  const openRemove = () => {
+    removeExam.reset();
+    setIsRemoveOpen(true);
   };
 
   const cancelRemove = () => {
-    setIsRemoving(false);
+    setIsRemoveOpen(false);
     focusAfterClose.current = document.querySelector<HTMLElement>('[data-remove-exam]');
   };
 
@@ -85,23 +124,57 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
     ? [
         { value: format.number(exam.preparing), label: t('detail.stats.preparing') },
         {
-          value: myExam ? formatExamDate(myExam.date) : t('detail.stats.examDayNotSet'),
+          value: exam.myExam
+            ? scheduleLabel(exam.myExam, now, t('detail.stats.examDayNotSet'))
+            : t('detail.stats.examDayNotSet'),
           label: t('detail.stats.examDay'),
         },
         { value: format.number(partnerCount), label: t('detail.stats.partners') },
       ]
     : [
         { value: format.number(exam.preparing), label: t('detail.stats.preparing') },
-        { value: format.number(exam.inTimezone), label: t('detail.stats.inTimezone') },
-        { value: exam.usualMonths.join(' · '), label: t('detail.stats.usualMonths') },
+        {
+          value: exam.inTimezone === null ? '—' : format.number(exam.inTimezone),
+          label: t('detail.stats.inTimezone'),
+        },
+        {
+          value:
+            formatUsualMonths(exam.usualMonths, locale, t('detail.stats.allYear')) ??
+            t('detail.stats.monthsNotStated'),
+          label: t('detail.stats.usualMonths'),
+        },
       ];
 
-  const addButton = (className?: string) => (
-    <Button size="md" onClick={add} className={cn('h-11 md:h-10', className)}>
+  const addButton = (variant: 'primary' | 'secondary', className?: string) => (
+    <Button
+      variant={variant}
+      size="md"
+      onClick={add}
+      isLoading={addExam.isPending}
+      loadingLabel={t('detail.adding')}
+      className={cn('h-11 md:h-10', className)}
+    >
       <ShellIcon name="plus" size={16} />
       {t('detail.add')}
     </Button>
   );
+
+  const partnersText = (() => {
+    if (isInMyExams) {
+      return t('detail.partners.added', {
+        preparing: exam.preparing,
+        exam: exam.name,
+        partners: partnerCount,
+      });
+    }
+    return exam.inTimezone === null
+      ? t('detail.partners.notAddedNoTimezone', { preparing: exam.preparing, exam: exam.name })
+      : t('detail.partners.notAdded', {
+          preparing: exam.preparing,
+          exam: exam.name,
+          inTimezone: exam.inTimezone,
+        });
+  })();
 
   return (
     <div className="@container/dexam flex flex-col gap-4 md:gap-5">
@@ -130,12 +203,11 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
               {exam.name}
             </h1>
             <p className="flex items-center gap-2 text-body-md text-fg-secondary">
-              <Flag code={exam.country} />
+              <Flag code={exam.countryCode} />
               <span>
-                {t('detail.source', {
-                  organisation: exam.organisation,
-                  country: countryName(exam.country, locale),
-                })}
+                {exam.organisation
+                  ? t('detail.source', { organisation: exam.organisation, country })
+                  : country}
               </span>
             </p>
           </div>
@@ -154,10 +226,20 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
               </Link>
             </>
           ) : (
-            addButton('w-full md:w-auto')
+            addButton('primary', 'w-full md:w-auto')
           )}
         </div>
       </header>
+
+      {addError ? (
+        <Alert
+          tone="danger"
+          title={t('addError.title', { exam: exam.name })}
+          className="animate-fade-in"
+        >
+          {addError}
+        </Alert>
+      ) : null}
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
         {stats.map((stat) => (
@@ -177,38 +259,30 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
       <div className="flex flex-col gap-4 md:gap-5 @min-[1000px]/dexam:flex-row @min-[1000px]/dexam:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
           <Section title={t('detail.about')}>
-            <p className="text-body-md text-fg">{exam.about}</p>
+            <p className="text-body-md text-fg">
+              {exam.about || exam.summary || t('detail.noAbout')}
+            </p>
           </Section>
-          <Section title={t('detail.covers')}>
-            <p className="text-body-sm text-fg-secondary">{t('detail.coversBody')}</p>
-            <ul className="flex flex-wrap gap-2">
-              {exam.covers.map((subject) => (
-                <li
-                  key={subject}
-                  className="rounded-full bg-subtle px-3 py-1.5 text-body-sm text-fg"
-                >
-                  {subject}
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {exam.covers.length > 0 ? (
+            <Section title={t('detail.covers')}>
+              <p className="text-body-sm text-fg-secondary">{t('detail.coversBody')}</p>
+              <ul className="flex flex-wrap gap-2">
+                {exam.covers.map((subject) => (
+                  <li
+                    key={subject}
+                    className="rounded-full bg-subtle px-3 py-1.5 text-body-sm text-fg"
+                  >
+                    {subject}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
         </div>
 
         <aside className="flex flex-col gap-4 md:gap-5 @min-[1000px]/dexam:w-[360px] @min-[1000px]/dexam:shrink-0">
           <Section title={t('detail.partners.title')}>
-            <p className="text-body-sm text-fg-secondary">
-              {isInMyExams
-                ? t('detail.partners.added', {
-                    preparing: exam.preparing,
-                    exam: exam.name,
-                    partners: partnerCount,
-                  })
-                : t('detail.partners.notAdded', {
-                    preparing: exam.preparing,
-                    exam: exam.name,
-                    inTimezone: exam.inTimezone,
-                  })}
-            </p>
+            <p className="text-body-sm text-fg-secondary">{partnersText}</p>
             {isInMyExams ? (
               <Link
                 href={SHELL_ROUTES.partners}
@@ -218,10 +292,7 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
                 {t('detail.partners.find', { exam: exam.name })}
               </Link>
             ) : (
-              <Button variant="secondary" size="md" onClick={add} className="h-11 w-full md:h-10">
-                <ShellIcon name="plus" size={16} />
-                {t('detail.add')}
-              </Button>
+              addButton('secondary', 'w-full')
             )}
           </Section>
 
@@ -237,7 +308,7 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
               <button
                 type="button"
                 data-remove-exam
-                onClick={() => setIsRemoving(true)}
+                onClick={openRemove}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm text-body-md font-medium text-danger-fg underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none md:min-h-8"
               >
                 <ShellIcon name="trash" size={16} className="shrink-0 text-icon-danger" />
@@ -249,8 +320,10 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExam }) {
       </div>
 
       <RemoveExamDialog
-        open={isRemoving}
+        open={isRemoveOpen}
         examName={exam.name}
+        isRemoving={removeExam.isPending}
+        error={removeExam.isError ? problem(removeExam.error) : null}
         onCancel={cancelRemove}
         onConfirm={confirmRemove}
         onClosed={() => {

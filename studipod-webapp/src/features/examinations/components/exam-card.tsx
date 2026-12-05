@@ -8,17 +8,18 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { examHref } from '../lib/routes';
-import type { SampleExam } from '../lib/sample-exams';
+import type { MyExam } from '../api';
 import { ExamActions } from './exam-actions';
 import { ExamDates } from './exam-dates';
 
 type ExamCardProps = {
-  exam: SampleExam;
-  /** The first exam is the main one: brand border and a blue book. */
-  isPrimary: boolean;
+  /** The main exam (the first) has a brand border and a blue book. */
+  exam: MyExam;
+  /** Added from the Exam directory since the page loaded: a "New" badge. */
+  isNew: boolean;
   canRemove: boolean;
   now: Date;
-  onRemove: (exam: SampleExam) => void;
+  onRemove: (exam: MyExam) => void;
 };
 
 /**
@@ -29,7 +30,8 @@ type ExamCardProps = {
  *   full-width Open.
  * Each piece renders once; flex order moves it between layouts.
  */
-export function ExamCard({ exam, isPrimary, canRemove, now, onRemove }: ExamCardProps) {
+export function ExamCard({ exam, isNew, canRemove, now, onRemove }: ExamCardProps) {
+  const isPrimary = exam.isPrimary;
   const t = useTranslations('Exams');
   const href = examHref(exam.id);
   const headingId = `exam-${exam.id}`;
@@ -58,14 +60,14 @@ export function ExamCard({ exam, isPrimary, canRemove, now, onRemove }: ExamCard
           <h2 id={headingId} className="min-w-0 truncate text-h4 font-semibold text-fg md:text-h3">
             {exam.name}
           </h2>
-          {exam.isNew ? (
+          {isNew ? (
             <span className="animate-pop rounded-full bg-brand-soft px-2 py-0.5 text-caption font-medium text-info-fg">
               {t('new')}
             </span>
           ) : null}
         </div>
-        <p className="text-caption text-fg-secondary md:text-body-sm">{exam.country}</p>
-        <ExamDates date={exam.date} now={now} className="mt-1 md:mt-0" />
+        <p className="text-caption text-fg-secondary md:text-body-sm">{exam.countryName}</p>
+        <ExamDates exam={exam} now={now} className="mt-1 md:mt-0" />
       </div>
 
       <ExamStats exam={exam} />
@@ -109,13 +111,14 @@ export function ExamCard({ exam, isPrimary, canRemove, now, onRemove }: ExamCard
 /**
  * Partners, sessions and weak areas: a grey box on phones, a plain row under the title on
  * tablets, and in line with the title once the list is 880px wide. Zero partners reads
- * quieter (there is nobody to practise with yet).
+ * quieter (there is nobody to practise with yet). Partners and sessions aren't connected
+ * yet, so they read 0.
  */
-function ExamStats({ exam }: { exam: SampleExam }) {
+function ExamStats({ exam }: { exam: MyExam }) {
   const t = useTranslations('Exams.stats');
   const items = [
-    { id: 'partners', value: exam.partners.length },
-    { id: 'sessions', value: exam.sessions },
+    { id: 'partners', value: 0 },
+    { id: 'sessions', value: 0 },
     { id: 'weakAreas', value: exam.weakAreas.length },
   ] as const;
 

@@ -6,28 +6,11 @@ import { useId } from 'react';
 import { CARD, CardHeader, CardLink } from '@/features/dashboard/components/home-card';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
-import { formatExamDate, formatTime, formatWeekday } from '@/features/dashboard/lib/format';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  isWeakArea,
-  practisedTime,
-  subjectShare,
-  type ExamSubject,
-  type SampleExam,
-  type UpcomingSession,
-} from '../lib/sample-exams';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function daysFrom(now: Date, days: number, hour = 0): Date {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
-}
-
-/** "Fri 20 Nov". */
-function formatShortDay(date: Date): string {
-  return `${formatWeekday(date)} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
-}
+import type { MyExam } from '../api';
+import { isWeakArea } from '../lib/exam-detail-tabs';
+import { useScheduleLabel } from './exam-dates';
 
 /** "Physics & clinical measurement" → "Physics", for the one-line weak-areas note. */
 function shortName(name: string): string {
@@ -38,7 +21,7 @@ const WEAK_BADGE =
   'self-start rounded-full border border-brand-accent bg-brand-accent-soft px-2 py-0.5 text-caption font-medium whitespace-nowrap text-fg';
 
 type ExamOverviewProps = {
-  exam: SampleExam;
+  exam: MyExam;
   now: Date;
   /** Phones: a subject row opens the Subjects tab. */
   onOpenSubjects: () => void;
@@ -47,7 +30,8 @@ type ExamOverviewProps = {
 /**
  * Overview tab (design "Exam detail — overview"). From 1000px: preparation and subjects on
  * the left, upcoming sessions and exam details in a 352px column. Tablet: those two sit side
- * by side under the subjects. Phones: one column. Counts only, never scores.
+ * by side under the subjects. Phones: one column. Counts only, never scores. Partners and
+ * sessions aren't connected yet, so they read 0 and nothing is booked.
  */
 export function ExamOverview({ exam, now, onOpenSubjects }: ExamOverviewProps) {
   return (
@@ -57,31 +41,20 @@ export function ExamOverview({ exam, now, onOpenSubjects }: ExamOverviewProps) {
         <YourSubjects exam={exam} now={now} onOpenSubjects={onOpenSubjects} />
       </div>
       <div className="grid gap-4 md:grid-cols-2 md:gap-6 @min-[1000px]/exam:w-[352px] @min-[1000px]/exam:shrink-0 @min-[1000px]/exam:grid-cols-1">
-        <Upcoming sessions={exam.upcoming} now={now} />
-        <ExamFacts exam={exam} />
+        <Upcoming />
+        <ExamFacts exam={exam} now={now} />
       </div>
     </div>
   );
 }
 
-function Preparation({ exam }: { exam: SampleExam }) {
+function Preparation({ exam }: { exam: MyExam }) {
   const t = useTranslations('Exams.detail');
   const tStats = useTranslations('Exams.stats');
   const id = useId();
-  const time = practisedTime(exam.practisedMinutes);
   const tiles = [
-    {
-      id: 'partners',
-      value: exam.partners.length,
-      note: exam.partners.length > 0 ? exam.partners.join(', ') : t('noPartners'),
-      isGood: exam.partners.length > 0,
-    },
-    {
-      id: 'sessions',
-      value: exam.sessions,
-      note: exam.sessions > 0 ? t('practised', time) : t('notPractised'),
-      isGood: false,
-    },
+    { id: 'partners', value: 0, note: t('noPartners'), isGood: false },
+    { id: 'sessions', value: 0, note: t('notPractised'), isGood: false },
     {
       id: 'weakAreas',
       value: exam.weakAreas.length,
@@ -120,13 +93,9 @@ function Preparation({ exam }: { exam: SampleExam }) {
   );
 }
 
-function YourSubjects({ exam, now, onOpenSubjects }: ExamOverviewProps) {
+function YourSubjects({ exam, onOpenSubjects }: ExamOverviewProps) {
   const t = useTranslations('Exams.detail');
   const id = useId();
-  const lastPractised = (subject: ExamSubject) =>
-    subject.lastPractisedDaysAgo === null
-      ? t('notYet')
-      : formatShortDay(daysFrom(now, -subject.lastPractisedDaysAgo));
 
   return (
     <section aria-labelledby={id} className={CARD}>
@@ -164,20 +133,20 @@ function YourSubjects({ exam, now, onOpenSubjects }: ExamOverviewProps) {
             </thead>
             <tbody className="divide-y divide-line">
               {exam.subjects.map((subject) => (
-                <tr key={subject.name}>
+                <tr key={subject}>
                   <th scope="row" className="py-3 pr-4 text-left font-normal">
                     <span className="flex flex-col gap-1">
-                      <span className="text-body-md text-fg">{subject.name}</span>
-                      {isWeakArea(exam, subject.name) ? (
+                      <span className="text-body-md text-fg">{subject}</span>
+                      {isWeakArea(exam.weakAreas, subject) ? (
                         <span className={WEAK_BADGE}>{t('weakArea')}</span>
                       ) : null}
                     </span>
                   </th>
                   <td className="py-3 text-center text-body-sm text-fg-secondary tabular-nums">
-                    {subject.sessions}
+                    0
                   </td>
                   <td className="py-3 text-center text-body-sm whitespace-nowrap text-fg-secondary">
-                    {lastPractised(subject)}
+                    {t('notYet')}
                   </td>
                 </tr>
               ))}
@@ -187,20 +156,20 @@ function YourSubjects({ exam, now, onOpenSubjects }: ExamOverviewProps) {
           {/* Phones: each subject with a bar for its share of the sessions; opens the editor. */}
           <ul className="flex flex-col gap-3 md:hidden">
             {exam.subjects.map((subject) => {
-              const isWeak = isWeakArea(exam, subject.name);
+              const isWeak = isWeakArea(exam.weakAreas, subject);
               return (
-                <li key={subject.name}>
+                <li key={subject}>
                   <button
                     type="button"
                     onClick={onOpenSubjects}
                     aria-label={t('subjectSessions', {
-                      subject: subject.name,
-                      count: subject.sessions,
+                      subject,
+                      count: 0,
                     })}
                     className="flex w-full cursor-pointer flex-col gap-1 rounded-sm text-left focus-visible:shadow-focus focus-visible:outline-none"
                   >
                     <span className="flex w-full items-center gap-2">
-                      <span className="min-w-0 flex-1 text-body-sm text-fg">{subject.name}</span>
+                      <span className="min-w-0 flex-1 text-body-sm text-fg">{subject}</span>
                       <ShellIcon name="chev-right" size={16} className="text-icon" />
                     </span>
                     <span
@@ -209,12 +178,10 @@ function YourSubjects({ exam, now, onOpenSubjects }: ExamOverviewProps) {
                     >
                       <span
                         className={cn(
-                          'block h-full origin-left rounded-full motion-safe:animate-[usage-grow_600ms_var(--motion-ease-out)_backwards]',
+                          // Its share of the exam's sessions: none are recorded yet.
+                          'block h-full w-[2%] origin-left rounded-full motion-safe:animate-[usage-grow_600ms_var(--motion-ease-out)_backwards]',
                           isWeak ? 'bg-brand-accent' : 'bg-action-primary',
                         )}
-                        style={{
-                          width: `${Math.max(subjectShare(subject, exam.subjects) * 100, 2)}%`,
-                        }}
                       />
                     </span>
                   </button>
@@ -228,7 +195,7 @@ function YourSubjects({ exam, now, onOpenSubjects }: ExamOverviewProps) {
   );
 }
 
-function Upcoming({ sessions, now }: { sessions: readonly UpcomingSession[]; now: Date }) {
+function Upcoming() {
   const t = useTranslations('Exams.detail');
   const id = useId();
   return (
@@ -238,56 +205,20 @@ function Upcoming({ sessions, now }: { sessions: readonly UpcomingSession[]; now
         title={t('upcoming')}
         action={<CardLink href={SHELL_ROUTES.calendar}>{t('calendar')}</CardLink>}
       />
-      {sessions.length === 0 ? (
-        <p className="text-body-sm text-fg-secondary">{t('noUpcoming')}</p>
-      ) : (
-        <ul className="flex flex-col gap-4">
-          {sessions.map((session) => {
-            const start = daysFrom(now, session.inDays, session.hour);
-            const isToday = session.inDays === 0;
-            const day = isToday ? t('today') : formatShortDay(start);
-            return (
-              <li key={session.id} className="flex items-center gap-3">
-                <span
-                  aria-hidden
-                  className={cn(
-                    'flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-md font-semibold',
-                    isToday ? 'bg-brand-soft' : 'bg-subtle',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'text-[11px] leading-4 tracking-[0.88px] uppercase',
-                      isToday ? 'text-link' : 'text-fg-tertiary',
-                    )}
-                  >
-                    {formatWeekday(start)}
-                  </span>
-                  <span className={cn('text-h4', isToday ? 'text-info-fg' : 'text-fg')}>
-                    {start.getDate()}
-                  </span>
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <p className="truncate text-body-sm font-medium text-fg">{session.topic}</p>
-                  <p className="truncate text-caption text-fg-secondary">
-                    {day} · {formatTime(start)} · {session.partner}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <p className="text-body-sm text-fg-secondary">{t('noUpcoming')}</p>
     </section>
   );
 }
 
-function ExamFacts({ exam }: { exam: SampleExam }) {
+function ExamFacts({ exam, now }: { exam: MyExam; now: Date }) {
   const t = useTranslations('Exams.detail');
+  const tExams = useTranslations('Exams');
+  const scheduleLabel = useScheduleLabel();
   const id = useId();
   const rows = [
-    { label: t('country'), value: exam.country },
-    { label: t('examDay'), value: formatExamDate(exam.date) },
+    { label: t('country'), value: exam.countryName },
+    ...(exam.organisation ? [{ label: t('examBody'), value: exam.organisation }] : []),
+    { label: t('examDay'), value: scheduleLabel(exam, now, tExams('noExamDate')) },
   ];
   return (
     <section aria-labelledby={id} className={CARD}>
@@ -296,7 +227,7 @@ function ExamFacts({ exam }: { exam: SampleExam }) {
         {rows.map((row) => (
           <div key={row.label} className="flex justify-between gap-3 text-body-sm">
             <dt className="text-fg-secondary">{row.label}</dt>
-            <dd className="font-medium text-fg">{row.value}</dd>
+            <dd className="text-right font-medium text-fg">{row.value}</dd>
           </div>
         ))}
       </dl>

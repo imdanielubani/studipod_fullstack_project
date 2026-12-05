@@ -17,12 +17,7 @@
       "countryMenu": "Country"
     },
     "categories": {
-      "all": "All categories",
-      "medical": "Medical",
-      "tech": "Tech",
-      "art": "Art",
-      "law": "Law",
-      "business": "Business & finance"
+      "all": "All categories"
     },
     "countries": {
       "all": "All countries"
@@ -42,6 +37,9 @@
       "addLabel": "Add {exam} to My exams",
       "details": "View details",
       "detailsLabel": "View details of {exam}"
+    },
+    "addError": {
+      "title": "We couldn’t add {exam}"
     },
     "phoneRequest": {
       "prompt": "Can’t find your exam?",
@@ -97,20 +95,25 @@
       "inMyExams": "In My exams",
       "goToMyExams": "Go to My exams",
       "add": "Add to My exams",
+      "adding": "Adding…",
       "stats": {
         "preparing": "Candidates preparing",
         "inTimezone": "In your timezone",
         "usualMonths": "Usual exam months",
         "examDay": "Your exam day",
         "examDayNotSet": "Not set yet",
-        "partners": "Your partners"
+        "partners": "Your partners",
+        "allYear": "All year",
+        "monthsNotStated": "Varies"
       },
       "about": "About this exam",
+      "noAbout": "We’re still writing up this exam’s details.",
       "covers": "What it covers",
       "coversBody": "Subjects from the official syllabus. You add your own subjects and weak areas in My exams.",
       "partners": {
         "title": "Study partners",
         "notAdded": "{preparing, number} candidates are preparing for {exam} — {inTimezone, number} in or near your timezone. Add an exam to My exams before you can find a partner for it.",
+        "notAddedNoTimezone": "{preparing, number} candidates are preparing for {exam}. Add an exam to My exams before you can find a partner for it.",
         "added": "{preparing, number} candidates are preparing for {exam}. {partners, plural, =0 {You don’t have partners for it yet.} one {You have # partner for it already.} other {You have # partners for it already.}}",
         "find": "Find partners for {exam}"
       },

@@ -9,11 +9,13 @@ import { countryName } from '@/features/onboarding/components/exam/exam-format';
 import { Flag } from '@/features/onboarding/components/location/flag';
 import { cn } from '@/lib/utilities/cn';
 
-import { directoryExamHref, type DirectoryExam } from '../../lib/directory-exams';
+import type { DirectoryExam } from '../../api/contract';
+import { directoryExamHref } from '../../lib/directory-filters';
 
 type DirectoryCardProps = {
   exam: DirectoryExam;
-  isInMyExams: boolean;
+  /** Adding it is under way: the button waits. */
+  isAdding: boolean;
   onAdd: () => void;
 };
 
@@ -38,7 +40,7 @@ export function InMyExamsChip({ label, className }: { label: string; className?:
  * In My exams pill) and View details. The body and summary keep two lines' height so the
  * footers line up across a row.
  */
-export function DirectoryCard({ exam, isInMyExams, onAdd }: DirectoryCardProps) {
+export function DirectoryCard({ exam, isAdding, onAdd }: DirectoryCardProps) {
   const t = useTranslations('ExamDirectory.card');
   const locale = useLocale();
   const nameId = useId();
@@ -60,8 +62,8 @@ export function DirectoryCard({ exam, isInMyExams, onAdd }: DirectoryCardProps) 
           <ShellIcon name="book" size={18} />
         </span>
         <span className="flex min-w-0 items-center gap-1.5 text-caption text-fg-secondary">
-          <Flag code={exam.country} />
-          <span className="truncate">{countryName(exam.country, locale)}</span>
+          <Flag code={exam.countryCode} />
+          <span className="truncate">{countryName(exam.countryCode, locale)}</span>
         </span>
       </div>
 
@@ -77,15 +79,17 @@ export function DirectoryCard({ exam, isInMyExams, onAdd }: DirectoryCardProps) 
       </p>
 
       <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-2 pt-1">
-        {isInMyExams ? (
+        {exam.isInMyExams ? (
           <InMyExamsChip label={t('inMyExams')} />
         ) : (
           <button
             type="button"
             onClick={onAdd}
+            disabled={isAdding}
+            aria-busy={isAdding}
             aria-label={t('addLabel', { exam: exam.name })}
             className={cn(
-              'inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-[10px] bg-action-primary px-3.5 text-caption font-medium text-on-brand md:h-[34px]',
+              'inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-[10px] bg-action-primary px-3.5 text-caption font-medium text-on-brand disabled:cursor-wait disabled:opacity-70 md:h-[34px]',
               'hover:bg-action-primary-hover transition-[background-color,transform] duration-150 ease-out active:scale-[0.97]',
               'focus-visible:shadow-focus focus-visible:outline-none',
             )}

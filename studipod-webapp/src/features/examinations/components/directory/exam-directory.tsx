@@ -3,45 +3,43 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
-/** How long typing must pause before the new count is read out. */
-const ANNOUNCE_DELAY_MS = 600;
-
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { countryName } from '@/features/onboarding/components/exam/exam-format';
+import { useDebouncedValue } from '@/features/onboarding/components/profession/use-debounced-value';
 import { Flag } from '@/features/onboarding/components/location/flag';
 import { PRESELECTED_COUNTRY } from '@/features/onboarding/components/location/location-data';
 
+import { MAX_QUERY_LENGTH, type ExamFilters } from '../../api';
+import { useExamProblem } from '../../hooks/use-exam-problem';
+import { useAddMyExam, useDirectory, useExamFilters, useRequestExam } from '../../hooks/use-exams';
 import {
-  DIRECTORY_COUNTRIES,
-  DEFAULT_CATEGORY,
-  DIRECTORY_EXAMS,
+  ALL,
+  defaultCategory,
+  directoryQuery,
   directorySearch,
-  EXAM_CATEGORIES,
-  filterDirectory,
-  findDirectoryExam,
-  MAX_QUERY_LENGTH,
-  SAMPLE_ADDED_EXAM_ID,
-  SAMPLE_MY_EXAM_IDS,
-  type CategoryFilter,
-  type CountryFilter,
+  resolveFilters,
   type DirectoryFilters,
-  type DirectoryPreview,
-} from '../../lib/directory-exams';
-import { resetMyExamIds, useMyExamIds } from '../../lib/my-exam-ids';
+  type DirectoryParams,
+} from '../../lib/directory-filters';
 import { RequestExamDialog } from '../request-exam-dialog';
 import { DirectoryCard } from './directory-card';
-import { DirectoryEmpty, DirectoryError, DirectoryGridSkeleton } from './directory-states';
+import {
+  DirectoryEmpty,
+  DirectoryError,
+  DirectoryGridSkeleton,
+  DirectorySkeleton,
+} from './directory-states';
 import { FilterMenu, type FilterOption } from './filter-menu';
 
-type ExamDirectoryProps = {
-  preview: DirectoryPreview;
-  /** Filters from the URL, so a shared or reloaded link shows the same list. */
-  initialFilters: DirectoryFilters;
-};
+/** How long typing must pause before the new count is read out. */
+const ANNOUNCE_DELAY_MS = 600;
+/** How long typing must pause before the directory is searched. */
+const SEARCH_DELAY_MS = 250;
 
 const GRID =
   'grid grid-cols-1 gap-4 @min-[560px]/dir:grid-cols-2 @min-[960px]/dir:grid-cols-3 md:gap-5';
@@ -49,75 +47,101 @@ const GRID =
 /**
  * Exam directory (design 13B): every exam StudiPod lists, filtered by category (starting on
  * the candidate's field) and country, with a search. Candidates add exams to My exams or
- * request a missing one; they can't create or edit exams. UI only, on sample data.
+ * request a missing one; they can't create or edit exams. The filters come first: they say
+ * which categories and countries exist, and where the category starts.
  */
-export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
+export function ExamDirectory({ params }: { params: DirectoryParams }) {
   const t = useTranslations('ExamDirectory');
-  const locale = useLocale();
-  const myExamIds = useMyExamIds((state) => state.ids);
-  const addToMyExams = useMyExamIds((state) => state.add);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  const [status, setStatus] = useState<'ready' | 'loading' | 'error'>(() =>
-    preview === 'loading' || preview === 'error' ? preview : 'ready',
-  );
-  const [filters, setFilters] = useState<DirectoryFilters>(initialFilters);
-  const [isRequestOpen, setIsRequestOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState('');
+  const filters = useExamFilters();
 
   usePhonePageHeader({ title: t('title'), backHref: SHELL_ROUTES.home, hasTabBar: true });
 
-  const confirmAdded = (exam: string) =>
-    notify.success({
-      id: 'directory-added',
-      title: t('toast.addedTitle'),
-      description: t('toast.addedBody', { exam }),
-      dismissLabel: t('toast.dismiss'),
-    });
+  if (filters.isPending) return <DirectorySkeleton />;
+  if (filters.isError) {
+    return (
+      <div className="flex flex-col gap-4 md:gap-5">
+        <h1 className="sr-only text-h1 font-bold text-fg md:not-sr-only">{t('title')}</h1>
+        <DirectoryError onRetry={() => void filters.refetch()} />
+      </div>
+    );
+  }
+  return <DirectoryBrowser options={filters.data} initial={resolveFilters(params, filters.data)} />;
+}
 
-  // Design "Added to My exams (toast)": Primary FRCA has just been added.
-  useEffect(() => {
-    if (preview !== 'added') return;
-    resetMyExamIds([...SAMPLE_MY_EXAM_IDS, SAMPLE_ADDED_EXAM_ID]);
-    const added = findDirectoryExam(SAMPLE_ADDED_EXAM_ID);
-    if (added) confirmAdded(added.name);
-    // Once, for the preview the page opened with.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+type DirectoryBrowserProps = {
+  options: ExamFilters;
+  initial: DirectoryFilters;
+};
+
+type AddProblem = { exam: string; message: string };
+
+function DirectoryBrowser({ options, initial }: DirectoryBrowserProps) {
+  const t = useTranslations('ExamDirectory');
+  const locale = useLocale();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const startCategory = defaultCategory(options);
+
+  const [filters, setFilters] = useState<DirectoryFilters>(initial);
+  const [isRequestOpen, setIsRequestOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const [addProblem, setAddProblem] = useState<AddProblem | null>(null);
+
+  const searched = useDebouncedValue(filters.query, SEARCH_DELAY_MS);
+  const directory = useDirectory(directoryQuery({ ...filters, query: searched }));
+  const addExam = useAddMyExam();
+  const requestExam = useRequestExam();
+  const problem = useExamProblem();
 
   const updateFilters = (patch: Partial<DirectoryFilters>) => {
     const next = { ...filters, ...patch };
     setFilters(next);
     // The filters live in the URL (shareable, survive a reload) without a navigation.
-    window.history.replaceState(null, '', `${SHELL_ROUTES.examDirectory}${directorySearch(next)}`);
-  };
-
-  const add = (id: string, name: string) => {
-    addToMyExams(id);
-    confirmAdded(name);
-    // The Add button gives way to the "In My exams" pill: keep focus in the same card.
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>(`[data-directory-details="${id}"]`)?.focus(),
+    window.history.replaceState(
+      null,
+      '',
+      `${SHELL_ROUTES.examDirectory}${directorySearch(next, startCategory)}`,
     );
   };
 
+  const add = (id: string, name: string) => {
+    setAddProblem(null);
+    addExam.mutate(id, {
+      onSuccess: () => {
+        notify.success({
+          id: 'directory-added',
+          title: t('toast.addedTitle'),
+          description: t('toast.addedBody', { exam: name }),
+          dismissLabel: t('toast.dismiss'),
+        });
+        // The Add button gives way to the "In My exams" pill: keep focus in the same card.
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLElement>(`[data-directory-details="${id}"]`)?.focus(),
+        );
+      },
+      onError: (error) => setAddProblem({ exam: name, message: problem(error) }),
+    });
+  };
+
   const retry = () => {
-    setStatus('ready');
+    void directory.refetch();
     requestAnimationFrame(() => headingRef.current?.focus());
   };
 
-  const exams = filterDirectory(DIRECTORY_EXAMS, filters);
-  const query = filters.query.trim();
-  const categoryLabel = t(`categories.${filters.category}`);
+  const exams = directory.data ?? [];
+  const query = searched.trim();
+  const categoryLabel =
+    filters.category === ALL
+      ? t('categories.all')
+      : (options.categories.find((option) => option.id === filters.category)?.label ?? '');
 
   const countLabel = (() => {
-    if (status === 'loading') return t('count.loading');
+    if (directory.isPending) return t('count.loading');
     if (query) {
       return exams.length > 0
         ? t('count.results', { count: exams.length, query })
         : t('count.noResults', { query });
     }
-    return filters.category === 'all'
+    return filters.category === ALL
       ? t('count.all', { count: exams.length })
       : t('count.category', { count: exams.length, category: categoryLabel });
   })();
@@ -127,12 +151,13 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
     return () => window.clearTimeout(timer);
   }, [countLabel]);
 
-  const categoryOptions: FilterOption<CategoryFilter>[] = (
-    ['all', ...EXAM_CATEGORIES] as const
-  ).map((value) => ({ value, label: t(`categories.${value}`) }));
-  const countryOptions: FilterOption<CountryFilter>[] = [
-    { value: 'all', label: t('countries.all') },
-    ...DIRECTORY_COUNTRIES.map((code) => ({
+  const categoryOptions: FilterOption<string>[] = [
+    { value: ALL, label: t('categories.all') },
+    ...options.categories.map(({ id, label }) => ({ value: id, label })),
+  ];
+  const countryOptions: FilterOption<string>[] = [
+    { value: ALL, label: t('countries.all') },
+    ...options.countries.map(({ code }) => ({
       value: code,
       label: countryName(code, locale),
       leading: <Flag code={code} />,
@@ -140,32 +165,35 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
   ];
 
   const openRequest = () => setIsRequestOpen(true);
-  const isDefault = directorySearch(filters) === '';
-  const clearFilters = () =>
-    updateFilters({ query: '', category: DEFAULT_CATEGORY, country: 'all' });
+  const isDefault = directorySearch(filters, startCategory) === '';
+  const clearFilters = () => updateFilters({ query: '', category: startCategory, country: ALL });
 
   const content = (() => {
-    if (status === 'error') return <DirectoryError onRetry={retry} />;
-    if (status === 'loading') return <DirectoryGridSkeleton />;
+    if (directory.isError) return <DirectoryError onRetry={retry} />;
+    if (directory.isPending) return <DirectoryGridSkeleton />;
     if (exams.length === 0) {
       return (
         <DirectoryEmpty
           query={query}
-          categoryLabel={
-            filters.category !== 'all' && filters.country === 'all' ? categoryLabel : null
-          }
+          categoryLabel={filters.category !== ALL && filters.country === ALL ? categoryLabel : null}
           onRequest={openRequest}
           onClear={isDefault ? undefined : clearFilters}
         />
       );
     }
     return (
-      <ul aria-label={t('listLabel')} className={`${GRID} enter-stagger`}>
+      <ul
+        aria-label={t('listLabel')}
+        aria-busy={directory.isPlaceholderData}
+        className={`${GRID} enter-stagger transition-opacity duration-200 ease-out ${
+          directory.isPlaceholderData ? 'opacity-60' : ''
+        }`}
+      >
         {exams.map((entry) => (
           <DirectoryCard
             key={entry.id}
             exam={entry}
-            isInMyExams={myExamIds.includes(entry.id)}
+            isAdding={addExam.isPending && addExam.variables === entry.id}
             onAdd={() => add(entry.id, entry.name)}
           />
         ))}
@@ -242,7 +270,17 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
         {t('notice')}
       </p>
 
-      {status === 'error' ? null : (
+      {addProblem ? (
+        <Alert
+          tone="danger"
+          title={t('addError.title', { exam: addProblem.exam })}
+          className="animate-fade-in"
+        >
+          {addProblem.message}
+        </Alert>
+      ) : null}
+
+      {directory.isError ? null : (
         <p className="text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-tertiary uppercase">
           {countLabel}
         </p>
@@ -254,7 +292,7 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
 
       {content}
 
-      {status === 'ready' && exams.length > 0 ? (
+      {directory.isSuccess && exams.length > 0 ? (
         <p className="text-center text-body-sm text-fg-secondary md:hidden">
           {t('phoneRequest.prompt')}{' '}
           <button
@@ -270,9 +308,17 @@ export function ExamDirectory({ preview, initialFilters }: ExamDirectoryProps) {
       <RequestExamDialog
         open={isRequestOpen}
         onClose={() => setIsRequestOpen(false)}
-        initialCategory={filters.category === 'all' ? 'medical' : filters.category}
-        country={filters.country === 'all' ? PRESELECTED_COUNTRY : filters.country}
-        initialName={query}
+        categories={options.categories}
+        initialCategory={
+          filters.category !== ALL ? filters.category : (options.defaultCategory ?? undefined)
+        }
+        country={
+          filters.country !== ALL ? filters.country : (options.homeCountry ?? PRESELECTED_COUNTRY)
+        }
+        initialName={filters.query}
+        onSend={async (request) => {
+          await requestExam.mutateAsync(request);
+        }}
       />
     </div>
   );

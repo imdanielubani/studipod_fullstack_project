@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -10,26 +11,40 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useHomeClock } from '@/features/dashboard/hooks/use-home-clock';
-import { formatExamDate } from '@/features/dashboard/lib/format';
 import { daysUntil } from '@/features/dashboard/lib/sample-home';
+import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
+import type { MyExam } from '../api';
+import { useExamProblem } from '../hooks/use-exam-problem';
+import { useMyExams, useSaveExamSubjects } from '../hooks/use-exams';
+import { DETAIL_TABS, type DetailTab } from '../lib/exam-detail-tabs';
+import { examSchedule } from '../lib/exam-schedule';
 import { examHref } from '../lib/routes';
-import {
-  applySubjectEdits,
-  DETAIL_TABS,
-  type DetailTab,
-  type SampleExam,
-} from '../lib/sample-exams';
-import { ExamDates, ExamFact } from './exam-dates';
+import { ExamDates, ExamFact, useScheduleLabel } from './exam-dates';
 import { ExamOverview } from './exam-overview';
+import { ExamDetailSkeleton, ExamsError } from './exams-states';
 import { SubjectsEditor } from './subjects-editor';
 
 type ExamDetailProps = {
-  exam: SampleExam;
+  exam: MyExam;
   initialTab: DetailTab;
 };
+
+/** Loads one of the candidate's exams: skeleton, then the page, "not found", or Try again. */
+export function MyExamPage({ examId, initialTab }: { examId: string; initialTab: DetailTab }) {
+  const myExams = useMyExams();
+
+  if (myExams.isPending) return <ExamDetailSkeleton />;
+  if (myExams.isError) {
+    const reference = isApiError(myExams.error) ? (myExams.error.requestId ?? null) : null;
+    return <ExamsError onRetry={() => void myExams.refetch()} reference={reference} />;
+  }
+  const exam = myExams.data.find((entry) => entry.id === examId);
+  if (!exam) notFound();
+  return <ExamDetail key={exam.id} exam={exam} initialTab={initialTab} />;
+}
 
 /**
  * One exam (design "Exam detail"): breadcrumb, a header with Book a session, then the
@@ -37,12 +52,13 @@ type ExamDetailProps = {
  * can be linked to; unsaved edits survive switching tabs. Exam details themselves can't be
  * edited. Phones: Back in the top bar, segmented tabs, and a sticky Save on the editor.
  */
-export function ExamDetail({ exam: initialExam, initialTab }: ExamDetailProps) {
+export function ExamDetail({ exam, initialTab }: ExamDetailProps) {
   const t = useTranslations('Exams.detail');
   const tExams = useTranslations('Exams');
   const tToast = useTranslations('Exams.toast');
   const now = useHomeClock();
-  const [exam, setExam] = useState(initialExam);
+  const saveSubjects = useSaveExamSubjects(exam.id);
+  const problem = useExamProblem();
   const [tab, setTab] = useState<DetailTab>(initialTab);
   const idBase = useId();
   const tabRefs = useRef(new Map<DetailTab, HTMLButtonElement>());
@@ -74,15 +90,19 @@ export function ExamDetail({ exam: initialExam, initialTab }: ExamDetailProps) {
     focusTab(next);
   };
 
-  const save = (subjects: readonly string[], weakAreas: readonly string[]) => {
-    setExam((current) => applySubjectEdits(current, subjects, weakAreas));
-    notify.success({
-      id: 'exam-subjects-saved',
-      title: tToast('savedTitle'),
-      description: tToast('savedBody', { exam: exam.name }),
-      dismissLabel: tToast('dismiss'),
-    });
-  };
+  const save = (subjects: readonly string[], weakAreas: readonly string[]) =>
+    saveSubjects.mutate(
+      { subjects, weakAreas },
+      {
+        onSuccess: () =>
+          notify.success({
+            id: 'exam-subjects-saved',
+            title: tToast('savedTitle'),
+            description: tToast('savedBody', { exam: exam.name }),
+            dismissLabel: tToast('dismiss'),
+          }),
+      },
+    );
 
   const tabLabel: Record<DetailTab, string> = {
     overview: t('overview'),
@@ -127,9 +147,10 @@ export function ExamDetail({ exam: initialExam, initialTab }: ExamDetailProps) {
               <h1 id={`${idBase}-title`} className="text-h3 font-semibold text-fg md:text-h2">
                 {exam.name}
               </h1>
-              <p className="hidden text-body-sm text-fg-secondary md:block">{exam.country}</p>
-              <ExamDates date={exam.date} now={now} className="hidden md:flex md:gap-x-5">
-                <ExamFact icon="video">{t('sessionsCount', { count: exam.sessions })}</ExamFact>
+              <p className="hidden text-body-sm text-fg-secondary md:block">{exam.countryName}</p>
+              <ExamDates exam={exam} now={now} className="hidden md:flex md:gap-x-5">
+                {/* Sessions aren't connected yet. */}
+                <ExamFact icon="video">{t('sessionsCount', { count: 0 })}</ExamFact>
               </ExamDates>
             </div>
           </div>
@@ -217,22 +238,33 @@ export function ExamDetail({ exam: initialExam, initialTab }: ExamDetailProps) {
         tabIndex={0}
         className="animate-fade-in"
       >
-        <SubjectsEditor exam={exam} onSave={save} />
+        <SubjectsEditor
+          exam={exam}
+          isSaving={saveSubjects.isPending}
+          error={saveSubjects.isError ? problem(saveSubjects.error) : null}
+          onSave={save}
+        />
       </div>
     </div>
   );
 }
 
 /** Phones: "United Kingdom · 15 Sep 2027 · 293 days to go" under the title. */
-function PhoneFacts({ exam, now }: { exam: SampleExam; now: Date }) {
+function PhoneFacts({ exam, now }: { exam: MyExam; now: Date }) {
   const t = useTranslations('Exams.detail');
+  const tExams = useTranslations('Exams');
+  const scheduleLabel = useScheduleLabel();
+  const schedule = examSchedule(exam, now);
+  const date = scheduleLabel(exam, now, tExams('noExamDate'));
   return (
     <p className="text-body-sm text-fg-secondary md:hidden">
-      {t('phoneFacts', {
-        country: exam.country,
-        date: formatExamDate(exam.date),
-        days: daysUntil(exam.date, now),
-      })}
+      {schedule.kind === 'day'
+        ? t('phoneFacts', {
+            country: exam.countryName,
+            date,
+            days: daysUntil(schedule.date, now),
+          })
+        : t('phoneFactsNoDay', { country: exam.countryName, date })}
     </p>
   );
 }

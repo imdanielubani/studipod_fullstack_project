@@ -12,7 +12,7 @@ import { notify } from '@/components/ui/toast';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { EXAM_CATEGORIES, type ExamCategory } from '../lib/directory-exams';
+import type { ExamCategory } from '../api/contract';
 
 /** Shortest and longest exam name accepted; anything else is a typo or a paste. */
 const NAME_MIN = 2;
@@ -28,8 +28,8 @@ export type RequestExamCopy = {
 };
 
 export type ExamRequest = {
-  /** Absent where the field is already known (onboarding: the chosen profession). */
-  category?: ExamCategory;
+  /** A category id. Absent where the field is already known (onboarding: the profession). */
+  category?: string;
   country: string;
   name: string;
   details: string;
@@ -38,8 +38,10 @@ export type ExamRequest = {
 type RequestExamDialogProps = {
   open: boolean;
   onClose: () => void;
-  /** Shows the Category field, starting on this one. Leave out where the field is known. */
-  initialCategory?: ExamCategory;
+  /** Shows the Category field with these choices. Leave out where the field is known. */
+  categories?: readonly ExamCategory[];
+  /** The category it starts on (an id from `categories`); none chosen when left out. */
+  initialCategory?: string;
   /** Sent with the request without being asked: the filter's country or the home country. */
   country: string;
   /** Prefilled exam name: usually the search the candidate typed. */
@@ -75,6 +77,7 @@ type RequestExamFormProps = Omit<RequestExamDialogProps, 'open'> & { titleId: st
 function RequestExamForm({
   titleId,
   onClose,
+  categories,
   initialCategory,
   country,
   initialName,
@@ -84,11 +87,12 @@ function RequestExamForm({
 }: RequestExamFormProps) {
   const t = useTranslations('ExamDirectory.requestDialog');
   const toast = useTranslations('ExamDirectory.toast');
-  const categories = useTranslations('ExamDirectory.categories');
   const isWide = useMediaQuery(TABLET_UP);
   const detailsId = useId();
 
-  const [category, setCategory] = useState<ExamCategory | undefined>(initialCategory);
+  const [category, setCategory] = useState(
+    categories?.some((option) => option.id === initialCategory) ? (initialCategory ?? '') : '',
+  );
   const [name, setName] = useState(initialName.trim().slice(0, NAME_MAX));
   const [details, setDetails] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -101,7 +105,7 @@ function RequestExamForm({
     nameRef.current?.focus();
   };
 
-  const categoryOptions = EXAM_CATEGORIES.map((value) => ({ value, label: categories(value) }));
+  const categoryOptions = (categories ?? []).map(({ id, label }) => ({ value: id, label }));
   const finish = (request: ExamRequest) => {
     notify.success({
       id: 'exam-request',
@@ -162,7 +166,7 @@ function RequestExamForm({
         </Alert>
       ) : null}
 
-      {category ? (
+      {categoryOptions.length > 0 ? (
         <SelectField
           label={t('category')}
           placeholder={t('category')}
@@ -170,7 +174,7 @@ function RequestExamForm({
           closeLabel={t('close')}
           options={categoryOptions}
           value={category}
-          onChange={(value) => setCategory(value as ExamCategory)}
+          onChange={setCategory}
         />
       ) : null}
       <TextField

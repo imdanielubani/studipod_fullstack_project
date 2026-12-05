@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
@@ -11,14 +11,13 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useHomeClock } from '@/features/dashboard/hooks/use-home-clock';
 import { PRESELECTED_COUNTRY } from '@/features/onboarding/components/location/location-data';
+import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  SAMPLE_ERROR_REFERENCE,
-  sampleExamList,
-  type ExamsPreview,
-  type SampleExam,
-} from '../lib/sample-exams';
+import type { MyExam } from '../api';
+import { useExamProblem } from '../hooks/use-exam-problem';
+import { useExamFilters, useMyExams, useRemoveMyExam, useRequestExam } from '../hooks/use-exams';
+import { useRecentlyAdded } from '../lib/recently-added';
 import { ExamCard } from './exam-card';
 import { ExamsError, ExamsListSkeleton } from './exams-states';
 import { RemoveExamDialog } from './remove-exam-dialog';
@@ -27,21 +26,21 @@ import { RequestExamDialog } from './request-exam-dialog';
 const LINK =
   'rounded-sm text-body-md font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none';
 
-type Status = 'ready' | 'loading' | 'error';
-
 /**
- * My examinations (design 13): the exams the candidate is preparing for. Exams are added
- * from the Exam directory only, so this page views and removes them; the last one can't be
- * removed. UI only: the list is sample data and removing changes the screen only.
+ * My examinations (design 13): the exams the candidate is preparing for, the main one first.
+ * Exams are added from the Exam directory only, so this page views and removes them; the
+ * last one can't be removed. Exams added since the page loaded are marked "New".
  */
-export function MyExams({ preview }: { preview: ExamsPreview }) {
+export function MyExams() {
   const t = useTranslations('Exams');
   const now = useHomeClock();
-  const [status, setStatus] = useState<Status>(
-    preview === 'loading' ? 'loading' : preview === 'error' ? 'error' : 'ready',
-  );
-  const [exams, setExams] = useState<readonly SampleExam[]>(() => sampleExamList(preview));
-  const [removing, setRemoving] = useState<SampleExam | null>(null);
+  const myExams = useMyExams();
+  const filters = useExamFilters();
+  const removeExam = useRemoveMyExam();
+  const requestExam = useRequestExam();
+  const problem = useExamProblem();
+  const recentlyAdded = useRecentlyAdded((state) => state.ids);
+  const [removing, setRemoving] = useState<MyExam | null>(null);
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -50,22 +49,9 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
 
   usePhonePageHeader({ title: t('title'), backHref: SHELL_ROUTES.home, hasTabBar: true });
 
-  // Arriving from the Exam directory with a new exam: confirm it once.
-  useEffect(() => {
-    const added = exams.find((exam) => exam.isNew);
-    if (!added) return;
-    notify.success({
-      id: 'exam-added',
-      title: t('toast.addedTitle'),
-      description: t('toast.addedBody', { exam: added.name }),
-      dismissLabel: t('toast.dismiss'),
-    });
-    // Only on arrival, not after later changes to the list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const askToRemove = (exam: SampleExam) => {
+  const askToRemove = (exam: MyExam) => {
     focusAfterClose.current = null;
+    removeExam.reset();
     setRemoving(exam);
     setIsRemoveOpen(true);
   };
@@ -79,21 +65,24 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
 
   const confirmRemove = () => {
     if (!removing) return;
-    setIsRemoveOpen(false);
-    setExams((current) => current.filter((exam) => exam.id !== removing.id));
-    notify.success({
-      id: 'exam-removed',
-      title: t('toast.removedTitle'),
-      description: t('toast.removedBody', { exam: removing.name }),
-      dismissLabel: t('toast.dismiss'),
+    removeExam.mutate(removing.id, {
+      onSuccess: () => {
+        setIsRemoveOpen(false);
+        notify.success({
+          id: 'exam-removed',
+          title: t('toast.removedTitle'),
+          description: t('toast.removedBody', { exam: removing.name }),
+          dismissLabel: t('toast.dismiss'),
+        });
+        // The card is gone: put focus somewhere stable.
+        focusAfterClose.current = headingRef.current;
+      },
     });
-    // The card is gone: put focus somewhere stable.
-    focusAfterClose.current = headingRef.current;
   };
 
   // Try again replaces the focused button: keep the candidate's place at the heading.
   const retry = () => {
-    setStatus('ready');
+    void myExams.refetch();
     requestAnimationFrame(() => headingRef.current?.focus());
   };
 
@@ -101,6 +90,10 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
     focusAfterClose.current?.focus();
     focusAfterClose.current = null;
   };
+
+  const exams = myExams.data ?? [];
+  const reference = isApiError(myExams.error) ? (myExams.error.requestId ?? null) : null;
+  const options = filters.data;
 
   return (
     <div className="@container/exams flex flex-1 flex-col gap-4 md:gap-6">
@@ -119,18 +112,16 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
         </p>
       </header>
 
-      {status === 'loading' ? <ExamsListSkeleton /> : null}
-      {status === 'error' ? (
-        <ExamsError onRetry={retry} reference={SAMPLE_ERROR_REFERENCE} />
-      ) : null}
-      {status === 'ready' ? (
+      {myExams.isPending ? <ExamsListSkeleton /> : null}
+      {myExams.isError ? <ExamsError onRetry={retry} reference={reference} /> : null}
+      {myExams.isSuccess ? (
         <>
           <ul aria-label={t('listLabel')} className="flex enter-stagger flex-col gap-4 md:gap-6">
-            {exams.map((exam, index) => (
+            {exams.map((exam) => (
               <ExamCard
                 key={exam.id}
                 exam={exam}
-                isPrimary={index === 0}
+                isNew={recentlyAdded.includes(exam.id)}
                 canRemove={exams.length > 1}
                 now={now}
                 onRemove={askToRemove}
@@ -144,17 +135,23 @@ export function MyExams({ preview }: { preview: ExamsPreview }) {
       <RemoveExamDialog
         open={isRemoveOpen}
         examName={removing?.name ?? ''}
+        isRemoving={removeExam.isPending}
+        error={removeExam.isError ? problem(removeExam.error) : null}
         onCancel={cancelRemove}
         onConfirm={confirmRemove}
         onClosed={restoreFocus}
       />
-      {/* The same popup as the Exam directory's; nothing is sent yet. */}
+      {/* The same popup as the Exam directory's. */}
       <RequestExamDialog
         open={isRequestOpen}
         onClose={() => setIsRequestOpen(false)}
-        initialCategory="medical"
-        country={PRESELECTED_COUNTRY}
+        categories={options?.categories}
+        initialCategory={options?.defaultCategory ?? undefined}
+        country={options?.homeCountry ?? exams[0]?.countryCode ?? PRESELECTED_COUNTRY}
         initialName=""
+        onSend={async (request) => {
+          await requestExam.mutateAsync(request);
+        }}
       />
     </div>
   );

@@ -12,7 +12,8 @@ const CARD = 'rounded-xl border border-line bg-surface';
 
 type ExamsErrorProps = {
   onRetry: () => void;
-  reference: string;
+  /** The failed request's id, for support; left out when there is none. */
+  reference: string | null;
 };
 
 /**
@@ -42,7 +43,9 @@ export function ExamsError({ onRetry, reference }: ExamsErrorProps) {
         <ShellIcon name="refresh" size={18} />
         {t('retry')}
       </Button>
-      <p className="text-caption text-fg-tertiary">{t('reference', { reference })}</p>
+      {reference ? (
+        <p className="text-caption text-fg-tertiary">{t('reference', { reference })}</p>
+      ) : null}
     </section>
   );
 }

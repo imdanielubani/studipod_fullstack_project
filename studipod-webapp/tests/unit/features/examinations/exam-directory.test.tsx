@@ -1,24 +1,34 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
-import type { ReactElement } from 'react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as ExamsModule from '@/features/examinations/api';
 import { usePageHeaderStore } from '@/features/app-shell/lib/page-header';
-import { DirectoryExamDetail } from '@/features/examinations/components/directory/directory-exam-detail';
+import { ApiError } from '@/lib/api/api-error';
+import { DirectoryExamPage } from '@/features/examinations/components/directory/directory-exam-detail';
 import { ExamDirectory } from '@/features/examinations/components/directory/exam-directory';
+import type { ExamFilters } from '@/features/examinations/api/contract';
+import { EXAMS_ENDPOINTS } from '@/features/examinations/api/http-exams-api';
 import {
-  DIRECTORY_EXAMS,
+  directoryQuery,
   directorySearch,
-  filterDirectory,
-  findDirectoryExam,
-  parseCategory,
-  parseCountry,
-  parseDirectoryPreview,
-  type DirectoryFilters,
-  type DirectoryPreview,
-} from '@/features/examinations/lib/directory-exams';
-import { resetMyExamIds, useMyExamIds } from '@/features/examinations/lib/my-exam-ids';
-import { messages } from '@/i18n/messages';
+  formatUsualMonths,
+  resolveFilters,
+  type DirectoryParams,
+} from '@/features/examinations/lib/directory-filters';
+
+import {
+  examsApi,
+  NOT_FOUND,
+  NotFoundBoundary,
+  renderWithProviders,
+  resetExamsApi,
+} from './exams-test-utils';
+
+vi.mock('@/features/examinations/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExamsModule>();
+  const { examsApi: api } = await import('./exams-test-utils');
+  return { ...actual, loadExamsApi: () => Promise.resolve(api.current) };
+});
 
 const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -28,146 +38,156 @@ vi.mock('@/components/ui/toast', () => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/exams',
+  notFound: () => {
+    throw new Error(NOT_FOUND);
+  },
 }));
 
-const DEFAULT_FILTERS: DirectoryFilters = { query: '', category: 'medical', country: 'all' };
+const NO_PARAMS: DirectoryParams = { query: '', category: null, country: null };
 
-function renderWithIntl(ui: ReactElement) {
-  return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      {ui}
-    </NextIntlClientProvider>,
-  );
-}
-
-const renderDirectory = (
-  preview: DirectoryPreview = 'default',
-  filters: Partial<DirectoryFilters> = {},
-) =>
-  renderWithIntl(
-    <ExamDirectory preview={preview} initialFilters={{ ...DEFAULT_FILTERS, ...filters }} />,
-  );
+const renderDirectory = (params: Partial<DirectoryParams> = {}) =>
+  renderWithProviders(<ExamDirectory params={{ ...NO_PARAMS, ...params }} />);
 
 const renderDetail = (id: string) =>
-  renderWithIntl(<DirectoryExamDetail exam={findDirectoryExam(id)!} />);
+  renderWithProviders(
+    <NotFoundBoundary>
+      <DirectoryExamPage examId={id} />
+    </NotFoundBoundary>,
+  );
 
 const card = (name: string) =>
   within(screen.getByRole('list', { name: 'Exams' })).getByRole('listitem', { name });
 
+const FILTERS: ExamFilters = {
+  categories: [
+    { id: 'medical', label: 'Medical' },
+    { id: 'law', label: 'Law' },
+  ],
+  countries: [
+    { code: 'CA', name: 'Canada' },
+    { code: 'GB', name: 'United Kingdom' },
+  ],
+  defaultCategory: 'medical',
+  homeCountry: 'GB',
+};
+
 beforeEach(() => {
   notifySuccess.mockClear();
-  resetMyExamIds();
+  resetExamsApi();
   window.history.replaceState(null, '', '/exams');
 });
 
-describe('directory data', () => {
-  it('accepts only known filters and previews', () => {
-    expect(parseCategory('law')).toBe('law');
-    expect(parseCategory('all')).toBe('all');
-    expect(parseCategory(['law'])).toBe('medical');
-    expect(parseCountry('CA')).toBe('CA');
-    expect(parseCountry('FR')).toBe('all');
-    expect(parseDirectoryPreview('added')).toBe('added');
-    expect(parseDirectoryPreview('admin')).toBe('default');
-    expect(findDirectoryExam('toString')).toBeNull();
+describe('directory filters', () => {
+  it('checks the URL against the filters on offer', () => {
+    expect(resolveFilters(NO_PARAMS, FILTERS)).toEqual({
+      query: '',
+      category: 'medical',
+      country: 'all',
+    });
+    expect(resolveFilters({ query: 'mrc', category: 'all', country: 'CA' }, FILTERS)).toEqual({
+      query: 'mrc',
+      category: 'all',
+      country: 'CA',
+    });
+    // Unknown values fall back to the defaults.
+    expect(resolveFilters({ query: '', category: 'tech', country: 'FR' }, FILTERS)).toEqual({
+      query: '',
+      category: 'medical',
+      country: 'all',
+    });
+    expect(resolveFilters(NO_PARAMS, { ...FILTERS, defaultCategory: null }).category).toBe('all');
   });
 
-  it('searches names, bodies and summaries within the category and country', () => {
-    const names = (filters: Partial<DirectoryFilters>) =>
-      filterDirectory(DIRECTORY_EXAMS, { ...DEFAULT_FILTERS, ...filters }).map((e) => e.name);
-
-    expect(names({})).toHaveLength(10);
-    expect(names({ query: '  mrc ' })).toEqual(['MRCP (UK) Part 1', 'MRCS Part A', 'MRCOG Part 1']);
-    expect(names({ query: 'anaesthetists' })).toEqual(['Final FRCA', 'Primary FRCA']);
-    expect(names({ country: 'CA' })).toEqual(['MCCQE Part I']);
-    expect(names({ category: 'tech' })).toEqual([]);
-  });
-
-  it('keeps default filters out of the URL', () => {
-    expect(directorySearch(DEFAULT_FILTERS)).toBe('');
-    expect(directorySearch({ query: ' MRC ', category: 'all', country: 'GB' })).toBe(
+  it('keeps default filters out of the URL and the request', () => {
+    const plain = { query: '', category: 'medical', country: 'all' };
+    expect(directorySearch(plain, 'medical')).toBe('');
+    expect(directorySearch({ query: ' MRC ', category: 'all', country: 'GB' }, 'medical')).toBe(
       '?q=MRC&category=all&country=GB',
     );
+    expect(directoryQuery({ query: ' MRC ', category: 'all', country: 'GB' })).toEqual({
+      q: 'MRC',
+      country: 'GB',
+    });
+    expect(EXAMS_ENDPOINTS.directory({ q: 'MRC', category: 'medical' })).toBe(
+      '/exams?q=MRC&category=medical',
+    );
+    expect(EXAMS_ENDPOINTS.directory({})).toBe('/exams');
+    expect(EXAMS_ENDPOINTS.myExam('a/b')).toBe('/me/exams/a%2Fb');
   });
 
-  it('never removes the last exam from My exams', () => {
-    resetMyExamIds(['final-frca']);
-    useMyExamIds.getState().remove('final-frca');
-    expect(useMyExamIds.getState().ids).toEqual(['final-frca']);
+  it('writes the usual months in short, or all year', () => {
+    expect(formatUsualMonths([3, 6, 10], 'en-GB', 'All year')).toBe('Mar · Jun · Oct');
+    expect(formatUsualMonths([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'en-GB', 'All year')).toBe(
+      'All year',
+    );
+    expect(formatUsualMonths([], 'en-GB', 'All year')).toBeNull();
   });
 });
 
 describe('ExamDirectory', () => {
-  it('lists the medical exams and marks those already in My exams', () => {
+  it('starts on the candidate’s category and marks exams already in My exams', async () => {
     renderDirectory();
 
+    expect(await screen.findByText('7 Medical exams')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Exam directory' })).toBeTruthy();
-    expect(screen.getByText('10 Medical exams')).toBeTruthy();
     expect(within(card('Final FRCA')).getByText('In My exams')).toBeTruthy();
     expect(within(card('Final FRCA')).getByText('1,240 candidates preparing')).toBeTruthy();
     expect(
       within(card('Primary FRCA'))
         .getByRole('link', { name: 'View details of Primary FRCA' })
         .getAttribute('href'),
-    ).toBe('/exams/primary-frca');
+    ).toBe('/exams/gb-primary-frca');
     expect(usePageHeaderStore.getState().header).toMatchObject({
       title: 'Exam directory',
       hasTabBar: true,
     });
   });
 
-  it('searches as you type and keeps the search in the URL', () => {
+  it('searches as you type and keeps the search in the URL', async () => {
     renderDirectory();
+    await screen.findByText('7 Medical exams');
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search exams' }), {
-      target: { value: 'MRC' },
+      target: { value: 'frca' },
     });
 
-    expect(screen.getByText('3 results for “MRC”')).toBeTruthy();
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(window.location.search).toBe('?q=MRC');
+    expect(await screen.findByText('2 results for “frca”')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Exams' })).getAllByRole('listitem'),
+      ).toHaveLength(2),
+    );
+    expect(window.location.search).toBe('?q=frca');
   });
 
-  it('filters by country from the menu', () => {
+  it('filters by country from the menu', async () => {
     renderDirectory();
+    await screen.findByText('7 Medical exams');
     fireEvent.click(screen.getByRole('button', { name: /Country:/ }));
     const menu = screen.getByRole('menu', { name: 'Country' });
-    expect(
-      within(menu)
-        .getByRole('menuitemradio', { name: 'All countries' })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Canada' }));
 
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(screen.getByText('1 Medical exam')).toBeTruthy();
+    expect(await screen.findByText('1 Medical exam')).toBeTruthy();
     expect(card('MCCQE Part I')).toBeTruthy();
     expect(window.location.search).toBe('?country=CA');
   });
 
-  it('offers a request when a category has no exams yet', () => {
-    renderDirectory('default', { category: 'tech' });
-    expect(screen.getByRole('heading', { name: 'No Tech exams yet' })).toBeTruthy();
-  });
-
-  it('says when the filters match nothing, and clears them', () => {
-    renderDirectory('default', { category: 'all', country: 'CA', query: 'FRCA' });
-    expect(screen.getByRole('heading', { name: 'No exams match “FRCA”' })).toBeTruthy();
+  it('says when the search matches nothing, and clears it', async () => {
+    renderDirectory({ query: 'zzz', category: 'all' });
+    expect(await screen.findByRole('heading', { name: 'No exams match “zzz”' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getByText('10 Medical exams')).toBeTruthy();
+    expect(await screen.findByText('7 Medical exams')).toBeTruthy();
     expect(window.location.search).toBe('');
-  });
-
-  it('names no category when only a country matches nothing', () => {
-    renderDirectory('default', { category: 'tech', country: 'GB' });
-    expect(screen.getByRole('heading', { name: 'No exams match these filters' })).toBeTruthy();
   });
 
   it('adds an exam to My exams and says so', async () => {
     renderDirectory();
+    await screen.findByText('7 Medical exams');
     fireEvent.click(screen.getByRole('button', { name: 'Add Primary FRCA to My exams' }));
 
-    expect(within(card('Primary FRCA')).getByText('In My exams')).toBeTruthy();
-    expect(useMyExamIds.getState().ids).toContain('primary-frca');
+    await waitFor(() => expect(within(card('Primary FRCA')).getByText('In My exams')).toBeTruthy());
+    expect((await examsApi.current.listMyExams()).map((exam) => exam.id)).toContain(
+      'gb-primary-frca',
+    );
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Added to My exams',
@@ -175,103 +195,154 @@ describe('ExamDirectory', () => {
       }),
     );
     await waitFor(() =>
-      expect(document.activeElement?.getAttribute('data-directory-details')).toBe('primary-frca'),
+      expect(document.activeElement?.getAttribute('data-directory-details')).toBe(
+        'gb-primary-frca',
+      ),
     );
   });
 
-  it('requests a missing exam, prefilled from the search', () => {
-    renderDirectory('default', { query: 'MRCEM' });
-    const empty = screen.getByRole('region', { name: 'No exams match “MRCEM”' });
+  it('explains why an exam couldn’t be added', async () => {
+    const api = examsApi.current;
+    await api.addMyExam('gb-primary-frca');
+    await api.addMyExam('gb-plab-1');
+    await api.addMyExam('us-usmle-step-1');
+    renderDirectory({ category: 'all' });
+    await screen.findByText('7 exams');
+    fireEvent.click(screen.getByRole('button', { name: 'Add MCCQE Part I to My exams' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('We couldn’t add MCCQE Part I');
+    expect(alert.textContent).toContain('You can prepare for up to 5 exams at a time.');
+    expect(notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('requests a missing exam under the chosen category, prefilled from the search', async () => {
+    const requestExam = vi.spyOn(examsApi.current, 'requestExam');
+    renderDirectory({ query: 'MRCEM' });
+    const empty = await screen.findByRole('region', { name: 'No exams match “MRCEM”' });
     fireEvent.click(within(empty).getByRole('button', { name: 'Request an exam' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Request an exam' });
+    expect(within(dialog).getByRole('button', { name: /^Category/ }).textContent).toContain(
+      'Medical',
+    );
     const name = within(dialog).getByRole('textbox', { name: 'Exam name' });
     expect((name as HTMLInputElement).value).toBe('MRCEM');
-
-    fireEvent.change(name, { target: { value: '' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
-    expect(within(dialog).getByText('Enter the exam’s name.')).toBeTruthy();
-    expect(notifySuccess).not.toHaveBeenCalled();
-
     fireEvent.change(name, { target: { value: 'MRCEM Primary' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
-    expect(notifySuccess).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Request sent',
-        description: 'We’ll email you when MRCEM Primary is in the directory.',
-      }),
+
+    await waitFor(() =>
+      expect(notifySuccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Request sent',
+          description: 'We’ll email you when MRCEM Primary is in the directory.',
+        }),
+      ),
     );
+    expect(requestExam).toHaveBeenCalledWith({
+      category: 'medical',
+      country: 'GB',
+      name: 'MRCEM Primary',
+      details: '',
+    });
   });
 
-  it('shows the added preview with its toast', () => {
-    renderDirectory('added');
-    expect(within(card('Primary FRCA')).getByText('In My exams')).toBeTruthy();
-    expect(notifySuccess).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Added to My exams' }),
-    );
+  it('keeps the request popup open when sending fails', async () => {
+    renderDirectory();
+    await screen.findByText('7 Medical exams');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Request an exam' })[0]!);
+    const dialog = screen.getByRole('dialog', { name: 'Request an exam' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Exam name' }), {
+      target: { value: 'Will fail' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    expect(await within(dialog).findByText('We couldn’t send your request')).toBeTruthy();
+    expect(notifySuccess).not.toHaveBeenCalled();
   });
 
-  it('shows an error and recovers on Try again', () => {
-    renderDirectory('error');
-    expect(screen.getByRole('alert').textContent).toContain('We couldn’t load the directory');
+  it('shows an error and recovers on Try again', async () => {
+    const listDirectory = vi
+      .spyOn(examsApi.current, 'listDirectory')
+      .mockRejectedValue(new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'offline' }));
+    renderDirectory();
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'We couldn’t load the directory',
+    );
+    listDirectory.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(card('Final FRCA')).toBeTruthy();
+    expect(await screen.findByText('7 Medical exams')).toBeTruthy();
   });
 
-  it('shows card skeletons while loading', () => {
-    renderDirectory('loading');
+  it('shows the page skeleton until the filters arrive', () => {
+    renderDirectory();
     expect(screen.getByText('Loading exams…')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Exams' })).toBeNull();
   });
 });
 
-describe('DirectoryExamDetail', () => {
-  it('asks to add an exam before finding partners for it', () => {
-    renderDetail('primary-frca');
+describe('DirectoryExamPage', () => {
+  it('asks to add an exam before finding partners for it', async () => {
+    renderDetail('gb-primary-frca');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Primary FRCA' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Primary FRCA' })).toBeTruthy();
     expect(screen.getByText('Royal College of Anaesthetists · United Kingdom')).toBeTruthy();
     expect(screen.getByText('Mar · Jun · Oct')).toBeTruthy();
     expect(screen.getByText('1,214')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Find partners/ })).toBeNull();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Add to My exams' })[0]!);
-    expect(screen.getByRole('link', { name: 'Go to My exams' }).getAttribute('href')).toBe(
+    expect((await screen.findByRole('link', { name: 'Go to My exams' })).getAttribute('href')).toBe(
       '/my-exams',
     );
-    expect(screen.getByText('Not set yet')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('Not set yet')).toBeTruthy());
     expect(screen.getByRole('link', { name: 'Find partners for Primary FRCA' })).toBeTruthy();
   });
 
-  it('shows the candidate’s exam day and partners, and removes the exam after confirming', async () => {
-    renderDetail('final-frca');
+  it('shows the candidate’s exam day, and removes the exam after confirming', async () => {
+    renderDetail('gb-final-frca');
 
-    expect(screen.getByText('15 Sep 2027')).toBeTruthy();
-    expect(screen.getByText('You have 4 partners for it already.', { exact: false })).toBeTruthy();
+    expect(await screen.findByText('15 Sep 2027')).toBeTruthy();
     expect(usePageHeaderStore.getState().header).toMatchObject({
       title: 'Final FRCA',
       backHref: '/exams',
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from My exams' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove from My exams' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Remove Final FRCA?' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove exam' }));
 
-    expect(useMyExamIds.getState().ids).toEqual(['fficm-final']);
-    expect(notifySuccess).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: 'Exam removed' }),
-    );
-    expect(screen.getAllByRole('button', { name: 'Add to My exams' }).length).toBeGreaterThan(0);
     await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole('heading', { level: 1, name: 'Final FRCA' }),
+      expect(notifySuccess).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Exam removed' }),
       ),
+    );
+    expect((await examsApi.current.listMyExams()).map((exam) => exam.id)).toEqual([
+      'gb-fficm-final',
+    ]);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Add to My exams' }).length).toBeGreaterThan(0),
     );
   });
 
-  it('never offers to remove the last exam', () => {
-    resetMyExamIds(['final-frca']);
-    renderDetail('final-frca');
+  it('never offers to remove the last exam', async () => {
+    await examsApi.current.removeMyExam('gb-fficm-final');
+    renderDetail('gb-final-frca');
+    await screen.findByText('15 Sep 2027');
     expect(screen.queryByRole('button', { name: 'Remove from My exams' })).toBeNull();
+  });
+
+  it('reads all year, and hides what an exam hasn’t described', async () => {
+    renderDetail('au-amc-cat-mcq');
+    expect(await screen.findByRole('heading', { level: 1, name: 'AMC CAT MCQ' })).toBeTruthy();
+    expect(screen.getByText('Varies')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'What it covers' })).toBeNull();
+    expect(screen.getByText('We’re still writing up this exam’s details.')).toBeTruthy();
+  });
+
+  it('shows not found for an exam that isn’t listed', async () => {
+    renderDetail('toString');
+    expect(await screen.findByText('Page not found')).toBeTruthy();
   });
 });

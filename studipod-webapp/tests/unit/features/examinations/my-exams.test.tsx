@@ -1,22 +1,29 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
-import type { ReactElement } from 'react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as ExamsModule from '@/features/examinations/api';
 import { usePageHeaderStore } from '@/features/app-shell/lib/page-header';
-import { ExamDetail } from '@/features/examinations/components/exam-detail';
+import { MyExamPage } from '@/features/examinations/components/exam-detail';
 import { MyExams } from '@/features/examinations/components/my-exams';
-import {
-  applySubjectEdits,
-  FINAL_FRCA,
-  findSampleExam,
-  parseDetailTab,
-  parseExamsPreview,
-  subjectShare,
-  type ExamsPreview,
-} from '@/features/examinations/lib/sample-exams';
-import { messages } from '@/i18n/messages';
+import { parseDetailTab } from '@/features/examinations/lib/exam-detail-tabs';
+import { examSchedule } from '@/features/examinations/lib/exam-schedule';
+import { useRecentlyAdded } from '@/features/examinations/lib/recently-added';
+import { ApiError } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
+
+import {
+  examsApi,
+  NOT_FOUND,
+  NotFoundBoundary,
+  renderWithProviders,
+  resetExamsApi,
+} from './exams-test-utils';
+
+vi.mock('@/features/examinations/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExamsModule>();
+  const { examsApi: api } = await import('./exams-test-utils');
+  return { ...actual, loadExamsApi: () => Promise.resolve(api.current) };
+});
 
 const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -26,24 +33,25 @@ vi.mock('@/components/ui/toast', () => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/my-exams',
+  notFound: () => {
+    throw new Error(NOT_FOUND);
+  },
 }));
 
-function renderWithIntl(ui: ReactElement) {
-  return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      {ui}
-    </NextIntlClientProvider>,
+const renderList = () => renderWithProviders(<MyExams />);
+const renderExam = (id: string) =>
+  renderWithProviders(
+    <NotFoundBoundary>
+      <MyExamPage examId={id} initialTab="overview" />
+    </NotFoundBoundary>,
   );
-}
-
-const renderList = (preview: ExamsPreview = 'default') =>
-  renderWithIntl(<MyExams preview={preview} />);
 
 beforeEach(() => {
   // Thu 26 Nov 2026, 16:45 on the device, as in the design.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 26, 16, 45));
   notifySuccess.mockClear();
+  resetExamsApi();
   useSessionStore.setState({
     session: {
       accessToken: 't',
@@ -65,53 +73,46 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('sample exams', () => {
-  it('accepts only known previews and tabs', () => {
-    expect(parseExamsPreview('added')).toBe('added');
-    expect(parseExamsPreview(['added'])).toBe('default');
-    expect(parseExamsPreview('admin')).toBe('default');
+describe('exam helpers', () => {
+  it('accepts only known tabs', () => {
     expect(parseDetailTab('subjects')).toBe('subjects');
+    expect(parseDetailTab(['subjects'])).toBe('overview');
     expect(parseDetailTab('history')).toBe('overview');
   });
 
-  it('finds exams by id only', () => {
-    expect(findSampleExam('final-frca')?.name).toBe('Final FRCA');
-    expect(findSampleExam('toString')).toBeNull();
-  });
-
-  it('keeps session history for kept subjects and starts new ones unpractised', () => {
-    const edited = applySubjectEdits(FINAL_FRCA, ['pharmacology', 'Neuroanaesthesia'], []);
-    expect(edited.subjects).toEqual([
-      { name: 'Pharmacology', sessions: 6, lastPractisedDaysAgo: 8 },
-      { name: 'Neuroanaesthesia', sessions: 0, lastPractisedDaysAgo: null },
-    ]);
-    expect(edited.weakAreas).toEqual([]);
-    expect(edited.sessions).toBe(19);
-    expect(FINAL_FRCA.subjects).toHaveLength(6);
-  });
-
-  it('measures each subject against the most practised one', () => {
-    const [clinical, pharmacology] = FINAL_FRCA.subjects;
-    expect(subjectShare(pharmacology!, FINAL_FRCA.subjects)).toBe(1);
-    expect(subjectShare(clinical!, FINAL_FRCA.subjects)).toBeCloseTo(5 / 6);
-    expect(subjectShare(clinical!, [{ ...clinical!, sessions: 0 }])).toBe(0);
+  it('shows the next exam day, else the last, else the month', () => {
+    const now = new Date(2027, 8, 16);
+    expect(
+      examSchedule({ examDays: ['2027-09-15', '2027-09-17'], examMonth: '2027-09' }, now),
+    ).toEqual({ kind: 'day', date: '2027-09-17' });
+    expect(examSchedule({ examDays: ['2027-09-15'], examMonth: '2027-09' }, now)).toEqual({
+      kind: 'day',
+      date: '2027-09-15',
+    });
+    expect(examSchedule({ examDays: [], examMonth: '2028-04' }, now)).toEqual({
+      kind: 'month',
+      month: '2028-04',
+    });
+    expect(examSchedule({ examDays: [], examMonth: null }, now)).toEqual({ kind: 'none' });
   });
 });
 
 describe('MyExams', () => {
-  it('lists the exam with its dates and counts, and a way to add more', () => {
+  it('lists the exams with their dates and counts, and a way to add more', async () => {
     renderList();
 
+    const list = await screen.findByRole('list', { name: 'Your exams' });
     expect(screen.getByRole('heading', { level: 1, name: 'My examinations' })).toBeTruthy();
-    const list = screen.getByRole('list', { name: 'Your exams' });
     const card = within(list).getByRole('listitem', { name: 'Final FRCA' });
+    expect(within(card).getByText('United Kingdom')).toBeTruthy();
     expect(within(card).getByText('Exam day 15 Sep 2027')).toBeTruthy();
     expect(within(card).getByText('293 days to go')).toBeTruthy();
-    expect(within(card).getByText('19')).toBeTruthy();
-    expect(within(card).getByText('Weak areas')).toBeTruthy();
+    expect(within(card).getByText('Weak area')).toBeTruthy();
     expect(within(card).getByRole('link', { name: 'Open Final FRCA' }).getAttribute('href')).toBe(
-      '/my-exams/final-frca',
+      '/my-exams/gb-final-frca',
     );
+    const second = within(list).getByRole('listitem', { name: 'FFICM Final' });
+    expect(within(second).getByText('Sitting in April 2028')).toBeTruthy();
     expect(
       screen.getAllByRole('link', { name: /Browse exam directory/ })[0]?.getAttribute('href'),
     ).toBe('/exams');
@@ -121,9 +122,10 @@ describe('MyExams', () => {
     });
   });
 
-  it('offers only View details for the last exam', () => {
+  it('offers only View details for the last exam', async () => {
+    await examsApi.current.removeMyExam('gb-fficm-final');
     renderList();
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for Final FRCA' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Final FRCA' }));
     const menu = screen.getByRole('menu', { name: 'More actions for Final FRCA' });
     expect(
       within(menu)
@@ -132,29 +134,29 @@ describe('MyExams', () => {
     ).toEqual(['View details']);
   });
 
-  it('confirms a newly added exam and marks it new', () => {
-    renderList('added');
-    expect(screen.getByText('New')).toBeTruthy();
-    expect(notifySuccess).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Exam added',
-        description: 'FFICM Final is in your list. You can find partners for it now.',
-      }),
-    );
+  it('marks an exam added from the directory as new', async () => {
+    await examsApi.current.addMyExam('gb-primary-frca');
+    useRecentlyAdded.getState().add('gb-primary-frca');
+    renderList();
+    const card = await screen.findByRole('listitem', { name: 'Primary FRCA' });
+    expect(within(card).getByText('New')).toBeTruthy();
+    expect(within(card).getByText('Exam date not set')).toBeTruthy();
   });
 
   it('requests an exam in the same popup as the Exam directory, and says so', async () => {
+    const requestExam = vi.spyOn(examsApi.current, 'requestExam');
     renderList();
+    await screen.findByRole('list', { name: 'Your exams' });
     fireEvent.click(screen.getByRole('button', { name: 'Request an exam' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Request an exam' });
-    expect(within(dialog).getByRole('button', { name: /^Category/ }).textContent).toContain(
-      'Medical',
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: /^Category/ }).textContent).toContain(
+        'Medical',
+      ),
     );
-    expect(within(dialog).queryByRole('button', { name: /^Country/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
     expect(within(dialog).getByText('Enter the exam’s name.')).toBeTruthy();
-    expect(notifySuccess).not.toHaveBeenCalled();
 
     fireEvent.change(within(dialog).getByLabelText('Exam name'), {
       target: { value: 'MRCEM Primary' },
@@ -169,27 +171,24 @@ describe('MyExams', () => {
         }),
       ),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Request an exam' })).toBeNull(),
-    );
-  });
-
-  it('opens the request popup from the phone “Request it” line too', () => {
-    renderList();
-    fireEvent.click(screen.getByRole('button', { name: 'Request it' }));
-    expect(screen.getByRole('dialog', { name: 'Request an exam' })).toBeTruthy();
+    expect(requestExam).toHaveBeenCalledWith({
+      category: 'medical',
+      country: 'GB',
+      name: 'MRCEM Primary',
+      details: '',
+    });
   });
 
   it('removes an exam after confirmation and says so', async () => {
-    renderList('added');
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for FFICM Final' }));
+    renderList();
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for FFICM Final' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove exam' }));
 
     const dialog = screen.getByRole('alertdialog', { name: 'Remove FFICM Final?' });
     expect(dialog.textContent).toContain('Past sessions stay in your history.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove exam' }));
 
-    expect(screen.queryByRole('listitem', { name: 'FFICM Final' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: 'FFICM Final' })).toBeNull());
     expect(notifySuccess).toHaveBeenLastCalledWith(
       expect.objectContaining({
         title: 'Exam removed',
@@ -203,49 +202,72 @@ describe('MyExams', () => {
     );
   });
 
-  it('keeps the exam when removal is cancelled', () => {
-    renderList('added');
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for FFICM Final' }));
+  it('keeps the popup open and says why when removing fails', async () => {
+    vi.spyOn(examsApi.current, 'removeMyExam').mockRejectedValue(
+      new ApiError({ status: 409, code: 'MY_EXAMS_LAST_EXAM', message: 'last' }),
+    );
+    renderList();
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for FFICM Final' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove exam' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove FFICM Final?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove exam' }));
+
+    expect(
+      await within(dialog).findByText(
+        'This is your only exam, so it can’t be removed. Add another exam first.',
+      ),
+    ).toBeTruthy();
+    expect(notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('keeps the exam when removal is cancelled', async () => {
+    renderList();
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for FFICM Final' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove exam' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('listitem', { name: 'FFICM Final' })).toBeTruthy();
   });
 
-  it('shows an error with a reference, and recovers on Try again', () => {
-    renderList('error');
-    const alert = screen.getByRole('alert');
+  it('shows an error with its reference, and recovers on Try again', async () => {
+    const listMyExams = vi
+      .spyOn(examsApi.current, 'listMyExams')
+      .mockRejectedValue(
+        new ApiError({ status: 500, code: 'INTERNAL', message: 'down', requestId: 'req-42' }),
+      );
+    renderList();
+    const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('We couldn’t load your exams');
-    expect(alert.textContent).toContain('Error reference: 9QX2-07');
+    expect(alert.textContent).toContain('Error reference: req-42');
+    listMyExams.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(screen.getByRole('listitem', { name: 'Final FRCA' })).toBeTruthy();
+    expect(await screen.findByRole('listitem', { name: 'Final FRCA' })).toBeTruthy();
   });
 
   it('shows skeletons while loading', () => {
-    renderList('loading');
+    renderList();
     expect(screen.getByRole('status').getAttribute('aria-busy')).toBe('true');
     expect(screen.getByText('Loading your exams…')).toBeTruthy();
   });
 });
 
-describe('ExamDetail', () => {
-  it('shows preparation counts, subjects with weak areas, upcoming sessions and details', () => {
-    renderWithIntl(<ExamDetail exam={FINAL_FRCA} initialTab="overview" />);
+describe('MyExamPage', () => {
+  it('shows preparation counts, subjects with weak areas, and the exam’s details', async () => {
+    renderExam('gb-final-frca');
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Final FRCA' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Final FRCA' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(screen.getByText('Chidi, Sarah, Rahul, Ben')).toBeTruthy();
-    expect(screen.getByText('17 h 25 m practised')).toBeTruthy();
-
     const table = screen.getByRole('table');
     const physics = within(table).getByRole('row', { name: /Physics & clinical measurement/ });
     expect(within(physics).getByText('Weak area')).toBeTruthy();
-    expect(within(physics).getByText('Mon 23 Nov')).toBeTruthy();
+    expect(within(physics).getByText('Not yet')).toBeTruthy();
 
     const upcoming = screen.getByRole('region', { name: 'Upcoming for this exam' });
-    expect(within(upcoming).getByText('Today · 19:00 · Sarah Kelly')).toBeTruthy();
-    expect(within(upcoming).getByText('Sat 28 Nov · 10:00 · Rahul Patel')).toBeTruthy();
+    expect(within(upcoming).getByText('No sessions booked for this exam yet.')).toBeTruthy();
+    const details = screen.getByRole('region', { name: 'Exam details' });
+    expect(within(details).getByText('Royal College of Anaesthetists')).toBeTruthy();
+    expect(within(details).getByText('15 Sep 2027')).toBeTruthy();
     expect(usePageHeaderStore.getState().header).toMatchObject({
       title: 'Final FRCA',
       backHref: '/my-exams',
@@ -253,37 +275,69 @@ describe('ExamDetail', () => {
     });
   });
 
-  it('edits subjects and weak areas, and the overview follows on save', () => {
-    renderWithIntl(<ExamDetail exam={FINAL_FRCA} initialTab="overview" />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Subjects & topics' }));
+  it('saves subjects and weak areas, and the overview follows', async () => {
+    const saveSubjects = vi.spyOn(examsApi.current, 'saveSubjects');
+    renderExam('gb-final-frca');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Subjects & topics' }));
     expect(window.location.search).toBe('?tab=subjects');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove Paediatric anaesthesia' })[1]!);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Remove Physics & clinical measurement' })[1]!,
+    );
     const input = screen.getByRole('textbox', { name: 'Subjects you’re revising' });
     fireEvent.change(input, { target: { value: 'Neuroanaesthesia' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(notifySuccess).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changes saved' }));
+    await waitFor(() =>
+      expect(notifySuccess).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Changes saved' }),
+      ),
+    );
+    expect(saveSubjects).toHaveBeenCalledWith('gb-final-frca', {
+      subjects: [
+        'Clinical anaesthesia',
+        'Pharmacology',
+        'Physics & clinical measurement',
+        'Neuroanaesthesia',
+      ],
+      weakAreas: [],
+    });
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     const table = screen.getByRole('table');
-    expect(within(table).getByRole('row', { name: /Neuroanaesthesia/ }).textContent).toContain(
-      'Not yet',
-    );
-    const paediatric = within(table).getByRole('row', { name: /Paediatric anaesthesia/ });
-    expect(within(paediatric).queryByText('Weak area')).toBeNull();
+    expect(within(table).getByRole('row', { name: /Neuroanaesthesia/ })).toBeTruthy();
+    const physics = within(table).getByRole('row', { name: /Physics & clinical measurement/ });
+    expect(within(physics).queryByText('Weak area')).toBeNull();
   });
 
-  it('locks booking until the email is verified', () => {
+  it('keeps the edits and says why when saving fails', async () => {
+    renderExam('gb-final-frca');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Subjects & topics' }));
+    const input = screen.getByRole('textbox', { name: 'Subjects you’re revising' });
+    fireEvent.change(input, { target: { value: 'Will fail' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('We couldn’t save your changes')).toBeTruthy();
+    expect(screen.getAllByText('Will fail').length).toBeGreaterThan(0);
+    expect(notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('locks booking until the email is verified', async () => {
     useSessionStore.setState((state) => ({
       session: state.session && {
         ...state.session,
         candidate: { ...state.session.candidate, emailVerified: false },
       },
     }));
-    renderWithIntl(<ExamDetail exam={FINAL_FRCA} initialTab="overview" />);
-    const book = screen.getByRole('button', { name: 'Book a session' });
+    renderExam('gb-final-frca');
+    const book = await screen.findByRole('button', { name: 'Book a session' });
     expect(book).toHaveProperty('disabled', true);
     expect(book.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('shows not found for an exam the candidate isn’t preparing for', async () => {
+    renderExam('gb-plab-1');
+    expect(await screen.findByText('Page not found')).toBeTruthy();
   });
 });

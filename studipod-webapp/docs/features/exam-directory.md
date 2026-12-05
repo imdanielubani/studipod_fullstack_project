@@ -2,19 +2,35 @@
 
 Where a candidate browses the exams StudiPod lists, opens an exam's details, adds it to My
 exams, or requests an exam that isn't listed. Routes `/exams` and `/exams/[examId]`, inside
-the [app shell](app-shell.md). Code in `src/features/examinations/components/directory` and
-`lib/directory-exams.ts`.
+the [app shell](app-shell.md). Code in `src/features/examinations/components/directory`,
+`lib/directory-filters.ts` and `api/`.
 
-**UI only.** The catalogue, candidate counts and "In My exams" are sample data. Adding,
-removing and requesting change the screen only and show their toasts; nothing is sent.
-Which exams are in My exams is kept in memory (`lib/my-exam-ids.ts`) so the list and an
-exam's page agree; a reload starts again from the sample account (Final FRCA and FFICM
-Final).
+## Backend
+
+Everything comes from studipod-backend (Swagger tags "Exam directory" and "My exams"); every
+route needs the candidate's access token.
+
+| Route                              | Used for                                               |
+| ---------------------------------- | ------------------------------------------------------ |
+| `GET /exams/filters`               | Categories, countries, starting category, home country |
+| `GET /exams?q=&category=&country=` | The grid (search is accent-insensitive)                |
+| `GET /exams/:id`                   | An exam's page; 404 shows Page not found               |
+| `POST /me/exams` `{ examId }`      | Add to My exams (at most 5 exams)                      |
+| `DELETE /me/exams/:id`             | Remove from My exams (never the last exam)             |
+| `POST /catalogue/exams/requests`   | Request an exam, with its category                     |
+
+Exams, their categories (profession groups), exam body, summary, about, what it covers and
+usual months are managed in the admin console (Examination management → Exam catalogue).
+Hidden exams aren't listed; a candidate who already has one still sees its page. After
+adding or removing, the grid, the exam's page, My exams and the onboarding answers refresh.
+
+With `NEXT_PUBLIC_AUTH_MOCK=true` in development, `api/mock-exams-api.ts` stands in (Final
+FRCA and FFICM Final in My exams; requesting an exam named "…fail…" fails).
 
 ## Rules from the design
 
-- Exams are listed by category (Medical, Tech, Art, Law, Business & finance). The filter
-  starts on the candidate's own field (Medical).
+- Exams are listed by category: the profession groups set up by admins. The filter starts
+  on the category of the candidate's profession, or All categories when it has none.
 - Candidates can't create or edit exams: they add one to My exams or request a missing one.
 - Exams not in My exams can't be used to find partners; the detail page asks to add first.
 - Exams already in My exams show "In My exams" instead of Add.
@@ -33,19 +49,28 @@ The count line above the grid is announced when it changes.
 | 560px and up    | Two columns                                                           |
 | Phones          | One column; title in the Back bar; no notice; "Can’t find your exam?" |
 
+Typing waits 250ms before searching; the previous list stays (dimmed) while the next one
+loads. A category or country in the URL that the directory doesn't offer falls back to the
+default.
+
 Add to My exams turns the button into the "In My exams" pill, confirms with a toast and
-keeps focus in the card (on View details).
+keeps focus in the card (on View details). If it fails (for example, already preparing for
+five exams), an alert above the grid says why.
 
 ## Exam detail
 
 Back link, the exam with its body and country, three figures, About this exam, What it
 covers (syllabus subjects) and Study partners.
 
-- **Not added**: candidates preparing, how many are in the candidate's timezone, usual exam
-  months; Add to My exams in the header and in Study partners.
+- **Not added**: candidates preparing, how many of them are in or near the candidate's
+  timezone (UTC offset within one hour of theirs; "—" without a timezone), usual exam
+  months ("All year" for all twelve, "Varies" when not stated); Add to My exams in the
+  header and in Study partners.
 - **In My exams**: candidates preparing, the candidate's exam day and partners; Go to My
   exams, Find partners for the exam, and Remove from My exams (asks first; never for the
-  last exam). An exam added here has no exam day yet ("Not set yet").
+  last exam). The exam day is the candidate's next exam day, else their exam month, else
+  "Not set yet". Partners read 0 until sessions and matching are connected.
+- Sections an admin hasn't filled in are left out; an exam with no About shows its summary.
 - "Something wrong with this exam? Tell us" opens Help & support.
 
 ## Request an exam
@@ -56,9 +81,10 @@ Category and Exam name (required, 2–120 characters), plus "Anything else?" on 
 desktop. There's no Country field: the request carries the Country filter, or the home
 country, without asking. Sending closes it and shows "Request sent".
 
-- **Exam directory**: prefilled from the current Category filter (or Medical) and the
-  search. Nothing is sent yet.
-- **My exams**: starts on Medical. Nothing is sent yet.
+- **Exam directory**: prefilled from the current Category filter (or the candidate's
+  category) and the search; the category is sent with the request, and admins see it when
+  adding the exam.
+- **My exams**: starts on the candidate's category, with their home country.
 - **Onboarding**: sends to the onboarding request endpoint with the home country from
   Step 2. There's no Category, because the profession chosen in Step 1 already
   gives the field and the endpoint takes none. Its description, footnote and toast use
@@ -67,18 +93,17 @@ country, without asking. Sending closes it and shows "Request sent".
 
 ## States
 
-| Preview / URL                 | Shows                                                     |
-| ----------------------------- | --------------------------------------------------------- |
-| `/exams`                      | Ten medical exams; Final FRCA and FFICM Final in My exams |
-| `?q=MRC`                      | Search results                                            |
-| `?q=MRCEM`                    | No results, with Request an exam                          |
-| `?category=tech`              | A category with no exams yet, with Request an exam        |
-| `?preview=added`              | Primary FRCA just added, with the toast                   |
-| `?preview=loading`            | Card skeletons (also the route's `loading.tsx`)           |
-| `?preview=error`              | Couldn’t load the directory, with Try again               |
-| `/exams/[id]?preview=loading` | Detail skeleton                                           |
+| URL             | Shows                                                      |
+| --------------- | ---------------------------------------------------------- |
+| `/exams`        | The candidate's category; their exams marked "In My exams" |
+| `?q=MRC`        | Search results                                             |
+| `?q=MRCEM`      | No results, with Request an exam                           |
+| `?category=all` | Every category                                             |
+| `?country=GB`   | One country                                                |
 
-Unknown exam ids show the in-shell Page not found.
+Loading shows skeletons (the whole page until the filters arrive, then the grid); a failed
+load shows Couldn’t load the directory with Try again. Unknown exam ids show the in-shell
+Page not found.
 
 ## Open questions from the design
 
@@ -88,5 +113,3 @@ Unknown exam ids show the in-shell Page not found.
 - The phone top bar shows a More (···) button with no frame for what it opens; it is left
   out. Phones reach Request an exam from "Can’t find your exam?" under the list and from
   the empty states.
-- My exams still shows its own sample list; it will follow the directory once both read
-  the candidate's exams from the backend.

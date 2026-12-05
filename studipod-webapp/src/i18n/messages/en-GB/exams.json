@@ -8,6 +8,8 @@
     "new": "New",
     "examDay": "Exam day {date}",
     "daysToGo": "{days, plural, one {# day} other {# days}} to go",
+    "examMonth": "Sitting in {month}",
+    "noExamDate": "Exam date not set",
     "stats": {
       "label": "Progress for {exam}",
       "partners": "{count, plural, one {Partner} other {Partners}}",
@@ -32,12 +34,12 @@
       "title": "Remove {exam}?",
       "body": "Its subjects and weak areas will be deleted. Past sessions stay in your history.",
       "cancel": "Cancel",
-      "confirm": "Remove exam"
+      "confirm": "Remove exam",
+      "removing": "Removing…",
+      "errorTitle": "We couldn’t remove this exam"
     },
     "toast": {
       "dismiss": "Dismiss",
-      "addedTitle": "Exam added",
-      "addedBody": "{exam} is in your list. You can find partners for it now.",
       "removedTitle": "Exam removed",
       "removedBody": "{exam} was removed from your list.",
       "savedTitle": "Changes saved",
@@ -53,6 +55,7 @@
     "detail": {
       "loading": "Loading this exam…",
       "phoneFacts": "{country} · {date} · {days, plural, one {# day} other {# days}} to go",
+      "phoneFactsNoDay": "{country} · {date}",
       "breadcrumb": "Breadcrumb",
       "sessionsCount": "{count, plural, one {# session} other {# sessions}}",
       "bookSession": "Book a session",
@@ -63,7 +66,6 @@
       "subjectsTabShort": "Subjects",
       "preparation": "Your preparation",
       "noPartners": "None yet",
-      "practised": "{hours} h {minutes} m practised",
       "notPractised": "No sessions yet",
       "noWeakAreas": "None added",
       "yourSubjects": "Your subjects",
@@ -80,13 +82,22 @@
       "noUpcoming": "No sessions booked for this exam yet.",
       "details": "Exam details",
       "country": "Country",
+      "examBody": "Exam body",
       "examDay": "Exam day",
       "officialNote": "Official dates and rules are published by the exam body. Always check their official website.",
       "editorTitle": "Subjects & weak areas",
       "editorBody": "Add or remove the subjects you’re revising for {exam} and the areas you find hardest. Type one and press Enter or Add.",
       "editorBodyShort": "Add or remove subjects and the areas you find hardest.",
       "editorFooter": "Changes update your partner matches straight away.",
-      "save": "Save changes"
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saveErrorTitle": "We couldn’t save your changes"
+    },
+    "problems": {
+      "limit": "You can prepare for up to {limit} exams at a time. Remove one in My exams first.",
+      "lastExam": "This is your only exam, so it can’t be removed. Add another exam first.",
+      "notFound": "This exam isn’t available any more. Reload the page to see your exams.",
+      "generic": "Check your connection, then try again."
     }
   }
 }
