@@ -8,7 +8,7 @@ import { useShellStore } from './shell-store';
 import { filterNavigation } from '@/config/navigation';
 
 const push = vi.fn();
-let pathname = '/users/verification';
+let pathname = '/users/0193-abc';
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
   useRouter: () => ({ push, replace: vi.fn() }),
@@ -33,15 +33,19 @@ const administrator: ShellAdministrator = {
   photoUrl: null,
   roleLabel: 'Super Admin',
   signInLine: 'Signed in today at 08:14 · Lagos, NG',
-  permissions: ['dashboard.view', 'users.view', 'users.verify', 'tickets.view'],
+  permissions: ['dashboard.view', 'users.view', 'tickets.view'],
 };
 
 function renderShell(onSignOut = vi.fn()) {
   return render(
     <AppShell administrator={administrator} onSignOut={onSignOut}>
       <PageHeader
-        title="Verification queue"
-        breadcrumb={[{ label: 'Users', href: '/users' }, { label: 'Verification queue' }]}
+        title="Chiamaka Eze"
+        breadcrumb={[
+          { label: 'Users', href: '/users' },
+          { label: 'All users', href: '/users' },
+          { label: 'Chiamaka Eze' },
+        ]}
       />
     </AppShell>,
   );
@@ -51,13 +55,13 @@ describe('search destinations', () => {
   const destinations = buildSearchDestinations(filterNavigation(['*']));
 
   it('includes every permitted page and the account pages', () => {
-    expect(destinations).toHaveLength(40);
+    expect(destinations).toHaveLength(39);
     expect(destinations.at(-1)).toMatchObject({ label: 'Security', context: 'Account' });
   });
 
   it('matches on page or group and ranks pages that start with the query first', () => {
-    expect(filterDestinations(destinations, 'verif').map((item) => item.label)).toEqual([
-      'Verification queue',
+    expect(filterDestinations(destinations, 'all us').map((item) => item.label)).toEqual([
+      'All users',
     ]);
     const billing = filterDestinations(destinations, 'billing').map((item) => item.label);
     expect(billing[0]).toBe('Billing settings');
@@ -67,13 +71,13 @@ describe('search destinations', () => {
 
 describe('AppShell', () => {
   beforeEach(() => {
-    pathname = '/users/verification';
+    pathname = '/users/0193-abc';
     push.mockReset();
     useShellStore.setState({ sidebarMode: 'auto', openGroupKey: null, isMobileNavOpen: false });
     mockMatchMedia(1440);
   });
 
-  it('shows only permitted groups and opens the current page’s group', () => {
+  it('shows only permitted groups and opens the current page’s group (a user inside All users)', () => {
     renderShell();
     const nav = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
 
@@ -81,7 +85,7 @@ describe('AppShell', () => {
       'aria-expanded',
       'true',
     );
-    expect(within(nav).getByRole('link', { name: 'Verification queue' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'All users' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -143,7 +147,7 @@ describe('AppShell', () => {
     renderShell(onSignOut);
     // The page header holds the utilities (it is inside <main>, so not a banner landmark).
     const header = screen
-      .getByRole('heading', { level: 1, name: 'Verification queue' })
+      .getByRole('heading', { level: 1, name: 'Chiamaka Eze' })
       .closest('header')!;
 
     expect(within(header).getByRole('button', { name: /Search/ })).toBeInTheDocument();

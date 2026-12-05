@@ -1,7 +1,13 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
+import {
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -108,6 +114,7 @@ export function DataList<T>({
   rowKey,
   menu,
   dragRow,
+  onRowClick,
   empty,
 }: {
   label: string;
@@ -117,11 +124,25 @@ export function DataList<T>({
   menu?: (row: T) => ReactNode;
   /** Makes rows draggable (desktop table only). */
   dragRow?: (row: T) => DragHandlers;
+  /**
+   * Makes the whole row (or card) open the item. Keep a real link or button in
+   * the first cell for keyboards; clicks on links, buttons and menus inside the
+   * row are left to them.
+   */
+  onRowClick?: (row: T) => void;
   empty?: ReactNode;
 }) {
   const [title, ...rest] = columns;
   if (!title) return null;
   const cardColumns = rest.filter((column) => !column.hideInCard);
+  const rowClick = (row: T) =>
+    onRowClick
+      ? (event: MouseEvent) => {
+          const target = event.target as HTMLElement;
+          if (target.closest('a, button, [role="menu"], [role="dialog"]')) return;
+          onRowClick(row);
+        }
+      : undefined;
 
   if (rows.length === 0) {
     return (
@@ -147,9 +168,11 @@ export function DataList<T>({
                 <tr
                   key={rowKey(row)}
                   {...drag}
+                  onClick={rowClick(row)}
                   style={enter.style}
                   className={cn(
                     'border-b border-line transition-colors hover:bg-canvas',
+                    onRowClick && 'cursor-pointer',
                     enter.className,
                   )}
                 >
@@ -181,9 +204,11 @@ export function DataList<T>({
           return (
             <li
               key={rowKey(row)}
+              onClick={rowClick(row)}
               style={enter.style}
               className={cn(
                 'flex flex-col gap-2 rounded-lg border border-line p-[14px]',
+                onRowClick && 'cursor-pointer transition-colors hover:bg-canvas',
                 enter.className,
               )}
             >
@@ -283,7 +308,7 @@ export function ListSkeleton({
 }
 
 const PAGE_BUTTON =
-  'grid size-8 place-items-center rounded-md border border-line text-caption font-medium text-fg transition-colors hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none';
+  'grid h-8 min-w-8 place-items-center rounded-md border px-1 border-line text-caption font-medium text-fg transition-colors hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none';
 
 /** "Showing 1–8 of 46 exams" with page buttons; collapses long ranges with an ellipsis. */
 export function Pagination({
@@ -341,7 +366,7 @@ export function Pagination({
                   item === page && 'border-action bg-action text-on-brand hover:bg-action-hover',
                 )}
               >
-                {item}
+                {item.toLocaleString('en-GB')}
               </button>
             ),
           )}

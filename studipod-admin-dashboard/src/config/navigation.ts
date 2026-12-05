@@ -76,12 +76,12 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
         label: 'Users',
         icon: Users,
         pages: [
-          { key: 'all-users', label: 'All users', href: '/users', permission: 'users.view' },
           {
-            key: 'verification-queue',
-            label: 'Verification queue',
-            href: '/users/verification',
-            permission: 'users.verify',
+            key: 'all-users',
+            label: 'All users',
+            href: '/users',
+            permission: 'users.view',
+            hasDedicatedPage: true,
           },
         ],
       },
@@ -436,7 +436,7 @@ function matchesPath(pathname: string, href: string): boolean {
 
 /**
  * The navigation entry for a URL. The longest matching page wins, so
- * "/users/verification" selects "Verification queue", not "All users".
+ * "/examinations/professions" selects "Professions & levels", not "Exam catalogue".
  */
 export function findNavLocation(
   pathname: string,

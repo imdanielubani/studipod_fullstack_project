@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 
-export type DialogTone = 'brand' | 'success' | 'warning' | 'danger';
+export type DialogTone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral';
 
 const ICON_TONES: Record<DialogTone, string> = {
   brand: 'bg-brand-soft text-icon-brand',
   success: 'bg-success-bg text-icon-success',
   warning: 'bg-warning-bg text-icon-warning',
   danger: 'bg-danger-bg text-icon-danger',
+  neutral: 'bg-subtle text-icon-strong',
 };
 
 type DialogFrameProps = {
@@ -24,8 +25,11 @@ type DialogFrameProps = {
   /** Extra classes for the icon (for example a spinning loader). */
   iconClassName?: string;
   tone?: DialogTone;
-  /** md: 520px; lg: 720px for popups with a table (16px sides and a grab handle on phones). */
-  size?: 'md' | 'lg';
+  /**
+   * sm: 480px (emailed-code steps); md: 520px; wide: 560px; lg: 720px for popups with a table
+   * (16px sides and a grab handle on phones).
+   */
+  size?: 'sm' | 'md' | 'wide' | 'lg';
   title: ReactNode;
   description?: ReactNode;
   /** Form dialogs submit with Enter; confirmations pass undefined. */
@@ -147,7 +151,9 @@ export function DialogFrame({
       onDismiss={onClose}
       isAlert={isAlert}
       className={cn(
-        size === 'lg' ? 'max-w-[720px]' : 'max-w-[520px]',
+        { sm: 'max-w-[480px]', md: 'max-w-[520px]', wide: 'max-w-[560px]', lg: 'max-w-[720px]' }[
+          size
+        ],
         'p-0 backdrop:backdrop-blur-none',
         'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-t-[20px] max-sm:rounded-b-none',
         'max-sm:open:slide-in-from-bottom-8',

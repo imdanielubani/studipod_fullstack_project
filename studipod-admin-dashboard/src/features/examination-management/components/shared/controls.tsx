@@ -28,7 +28,7 @@ export type TabItem<K extends string> = {
 };
 
 const withCount = (label: string, count: number | undefined) =>
-  count === undefined ? label : `${label} · ${count}`;
+  count === undefined ? label : `${label} · ${count.toLocaleString('en-GB')}`;
 
 function TabLabel<K extends string>({ tab }: { tab: TabItem<K> }) {
   const full = withCount(tab.label, tab.count);

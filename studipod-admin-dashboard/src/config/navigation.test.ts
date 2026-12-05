@@ -21,7 +21,7 @@ describe('navigation config', () => {
       'Platform',
     ]);
     expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(13);
-    expect(allPages).toHaveLength(38);
+    expect(allPages).toHaveLength(37);
     // Dashboard and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)
@@ -40,7 +40,7 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(32);
+    expect(addresses).toHaveLength(30);
     expect(addresses).not.toContain('/dashboard');
     // The catalogue screens, Import & export included, have their own pages.
     expect(addresses).not.toContain('/examinations');
@@ -48,7 +48,9 @@ describe('catchAllAddresses', () => {
     expect(addresses).not.toContain('/examinations/requests');
     expect(addresses).not.toContain('/subjects');
     expect(addresses).not.toContain('/examinations/import-export');
-    expect(addresses).toContain('/users/verification');
+    // All users has its own page; the verification queue was retired.
+    expect(addresses).not.toContain('/users');
+    expect(addresses).not.toContain('/users/verification');
     // My profile and Security have their own screens.
     expect(addresses).not.toContain('/profile');
     expect(addresses).not.toContain('/profile/security');
@@ -87,8 +89,8 @@ describe('filterNavigation', () => {
 
 describe('findNavLocation', () => {
   it('prefers the longest matching page', () => {
-    expect(findNavLocation('/users/verification')?.page.key).toBe('verification-queue');
-    expect(findNavLocation('/users')?.page.key).toBe('all-users');
+    expect(findNavLocation('/examinations/professions')?.page.key).toBe('professions-levels');
+    expect(findNavLocation('/examinations')?.page.key).toBe('exam-catalogue');
   });
 
   it('keeps a record page inside its list page', () => {

@@ -150,7 +150,7 @@ export function OtpInput({
             digit ? 'border-line-strong' : 'border-line',
             'focus:border-focus focus:shadow-[0_0_0_1px_var(--sp-border-focus),0_0_0_4px_rgb(37_99_235/0.35)]',
             isInvalid &&
-              'border-danger text-danger-fg focus:border-danger focus:shadow-[0_0_0_1px_var(--sp-border-danger),0_0_0_4px_rgb(220_38_38/0.2)]',
+              'border-danger bg-danger-bg text-danger-fg focus:border-danger focus:shadow-[0_0_0_1px_var(--sp-border-danger),0_0_0_4px_rgb(220_38_38/0.2)]',
             disabled && 'cursor-not-allowed bg-subtle text-fg-disabled',
           )}
         />
