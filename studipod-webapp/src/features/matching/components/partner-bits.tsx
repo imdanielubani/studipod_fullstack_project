@@ -1,0 +1,53 @@
+import type { ComponentProps, ReactNode } from 'react';
+
+import { Avatar } from '@/features/app-shell/components/avatar';
+import { cn } from '@/lib/utilities/cn';
+
+/** Small rounded label: "93% match", "Online now", "Next: Today · 19:00". */
+export const PILL =
+  'inline-flex items-center rounded-full px-2 py-0.5 text-caption font-medium whitespace-nowrap';
+
+export const PILL_TONES = {
+  success: 'bg-success-bg text-success-fg',
+  brand: 'bg-brand-soft text-link',
+  neutral: 'bg-subtle text-fg-secondary',
+} as const;
+
+export function Pill({
+  tone,
+  className,
+  children,
+}: {
+  tone: keyof typeof PILL_TONES;
+  className?: string;
+  children: ReactNode;
+}) {
+  return <span className={cn(PILL, PILL_TONES[tone], className)}>{children}</span>;
+}
+
+type PersonAvatarProps = ComponentProps<typeof Avatar> & { isOnline?: boolean };
+
+/** Initials avatar with the green "online" dot at the bottom right. */
+export function PersonAvatar({ isOnline, className, ...avatarProps }: PersonAvatarProps) {
+  return (
+    <span className={cn('relative inline-flex shrink-0', className)}>
+      <Avatar {...avatarProps} />
+      {isOnline ? (
+        <span
+          aria-hidden
+          className="absolute right-0 bottom-0 size-3 animate-pop rounded-full border-2 border-surface bg-icon-success"
+        />
+      ) : null}
+    </span>
+  );
+}
+
+/** Shared textarea look (filled, white with a focus ring while typing). */
+export const TEXTAREA = cn(
+  'w-full resize-none rounded-md border border-line bg-subtle px-4 py-3 text-body-md text-fg outline-none placeholder:text-fg-tertiary',
+  'transition-[border-color,box-shadow,background-color] duration-150 ease-out',
+  'focus:border-focus focus:bg-surface focus:shadow-focus',
+);
+
+/** White bordered card that most of the page sits on. */
+export const CARD = 'rounded-2xl border border-line bg-surface';

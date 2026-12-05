@@ -1,0 +1,142 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useId } from 'react';
+
+import { buttonVariants } from '@/components/ui/button';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { cn } from '@/lib/utilities/cn';
+
+import { gmtLabel, type Candidate } from '../../lib/sample-partners';
+import { CARD, PersonAvatar, Pill } from '../partner-bits';
+
+export type ConnectState = 'none' | 'requested' | 'connected';
+
+type CandidateCardProps = {
+  candidate: Candidate;
+  connectState: ConnectState;
+  /** Unverified email: Connect shows but can't be used (design "email not verified"). */
+  isConnectDisabled: boolean;
+  onOpenProfile: () => void;
+  onConnect: () => void;
+};
+
+/**
+ * One candidate (design "Partner card"): avatar with the online dot, name, profession, city
+ * and timezone, the match and online pills, why you match (ticks) and their usual times
+ * (clock), then Connect. The name opens the profile popup; the card lifts on hover.
+ */
+export function CandidateCard({
+  candidate,
+  connectState,
+  isConnectDisabled,
+  onOpenProfile,
+  onConnect,
+}: CandidateCardProps) {
+  const t = useTranslations('Partners.card');
+  const nameId = useId();
+  const isDone = connectState !== 'none';
+
+  return (
+    <li
+      aria-labelledby={nameId}
+      data-candidate={candidate.id}
+      className={cn(
+        CARD,
+        'flex flex-col gap-3 p-4',
+        'transition-[border-color,box-shadow,transform] duration-200 ease-out hover:border-line-strong hover:shadow-elevation-sm motion-safe:hover:-translate-y-0.5',
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <PersonAvatar
+          initials={candidate.initials}
+          tone={candidate.tone}
+          size={44}
+          isOnline={candidate.isOnline}
+        />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 id={nameId} className="text-body-md font-medium text-fg">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              aria-label={t('profileLabel', { name: candidate.name })}
+              data-candidate-profile={candidate.id}
+              className="cursor-pointer rounded-sm text-left underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              {candidate.name}
+            </button>
+          </h3>
+          <p className="text-caption text-fg-secondary">
+            {t('details', {
+              profession: candidate.profession,
+              city: candidate.city,
+              gmt: gmtLabel(candidate.gmtOffset),
+            })}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill tone="success">{t('match', { percent: candidate.match })}</Pill>
+        {candidate.isOnline ? (
+          <span className="text-caption font-medium text-success-fg">{t('online')}</span>
+        ) : null}
+      </div>
+
+      <ul className="flex flex-1 flex-col gap-1.5">
+        {candidate.reasons.map((reason) => (
+          <li
+            key={reason.text}
+            className={cn(
+              'flex items-start gap-2 text-caption text-fg-secondary',
+              reason.kind === 'time' && 'mt-1',
+            )}
+          >
+            <ShellIcon
+              name={reason.kind === 'time' ? 'clock' : 'check'}
+              size={14}
+              className={cn(
+                'mt-0.5 shrink-0',
+                reason.kind === 'time' ? 'text-icon' : 'text-icon-success',
+              )}
+            />
+            {reason.text}
+          </li>
+        ))}
+      </ul>
+
+      {isDone ? (
+        // Stays focusable (aria-disabled) so focus has somewhere to land after the popup.
+        <button
+          type="button"
+          aria-disabled
+          data-candidate-connect={candidate.id}
+          className={cn(
+            buttonVariants({ variant: 'secondary', size: 'sm' }),
+            'h-10 animate-fade-in cursor-default border-0 bg-success-bg text-success-fg hover:bg-success-bg md:h-9',
+          )}
+        >
+          <ShellIcon name="check" size={16} />
+          {connectState === 'connected' ? t('connected') : t('requested')}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={isConnectDisabled ? undefined : onConnect}
+          aria-disabled={isConnectDisabled || undefined}
+          aria-label={t('connectLabel', { name: candidate.name })}
+          data-candidate-connect={candidate.id}
+          className={cn(
+            buttonVariants({ variant: 'secondary', size: 'sm' }),
+            'h-10 md:h-9',
+            isConnectDisabled &&
+              'cursor-not-allowed border-0 bg-action-disabled text-fg-disabled hover:bg-action-disabled',
+          )}
+        >
+          <ShellIcon name="plus" size={16} />
+          {t('connect')}
+        </button>
+      )}
+    </li>
+  );
+}

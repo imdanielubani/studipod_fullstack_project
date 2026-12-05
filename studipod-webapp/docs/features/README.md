@@ -7,7 +7,8 @@ email, forgot and reset password, log out and delete account dialogs; see
 `onboarding` ([onboarding & profile set-up](onboarding.md)) and `app-shell` (the
 [signed-in app frame](app-shell.md)) and `dashboard` ([Home](home-dashboard.md), UI on
 sample data) and `examinations` ([My examinations](my-examinations.md) and the
-[Exam directory](exam-directory.md), UI on sample data).
+[Exam directory](exam-directory.md), UI on sample data) and `matching`
+([Find partners](find-partners.md), UI on sample data).
 The other folders are reserved.
 
 ## Module layout

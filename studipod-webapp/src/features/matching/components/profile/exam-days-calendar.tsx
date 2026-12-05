@@ -1,0 +1,119 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import {
+  WEEKDAY_KEYS,
+  dateParts,
+  monthWeeks,
+  shiftMonth,
+  yearMonthOf,
+  type MonthNumber,
+} from '@/features/onboarding/components/exam-days/exam-days-utils';
+import { useExamDayFormat } from '@/features/onboarding/components/exam-days/use-exam-days-format';
+import { cn } from '@/lib/utilities/cn';
+
+type ExamDaysCalendarProps = {
+  /** The other candidate's exam days (ISO). */
+  days: readonly string[];
+  firstName: string;
+};
+
+const ARROW =
+  'grid size-8 cursor-pointer place-items-center rounded-lg border border-line text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none';
+
+/**
+ * A partner's exam days (design "Exam days"): a read-only month, Monday first, with their
+ * days filled blue. Opens on the month of their first exam day; arrows move by month and
+ * the new month fades in.
+ */
+export function ExamDaysCalendar({ days, firstName }: ExamDaysCalendarProps) {
+  const t = useTranslations('Partners.profile');
+  const dayNames = useTranslations('Onboarding.ExamDays');
+  const format = useExamDayFormat();
+  const [view, setView] = useState(() => yearMonthOf(days[0] ?? '2027-09-01'));
+  const examDays = new Set(days);
+  const monthLabel = dayNames('monthYear', {
+    month: dayNames(`monthsLong.${String(view.month + 1) as MonthNumber}`),
+    year: view.year,
+  });
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line p-4 md:max-w-[340px]">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setView((current) => shiftMonth(current, -1))}
+          aria-label={t('previousMonth')}
+          className={ARROW}
+        >
+          <ShellIcon name="chev-left" size={16} />
+        </button>
+        <p aria-live="polite" className="text-body-md font-medium text-fg">
+          {monthLabel}
+        </p>
+        <button
+          type="button"
+          onClick={() => setView((current) => shiftMonth(current, 1))}
+          aria-label={t('nextMonth')}
+          className={ARROW}
+        >
+          <ShellIcon name="chev-right" size={16} />
+        </button>
+      </div>
+
+      <table key={`${view.year}-${view.month}`} className="w-full table-fixed animate-fade-in">
+        <caption className="sr-only">{monthLabel}</caption>
+        <thead>
+          <tr>
+            {WEEKDAY_KEYS.map((key) => (
+              <th
+                key={key}
+                scope="col"
+                abbr={dayNames(`weekdaysLong.${key}`)}
+                className="pb-1 text-caption font-normal text-fg-tertiary"
+              >
+                {dayNames(`weekdays.${key}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {monthWeeks(view).map((week) => (
+            <tr key={week.find(Boolean) ?? 'blank'}>
+              {week.map((iso, index) => {
+                if (!iso) return <td key={`blank-${index}`} />;
+                const isExam = examDays.has(iso);
+                return (
+                  <td key={iso} className="py-0.5 text-center">
+                    <span
+                      aria-hidden={isExam || undefined}
+                      className={cn(
+                        'mx-auto grid size-9 place-items-center rounded-full text-body-sm',
+                        isExam ? 'bg-action-primary font-medium text-on-brand' : 'text-fg',
+                      )}
+                    >
+                      {dateParts(iso).day}
+                    </span>
+                    {isExam ? (
+                      <span className="sr-only">
+                        {t('examDayLabel', { date: format.fullDate(iso) })}
+                      </span>
+                    ) : null}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <p className="flex items-center gap-2 text-caption text-fg-secondary">
+        <span aria-hidden className="size-2 rounded-full bg-action-primary" />
+        {t('examDaysLegend', { firstName })}
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,141 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { cn } from '@/lib/utilities/cn';
+
+import { DEFAULT_FILTERS, type DiscoverFilters } from '../../lib/sample-partners';
+import { FilterFields } from './filter-fields';
+
+type FiltersDrawerProps = {
+  open: boolean;
+  filters: DiscoverFilters;
+  /** How many candidates a set of filters would show, for "Show 24 candidates". */
+  countFor: (filters: DiscoverFilters) => number;
+  onApply: (filters: DiscoverFilters) => void;
+  onClose: () => void;
+};
+
+const ICON_BUTTON =
+  'grid size-11 cursor-pointer place-items-center rounded-lg text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none md:size-9';
+
+/**
+ * Filters below desktop (design "filters (panel)"): a 380px panel from the right edge on
+ * tablet, a full screen on phones. Changes stay in a draft until "Show N candidates", so
+ * the list behind doesn't jump while choosing; closing throws the draft away.
+ *
+ * Motion: the panel slides in from the right (phones: from the bottom) over 300ms on the
+ * drawer curve and leaves faster; reduced motion only fades.
+ */
+export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: FiltersDrawerProps) {
+  const t = useTranslations('Partners');
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState(filters);
+  const [isClosing, setIsClosing] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setIsClosing(!open);
+    // Each opening starts from the filters in use.
+    if (open) setDraft(filters);
+  }
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    if (open) {
+      if (!dialog.open) dialog.showModal();
+      return undefined;
+    }
+    if (!dialog.open) return undefined;
+    let cancelled = false;
+    const animations = dialog.getAnimations?.() ?? [];
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+      if (cancelled) return;
+      dialog.close();
+      setIsClosing(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const count = countFor(draft);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      data-closing={isClosing || undefined}
+      className={cn(
+        'backdrop:bg-overlay',
+        'fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-canvas p-0 md:left-auto md:w-[380px] md:bg-surface md:shadow-elevation-xl',
+        'open:animate-in open:ease-drawer open:animation-duration-300 open:slide-in-from-bottom md:open:slide-in-from-right',
+        'open:backdrop:animate-in open:backdrop:animation-duration-300 open:backdrop:fade-in-0',
+        'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom md:data-closing:slide-out-to-right',
+        'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
+        'motion-reduce:open:fade-in-0 motion-reduce:open:slide-in-from-bottom-0 motion-reduce:md:open:slide-in-from-right-0',
+      )}
+    >
+      {open || isClosing ? (
+        <div className="flex h-full flex-col">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 md:h-16 md:px-5">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('close')}
+              className={cn(ICON_BUTTON, 'md:hidden')}
+            >
+              <ShellIcon name="chev-left" size={22} />
+            </button>
+            <h2 id={titleId} className="text-h4 font-semibold text-fg">
+              {t('filters.title')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setDraft(DEFAULT_FILTERS)}
+              className="ml-4 hidden h-9 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none md:inline"
+            >
+              {t('filters.reset')}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('close')}
+              className={cn(ICON_BUTTON, 'ml-auto hidden md:grid')}
+            >
+              <ShellIcon name="x" size={20} />
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-y-auto px-4 py-5 md:px-5">
+            <FilterFields
+              filters={draft}
+              onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+            />
+          </div>
+
+          <footer className="flex shrink-0 gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-3">
+            <Button variant="secondary" onClick={() => setDraft(DEFAULT_FILTERS)}>
+              {t('filters.reset')}
+            </Button>
+            <Button className="flex-1" onClick={() => onApply(draft)} disabled={count === 0}>
+              {t('filters.show', { count })}
+            </Button>
+          </footer>
+        </div>
+      ) : null}
+    </dialog>
+  );
+}

@@ -1,0 +1,281 @@
+{
+  "Partners": {
+    "metaTitle": "Find partners",
+    "title": "Find partners",
+    "subtitle": "Candidates preparing for the same exam, matched on subjects, availability, timezone and profession.",
+    "tabsLabel": "Find partners sections",
+    "tabs": {
+      "discover": "Discover",
+      "partners": "My partners",
+      "partnersShort": "Partners",
+      "requests": "Requests",
+      "countLabel": "{count, plural, one {# item} other {# items}}"
+    },
+    "toastDismiss": "Dismiss",
+    "close": "Close",
+    "cancel": "Cancel",
+    "filters": {
+      "title": "Filters",
+      "button": "Filters · {count}",
+      "buttonLabel": "Filters, {count} applied",
+      "reset": "Reset",
+      "show": "{count, plural, =0 {No candidates} one {Show # candidate} other {Show # candidates}}",
+      "exam": "Exam",
+      "examSheet": "Choose an exam",
+      "examHint": "Only exams in your My exams list",
+      "availability": "Availability",
+      "matchSchedule": "Match my onboarding schedule",
+      "matchScheduleHint": "Uses the exam days and times you picked in onboarding.",
+      "timezone": "Timezone",
+      "timezones": {
+        "any": "Any",
+        "near": "± 2 hours",
+        "same": "Same"
+      },
+      "education": "Educational level",
+      "educationLevels": {
+        "secondary": "Secondary school",
+        "diploma": "Diploma or certificate",
+        "bachelor": "Bachelor’s degree",
+        "postgraduate": "Postgraduate degree",
+        "doctorate": "Doctorate",
+        "professional": "Professional qualification"
+      },
+      "language": "Language",
+      "languageSheet": "Choose a language",
+      "languages": {
+        "en": "English",
+        "fr": "French",
+        "ig": "Igbo",
+        "yo": "Yoruba",
+        "ar": "Arabic"
+      },
+      "country": "Country",
+      "countrySheet": "Choose a country",
+      "countries": {
+        "all": "All countries",
+        "GB": "United Kingdom",
+        "NG": "Nigeria",
+        "IE": "Ireland"
+      },
+      "onlyMyCountry": "Only my country ({country})",
+      "chips": "Applied filters",
+      "overlapping": "Overlapping times"
+    },
+    "search": {
+      "label": "Search candidates",
+      "placeholder": "Search by name, subject or city",
+      "placeholderShort": "Search name, subject, city"
+    },
+    "sort": {
+      "prefix": "Sort:",
+      "menu": "Sort candidates",
+      "best": "Best match",
+      "online": "Online now",
+      "sessions": "Most sessions completed",
+      "newest": "Newest members"
+    },
+    "discover": {
+      "heading": "Recommended for you",
+      "showing": "Showing {shown} of {total} · ranked by compatibility with your profile",
+      "showingShort": "Showing {shown} of {total} · best match first",
+      "resultsHeading": "Results for “{query}”",
+      "resultsBody": "{count, plural, one {# candidate} other {# candidates}} matching “{query}”",
+      "loading": "Loading candidates…",
+      "listLabel": "Candidates",
+      "showMore": "Show more",
+      "verify": "Verify your email to connect with partners and send invitations. We sent you a link.",
+      "verifyResend": "Resend email",
+      "verifySentTitle": "Email sent",
+      "verifySentBody": "Check your inbox for the new link.",
+      "verifyDismiss": "Hide this message"
+    },
+    "card": {
+      "details": "{profession} · {city} · {gmt}",
+      "match": "{percent}% match",
+      "online": "Online now",
+      "onlineLabel": "{name} is online now",
+      "connect": "Connect",
+      "connectLabel": "Connect with {name}",
+      "requested": "Requested",
+      "connected": "Connected",
+      "profileLabel": "View {name}’s profile"
+    },
+    "empty": {
+      "title": "No candidates match these filters",
+      "subtitle": "Try widening your search",
+      "searchTitle": "No candidates match “{query}”",
+      "candidates": "{count, plural, one {# candidate} other {# candidates}}",
+      "allowAnyTimezone": "Any timezone",
+      "allowAnyEducation": "Any educational level",
+      "allowAnyCountry": "Include other countries",
+      "allowAnySchedule": "Include times outside my schedule",
+      "clearSearch": "Clear the search",
+      "clear": "Clear all filters"
+    },
+    "error": {
+      "title": "We couldn’t load partners",
+      "body": "Check your connection and try again. Your filters are kept.",
+      "retry": "Try again",
+      "reference": "Error reference: {reference}"
+    },
+    "profile": {
+      "headline": "{profession} · {specialty} · {city}, {country} · {time} local time ({gmt})",
+      "headlineShort": "{profession} · {specialty} · {city} · {time} local",
+      "examBadge": "{exam} · {date}",
+      "sessions": "sessions completed",
+      "attendance": "attendance ({attended} of {booked})",
+      "reply": "usual reply time",
+      "about": "About",
+      "subjects": "Subjects",
+      "weakAreas": "Weak areas",
+      "examDays": "Exam days",
+      "examDaysLegend": "{firstName}’s exam days",
+      "examDaysNote": "{firstName}’s exam days from onboarding. Highlighted days overlap with yours.",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "examDayLabel": "{date}, exam day",
+      "meta": "Languages: {languages} · Member since {since}",
+      "compatibility": "Compatibility",
+      "compatibilityLabel": "{percent}% compatibility",
+      "whyMatch": "Why you match",
+      "factors": {
+        "exam": "Exam & format",
+        "availability": "Availability",
+        "subjects": "Subjects",
+        "weakAreas": "Weak areas",
+        "profession": "Profession",
+        "timezone": "Timezone"
+      },
+      "rating": {
+        "excellent": "Excellent match",
+        "veryGood": "Very good match",
+        "good": "Good match",
+        "fair": "Fair match"
+      },
+      "scoreNote": "Scores use exam, availability, subjects, weak areas, profession and timezone.",
+      "message": "Message",
+      "connect": "Connect",
+      "requested": "Request sent",
+      "book": "Book a session",
+      "messageLocked": "You can message {firstName} once you’re connected.",
+      "connectedSince": "Connected since {since} · {count, plural, =0 {no sessions yet} one {# session together} other {# sessions together}}"
+    },
+    "connect": {
+      "title": "Connect with {name}",
+      "summary": "{name} · {percent}% match",
+      "details": "{profession} · {city} · {exam}",
+      "message": "Message",
+      "messageOptional": "Message (optional)",
+      "optional": "Optional",
+      "defaultMessage": "Hi {firstName}, I’m preparing for the {exam} in September. Would you like to practise together?",
+      "note": "{firstName} can accept or decline. Requests expire after 7 days. You can message each other once you’re connected.",
+      "send": "Send request",
+      "sentTitle": "Connection request sent",
+      "sentBody": "We’ll let you know when {name} replies."
+    },
+    "limit": {
+      "title": "You’ve reached this week’s request limit",
+      "body": "Free accounts can send {limit} connection requests or invitations a week. Your limit resets on {resetDay}.",
+      "resetDay": "Monday 7 Dec",
+      "meter": "Requests this week",
+      "meterValue": "{used} of {limit}",
+      "still": "You can still accept requests, message partners and book sessions with them.",
+      "notNow": "Not now",
+      "plans": "See Plus plans"
+    },
+    "myPartners": {
+      "searchLabel": "Search your partners",
+      "searchPlaceholder": "Search your partners",
+      "count": "{count, plural, one {# partner} other {# partners}}",
+      "listLabel": "Your partners",
+      "details": "{profession} · {city} · {exam}",
+      "detailsShort": "{profession} · {city} · {exam}",
+      "since": "Connected since {since} · {count, plural, =0 {no sessions yet} one {# session together} other {# sessions together}}",
+      "sinceShort": "Since {since} · {count, plural, =0 {no sessions yet} one {# session} other {# sessions}}",
+      "sinceToday": "Connected today · no sessions yet",
+      "sinceTodayShort": "Since today · no sessions yet",
+      "status": {
+        "next": "Next: {label}",
+        "proposed": "Proposed: {label}",
+        "last": "Last session: {label}",
+        "lastShort": "Last: {label}",
+        "new": "New partner"
+      },
+      "actions": "Actions for {name}",
+      "noSearchResults": "No partners match “{query}”",
+      "emptyTitle": "No partners yet",
+      "emptyBody": "Connect with candidates from Discover. Partners can message you and book sessions together.",
+      "emptyAction": "Discover partners"
+    },
+    "actions": {
+      "viewProfile": "View profile",
+      "schedule": "Schedule a session",
+      "message": "Message",
+      "remove": "Remove connection",
+      "block": "Block",
+      "report": "Report"
+    },
+    "remove": {
+      "title": "Remove {name} from your partners?",
+      "titleShort": "Remove {name}?",
+      "body": "You won’t be able to message each other until you reconnect. {firstName} isn’t notified, and your past sessions stay in your history.",
+      "confirm": "Remove",
+      "doneTitle": "{name} removed",
+      "doneBody": "You can reconnect from Discover at any time."
+    },
+    "block": {
+      "title": "Block {name}?",
+      "body": "{firstName} won’t be able to find you, message you or invite you, and you won’t see each other in Discover. Any upcoming sessions with {firstName} are cancelled. {firstName} isn’t told.",
+      "note": "You can unblock people in Settings → Blocked users.",
+      "confirm": "Block",
+      "doneTitle": "{name} blocked",
+      "doneBody": "Manage blocked people in Settings → Blocked users."
+    },
+    "report": {
+      "title": "Report {name}",
+      "reason": "What’s the problem?",
+      "reasons": {
+        "offensive": "Inappropriate or offensive behaviour",
+        "harassment": "Harassment or unwanted contact",
+        "noShow": "Repeatedly didn’t turn up",
+        "fake": "Fake profile or not preparing for an exam",
+        "spam": "Spam or advertising",
+        "other": "Something else"
+      },
+      "reasonRequired": "Choose what the problem is.",
+      "details": "Details (optional)",
+      "detailsPlaceholder": "What happened? Dates help our team.",
+      "alsoBlock": "Also block {name}",
+      "note": "Reports are confidential. Our team reviews every report; {firstName} won’t know who reported them.",
+      "send": "Send report",
+      "doneTitle": "Report sent",
+      "doneBody": "Thanks — our team will review it. {name} won’t know it was you."
+    },
+    "requests": {
+      "received": "Received",
+      "sent": "Sent",
+      "meta": "{percent}% match",
+      "details": "{profession} · {city} · {gmt}",
+      "viewProfile": "View profile",
+      "decline": "Decline",
+      "accept": "Accept",
+      "acceptLabel": "Accept {name}’s request",
+      "declineLabel": "Decline {name}’s request",
+      "note": "Requests expire after 7 days. Declining is private — the sender isn’t told why.",
+      "receivedEmpty": "No requests right now",
+      "receivedEmptyBody": "When someone asks to practise with you, it shows up here.",
+      "sentEmpty": "No pending requests",
+      "sentEmptyBody": "Requests you send from Discover appear here until they’re answered.",
+      "sentWaiting": "Waiting for a reply · expires in 7 days",
+      "withdraw": "Withdraw",
+      "withdrawLabel": "Withdraw your request to {name}",
+      "withdrawnTitle": "Request withdrawn",
+      "withdrawnBody": "{name} won’t see it any more.",
+      "acceptedTitle": "You’re connected with {name}",
+      "acceptedBody": "You can now message each other and book sessions.",
+      "declinedTitle": "Request declined",
+      "declinedBody": "{name} won’t be told why."
+    }
+  }
+}

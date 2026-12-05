@@ -1,0 +1,382 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import {
+  FilterMenu,
+  type FilterOption,
+} from '@/features/examinations/components/directory/filter-menu';
+import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utilities/cn';
+
+import {
+  activeFilterCount,
+  CANDIDATES,
+  DEFAULT_FILTERS,
+  discoverCandidates,
+  MY_EXAMS,
+  PAGE_SIZE,
+  SAMPLE_ERROR_REFERENCE,
+  SORT_OPTIONS,
+  type Candidate,
+  type DiscoverFilters,
+  type SortOption,
+} from '../../lib/sample-partners';
+import { CARD } from '../partner-bits';
+import { CandidateCard, type ConnectState } from './candidate-card';
+import {
+  CandidateGridSkeleton,
+  DiscoverEmpty,
+  DiscoverError,
+  type WideningSuggestion,
+} from './discover-states';
+import { FilterFields } from './filter-fields';
+import { FiltersDrawer } from './filters-drawer';
+
+/** How long typing must pause before the new count is read out. */
+const ANNOUNCE_DELAY_MS = 600;
+const MAX_QUERY_LENGTH = 80;
+
+const GRID =
+  'grid grid-cols-1 gap-4 @min-[560px]/results:grid-cols-2 @min-[760px]/results:grid-cols-3 md:gap-5';
+
+type DiscoverViewProps = {
+  initialStatus: 'ready' | 'loading' | 'error';
+  initialFilters: DiscoverFilters;
+  isEmailVerified: boolean;
+  connectStateOf: (candidateId: string) => ConnectState;
+  onOpenProfile: (candidate: Candidate) => void;
+  onConnect: (candidate: Candidate) => void;
+};
+
+/**
+ * Discover (design "Partners — discover"): candidates for the selected exam, best match
+ * first. Desktop keeps the filters in a left column; tablet and phones open them in a
+ * panel from a "Filters · 3" button, and phones also show the applied filters as chips.
+ */
+export function DiscoverView({
+  initialStatus,
+  initialFilters,
+  isEmailVerified,
+  connectStateOf,
+  onOpenProfile,
+  onConnect,
+}: DiscoverViewProps) {
+  const t = useTranslations('Partners');
+  const isWide = useMediaQuery(TABLET_UP);
+  const searchId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [status, setStatus] = useState(initialStatus);
+  const [filters, setFilters] = useState(initialFilters);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<SortOption>('best');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isBannerShown, setIsBannerShown] = useState(!isEmailVerified);
+  const [announcement, setAnnouncement] = useState('');
+
+  const results = discoverCandidates(CANDIDATES, filters, query, sort);
+  const shown = results.slice(0, visibleCount);
+  const search = query.trim();
+  const filterCount = activeFilterCount(filters);
+
+  const applyFilters = (next: DiscoverFilters) => {
+    setFilters(next);
+    setVisibleCount(PAGE_SIZE);
+  };
+  const patchFilters = (patch: Partial<DiscoverFilters>) => applyFilters({ ...filters, ...patch });
+  const clearAll = () => {
+    applyFilters(DEFAULT_FILTERS);
+    setQuery('');
+  };
+
+  const countFor = (next: DiscoverFilters) =>
+    discoverCandidates(CANDIDATES, next, query, sort).length;
+
+  // Each suggestion loosens one thing and says how many candidates that brings back.
+  const loosenings: { id: string; label: string; next: DiscoverFilters; nextQuery: string }[] = [];
+  if (search) {
+    loosenings.push({ id: 'search', label: t('empty.clearSearch'), next: filters, nextQuery: '' });
+  }
+  if (filters.education.length > 0) {
+    loosenings.push({
+      id: 'education',
+      label: t('empty.allowAnyEducation'),
+      next: { ...filters, education: [] },
+      nextQuery: query,
+    });
+  }
+  if (filters.onlyMyCountry || filters.country !== 'all') {
+    loosenings.push({
+      id: 'country',
+      label: t('empty.allowAnyCountry'),
+      next: { ...filters, onlyMyCountry: false, country: 'all' },
+      nextQuery: query,
+    });
+  }
+  if (filters.timezone !== 'any') {
+    loosenings.push({
+      id: 'timezone',
+      label: t('empty.allowAnyTimezone'),
+      next: { ...filters, timezone: 'any' },
+      nextQuery: query,
+    });
+  }
+  const suggestions: WideningSuggestion[] = loosenings
+    .map((entry) => ({
+      id: entry.id,
+      label: entry.label,
+      count: discoverCandidates(CANDIDATES, entry.next, entry.nextQuery, sort).length,
+      apply: () => {
+        applyFilters(entry.next);
+        setQuery(entry.nextQuery);
+      },
+    }))
+    .filter((entry) => entry.count > 0);
+
+  const summary = (() => {
+    if (status === 'loading') return t('discover.loading');
+    if (search) return t('discover.resultsBody', { count: results.length, query: search });
+    return t(isWide ? 'discover.showing' : 'discover.showingShort', {
+      shown: shown.length,
+      total: results.length,
+    });
+  })();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAnnouncement(summary), ANNOUNCE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [summary]);
+
+  const retry = () => {
+    setStatus('ready');
+    requestAnimationFrame(() => headingRef.current?.focus());
+  };
+
+  const resendEmail = () =>
+    notify.success({
+      id: 'partners-verify',
+      title: t('discover.verifySentTitle'),
+      description: t('discover.verifySentBody'),
+      dismissLabel: t('toastDismiss'),
+    });
+
+  const sortOptions: FilterOption<SortOption>[] = SORT_OPTIONS.map((value) => ({
+    value,
+    label: t(`sort.${value}`),
+  }));
+  const examName = MY_EXAMS.find((exam) => exam.id === filters.exam)?.name ?? '';
+  const chips = [
+    examName,
+    filters.matchSchedule ? t('filters.overlapping') : null,
+    filters.timezone !== 'any' ? t(`filters.timezones.${filters.timezone}`) : null,
+    ...filters.education.map((level) => t(`filters.educationLevels.${level}`)),
+    filters.country !== 'all' ? t(`filters.countries.${filters.country}`) : null,
+  ].filter((chip): chip is string => Boolean(chip));
+
+  const resultsContent = (() => {
+    if (status === 'error') {
+      return <DiscoverError onRetry={retry} reference={SAMPLE_ERROR_REFERENCE} />;
+    }
+    if (status === 'loading') return <CandidateGridSkeleton className={GRID} />;
+    if (results.length === 0) return <DiscoverEmpty suggestions={suggestions} onClear={clearAll} />;
+    return (
+      <>
+        <ul aria-label={t('discover.listLabel')} className={cn(GRID, 'enter-stagger')}>
+          {shown.map((candidate) => (
+            <CandidateCard
+              key={candidate.id}
+              candidate={candidate}
+              connectState={connectStateOf(candidate.id)}
+              isConnectDisabled={!isEmailVerified}
+              onOpenProfile={() => onOpenProfile(candidate)}
+              onConnect={() => onConnect(candidate)}
+            />
+          ))}
+        </ul>
+        {results.length > shown.length ? (
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+            className="h-11 w-full self-center md:h-10 md:w-auto"
+          >
+            {t('discover.showMore')}
+          </Button>
+        ) : null}
+      </>
+    );
+  })();
+
+  const heading = (() => {
+    if (status !== 'ready') return t('discover.heading');
+    if (results.length === 0)
+      return search ? t('empty.searchTitle', { query: search }) : t('empty.title');
+    return search ? t('discover.resultsHeading', { query: search }) : t('discover.heading');
+  })();
+
+  return (
+    <div className="flex items-start gap-6">
+      <aside
+        aria-label={t('filters.title')}
+        className={cn(CARD, 'sticky top-4 hidden w-[272px] shrink-0 flex-col gap-5 p-5 xl:flex')}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-h4 font-semibold text-fg">{t('filters.title')}</h2>
+          <button
+            type="button"
+            onClick={() => applyFilters(DEFAULT_FILTERS)}
+            className="h-8 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            {t('filters.reset')}
+          </button>
+        </div>
+        <FilterFields filters={filters} onChange={patchFilters} />
+      </aside>
+
+      <div className="@container/results flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
+        {isBannerShown ? (
+          <div
+            role="status"
+            className="flex animate-fade-in items-start gap-3 rounded-xl border border-info-subtle bg-info-bg p-3 md:items-center md:px-4"
+          >
+            <ShellIcon name="mail" size={18} className="mt-0.5 shrink-0 text-link md:mt-0" />
+            <p className="flex-1 text-body-sm text-fg">{t('discover.verify')}</p>
+            <button
+              type="button"
+              onClick={resendEmail}
+              className="h-9 shrink-0 cursor-pointer rounded-md px-1 text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              {t('discover.verifyResend')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsBannerShown(false)}
+              aria-label={t('discover.verifyDismiss')}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-icon-strong hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              <ShellIcon name="x" size={16} />
+            </button>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-3">
+          <div className="relative min-w-0 flex-[1_1_220px]">
+            <label htmlFor={searchId} className="sr-only">
+              {t('search.label')}
+            </label>
+            <ShellIcon
+              name="search"
+              size={18}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-icon"
+            />
+            <input
+              id={searchId}
+              type="search"
+              value={query}
+              maxLength={MAX_QUERY_LENGTH}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              placeholder={isWide ? t('search.placeholder') : t('search.placeholderShort')}
+              autoComplete="off"
+              className={cn(
+                'h-11 w-full rounded-[10px] border border-line bg-surface pr-3 pl-10 text-body-md text-fg outline-none placeholder:text-fg-tertiary md:h-10',
+                'transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong focus:border-focus focus:shadow-focus',
+              )}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsDrawerOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={t('filters.buttonLabel', { count: filterCount })}
+            className={cn(
+              'flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-body-md font-medium text-fg md:h-10 xl:hidden',
+              'transition-[background-color,border-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-subtle active:scale-[0.98]',
+              'focus-visible:shadow-focus focus-visible:outline-none',
+            )}
+          >
+            <ShellIcon name="menu" size={18} />
+            {t('filters.button', { count: filterCount })}
+          </button>
+          <FilterMenu
+            prefix={t('sort.prefix')}
+            menuLabel={t('sort.menu')}
+            options={sortOptions}
+            value={sort}
+            onChange={setSort}
+            align="end"
+            className="hidden md:block"
+          />
+        </div>
+
+        {chips.length > 0 ? (
+          <ul
+            aria-label={t('filters.chips')}
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 md:hidden"
+          >
+            {chips.map((chip) => (
+              <li key={chip} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(true)}
+                  className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line-brand bg-brand-soft px-3 text-body-sm font-medium text-link focus-visible:shadow-focus focus-visible:outline-none"
+                >
+                  <ShellIcon name="check" size={14} />
+                  {chip}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-h4 font-semibold text-fg focus:outline-none md:text-h3"
+            >
+              {heading}
+            </h2>
+            {status === 'ready' && results.length > 0 ? (
+              <p className="text-caption text-fg-secondary md:text-body-sm">{summary}</p>
+            ) : null}
+          </div>
+          <FilterMenu
+            prefix=""
+            menuLabel={t('sort.menu')}
+            options={sortOptions}
+            value={sort}
+            onChange={setSort}
+            align="end"
+            className="shrink-0 md:hidden [&>button]:w-auto"
+          />
+        </div>
+
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+
+        {resultsContent}
+      </div>
+
+      <FiltersDrawer
+        open={isDrawerOpen}
+        filters={filters}
+        countFor={countFor}
+        onApply={(next) => {
+          applyFilters(next);
+          setIsDrawerOpen(false);
+        }}
+        onClose={() => setIsDrawerOpen(false)}
+      />
+    </div>
+  );
+}
