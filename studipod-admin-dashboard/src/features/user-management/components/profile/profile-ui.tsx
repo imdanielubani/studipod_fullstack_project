@@ -79,14 +79,12 @@ export function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: Re
   );
 }
 
-export type ProfileTabKey =
-  'profile' | 'exams' | 'activity' | 'verification' | 'moderation' | 'support';
+export type ProfileTabKey = 'profile' | 'exams' | 'activity' | 'moderation' | 'support';
 
 export const PROFILE_TABS: ReadonlyArray<{ key: ProfileTabKey; label: string }> = [
   { key: 'profile', label: 'Profile' },
   { key: 'exams', label: 'Exams' },
   { key: 'activity', label: 'Activity' },
-  { key: 'verification', label: 'Verification' },
   { key: 'moderation', label: 'Moderation' },
   { key: 'support', label: 'Support' },
 ];

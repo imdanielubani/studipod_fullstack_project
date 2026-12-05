@@ -144,17 +144,6 @@ export function ActivityTab({ activity }: { activity: UserProfile['activity'] })
   );
 }
 
-/** Identity checks aren't part of StudiPod yet, so nothing has been sent. */
-export function VerificationTab() {
-  return (
-    <StateCard
-      icon={SearchX}
-      title="Not sent yet"
-      description="They haven’t sent documents for checking."
-    />
-  );
-}
-
 /** Reports aren't part of StudiPod yet, so there are none about anyone. */
 export function ModerationTab() {
   return (

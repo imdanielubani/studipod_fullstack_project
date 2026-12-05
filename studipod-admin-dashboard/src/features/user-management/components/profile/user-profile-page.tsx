@@ -21,7 +21,7 @@ import { useUserProfile, usersKeys } from '../../api/queries';
 import { PLAN_LABELS, STATUS_LABELS, STATUS_TONES, formatLastActive } from '../../lib/format';
 import { useUserPermissions } from '../../lib/permissions';
 import { UserActionDialog } from '../user-action-dialog';
-import { ActivityTab, ExamsTab, ModerationTab, SupportTab, VerificationTab } from './other-tabs';
+import { ActivityTab, ExamsTab, ModerationTab, SupportTab } from './other-tabs';
 import { NOT_GIVEN, headerDescription } from './present';
 import { ProfileTab, RestrictionBanner } from './profile-tab';
 import {
@@ -88,7 +88,7 @@ function TabPanel({ tab, children }: { tab: ProfileTabKey; children: ReactNode }
 
 /**
  * Users › one candidate: header with status and the action that fits it, then
- * Profile, Exams, Activity, Verification, Moderation and Support. Contact details
+ * Profile, Exams, Activity, Moderation and Support. Contact details
  * stay masked unless shown for 10 minutes with a reason and an emailed code.
  */
 export function UserProfilePage({ id }: { id: string }) {
@@ -227,7 +227,6 @@ export function UserProfilePage({ id }: { id: string }) {
             ) : null}
             {tab === 'exams' ? <ExamsTab exams={data.exams} /> : null}
             {tab === 'activity' ? <ActivityTab activity={data.activity} /> : null}
-            {tab === 'verification' ? <VerificationTab /> : null}
             {tab === 'moderation' ? <ModerationTab /> : null}
             {tab === 'support' ? <SupportTab tickets={data.support} /> : null}
           </TabPanel>

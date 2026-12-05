@@ -182,8 +182,7 @@ describe('UserProfilePage', () => {
     expect(screen.getByText('Private messages aren’t shown here')).toBeTruthy();
     expect(screen.getByText('Chrome on Windows · Lagos, NG')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Verification' }));
-    expect(screen.getByText('Not sent yet')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Verification' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Moderation' }));
     expect(screen.getByText('No reports')).toBeTruthy();
