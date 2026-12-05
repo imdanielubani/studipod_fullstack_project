@@ -120,10 +120,6 @@ function UsersHeader({ summary }: { summary: UserList | undefined }) {
         summary
           ? [
               { label: 'Active this month', value: formatCount(summary.stats.activeThisMonth) },
-              {
-                label: 'Pending verification',
-                value: formatCount(summary.stats.pendingVerification),
-              },
               { label: 'Suspended', value: formatCount(summary.stats.suspended) },
             ]
           : undefined

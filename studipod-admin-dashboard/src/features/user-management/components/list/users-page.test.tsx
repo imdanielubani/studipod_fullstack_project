@@ -146,6 +146,7 @@ describe('All users', () => {
     );
     expect(screen.getByText('12,480 users')).toBeInTheDocument();
     expect(screen.getByText('9,812')).toBeInTheDocument();
+    expect(screen.queryByText('Pending verification')).toBeNull();
     expect(screen.getByText('Showing 1–2 of 12,480 users')).toBeInTheDocument();
   });
 
