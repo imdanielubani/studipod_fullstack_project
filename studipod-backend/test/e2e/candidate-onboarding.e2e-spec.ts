@@ -355,7 +355,7 @@ describe('finish and start again', () => {
       'study-style': { languages: ['en'], sessionMinutes: 45, partnerLevel: 'similar' },
     });
     const { matches } = done.json<{ data: { matches: Match[] } }>().data;
-    expect(matches.map((match) => match.displayName)).toEqual(['Chidi O.', 'Sarah K.']);
+    expect(matches.map((match) => match.displayName)).toEqual(['Chidi Obi', 'Sarah King']);
     expect(matches[0]).toMatchObject({
       profession: 'Medical doctor',
       city: 'North West',

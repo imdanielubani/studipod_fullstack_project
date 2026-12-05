@@ -113,10 +113,9 @@ export class OnboardingMatchingService {
     const professionId = answers.profession?.professionId;
     const location = answers.location;
     const region = location ? catalogue.region(location.homeCountry, location.regionId) : null;
-    const lastInitial = user.lastName.trim().charAt(0);
     return {
       id: user.id,
-      displayName: lastInitial ? `${user.firstName} ${lastInitial}.` : user.firstName,
+      displayName: [user.firstName.trim(), user.lastName.trim()].filter(Boolean).join(' '),
       profession:
         showProfession && professionId ? (catalogue.profession(professionId)?.label ?? '') : '',
       city: region?.name ?? (location ? catalogue.countryName(location.homeCountry) : ''),

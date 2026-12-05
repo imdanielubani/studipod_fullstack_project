@@ -70,7 +70,7 @@ export class OnboardingProgressDoc {
 export class PartnerMatchDoc {
   @ApiProperty({ format: 'uuid' })
   id!: string;
-  @ApiProperty({ example: 'Chidi O.' })
+  @ApiProperty({ example: 'Chidi Okafor', description: 'First and last name.' })
   displayName!: string;
   @ApiProperty({ example: 'Medical doctor', description: 'Empty when they hide their profession.' })
   profession!: string;
