@@ -5,10 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ContentLoading } from '@/components/shared/content-state';
 import { Button } from '@/components/ui/button';
-import {
-  DashboardOverviewPage,
-  NavDestinationPage,
-} from '@/features/authentication/components/console-pages';
+import { NavDestinationPage } from '@/features/authentication/components/console-pages';
 import { ConsoleShell } from '@/features/authentication/components/console-shell';
 import { useSessionStore } from '@/features/authentication/session/session-store';
 
@@ -98,15 +95,6 @@ describe('console destination pages', () => {
     );
     expect(screen.getByText('You don’t have access to this page')).toBeInTheDocument();
     expect(screen.getByText(/audit\.view permission/)).toBeInTheDocument();
-  });
-
-  it('greets the administrator on the dashboard', () => {
-    signInAs(['dashboard.view']);
-    render(<DashboardOverviewPage />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Daniel$/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('The dashboard overview isn’t available yet')).toBeInTheDocument();
   });
 });
 

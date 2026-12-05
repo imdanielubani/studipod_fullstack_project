@@ -1,0 +1,241 @@
+'use client';
+
+import { CreditCard, LifeBuoy, Video, type LucideIcon } from 'lucide-react';
+import Link from 'next/link';
+import type { Route } from 'next';
+import type { CSSProperties, ReactNode } from 'react';
+
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+
+import type { DashboardOverview } from '../api/contract';
+import {
+  NOT_TRACKED,
+  PRIORITY_BADGES,
+  TOPIC_LABELS,
+  age,
+  clockTime,
+  formatCount,
+  initialsOf,
+  ticketTitle,
+  type KpiCard,
+} from '../lib/present';
+
+/** Cards rise in one after another; reduced motion shows them in place. */
+export const ENTER =
+  'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both motion-safe:duration-300 motion-safe:ease-ui-out';
+export const enterDelay = (index: number): CSSProperties => ({
+  animationDelay: `${index * 40}ms`,
+});
+
+const CARD = 'rounded-xl border border-line bg-surface p-5 shadow-elevation-sm';
+
+export function KpiTile({ card, index }: { card: KpiCard; index: number }) {
+  return (
+    <div className={cn(CARD, 'flex flex-col gap-1.5', ENTER)} style={enterDelay(index)}>
+      <p className="text-body-sm text-fg-secondary">{card.label}</p>
+      <p className="text-h2 font-bold tracking-[-0.24px] text-fg tabular-nums">{card.value}</p>
+      <p className="text-caption text-fg-secondary">{card.detail}</p>
+    </div>
+  );
+}
+
+export function KpiTileSkeleton() {
+  return (
+    <div className={cn(CARD, 'flex h-[90px] flex-col gap-2')}>
+      <Skeleton className="h-3 w-[90px]" />
+      <Skeleton className="h-6 w-[130px] max-w-full" />
+    </div>
+  );
+}
+
+export function WidgetSkeleton() {
+  return (
+    <div className={cn(CARD, 'flex h-32 flex-col gap-3')}>
+      <Skeleton className="h-3.5 w-[140px]" />
+      <Skeleton className="h-3 w-[252px] max-w-full" />
+      <Skeleton className="h-3 w-[220px] max-w-full" />
+      <Skeleton className="h-3 w-[252px] max-w-full" />
+    </div>
+  );
+}
+
+function Widget({
+  title,
+  link,
+  index,
+  children,
+}: {
+  title: string;
+  link?: { href: Route; label: string };
+  index: number;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className={cn(CARD, 'flex flex-col gap-4', ENTER)}
+      style={enterDelay(index)}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-h4 font-semibold text-fg">{title}</h2>
+        {link ? (
+          <Link
+            href={link.href}
+            className="hover:text-link-hover shrink-0 rounded-sm text-caption font-medium text-link transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {link.label}
+          </Link>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Row({
+  leading,
+  title,
+  meta,
+  badge,
+}: {
+  leading: ReactNode;
+  title: string;
+  meta: string;
+  badge?: ReactNode;
+}) {
+  return (
+    <li className="flex items-center gap-3">
+      {leading}
+      <div className="flex min-w-0 flex-1 flex-col gap-px">
+        <p className="truncate text-body-sm font-medium text-fg">{title}</p>
+        <p className="truncate text-caption text-fg-secondary">{meta}</p>
+      </div>
+      {badge}
+    </li>
+  );
+}
+
+function RowIcon({ icon: Icon, urgent }: { icon: LucideIcon; urgent: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'grid size-8 shrink-0 place-items-center rounded-full',
+        urgent ? 'bg-danger-bg text-icon-danger' : 'bg-subtle text-icon-strong',
+      )}
+    >
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function Quiet({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 text-body-sm text-fg-secondary">
+      {Icon ? <Icon aria-hidden className="size-4 text-icon" /> : null}
+      {children}
+    </p>
+  );
+}
+
+type WidgetsProps = { overview: DashboardOverview; now: Date; canOpenAuditLog: boolean };
+
+/** Pending tickets, recent payments, failed video sessions and the activity log. */
+export function DashboardWidgets({ overview, now, canOpenAuditLog }: WidgetsProps) {
+  const widgets: ReactNode[] = [];
+  const { pendingTickets, recentPayments, failedVideoSessions, activity } = overview;
+
+  if (pendingTickets) {
+    widgets.push(
+      <Widget
+        key="tickets"
+        title="Pending tickets"
+        index={widgets.length}
+        link={
+          pendingTickets.total > 0
+            ? { href: '/support' as Route, label: `See all ${formatCount(pendingTickets.total)}` }
+            : undefined
+        }
+      >
+        {pendingTickets.items.length === 0 ? (
+          <Quiet>No tickets waiting for a reply.</Quiet>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {pendingTickets.items.map((ticket) => {
+              const priority = PRIORITY_BADGES[ticket.priority];
+              const meta = [
+                ticket.candidateName,
+                TOPIC_LABELS[ticket.topic],
+                age(ticket.createdAt, now),
+              ];
+              if (ticket.overdue) meta.push('overdue');
+              return (
+                <Row
+                  key={ticket.id}
+                  leading={<RowIcon icon={LifeBuoy} urgent={priority.tone === 'danger'} />}
+                  title={ticketTitle(ticket.reference, ticket.subject)}
+                  meta={meta.join(' · ')}
+                  badge={
+                    <Badge tone={priority.tone} showDot>
+                      {priority.label}
+                    </Badge>
+                  }
+                />
+              );
+            })}
+          </ul>
+        )}
+      </Widget>,
+    );
+  }
+  if (recentPayments) {
+    widgets.push(
+      <Widget key="payments" title="Recent payments" index={widgets.length}>
+        <Quiet icon={CreditCard}>{NOT_TRACKED}</Quiet>
+      </Widget>,
+    );
+  }
+  if (failedVideoSessions) {
+    widgets.push(
+      <Widget key="video" title="Failed video sessions" index={widgets.length}>
+        <Quiet icon={Video}>{NOT_TRACKED}</Quiet>
+      </Widget>,
+    );
+  }
+  if (activity) {
+    widgets.push(
+      <Widget
+        key="activity"
+        title="Activity log"
+        index={widgets.length}
+        link={canOpenAuditLog ? { href: '/audit-logs' as Route, label: 'See all' } : undefined}
+      >
+        {activity.items.length === 0 ? (
+          <Quiet>No activity yet.</Quiet>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {activity.items.map((item) => (
+              <Row
+                key={item.id}
+                leading={
+                  <Avatar
+                    initials={initialsOf(item.administrator.name)}
+                    className="size-6 text-caption"
+                  />
+                }
+                title={item.administrator.name}
+                meta={`${item.description} · ${clockTime(item.createdAt, now)}`}
+              />
+            ))}
+          </ul>
+        )}
+      </Widget>,
+    );
+  }
+
+  if (widgets.length === 0) return null;
+  return <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">{widgets}</div>;
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { DashboardOverviewPage } from '@/features/authentication/components/console-pages';
+import { DashboardOverviewPage } from '@/features/dashboard-overview/components/dashboard-overview-page';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 

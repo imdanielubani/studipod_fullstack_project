@@ -1,0 +1,69 @@
+// Dashboard › Overview, as GET /api/v1/admin/dashboard returns it (studipod-backend
+// src/modules/admin/dashboard). Parts the administrator's role can't open are left out.
+
+/** A figure the platform doesn't record yet (payments, subscriptions, sessions, video). */
+export type Untracked = { tracked: false };
+export type Count = { tracked: true; value: number };
+
+export const SUPPORT_TOPICS = [
+  'video',
+  'sessions',
+  'partners',
+  'billing',
+  'account',
+  'messages',
+  'exams',
+  'other',
+] as const;
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
+
+export const SUPPORT_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+export type SupportPriority = (typeof SUPPORT_PRIORITIES)[number];
+
+export type PendingTicket = {
+  id: string;
+  /** "TCK-1042". */
+  reference: string;
+  subject: string;
+  candidateName: string;
+  topic: SupportTopic;
+  priority: SupportPriority;
+  overdue: boolean;
+  createdAt: string;
+};
+
+export type ActivityItem = {
+  id: string;
+  administrator: { id: string | null; name: string };
+  /** "Signed in from Lagos, NG". */
+  description: string;
+  createdAt: string;
+};
+
+export type DashboardOverview = {
+  /** When the numbers were read. */
+  generatedAt: string;
+  now: {
+    activeNow?: Count;
+    sessionsInProgress?: Untracked;
+    openTickets?: Count;
+  };
+  kpis: {
+    totalUsers?: Count & { newLast30Days: number };
+    activeUsers?: Count & { percentOfUsers: number };
+    newRegistrations?: Count & { previous30Days: number };
+    activeSubscriptions?: Untracked;
+    monthlyRecurringRevenue?: Untracked;
+    studySessions?: Untracked;
+    videoMinutes?: Untracked;
+    openTickets?: Count & { overdue: number };
+  };
+  pendingTickets?: { tracked: true; total: number; items: PendingTicket[] };
+  recentPayments?: Untracked;
+  failedVideoSessions?: Untracked;
+  activity?: { tracked: true; items: ActivityItem[] };
+};
+
+export interface DashboardApi {
+  getOverview(): Promise<DashboardOverview>;
+}
