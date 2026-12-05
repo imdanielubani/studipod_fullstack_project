@@ -63,6 +63,7 @@ model Administrator {
   catalogueProfessions CatalogueProfession[]     @relation("CatalogueProfessionEditor")
   catalogueRequests    CatalogueRequest[]        @relation("CatalogueRequestResolver")
   catalogueImports     CatalogueImport[]
+  supportTickets       SupportTicket[]           @relation("SupportTicketAssignee")
 
   @@map("administrators")
 }
@@ -312,6 +313,7 @@ model User {
   identities          UserIdentity[]
   onboarding          CandidateOnboarding?
   catalogueRequests   CatalogueRequestAsker[]
+  supportTickets      SupportTicket[]
 
   @@map("users")
 }
@@ -647,4 +649,78 @@ model CatalogueImport {
 
   @@index([createdAt])
   @@map("catalogue_imports")
+}
+
+// -----------------------------------------------------------------------------
+// Support: tickets candidates send from Help › Contact support in the webapp.
+// The admin dashboard counts and lists them (Open tickets, Pending tickets).
+// -----------------------------------------------------------------------------
+
+enum SupportTicketTopic {
+  VIDEO
+  SESSIONS
+  PARTNERS
+  BILLING
+  ACCOUNT
+  MESSAGES
+  EXAMS
+  OTHER
+}
+
+/// Reply targets: Urgent 1 h, High 4 h, Normal 8 h, Low 24 h.
+enum SupportTicketPriority {
+  URGENT
+  HIGH
+  NORMAL
+  LOW
+}
+
+enum SupportTicketStatus {
+  /// Waiting for a reply from support.
+  OPEN
+  /// Support replied and is waiting for the candidate.
+  AWAITING_CANDIDATE
+  RESOLVED
+  CLOSED
+}
+
+model SupportTicket {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  /// Shown to people as TCK-<number> (admin) or #<number> (candidate).
+  number           Int                   @unique @default(autoincrement())
+  userId           String                @map("user_id") @db.Uuid
+  topic            SupportTicketTopic
+  priority         SupportTicketPriority @default(NORMAL)
+  status           SupportTicketStatus   @default(OPEN)
+  subject          String                @db.VarChar(120)
+  message          String                @db.VarChar(2000)
+  /// The study session the candidate picked, as they saw it ("Physiology SOE with Maya Thompson · Sun 29 Nov, 14:00").
+  relatedSession   String?               @map("related_session") @db.VarChar(200)
+  /// Browser and device, only when the candidate ticked "Include device details".
+  deviceDetails    String?               @map("device_details") @db.VarChar(512)
+  assignedToId     String?               @map("assigned_to_id") @db.Uuid
+  firstRespondedAt DateTime?             @map("first_responded_at") @db.Timestamptz(3)
+  resolvedAt       DateTime?             @map("resolved_at") @db.Timestamptz(3)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo Administrator?           @relation("SupportTicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  screenshot SupportTicketScreenshot?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("support_tickets")
+}
+
+/// The optional screenshot of a ticket. Kept in the database, never in the public bucket.
+model SupportTicketScreenshot {
+  ticketId    String   @id @map("ticket_id") @db.Uuid
+  contentType String   @map("content_type") @db.VarChar(20)
+  data        Bytes
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("support_ticket_screenshots")
 }

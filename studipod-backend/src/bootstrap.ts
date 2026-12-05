@@ -87,6 +87,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           "The signed-in administrator's own account (My profile and Security): profile, active sessions, sign-in activity and change password. Every route needs the access token.",
         )
         .addTag(
+          'Admin dashboard',
+          'Sidebar › Dashboard › Overview: counts and short lists from real records (candidates, support tickets, administrator activity), filtered by the role’s permissions. Needs dashboard.view.',
+        )
+        .addTag(
           'Admin catalogue',
           'Sidebar › Examinations: the exam catalogue, professions and education levels, the onboarding taxonomy (countries, regions and time zones, languages, profession groups) and candidates’ “Request it” requests. Reading needs exams.view; changes need exams.manage and are audited.',
         )
@@ -119,6 +123,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         .addTag(
           'My exams',
           'Webapp My examinations (design 13): the exams a candidate prepares for, kept in their onboarding exam answer. Add from the directory, remove, and save subjects and weak areas. Needs the candidate access token.',
+        )
+        .addTag(
+          'Support',
+          'Webapp Help › Contact support: send a ticket (with an optional screenshot) and list your own tickets. Tickets appear on the admin dashboard. Needs the candidate access token.',
         )
         .addTag(
           'Catalogue',

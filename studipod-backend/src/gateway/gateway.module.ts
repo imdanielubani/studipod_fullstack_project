@@ -23,6 +23,8 @@ import { OnboardingMatchingService } from './onboarding/onboarding-matching.serv
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
 import { OnboardingController } from './onboarding/onboarding.controller';
 import { OnboardingService } from './onboarding/onboarding.service';
+import { SupportTicketsService } from './support/support-tickets.service';
+import { SupportController } from './support/support.controller';
 
 /**
  * The webapp gateway: every endpoint the candidate webapp (PWA) calls lives in
@@ -46,6 +48,7 @@ import { OnboardingService } from './onboarding/onboarding.service';
     CatalogueController,
     ExamsController,
     MyExamsController,
+    SupportController,
   ],
   providers: [
     CandidateSessionService,
@@ -57,6 +60,7 @@ import { OnboardingService } from './onboarding/onboarding.service';
     OnboardingMatchingService,
     OnboardingPhotoService,
     CandidateExamsService,
+    SupportTicketsService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,
