@@ -213,7 +213,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             pushedPage ? 'max-md:p-0' : 'p-4',
           )}
         >
-          <div className="flex w-full flex-1 flex-col gap-4 md:gap-6">
+          {/* A page marked data-fill-height (Find partners) fits here and scrolls inside. */}
+          <div className="flex w-full flex-1 flex-col gap-4 md:gap-6 md:has-[[data-fill-height]]:min-h-0">
             {pushedPage ? null : <ShellBanner data={data} isEmailVerified={isEmailVerified} />}
             {children}
           </div>

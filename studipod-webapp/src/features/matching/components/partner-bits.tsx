@@ -51,3 +51,10 @@ export const TEXTAREA = cn(
 
 /** White bordered card that most of the page sits on. */
 export const CARD = 'rounded-2xl border border-line bg-surface';
+
+/**
+ * Tablet and desktop: the one part of Find partners that scrolls, without a scrollbar.
+ * The 4px of padding, taken back with negative margins, keeps focus rings from being cut.
+ */
+export const SCROLL_AREA =
+  'scrollbar-none md:-m-1 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:p-1';

@@ -6,6 +6,7 @@ import { useId, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { cn } from '@/lib/utilities/cn';
 
 import {
   DEFAULT_FILTERS,
@@ -26,6 +27,7 @@ import { type ConnectState } from './discover/candidate-card';
 import { ConnectDialog } from './discover/connect-dialog';
 import { DiscoverView } from './discover/discover-view';
 import { RequestLimitDialog } from './discover/request-limit-dialog';
+import { SCROLL_AREA } from './partner-bits';
 import type { PartnerAction } from './my-partners/partner-actions-menu';
 import {
   BlockPartnerDialog,
@@ -230,8 +232,10 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
   })();
 
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
-      <header className="hidden flex-col gap-1.5 md:flex">
+    // Tablet and desktop: fills the page area, which then never scrolls. The title, tabs,
+    // search and filters stay still; only the list inside the tab scrolls.
+    <div data-fill-height className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:gap-6">
+      <header className="hidden shrink-0 flex-col gap-1.5 md:flex">
         <h1 className="text-h1 font-bold text-fg">{t('title')}</h1>
         <p className="text-body-md text-fg-secondary">{t('subtitle')}</p>
       </header>
@@ -241,7 +245,7 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
         Phones: pinned under the fixed top bar (Discover adds its search below), so only the
         list scrolls.
       */}
-      <div className="sticky top-14 z-20 -mx-4 -mt-4 -mb-3 bg-canvas px-4 pt-4 pb-3 md:static md:m-0 md:bg-transparent md:p-0">
+      <div className="sticky top-14 z-20 -mx-4 -mt-4 -mb-3 bg-canvas px-4 pt-4 pb-3 md:static md:m-0 md:shrink-0 md:bg-transparent md:p-0">
         <PartnersTabs
           value={tab}
           counts={{ partners: partners.length, requests: received.length }}
@@ -255,7 +259,11 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
         id={idFor(tab).panel}
         role="tabpanel"
         aria-labelledby={idFor(tab).tab}
-        className="animate-fade-in"
+        className={cn(
+          'animate-fade-in md:flex md:min-h-0 md:flex-1 md:flex-col',
+          // Discover scrolls its own list; the other tabs scroll as a whole.
+          tab !== 'discover' && SCROLL_AREA,
+        )}
       >
         {panel}
       </div>

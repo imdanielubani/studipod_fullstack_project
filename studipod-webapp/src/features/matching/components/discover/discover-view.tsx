@@ -26,7 +26,7 @@ import {
   type DiscoverFilters,
   type SortOption,
 } from '../../lib/sample-partners';
-import { CARD } from '../partner-bits';
+import { CARD, SCROLL_AREA } from '../partner-bits';
 import { CandidateCard, type ConnectState } from './candidate-card';
 import {
   CandidateGridSkeleton,
@@ -220,10 +220,15 @@ export function DiscoverView({
   })();
 
   return (
-    <div className="flex items-start gap-6">
+    // Tablet and desktop: the filters, search and sort stay still; only "Recommended for
+    // you" and its cards scroll (phones keep the search pinned under the tabs instead).
+    <div className="flex items-start gap-6 md:min-h-0 md:flex-1 md:items-stretch">
       <aside
         aria-label={t('filters.title')}
-        className={cn(CARD, 'sticky top-4 hidden w-[272px] shrink-0 flex-col gap-5 p-5 xl:flex')}
+        className={cn(
+          CARD,
+          'scrollbar-none hidden w-[272px] shrink-0 flex-col gap-5 self-start overflow-y-auto overscroll-contain p-5 xl:flex xl:max-h-full',
+        )}
       >
         <div className="flex items-center justify-between">
           <h2 className="text-h4 font-semibold text-fg">{t('filters.title')}</h2>
@@ -238,11 +243,11 @@ export function DiscoverView({
         <FilterFields filters={filters} onChange={patchFilters} />
       </aside>
 
-      <div className="@container/results flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
+      <div className="@container/results flex min-w-0 flex-1 flex-col gap-4 md:min-h-0 md:gap-5">
         {isBannerShown ? (
           <div
             role="status"
-            className="flex animate-fade-in items-start gap-3 rounded-xl border border-info-subtle bg-info-bg p-3 md:items-center md:px-4"
+            className="flex shrink-0 animate-fade-in items-start gap-3 rounded-xl border border-info-subtle bg-info-bg p-3 md:items-center md:px-4"
           >
             <ShellIcon name="mail" size={18} className="mt-0.5 shrink-0 text-link md:mt-0" />
             <p className="flex-1 text-body-sm text-fg">{t('discover.verify')}</p>
@@ -265,7 +270,7 @@ export function DiscoverView({
         ) : null}
 
         {/* Phones: pinned right below the tabs (see FindPartners), so only the cards scroll. */}
-        <div className="sticky top-[124px] z-10 -mx-4 -mt-4 -mb-4 flex flex-col gap-3 bg-canvas px-4 py-4 md:static md:m-0 md:gap-4 md:bg-transparent md:p-0">
+        <div className="sticky top-[124px] z-10 -mx-4 -mt-4 -mb-4 flex flex-col gap-3 bg-canvas px-4 py-4 md:static md:m-0 md:shrink-0 md:gap-4 md:bg-transparent md:p-0">
           <div className="flex gap-3 md:flex-wrap">
             <div className="relative min-w-0 flex-1 md:flex-[1_1_220px]">
               <label htmlFor={searchId} className="sr-only">
@@ -350,35 +355,37 @@ export function DiscoverView({
           ) : null}
         </div>
 
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2
-              ref={headingRef}
-              tabIndex={-1}
-              className="text-h4 font-semibold text-fg focus:outline-none md:text-h3"
-            >
-              {heading}
-            </h2>
-            {status === 'ready' && results.length > 0 ? (
-              <p className="text-caption text-fg-secondary md:text-body-sm">{summary}</p>
-            ) : null}
+        <div className={cn('flex flex-col gap-4 md:gap-5', SCROLL_AREA)}>
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-h4 font-semibold text-fg focus:outline-none md:text-h3"
+              >
+                {heading}
+              </h2>
+              {status === 'ready' && results.length > 0 ? (
+                <p className="text-caption text-fg-secondary md:text-body-sm">{summary}</p>
+              ) : null}
+            </div>
+            <FilterMenu
+              prefix=""
+              menuLabel={t('sort.menu')}
+              options={sortOptions}
+              value={sort}
+              onChange={setSort}
+              align="end"
+              className="shrink-0 md:hidden [&>button]:w-auto"
+            />
           </div>
-          <FilterMenu
-            prefix=""
-            menuLabel={t('sort.menu')}
-            options={sortOptions}
-            value={sort}
-            onChange={setSort}
-            align="end"
-            className="shrink-0 md:hidden [&>button]:w-auto"
-          />
+
+          {resultsContent}
         </div>
 
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
-
-        {resultsContent}
       </div>
 
       <FiltersDrawer

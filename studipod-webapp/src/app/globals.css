@@ -327,6 +327,21 @@
 }
 
 /*
+ * Onboarding shows no scrollbar anywhere: the page, the steps, the sidebar and the lists
+ * inside them (country list, pickers) still scroll by wheel, touch and keyboard.
+ */
+html:has([data-onboarding]),
+[data-onboarding],
+[data-onboarding] * {
+  scrollbar-width: none;
+}
+html:has([data-onboarding])::-webkit-scrollbar,
+[data-onboarding]::-webkit-scrollbar,
+[data-onboarding] *::-webkit-scrollbar {
+  display: none;
+}
+
+/*
  * Staggered entrance for a group the candidate sees occasionally (a form, a step): each child
  * fades and rises 40ms after the previous one. Decorative only — never blocks interaction.
  */

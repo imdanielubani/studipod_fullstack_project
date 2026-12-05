@@ -71,7 +71,10 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:bg-subtle md:p-8 lg:h-dvh lg:min-h-[640px] phone-landscape:bg-surface phone-landscape:p-0">
+    <div
+      data-onboarding
+      className="flex min-h-dvh flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:bg-subtle md:p-8 lg:h-dvh lg:min-h-[640px] phone-landscape:bg-surface phone-landscape:p-0"
+    >
       <div className="flex flex-1 flex-col md:rounded-2xl md:bg-surface md:p-4 md:shadow-elevation-sm lg:min-h-0 lg:flex-row phone-landscape:rounded-none phone-landscape:p-0 phone-landscape:shadow-none">
         {/* Phones and tablet: brand band. */}
         <header className="flex flex-col gap-3 px-5 py-4 bg-brand-glow md:gap-[14px] md:rounded-xl md:px-8 md:py-6 lg:hidden phone-landscape:rounded-none phone-landscape:py-4">
