@@ -6,8 +6,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { cn } from '@/lib/utilities/cn';
 
 import type { Country, CountryCode } from '../../api';
-import { CheckBox } from './check-box';
 import { Flag } from './flag';
+import { RadioDot } from './radio-dot';
 
 /** Rows that rise in when the picker opens; the rest are off screen anyway. */
 const STAGGERED_ROWS = 12;
@@ -20,19 +20,19 @@ type Section = { key: string; title: string; countries: readonly Country[] };
 
 type CountryListProps = {
   countries: readonly Country[];
-  /** Staged selection, in the order it was made. */
-  selected: readonly CountryCode[];
-  onToggle: (code: CountryCode) => void;
-  /** Phones: 44px rows with a 20px checkbox and 14/20 names. */
+  /** The staged country, or null. */
+  selected: CountryCode | null;
+  onChoose: (code: CountryCode) => void;
+  /** Phones: 44px rows with a 20px radio and 14/20 names. */
   isPhone: boolean;
 };
 
 /**
- * Browse mode of "Add countries": a SELECTED section, then A–Z sections, with an alphabet
+ * Browse mode of "Choose your country": a SELECTED section, then A–Z sections, with an alphabet
  * index that jumps to a letter and follows the scroll position. Rows stagger in once when
  * the picker opens.
  */
-export function CountryList({ countries, selected, onToggle, isPhone }: CountryListProps) {
+export function CountryList({ countries, selected, onChoose, isPhone }: CountryListProps) {
   const t = useTranslations('Onboarding.Location.Picker');
   const scrollRef = useRef<HTMLDivElement>(null);
   const isOpening = useOpeningWindow();
@@ -50,7 +50,7 @@ export function CountryList({ countries, selected, onToggle, isPhone }: CountryL
       countries: items,
     }));
   }, [countries]);
-  const chosen = selected.flatMap((code) => byCode.get(code) ?? []);
+  const chosen = selected === null ? [] : [byCode.get(selected)].flatMap((item) => item ?? []);
 
   const [currentLetter, setCurrentLetter] = useState(sections[0]?.key ?? '');
 
@@ -86,9 +86,12 @@ export function CountryList({ countries, selected, onToggle, isPhone }: CountryL
         <CountryRow
           key={`${sectionKey}-${country.code}`}
           country={country}
-          checked={selected.includes(country.code)}
-          onToggle={onToggle}
+          checked={selected === country.code}
+          onChoose={onChoose}
           isPhone={isPhone}
+          // The chosen country is listed twice (SELECTED and its letter): separate groups keep
+          // both rows checked.
+          group={sectionKey === 'selected' ? 'picker-country-selected' : 'picker-country'}
           staggerIndex={isOpening && index < STAGGERED_ROWS ? index : null}
         />
       );
@@ -145,18 +148,21 @@ export function CountryList({ countries, selected, onToggle, isPhone }: CountryL
 type CountryRowProps = {
   country: Country;
   checked: boolean;
-  onToggle: (code: CountryCode) => void;
+  onChoose: (code: CountryCode) => void;
   isPhone: boolean;
+  /** Radio group name. */
+  group?: string;
   /** Position in the opening stagger, or null once the list has settled. */
   staggerIndex?: number | null;
 };
 
-/** One country in the picker: checkbox, flag and name; ticked rows turn brand-soft. */
+/** One country in the picker: radio, flag and name; the chosen row turns brand-soft. */
 export function CountryRow({
   country,
   checked,
-  onToggle,
+  onChoose,
   isPhone,
+  group = 'picker-country',
   staggerIndex = null,
 }: CountryRowProps) {
   const style: CSSProperties | undefined =
@@ -173,12 +179,21 @@ export function CountryRow({
       )}
     >
       <input
-        type="checkbox"
+        type="radio"
+        name={group}
+        value={country.code}
         checked={checked}
-        onChange={() => onToggle(country.code)}
+        onChange={() => onChoose(country.code)}
         className="sr-only"
       />
-      <CheckBox checked={checked} className={isPhone ? 'size-5' : undefined} />
+      <RadioDot
+        checked={checked}
+        className={
+          isPhone
+            ? cn('size-5', checked && 'shadow-[inset_0_0_0_5px_var(--color-border-focus)]')
+            : undefined
+        }
+      />
       <Flag code={country.code} />
       <span
         className={cn(

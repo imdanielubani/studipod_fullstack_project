@@ -7,23 +7,25 @@
 With `NEXT_PUBLIC_AUTH_MOCK=false` and `NEXT_PUBLIC_API_URL` set, onboarding uses the real
 API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 
-| Operation          | Route (`<API_URL>/…`)                                                | Auth         |
-| ------------------ | -------------------------------------------------------------------- | ------------ |
-| Get progress       | `GET onboarding`                                                     | Access token |
-| Save step          | `PUT onboarding/steps/{step}` (body: the answer; none for `welcome`) | Access token |
-| Skip step          | `POST onboarding/steps/{step}/skip`                                  | Access token |
-| Restart            | `POST onboarding/restart`                                            | Access token |
-| Finish             | `POST onboarding/finish`                                             | Access token |
-| Home intro seen    | `POST onboarding/home-intro/seen` (no body, 204)                     | Access token |
-| Upload photo       | `PUT onboarding/photo` (multipart, field `photo`)                    | Access token |
-| List countries     | `GET catalogue/countries`                                            | None         |
-| List regions       | `GET catalogue/countries/{code}/regions`                             | None         |
-| Search professions | `GET catalogue/professions?query=`                                   | None         |
-| Request profession | `POST catalogue/professions/requests` (202)                          | Access token |
-| Education levels   | `GET catalogue/education-levels`                                     | None         |
-| List exams         | `GET catalogue/exams?countries=GB,US`                                | None         |
-| Request exam       | `POST catalogue/exams/requests` (202)                                | Access token |
-| List languages     | `GET catalogue/languages`                                            | None         |
+| Operation             | Route (`<API_URL>/…`)                                                | Auth         |
+| --------------------- | -------------------------------------------------------------------- | ------------ |
+| Get progress          | `GET onboarding`                                                     | Access token |
+| Save step             | `PUT onboarding/steps/{step}` (body: the answer; none for `welcome`) | Access token |
+| Skip step             | `POST onboarding/steps/{step}/skip`                                  | Access token |
+| Restart               | `POST onboarding/restart`                                            | Access token |
+| Finish                | `POST onboarding/finish`                                             | Access token |
+| Home intro seen       | `POST onboarding/home-intro/seen` (no body, 204)                     | Access token |
+| Upload photo          | `PUT onboarding/photo` (multipart, field `photo`)                    | Access token |
+| List countries        | `GET catalogue/countries`                                            | None         |
+| List regions          | `GET catalogue/countries/{code}/regions`                             | None         |
+| Profession categories | `GET catalogue/profession-categories`                                | None         |
+| Search professions    | `GET catalogue/professions?query=&category=`                         | None         |
+| Get profession        | `GET catalogue/professions/{id}` (404 when unknown)                  | None         |
+| Request profession    | `POST catalogue/professions/requests` (202)                          | Access token |
+| Education levels      | `GET catalogue/education-levels`                                     | None         |
+| List exams            | `GET catalogue/exams?countries=GB,US`                                | None         |
+| Request exam          | `POST catalogue/exams/requests` (202)                                | Access token |
+| List languages        | `GET catalogue/languages`                                            | None         |
 
 ## Flow
 
@@ -40,22 +42,24 @@ Exam days → Visibility → Finding partners → All set (or No matches yet) �
 
 ## Operations
 
-| Operation          | Input                                  | Success                                  |
-| ------------------ | -------------------------------------- | ---------------------------------------- |
-| Get progress       | none                                   | `OnboardingProgress`                     |
-| Save step          | step id, the step's answer             | `OnboardingProgress`                     |
-| Skip step          | step id                                | `OnboardingProgress`                     |
-| Restart            | none                                   | `OnboardingProgress` (empty)             |
-| Finish             | none                                   | progress and suggested partners (0 to n) |
-| List countries     | none                                   | 195 countries (ISO alpha-2, name)        |
-| List regions       | country                                | `region` or `state` list with timezones  |
-| Search professions | query (empty: popular list)            | professions with group                   |
-| Request profession | name                                   | none                                     |
-| Education levels   | none                                   | levels with optional hint and short name |
-| List exams         | the candidate's countries              | exams per country                        |
-| Request exam       | country, exam name, details (optional) | none                                     |
-| List languages     | none                                   | languages                                |
-| Upload photo       | JPG or PNG, up to 5 MB                 | `OnboardingProgress` (`hasPhoto`)        |
+| Operation             | Input                                  | Success                                  |
+| --------------------- | -------------------------------------- | ---------------------------------------- |
+| Get progress          | none                                   | `OnboardingProgress`                     |
+| Save step             | step id, the step's answer             | `OnboardingProgress`                     |
+| Skip step             | step id                                | `OnboardingProgress`                     |
+| Restart               | none                                   | `OnboardingProgress` (empty)             |
+| Finish                | none                                   | progress and suggested partners (0 to n) |
+| List countries        | none                                   | 195 countries (ISO alpha-2, name)        |
+| List regions          | country                                | `region` or `state` list with timezones  |
+| Profession categories | none                                   | categories in order (Medical, Tech, …)   |
+| Search professions    | query, category (optional)             | professions with their category          |
+| Get profession        | profession id                          | name and category (restores the answer)  |
+| Request profession    | name                                   | none                                     |
+| Education levels      | none                                   | levels with optional hint and short name |
+| List exams            | the candidate's countries              | exams per country                        |
+| Request exam          | country, exam name, details (optional) | none                                     |
+| List languages        | none                                   | languages                                |
+| Upload photo          | JPG or PNG, up to 5 MB                 | `OnboardingProgress` (`hasPhoto`)        |
 
 `OnboardingProgress` carries the current step, the completed steps, every saved answer, a
 **server-formatted summary per step** for the sidebar ("United Kingdom · London",
@@ -69,11 +73,11 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 
 | Step                  | Answer                                                                                                                                 |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Where you are         | countries (1+), home country (required when 2+), region id, IANA timezone                                                              |
-| Profession            | profession id, education level id (both optional)                                                                                      |
+| Where you are         | the one country the candidate lives in (sent as `countries: [code]` and `homeCountry`), region id, IANA timezone                       |
+| Profession            | profession id, education level id (both optional); the category is chosen first on screen and comes from the profession                |
 | Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary; or none, with `requestedExams`, when the exam is not listed |
 | Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                                  |
-| Study style           | languages (first is main), session length 30/45/60/90, partner level similar or any                                                    |
+| Study style           | languages (first is main), session length 30/45/60/90 or a custom 5 to 180 minutes, partner level similar or any                       |
 | Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day                |
 | Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                                        |
 

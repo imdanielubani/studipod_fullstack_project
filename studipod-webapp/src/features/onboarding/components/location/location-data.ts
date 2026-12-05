@@ -43,7 +43,13 @@ export function normalise(text: string): string {
     .trim();
 }
 
-/** Toggles a code, keeping the order in which countries were chosen. */
-export function toggleCode(codes: readonly CountryCode[], code: CountryCode): CountryCode[] {
-  return codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code];
+/**
+ * A normalised search matches the start of the name or of any word in it: "gha" finds Ghana
+ * (not Afghanistan), "kingdom" finds United Kingdom.
+ */
+export function matchesCountry(name: string, needle: string): boolean {
+  const text = normalise(name);
+  return (
+    text.startsWith(needle) || text.split(/[\s\-’'(]+/).some((word) => word.startsWith(needle))
+  );
 }

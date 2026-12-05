@@ -1,9 +1,13 @@
 {
   "Profession": {
     "title": "What’s your profession?",
-    "subtitle": "We use this to match you with people in a similar field — not just medicine. It shows on your profile unless you hide it.",
+    "subtitle": "Choose your category first, then your profession from that category. We match you with people in a similar field. It shows on your profile unless you hide it.",
+    "categoryLabel": "Category",
+    "categoryPlaceholder": "Choose a category",
+    "categorySheetTitle": "Choose your category",
     "professionLabel": "Profession",
     "professionPlaceholder": "Choose your profession",
+    "professionNeedsCategory": "Choose a category first",
     "professionSheetTitle": "Choose your profession",
     "searchPlaceholder": "Search professions",
     "educationLabel": "Educational level",

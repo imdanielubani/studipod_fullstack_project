@@ -24,6 +24,18 @@ Design `11 · Onboarding & Profile Setup`. Code: `src/features/onboarding`, rout
 Every step renders inside `StepFrame`: title, content, Back, Skip and the primary button,
 with "Saving…" and "Try again".
 
+## Step notes
+
+- **Where you are:** one country, from nine tiles or "Other country" (a search of all 195;
+  a popup on tablet and desktop, a full screen on phones). A country found by search joins
+  the tiles, chosen, with "Country set to …". The region or state then sets the timezone.
+- **Profession:** Category first (Medical, Tech, Art, Law, Business & finance, …), then a
+  profession from that category with search and "Request it". A saved profession brings
+  back its category; a new category clears the profession.
+- **Study style:** 30, 45, 60, 90 min or Custom. Custom opens a popup (a sheet on phones)
+  for 5 to 180 whole minutes; once set, "Custom: 75 minutes · Change" shows under the
+  control. Cancelling a first custom length keeps the previous length.
+
 ## Motion
 
 - **Steps:** Continue slides the next step in from the right, Back from the left (React

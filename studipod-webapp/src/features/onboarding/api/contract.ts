@@ -78,6 +78,19 @@ export type LocationAnswer = {
   timezone: string;
 };
 
+/** A profession group, chosen before the profession on step 3 ("Medical", "Tech"). */
+export type ProfessionCategory = {
+  id: string;
+  label: string;
+};
+
+/** One profession with the category it belongs to (restores a saved answer). */
+export type Profession = {
+  id: string;
+  label: string;
+  categoryId: string;
+};
+
 export type ProfessionAnswer = {
   professionId: string | null;
   educationLevelId: string | null;
@@ -104,8 +117,11 @@ export type SubjectsAnswer = {
   weakAreas: readonly string[];
 };
 
+/** The preset lengths; any whole number of minutes in the custom range is also allowed. */
 export const SESSION_LENGTHS = [30, 45, 60, 90] as const;
-export type SessionLength = (typeof SESSION_LENGTHS)[number];
+export const CUSTOM_SESSION_RANGE = { min: 5, max: 180 } as const;
+/** Whole minutes, 5 to 180. */
+export type SessionLength = number;
 
 export const PARTNER_LEVELS = ['similar', 'any'] as const;
 export type PartnerLevel = (typeof PARTNER_LEVELS)[number];
@@ -207,8 +223,15 @@ export type OnboardingApi = {
 
   listCountries(): Promise<readonly Country[]>;
   listRegions(country: CountryCode): Promise<RegionCatalogue>;
-  /** Popular professions when `query` is empty, otherwise a search of the full list. */
-  searchProfessions(query: string): Promise<readonly CatalogueItem[]>;
+  /** Categories in order; each has at least one profession to choose. */
+  listProfessionCategories(): Promise<readonly ProfessionCategory[]>;
+  /**
+   * Without a category: popular professions when `query` is empty, otherwise a search of the
+   * full list. With one: every profession in it (popular first), or a search within it.
+   */
+  searchProfessions(query: string, categoryId?: string): Promise<readonly CatalogueItem[]>;
+  /** One profession with its category, or null when it isn't in the catalogue. */
+  getProfession(id: string): Promise<Profession | null>;
   requestProfession(input: { name: string }): Promise<void>;
   listEducationLevels(): Promise<readonly CatalogueItem[]>;
   listExams(countries: readonly CountryCode[]): Promise<readonly Exam[]>;

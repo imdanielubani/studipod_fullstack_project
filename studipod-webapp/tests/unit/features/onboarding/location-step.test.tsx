@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OnboardingProgress } from '@/features/onboarding/api';
 import * as api from '@/features/onboarding/api';
+import { matchesCountry } from '@/features/onboarding/components/location/location-data';
 import {
   formatGmtOffset,
   formatZoneTime,
@@ -70,39 +71,39 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+function countryGroup() {
+  return screen.getByRole('radiogroup', { name: 'Country' });
+}
+
+function isChosen(name: string): boolean {
+  return (within(countryGroup()).getByRole('radio', { name }) as HTMLInputElement).checked;
+}
+
 describe('LocationStep', () => {
-  it('starts with the nine default countries and the United Kingdom chosen', async () => {
+  it('starts with the nine default countries as one choice, the United Kingdom chosen', async () => {
     renderStep();
 
     expect(screen.getByRole('heading', { name: 'Where are you based?' })).toBeTruthy();
-    const group = screen.getByRole('group', { name: 'Countries' });
-    expect(within(group).getAllByRole('checkbox')).toHaveLength(9);
-    expect(
-      (within(group).getByRole('checkbox', { name: 'United Kingdom' }) as HTMLInputElement).checked,
-    ).toBe(true);
-    expect(screen.getByText('1 selected')).toBeTruthy();
+    expect(screen.getByText('Choose one')).toBeTruthy();
+    expect(within(countryGroup()).getAllByRole('radio')).toHaveLength(9);
+    expect(isChosen('United Kingdom')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Other country' })).toBeTruthy();
+    expect(screen.queryByText('None chosen')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.getByText('Set automatically from your region')).toBeTruthy();
     expect(await screen.findByText('Choose your region')).toBeTruthy();
   });
 
-  it('asks for a country, then a region, and focuses the first invalid control', async () => {
+  it('asks for a region and focuses it', async () => {
     renderStep();
+    await screen.findByText('Choose your region');
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'United Kingdom' }));
-    expect(screen.getByText('None selected')).toBeTruthy();
-    expect(screen.getByText('Choose a country first')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(screen.getByText('Choose at least one country to continue')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'United Kingdom' }));
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'United Kingdom' }));
-    expect(screen.queryByText('Choose at least one country to continue')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('Choose your region to set your timezone')).toBeTruthy();
   });
 
-  it('sets the timezone from the region and saves the answer', async () => {
+  it('sets the timezone from the region and saves the one country', async () => {
     const saveStep = await spySave();
     renderStep();
 
@@ -125,31 +126,25 @@ describe('LocationStep', () => {
     );
   });
 
-  it('asks which country is home when there are two, and follows it for the region', async () => {
+  it('switches country with a tile, and the region follows it', async () => {
     const saveStep = await spySave();
     renderStep();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'United States' }));
-    expect(screen.getByText('You’ll see exams from UK and US.')).toBeTruthy();
-    const home = screen.getByRole('group', { name: 'Which country do you live in?' });
-    expect(
-      (within(home).getByRole('radio', { name: /United Kingdom/ }) as HTMLInputElement).checked,
-    ).toBe(true);
-
-    fireEvent.click(within(home).getByRole('radio', { name: /United States/ }));
+    fireEvent.click(within(countryGroup()).getByRole('radio', { name: 'United States' }));
+    expect(isChosen('United States')).toBe(true);
+    expect(isChosen('United Kingdom')).toBe(false);
     expect(await screen.findByText('State')).toBeTruthy();
     await chooseRegion('Florida');
 
     expect(
       await screen.findByText('Florida has two timezones — pick the one you live in.'),
     ).toBeTruthy();
-    const central = screen.getByRole('radio', { name: /Central time \(Panhandle\)/ });
-    fireEvent.click(central);
+    fireEvent.click(screen.getByRole('radio', { name: /Central time \(Panhandle\)/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() =>
       expect(saveStep).toHaveBeenCalledWith('location', {
-        countries: ['GB', 'US'],
+        countries: ['US'],
         homeCountry: 'US',
         regionId: 'florida',
         timezone: 'America/Chicago',
@@ -157,57 +152,59 @@ describe('LocationStep', () => {
     );
   });
 
-  it('adds a country through search as a new tile and confirms it', async () => {
+  it('chooses another country through search; it joins the tiles, chosen', async () => {
     renderStep();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select countries' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add countries' });
+    fireEvent.click(screen.getByRole('button', { name: 'Other country' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose your country' });
+    expect(within(dialog).getByText('Pick the country you live in.')).toBeTruthy();
     const search = await within(dialog).findByRole('searchbox', { name: 'Search 195 countries' });
 
     fireEvent.change(search, { target: { value: 'Englnd' } });
     expect(await within(dialog).findByText('No countries match “Englnd”')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear search' }));
 
-    fireEvent.change(search, { target: { value: 'ghana' } });
+    fireEvent.change(search, { target: { value: 'Gha' } });
     expect(within(dialog).getByText('1 result')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Ghana' }));
-    expect(within(dialog).getByRole('button', { name: 'Remove Ghana' })).toBeTruthy();
-    expect(within(dialog).getByText('2 selected')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Ghana' }));
+    expect((within(dialog).getByRole('radio', { name: 'Ghana' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(within(dialog).queryByText(/selected/)).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
 
-    const group = screen.getByRole('group', { name: 'Countries' });
-    const tiles = within(group).getAllByRole('checkbox');
+    const tiles = within(countryGroup()).getAllByRole('radio');
     expect(tiles).toHaveLength(10);
-    expect((tiles[9] as HTMLInputElement).checked).toBe(true);
-    expect(success).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Ghana added',
-        description: 'You’ll also see exams and partners from Ghana.',
-      }),
-    );
+    expect(isChosen('Ghana')).toBe(true);
+    expect(isChosen('United Kingdom')).toBe(false);
+    expect(success).toHaveBeenCalledWith({
+      id: 'location-country-set',
+      title: 'Country set to Ghana',
+      dismissLabel: 'Close',
+    });
+    expect(await screen.findByText('Choose your region')).toBeTruthy();
   });
 
-  it('discards ticks when the picker is cancelled', async () => {
+  it('keeps the country when the picker is cancelled', async () => {
     renderStep();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select countries' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add countries' });
+    fireEvent.click(screen.getByRole('button', { name: 'Other country' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose your country' });
     await within(dialog).findByText('Selected');
-    fireEvent.click(within(dialog).getAllByRole('checkbox', { name: 'Ireland' })[0]!);
+    fireEvent.click(within(dialog).getAllByRole('radio', { name: 'Ireland' })[0]!);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-    expect((screen.getByRole('checkbox', { name: 'Ireland' }) as HTMLInputElement).checked).toBe(
-      false,
-    );
+    expect(isChosen('United Kingdom')).toBe(true);
+    expect(isChosen('Ireland')).toBe(false);
     expect(success).not.toHaveBeenCalled();
   });
 
-  it('uses short labels and a full-screen picker on phones', async () => {
+  it('brings back a saved country from search, with short copy and a full-screen picker on phones', async () => {
     (globalThis as { __mediaMatches?: boolean }).__mediaMatches = false;
     renderStep(
       progressWith({
         location: {
-          countries: ['GB', 'GH'],
+          countries: ['GH'],
           homeCountry: 'GH',
           regionId: 'greater-accra',
           timezone: 'Africa/Accra',
@@ -215,16 +212,29 @@ describe('LocationStep', () => {
       }),
     );
 
-    const tiles = within(screen.getByRole('group', { name: 'Countries' })).getAllByRole('checkbox');
-    expect(tiles).toHaveLength(10);
+    expect(within(countryGroup()).getAllByRole('radio')).toHaveLength(10);
+    expect(isChosen('Ghana')).toBe(true);
     expect(await screen.findByText(/^Africa\/Accra · GMT\+0$/)).toBeTruthy();
     expect(screen.getByText(/^Set from Greater Accra · now \d\d:\d\d\.$/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select countries' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add countries' });
+    fireEvent.click(screen.getByRole('button', { name: 'Other country' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose your country' });
     expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add countries' })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Choose your country' })).toBeNull(),
+    );
+  });
+});
+
+describe('country search', () => {
+  it('matches the start of the name or of a word in it', () => {
+    expect(matchesCountry('Ghana', 'gha')).toBe(true);
+    expect(matchesCountry('Afghanistan', 'gha')).toBe(false);
+    expect(matchesCountry('United Kingdom', 'kingdom')).toBe(true);
+    expect(matchesCountry('United Kingdom', 'united k')).toBe(true);
+    expect(matchesCountry('Côte d’Ivoire', 'ivoire')).toBe(true);
+    expect(matchesCountry('Guinea-Bissau', 'bissau')).toBe(true);
   });
 });
 

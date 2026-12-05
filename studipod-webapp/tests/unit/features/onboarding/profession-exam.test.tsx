@@ -65,16 +65,58 @@ afterEach(() => {
 });
 
 describe('ProfessionStep', () => {
-  it('saves the chosen profession and educational level', async () => {
+  it('asks for a category first, then saves a profession from it', async () => {
     renderStep(<ProfessionStep progress={progressWith()} />);
 
     expect(screen.getByRole('heading', { name: 'What’s your profession?' })).toBeTruthy();
+    expect(screen.getByText(/Choose your category first/)).toBeTruthy();
     expect(screen.getByText(/Lists are kept up to date by StudiPod/)).toBeTruthy();
+    const profession = screen.getByRole('button', { name: /^Profession/ }) as HTMLButtonElement;
+    expect(profession.disabled).toBe(true);
+    expect(within(profession).getByText('Choose a category first')).toBeTruthy();
+
+    const category = await waitFor(() => {
+      const button = screen.getByRole('button', { name: /^Category/ }) as HTMLButtonElement;
+      if (button.disabled) throw new Error('not ready');
+      return button;
+    });
+    fireEvent.click(category);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Medical',
+      'Tech',
+      'Art',
+      'Law',
+      'Business & finance',
+      'Engineering',
+      'Education',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: 'Tech' }));
 
     fireEvent.click(screen.getByRole('button', { name: /^Profession/ }));
-    const doctor = await screen.findByRole('option', { name: /Medical doctor/ });
-    expect(within(doctor).getByText('Health')).toBeTruthy();
-    fireEvent.click(doctor);
+    const first = await screen.findByRole('option', { name: 'Software engineer' });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Software engineer',
+      'Data analyst or scientist',
+      'Product designer (UX/UI)',
+      'Product manager',
+      'Cyber security analyst',
+      'IT support specialist',
+      'DevOps or cloud engineer',
+      'Software tester (QA)',
+      'Software product manager',
+    ]);
+    expect(within(first).queryByText('Tech')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search professions' }), {
+      target: { value: 'soft' },
+    });
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Software engineer',
+        'Software tester (QA)',
+        'Software product manager',
+      ]),
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'Software tester (QA)' }));
 
     await waitFor(() =>
       expect(
@@ -88,16 +130,49 @@ describe('ProfessionStep', () => {
 
     await waitFor(() =>
       expect(api.saveStep).toHaveBeenCalledWith('profession', {
-        professionId: 'medical-doctor',
+        professionId: 'software-tester',
         educationLevelId: 'postgraduate',
       }),
     );
   });
 
-  it('offers to request a profession that is not in the list', async () => {
-    renderStep(<ProfessionStep progress={progressWith()} />);
+  it('brings back the saved profession under its category, and a new category clears it', async () => {
+    renderStep(
+      <ProfessionStep
+        progress={progressWith({
+          profession: { professionId: 'radiographer', educationLevelId: null },
+        })}
+      />,
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: /^Profession/ }));
+    const category = await screen.findByRole('button', { name: /^Category.*Medical/ });
+    expect(await screen.findByRole('button', { name: /^Profession.*Radiographer/ })).toBeTruthy();
+
+    fireEvent.click(category);
+    fireEvent.click(screen.getByRole('option', { name: 'Law' }));
+    expect(
+      await screen.findByRole('button', { name: /^Profession.*Choose your profession/ }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(api.saveStep).toHaveBeenCalledWith('profession', {
+        professionId: null,
+        educationLevelId: null,
+      }),
+    );
+  });
+
+  it('offers to request a profession that is not in the list', async () => {
+    renderStep(
+      <ProfessionStep
+        progress={progressWith({
+          profession: { professionId: 'medical-doctor', educationLevelId: null },
+        })}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Profession.*Medical doctor/ }));
     fireEvent.change(await screen.findByRole('combobox', { name: 'Search professions' }), {
       target: { value: 'Marine biologist' },
     });
@@ -109,7 +184,9 @@ describe('ProfessionStep', () => {
         { timeout: 3_000 },
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Request “Marine biologist”' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Request “Marine biologist”' }, { timeout: 3_000 }),
+    );
 
     await waitFor(() =>
       expect(api.requestProfession).toHaveBeenCalledWith({ name: 'Marine biologist' }),

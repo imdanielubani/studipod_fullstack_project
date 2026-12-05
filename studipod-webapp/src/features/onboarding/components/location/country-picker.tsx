@@ -11,28 +11,29 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { Country, CountryCode } from '../../api';
 import { CountryList, CountryRow } from './country-list';
-import { createCountryLookup, normalise, toggleCode } from './location-data';
+import { matchesCountry, normalise } from './location-data';
 
 type CountryPickerProps = {
   open: boolean;
   /** The full catalogue; undefined while it loads. */
   countries: readonly Country[] | undefined;
-  /** Countries chosen on the step when the picker opens. */
-  selected: readonly CountryCode[];
+  /** The country chosen on the step when the picker opens. */
+  selected: CountryCode | null;
   onCancel: () => void;
-  onDone: (selected: CountryCode[]) => void;
+  onDone: (country: CountryCode | null) => void;
 };
 
 /**
- * "Add countries": search all 195 countries. Tablet and desktop: a 560px popup. Phones: a
- * full-screen page with a top bar and a Done bar. Ticks are staged here; Done commits them
- * and Cancel (or the back arrow, Escape) discards them.
+ * "Choose your country": search all 195 countries and pick the one the candidate lives in.
+ * Tablet and desktop: a 560px popup. Phones: a full-screen page with a top bar and a Done
+ * bar. The choice is staged here; Done commits it and Cancel (or the back arrow, Escape)
+ * discards it.
  */
 export function CountryPicker({ open, countries, selected, onCancel, onDone }: CountryPickerProps) {
   const isWide = useMediaQuery(TABLET_UP);
   const titleId = useId();
 
-  // A fresh body per opening, so the staged ticks and the search start from the step.
+  // A fresh body per opening, so the staged choice and the search start from the step.
   const [openings, setOpenings] = useState(0);
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
@@ -135,28 +136,25 @@ type PickerBodyProps = {
   titleId: string;
   isPhone: boolean;
   countries: readonly Country[] | undefined;
-  initial: readonly CountryCode[];
+  initial: CountryCode | null;
   onCancel: () => void;
-  onDone: (selected: CountryCode[]) => void;
+  onDone: (country: CountryCode | null) => void;
 };
 
 function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: PickerBodyProps) {
-  const t = useTranslations('Onboarding.Location');
   const tc = useTranslations('Onboarding.Common');
   const tp = useTranslations('Onboarding.Location.Picker');
-  const [staged, setStaged] = useState<CountryCode[]>(() => [...initial]);
+  const [staged, setStaged] = useState<CountryCode | null>(initial);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const toggle = (code: CountryCode) => setStaged((current) => toggleCode(current, code));
   const clearQuery = () => {
     setQuery('');
     inputRef.current?.focus();
   };
-  const lookup = createCountryLookup(countries);
   const needle = normalise(query);
   const results = needle
-    ? (countries ?? []).filter((item) => normalise(item.name).includes(needle))
+    ? (countries ?? []).filter((item) => matchesCountry(item.name, needle))
     : null;
 
   const search = (
@@ -171,33 +169,12 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
     />
   );
 
-  const chips =
-    staged.length > 0 ? (
-      <div
-        className={cn(
-          'flex flex-wrap items-center gap-2',
-          // Many chips scroll in two rows on phones instead of pushing the list away.
-          isPhone && 'max-h-[60px] shrink-0 overflow-y-auto',
-        )}
-      >
-        {isPhone ? null : <span className="text-caption text-fg-secondary">{tp('selected')}</span>}
-        {staged.map((code) => (
-          <Chip
-            key={code}
-            label={lookup(code).name}
-            removeLabel={tp('remove', { country: lookup(code).name })}
-            onRemove={() => toggle(code)}
-          />
-        ))}
-      </div>
-    ) : null;
-
   let list: ReactNode;
   if (!countries) {
     list = <p className="py-10 text-center text-body-sm text-fg-secondary">{tp('loading')}</p>;
   } else if (results === null) {
     list = (
-      <CountryList countries={countries} selected={staged} onToggle={toggle} isPhone={isPhone} />
+      <CountryList countries={countries} selected={staged} onChoose={setStaged} isPhone={isPhone} />
     );
   } else if (results.length === 0) {
     list = <NoResults query={query.trim()} onClear={clearQuery} />;
@@ -214,20 +191,14 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
           <CountryRow
             key={country.code}
             country={country}
-            checked={staged.includes(country.code)}
-            onToggle={toggle}
+            checked={staged === country.code}
+            onChoose={setStaged}
             isPhone={isPhone}
           />
         ))}
       </div>
     );
   }
-
-  const counter = (
-    <span className="min-w-0 flex-1 text-body-sm text-fg-secondary">
-      {t('selectedCount', { count: staged.length })}
-    </span>
-  );
 
   if (isPhone) {
     return (
@@ -248,11 +219,9 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-3 px-[max(16px,env(safe-area-inset-left))] py-3">
           {search}
-          {chips}
           {list}
         </div>
         <div className="flex shrink-0 items-center gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
-          {counter}
           <Button type="button" onClick={() => onDone(staged)} className="h-12 px-6">
             {tp('done')}
           </Button>
@@ -281,10 +250,8 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
         </IconButton>
       </div>
       {search}
-      {chips}
       <div className={cn('flex flex-col', results === null ? 'h-80' : 'max-h-80')}>{list}</div>
       <div className="flex items-center gap-3">
-        {counter}
         <Button type="button" variant="secondary" onClick={onCancel} className="h-10 px-4 md:h-10">
           {tp('cancel')}
         </Button>
@@ -367,30 +334,6 @@ function SearchField({
         </button>
       ) : null}
     </div>
-  );
-}
-
-function Chip({
-  label,
-  removeLabel,
-  onRemove,
-}: {
-  label: string;
-  removeLabel: string;
-  onRemove: () => void;
-}) {
-  return (
-    <span className="flex h-[26px] animate-pop items-center gap-1 rounded-full border border-focus bg-brand-soft px-3 py-1 [animation-duration:200ms]">
-      <span className="text-caption font-medium text-link">{label}</span>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={removeLabel}
-        className="relative grid size-3.5 cursor-pointer place-items-center rounded-full after:absolute after:-inset-[5px] focus-visible:shadow-focus focus-visible:outline-none"
-      >
-        <Image src="/icons/onboarding/x-14-brand.svg" alt="" width={14} height={14} unoptimized />
-      </button>
-    </span>
   );
 }
 

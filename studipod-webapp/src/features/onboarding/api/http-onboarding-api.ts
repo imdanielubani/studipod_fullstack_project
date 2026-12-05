@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { withAccessToken } from '@/features/authentication/api/session-request';
+import { ApiError } from '@/lib/api/api-error';
 import { apiRequest } from '@/lib/api/http-client';
 
 import { STEP_IDS, type StepId } from '../lib/steps';
@@ -13,6 +14,8 @@ import type {
   OnboardingApi,
   OnboardingProgress,
   PartnerMatch,
+  Profession,
+  ProfessionCategory,
   RegionCatalogue,
 } from './contract';
 
@@ -30,7 +33,12 @@ export const ONBOARDING_ENDPOINTS = {
   photo: '/onboarding/photo',
   countries: '/catalogue/countries',
   regions: (country: string) => `/catalogue/countries/${encodeURIComponent(country)}/regions`,
-  professions: (query: string) => `/catalogue/professions?query=${encodeURIComponent(query)}`,
+  professionCategories: '/catalogue/profession-categories',
+  professions: (query: string, categoryId?: string) =>
+    `/catalogue/professions?query=${encodeURIComponent(query)}${
+      categoryId === undefined ? '' : `&category=${encodeURIComponent(categoryId)}`
+    }`,
+  profession: (id: string) => `/catalogue/professions/${encodeURIComponent(id)}`,
   professionRequests: '/catalogue/professions/requests',
   educationLevels: '/catalogue/education-levels',
   exams: (countries: readonly string[]) =>
@@ -92,6 +100,17 @@ const catalogueItemSchema: z.ZodType<CatalogueItem> = z.object({
   shortLabel: z.string().optional(),
 });
 
+const professionCategorySchema: z.ZodType<ProfessionCategory> = z.object({
+  id: z.string(),
+  label: z.string(),
+});
+
+const professionSchema: z.ZodType<Profession> = z.object({
+  id: z.string(),
+  label: z.string(),
+  categoryId: z.string(),
+});
+
 const examSchema: z.ZodType<Exam> = z.object({
   id: z.string(),
   name: z.string(),
@@ -140,8 +159,22 @@ export function createHttpOnboardingApi(baseUrl: string): OnboardingApi {
     listRegions: (country) =>
       apiRequest(baseUrl, ONBOARDING_ENDPOINTS.regions(country), { schema: regionCatalogueSchema }),
 
-    searchProfessions: (query) =>
-      list(ONBOARDING_ENDPOINTS.professions(query), catalogueItemSchema),
+    listProfessionCategories: () =>
+      list(ONBOARDING_ENDPOINTS.professionCategories, professionCategorySchema),
+
+    searchProfessions: (query, categoryId) =>
+      list(ONBOARDING_ENDPOINTS.professions(query, categoryId), catalogueItemSchema),
+
+    getProfession: async (id) => {
+      try {
+        return await apiRequest(baseUrl, ONBOARDING_ENDPOINTS.profession(id), {
+          schema: professionSchema,
+        });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
 
     requestProfession: ({ name }) =>
       authorized(ONBOARDING_ENDPOINTS.professionRequests, {

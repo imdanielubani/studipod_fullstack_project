@@ -190,6 +190,76 @@ describe('StudyStyleStep', () => {
     );
   });
 
+  it('sets a custom session length from 5 to 180 minutes and saves it', async () => {
+    const saveStep = await spyOnSave();
+    renderStep(<StudyStyleStep progress={progressWith({})} />);
+    await screen.findByRole('button', { name: /Study language English/ });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Custom session length' });
+    expect((screen.getByRole('radio', { name: 'Custom' }) as HTMLInputElement).checked).toBe(true);
+    const field = within(dialog).getByRole('textbox', {
+      name: 'How long do you usually like to practise for?',
+    });
+    expect(within(dialog).getByText('Between 5 and 180 minutes.')).toBeTruthy();
+
+    fireEvent.change(field, { target: { value: '200' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByText('Choose between 5 and 180 minutes.')).toBeTruthy();
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(field, { target: { value: '7a5' } });
+    expect((field as HTMLInputElement).value).toBe('75');
+    expect(within(dialog).queryByText('Choose between 5 and 180 minutes.')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Custom: 75 minutes')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Change custom session length (75 minutes)' }),
+    ).toBeTruthy();
+    expect((screen.getByRole('radio', { name: 'Custom' }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(saveStep).toHaveBeenCalledWith('study-style', {
+        languages: ['en'],
+        sessionMinutes: 75,
+        partnerLevel: 'similar',
+      }),
+    );
+  });
+
+  it('goes back to the previous length when a first custom length is cancelled', async () => {
+    renderStep(<StudyStyleStep progress={progressWith({})} />);
+    await screen.findByRole('button', { name: /Study language English/ });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Custom session length' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect((screen.getByRole('radio', { name: '60 min' }) as HTMLInputElement).checked).toBe(
+        true,
+      ),
+    );
+    expect(screen.queryByText(/^Custom:/)).toBeNull();
+  });
+
+  it('brings back a saved custom length, and Change opens it filled in', async () => {
+    renderStep(
+      <StudyStyleStep
+        progress={progressWith({
+          'study-style': { languages: ['en'], sessionMinutes: 120, partnerLevel: 'any' },
+        })}
+      />,
+    );
+
+    expect(await screen.findByText('Custom: 120 minutes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Change custom session length/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Custom session length' });
+    expect((within(dialog).getByRole('textbox') as HTMLInputElement).value).toBe('120');
+  });
+
   it('adds up to three languages without repeats, and removes them', async () => {
     renderStep(<StudyStyleStep progress={progressWith({})} />);
     const add = await screen.findByRole('button', { name: 'Add another language' });

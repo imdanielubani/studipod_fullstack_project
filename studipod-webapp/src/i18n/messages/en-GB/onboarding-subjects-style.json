@@ -33,6 +33,19 @@
     },
     "sessionLabel": "Usual session length",
     "sessionOption": "{minutes} min",
+    "sessionCustom": "Custom",
+    "customSet": "Custom: {minutes} minutes",
+    "customChange": "Change",
+    "customChangeLabel": "Change custom session length ({minutes} minutes)",
+    "Custom": {
+      "title": "Custom session length",
+      "body": "How long do you usually like to practise for?",
+      "unit": "minutes",
+      "hint": "Between {min} and {max} minutes.",
+      "error": "Choose between {min} and {max} minutes.",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
     "partnerLabel": "Partner level",
     "partnerSimilar": "Similar level to me",
     "partnerAny": "Anyone preparing for my exam"

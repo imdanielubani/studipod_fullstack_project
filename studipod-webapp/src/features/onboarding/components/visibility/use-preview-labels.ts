@@ -28,15 +28,8 @@ export function usePreviewLabels(progress: OnboardingProgress): PreviewLabels {
     ...CATALOGUE,
     queryKey: onboardingKeys.catalogue('profession-label', professionId),
     enabled: Boolean(professionId),
-    queryFn: async () => {
-      const api = await loadOnboardingApi();
-      // There is no lookup by id: try the popular list, then search for the id's words.
-      const popular = await api.searchProfessions('');
-      const found = popular.find((item) => item.id === professionId);
-      if (found) return found.label;
-      const results = await api.searchProfessions((professionId ?? '').replace(/-/g, ' '));
-      return results.find((item) => item.id === professionId)?.label ?? null;
-    },
+    queryFn: async () =>
+      (await (await loadOnboardingApi()).getProfession(professionId ?? ''))?.label ?? null,
   });
 
   const levels = useQuery({

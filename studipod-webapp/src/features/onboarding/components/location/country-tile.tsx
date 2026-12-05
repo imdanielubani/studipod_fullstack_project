@@ -2,35 +2,36 @@ import type { Ref } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
 
-import { CheckBox } from './check-box';
 import { Flag } from './flag';
+import { RadioDot } from './radio-dot';
 
 type CountryTileProps = {
   code: string;
   name: string;
+  /** Radio group name shared by the tiles. */
+  groupName: string;
   checked: boolean;
-  onToggle: (code: string) => void;
+  onChoose: (code: string) => void;
   /** Hidden on phones (the six-tile default grid), unless chosen. */
   isPhoneHidden?: boolean;
   /** Appended through search: rises in when it arrives. */
   isAppended?: boolean;
-  describedBy?: string;
   inputRef?: Ref<HTMLInputElement>;
 };
 
 /**
- * Country tile (design "Chip"): checkbox, flag and name in a 48px tile. Selected turns
+ * Country tile (design "Chip"): radio, flag and name in a 48px tile. One tile is chosen. Selected turns
  * brand-soft with a 2px blue border; the second pixel is an inset shadow so the content
  * never moves. Colours and borders ease over 150ms.
  */
 export function CountryTile({
   code,
   name,
+  groupName,
   checked,
-  onToggle,
+  onChoose,
   isPhoneHidden = false,
   isAppended = false,
-  describedBy,
   inputRef,
 }: CountryTileProps) {
   return (
@@ -47,13 +48,14 @@ export function CountryTile({
     >
       <input
         ref={inputRef}
-        type="checkbox"
+        type="radio"
+        name={groupName}
+        value={code}
         checked={checked}
-        onChange={() => onToggle(code)}
-        aria-describedby={describedBy}
+        onChange={() => onChoose(code)}
         className="sr-only"
       />
-      <CheckBox checked={checked} />
+      <RadioDot checked={checked} />
       <Flag code={code} className="h-3.5 w-5 md:h-4 md:w-6" />
       <span className="min-w-0 flex-1 truncate text-body-sm font-medium text-fg">{name}</span>
     </label>

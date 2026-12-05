@@ -1,4 +1,12 @@
-import type { CatalogueItem, Exam, Language, Region, RegionCatalogue } from './contract';
+import type {
+  CatalogueItem,
+  Exam,
+  Language,
+  Profession,
+  ProfessionCategory,
+  Region,
+  RegionCatalogue,
+} from './contract';
 
 /**
  * Development-only catalogue for the onboarding mock. Never bundled in production (see
@@ -162,29 +170,50 @@ export const FALLBACK_TIMEZONES: Record<string, string> = {
   JP: 'Asia/Tokyo', BR: 'America/Sao_Paulo', MX: 'America/Mexico_City', AR: 'America/Argentina/Buenos_Aires',
 };
 
-export const POPULAR_PROFESSIONS: readonly CatalogueItem[] = [
-  { id: 'medical-doctor', label: 'Medical doctor', meta: 'Health' },
-  { id: 'nurse-midwife', label: 'Nurse or midwife', meta: 'Health' },
-  { id: 'pharmacist', label: 'Pharmacist', meta: 'Health' },
-  { id: 'software-engineer', label: 'Software engineer', meta: 'Tech' },
-  { id: 'data-analyst', label: 'Data analyst or scientist', meta: 'Tech' },
-  { id: 'accountant', label: 'Accountant', meta: 'Business & finance' },
-  { id: 'lawyer', label: 'Lawyer or solicitor', meta: 'Law' },
-  { id: 'engineer', label: 'Civil or mechanical engineer', meta: 'Engineering' },
-  { id: 'teacher', label: 'Teacher or lecturer', meta: 'Education' },
+export const PROFESSION_CATEGORIES: readonly ProfessionCategory[] = [
+  { id: 'health', label: 'Medical' },
+  { id: 'tech', label: 'Tech' },
+  { id: 'art', label: 'Art' },
+  { id: 'law', label: 'Law' },
+  { id: 'business-and-finance', label: 'Business & finance' },
+  { id: 'engineering', label: 'Engineering' },
+  { id: 'education', label: 'Education' },
 ];
 
-export const ALL_PROFESSIONS: readonly CatalogueItem[] = [
-  ...POPULAR_PROFESSIONS,
-  { id: 'software-tester', label: 'Software tester (QA)', meta: 'Tech' },
-  { id: 'software-pm', label: 'Software product manager', meta: 'Tech' },
-  { id: 'resident', label: 'Resident (PGY-1 to PGY-2)', meta: 'Health' },
-  { id: 'medical-student', label: 'Medical student', meta: 'Health' },
-  { id: 'dentist', label: 'Dentist', meta: 'Health' },
-  { id: 'physiotherapist', label: 'Physiotherapist', meta: 'Health' },
-  { id: 'paramedic', label: 'Paramedic', meta: 'Health' },
-  { id: 'architect', label: 'Architect', meta: 'Engineering' },
-  { id: 'financial-analyst', label: 'Financial analyst', meta: 'Business & finance' },
+type MockProfession = Profession & { popular: boolean };
+
+/** In catalogue order; within a category, popular professions are listed first. */
+// prettier-ignore
+export const PROFESSIONS: readonly MockProfession[] = [
+  { id: 'medical-doctor', label: 'Medical doctor', categoryId: 'health', popular: true },
+  { id: 'nurse-midwife', label: 'Nurse or midwife', categoryId: 'health', popular: true },
+  { id: 'pharmacist', label: 'Pharmacist', categoryId: 'health', popular: true },
+  { id: 'software-engineer', label: 'Software engineer', categoryId: 'tech', popular: true },
+  { id: 'data-analyst', label: 'Data analyst or scientist', categoryId: 'tech', popular: true },
+  { id: 'accountant', label: 'Accountant', categoryId: 'business-and-finance', popular: true },
+  { id: 'lawyer', label: 'Lawyer or solicitor', categoryId: 'law', popular: true },
+  { id: 'engineer', label: 'Civil or mechanical engineer', categoryId: 'engineering', popular: true },
+  { id: 'teacher', label: 'Teacher or lecturer', categoryId: 'education', popular: true },
+  { id: 'software-tester', label: 'Software tester (QA)', categoryId: 'tech', popular: false },
+  { id: 'software-pm', label: 'Software product manager', categoryId: 'tech', popular: false },
+  { id: 'resident', label: 'Resident (PGY-1 to PGY-2)', categoryId: 'health', popular: false },
+  { id: 'medical-student', label: 'Medical student', categoryId: 'health', popular: false },
+  { id: 'dentist', label: 'Dentist', categoryId: 'health', popular: true },
+  { id: 'physiotherapist', label: 'Physiotherapist', categoryId: 'health', popular: true },
+  { id: 'paramedic', label: 'Paramedic', categoryId: 'health', popular: true },
+  { id: 'architect', label: 'Architect', categoryId: 'engineering', popular: false },
+  { id: 'financial-analyst', label: 'Financial analyst', categoryId: 'business-and-finance', popular: false },
+  { id: 'radiographer', label: 'Radiographer', categoryId: 'health', popular: true },
+  { id: 'product-designer', label: 'Product designer (UX/UI)', categoryId: 'tech', popular: true },
+  { id: 'product-manager', label: 'Product manager', categoryId: 'tech', popular: true },
+  { id: 'cyber-security-analyst', label: 'Cyber security analyst', categoryId: 'tech', popular: true },
+  { id: 'it-support-specialist', label: 'IT support specialist', categoryId: 'tech', popular: true },
+  { id: 'devops-engineer', label: 'DevOps or cloud engineer', categoryId: 'tech', popular: true },
+  { id: 'graphic-designer', label: 'Graphic designer', categoryId: 'art', popular: true },
+  { id: 'illustrator', label: 'Illustrator or fine artist', categoryId: 'art', popular: true },
+  { id: 'photographer', label: 'Photographer', categoryId: 'art', popular: true },
+  { id: 'musician', label: 'Musician', categoryId: 'art', popular: true },
+  { id: 'actor', label: 'Actor or performer', categoryId: 'art', popular: true },
 ];
 
 export const EDUCATION_LEVELS: readonly CatalogueItem[] = [

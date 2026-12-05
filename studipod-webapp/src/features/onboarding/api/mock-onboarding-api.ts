@@ -11,14 +11,14 @@ import {
   type PartnerMatch,
 } from './contract';
 import {
-  ALL_PROFESSIONS,
   COUNTRY_CODES,
   COUNTRY_SHORT_NAMES,
   EDUCATION_LEVELS,
   EXAMS,
   FALLBACK_TIMEZONES,
   LANGUAGES,
-  POPULAR_PROFESSIONS,
+  PROFESSION_CATEGORIES,
+  PROFESSIONS,
   REGION_CATALOGUES,
 } from './mock-catalogue';
 
@@ -142,7 +142,7 @@ function summarise(answers: OnboardingAnswers): Partial<Record<StepId, string>> 
       .join(' · ');
   }
   if (profession) {
-    const job = ALL_PROFESSIONS.find((item) => item.id === profession.professionId)?.label;
+    const job = PROFESSIONS.find((item) => item.id === profession.professionId)?.label;
     const level = EDUCATION_LEVELS.find((item) => item.id === profession.educationLevelId);
     const levelShort = level?.shortLabel?.replace(/ degree$/, '');
     const text = [job, levelShort].filter(Boolean).join(' · ');
@@ -279,11 +279,37 @@ export function createMockOnboardingApi(): OnboardingApi {
       return regionCatalogue(country);
     },
 
-    async searchProfessions(query) {
+    async listProfessionCategories() {
+      await delay(LATENCY_MS / 3);
+      return PROFESSION_CATEGORIES;
+    },
+
+    async searchProfessions(query, categoryId) {
       await delay(LATENCY_MS / 3);
       const needle = query.trim().toLocaleLowerCase();
-      if (!needle) return POPULAR_PROFESSIONS;
-      return ALL_PROFESSIONS.filter((item) => item.label.toLocaleLowerCase().includes(needle));
+      const inCategory = PROFESSIONS.filter(
+        (item) => categoryId === undefined || item.categoryId === categoryId,
+      );
+      const ordered =
+        categoryId === undefined
+          ? inCategory
+          : [...inCategory].sort((a, b) => Number(b.popular) - Number(a.popular));
+      const found = needle
+        ? ordered.filter((item) => item.label.toLocaleLowerCase().includes(needle))
+        : ordered.filter((item) => categoryId !== undefined || item.popular);
+      const categoryName = (id: string) =>
+        PROFESSION_CATEGORIES.find((category) => category.id === id)?.label;
+      return found.map((item) => ({
+        id: item.id,
+        label: item.label,
+        meta: categoryName(item.categoryId),
+      }));
+    },
+
+    async getProfession(id) {
+      await delay(LATENCY_MS / 3);
+      const found = PROFESSIONS.find((item) => item.id === id);
+      return found ? { id: found.id, label: found.label, categoryId: found.categoryId } : null;
     },
 
     async requestProfession() {

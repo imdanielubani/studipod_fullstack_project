@@ -146,6 +146,35 @@ describe('createHttpOnboardingApi', () => {
     expect(sent(fetch, 2).url).toBe(`${BASE}/catalogue/professions?query=doc%20tor`);
   });
 
+  it('lists profession categories, searches within one and looks up a profession', async () => {
+    useSessionStore.setState({ session: null });
+    const fetch = serve(
+      { status: 200, body: { data: [{ id: 'health', label: 'Medical' }] } },
+      { status: 200, body: { data: [{ id: 'software-engineer', label: 'Software engineer' }] } },
+      {
+        status: 200,
+        body: { data: { id: 'radiographer', label: 'Radiographer', categoryId: 'health' } },
+      },
+      {
+        status: 404,
+        body: { error: { code: 'NOT_FOUND', message: 'Unknown profession.' } },
+      },
+    );
+
+    expect(await api().listProfessionCategories()).toEqual([{ id: 'health', label: 'Medical' }]);
+    await api().searchProfessions('soft', 'tech');
+    expect(await api().getProfession('radiographer')).toEqual({
+      id: 'radiographer',
+      label: 'Radiographer',
+      categoryId: 'health',
+    });
+    expect(await api().getProfession('gone')).toBeNull();
+
+    expect(sent(fetch, 0).url).toBe(`${BASE}/catalogue/profession-categories`);
+    expect(sent(fetch, 1).url).toBe(`${BASE}/catalogue/professions?query=soft&category=tech`);
+    expect(sent(fetch, 2).url).toBe(`${BASE}/catalogue/professions/radiographer`);
+  });
+
   it('uploads the photo as multipart without a JSON content type', async () => {
     const fetch = serve({ status: 200, body: { data: { ...PROGRESS, hasPhoto: true } } });
     const file = new File([new Uint8Array(8)], 'me.png', { type: 'image/png' });
