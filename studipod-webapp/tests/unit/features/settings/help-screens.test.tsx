@@ -11,11 +11,28 @@ import {
 } from '@/features/settings/components/help/help-views';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
+import { ApiError } from '@/lib/api/api-error';
 
 const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
   notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
 }));
+
+const createTicket = vi.fn();
+const attachScreenshot = vi.fn();
+vi.mock('@/features/settings/api', () => ({
+  loadSupportApi: () => Promise.resolve({ createTicket, attachScreenshot, listTickets: vi.fn() }),
+}));
+
+const TICKET = {
+  id: '01937a1e-0000-7000-8000-000000001042',
+  number: 1042,
+  topic: 'video',
+  subject: 'My call paused after 18 minutes',
+  status: 'open',
+  hasScreenshot: false,
+  createdAt: '2026-12-05T10:00:00.000Z',
+};
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -35,6 +52,8 @@ beforeEach(() => {
   useSettingsStore.getState().reset();
   notifySuccess.mockClear();
   push.mockClear();
+  createTicket.mockReset().mockResolvedValue(TICKET);
+  attachScreenshot.mockReset().mockResolvedValue({ ...TICKET, hasScreenshot: true });
 });
 
 describe('Help centre', () => {
@@ -113,9 +132,44 @@ describe('Contact support', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/help'));
     expect(notifySuccess.mock.calls.at(-1)?.[0]).toMatchObject({
-      title: 'Message sent · ticket #48213',
+      title: 'Message sent · ticket #1042',
       description: 'We’ll reply to daniel.ubani@nhs.net within 3 working days.',
     });
+    expect(createTicket).toHaveBeenCalledWith({
+      topic: 'video',
+      subject: 'My call paused after 18 minutes',
+      message: 'My session with Sarah paused at about 19:18.',
+      relatedSession: undefined,
+      includeDeviceDetails: true,
+    });
+    expect(attachScreenshot).not.toHaveBeenCalled();
+  });
+
+  it('still counts as sent when the screenshot can’t be attached', async () => {
+    attachScreenshot.mockRejectedValue(new Error('offline'));
+    const { container } = renderWithIntl(<ContactSupport preview="default" />);
+    fill();
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'call.jpg', { type: 'image/jpeg' });
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [file] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/help'));
+    expect(attachScreenshot).toHaveBeenCalledWith(TICKET.id, file);
+    expect(String(notifySuccess.mock.calls.at(-1)?.[0]?.description)).toContain(
+      'Your screenshot couldn’t be attached',
+    );
+  });
+
+  it('shows the request reference when sending fails', async () => {
+    createTicket.mockRejectedValue(
+      new ApiError({ status: 500, code: 'INTERNAL', message: 'boom', requestId: 'req_7f2a' }),
+    );
+    renderWithIntl(<ContactSupport preview="default" />);
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByText(/Error reference: req_7f2a./)).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('keeps the message when sending fails in the error preview', async () => {

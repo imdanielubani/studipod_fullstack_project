@@ -20,7 +20,6 @@ export const SAMPLE_DELAY_MS = 600;
 /** Error references shown with the failure states (design samples). */
 export const SAVE_ERROR_REFERENCE = '3ST9-25';
 export const SEND_ERROR_REFERENCE = 'SUP-4417';
-export const SAMPLE_TICKET = '48213';
 
 export const NAME_MAX = 50;
 export const ABOUT_MAX = 300;

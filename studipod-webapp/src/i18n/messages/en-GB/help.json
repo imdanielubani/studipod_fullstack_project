@@ -81,7 +81,9 @@
       "sentBody": "We’ll reply to {email} within 3 working days.",
       "sentBodyPlus": "We’ll reply to {email} within 1 working day.",
       "errorTitle": "We couldn’t send your message",
-      "errorBody": "Check your connection and try again — your message is still here. Error reference: {reference}."
+      "errorBody": "Check your connection and try again — your message is still here. Error reference: {reference}.",
+      "errorBodyNoReference": "Check your connection and try again — your message is still here.",
+      "screenshotFailed": "Your screenshot couldn’t be attached — reply to our email with it instead."
     },
     "articles": {
       "set-up-profile": {

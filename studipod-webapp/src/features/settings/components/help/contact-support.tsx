@@ -10,12 +10,14 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { SelectField } from '@/components/ui/select-field';
 import { TextField } from '@/components/ui/text-field';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
+
+import { loadSupportApi } from '../../api';
 
 import {
   MESSAGE_MAX,
   RELATED_SESSIONS,
-  SAMPLE_TICKET,
   SEND_ERROR_REFERENCE,
   SUBJECT_MAX,
   SUPPORT_TOPICS,
@@ -25,7 +27,7 @@ import {
 import { HELP_ROOT } from '../../lib/sections';
 import { photoProblem } from '../sections/profile-photo';
 import { PhoneTitle, useAccountSummary } from '../settings-frame';
-import { Note, SettingsCard, useSampleRequest, useSettingsToast } from '../settings-ui';
+import { Note, SettingsCard, useSettingsToast } from '../settings-ui';
 
 type Draft = { topic: SupportTopic; session: string; subject: string; message: string };
 const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: '' };
@@ -33,7 +35,8 @@ const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: ''
 /**
  * Contact support (design "Help — contact support"): topic, an optional related session,
  * subject and message, an optional screenshot and device details. Sending shows the ticket
- * number and returns to Help. `?preview=error` fails the first send.
+ * number and returns to Help. A screenshot is attached once the ticket exists; if that
+ * fails the message still counts as sent. `?preview=error` fails the first send.
  */
 export function ContactSupport({ preview }: { preview: SettingsPreview }) {
   const t = useTranslations('Help.Contact');
@@ -46,14 +49,15 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
   const messageId = useId();
   const countId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
-  const { isBusy, run } = useSampleRequest();
+  const [isBusy, setIsBusy] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [screenshot, setScreenshot] = useState<File | null>(null);
   const [fileProblem, setFileProblem] = useState<'type' | 'size' | null>(null);
   const [includeDevice, setIncludeDevice] = useState(true);
   const [hasTried, setHasTried] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
-  const [isError, setIsError] = useState(false);
+  /** Set when a send failed; holds the request reference when there is one. */
+  const [failure, setFailure] = useState<{ reference: string | null } | null>(null);
   const isPlus = summary.planId === 'plus';
 
   const subjectError = draft.subject.trim() ? null : t('subjectRequired');
@@ -61,35 +65,59 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
-  const send = () =>
-    run(() => {
-      if (preview === 'error' && !hasFailed) {
-        setHasFailed(true);
-        setIsError(true);
-        return;
+  const send = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    if (preview === 'error' && !hasFailed) {
+      setHasFailed(true);
+      setFailure({ reference: SEND_ERROR_REFERENCE });
+      setIsBusy(false);
+      return;
+    }
+    const related = RELATED_SESSIONS.find((session) => session.id === draft.session);
+    try {
+      const api = await loadSupportApi();
+      const ticket = await api.createTicket({
+        topic: draft.topic,
+        subject: draft.subject.trim(),
+        message: draft.message.trim(),
+        relatedSession: related && related.id !== 'none' ? related.label : undefined,
+        includeDeviceDetails: includeDevice,
+      });
+      let isScreenshotAttached = true;
+      if (screenshot) {
+        isScreenshotAttached = await api.attachScreenshot(ticket.id, screenshot).then(
+          () => true,
+          () => false,
+        );
       }
-      setIsError(false);
+      setFailure(null);
+      const reply = isPlus
+        ? t('sentBodyPlus', { email: summary.email })
+        : t('sentBody', { email: summary.email });
       toast(
         'help-sent',
-        t('sentTitle', { ticket: SAMPLE_TICKET }),
-        isPlus
-          ? t('sentBodyPlus', { email: summary.email })
-          : t('sentBody', { email: summary.email }),
+        t('sentTitle', { ticket: ticket.number }),
+        isScreenshotAttached ? reply : `${reply} ${t('screenshotFailed')}`,
       );
       router.push(HELP_ROOT);
-    });
+    } catch (error: unknown) {
+      setFailure({ reference: isApiError(error) ? (error.requestId ?? null) : null });
+      setIsBusy(false);
+    }
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setHasTried(true);
     if (subjectError || messageError) return;
-    send();
+    void send();
   };
 
   return (
     <div className="flex flex-col gap-4">
       <PhoneTitle title={th('Contact.title')} backHref={HELP_ROOT} />
-      {isError ? (
+      {failure ? (
         <div
           role="alert"
           className="flex animate-enter flex-col gap-3 rounded-xl border border-danger-subtle bg-danger-bg px-4 py-3 sm:flex-row sm:items-center"
@@ -97,10 +125,12 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-body-md font-medium text-danger-fg">{t('errorTitle')}</p>
             <p className="text-body-sm text-fg">
-              {t('errorBody', { reference: SEND_ERROR_REFERENCE })}
+              {failure.reference
+                ? t('errorBody', { reference: failure.reference })
+                : t('errorBodyNoReference')}
             </p>
           </div>
-          <Button size="md" onClick={send} isLoading={isBusy} className="gap-1.5">
+          <Button size="md" onClick={() => void send()} isLoading={isBusy} className="gap-1.5">
             {isBusy ? null : <ShellIcon name="refresh" size={16} />}
             {tc('retry')}
           </Button>
