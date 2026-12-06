@@ -21,9 +21,9 @@ Dokploy installation) is shared with the backend and described in
 1. In Dokploy, create a new **Application** (not Compose) in the Studipod project.
 2. Source: the GitHub repository, branch `main` (production) or `staging`.
 3. Build type: **Dockerfile**.
-   - Build path / context: `studipod-admin-dashboard`
-   - Dockerfile path: `studipod-admin-dashboard/Dockerfile`
-   - Target stage: `runtime` (default final stage)
+   - Build Path: `/studipod-admin-dashboard`
+   - Docker File: `Dockerfile` and Docker Context Path: `.` (both relative to the Build Path)
+   - Docker Build Stage: `runtime` (default final stage)
 4. Enable auto-deploy on push only if every merge to the branch has passed validation.
    Dokploy watch paths should be limited to `studipod-admin-dashboard/**` so backend
    changes do not redeploy the dashboard.
