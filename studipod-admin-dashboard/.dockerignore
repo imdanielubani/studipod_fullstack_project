@@ -19,6 +19,9 @@ blob-report
 docs
 infrastructure
 tests
+src/**/*.test.ts
+src/**/*.test.tsx
+vitest.config.mts
 playwright.config.ts
 docker-compose.yml
 Dockerfile
