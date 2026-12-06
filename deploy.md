@@ -632,17 +632,18 @@ in the webapp itself. Cache rules: see
 
 ### Step 7.10: If something fails
 
-| What you see                                     | Fix                                                                                          |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Build fails: `Dockerfile not found`              | Build Path must be `/studipod-webapp` and Docker File `Dockerfile` (step 7.2).               |
-| Build fails: `"/pnpm-workspace.yaml": not found` | Docker Context Path must be `studipod-webapp`, not `.` (step 7.2).                           |
-| 404 or "Bad Gateway" on the address              | Domain missing, or container port not `3100` (step 7.5).                                     |
-| Pages load but every action fails, CORS errors   | `CORS_ALLOWED_ORIGINS` on the backend lacks the exact webapp address (step 7.6).             |
-| The app calls `localhost` or the wrong API       | `NEXT_PUBLIC_API_URL` wrong or missing: fix the build argument and **Deploy** (not restart). |
-| "Google and Apple sign-in are not set up"        | The `NEXT_PUBLIC_FIREBASE_*` build arguments are empty (step 7.3).                           |
-| Google: "auth/unauthorized-domain"               | Add the address to Firebase's authorised domains (step 7.7).                                 |
-| Google: "didn't share your email address"        | Firebase account linking (step 7.7).                                                         |
-| Email links open the wrong site                  | Backend `WEBAPP_URL` (step 7.6).                                                             |
+| What you see                                                                              | Fix                                                                                                     |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Build fails: `Dockerfile not found`                                                       | Build Path must be `/studipod-webapp` and Docker File `Dockerfile` (step 7.2).                          |
+| Build fails: `"/pnpm-workspace.yaml": not found`                                          | Docker Context Path must be `studipod-webapp`, not `.` (step 7.2).                                      |
+| Build fails: `Invalid public environment configuration: NEXT_PUBLIC_…` (or `Invalid URL`) | That build argument is empty or missing: add it under Build-time Arguments (step 7.3) and Deploy again. |
+| 404 or "Bad Gateway" on the address                                                       | Domain missing, or container port not `3100` (step 7.5).                                                |
+| Pages load but every action fails, CORS errors                                            | `CORS_ALLOWED_ORIGINS` on the backend lacks the exact webapp address (step 7.6).                        |
+| The app calls `localhost` or the wrong API                                                | `NEXT_PUBLIC_API_URL` wrong or missing: fix the build argument and **Deploy** (not restart).            |
+| "Google and Apple sign-in are not set up"                                                 | The `NEXT_PUBLIC_FIREBASE_*` build arguments are empty (step 7.3).                                      |
+| Google: "auth/unauthorized-domain"                                                        | Add the address to Firebase's authorised domains (step 7.7).                                            |
+| Google: "didn't share your email address"                                                 | Firebase account linking (step 7.7).                                                                    |
+| Email links open the wrong site                                                           | Backend `WEBAPP_URL` (step 7.6).                                                                        |
 
 ---
 

@@ -12,8 +12,13 @@ import { z } from 'zod';
  */
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
 
-/** Plain http/ws is allowed only for local development and CI hosts. */
+/**
+ * Plain http/ws is allowed only for local development and CI hosts. Zod runs this check
+ * even when the value already failed the URL check, so an empty or malformed value must
+ * fail here quietly rather than throw: the error then names the setting.
+ */
 const secureUnlessLocal = (secureProtocol: 'https:' | 'wss:') => (value: string) => {
+  if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return url.protocol === secureProtocol || LOCAL_HOSTNAMES.has(url.hostname);
 };
