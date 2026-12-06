@@ -515,12 +515,13 @@ Dokploy → **StudiPod** project → **Create Service → Application** (not Com
 | Build Path          | `/studipod-webapp`           |
 | Build Type          | **Dockerfile**               |
 | Docker File         | `Dockerfile`                 |
-| Docker Context Path | `.`                          |
+| Docker Context Path | `studipod-webapp`            |
 | Docker Build Stage  | `runtime`                    |
 | Watch Paths         | `studipod-webapp/**`         |
 
-The Docker File and Context Path are relative to the Build Path, so the image is built from
-the `studipod-webapp` folder exactly as `docker build studipod-webapp` would.
+The Docker File is found inside the Build Path, but the **Docker Context Path is counted from
+the top of the repository**. It must name the app folder: with `.` Docker receives the whole
+repository and stops with `"/pnpm-workspace.yaml": not found`.
 
 ### Step 7.3: Build-time arguments
 
@@ -631,16 +632,17 @@ in the webapp itself. Cache rules: see
 
 ### Step 7.10: If something fails
 
-| What you see                                   | Fix                                                                                          |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Build fails: `Dockerfile not found`            | Build Path must be `/studipod-webapp` and Docker File `Dockerfile` (step 7.2).               |
-| 404 or "Bad Gateway" on the address            | Domain missing, or container port not `3100` (step 7.5).                                     |
-| Pages load but every action fails, CORS errors | `CORS_ALLOWED_ORIGINS` on the backend lacks the exact webapp address (step 7.6).             |
-| The app calls `localhost` or the wrong API     | `NEXT_PUBLIC_API_URL` wrong or missing: fix the build argument and **Deploy** (not restart). |
-| "Google and Apple sign-in are not set up"      | The `NEXT_PUBLIC_FIREBASE_*` build arguments are empty (step 7.3).                           |
-| Google: "auth/unauthorized-domain"             | Add the address to Firebase's authorised domains (step 7.7).                                 |
-| Google: "didn't share your email address"      | Firebase account linking (step 7.7).                                                         |
-| Email links open the wrong site                | Backend `WEBAPP_URL` (step 7.6).                                                             |
+| What you see                                     | Fix                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Build fails: `Dockerfile not found`              | Build Path must be `/studipod-webapp` and Docker File `Dockerfile` (step 7.2).               |
+| Build fails: `"/pnpm-workspace.yaml": not found` | Docker Context Path must be `studipod-webapp`, not `.` (step 7.2).                           |
+| 404 or "Bad Gateway" on the address              | Domain missing, or container port not `3100` (step 7.5).                                     |
+| Pages load but every action fails, CORS errors   | `CORS_ALLOWED_ORIGINS` on the backend lacks the exact webapp address (step 7.6).             |
+| The app calls `localhost` or the wrong API       | `NEXT_PUBLIC_API_URL` wrong or missing: fix the build argument and **Deploy** (not restart). |
+| "Google and Apple sign-in are not set up"        | The `NEXT_PUBLIC_FIREBASE_*` build arguments are empty (step 7.3).                           |
+| Google: "auth/unauthorized-domain"               | Add the address to Firebase's authorised domains (step 7.7).                                 |
+| Google: "didn't share your email address"        | Firebase account linking (step 7.7).                                                         |
+| Email links open the wrong site                  | Backend `WEBAPP_URL` (step 7.6).                                                             |
 
 ---
 
@@ -679,7 +681,7 @@ Dokploy → **StudiPod** → **Create Service → Application**:
 | Build Path          | `/studipod-admin-dashboard`   |
 | Build Type          | **Dockerfile**                |
 | Docker File         | `Dockerfile`                  |
-| Docker Context Path | `.`                           |
+| Docker Context Path | `studipod-admin-dashboard`    |
 | Docker Build Stage  | `runtime`                     |
 | Watch Paths         | `studipod-admin-dashboard/**` |
 
@@ -796,14 +798,15 @@ DNS → switch `stuadminappdev` to **Proxied**. Consider putting the dashboard b
 
 ### Step 8.10: If something fails
 
-| What you see                                  | Fix                                                                                    |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 404 or "Bad Gateway"                          | Domain missing, or container port not `3000` (step 8.5).                               |
-| Sign-in fails with CORS errors in the console | The dashboard address is missing from the backend's `CORS_ALLOWED_ORIGINS` (step 8.6). |
-| The setup link opens the wrong site           | Backend `ADMIN_DASHBOARD_URL` (step 8.6), then send a new link with Forgot password.   |
-| No setup email                                | Backend SMTP settings (step 6.6); the backend log shows `SMTP ready` when they work.   |
-| No sign-in code email                         | Same as above.                                                                         |
-| `docker exec` says "No such container"        | The API is not running: check the backend in Dokploy first.                            |
+| What you see                                     | Fix                                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Build fails: `"/pnpm-workspace.yaml": not found` | Docker Context Path must be `studipod-admin-dashboard`, not `.` (step 8.2).            |
+| 404 or "Bad Gateway"                             | Domain missing, or container port not `3000` (step 8.5).                               |
+| Sign-in fails with CORS errors in the console    | The dashboard address is missing from the backend's `CORS_ALLOWED_ORIGINS` (step 8.6). |
+| The setup link opens the wrong site              | Backend `ADMIN_DASHBOARD_URL` (step 8.6), then send a new link with Forgot password.   |
+| No setup email                                   | Backend SMTP settings (step 6.6); the backend log shows `SMTP ready` when they work.   |
+| No sign-in code email                            | Same as above.                                                                         |
+| `docker exec` says "No such container"           | The API is not running: check the backend in Dokploy first.                            |
 
 ---
 

@@ -22,7 +22,9 @@ Dokploy installation) is shared with the backend and described in
 2. Source: the GitHub repository, branch `main` (production) or `staging`.
 3. Build type: **Dockerfile**.
    - Build Path: `/studipod-admin-dashboard`
-   - Docker File: `Dockerfile` and Docker Context Path: `.` (both relative to the Build Path)
+   - Docker File: `Dockerfile` (inside the Build Path)
+   - Docker Context Path: `studipod-admin-dashboard` (counted from the repository root; `.`
+     sends the whole repository and the build fails with `"/pnpm-workspace.yaml": not found`)
    - Docker Build Stage: `runtime` (default final stage)
 4. Enable auto-deploy on push only if every merge to the branch has passed validation.
    Dokploy watch paths should be limited to `studipod-admin-dashboard/**` so backend
