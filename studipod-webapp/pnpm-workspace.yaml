@@ -17,6 +17,10 @@ allowBuilds:
   '@parcel/watcher': false
   # Bundles the service worker; the platform binary arrives as an optional dependency.
   esbuild: false
+  # Firebase: util only writes a config from FIREBASE_WEBAPP_CONFIG (Firebase hosting; the app
+  # passes its config explicitly) and protobufjs only prints a version warning.
+  '@firebase/util': false
+  protobufjs: false
 # Versions shared with the admin dashboard that were newer than the release-age window.
 minimumReleaseAgeExclude:
   - '@hookform/resolvers@7.0.9'

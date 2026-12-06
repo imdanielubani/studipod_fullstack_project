@@ -6,7 +6,7 @@ The webapp ships as one image built from the root `Dockerfile` (build context: t
 
 | Stage     | Does                                                                                           |
 | --------- | ---------------------------------------------------------------------------------------------- |
-| `base`    | Node.js 22 slim (Debian trixie) with pnpm 12                                                   |
+| `base`    | Node.js 24 slim (Debian trixie) with pnpm 12                                                   |
 | `deps`    | `pnpm install --frozen-lockfile` with a BuildKit cache for the pnpm store                      |
 | `build`   | Receives `NEXT_PUBLIC_*` build arguments; runs `pnpm build` (Next.js, then the service worker) |
 | `runtime` | Copies only `.next/standalone`, `.next/static` and `public`; runs as `node`                    |

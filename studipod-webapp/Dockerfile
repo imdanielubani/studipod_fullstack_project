@@ -21,7 +21,7 @@
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time, so they are
 # build arguments, not runtime environment variables. They are public by design.
 
-ARG NODE_IMAGE=node:22.23.5-trixie-slim
+ARG NODE_IMAGE=node:24.23.0-trixie-slim
 ARG PNPM_VERSION=12.21.0
 
 # -----------------------------------------------------------------------------

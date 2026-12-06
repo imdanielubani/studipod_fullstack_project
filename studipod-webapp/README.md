@@ -32,7 +32,7 @@ collects input; it never decides eligibility, pricing, matching or permissions.
 | PWA            | Serwist 9 (service worker, precache, offline fallback)                |
 | Testing        | Vitest + Testing Library (unit, integration), Playwright (end to end) |
 | Quality        | ESLint 9 (Next.js rules), Prettier 3, `pnpm audit`                    |
-| Runtime        | Node.js 22 LTS, pnpm 12, Docker, Dokploy                              |
+| Runtime        | Node.js 24 LTS, pnpm 12, Docker, Dokploy                              |
 
 ## Getting started
 
