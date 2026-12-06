@@ -132,92 +132,342 @@ the proxy on.
 
 ## 6. Deploy the backend (first)
 
-The webapp and dashboard both call the API, so the backend goes first.
+The webapp and dashboard both call the API, so the backend goes first. Follow the steps in
+order. The same steps serve both environments; only the values differ:
 
-### 6.1 Create the Compose application
+| Value              | Dev                                | Production                          |
+| ------------------ | ---------------------------------- | ----------------------------------- |
+| Dokploy name       | `studipod-backend-dev`             | `studipod-backend`                  |
+| Git branch         | `dev`                              | `main`                              |
+| API address        | `apidev.studipod.com`              | `api.studipod.com`                  |
+| WebSocket address  | `wsdev.studipod.com`               | `ws.studipod.com`                   |
+| Webapp address     | `appdev.studipod.com`              | `app.studipod.com`                  |
+| Dashboard address  | `<admin-dev-domain>`               | `stuadminapp.studipod.com`          |
+| `APP_ENV`          | `staging`                          | `production`                        |
+| `SWAGGER_ENABLED`  | `true` (API docs at `/api/docs`)   | `false`                             |
+| Database user/name | `studipoddev` / `studipoddev`      | `studipod` / `studipod`             |
+| R2 buckets         | `studipod-dev-private` / `-public` | `studipod-prod-private` / `-public` |
+| Stripe             | test keys                          | live keys                           |
 
-Dokploy → StudiPod → **Create Service → Compose**:
+The examples below use **dev**. For production, swap in the right-hand column.
 
-| Setting      | Value                                                                     |
+### Step 6.1: You do not create the database or Redis separately
+
+The backend's compose file already contains everything it needs. Dokploy starts them all
+when you deploy the backend:
+
+| Service     | What it is                                                |
+| ----------- | --------------------------------------------------------- |
+| `postgres`  | PostgreSQL 18, the database                               |
+| `pgbouncer` | Connection pooler in front of PostgreSQL                  |
+| `valkey`    | Valkey 9, a drop-in replacement for Redis (same protocol) |
+| `migrate`   | Creates and updates the tables, then stops                |
+| `api`       | The StudiPod API                                          |
+
+- The database and its user are created on the first start, from `POSTGRES_USER`,
+  `POSTGRES_PASSWORD` and `POSTGRES_DB`.
+- Data lives in Docker volumes (`postgres-data`, `valkey-data`), so redeploying never wipes it.
+- None of them is reachable from the internet; only the API can talk to them.
+- **Do not** also create a database under Dokploy → Create Service → Database. Nothing would
+  use it.
+
+### Step 6.2: DNS record
+
+Cloudflare → your domain → **DNS → Add record**:
+
+| Type | Name     | Content      | Proxy status              |
+| ---- | -------- | ------------ | ------------------------- |
+| A    | `apidev` | `<VPS IPv4>` | **DNS only** (grey cloud) |
+
+Keep it grey for the first deploy so Let's Encrypt can issue the HTTPS certificate. Step 6.10
+turns the proxy on.
+
+### Step 6.3: Create the Compose service
+
+Dokploy → **StudiPod** project → **Create Service → Compose**:
+
+| Field        | Value                                                                     |
 | ------------ | ------------------------------------------------------------------------- |
-| Name         | `studipod-backend`                                                        |
-| Provider     | GitHub, this repository, branch `main`                                    |
-| Compose path | `./studipod-backend/infrastructure/dokploy/docker-compose.production.yml` |
-| Watch paths  | `studipod-backend/**`                                                     |
+| Name         | `studipod-backend-dev`                                                    |
+| Compose Type | Docker Compose                                                            |
+| Provider     | GitHub                                                                    |
+| Repository   | `studipod_fullstack_project`                                              |
+| Branch       | `dev`                                                                     |
+| Compose Path | `./studipod-backend/infrastructure/dokploy/docker-compose.production.yml` |
+| Watch Paths  | `studipod-backend/**`                                                     |
 
-### 6.2 Environment variables
+There is **no build path** for the backend: the compose file builds from the
+`studipod-backend` folder by itself (`context: ../..` counts back from the compose file).
 
-On your own computer, generate fresh secrets (never reuse development values):
+### Step 6.4: Generate the passwords and secrets
+
+These are long random strings you create once and paste into Dokploy. Nobody types them
+again; the backend uses them on its own.
+
+| Setting                    | What it protects                           |
+| -------------------------- | ------------------------------------------ |
+| `POSTGRES_PASSWORD`        | The database password                      |
+| `REDIS_PASSWORD`           | The Valkey (Redis) password                |
+| `JWT_ACCESS_SECRET`        | Signs candidates' short-lived login tokens |
+| `JWT_REFRESH_SECRET`       | Signs candidates' "stay logged in" tokens  |
+| `JWT_ADMIN_ACCESS_SECRET`  | The same as the first, for administrators  |
+| `JWT_ADMIN_REFRESH_SECRET` | The same as the second, for administrators |
+| `COOKIE_SECRET`            | Signs the login cookies                    |
+
+**Generate all seven at once** in Git Bash (Windows: Start menu → "Git Bash") or on the VPS:
 
 ```bash
-cd studipod-backend
+cd ~/Desktop/Work/studipod_fullstack_project/studipod-backend
 ./infrastructure/scripts/generate-secrets.sh
 ```
 
-Then fill **Environment** in Dokploy with every key from
-[`studipod-backend/.env.production.example`](studipod-backend/.env.production.example),
-replacing each `<...>`. Dokploy writes them to the `.env` file the compose file reads.
-Values to get right:
+It prints seven lines such as `POSTGRES_PASSWORD=...`. The values never contain `@ : / #`,
+so they are safe inside the connection addresses in step 6.6.
 
-```text
-API_DOMAIN=api.studipod.com
-WS_DOMAIN=ws.studipod.com
-APP_PUBLIC_URL=https://api.studipod.com
-WEBAPP_URL=https://app.studipod.com
-ADMIN_DASHBOARD_URL=https://stuadminapp.studipod.com
-CORS_ALLOWED_ORIGINS=https://app.studipod.com,https://stuadminapp.studipod.com
-TRUST_PROXY_HOPS=2
-SWAGGER_ENABLED=false
+**Or one at a time** in PowerShell (run once per value; each run prints a new one):
 
-POSTGRES_USER=studipod
-POSTGRES_DB=studipod
-POSTGRES_PASSWORD=<generated>
-DATABASE_URL=postgresql://studipod:<same password>@studipod-pgbouncer:6432/studipod?schema=public
-DIRECT_DATABASE_URL=postgresql://studipod:<same password>@studipod-postgres:5432/studipod?schema=public
-REDIS_PASSWORD=<generated>
-REDIS_URL=redis://:<same password>@studipod-valkey:6379/0
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-- `TRUST_PROXY_HOPS=2` assumes Cloudflare **and** Traefik in front. Use `1` while Cloudflare
-  is still DNS only, and change it to `2` in step 10.
-- **Firebase service account** (from the JSON key you downloaded, never committed):
-  `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` pasted **on one
-  line** with each line break written as `\n`, exactly as it appears in the JSON file, without
-  surrounding quotes.
-- A password containing `@`, `:`, `/` or `#` must be URL-encoded inside `DATABASE_URL`,
-  `DIRECT_DATABASE_URL` and `REDIS_URL`. The generator script avoids those characters.
+### Step 6.5: Collect the values from other services
 
-### 6.3 Domains
+| Settings                                                               | Where they come from                                                                                                                                                                             |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                                | In `studipod-backend`: `pnpm exec web-push generate-vapid-keys`                                                                                                                                  |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase console → Project settings → **Service accounts → Generate new private key**. From the downloaded JSON: `project_id`, `client_email`, `private_key`. Never commit the file.             |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`            | Cloudflare → **R2**: create the two buckets; the Account ID is on the R2 overview; **Manage API tokens → Create API token** (Object Read & Write, only these buckets). The secret is shown once. |
+| `R2_PUBLIC_BASE_URL`                                                   | The public bucket → **Settings → Public access**: a custom domain (for example `cdndev.studipod.com`) or the r2.dev URL                                                                          |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                 | cloud.livekit.io → your project → **Settings → Keys → Create key**                                                                                                                               |
+| `SMTP_PASSWORD`                                                        | hPanel → **Emails** → the `no-reply@studipod.com` mailbox → its password                                                                                                                         |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                           | **Leave empty for now**: the backend has no payment code yet                                                                                                                                     |
 
-The compose file already carries the Traefik labels for `API_DOMAIN`, so **do not add the
-API domain again in Dokploy's Domains tab** (two routers for one host conflict). The
-WebSocket gateway (`ws.`) and the worker are switched off (compose profiles `realtime` and
-`workers`) until those processes exist in the backend.
-
-### 6.4 Deploy and verify
-
-1. Press **Deploy** and follow the log. The order is automatic:
-   PostgreSQL → `migrate` runs `prisma migrate deploy` and exits → `api` starts.
-2. Check:
-
-   ```bash
-   curl https://api.studipod.com/api/v1/health/live    # 200: the API process is up
-   curl https://api.studipod.com/api/v1/health/ready   # 200: database and Valkey reachable
-   ```
-
-3. If `migrate` fails, the API does not start: read the `migrate` log first.
-
-### 6.5 Create the first administrator
-
-Dokploy → `studipod-backend` → **Logs/Terminal** on the `api` container (or
-`docker exec -it <api container> sh` over SSH), then:
+`FIREBASE_PRIVATE_KEY` must be pasted on one line with each line break written as `\n` and no
+quotes around it. This prints it in exactly that form (run it next to the JSON file):
 
 ```bash
-node dist/cli/create-administrator.js --email jane.doe@studipod.com --first-name Jane --last-name Doe
+node -e "console.log(JSON.stringify(require('./<file>.json').private_key).slice(1,-1))"
 ```
 
-The email must be on `ADMIN_EMAIL_DOMAIN`. They receive a one-time link to set their
-password (SMTP must work). The role defaults to `super-admin`.
+### Step 6.6: Fill in the Environment tab
+
+Dokploy → `studipod-backend-dev` → **Environment**. Paste the whole block, then replace every
+`<...>`. Dokploy saves it as the `.env` file the compose file reads.
+
+```text
+NODE_ENV=production
+APP_ENV=staging
+API_DOMAIN=apidev.studipod.com
+WS_DOMAIN=wsdev.studipod.com
+HOST=0.0.0.0
+PORT=3000
+WS_PORT=3001
+API_PREFIX=api
+API_VERSION=1
+APP_PUBLIC_URL=https://apidev.studipod.com
+WEBAPP_URL=https://appdev.studipod.com
+ADMIN_DASHBOARD_URL=https://<admin-dev-domain>
+CORS_ALLOWED_ORIGINS=https://appdev.studipod.com,https://<admin-dev-domain>
+TRUST_PROXY_HOPS=1
+LOG_LEVEL=info
+SWAGGER_ENABLED=true
+
+RATE_LIMIT_TTL_SECONDS=60
+RATE_LIMIT_MAX=100
+RATE_LIMIT_AUTH_MAX=10
+
+ARGON2_MEMORY_KIB=19456
+ARGON2_TIME_COST=2
+ARGON2_PARALLELISM=1
+
+POSTGRES_USER=studipoddev
+POSTGRES_PASSWORD=<POSTGRES_PASSWORD>
+POSTGRES_DB=studipoddev
+DATABASE_URL=postgresql://studipoddev:<POSTGRES_PASSWORD>@studipod-pgbouncer:6432/studipoddev?schema=public
+DIRECT_DATABASE_URL=postgresql://studipoddev:<POSTGRES_PASSWORD>@studipod-postgres:5432/studipoddev?schema=public
+DATABASE_POOL_MAX=10
+DATABASE_STATEMENT_TIMEOUT_MS=15000
+
+REDIS_PASSWORD=<REDIS_PASSWORD>
+REDIS_URL=redis://:<REDIS_PASSWORD>@studipod-valkey:6379/0
+REDIS_KEY_PREFIX=studipod:
+BULLMQ_PREFIX=studipod:queue
+
+JWT_ISSUER=studipod-api
+JWT_CANDIDATE_AUDIENCE=studipod-webapp
+JWT_ACCESS_SECRET=<generated>
+JWT_ACCESS_TTL=15m
+JWT_REFRESH_SECRET=<generated>
+JWT_REFRESH_TTL=30d
+JWT_ADMIN_AUDIENCE=studipod-admin
+JWT_ADMIN_ACCESS_SECRET=<generated>
+JWT_ADMIN_ACCESS_TTL=10m
+JWT_ADMIN_REFRESH_SECRET=<generated>
+JWT_ADMIN_REFRESH_TTL=24h
+COOKIE_SECRET=<generated>
+ADMIN_EMAIL_DOMAIN=studipod.com
+PASSWORD_BREACH_CHECK_ENABLED=true
+
+R2_ACCOUNT_ID=<cloudflare-account-id>
+R2_ACCESS_KEY_ID=<r2 access key id>
+R2_SECRET_ACCESS_KEY=<r2 secret access key>
+R2_ENDPOINT=
+R2_PRIVATE_BUCKET=studipod-dev-private
+R2_PUBLIC_BUCKET=studipod-dev-public
+R2_PUBLIC_BASE_URL=https://<public bucket address>
+STORAGE_SIGNED_URL_TTL_SECONDS=300
+STORAGE_MAX_UPLOAD_BYTES=10485760
+
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+
+EMAIL_PROVIDER=smtp
+EMAIL_FROM=Studipod <no-reply@studipod.com>
+EMAIL_REPLY_TO=support@studipod.com
+EMAIL_LOGO_URL=
+EMAIL_SUPPORT_ADDRESS=support@studipod.com
+SMTP_HOST=smtp.hostinger.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=no-reply@studipod.com
+SMTP_PASSWORD=<mailbox password>
+RESEND_API_KEY=
+RESEND_WEBHOOK_SECRET=
+
+LIVEKIT_URL=wss://<project>.livekit.cloud
+LIVEKIT_API_KEY=<livekit api key>
+LIVEKIT_API_SECRET=<livekit api secret>
+LIVEKIT_TOKEN_TTL_SECONDS=3600
+
+VAPID_PUBLIC_KEY=<generated>
+VAPID_PRIVATE_KEY=<generated>
+VAPID_SUBJECT=mailto:support@studipod.com
+
+FIREBASE_PROJECT_ID=<project_id from the JSON>
+FIREBASE_CLIENT_EMAIL=<client_email from the JSON>
+FIREBASE_PRIVATE_KEY=<private_key from the JSON, one line with \n, no quotes>
+```
+
+**How the database and Redis addresses are built.** The password and names appear inside
+the addresses, and they must match the settings above them exactly:
+
+```text
+postgresql://studipoddev:Xk29fLmQ@studipod-postgres:5432/studipoddev?schema=public
+             └── user ──┘└─ pass ┘└───── host ─────┘└port┘└─ database ┘
+```
+
+| Part                                             | Must equal          | Change it?                                              |
+| ------------------------------------------------ | ------------------- | ------------------------------------------------------- |
+| user (`studipoddev`)                             | `POSTGRES_USER`     | Your choice                                             |
+| password (`Xk29fLmQ` is only an example)         | `POSTGRES_PASSWORD` | Your generated one                                      |
+| host (`studipod-postgres`, `studipod-pgbouncer`) | the compose file    | **No**: these are service names, not your database name |
+| port (`5432` PostgreSQL, `6432` PgBouncer)       | the compose file    | **No**                                                  |
+| database (`studipoddev`)                         | `POSTGRES_DB`       | Your choice                                             |
+
+- `DATABASE_URL` (through PgBouncer, port 6432) is what the API uses; `DIRECT_DATABASE_URL`
+  (port 5432) is what migrations use. Change **both** if you change the user, password or name.
+- `REDIS_URL` has the password between `redis://:` and `@`, and it must equal `REDIS_PASSWORD`.
+- PgBouncer builds its own connection from `POSTGRES_USER`, `POSTGRES_PASSWORD` and
+  `POSTGRES_DB`; it needs nothing else.
+
+**Other values to get right:**
+
+- `APP_ENV` is required (`staging` or `production`); without it the API refuses to start.
+- `WS_DOMAIN` is required even though the WebSocket gateway is still off: the compose file
+  checks it when it loads. It needs no DNS record yet.
+- `TRUST_PROXY_HOPS=1` while the DNS record is grey; `2` once Cloudflare proxies it (step 6.10).
+- `EMAIL_FROM` must be the same mailbox as `SMTP_USER`.
+- `R2_ENDPOINT` and `EMAIL_LOGO_URL` stay empty: they are worked out automatically.
+- **Choose the database user, password and name before the first deploy.** PostgreSQL
+  creates them only on its very first start. Changing them later has no effect unless the
+  database volume is deleted (step 6.12), which erases the data.
+
+### Step 6.7: Leave the Domains tab empty
+
+The compose file already routes `API_DOMAIN` to the API (port 3000) with a Let's Encrypt
+certificate. Adding `apidev.studipod.com` in Dokploy's **Domains** tab as well creates a
+second route for the same address and the API answers 404.
+
+The WebSocket gateway (`ws`) and the background worker are switched off (compose profiles
+`realtime` and `workers`) until those processes exist in the backend.
+
+### Step 6.8: Deploy
+
+Press **Deploy** and watch the log. Dokploy does the rest in this order:
+
+1. Builds the backend image from `studipod-backend/Dockerfile`.
+2. Starts `postgres`, `pgbouncer` and `valkey`. On the first run PostgreSQL creates the user
+   and database.
+3. Runs `migrate` (`prisma migrate deploy`): creates every table and loads the exam
+   catalogue, then exits.
+4. Starts `api`, only if `migrate` succeeded.
+
+### Step 6.9: Check that it works
+
+```bash
+curl https://apidev.studipod.com/api/v1/health/live    # 200: the API is running
+curl https://apidev.studipod.com/api/v1/health/ready   # 200: database and Valkey reachable
+```
+
+- In Dokploy → `studipod-backend-dev` → **Logs**: `api`, `postgres` and `valkey` show
+  **healthy**, and `migrate` shows **exited (0)**.
+- On dev, the API docs open at `https://apidev.studipod.com/api/docs`.
+
+**Create the first administrator.** Dokploy → `studipod-backend-dev` → **Terminal** → the
+`api` container (or over SSH: `docker exec -it <api container> sh`), then:
+
+```bash
+node dist/cli/create-administrator.js --email you@studipod.com --first-name Jane --last-name Doe
+```
+
+The email must end in `ADMIN_EMAIL_DOMAIN`. A one-time link to set the password arrives by
+email, so SMTP must work. The role defaults to `super-admin`.
+
+### Step 6.10: Turn on Cloudflare
+
+Only after step 6.9 passes:
+
+1. Cloudflare → **SSL/TLS → Full (strict)**.
+2. DNS → switch `apidev` to **Proxied** (orange cloud).
+3. Dokploy → Environment → `TRUST_PROXY_HOPS=2` → **Redeploy**.
+4. Run the two `curl` checks again.
+
+### Step 6.11: Updating and rolling back
+
+- **Update**: push to the branch (`dev` or `main`). With auto-deploy on, only changes under
+  `studipod-backend/**` redeploy the backend. New migrations run automatically before the new
+  API starts.
+- **Roll back**: Dokploy → the service → **Deployments** → redeploy the previous successful
+  one. Migrations stay compatible with the previous release, so the database never needs
+  rolling back.
+- **Never change `POSTGRES_PASSWORD`** after the first deploy without also changing it inside
+  PostgreSQL: the database keeps the password it was created with.
+
+### Step 6.12: Starting the dev database from scratch
+
+Only for dev, only when you accept losing all its data (for example, to change the database
+user or name after a first deploy):
+
+1. Dokploy → `studipod-backend-dev` → **Stop**.
+2. Delete the database volume: Dokploy → **Advanced → Volumes**, or over SSH
+   `docker volume ls | grep postgres-data` then `docker volume rm <that volume>`.
+3. **Deploy** again: PostgreSQL starts empty with the current settings and the migrations
+   rebuild every table.
+
+### Step 6.13: If something fails
+
+| What you see                             | Fix                                                                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Deploy stops: `WS_DOMAIN is required`    | Add `WS_DOMAIN` (step 6.6).                                                                                                   |
+| `APP_ENV must be one of …`               | Set `APP_ENV=staging` or `production`.                                                                                        |
+| `migrate` fails and the API never starts | Read the `migrate` log. Usually the user, password or name in `DIRECT_DATABASE_URL` does not match the `POSTGRES_*` settings. |
+| `/health/ready` returns 503              | The user, password or host in `DATABASE_URL` or `REDIS_URL` is wrong.                                                         |
+| Database login refused after renaming    | PostgreSQL kept the first user and name: see step 6.12.                                                                       |
+| 404 on the API address                   | The address was also added in the Domains tab: remove it there (step 6.7).                                                    |
+| No HTTPS certificate                     | DNS proxied before the first certificate, or port 80 closed in the Hostinger firewall.                                        |
+| Google sign-in refused                   | `FIREBASE_PRIVATE_KEY` pasted wrongly (step 6.5), or Firebase account linking (step 9).                                       |
+| Build killed, out of memory              | Add swap on the VPS (step 3).                                                                                                 |
+| No email arrives                         | `SMTP_PASSWORD` wrong, or `EMAIL_FROM` is not the `SMTP_USER` mailbox.                                                        |
 
 ---
 
