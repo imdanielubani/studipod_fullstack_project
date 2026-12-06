@@ -142,7 +142,7 @@ order. The same steps serve both environments; only the values differ:
 | API address        | `apidev.studipod.com`              | `api.studipod.com`                  |
 | WebSocket address  | `wsdev.studipod.com`               | `ws.studipod.com`                   |
 | Webapp address     | `appdev.studipod.com`              | `app.studipod.com`                  |
-| Dashboard address  | `<admin-dev-domain>`               | `stuadminapp.studipod.com`          |
+| Dashboard address  | `stuadminappdev.studipod.com`      | `stuadminapp.studipod.com`          |
 | `APP_ENV`          | `staging`                          | `production`                        |
 | `SWAGGER_ENABLED`  | `true` (API docs at `/api/docs`)   | `false`                             |
 | Database user/name | `studipoddev` / `studipoddev`      | `studipod` / `studipod`             |
@@ -252,7 +252,10 @@ node -e "console.log(JSON.stringify(require('./<file>.json').private_key).slice(
 ### Step 6.6: Fill in the Environment tab
 
 Dokploy → `studipod-backend-dev` → **Environment**. Paste the whole block, then replace every
-`<...>`. Dokploy saves it as the `.env` file the compose file reads.
+`<...>` **including the `<` and `>` themselves**: `<POSTGRES_PASSWORD>` becomes the password
+alone, never `<the password>`. The only line that keeps angle brackets is `EMAIL_FROM`, where
+they are part of the email format. Do not add quotes around values. Dokploy saves the block
+as the `.env` file the compose file reads (it adds quotes there itself; that is normal).
 
 ```text
 NODE_ENV=production
@@ -266,8 +269,8 @@ API_PREFIX=api
 API_VERSION=1
 APP_PUBLIC_URL=https://apidev.studipod.com
 WEBAPP_URL=https://appdev.studipod.com
-ADMIN_DASHBOARD_URL=https://<admin-dev-domain>
-CORS_ALLOWED_ORIGINS=https://appdev.studipod.com,https://<admin-dev-domain>
+ADMIN_DASHBOARD_URL=https://stuadminappdev.studipod.com
+CORS_ALLOWED_ORIGINS=https://appdev.studipod.com,https://stuadminappdev.studipod.com
 TRUST_PROXY_HOPS=1
 LOG_LEVEL=info
 SWAGGER_ENABLED=true
@@ -367,6 +370,9 @@ postgresql://studipoddev:Xk29fLmQ@studipod-postgres:5432/studipoddev?schema=publ
 - `DATABASE_URL` (through PgBouncer, port 6432) is what the API uses; `DIRECT_DATABASE_URL`
   (port 5432) is what migrations use. Change **both** if you change the user, password or name.
 - `REDIS_URL` has the password between `redis://:` and `@`, and it must equal `REDIS_PASSWORD`.
+- The three host names are the same in every environment and never get `dev` added:
+  `studipod-postgres:5432`, `studipod-pgbouncer:6432`, `studipod-valkey:6379`. Only the
+  database user and name (`studipoddev`) differ between dev and production.
 - PgBouncer builds its own connection from `POSTGRES_USER`, `POSTGRES_PASSWORD` and
   `POSTGRES_DB`; it needs nothing else.
 
@@ -413,15 +419,8 @@ curl https://apidev.studipod.com/api/v1/health/ready   # 200: database and Valke
   **healthy**, and `migrate` shows **exited (0)**.
 - On dev, the API docs open at `https://apidev.studipod.com/api/docs`.
 
-**Create the first administrator.** Dokploy → `studipod-backend-dev` → **Terminal** → the
-`api` container (or over SSH: `docker exec -it <api container> sh`), then:
-
-```bash
-node dist/cli/create-administrator.js --email you@studipod.com --first-name Jane --last-name Doe
-```
-
-The email must end in `ADMIN_EMAIL_DOMAIN`. A one-time link to set the password arrives by
-email, so SMTP must work. The role defaults to `super-admin`.
+**The first administrator** is created after the admin dashboard is deployed, because the
+set-up email links to it: see step 8.8.
 
 ### Step 6.10: Turn on Cloudflare
 
@@ -456,56 +455,109 @@ user or name after a first deploy):
 
 ### Step 6.13: If something fails
 
-| What you see                             | Fix                                                                                                                           |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Deploy stops: `WS_DOMAIN is required`    | Add `WS_DOMAIN` (step 6.6).                                                                                                   |
-| `APP_ENV must be one of …`               | Set `APP_ENV=staging` or `production`.                                                                                        |
-| `migrate` fails and the API never starts | Read the `migrate` log. Usually the user, password or name in `DIRECT_DATABASE_URL` does not match the `POSTGRES_*` settings. |
-| `/health/ready` returns 503              | The user, password or host in `DATABASE_URL` or `REDIS_URL` is wrong.                                                         |
-| Database login refused after renaming    | PostgreSQL kept the first user and name: see step 6.12.                                                                       |
-| 404 on the API address                   | The address was also added in the Domains tab: remove it there (step 6.7).                                                    |
-| No HTTPS certificate                     | DNS proxied before the first certificate, or port 80 closed in the Hostinger firewall.                                        |
-| Google sign-in refused                   | `FIREBASE_PRIVATE_KEY` pasted wrongly (step 6.5), or Firebase account linking (step 9).                                       |
-| Build killed, out of memory              | Add swap on the VPS (step 3).                                                                                                 |
-| No email arrives                         | `SMTP_PASSWORD` wrong, or `EMAIL_FROM` is not the `SMTP_USER` mailbox.                                                        |
+| What you see                             | Fix                                                                                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy stops: `WS_DOMAIN is required`    | Add `WS_DOMAIN` (step 6.6).                                                                                                                                          |
+| `APP_ENV must be one of …`               | Set `APP_ENV=staging` or `production`.                                                                                                                               |
+| `migrate` fails and the API never starts | Read the `migrate` log. Usually the user, password or name in `DIRECT_DATABASE_URL` does not match the `POSTGRES_*` settings.                                        |
+| `P1000: Authentication failed`           | The password in `DIRECT_DATABASE_URL` differs from `POSTGRES_PASSWORD` (often a `<` `>` left around it), or `POSTGRES_*` changed after the first deploy (step 6.12). |
+| `[Valkey] Connection lost (EAI_AGAIN)`   | The host in `REDIS_URL` is wrong: it must be exactly `studipod-valkey:6379`.                                                                                         |
+| `/health/ready` returns 503              | The user, password or host in `DATABASE_URL` or `REDIS_URL` is wrong.                                                                                                |
+| Database login refused after renaming    | PostgreSQL kept the first user and name: see step 6.12.                                                                                                              |
+| 404 on the API address                   | The address was also added in the Domains tab: remove it there (step 6.7).                                                                                           |
+| No HTTPS certificate                     | DNS proxied before the first certificate, or port 80 closed in the Hostinger firewall.                                                                               |
+| Google sign-in refused                   | `FIREBASE_PRIVATE_KEY` pasted wrongly (step 6.5), or Firebase account linking (step 9).                                                                              |
+| Build killed, out of memory              | Add swap on the VPS (step 3).                                                                                                                                        |
+| No email arrives                         | `SMTP_PASSWORD` wrong, or `EMAIL_FROM` is not the `SMTP_USER` mailbox.                                                                                               |
 
 ---
 
 ## 7. Deploy the candidate webapp
 
-Dokploy → StudiPod → **Create Service → Application**:
+Deploy the webapp once the backend's health checks pass (step 6.9). The same steps serve both
+environments; only the values differ:
 
-| Setting             | Value                                  |
-| ------------------- | -------------------------------------- |
-| Provider            | GitHub, this repository, branch `main` |
-| Build Path          | `/studipod-webapp`                     |
-| Build Type          | **Dockerfile**                         |
-| Docker File         | `Dockerfile`                           |
-| Docker Context Path | `.`                                    |
-| Docker Build Stage  | `runtime`                              |
-| Watch Paths         | `studipod-webapp/**`                   |
+| Value             | Dev                                  | Production                        |
+| ----------------- | ------------------------------------ | --------------------------------- |
+| Dokploy name      | `studipod-webapp-dev`                | `studipod-webapp`                 |
+| Git branch        | `dev`                                | `main`                            |
+| Webapp address    | `appdev.studipod.com`                | `app.studipod.com`                |
+| API it calls      | `https://apidev.studipod.com/api/v1` | `https://api.studipod.com/api/v1` |
+| WebSocket address | `wss://wsdev.studipod.com`           | `wss://ws.studipod.com`           |
+| Firebase project  | the dev project                      | the production project            |
+| Container port    | `3100`                               | `3100`                            |
+
+The examples below use **dev**. For production, swap in the right-hand column.
+
+The webapp is a single container. It has no database, no Redis and no secrets of its own;
+everything it knows about the user comes from the API.
+
+### Step 7.1: DNS record
+
+Cloudflare → your domain → **DNS → Add record**:
+
+| Type | Name     | Content      | Proxy status              |
+| ---- | -------- | ------------ | ------------------------- |
+| A    | `appdev` | `<VPS IPv4>` | **DNS only** (grey cloud) |
+
+Keep it grey until the first deploy has its certificate (step 7.9).
+
+### Step 7.2: Create the Application
+
+Dokploy → **StudiPod** project → **Create Service → Application** (not Compose):
+
+| Field               | Value                        |
+| ------------------- | ---------------------------- |
+| Name                | `studipod-webapp-dev`        |
+| Provider            | GitHub                       |
+| Repository          | `studipod_fullstack_project` |
+| Branch              | `dev`                        |
+| Build Path          | `/studipod-webapp`           |
+| Build Type          | **Dockerfile**               |
+| Docker File         | `Dockerfile`                 |
+| Docker Context Path | `.`                          |
+| Docker Build Stage  | `runtime`                    |
+| Watch Paths         | `studipod-webapp/**`         |
 
 The Docker File and Context Path are relative to the Build Path, so the image is built from
 the `studipod-webapp` folder exactly as `docker build studipod-webapp` would.
 
-**Build-time arguments** (public; they are baked into the browser bundle, so change means
-rebuild):
+### Step 7.3: Build-time arguments
+
+Dokploy → `studipod-webapp-dev` → **Environment → Build-time Arguments** (called **Build
+Args** in some Dokploy versions). Paste this block, then put the real value in place of each
+`<...>`, **removing the `<` and `>` as well**:
 
 ```text
-NEXT_PUBLIC_APP_URL=https://app.studipod.com
-NEXT_PUBLIC_API_URL=https://api.studipod.com/api/v1
-NEXT_PUBLIC_WS_URL=wss://ws.studipod.com
-NEXT_PUBLIC_LIVEKIT_URL=wss://<project>.livekit.cloud
-NEXT_PUBLIC_FIREBASE_API_KEY=<Firebase web app API key>
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=<project>
-NEXT_PUBLIC_FIREBASE_APP_ID=<Firebase web app ID>
+NEXT_PUBLIC_APP_URL=https://appdev.studipod.com
+NEXT_PUBLIC_API_URL=https://apidev.studipod.com/api/v1
+NEXT_PUBLIC_WS_URL=wss://wsdev.studipod.com
+NEXT_PUBLIC_LIVEKIT_URL=<the same value as the backend's LIVEKIT_URL>
+NEXT_PUBLIC_FIREBASE_API_KEY=<apiKey>
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<authDomain>
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=<projectId>
+NEXT_PUBLIC_FIREBASE_APP_ID=<appId>
 ```
 
-Never set `NEXT_PUBLIC_AUTH_MOCK` in production, and never put a secret in a
-`NEXT_PUBLIC_` value.
+Where the Firebase values come from: Firebase console → **Project settings → General → Your
+apps** → the web app → **SDK setup and configuration → Config**. Copy `apiKey`, `authDomain`,
+`projectId` and `appId`. Use the **same Firebase project** as the backend's
+`FIREBASE_PROJECT_ID`, otherwise every Google sign-in is refused.
 
-**Environment** (runtime):
+Rules for these values:
+
+- They are written into the JavaScript the browser downloads, so anyone can read them. That
+  is fine for these (they identify the project, they are not secrets), but **never put a
+  secret in a `NEXT_PUBLIC_` value**.
+- They are fixed when the image is built. After changing one, press **Deploy** again; a
+  restart is not enough.
+- Never set `NEXT_PUBLIC_AUTH_MOCK` on a server.
+- No trailing `/` at the end of any address.
+
+### Step 7.4: Environment variables (runtime)
+
+Dokploy → `studipod-webapp-dev` → **Environment** (the normal environment box, not the
+build arguments):
 
 ```text
 PORT=3100
@@ -513,43 +565,245 @@ HOSTNAME=0.0.0.0
 NEXT_TELEMETRY_DISABLED=1
 ```
 
-**Domains**: host `app.studipod.com`, container port **3100**, HTTPS on, Let's Encrypt.
+Do not copy any backend setting here. The webapp needs none of them.
 
-Deploy, then check `https://app.studipod.com/api/health` returns `200` and the splash screen
-leads to Log in.
+### Step 7.5: Domain
+
+Dokploy → `studipod-webapp-dev` → **Domains → Add Domain**:
+
+| Field          | Value                 |
+| -------------- | --------------------- |
+| Host           | `appdev.studipod.com` |
+| Path           | `/`                   |
+| Container Port | `3100`                |
+| HTTPS          | On                    |
+| Certificate    | Let's Encrypt         |
+
+Unlike the backend, the webapp **does** need its domain added here: it has no routing rules of
+its own.
+
+### Step 7.6: Tell the backend about the webapp
+
+The API only answers browsers whose address it knows. In Dokploy → `studipod-backend-dev` →
+**Environment**, check these two lines:
+
+```text
+WEBAPP_URL=https://appdev.studipod.com
+CORS_ALLOWED_ORIGINS=https://appdev.studipod.com,https://stuadminappdev.studipod.com
+```
+
+- Exact addresses: `https://`, no trailing `/`, separated by a comma with no spaces.
+- `WEBAPP_URL` is used for the links in emails (verify email, reset password).
+- If you changed either line, **Save** and **Deploy** the backend.
+
+### Step 7.7: Firebase
+
+In the Firebase console of the project from step 7.3:
+
+1. **Authentication → Settings → Authorized domains → Add domain**: `appdev.studipod.com`.
+2. **Authentication → Settings → User account linking**: **Link accounts that use the same
+   email** (see step 9).
+
+### Step 7.8: Deploy
+
+Press **Deploy** and watch the log: `pnpm install --frozen-lockfile`, then `next build`, then
+the image is exported. The first build takes a few minutes. If it is killed for lack of
+memory, add swap (step 3) and deploy again.
+
+### Step 7.9: Check that it works
+
+```bash
+curl https://appdev.studipod.com/api/health    # 200 {"status":"ok"}
+```
+
+Then in a browser:
+
+1. `https://appdev.studipod.com` shows the splash screen, then Log in.
+2. **Sign up** with a real address: the verification email arrives and its link opens
+   `appdev.studipod.com`.
+3. **Continue with Google** works (needs steps 7.3 and 7.7).
+4. DevTools (F12) → **Console** shows no CORS errors. If it does, fix step 7.6.
+
+Then turn on Cloudflare: DNS → switch `appdev` to **Proxied** (orange cloud). Nothing changes
+in the webapp itself. Cache rules: see
+[`studipod-webapp/infrastructure/cloudflare/README.md`](studipod-webapp/infrastructure/cloudflare/README.md);
+`/sw.js` must never be cached.
+
+### Step 7.10: If something fails
+
+| What you see                                   | Fix                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Build fails: `Dockerfile not found`            | Build Path must be `/studipod-webapp` and Docker File `Dockerfile` (step 7.2).               |
+| 404 or "Bad Gateway" on the address            | Domain missing, or container port not `3100` (step 7.5).                                     |
+| Pages load but every action fails, CORS errors | `CORS_ALLOWED_ORIGINS` on the backend lacks the exact webapp address (step 7.6).             |
+| The app calls `localhost` or the wrong API     | `NEXT_PUBLIC_API_URL` wrong or missing: fix the build argument and **Deploy** (not restart). |
+| "Google and Apple sign-in are not set up"      | The `NEXT_PUBLIC_FIREBASE_*` build arguments are empty (step 7.3).                           |
+| Google: "auth/unauthorized-domain"             | Add the address to Firebase's authorised domains (step 7.7).                                 |
+| Google: "didn't share your email address"      | Firebase account linking (step 7.7).                                                         |
+| Email links open the wrong site                | Backend `WEBAPP_URL` (step 7.6).                                                             |
 
 ---
 
 ## 8. Deploy the admin dashboard
 
-Same as the webapp, with:
+The dashboard is deployed the same way as the webapp. The differences are the folder, the
+port (`3000`), its build arguments and the first administrator.
 
-| Setting             | Value                         |
+| Value             | Dev                                  | Production                        |
+| ----------------- | ------------------------------------ | --------------------------------- |
+| Dokploy name      | `studipod-admin-dev`                 | `studipod-admin`                  |
+| Git branch        | `dev`                                | `main`                            |
+| Dashboard address | `stuadminappdev.studipod.com`        | `stuadminapp.studipod.com`        |
+| API it calls      | `https://apidev.studipod.com/api/v1` | `https://api.studipod.com/api/v1` |
+| Webapp address    | `https://appdev.studipod.com`        | `https://app.studipod.com`        |
+| Container port    | `3000`                               | `3000`                            |
+
+### Step 8.1: DNS record
+
+Cloudflare → **DNS → Add record**:
+
+| Type | Name             | Content      | Proxy status              |
+| ---- | ---------------- | ------------ | ------------------------- |
+| A    | `stuadminappdev` | `<VPS IPv4>` | **DNS only** (grey cloud) |
+
+### Step 8.2: Create the Application
+
+Dokploy → **StudiPod** → **Create Service → Application**:
+
+| Field               | Value                         |
 | ------------------- | ----------------------------- |
+| Name                | `studipod-admin-dev`          |
+| Provider            | GitHub                        |
+| Repository          | `studipod_fullstack_project`  |
+| Branch              | `dev`                         |
 | Build Path          | `/studipod-admin-dashboard`   |
+| Build Type          | **Dockerfile**                |
 | Docker File         | `Dockerfile`                  |
 | Docker Context Path | `.`                           |
 | Docker Build Stage  | `runtime`                     |
 | Watch Paths         | `studipod-admin-dashboard/**` |
 
-**Build-time arguments**:
+### Step 8.3: Build-time arguments
+
+Dokploy → `studipod-admin-dev` → **Environment → Build-time Arguments**:
 
 ```text
-NEXT_PUBLIC_APP_URL=https://stuadminapp.studipod.com
-NEXT_PUBLIC_API_URL=https://api.studipod.com/api/v1
-NEXT_PUBLIC_WS_URL=wss://ws.studipod.com
-NEXT_PUBLIC_WEBAPP_URL=https://app.studipod.com
-NEXT_PUBLIC_ADMIN_SUPPORT_EMAIL=<support address>
-NEXT_PUBLIC_ADMIN_HELP_URL=<help page, optional>
+NEXT_PUBLIC_APP_URL=https://stuadminappdev.studipod.com
+NEXT_PUBLIC_API_URL=https://apidev.studipod.com/api/v1
+NEXT_PUBLIC_WS_URL=wss://wsdev.studipod.com
+NEXT_PUBLIC_WEBAPP_URL=https://appdev.studipod.com
+NEXT_PUBLIC_ADMIN_SUPPORT_EMAIL=support@studipod.com
+NEXT_PUBLIC_ADMIN_HELP_URL=
 ```
 
-**Environment**: `PORT=3000`, `HOSTNAME=0.0.0.0`, `NEXT_TELEMETRY_DISABLED=1`.
+- `NEXT_PUBLIC_ADMIN_SUPPORT_EMAIL` is the address staff are pointed to when they need help.
+  `NEXT_PUBLIC_ADMIN_HELP_URL` may stay empty.
+- The same rules as the webapp apply: public values only, **Deploy** after any change, no
+  trailing `/`, and never `NEXT_PUBLIC_AUTH_MOCK` on a server.
 
-**Domains**: host `stuadminapp.studipod.com`, container port **3000**, HTTPS on.
+### Step 8.4: Environment variables (runtime)
 
-Deploy, check `https://stuadminapp.studipod.com/api/health`, then log in with the
-administrator from step 6.5. Consider putting the dashboard behind **Cloudflare Access** so
-only staff can reach it ([guide](studipod-admin-dashboard/infrastructure/cloudflare/README.md)).
+```text
+PORT=3000
+HOSTNAME=0.0.0.0
+NEXT_TELEMETRY_DISABLED=1
+```
+
+### Step 8.5: Domain
+
+Dokploy → `studipod-admin-dev` → **Domains → Add Domain**: host
+`stuadminappdev.studipod.com`, path `/`, container port **`3000`**, HTTPS on, Let's Encrypt.
+
+### Step 8.6: Tell the backend about the dashboard
+
+Dokploy → `studipod-backend-dev` → **Environment**:
+
+```text
+ADMIN_DASHBOARD_URL=https://stuadminappdev.studipod.com
+CORS_ALLOWED_ORIGINS=https://appdev.studipod.com,https://stuadminappdev.studipod.com
+ADMIN_EMAIL_DOMAIN=studipod.com
+```
+
+- `ADMIN_DASHBOARD_URL` is where the "set your password" and "reset your password" links in
+  admin emails point. If it is wrong, the first administrator cannot finish setting up.
+- `ADMIN_EMAIL_DOMAIN`: only addresses ending in `@studipod.com` can be administrators.
+- **Save** and **Deploy** the backend if you changed anything.
+
+### Step 8.7: Deploy and check
+
+Press **Deploy** on `studipod-admin-dev`, then:
+
+```bash
+curl https://stuadminappdev.studipod.com/api/health    # 200
+```
+
+`https://stuadminappdev.studipod.com` should open the sign-in page with no CORS errors in the
+browser console.
+
+### Step 8.8: Create the first super admin
+
+The first administrator is created from the server, because nobody can sign in yet to invite
+them. Do it after steps 8.6 and 8.7, so the email link points to a working dashboard.
+
+**1. Open a terminal on the VPS** (hPanel → VPS → **Browser terminal**, or `ssh root@<VPS IP>`
+from PowerShell).
+
+**2. Find the API container's name:**
+
+```bash
+docker ps --format '{{.Names}}' | grep -- '-api-1'
+```
+
+It prints something like `studipod-dev-studipodbackend-6hg8r6-api-1`. If dev and production
+run on the same server, pick the one for this environment.
+
+**3. Run the command** with that name and your own email and name:
+
+```bash
+docker exec studipod-dev-studipodbackend-6hg8r6-api-1 \
+  node dist/cli/create-administrator.js \
+  --email you@studipod.com \
+  --first-name Jane \
+  --last-name Doe
+```
+
+The role defaults to **super-admin** (every permission). Success prints:
+
+```text
+Created you@studipod.com with role super-admin. A setup link was emailed.
+```
+
+| Message                                     | Meaning                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------- |
+| `--email must be an address on @…`          | The address does not end in `ADMIN_EMAIL_DOMAIN`.                            |
+| `An administrator with … already exists`    | Already created: use **Forgot password** on the sign-in page for a new link. |
+| `--first-name and --last-name are required` | Add both names (up to 100 characters each).                                  |
+
+**4. Set the password.** Open the email (check spam the first time) and click the link
+within **72 hours**. It opens the dashboard; choose a password. If the link has expired,
+**Forgot password** on the sign-in page sends a fresh setup link.
+
+**5. Sign in** at `https://stuadminappdev.studipod.com`. Every sign-in also sends a one-time
+code to the same mailbox, so keep it open.
+
+To add more administrators later, run the same command with their details.
+
+### Step 8.9: Cloudflare
+
+DNS → switch `stuadminappdev` to **Proxied**. Consider putting the dashboard behind
+**Cloudflare Access** so only staff can even see the sign-in page
+([guide](studipod-admin-dashboard/infrastructure/cloudflare/README.md)).
+
+### Step 8.10: If something fails
+
+| What you see                                  | Fix                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 404 or "Bad Gateway"                          | Domain missing, or container port not `3000` (step 8.5).                               |
+| Sign-in fails with CORS errors in the console | The dashboard address is missing from the backend's `CORS_ALLOWED_ORIGINS` (step 8.6). |
+| The setup link opens the wrong site           | Backend `ADMIN_DASHBOARD_URL` (step 8.6), then send a new link with Forgot password.   |
+| No setup email                                | Backend SMTP settings (step 6.6); the backend log shows `SMTP ready` when they work.   |
+| No sign-in code email                         | Same as above.                                                                         |
+| `docker exec` says "No such container"        | The API is not running: check the backend in Dokploy first.                            |
 
 ---
 
