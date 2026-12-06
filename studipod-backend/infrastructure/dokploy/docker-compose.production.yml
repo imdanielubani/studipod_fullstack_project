@@ -164,11 +164,15 @@ services:
     security_opt:
       - no-new-privileges:true
     shm_size: 256mb
+    # Checked over TCP: on the very first start the image runs a temporary, socket-only server
+    # to create the user and database, and a socket check would report healthy too early,
+    # before `migrate` (which connects over the network) can reach it.
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
-      interval: 10s
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 30
+      start_period: 30s
     deploy:
       resources:
         limits:
