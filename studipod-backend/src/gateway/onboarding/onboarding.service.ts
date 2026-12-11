@@ -15,8 +15,8 @@ import {
 } from './onboarding-answers';
 import { OnboardingMatchingService } from './onboarding-matching.service';
 import { completionOf, currentStepOf, summarise } from './onboarding-summaries';
-import { REQUIRED_STEPS, STEP_IDS, type StepId } from './onboarding.constants';
-import { invalidAnswer, onboardingIncomplete } from './onboarding.errors';
+import { REQUIRED_STEPS, STEP_IDS, requiredStepsBefore, type StepId } from './onboarding.constants';
+import { invalidAnswer, onboardingIncomplete, requiredStepsFirst } from './onboarding.errors';
 import type {
   AnswerStep,
   OnboardingAnswers,
@@ -34,6 +34,17 @@ const isStepId = (value: string): value is StepId =>
  * can be skipped (except the required ones), restarted, and finished. Finishing sets the
  * account's onboardingCompleted, so log in goes to Home from then on.
  */
+/**
+ * Steps after Where you are and Your exam can't be saved or skipped until both are answered
+ * (the webapp sends the candidate back to the first one missing; this keeps any other
+ * client to the same order).
+ */
+function requireEarlierSteps(record: CandidateOnboarding, step: StepId): void {
+  const answers = answersOf(record);
+  const missing = requiredStepsBefore(step, (required) => Boolean(answers[required as AnswerStep]));
+  if (missing.length > 0) throw requiredStepsFirst(missing);
+}
+
 @Injectable()
 export class OnboardingService {
   constructor(
@@ -63,6 +74,7 @@ export class OnboardingService {
     await this.record(userId);
     const catalogue = await this.store.snapshot();
     return this.mutate(userId, (record) => {
+      requireEarlierSteps(record, step);
       const answers = {
         ...answersOf(record),
         [step]: this.check(catalogue, step, answer, answersOf(record)),
@@ -80,6 +92,7 @@ export class OnboardingService {
     if (REQUIRED_STEPS.includes(step)) throw invalidAnswer('step', 'required');
     await this.record(userId);
     return this.mutate(userId, (record) => {
+      requireEarlierSteps(record, step);
       const remaining: { -readonly [K in AnswerStep]?: OnboardingAnswers[K] } = {
         ...answersOf(record),
       };

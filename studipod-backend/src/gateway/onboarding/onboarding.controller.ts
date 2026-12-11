@@ -100,7 +100,7 @@ export class OnboardingController {
   @Put('steps/profession')
   @ApiOperation({ summary: 'Step 3 · Profession', description: 'Both IDs optional (null).' })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
   saveProfession(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateProfessionAnswerDto,
@@ -115,7 +115,7 @@ export class OnboardingController {
       'Up to 2 exams listed for the candidate’s countries (the first is primary), or none with `requestedExams` when the exam is not listed.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
   saveExam(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateExamAnswerDto,
@@ -124,9 +124,9 @@ export class OnboardingController {
   }
 
   @Put('steps/subjects')
-  @ApiOperation({ summary: 'Step 5 · Subjects & weak areas', description: 'Free text lists.' })
+  @ApiOperation({ summary: 'Step 6 · Subjects & weak areas', description: 'Free text lists.' })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.rateLimited)
   saveSubjects(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateSubjectsAnswerDto,
@@ -136,11 +136,11 @@ export class OnboardingController {
 
   @Put('steps/study-style')
   @ApiOperation({
-    summary: 'Step 6 · Study style',
+    summary: 'Step 7 · Study style',
     description: 'Languages, session length, partner level.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
   saveStudyStyle(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateStudyStyleAnswerDto,
@@ -150,12 +150,12 @@ export class OnboardingController {
 
   @Put('steps/exam-days')
   @ApiOperation({
-    summary: 'Step 7 · Exam days',
+    summary: 'Step 5 · Exam days',
     description:
       'Days with a part of the day and the candidate’s own hours inside it: morning 06:00–12:00, afternoon 12:00–18:00, evening 18:00–23:30, in half hours.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.invalidAnswer, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
   saveExamDays(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateExamDaysAnswerDto,
@@ -169,7 +169,7 @@ export class OnboardingController {
     description: 'Who can find the candidate, and what they see.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.rateLimited)
   saveVisibility(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Body() body: CandidateVisibilityAnswerDto,
@@ -183,10 +183,10 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Skip a step',
     description:
-      'Marks the step done without an answer and removes any earlier answer. Where you are and Your exam cannot be skipped. No request body.',
+      'Marks the step done without an answer and removes any earlier answer. Where you are and Your exam cannot be skipped, and no later step can be skipped before they are answered. No request body.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, 'Skipped. The updated progress.')
-  @ApiErrorResponses(E.unauthenticated, E.notFound, E.invalidAnswer, E.rateLimited)
+  @ApiErrorResponses(E.unauthenticated, E.incomplete, E.notFound, E.invalidAnswer, E.rateLimited)
   skip(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
     @Param('step') step: string,

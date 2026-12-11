@@ -19,6 +19,15 @@ export const onboardingIncomplete = (missingSteps: readonly StepId[]): ApiExcept
     meta: { missingSteps },
   });
 
+/** A step after Where you are or Your exam, saved or skipped before they were answered. */
+export const requiredStepsFirst = (missingSteps: readonly StepId[]): ApiException =>
+  new ApiException({
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    code: CODES.incomplete,
+    message: 'Answer the required steps first.',
+    meta: { missingSteps },
+  });
+
 export const photoTooLarge = (maxBytes: number): ApiException =>
   new ApiException({
     status: HttpStatus.PAYLOAD_TOO_LARGE,

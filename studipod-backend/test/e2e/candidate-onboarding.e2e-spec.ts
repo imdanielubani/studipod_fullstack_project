@@ -188,6 +188,8 @@ describe('onboarding progress', () => {
 
   it('refuses answers that are not in the catalogue or do not fit together', async () => {
     const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    await request('PUT', '/onboarding/steps/exam', token, EXAM);
     const cases: [string, Record<string, unknown>, string][] = [
       ['location', { ...LOCATION, regionId: 'nowhere' }, 'regionId'],
       ['location', { ...LOCATION, timezone: 'Asia/Tokyo' }, 'timezone'],
@@ -258,6 +260,8 @@ describe('onboarding progress', () => {
     expect(required.statusCode).toBe(422);
     expect((await request('POST', '/onboarding/steps/nope/skip', token)).statusCode).toBe(404);
 
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    await request('PUT', '/onboarding/steps/exam', token, EXAM);
     await request('PUT', '/onboarding/steps/profession', token, {
       professionId: 'medical-doctor',
       educationLevelId: null,
@@ -265,13 +269,58 @@ describe('onboarding progress', () => {
     const skipped = progressOf(await request('POST', '/onboarding/steps/profession/skip', token));
     expect(skipped.completedSteps).toContain('profession');
     expect(skipped.answers.profession).toBeUndefined();
-    expect(skipped.completion).toBe(0);
+    expect(skipped.completion).toBe(30);
+  });
+
+  it('keeps later steps closed until Where you are and Your exam are answered', async () => {
+    const token = await candidate('amara@example.com');
+    const subjects = { subjects: ['Pharmacology'], weakAreas: [] };
+
+    const early = await request('PUT', '/onboarding/steps/subjects', token, subjects);
+    expect(early.statusCode).toBe(422);
+    expect(errorOf(early)).toMatchObject({
+      code: 'ONBOARDING_INCOMPLETE',
+      meta: { missingSteps: ['location', 'exam'] },
+    });
+    const earlySkip = await request('POST', '/onboarding/steps/profession/skip', token);
+    expect(errorOf(earlySkip)).toMatchObject({ meta: { missingSteps: ['location'] } });
+
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    expect(
+      (
+        await request('PUT', '/onboarding/steps/profession', token, {
+          professionId: 'medical-doctor',
+          educationLevelId: null,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const beforeExam = await request('PUT', '/onboarding/steps/subjects', token, subjects);
+    expect(errorOf(beforeExam)).toMatchObject({ meta: { missingSteps: ['exam'] } });
+
+    await request('PUT', '/onboarding/steps/exam', token, EXAM);
+    const saved = progressOf(await request('PUT', '/onboarding/steps/subjects', token, subjects));
+    expect(saved.answers.subjects).toEqual(subjects);
+  });
+
+  it('puts Exam days straight after Your exam', async () => {
+    const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/welcome', token);
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    await request('POST', '/onboarding/steps/profession/skip', token);
+    const progress = progressOf(await request('PUT', '/onboarding/steps/exam', token, EXAM));
+    expect(progress.currentStep).toBe('exam-days');
   });
 
   it('keeps both answers when two steps are saved at the same moment', async () => {
     const token = await candidate('amara@example.com');
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    await request('PUT', '/onboarding/steps/exam', token, EXAM);
     await Promise.all([
-      request('PUT', '/onboarding/steps/location', token, LOCATION),
+      request('PUT', '/onboarding/steps/study-style', token, {
+        languages: ['en'],
+        sessionMinutes: 60,
+        partnerLevel: 'any',
+      }),
       request('PUT', '/onboarding/steps/subjects', token, { subjects: ['A'], weakAreas: [] }),
       request('PUT', '/onboarding/steps/profession', token, {
         professionId: null,
@@ -279,7 +328,13 @@ describe('onboarding progress', () => {
       }),
     ]);
     const progress = progressOf(await request('GET', '/onboarding', token));
-    expect(Object.keys(progress.answers).sort()).toEqual(['location', 'profession', 'subjects']);
+    expect(Object.keys(progress.answers).sort()).toEqual([
+      'exam',
+      'location',
+      'profession',
+      'study-style',
+      'subjects',
+    ]);
   });
 });
 

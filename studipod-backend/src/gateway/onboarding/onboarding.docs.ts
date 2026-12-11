@@ -32,7 +32,7 @@ export const ONBOARDING_DOC_ERRORS = {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     code: 'ONBOARDING_INCOMPLETE',
     message: 'Answer the required steps before finishing.',
-    when: 'Finish without Where you are or Your exam. `meta.missingSteps` lists them.',
+    when: 'Finish, or save or skip a later step, before Where you are and Your exam are answered (steps are in order: welcome, location, profession, exam, exam-days, subjects, study-style, visibility). `meta.missingSteps` lists the ones missing; the message is “Answer the required steps first.” for a step.',
     meta: { missingSteps: ['exam'] },
   },
   photoTooLarge: {

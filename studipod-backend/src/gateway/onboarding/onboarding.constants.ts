@@ -1,18 +1,35 @@
-/** The eight tracked onboarding steps, in order (webapp src/features/onboarding/lib/steps.ts). */
+/**
+ * The eight tracked onboarding steps, in order (webapp src/features/onboarding/lib/steps.ts).
+ * Exam days follows the exam it belongs to.
+ */
 export const STEP_IDS = [
   'welcome',
   'location',
   'profession',
   'exam',
+  'exam-days',
   'subjects',
   'study-style',
-  'exam-days',
   'visibility',
 ] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
-/** Steps that must be answered: they cannot be skipped and Finish needs them. */
+/**
+ * Steps that must be answered: they cannot be skipped, Finish needs them, and no later step
+ * can be saved or skipped until they are answered.
+ */
 export const REQUIRED_STEPS: readonly StepId[] = ['location', 'exam'];
+
+/** The required steps before `step` that are still unanswered (empty when it may be saved). */
+export function requiredStepsBefore(
+  step: StepId,
+  isAnswered: (required: StepId) => boolean,
+): readonly StepId[] {
+  const position = STEP_IDS.indexOf(step);
+  return REQUIRED_STEPS.filter(
+    (required) => STEP_IDS.indexOf(required) < position && !isAnswered(required),
+  );
+}
 
 /** Profile completion: answered steps add these, a photo adds the rest (design: 90% → 100%). */
 export const COMPLETION_WEIGHTS: Readonly<Record<StepId, number>> = {
