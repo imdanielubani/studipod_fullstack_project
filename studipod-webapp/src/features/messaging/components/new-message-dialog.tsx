@@ -1,0 +1,250 @@
+'use client';
+
+import Image from 'next/image';
+import { useTranslations } from 'next-intl';
+import { useId, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogActions } from '@/components/ui/dialog';
+import { FieldMessage } from '@/components/ui/field-message';
+import { Avatar } from '@/features/app-shell/components/avatar';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { cn } from '@/lib/utilities/cn';
+
+import { PARTNER_IDS, PEOPLE, type Conversation } from '../lib/sample-messages';
+import { OVERLINE } from './thread-items';
+
+type NewMessageDialogProps = {
+  open: boolean;
+  conversations: readonly Conversation[];
+  onCancel: () => void;
+  onStart: (conversationId: string) => void;
+  onClosed?: () => void;
+};
+
+type Option = {
+  conversationId: string;
+  label: string;
+  detail: string;
+  initials: string;
+  tone: Parameters<typeof Avatar>[0]['tone'];
+  isNewPartner: boolean;
+};
+
+/**
+ * New message (design "new message (popup)", 480px): search, then partners (the newest
+ * connection first, marked New partner) and groups the candidate belongs to. Choosing one
+ * and Start conversation opens it. Centred on every screen.
+ */
+export function NewMessageDialog({
+  open,
+  conversations,
+  onCancel,
+  onStart,
+  onClosed,
+}: NewMessageDialogProps) {
+  const titleId = useId();
+  return (
+    <Dialog
+      open={open}
+      labelledBy={titleId}
+      onDismiss={onCancel}
+      onClosed={onClosed}
+      className="md:max-h-[calc(100dvh-48px)] md:w-[480px]"
+      contentClassName="max-h-[calc(100dvh-48px)]"
+    >
+      {open ? (
+        <NewMessageForm
+          titleId={titleId}
+          conversations={conversations}
+          onCancel={onCancel}
+          onStart={onStart}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+type FormProps = Omit<NewMessageDialogProps, 'open' | 'onClosed'> & { titleId: string };
+
+function NewMessageForm({ titleId, conversations, onCancel, onStart }: FormProps) {
+  const t = useTranslations('Messages.newMessageDialog');
+  const tm = useTranslations('Messages');
+  const searchId = useId();
+  const errorId = useId();
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hasError, setHasError] = useState(false);
+
+  const partners: Option[] = PARTNER_IDS.flatMap((personId) => {
+    const conversation = conversations.find(
+      (entry) => entry.personId === personId && !entry.isBlocked,
+    );
+    if (!conversation) return [];
+    const person = PEOPLE[personId];
+    return [
+      {
+        conversationId: conversation.id,
+        label: person.name,
+        detail: `${person.profession} · ${person.city}`,
+        initials: person.initials,
+        tone: person.tone,
+        isNewPartner: conversation.isNewPartner,
+      },
+    ];
+  });
+  const groups: Option[] = conversations.flatMap((conversation) =>
+    conversation.group
+      ? [
+          {
+            conversationId: conversation.id,
+            label: conversation.group.name,
+            detail: t('members', { count: conversation.group.memberIds.length + 1 }),
+            initials: conversation.group.initials,
+            tone: conversation.group.tone,
+            isNewPartner: false,
+          },
+        ]
+      : [],
+  );
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = (option: Option) => option.label.toLocaleLowerCase().includes(needle);
+  const shownPartners = partners.filter(matches);
+  const shownGroups = groups.filter(matches);
+  const hasResults = shownPartners.length + shownGroups.length > 0;
+
+  const renderOption = (option: Option) => {
+    const isSelected = selected === option.conversationId;
+    return (
+      <li key={option.conversationId}>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isSelected}
+          onClick={() => {
+            setSelected(option.conversationId);
+            setHasError(false);
+          }}
+          onDoubleClick={() => onStart(option.conversationId)}
+          className={cn(
+            'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left',
+            'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
+            isSelected ? 'bg-brand-soft' : 'hover:bg-subtle',
+          )}
+        >
+          <Avatar initials={option.initials} tone={option.tone} size={36} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex items-center gap-2">
+              <span className="truncate text-body-md font-medium text-fg">{option.label}</span>
+              {option.isNewPartner ? (
+                <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-caption font-medium text-info-fg">
+                  {t('newPartner')}
+                </span>
+              ) : null}
+            </span>
+            <span className="truncate text-body-sm text-fg-tertiary">
+              {option.isNewPartner ? `${option.detail} · ${t('connectedToday')}` : option.detail}
+            </span>
+          </span>
+          {isSelected ? (
+            <ShellIcon name="check" size={18} className="shrink-0 animate-pop text-icon-brand" />
+          ) : null}
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <form
+      noValidate
+      className="flex min-h-0 flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!selected) {
+          setHasError(true);
+          return;
+        }
+        onStart(selected);
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={titleId} className="text-h3 font-semibold text-fg">
+          {t('title')}
+        </h2>
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label={tm('close')}
+          className="-m-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          <Image
+            src="/icons/onboarding/x-20-tertiary.svg"
+            alt=""
+            width={20}
+            height={20}
+            unoptimized
+          />
+        </button>
+      </div>
+
+      <label htmlFor={searchId} className="sr-only">
+        {t('search')}
+      </label>
+      <div className="flex h-10 items-center gap-2 rounded-lg border border-line bg-subtle px-3 transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-focus focus-within:shadow-focus">
+        <ShellIcon name="search" size={16} className="shrink-0 text-fg-tertiary" />
+        <input
+          id={searchId}
+          type="search"
+          value={query}
+          data-autofocus
+          autoComplete="off"
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('search')}
+          className="h-full min-w-0 flex-1 bg-transparent text-body-sm text-fg outline-none placeholder:text-fg-tertiary"
+        />
+      </div>
+
+      <div
+        role="radiogroup"
+        aria-labelledby={titleId}
+        aria-describedby={hasError ? errorId : undefined}
+        className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-1 md:max-h-[min(420px,calc(100dvh-320px))]"
+      >
+        {shownPartners.length > 0 ? (
+          <section className="flex flex-col gap-1">
+            <h3 className={cn(OVERLINE, 'px-3 text-fg-tertiary')}>{t('partners')}</h3>
+            <ul className="flex enter-stagger flex-col">{shownPartners.map(renderOption)}</ul>
+          </section>
+        ) : null}
+        {shownGroups.length > 0 ? (
+          <section className="flex flex-col gap-1">
+            <h3 className={cn(OVERLINE, 'px-3 text-fg-tertiary')}>{t('groups')}</h3>
+            <ul className="flex flex-col">{shownGroups.map(renderOption)}</ul>
+          </section>
+        ) : null}
+        {hasResults ? null : (
+          <p role="status" className="px-3 py-6 text-center text-body-sm text-fg-secondary">
+            {t('noResults', { query: query.trim() })}
+          </p>
+        )}
+      </div>
+      {hasError ? <FieldMessage id={errorId}>{t('chooseFirst')}</FieldMessage> : null}
+      <p className="text-caption text-fg-tertiary">{t('note')}</p>
+
+      <DialogActions>
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={onCancel}
+          className="max-md:h-12"
+        >
+          {tm('cancel')}
+        </Button>
+        <Button type="submit" size="md" className="max-md:h-12">
+          {t('start')}
+        </Button>
+      </DialogActions>
+    </form>
+  );
+}

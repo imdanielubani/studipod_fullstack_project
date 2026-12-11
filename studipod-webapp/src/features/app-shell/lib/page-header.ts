@@ -1,5 +1,5 @@
 import type { Route } from 'next';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { create } from 'zustand';
 
 import { SHELL_ROUTES } from './navigation';
@@ -10,6 +10,8 @@ export type PhonePageHeader = {
   backHref: Route;
   /** List pages keep the tab bar; detail pages are full-screen with their own actions. */
   hasTabBar: boolean;
+  /** An action at the right of the bar (a conversation's ⋯); otherwise a spacer. */
+  trailing?: ReactNode;
 };
 
 /**
@@ -40,6 +42,10 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.help}/`)) {
     return { backHref: SHELL_ROUTES.help, hasTabBar: false };
   }
+  // A conversation opens full-screen over Messages, its composer where the tab bar was.
+  if (pathname.startsWith(`${SHELL_ROUTES.messages}/`)) {
+    return { backHref: SHELL_ROUTES.messages, hasTabBar: false };
+  }
   return null;
 }
 
@@ -51,9 +57,14 @@ export const usePageHeaderStore = create<{ header: PhonePageHeader | null }>(() 
  * Gives a page the phone "pushed page" top bar (Back and a title) instead of the tab-page
  * bar. Set before paint, and cleared when the page leaves.
  */
-export function usePhonePageHeader({ title, backHref, hasTabBar }: PhonePageHeader): void {
+export function usePhonePageHeader({
+  title,
+  backHref,
+  hasTabBar,
+  trailing,
+}: PhonePageHeader): void {
   useLayoutEffect(() => {
-    usePageHeaderStore.setState({ header: { title, backHref, hasTabBar } });
-    return () => usePageHeaderStore.setState({ header: null });
-  }, [title, backHref, hasTabBar]);
+    usePageHeaderStore.setState({ header: { title, backHref, hasTabBar, trailing } });
+  }, [title, backHref, hasTabBar, trailing]);
+  useLayoutEffect(() => () => usePageHeaderStore.setState({ header: null }), []);
 }

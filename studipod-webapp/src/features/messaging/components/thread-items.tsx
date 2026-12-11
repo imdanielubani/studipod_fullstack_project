@@ -1,0 +1,310 @@
+'use client';
+
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { useRef, type ReactNode } from 'react';
+
+import { buttonVariants } from '@/components/ui/button';
+import { Avatar } from '@/features/app-shell/components/avatar';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { cn } from '@/lib/utilities/cn';
+
+import {
+  ME,
+  PEOPLE,
+  type MessageItem,
+  type PersonId,
+  type ThreadItem,
+} from '../lib/sample-messages';
+
+export const OVERLINE = 'text-[11px] leading-4 font-semibold tracking-[0.88px] uppercase';
+
+/** People are shown by their full name everywhere, in groups too. */
+export function nameOf(id: PersonId): string {
+  return PEOPLE[id].name;
+}
+
+/** Date between days, a line either side (design "Divider / date"). */
+export function DateDivider({ label }: { label: string }) {
+  return (
+    <div role="separator" aria-label={label} className="flex items-center gap-3 py-2">
+      <span aria-hidden className="h-px flex-1 bg-line" />
+      <span aria-hidden className="text-caption font-medium text-fg-tertiary">
+        {label}
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-line" />
+    </div>
+  );
+}
+
+/** "2 NEW MESSAGES": where the unread part of a thread starts. */
+export function NewMessagesDivider({ count }: { count: number }) {
+  const t = useTranslations('Messages.thread');
+  const label = t('newMessages', { count });
+  return (
+    <div
+      role="separator"
+      aria-label={label}
+      className="flex animate-fade-in items-center gap-3 py-1"
+    >
+      <span aria-hidden className="h-px flex-1 bg-danger-fg/40" />
+      <span aria-hidden className={cn(OVERLINE, 'text-danger-fg')}>
+        {label}
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-danger-fg/40" />
+    </div>
+  );
+}
+
+/** A note from StudiPod in the thread ("You accepted this session · Wed 20:25"). */
+export function SystemNote({ item }: { item: Extract<ThreadItem, { kind: 'system' }> }) {
+  return (
+    <p className="mx-auto flex w-fit max-w-full animate-pop items-center gap-1.5 rounded-full bg-subtle px-3 py-1 text-center text-caption text-fg-secondary">
+      <ShellIcon
+        name={item.tone === 'success' ? 'check-circle' : 'info'}
+        size={14}
+        className={cn('shrink-0', item.tone === 'success' ? 'text-success-fg' : 'text-fg-tertiary')}
+      />
+      {item.text}
+    </p>
+  );
+}
+
+/** "Sarah is typing…": three dots that rise in turn (still under reduced motion). */
+export function TypingIndicator({ personId }: { personId: PersonId }) {
+  const t = useTranslations('Messages.thread');
+  const person = PEOPLE[personId];
+  return (
+    <div className="flex animate-fade-in items-end gap-2" role="status">
+      <Avatar initials={person.initials} tone={person.tone} size={28} />
+      <span className="flex h-6 w-[52px] items-center justify-center gap-1 rounded-full border border-line bg-surface">
+        {[0, 1, 2].map((dot) => (
+          <span
+            key={dot}
+            aria-hidden
+            style={{ animationDelay: `${dot * 160}ms` }}
+            className="size-1.5 rounded-full bg-fg-tertiary motion-safe:animate-[typing-dot_1.2s_ease-in-out_infinite]"
+          />
+        ))}
+      </span>
+      <span className="text-caption text-fg-tertiary">
+        {t('typing', { firstName: person.firstName })}
+      </span>
+    </div>
+  );
+}
+
+type BubbleRowProps = {
+  item: MessageItem;
+  isGroup: boolean;
+  /** Same sender as the message before: no repeated name. */
+  isContinued: boolean;
+  isHighlighted: boolean;
+  isNew: boolean;
+  /** The ⋯ for this message (Copy, Report, Delete); tablet and desktop show it on hover. */
+  actions?: ReactNode;
+  /** Phones: a press and hold opens the actions. */
+  onLongPress?: () => void;
+  onRetry?: () => void;
+  children: ReactNode;
+};
+
+const LONG_PRESS_MS = 450;
+
+/**
+ * One message in the thread: theirs on the left with a 28px avatar, the candidate's on the
+ * right, the time (and for the candidate's own, Delivered or Seen) underneath.
+ */
+export function BubbleRow({
+  item,
+  isGroup,
+  isContinued,
+  isHighlighted,
+  isNew,
+  actions,
+  onLongPress,
+  onRetry,
+  children,
+}: BubbleRowProps) {
+  const t = useTranslations('Messages.thread');
+  const isMine = item.from === ME;
+  const sender = item.from === ME ? null : PEOPLE[item.from];
+  const status = item.kind === 'text' ? item.status : undefined;
+  const isFailed = status === 'failed';
+  const role = item.kind === 'invite' ? undefined : item.role;
+
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const startPress = (event: React.PointerEvent) => {
+    if (!onLongPress || event.pointerType === 'mouse') return;
+    pressTimer.current = setTimeout(onLongPress, LONG_PRESS_MS);
+  };
+  const endPress = () => clearTimeout(pressTimer.current);
+
+  const senderLabel = sender
+    ? role
+      ? t('senderRole', { name: nameOf(sender.id), role })
+      : nameOf(sender.id)
+    : null;
+
+  return (
+    <div
+      data-message-id={item.id}
+      className={cn(
+        'group/message flex items-end gap-2',
+        isMine ? 'flex-row-reverse' : 'flex-row',
+        isNew && (isMine ? 'origin-bottom-right animate-pop' : 'animate-enter'),
+      )}
+    >
+      {sender ? (
+        <Avatar
+          initials={sender.initials}
+          tone={sender.tone}
+          size={28}
+          className={cn('mb-5', isGroup && isContinued && 'invisible')}
+        />
+      ) : null}
+      <div
+        className={cn(
+          'flex max-w-[min(460px,82%)] min-w-0 flex-col gap-1',
+          isMine ? 'items-end' : 'items-start',
+        )}
+      >
+        {isGroup && senderLabel && !isContinued ? (
+          <span className="px-1 text-caption font-medium text-fg-secondary">{senderLabel}</span>
+        ) : null}
+        {isHighlighted ? (
+          <span className={cn(OVERLINE, 'px-1 text-link')}>{t('searchMatch')}</span>
+        ) : null}
+        <div className={cn('flex items-center gap-1', isMine ? 'flex-row-reverse' : 'flex-row')}>
+          <div
+            onPointerDown={startPress}
+            onPointerUp={endPress}
+            onPointerLeave={endPress}
+            onPointerCancel={endPress}
+            onContextMenu={(event) => {
+              if (!onLongPress) return;
+              event.preventDefault();
+              onLongPress();
+            }}
+            className={cn(
+              'min-w-0 rounded-2xl transition-shadow duration-200 ease-out',
+              isHighlighted && 'shadow-focus',
+              onLongPress && 'select-none [-webkit-touch-callout:none]',
+            )}
+          >
+            {children}
+          </div>
+          {actions ? (
+            // Phones keep the wrapper (it holds the long-press popup) and hide only the ⋯.
+            <div className="opacity-0 transition-opacity duration-150 ease-out group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+              {actions}
+            </div>
+          ) : null}
+        </div>
+        <p
+          className={cn(
+            'flex items-center gap-1 px-1 text-caption',
+            isFailed ? 'text-danger-fg' : 'text-fg-tertiary',
+          )}
+        >
+          {isFailed ? (
+            <>
+              <ShellIcon name="info" size={14} />
+              <span>{t('notSent', { time: item.time })}</span>
+              <span aria-hidden>·</span>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="cursor-pointer rounded-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+              >
+                {t('retry')}
+              </button>
+            </>
+          ) : (
+            <>
+              <span>{item.time}</span>
+              {isMine && status ? <DeliveryMark status={status} /> : null}
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function DeliveryMark({ status }: { status: 'sent' | 'delivered' | 'seen' }) {
+  const t = useTranslations('Messages.thread');
+  if (status === 'seen') {
+    return (
+      <span className="flex animate-fade-in items-center gap-0.5 text-link">
+        <span aria-hidden>·</span>
+        <ShellIcon name="check" size={14} />
+        {t('seen')}
+      </span>
+    );
+  }
+  return (
+    <span className="flex animate-fade-in items-center gap-0.5">
+      {status === 'delivered' ? <ShellIcon name="check" size={14} /> : <span aria-hidden>·</span>}
+      {t(status)}
+    </span>
+  );
+}
+
+/** The words of a text message, in a bubble that points to whoever wrote it. */
+export function TextBubble({
+  text,
+  isMine,
+  isFailed,
+}: {
+  text: string;
+  isMine: boolean;
+  isFailed: boolean;
+}) {
+  return (
+    <p
+      className={cn(
+        'px-4 py-2 text-body-md break-words whitespace-pre-wrap',
+        isMine
+          ? isFailed
+            ? 'rounded-2xl rounded-br-sm border border-danger-fg/40 bg-danger-bg text-fg'
+            : 'rounded-2xl rounded-br-sm bg-action-primary text-on-brand'
+          : 'rounded-2xl rounded-bl-sm border border-line bg-surface text-fg',
+      )}
+    >
+      {text}
+    </p>
+  );
+}
+
+type ResourceCardProps = {
+  title: string;
+  detail: string;
+};
+
+/** A file shared to the group's Resources ("Shared revision notes"). */
+export function ResourceCard({ title, detail }: ResourceCardProps) {
+  const t = useTranslations('Messages.resource');
+  return (
+    <div className="flex w-[340px] max-w-full items-center gap-3 rounded-2xl rounded-bl-sm border border-line bg-surface p-3">
+      <span
+        aria-hidden
+        className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-icon-brand"
+      >
+        <ShellIcon name="folder" size={20} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="truncate text-body-md font-medium text-fg">{title}</p>
+        <p className="text-caption text-fg-tertiary">{detail}</p>
+      </div>
+      <Link
+        href={SHELL_ROUTES.resources}
+        aria-label={t('openLabel', { title })}
+        className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'shrink-0')}
+      >
+        {t('open')}
+      </Link>
+    </div>
+  );
+}

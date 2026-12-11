@@ -8,7 +8,8 @@ email, forgot and reset password, log out and delete account dialogs; see
 [signed-in app frame](app-shell.md)) and `dashboard` ([Home](home-dashboard.md), UI on
 sample data) and `examinations` ([My examinations](my-examinations.md) and the
 [Exam directory](exam-directory.md), UI on sample data) and `matching`
-([Find partners](find-partners.md), UI on sample data) and `settings`
+([Find partners](find-partners.md), UI on sample data) and `messaging`
+([Messages](messages.md), UI on sample data) and `settings`
 ([Settings & Help](settings-help.md), UI on sample data).
 The other folders are reserved.
 
@@ -42,7 +43,7 @@ Create only the subfolders a feature needs.
 | `availability`   | Weekly availability                                  | `availability`                                | Yes                |
 | `bookings`       | Study session bookings                               | `bookings`, `scheduling`                      | Yes                |
 | `calendar`       | Calendar view of sessions                            | `calendar`                                    | Yes                |
-| `messaging`      | One-to-one messages                                  | `messaging`                                   | Yes (real time)    |
+| `messaging`      | Messages: conversations, groups' chats, invitations  | `messaging`                                   | Yes (real time)    |
 | `conversations`  | Conversation list and state                          | `conversations`                               | Yes (real time)    |
 | `groups`         | Group communication                                  | `groups`                                      | Yes (real time)    |
 | `video-sessions` | LiveKit practice sessions                            | `video-sessions`                              | Yes (real time)    |

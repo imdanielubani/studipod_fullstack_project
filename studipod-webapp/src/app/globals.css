@@ -247,6 +247,20 @@
   --animate-pop: motion-pop 400ms var(--motion-ease-out) backwards;
   --animate-fade-in: motion-fade-in 200ms var(--motion-ease-out) backwards;
 
+  /* Messages: the dots of "Sarah is typing…" rise in turn. */
+  @keyframes typing-dot {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.5;
+    }
+    30% {
+      transform: translateY(-3px);
+      opacity: 1;
+    }
+  }
+
   @keyframes indeterminate {
     from {
       transform: translateX(-100%);

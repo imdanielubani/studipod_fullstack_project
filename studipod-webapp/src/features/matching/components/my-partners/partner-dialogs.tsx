@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { FieldMessage } from '@/components/ui/field-message';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { REPORT_DETAILS_MAX, type Partner } from '../../lib/sample-partners';
@@ -25,6 +26,11 @@ type ConfirmProps = {
   onConfirm: (partner: Partner) => void;
   /** Where focus goes once the popup has closed (the row may be gone). */
   onClosed?: () => void;
+};
+
+type BlockProps = ConfirmProps & {
+  /** The red alert badge above the title (Messages' "block (popup)"). */
+  hasIcon?: boolean;
 };
 
 /**
@@ -83,7 +89,13 @@ export function RemovePartnerDialog({ partner, onCancel, onConfirm, onClosed }: 
 }
 
 /** Block (design "block (popup)"): what blocking does, that it's silent, and where to undo it. */
-export function BlockPartnerDialog({ partner, onCancel, onConfirm, onClosed }: ConfirmProps) {
+export function BlockPartnerDialog({
+  partner,
+  onCancel,
+  onConfirm,
+  onClosed,
+  hasIcon = false,
+}: BlockProps) {
   const t = useTranslations('Partners');
   const titleId = useId();
   const bodyId = useId();
@@ -101,6 +113,14 @@ export function BlockPartnerDialog({ partner, onCancel, onConfirm, onClosed }: C
       {shown ? (
         <>
           <div className="flex flex-col gap-2">
+            {hasIcon ? (
+              <span
+                aria-hidden
+                className="mb-3 grid size-11 animate-pop place-items-center rounded-full bg-danger-bg text-icon-danger"
+              >
+                <ShellIcon name="alert" size={22} />
+              </span>
+            ) : null}
             <h2 id={titleId} className="text-h3 font-semibold text-fg">
               {t('block.title', { name: shown.name })}
             </h2>

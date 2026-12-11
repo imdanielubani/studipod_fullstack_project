@@ -1,0 +1,198 @@
+'use client';
+
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+
+import { Button, buttonVariants } from '@/components/ui/button';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { cn } from '@/lib/utilities/cn';
+
+import { PEOPLE, titleOf, type Conversation } from '../lib/sample-messages';
+import { nameOf } from './thread-items';
+
+/** "Online · Medical doctor · Manchester", "6 members · Chidi O., Sarah K., Rahul P. and 3 more". */
+export function useConversationStatus(conversation: Conversation) {
+  const t = useTranslations('Messages.thread');
+  if (conversation.group) {
+    const members = conversation.group.memberIds;
+    const count = members.length + 1;
+    return {
+      isOnline: false,
+      line: t('members', {
+        count,
+        names: members.slice(0, 3).map(nameOf).join(', '),
+        more: count - 3,
+      }),
+      phoneLine: t('membersPhone', { count }),
+    };
+  }
+  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  if (!person) return { isOnline: false, line: '', phoneLine: '' };
+  const line = person.isOnline
+    ? t('online', { profession: person.profession, city: person.city })
+    : t('lastSeen', { when: person.lastSeen, profession: person.profession, city: person.city });
+  const short = person.isOnline ? t('onlineShort') : t('lastSeenShort', { when: person.lastSeen });
+  return {
+    isOnline: person.isOnline,
+    line,
+    phoneLine: conversation.statusNote
+      ? t('statusWithNote', { status: short, note: conversation.statusNote })
+      : short,
+  };
+}
+
+type ThreadHeaderProps = {
+  conversation: Conversation;
+  leading: ReactNode;
+  menu: ReactNode;
+  onOpenGroupInfo: () => void;
+};
+
+/**
+ * Who the conversation is with. Tablet and desktop: avatar, name, status line, Group info
+ * (groups) and ⋯. Phones: the top bar has the name and ⋯, so a status strip sits under it
+ * (a group's opens Group info).
+ */
+export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {
+  const t = useTranslations('Messages.thread');
+  const status = useConversationStatus(conversation);
+  const isGroup = conversation.kind === 'group';
+  const statusTone = status.isOnline ? 'text-success-fg' : 'text-fg-tertiary';
+
+  return (
+    <>
+      <header className="hidden shrink-0 items-center gap-3 border-b border-line bg-surface px-5 py-3 md:flex">
+        <span className="relative shrink-0">
+          {leading}
+          {conversation.kind === 'direct' ? (
+            <span
+              aria-hidden
+              className={cn(
+                'absolute top-[29px] left-[29px] size-[11px] rounded-full border-2 border-surface',
+                status.isOnline ? 'bg-success-fg' : 'bg-line-strong',
+              )}
+            />
+          ) : null}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 className="truncate text-body-md font-medium text-fg">{titleOf(conversation)}</h2>
+          <p className={cn('truncate text-caption', statusTone)}>{status.line}</p>
+        </div>
+        {isGroup ? (
+          <Button variant="secondary" size="sm" onClick={onOpenGroupInfo} className="shrink-0">
+            <ShellIcon name="groups" size={16} />
+            {t('groupInfo')}
+          </Button>
+        ) : null}
+        {menu}
+      </header>
+
+      {isGroup ? (
+        <button
+          type="button"
+          onClick={onOpenGroupInfo}
+          className="sticky top-14 z-10 flex min-h-10 w-full cursor-pointer items-center gap-2 border-b border-line bg-surface px-4 text-left text-caption text-fg-tertiary active:bg-subtle md:hidden"
+        >
+          <ShellIcon name="groups" size={14} className="shrink-0" />
+          <span className="truncate">{status.phoneLine}</span>
+          <ShellIcon name="chev-right" size={14} className="ml-auto shrink-0" />
+        </button>
+      ) : (
+        <p
+          className={cn(
+            'sticky top-14 z-10 flex min-h-10 items-center justify-center gap-2 border-b border-line bg-surface px-4 text-caption md:hidden',
+            statusTone,
+          )}
+        >
+          {status.isOnline ? (
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-success-fg" />
+          ) : null}
+          <span className="truncate">{status.phoneLine}</span>
+        </p>
+      )}
+    </>
+  );
+}
+
+type ThreadBannerProps = {
+  text: string;
+  action: string;
+  onAction: () => void;
+  /** Blocked: nothing can be sent, so the banner sits where the composer was. */
+  isFinal?: boolean;
+};
+
+/** "This conversation is archived…" / "You blocked Sarah K.…" with Unarchive or Unblock. */
+export function ThreadBanner({ text, action, onAction, isFinal = false }: ThreadBannerProps) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex animate-fade-in items-center gap-2 border-t border-line bg-subtle px-4 py-2.5 text-body-sm text-fg-secondary md:px-5',
+        isFinal &&
+          'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:pb-[calc(10px+env(safe-area-inset-bottom))]',
+        !isFinal &&
+          'max-md:fixed max-md:inset-x-0 max-md:bottom-[calc(61px+env(safe-area-inset-bottom))] max-md:z-20',
+      )}
+    >
+      <ShellIcon name="info" size={16} className="shrink-0 text-fg-tertiary" />
+      <p className="min-w-0 flex-1">{text}</p>
+      <button
+        type="button"
+        onClick={onAction}
+        className="shrink-0 cursor-pointer rounded-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        {action}
+      </button>
+    </div>
+  );
+}
+
+type NewPartnerIntroProps = {
+  conversation: Conversation;
+  onStarter: (text: string) => void;
+};
+
+/** A new partner with no messages yet: who they are, two ways to start, and an invitation. */
+export function NewPartnerIntro({ conversation, onStarter }: NewPartnerIntroProps) {
+  const t = useTranslations('Messages.newPartner');
+  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  if (!person) return null;
+  return (
+    <div className="m-auto flex max-w-[420px] animate-pop flex-col items-center gap-3 py-8 text-center">
+      <span
+        aria-hidden
+        className="grid size-[52px] place-items-center rounded-full bg-brand-soft text-icon-brand"
+      >
+        <ShellIcon name="message" size={22} />
+      </span>
+      <h2 className="text-h4 font-semibold text-fg">{t('title', { name: nameOf(person.id) })}</h2>
+      {conversation.starterNote ? (
+        <p className="text-body-sm text-fg-secondary">{conversation.starterNote}</p>
+      ) : null}
+      <ul className="flex enter-stagger flex-wrap justify-center gap-2 pt-1">
+        {(conversation.starters ?? []).map((starter) => (
+          <li key={starter}>
+            <button
+              type="button"
+              onClick={() => onStarter(starter)}
+              className={cn(
+                'cursor-pointer rounded-full border border-line bg-surface px-3 py-1.5 text-body-sm text-fg',
+                'transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-subtle active:scale-[0.98]',
+                'focus-visible:shadow-focus focus-visible:outline-none',
+              )}
+            >
+              {starter}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Link href={SHELL_ROUTES.sessions} className={cn(buttonVariants({ size: 'md' }), 'mt-2')}>
+        <ShellIcon name="calendar" size={18} />
+        {t('invite', { firstName: person.firstName })}
+      </Link>
+    </div>
+  );
+}

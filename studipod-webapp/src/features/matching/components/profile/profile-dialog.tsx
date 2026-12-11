@@ -23,6 +23,8 @@ type ProfileDialogProps = {
   relation: ProfileRelation;
   onClose: () => void;
   onConnect: (profile: Candidate) => void;
+  /** Opened from their conversation: Message is left out, Book a session stays. */
+  isInConversation?: boolean;
 };
 
 /**
@@ -32,7 +34,13 @@ type ProfileDialogProps = {
  * why you match on the right. Not connected: Message is locked and Connect is the action.
  * Connected (design "profile, connected partner"): Message and Book a session.
  */
-export function ProfileDialog({ profile, relation, onClose, onConnect }: ProfileDialogProps) {
+export function ProfileDialog({
+  profile,
+  relation,
+  onClose,
+  onConnect,
+  isInConversation = false,
+}: ProfileDialogProps) {
   const titleId = useId();
   // Keep the last profile while the closing animation plays.
   const [shown, setShown] = useState(profile);
@@ -53,6 +61,7 @@ export function ProfileDialog({ profile, relation, onClose, onConnect }: Profile
           titleId={titleId}
           onClose={onClose}
           onConnect={() => onConnect(shown)}
+          isInConversation={isInConversation}
         />
       ) : null}
     </Dialog>
@@ -74,9 +83,17 @@ type ProfileBodyProps = {
   titleId: string;
   onClose: () => void;
   onConnect: () => void;
+  isInConversation: boolean;
 };
 
-function ProfileBody({ profile, relation, titleId, onClose, onConnect }: ProfileBodyProps) {
+function ProfileBody({
+  profile,
+  relation,
+  titleId,
+  onClose,
+  onConnect,
+  isInConversation,
+}: ProfileBodyProps) {
   const t = useTranslations('Partners');
   const examName = MY_EXAMS.find((exam) => exam.id === profile.exam)?.name ?? '';
   const isConnected = relation.kind === 'connected';
@@ -216,7 +233,12 @@ function ProfileBody({ profile, relation, titleId, onClose, onConnect }: Profile
         </div>
       </div>
 
-      <ProfileActions profile={profile} relation={relation} onConnect={onConnect} />
+      <ProfileActions
+        profile={profile}
+        relation={relation}
+        onConnect={onConnect}
+        isInConversation={isInConversation}
+      />
     </>
   );
 }
@@ -225,10 +247,11 @@ type ProfileActionsProps = {
   profile: Candidate;
   relation: ProfileRelation;
   onConnect: () => void;
+  isInConversation: boolean;
 };
 
 /** Sticky footer: stays in reach while the profile scrolls. */
-function ProfileActions({ profile, relation, onConnect }: ProfileActionsProps) {
+function ProfileActions({ profile, relation, onConnect, isInConversation }: ProfileActionsProps) {
   const t = useTranslations('Partners.profile');
   const isConnected = relation.kind === 'connected';
   const noteId = useId();
@@ -238,16 +261,21 @@ function ProfileActions({ profile, relation, onConnect }: ProfileActionsProps) {
       <div className="flex gap-3 md:justify-end">
         {isConnected ? (
           <>
-            <Link
-              href={SHELL_ROUTES.messages}
-              className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1 md:flex-none')}
-            >
-              <ShellIcon name="message" size={18} />
-              {t('message')}
-            </Link>
+            {isInConversation ? null : (
+              <Link
+                href={SHELL_ROUTES.messages}
+                className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1 md:flex-none')}
+              >
+                <ShellIcon name="message" size={18} />
+                {t('message')}
+              </Link>
+            )}
             <Link
               href={SHELL_ROUTES.sessions}
-              className={cn(buttonVariants(), 'flex-1 md:flex-none')}
+              className={cn(
+                buttonVariants({ variant: isInConversation ? 'secondary' : 'primary' }),
+                'flex-1 md:flex-none',
+              )}
             >
               <ShellIcon name="calendar" size={18} />
               {t('book')}

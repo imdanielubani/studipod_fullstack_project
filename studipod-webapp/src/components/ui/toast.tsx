@@ -11,6 +11,8 @@ type ToastContent = {
   id?: string;
   /** Accessible name of the close button. */
   dismissLabel: string;
+  /** A link under the text that undoes or follows up ("Undo", "Unblock"); it closes the toast. */
+  action?: { label: string; onClick: () => void };
 };
 
 const SUCCESS_DURATION_MS = 5_000;
@@ -21,7 +23,7 @@ type ToastCardProps = Omit<ToastContent, 'id'> & { onDismiss: () => void };
  * Toast/success from the design: 380px, white, 1px border, radius 12, 12px by 16px
  * padding, large elevation, green check-circle, 14/20 title, 13/18 body, close icon.
  */
-function ToastCard({ title, description, dismissLabel, onDismiss }: ToastCardProps) {
+function ToastCard({ title, description, dismissLabel, action, onDismiss }: ToastCardProps) {
   return (
     <div
       role="status"
@@ -39,6 +41,18 @@ function ToastCard({ title, description, dismissLabel, onDismiss }: ToastCardPro
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body-md font-medium text-fg">{title}</p>
         {description ? <p className="text-body-sm text-fg-secondary">{description}</p> : null}
+        {action ? (
+          <button
+            type="button"
+            onClick={() => {
+              action.onClick();
+              onDismiss();
+            }}
+            className="w-fit cursor-pointer rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            {action.label}
+          </button>
+        ) : null}
       </div>
       <button
         type="button"

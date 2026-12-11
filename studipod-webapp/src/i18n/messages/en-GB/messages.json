@@ -1,0 +1,232 @@
+{
+  "Messages": {
+    "metaTitle": "Messages",
+    "title": "Messages",
+    "newMessage": "New message",
+    "close": "Close",
+    "cancel": "Cancel",
+    "toastDismiss": "Dismiss",
+    "undo": "Undo",
+    "search": {
+      "label": "Search conversations and messages",
+      "placeholder": "Search conversations and messages",
+      "placeholderShort": "Search messages",
+      "clear": "Clear search",
+      "messages": "Messages · {count}",
+      "conversations": "Conversations · {count}",
+      "results": "{count, plural, =0 {No results} one {# result} other {# results}}"
+    },
+    "filters": {
+      "label": "Show conversations",
+      "all": "All",
+      "unread": "Unread",
+      "unreadCount": "Unread · {count}",
+      "groups": "Groups",
+      "archived": "Archived",
+      "archivedCount": "Archived · {count}"
+    },
+    "list": {
+      "label": "Conversations",
+      "you": "You: {text}",
+      "member": "{firstName}: {text}",
+      "invite": "Session invitation · {short}",
+      "inviteMine": "You: Invitation · {short}",
+      "accepted": "You accepted · {short}",
+      "declined": "You declined · {short}",
+      "blocked": "You blocked {name}",
+      "newPartner": "New partner — say hello",
+      "newBadge": "New",
+      "unread": "{count, plural, one {# unread message} other {# unread messages}}",
+      "markedUnread": "Marked as unread",
+      "muted": "Muted",
+      "online": "online",
+      "archivedNote": "Archived chats and groups stay here until you unarchive them. New messages only show here — you won’t be notified anywhere else.",
+      "archivedEmpty": "No archived conversations",
+      "unreadEmpty": "You’re all caught up",
+      "groupsEmpty": "You haven’t joined any groups yet"
+    },
+    "empty": {
+      "title": "No conversations yet",
+      "body": "Connect with partners or join a group to start chatting.",
+      "action": "Find partners",
+      "thread": "Your messages will appear here"
+    },
+    "error": {
+      "title": "We couldn’t load your messages",
+      "body": "Your conversations are safe. Check your connection and try again.",
+      "retry": "Try again",
+      "reference": "Error reference: {reference}",
+      "threadTitle": "Chat unavailable",
+      "threadBody": "Messages will appear here once your conversations load. Use Try again on the left."
+    },
+    "loading": "Loading conversations",
+    "thread": {
+      "online": "Online · {profession} · {city}",
+      "lastSeen": "Last seen {when} · {profession} · {city}",
+      "onlineShort": "Online",
+      "lastSeenShort": "Last seen {when}",
+      "statusWithNote": "{status} · {note}",
+      "members": "{count} members · {names} and {more} more",
+      "membersPhone": "{count} members · tap for group info",
+      "groupInfo": "Group info",
+      "options": "Conversation options",
+      "typing": "{firstName} is typing…",
+      "newMessages": "{count, plural, one {# new message} other {# new messages}}",
+      "searchMatch": "Search match",
+      "senderRole": "{name} · {role}",
+      "youSent": "You sent",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "seen": "Seen",
+      "notSent": "Not sent · {time}",
+      "retry": "Retry",
+      "label": "Conversation with {name}"
+    },
+    "invite": {
+      "label": "Session invitation",
+      "confirmed": "Confirmed",
+      "pending": "Waiting for you",
+      "waiting": "Waiting for {firstName}",
+      "declined": "Declined",
+      "view": "View session",
+      "addToCalendar": "Add to calendar",
+      "accept": "Accept",
+      "decline": "Decline",
+      "suggest": "Suggest another time"
+    },
+    "resource": {
+      "open": "Open",
+      "openLabel": "Open {title}"
+    },
+    "composer": {
+      "label": "Message to {name}",
+      "placeholder": "Write a message…",
+      "placeholderShort": "Message",
+      "send": "Send",
+      "invite": "Invite to a session",
+      "hint": "Enter to send · Shift + Enter for a new line",
+      "tooLong": "Messages can be up to {max} characters."
+    },
+    "archivedBanner": {
+      "body": "This conversation is archived. Sending a message moves it back to All.",
+      "action": "Unarchive"
+    },
+    "blockedBanner": {
+      "body": "You blocked {name}. You can’t message each other.",
+      "action": "Unblock"
+    },
+    "newPartner": {
+      "title": "You’re connected with {name}",
+      "invite": "Invite {firstName} to a session"
+    },
+    "messageActions": {
+      "open": "Actions for this message",
+      "menu": "Message actions",
+      "title": "Message from {name}",
+      "titleMine": "Your message",
+      "copy": "Copy",
+      "report": "Report message",
+      "delete": "Delete for me",
+      "hint": "Press and hold a message for its actions."
+    },
+    "menu": {
+      "viewProfile": "View profile",
+      "book": "Book a session",
+      "mute": "Mute notifications",
+      "unmute": "Unmute notifications",
+      "markUnread": "Mark as unread",
+      "archive": "Archive conversation",
+      "unarchive": "Unarchive conversation",
+      "archiveGroup": "Archive group",
+      "unarchiveGroup": "Unarchive group",
+      "groupInfo": "Group info",
+      "block": "Block {name}",
+      "report": "Report {name}"
+    },
+    "notes": {
+      "accepted": "You accepted this session · {time}",
+      "declined": "You declined this session · {time}",
+      "blocked": "You blocked {name} · {time}",
+      "reported": "You reported this message · {time}",
+      "reportedBlocked": "You reported this message and blocked {name} · {time}"
+    },
+    "toasts": {
+      "copiedTitle": "Message copied",
+      "copiedBody": "Copied to your clipboard.",
+      "copyFailedTitle": "Couldn’t copy the message",
+      "copyFailedBody": "Select the text and copy it instead.",
+      "deletedTitle": "Message deleted",
+      "deletedBody": "Removed for you only. {name} can still see it.",
+      "deletedGroupBody": "Removed for you only. The group can still see it.",
+      "mutedTitle": "Notifications muted",
+      "mutedBody": "You won’t get alerts from {name}. Session reminders still arrive.",
+      "unmutedTitle": "Notifications on",
+      "unmutedBody": "You’ll get alerts from {name} again.",
+      "markedUnreadTitle": "Marked as unread",
+      "markedUnreadBody": "{name} stays unread until you open it.",
+      "archivedTitle": "Conversation archived",
+      "archivedBody": "{name} moved to Archived. New messages stay there — you’ll see them in Archived.",
+      "groupArchivedTitle": "Group archived",
+      "groupArchivedBody": "{name} moved to Archived. You’re still a member.",
+      "unarchivedTitle": "Conversation unarchived",
+      "unarchivedBody": "{name} is back in All.",
+      "blockedTitle": "{name} blocked",
+      "blockedBody": "Manage blocked people in Settings → Blocked users.",
+      "unblockedTitle": "{name} unblocked",
+      "unblockedBody": "You can message each other again.",
+      "reportedTitle": "Report sent",
+      "reportedUserBody": "Thanks — our team will review it. {name} won’t know it was you.",
+      "reportedMessageBody": "Thanks — our team will review it.",
+      "reportedBlockedBody": "Thanks — our team will review it. {name} is blocked and can’t message you.",
+      "reportedGroupBody": "Thanks — our team will review {name}.",
+      "acceptedTitle": "Session confirmed",
+      "acceptedBody": "{title} with {name} · {short}. Added to your calendar.",
+      "declinedTitle": "Invitation declined",
+      "declinedBody": "{name} will see that you can’t make it.",
+      "calendarTitle": "Added to your calendar",
+      "calendarBody": "{title} · {short}",
+      "leftTitle": "You left {name}",
+      "leftBody": "You won’t get its messages any more."
+    },
+    "report": {
+      "title": "Report this message",
+      "meta": "{name} · {time}",
+      "reason": "What’s wrong with it?",
+      "reasons": {
+        "spam": "Spam, scam or asking for login details",
+        "harassment": "Harassment or bullying",
+        "offensive": "Inappropriate or offensive",
+        "other": "Something else"
+      },
+      "reasonRequired": "Choose what’s wrong with it.",
+      "details": "Tell us what’s wrong",
+      "detailsRequired": "Tell us what’s wrong with it.",
+      "alsoBlock": "Also block {name}",
+      "note": "Our team sees the reported message and the 10 messages before it. Reports are confidential.",
+      "send": "Send report"
+    },
+    "newMessageDialog": {
+      "title": "New message",
+      "search": "Search partners and groups",
+      "partners": "Partners",
+      "groups": "Groups",
+      "newPartner": "New partner",
+      "connectedToday": "connected today",
+      "members": "{count} members",
+      "note": "You can message partners you’re connected with and groups you’ve joined.",
+      "start": "Start conversation",
+      "noResults": "No partners or groups match “{query}”.",
+      "chooseFirst": "Choose a partner or group first."
+    },
+    "groupInfo": {
+      "meta": "{count} members · Public group · created by {name}",
+      "members": "Members",
+      "moderator": "Moderator",
+      "you": "You",
+      "mute": "Mute this group",
+      "leave": "Leave group",
+      "report": "Report group",
+      "view": "View group page"
+    }
+  }
+}

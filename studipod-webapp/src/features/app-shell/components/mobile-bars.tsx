@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 
 import { NAV_BACK } from '@/components/motion/page-transition';
 import { cn } from '@/lib/utilities/cn';
@@ -35,7 +36,7 @@ type MobileTopBarProps =
       data: ShellData;
       onOpenAccount: () => void;
     }
-  | { kind: 'page'; title: string; backHref: string };
+  | { kind: 'page'; title: string; backHref: string; trailing?: ReactNode };
 
 /**
  * Phone top bar (design "Mobile Top Bar", 56px). Tab pages: app icon, title, Search,
@@ -64,8 +65,9 @@ export function MobileTopBar(props: MobileTopBarProps) {
           <ShellIcon name="chev-left" size={24} />
         </button>
         <p className="min-w-0 flex-1 truncate text-h4 font-semibold text-fg">{props.title}</p>
-        {/* Keeps the title optically centred between Back and the edge. */}
-        <span aria-hidden className="size-11 shrink-0" />
+        {/* An action of the page (a conversation's ⋯), else a spacer that keeps the title
+            optically centred between Back and the edge. */}
+        {props.trailing ?? <span aria-hidden className="size-11 shrink-0" />}
       </header>
     );
   }
