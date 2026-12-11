@@ -31,8 +31,8 @@ export const CANDIDATE_AUTH_RULES = {
   /** 5 wrong codes, then "Wait 10 minutes". */
   maxVerificationAttempts: 5,
   verificationLockMs: 10 * MINUTE_MS,
-  /** Reset links work once and expire after 1 hour. */
-  resetLinkTtlMs: HOUR_MS,
+  /** Reset links work once and expire after 10 minutes (the webapp counts this down). */
+  resetLinkTtlMs: 10 * MINUTE_MS,
   maxResetEmailsPerHour: 3,
 } as const;
 

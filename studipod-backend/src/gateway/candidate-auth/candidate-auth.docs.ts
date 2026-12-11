@@ -94,7 +94,7 @@ export const CANDIDATE_AUTH_DOC_ERRORS = {
     status: HttpStatus.GONE,
     code: 'RESET_LINK_INVALID',
     message: 'This link has expired or was already used. Ask for a new one.',
-    when: 'Unknown, used or expired (after 1 hour) reset link.',
+    when: 'Unknown, used or expired (after 10 minutes) reset link.',
   },
   passwordIncorrect: {
     status: HttpStatus.FORBIDDEN,

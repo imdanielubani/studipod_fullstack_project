@@ -16,7 +16,7 @@ import { CandidateLoginLockout } from './candidate-login-lockout.service';
 import { CandidateSessionService } from './candidate-session.service';
 
 /**
- * Forgotten passwords: a single-use emailed link (1 hour), stored only as a digest.
+ * Forgotten passwords: a single-use emailed link (10 minutes), stored only as a digest.
  * The request answers the same whether or not the email has an account.
  */
 @Injectable()

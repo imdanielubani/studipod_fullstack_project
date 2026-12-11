@@ -281,7 +281,7 @@ export class CandidateAuthController {
   @ApiOperation({
     summary: 'Email a password reset link',
     description:
-      'Always answers 202, whether or not the email has an account, so it reveals nothing. An active account gets a single-use link to `<WEBAPP_URL>/reset-password?token=…`, valid 1 hour; at most 3 per hour.',
+      'Always answers 202, whether or not the email has an account, so it reveals nothing. An active account gets a single-use link to `<WEBAPP_URL>/reset-password?token=…`, valid 10 minutes; at most 3 per hour.',
   })
   @ApiAcceptedResponse({ description: 'Accepted. A link is sent if the account exists.' })
   @ApiErrorResponses(E.validation, E.rateLimited)

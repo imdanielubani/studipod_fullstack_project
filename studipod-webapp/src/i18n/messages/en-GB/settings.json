@@ -83,7 +83,7 @@
         "title": "Change your email",
         "body": "We’ll send a link to your new address. Your current email keeps working until you confirm.",
         "newEmail": "New email",
-        "newEmailPlaceholder": "name@example.com",
+        "newEmailPlaceholder": "Enter your new email address",
         "invalid": "Enter a valid email address.",
         "same": "That’s already your email.",
         "send": "Send link",

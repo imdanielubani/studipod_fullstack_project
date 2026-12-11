@@ -57,7 +57,7 @@ export class CandidateAuthEmails {
 
   passwordReset(to: Person, token: string): Promise<EmailMessage> {
     const url = `${this.webappUrl}/reset-password?token=${encodeURIComponent(token)}`;
-    return renderEmail(to.email, passwordResetEmail(this.brand, to, url, '1 hour'));
+    return renderEmail(to.email, passwordResetEmail(this.brand, to, url, '10 minutes'));
   }
 
   passwordChanged(to: Person, at: Date, loggedOutEverywhere: boolean): Promise<EmailMessage> {

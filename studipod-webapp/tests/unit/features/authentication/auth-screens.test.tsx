@@ -201,5 +201,41 @@ describe('ForgotPasswordForm', () => {
     const heading = screen.getByRole('heading', { name: 'Reset your password' });
     expect(back.getAttribute('href')).toBe('/login');
     expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText('Email').getAttribute('placeholder')).toBe(
+      'Enter your email address',
+    );
+  });
+
+  it('counts down the 10 minutes the link works for, then says it has expired', async () => {
+    // A clock that runs normally but can be moved forward.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderWithIntl(<ForgotPasswordForm />);
+      fireEvent.change(screen.getByLabelText('Email'), {
+        target: { value: 'daniel.ubani@nhs.net' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+      expect(
+        await screen.findByRole('heading', { name: 'Check your inbox' }, { timeout: 3_000 }),
+      ).toBeTruthy();
+      expect(screen.getByText(/It works once and expires in 10 minutes\./)).toBeTruthy();
+      const timer = screen.getByRole('timer');
+      await waitFor(() => expect(timer.textContent).toMatch(/^Link expires in (10:00|9:5\d)$/));
+      expect(screen.getByText('No email? Check spam or')).toBeTruthy();
+
+      act(() => vi.advanceTimersByTime(10 * 60_000));
+      expect(screen.getByRole('timer').textContent).toBe(
+        'This link has expired. Send a new one below.',
+      );
+
+      // Sending it again starts a new link and a new countdown.
+      fireEvent.click(screen.getByRole('button', { name: 'send it again' }));
+      await waitFor(() =>
+        expect(screen.getByRole('timer').textContent).toMatch(/^Link expires in (10:00|9:5\d)$/),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

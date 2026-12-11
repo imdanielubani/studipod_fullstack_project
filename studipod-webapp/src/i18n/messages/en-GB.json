@@ -62,7 +62,7 @@
         "special": "A special character",
         "label": "Your password needs"
       },
-      "emailPlaceholder": "name@example.com",
+      "emailPlaceholder": "Enter your email address",
       "strength": {
         "label": "Strength",
         "tooWeak": "Too weak",
@@ -192,8 +192,10 @@
       "ssoNote": "Signed up with Google or Apple? You don’t have a StudiPod password, so log in with Google or Apple instead.",
       "failedTitle": "We couldn’t send the reset link",
       "sentTitle": "Check your inbox",
-      "sentBody": "If {email} has a StudiPod account, we’ve sent a link to reset your password. The link works once and expires in 1 hour.",
-      "sendAgainLead": "Nothing after 5 minutes? Check your spam folder, or",
+      "sentBody": "If {email} has a StudiPod account, we’ve sent a link to reset your password. It works once and expires in {minutes} minutes.",
+      "linkExpiresIn": "Link expires in <strong>{time}</strong>",
+      "linkExpired": "This link has expired. Send a new one below.",
+      "sendAgainLead": "No email? Check spam or",
       "sendAgain": "send it again",
       "toastTitle": "Reset link sent",
       "toastBody": "If you receive more than one email, use the most recent link."
