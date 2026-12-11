@@ -18,21 +18,29 @@ API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 | Request password reset | `auth/password/forgot` (202)                                  | None                    |
 | Validate reset link    | `auth/password/reset/validate`                                | None                    |
 | Reset password         | `auth/password/reset` (204)                                   | None                    |
-| Google / Apple         | Firebase pop-up, then `auth/oauth/firebase` with the ID token | Origin + `X-Request-Id` |
+| Google                 | Google pop-up, then `auth/oauth/google` with the code         | Origin + `X-Request-Id` |
+| Apple                  | Firebase pop-up, then `auth/oauth/firebase` with the ID token | Origin + `X-Request-Id` |
 
 Routes needing the access token refresh once and retry if it has expired.
 
-Google / Apple: `src/features/authentication/api/firebase-sign-in.ts` opens the provider
-through Firebase Authentication (loaded only when a button is pressed, no Firebase session
-kept) and sends the ID token to the API, which starts the usual StudiPod session. It needs
-the `NEXT_PUBLIC_FIREBASE_*` variables; without them the buttons report "unavailable".
-Google is asked for the `email` and `profile` scopes (Apple for `email` and `name`): the API
-finds or creates the account by email and refuses a sign-in without one.
+Google: `src/features/authentication/api/google-sign-in.ts` opens Google's own pop-up
+(Google Identity Services, authorization code flow, scopes `openid email profile`, a random
+`state` checked on the reply) and sends the one-time code to the API, which exchanges it with
+Google and starts the usual StudiPod session. Google's script is loaded with the log-in and
+sign-up screens so a press opens the pop-up at once (browsers block late pop-ups). It needs
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID`; without it the button reports "unavailable".
+
+Apple: `src/features/authentication/api/firebase-sign-in.ts` opens Apple through Firebase
+Authentication (loaded only when the button is pressed, no Firebase session kept), asking for
+`email` and `name`, and sends the ID token to the API. It needs the `NEXT_PUBLIC_FIREBASE_*`
+variables; without them the button reports "unavailable".
+
+The API finds or creates the account by email and refuses a sign-in without one.
 Closing the pop-up gives `SSO_CANCELLED`; an email that already has a password gives
 `SSO_EMAIL_HAS_PASSWORD` with `meta.email`; a sign-in the API refuses gives `SSO_FAILED`
-with `meta.reason` (`NO_EMAIL`, `EMAIL_NOT_VERIFIED`, `INVALID_TOKEN`,
-`UNSUPPORTED_PROVIDER`), shown as "{provider} sign-in didn't go through" with the reason. Firebase project set-up:
-`studipod-backend/docs/integrations/integrations.md`.
+with `meta.reason` (`NO_EMAIL`, `EMAIL_NOT_VERIFIED`, `INVALID_CODE`, `INVALID_TOKEN`,
+`UNSUPPORTED_PROVIDER`), shown as "{provider} sign-in didn't go through" with the reason.
+Google and Firebase set-up: `studipod-backend/docs/integrations/integrations.md`.
 
 ## Operations
 

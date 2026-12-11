@@ -4,7 +4,6 @@ const firebase = vi.hoisted(() => ({
   signInWithPopup: vi.fn(),
   signOut: vi.fn(() => Promise.resolve()),
   setPersistence: vi.fn(() => Promise.resolve()),
-  setCustomParameters: vi.fn(),
   addScope: vi.fn(),
   providerIds: [] as string[],
 }));
@@ -15,13 +14,6 @@ vi.mock('firebase/app', () => ({
 }));
 
 vi.mock('firebase/auth', () => {
-  class GoogleAuthProvider {
-    constructor() {
-      firebase.providerIds.push('google.com');
-    }
-    setCustomParameters = firebase.setCustomParameters;
-    addScope = firebase.addScope;
-  }
   class OAuthProvider {
     constructor(id: string) {
       firebase.providerIds.push(id);
@@ -34,7 +26,6 @@ vi.mock('firebase/auth', () => {
     setPersistence: firebase.setPersistence,
     signInWithPopup: firebase.signInWithPopup,
     signOut: firebase.signOut,
-    GoogleAuthProvider,
     OAuthProvider,
   };
 });
@@ -46,9 +37,9 @@ const FIREBASE_ENV = {
   NEXT_PUBLIC_FIREBASE_APP_ID: '1:123:web:abc',
 };
 
-async function signIn(provider: 'google' | 'apple', signal?: AbortSignal) {
-  const { signInWithFirebase } = await import('@/features/authentication/api/firebase-sign-in');
-  return signInWithFirebase(provider, signal);
+async function signIn(signal?: AbortSignal) {
+  const { signInWithApple } = await import('@/features/authentication/api/firebase-sign-in');
+  return signInWithApple(signal);
 }
 
 beforeEach(() => {
@@ -63,32 +54,21 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('signInWithFirebase', () => {
+describe('signInWithApple', () => {
   it('returns the Firebase ID token and keeps no Firebase session', async () => {
     firebase.signInWithPopup.mockResolvedValue({
       user: { getIdToken: () => Promise.resolve('id-token') },
     });
-    await expect(signIn('google')).resolves.toBe('id-token');
-    expect(firebase.providerIds).toEqual(['google.com']);
+    await expect(signIn()).resolves.toBe('id-token');
     expect(firebase.setPersistence).toHaveBeenCalledWith(expect.anything(), 'memory');
     expect(firebase.signOut).toHaveBeenCalledTimes(1);
   });
 
-  it('asks Google for the email, which the API needs to find the account', async () => {
-    firebase.signInWithPopup.mockResolvedValue({
-      user: { getIdToken: () => Promise.resolve('google-token') },
-    });
-    await expect(signIn('google')).resolves.toBe('google-token');
-    expect(firebase.addScope).toHaveBeenCalledWith('email');
-    expect(firebase.addScope).toHaveBeenCalledWith('profile');
-    expect(firebase.setCustomParameters).toHaveBeenCalledWith({ prompt: 'select_account' });
-  });
-
-  it('asks Apple for the email and name', async () => {
+  it('asks Apple for the email and name, which the API needs to find the account', async () => {
     firebase.signInWithPopup.mockResolvedValue({
       user: { getIdToken: () => Promise.resolve('apple-token') },
     });
-    await expect(signIn('apple')).resolves.toBe('apple-token');
+    await expect(signIn()).resolves.toBe('apple-token');
     expect(firebase.providerIds).toEqual(['apple.com']);
     expect(firebase.addScope).toHaveBeenCalledWith('email');
     expect(firebase.addScope).toHaveBeenCalledWith('name');
@@ -101,7 +81,7 @@ describe('signInWithFirebase', () => {
     ['auth/popup-blocked', 'auth/popup-blocked', 500],
   ])('reports %s as %s', async (firebaseCode, code, status) => {
     firebase.signInWithPopup.mockRejectedValue({ code: firebaseCode });
-    await expect(signIn('google')).rejects.toMatchObject({ code, status });
+    await expect(signIn()).rejects.toMatchObject({ code, status });
     expect(firebase.signOut).toHaveBeenCalled();
   });
 
@@ -111,14 +91,14 @@ describe('signInWithFirebase', () => {
       controller.abort();
       return Promise.resolve({ user: { getIdToken: () => Promise.resolve('late') } });
     });
-    await expect(signIn('google', controller.signal)).rejects.toMatchObject({
+    await expect(signIn(controller.signal)).rejects.toMatchObject({
       name: 'AbortError',
     });
   });
 
   it('reports sign-in as unavailable when Firebase is not set up', async () => {
     vi.stubEnv('NEXT_PUBLIC_FIREBASE_API_KEY', '');
-    await expect(signIn('google')).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
+    await expect(signIn()).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
     expect(firebase.signInWithPopup).not.toHaveBeenCalled();
   });
 });

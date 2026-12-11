@@ -25,6 +25,13 @@ export function useSso({ onSuccess, onProblem }: UseSsoOptions) {
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
+  // Load the provider scripts with the screen: a pop-up opened late is blocked by browsers.
+  useEffect(() => {
+    loadAuthApi()
+      .then((api) => api.prepareProviders?.())
+      .catch(() => undefined);
+  }, []);
+
   const start = async (selected: SsoProvider) => {
     controllerRef.current?.abort();
     const controller = new AbortController();

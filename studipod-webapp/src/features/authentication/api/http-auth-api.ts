@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { apiRequest } from '@/lib/api/http-client';
 import { useSessionStore } from '@/stores/session-store';
 
-import type { AuthApi, VerificationChallenge } from './contract';
-import { signInWithFirebase } from './firebase-sign-in';
+import type { AuthApi, SsoProvider, VerificationChallenge } from './contract';
+import { signInWithApple } from './firebase-sign-in';
+import { preloadGoogleSignIn, signInWithGoogle } from './google-sign-in';
 import {
   candidateSchema,
   refreshSession,
@@ -22,6 +23,7 @@ export { candidateSchema, REFRESH_TIMEOUT_MS, sessionSchema } from './session-re
 export const AUTH_ENDPOINTS = {
   signUp: '/auth/sign-up',
   logIn: '/auth/log-in',
+  logInWithGoogle: '/auth/oauth/google',
   logInWithFirebase: '/auth/oauth/firebase',
   refresh: '/auth/refresh',
   logOut: '/auth/log-out',
@@ -38,15 +40,37 @@ const verificationChallengeSchema: z.ZodType<VerificationChallenge> = z.object({
 
 const resetTokenInfoSchema = z.object({ email: z.string().min(1) });
 
-type SignInWithProvider = typeof signInWithFirebase;
+/** Opens a provider's pop-up and returns what the API verifies. */
+export type ProviderPopups = {
+  /** Google's own pop-up: the one-time authorization code. */
+  google: (signal?: AbortSignal) => Promise<string>;
+  /** Apple through Firebase: the Firebase ID token. */
+  apple: (signal?: AbortSignal) => Promise<string>;
+  /** Gets the pop-ups ready before a button is pressed. */
+  prepare: () => void;
+};
+
+const PROVIDER_POPUPS: ProviderPopups = {
+  google: signInWithGoogle,
+  apple: signInWithApple,
+  prepare: preloadGoogleSignIn,
+};
+
+/** Where each provider's proof goes, and under which field. */
+function providerRequest(provider: SsoProvider, proof: string) {
+  return provider === 'google'
+    ? { path: AUTH_ENDPOINTS.logInWithGoogle, body: { code: proof } }
+    : { path: AUTH_ENDPOINTS.logInWithFirebase, body: { idToken: proof } };
+}
 
 /**
- * The real API. Google / Apple sign-in runs the Firebase pop-up in the browser, then the
- * API verifies the Firebase ID token and starts a normal StudiPod session.
+ * The real API. Google sign-in opens Google's own pop-up and the API exchanges the code with
+ * Google; Apple sign-in runs the Firebase pop-up and the API verifies the Firebase ID token.
+ * Either way the API starts a normal StudiPod session.
  */
 export function createHttpAuthApi(
   baseUrl: string,
-  signInWithProvider: SignInWithProvider = signInWithFirebase,
+  popups: ProviderPopups = PROVIDER_POPUPS,
 ): AuthApi {
   const refresh: AuthApi['refresh'] = ({ signal } = {}) => refreshSession(baseUrl, signal);
   const withAccessToken = <T>(send: (accessToken: string | undefined) => Promise<T>) =>
@@ -56,12 +80,17 @@ export function createHttpAuthApi(
     refresh,
     renew: () => renewSession(baseUrl),
 
+    prepareProviders: () => popups.prepare(),
+
     logInWithProvider: async ({ provider, signal }) => {
-      const idToken = await signInWithProvider(provider, signal);
-      const session = await apiRequest(baseUrl, AUTH_ENDPOINTS.logInWithFirebase, {
+      const proof = await popups[provider](signal);
+      // Cancelled while the pop-up was open: nothing is sent.
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      const { path, body } = providerRequest(provider, proof);
+      const session = await apiRequest(baseUrl, path, {
         method: 'POST',
         schema: sessionSchema,
-        body: { idToken },
+        body,
       });
       // Cancelled while the API answered: the hook ignores the result.
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');

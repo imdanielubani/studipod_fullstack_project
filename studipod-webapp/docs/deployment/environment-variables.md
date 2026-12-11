@@ -45,9 +45,17 @@ credentials, the VAPID private key, database or Valkey URLs. They belong to
 | `CORS_ALLOWED_ORIGINS` | `NEXT_PUBLIC_APP_URL` (exact origin)    |
 | `WEBAPP_URL`           | `NEXT_PUBLIC_APP_URL` (links in emails) |
 
-## Firebase (Google and Apple sign-in)
+## Google sign-in
+
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` is the Google OAuth client ID (Google Cloud console > APIs &
+Services > Credentials, type "Web application"), the same value as the backend's
+`GOOGLE_CLIENT_ID`. It is public; the client secret stays on the API. The client's
+authorised JavaScript origins must list the webapp origin (`https://app.studipod.com`,
+`http://localhost:3100` in development). Empty: Google sign-in shows as unavailable.
+
+## Firebase (Apple sign-in)
 
 `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`,
 `NEXT_PUBLIC_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_APP_ID` come from the Firebase web
-app settings. They are public identifiers, not secrets. Empty: Google / Apple sign-in shows
-as unavailable.
+app settings. They are public identifiers, not secrets. Empty: Apple sign-in shows as
+unavailable.

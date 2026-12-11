@@ -22,7 +22,11 @@ const session = (accessToken: string): Session => ({
   candidate: CANDIDATE,
 });
 
-const signInWithProvider = vi.fn<(provider: 'google' | 'apple') => Promise<string>>();
+const popups = {
+  google: vi.fn<(signal?: AbortSignal) => Promise<string>>(),
+  apple: vi.fn<(signal?: AbortSignal) => Promise<string>>(),
+  prepare: vi.fn(),
+};
 
 type Reply = { status: number; body?: unknown };
 
@@ -50,10 +54,13 @@ function sent(fetch: ReturnType<typeof serve>, index: number) {
   };
 }
 
-const api = () => createHttpAuthApi(BASE, signInWithProvider);
+const api = () => createHttpAuthApi(BASE, popups);
 
 beforeEach(() => {
   useSessionStore.setState({ session: null });
+  popups.google.mockReset();
+  popups.apple.mockReset();
+  popups.prepare.mockReset();
 });
 
 afterEach(() => {
@@ -167,13 +174,28 @@ describe('createHttpAuthApi', () => {
     });
   });
 
-  it('logs in with Google: the Firebase token goes to the API, which starts the session', async () => {
-    signInWithProvider.mockResolvedValue('firebase-id-token');
+  it("logs in with Google: Google's code goes to the API, which starts the session", async () => {
+    popups.google.mockResolvedValue('google-code');
     const fetch = serve({ status: 200, body: { data: session('sso') } });
     await expect(
       api().logInWithProvider({ provider: 'google', signal: new AbortController().signal }),
     ).resolves.toEqual(session('sso'));
-    expect(signInWithProvider).toHaveBeenCalledWith('google', expect.any(AbortSignal));
+    expect(popups.google).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(popups.apple).not.toHaveBeenCalled();
+    expect(sent(fetch, 0)).toMatchObject({
+      url: `${BASE}/auth/oauth/google`,
+      body: { code: 'google-code' },
+      credentials: 'include',
+    });
+  });
+
+  it('logs in with Apple: the Firebase token goes to the API', async () => {
+    popups.apple.mockResolvedValue('firebase-id-token');
+    const fetch = serve({ status: 200, body: { data: session('sso') } });
+    await expect(
+      api().logInWithProvider({ provider: 'apple', signal: new AbortController().signal }),
+    ).resolves.toEqual(session('sso'));
+    expect(popups.google).not.toHaveBeenCalled();
     expect(sent(fetch, 0)).toMatchObject({
       url: `${BASE}/auth/oauth/firebase`,
       body: { idToken: 'firebase-id-token' },
@@ -181,8 +203,26 @@ describe('createHttpAuthApi', () => {
     });
   });
 
+  it('sends nothing when the candidate cancelled while the pop-up was open', async () => {
+    const controller = new AbortController();
+    popups.google.mockImplementation(() => {
+      controller.abort();
+      return Promise.resolve('late-code');
+    });
+    const fetch = serve();
+    await expect(
+      api().logInWithProvider({ provider: 'google', signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('gets the provider pop-ups ready on request', () => {
+    api().prepareProviders?.();
+    expect(popups.prepare).toHaveBeenCalledTimes(1);
+  });
+
   it('passes on "this email already has a password" with the email', async () => {
-    signInWithProvider.mockResolvedValue('firebase-id-token');
+    popups.apple.mockResolvedValue('firebase-id-token');
     serve({
       status: 409,
       body: {
@@ -202,7 +242,7 @@ describe('createHttpAuthApi', () => {
   });
 
   it('does not call the API when the pop-up was closed', async () => {
-    signInWithProvider.mockRejectedValue(
+    popups.google.mockRejectedValue(
       new ApiError({ status: 400, code: 'SSO_CANCELLED', message: 'closed' }),
     );
     const fetch = serve();

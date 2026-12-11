@@ -232,15 +232,16 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 ### Step 6.5: Collect the values from other services
 
-| Settings                                                               | Where they come from                                                                                                                                                                             |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                                | In `studipod-backend`: `pnpm exec web-push generate-vapid-keys`                                                                                                                                  |
-| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase console → Project settings → **Service accounts → Generate new private key**. From the downloaded JSON: `project_id`, `client_email`, `private_key`. Never commit the file.             |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`            | Cloudflare → **R2**: create the two buckets; the Account ID is on the R2 overview; **Manage API tokens → Create API token** (Object Read & Write, only these buckets). The secret is shown once. |
-| `R2_PUBLIC_BASE_URL`                                                   | The public bucket → **Settings → Public access**: a custom domain (for example `cdndev.studipod.com`) or the r2.dev URL                                                                          |
-| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                 | cloud.livekit.io → your project → **Settings → Keys → Create key**                                                                                                                               |
-| `SMTP_PASSWORD`                                                        | hPanel → **Emails** → the `no-reply@studipod.com` mailbox → its password                                                                                                                         |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                           | **Leave empty for now**: the backend has no payment code yet                                                                                                                                     |
+| Settings                                                               | Where they come from                                                                                                                                                                                |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`                                | In `studipod-backend`: `pnpm exec web-push generate-vapid-keys`                                                                                                                                     |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firebase console → Project settings → **Service accounts → Generate new private key**. From the downloaded JSON: `project_id`, `client_email`, `private_key`. Never commit the file.                |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                             | Google Cloud console → **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**, authorised JavaScript origin = the webapp address. The secret is secret. |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`            | Cloudflare → **R2**: create the two buckets; the Account ID is on the R2 overview; **Manage API tokens → Create API token** (Object Read & Write, only these buckets). The secret is shown once.    |
+| `R2_PUBLIC_BASE_URL`                                                   | The public bucket → **Settings → Public access**: a custom domain (for example `cdndev.studipod.com`) or the r2.dev URL                                                                             |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`                 | cloud.livekit.io → your project → **Settings → Keys → Create key**                                                                                                                                  |
+| `SMTP_PASSWORD`                                                        | hPanel → **Emails** → the `no-reply@studipod.com` mailbox → its password                                                                                                                            |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                           | **Leave empty for now**: the backend has no payment code yet                                                                                                                                        |
 
 `FIREBASE_PRIVATE_KEY` must be pasted on one line with each line break written as `\n` and no
 quotes around it. This prints it in exactly that form (run it next to the JSON file):
@@ -349,6 +350,9 @@ VAPID_SUBJECT=mailto:support@studipod.com
 FIREBASE_PROJECT_ID=<project_id from the JSON>
 FIREBASE_CLIENT_EMAIL=<client_email from the JSON>
 FIREBASE_PRIVATE_KEY=<private_key from the JSON, one line with \n, no quotes>
+
+GOOGLE_CLIENT_ID=<OAuth client ID>.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=<OAuth client secret>
 ```
 
 **How the database and Redis addresses are built.** The password and names appear inside
@@ -534,16 +538,21 @@ NEXT_PUBLIC_APP_URL=https://appdev.studipod.com
 NEXT_PUBLIC_API_URL=https://apidev.studipod.com/api/v1
 NEXT_PUBLIC_WS_URL=wss://wsdev.studipod.com
 NEXT_PUBLIC_LIVEKIT_URL=<the same value as the backend's LIVEKIT_URL>
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=<the same value as the backend's GOOGLE_CLIENT_ID>
 NEXT_PUBLIC_FIREBASE_API_KEY=<apiKey>
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<authDomain>
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=<projectId>
 NEXT_PUBLIC_FIREBASE_APP_ID=<appId>
 ```
 
-Where the Firebase values come from: Firebase console → **Project settings → General → Your
-apps** → the web app → **SDK setup and configuration → Config**. Copy `apiKey`, `authDomain`,
-`projectId` and `appId`. Use the **same Firebase project** as the backend's
-`FIREBASE_PROJECT_ID`, otherwise every Google sign-in is refused.
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` (Google sign-in) is the client ID only, never the client
+secret. Add `https://appdev.studipod.com` to that client's **Authorised JavaScript origins**,
+otherwise Google refuses the pop-up.
+
+Where the Firebase values (Apple sign-in) come from: Firebase console → **Project settings →
+General → Your apps** → the web app → **SDK setup and configuration → Config**. Copy `apiKey`,
+`authDomain`, `projectId` and `appId`. Use the **same Firebase project** as the backend's
+`FIREBASE_PROJECT_ID`, otherwise every Apple sign-in is refused.
 
 Rules for these values:
 

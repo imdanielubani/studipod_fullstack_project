@@ -2,8 +2,10 @@
  * Candidate authentication: what the webapp needs from studipod-backend.
  *
  * STATUS: served by the backend under `/auth/*` (studipod-backend `src/gateway/candidate-auth`,
- * Swagger tag "Candidate authentication"); see http-auth-api.ts. Google / Apple sign-in
- * goes through Firebase Authentication (firebase-sign-in.ts) and `POST /auth/oauth/firebase`. Operations, payloads and error codes are documented in
+ * Swagger tag "Candidate authentication"); see http-auth-api.ts. Google sign-in opens Google's
+ * own pop-up (google-sign-in.ts) and sends the code to `POST /auth/oauth/google`; Apple sign-in
+ * goes through Firebase Authentication (firebase-sign-in.ts) and `POST /auth/oauth/firebase`.
+ * Operations, payloads and error codes are documented in
  * docs/api-integration/candidate-authentication-requirements.md.
  */
 
@@ -86,6 +88,11 @@ export interface AuthApi {
   logIn(input: { email: string; password: string; remember: boolean }): Promise<Session>;
   /** Opens the provider in a pop-up and resolves once the candidate is back. */
   logInWithProvider(input: { provider: SsoProvider; signal: AbortSignal }): Promise<Session>;
+  /**
+   * Gets the provider pop-ups ready while the screen is shown (loads Google's script), so a
+   * press opens the pop-up at once. Optional: builds without real providers skip it.
+   */
+  prepareProviders?(): void;
   /** Exchanges the refresh cookie for a session; rejects (401) when signed out. */
   refresh(input?: { signal?: AbortSignal }): Promise<Session>;
   /**

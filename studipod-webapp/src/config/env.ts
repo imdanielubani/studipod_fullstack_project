@@ -72,7 +72,16 @@ export function getApiBaseUrl(): string | null {
   return result.data.replace(/\/+$/, '');
 }
 
-/** Public Firebase web settings for Google / Apple sign-in. Not secrets: they identify the project. */
+/**
+ * Google OAuth client ID for "Continue with Google", or null when this build has none (the
+ * button then reports sign-in as unavailable). Public by design: the secret stays on the API.
+ */
+export function getGoogleClientId(): string | null {
+  const value = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '').trim();
+  return value || null;
+}
+
+/** Public Firebase web settings for Apple sign-in. Not secrets: they identify the project. */
 export type FirebaseWebConfig = {
   apiKey: string;
   authDomain: string;
@@ -81,8 +90,8 @@ export type FirebaseWebConfig = {
 };
 
 /**
- * Firebase settings, or null when this build has none (Google / Apple sign-in then
- * reports itself unavailable). Each variable is referenced explicitly for inlining.
+ * Firebase settings, or null when this build has none (Apple sign-in then reports itself
+ * unavailable). Each variable is referenced explicitly for inlining.
  */
 export function getFirebaseConfig(): FirebaseWebConfig | null {
   const config = {

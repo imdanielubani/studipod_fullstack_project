@@ -38,14 +38,17 @@ NEXT_PUBLIC_APP_URL=https://app.studipod.com
 NEXT_PUBLIC_API_URL=https://api.studipod.com/api/v1
 NEXT_PUBLIC_WS_URL=wss://ws.studipod.com
 NEXT_PUBLIC_LIVEKIT_URL=wss://<production-project>.livekit.cloud
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=<Google OAuth client ID>.apps.googleusercontent.com
 NEXT_PUBLIC_FIREBASE_API_KEY=<Firebase web app API key>
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=<project>.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=<project>
 NEXT_PUBLIC_FIREBASE_APP_ID=<Firebase web app ID>
 ```
 
-The Firebase values are the public web config for Google / Apple sign-in (Firebase console →
-Project settings → Your apps). Without them those buttons report that sign-in is unavailable.
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` is the public Google OAuth client ID for Google sign-in (the
+backend's `GOOGLE_CLIENT_ID`). The Firebase values are the public web config for Apple sign-in
+(Firebase console → Project settings → Your apps). Without them those buttons report that
+sign-in is unavailable.
 
 ## 3. Environment variables (runtime)
 
