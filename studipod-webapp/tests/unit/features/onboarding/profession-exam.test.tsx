@@ -37,6 +37,10 @@ function progressWith(answers: OnboardingAnswers = {}): OnboardingProgress {
   };
 }
 
+/** The Exam dropdown's button (the month field's name starts "Exam month"). */
+const examTrigger = () => screen.getByRole('button', { name: /^Exam(?! month)/ });
+const findExam = () => screen.findByRole('button', { name: /^Exam(?! month)/ }, { timeout: 3_000 });
+
 function renderStep(ui: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -263,22 +267,25 @@ describe('ExamStep', () => {
 
   it('asks for an exam before continuing', async () => {
     renderStep(<ExamStep progress={ukProgress()} />);
-    await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+    await findExam();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(
       await screen.findByText('Choose an exam to continue, or request yours if it isn’t listed'),
     ).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Exam' }).getAttribute('aria-invalid')).toBe(
-      'true',
-    );
+    // The error is read out with the field.
+    const description = (examTrigger().getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(description).toContain('Choose an exam to continue');
     expect(api.saveStep).not.toHaveBeenCalled();
   });
 
   it('saves the exam and month', async () => {
     renderStep(<ExamStep progress={ukProgress()} />);
-    const exam = await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+    const exam = await findExam();
 
     fireEvent.click(exam);
     fireEvent.click(screen.getByRole('option', { name: 'Final FRCA' }));
@@ -317,7 +324,7 @@ describe('ExamStep', () => {
     expect(screen.getByRole('heading', { name: 'Second exam' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add another exam' })).toBeNull();
 
-    const second = screen.getByRole('combobox', { name: 'Exam' });
+    const second = examTrigger();
     fireEvent.click(second);
     fireEvent.click(screen.getByRole('option', { name: 'FFICM Final' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Final FRCA' }));
@@ -332,19 +339,25 @@ describe('ExamStep', () => {
     );
   });
 
-  it('requests a missing exam from an empty search', async () => {
+  it('is a plain dropdown of the listed exams, with no search', async () => {
     renderStep(<ExamStep progress={ukProgress()} />);
-    const exam = await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+    fireEvent.click(await findExam());
 
-    fireEvent.click(exam);
-    fireEvent.change(exam, { target: { value: 'MRCOG Part 3' } });
-    expect(screen.getByText('No exams match “MRCOG Part 3”')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Request this exam' }));
+    expect(screen.queryByRole('combobox', { name: /exam/i })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByRole('option', { name: 'Final FRCA' })).toBeTruthy();
+  });
+
+  it('requests a missing exam from the link under the fields', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    await findExam();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request it' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
-    expect((within(dialog).getByLabelText('Exam name') as HTMLInputElement).value).toBe(
-      'MRCOG Part 3',
-    );
+    fireEvent.change(within(dialog).getByLabelText('Exam name'), {
+      target: { value: 'MRCOG Part 3' },
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
 
     await waitFor(() =>
@@ -366,7 +379,7 @@ describe('ExamStep', () => {
 
   it('lets the candidate continue without an exam once they have requested theirs', async () => {
     renderStep(<ExamStep progress={ukProgress()} />);
-    await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+    await findExam();
 
     fireEvent.click(screen.getByRole('button', { name: 'Request it' }));
     const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
@@ -400,7 +413,7 @@ describe('ExamStep', () => {
         })}
       />,
     );
-    await screen.findByRole('combobox', { name: 'Exam' }, { timeout: 3_000 });
+    await findExam();
     expect(screen.getByText('Exam requested')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() =>

@@ -29,15 +29,17 @@ API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 
 ## Flow
 
-Welcome → Where you are → Profession → Your exam → Subjects & weak areas → Study style →
-Exam days → Visibility → Finding partners → All set (or No matches yet) → optional photo.
+Welcome → Location → Profession → Your exam → Exam days → Subjects & weak areas → Study
+style → Visibility → Finding partners → All set (or No matches yet) → optional photo.
 
 - Every step is **saved when the candidate presses Continue**. If saving fails, the answers
   stay on screen with "We couldn’t save this step" and Try again.
 - **Required:** location (country, region, timezone) and an exam. A candidate whose exam
   isn't listed can request it and continue without choosing one (`requestedExams`). Every
-  other step can be skipped. Skipping marks the step done without an answer.
-- **Save & exit** leaves at any time; returning shows "Welcome back" with the saved answers
+  other step can be skipped. Skipping marks the step done without an answer. A step after
+  one of these can't be saved or skipped until it is answered (`ONBOARDING_INCOMPLETE`,
+  `meta.missingSteps`).
+- **Save & exit** saves the step on screen when it is complete, then leaves; returning shows "Welcome back" with the saved answers
   and continues at the first unfinished step. "Start again" clears every answer.
 
 ## Operations

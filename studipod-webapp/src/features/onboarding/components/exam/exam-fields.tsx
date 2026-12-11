@@ -5,8 +5,6 @@ import type { RefObject } from 'react';
 
 import { SelectField, type SelectOption } from '@/components/ui/select-field';
 
-import { ExamNoResults } from './exam-no-results';
-
 export type ExamDraft = {
   /** Stable React key for this exam block. */
   key: string;
@@ -21,18 +19,19 @@ type ExamFieldsProps = {
   examOptions: readonly SelectOption[];
   monthOptions: readonly SelectOption[];
   onChange: (draft: ExamDraft) => void;
-  onRequest: (name: string) => void;
   error?: string;
   examRef: RefObject<HTMLButtonElement | HTMLInputElement | null>;
 };
 
-/** One exam and its optional month: the Exam field searches as you type. */
+/**
+ * One exam and its optional month, both plain dropdowns. An exam that isn't listed is
+ * requested from "Can't find your exam? Request it" under the fields.
+ */
 export function ExamFields({
   draft,
   examOptions,
   monthOptions,
   onChange,
-  onRequest,
   error,
   examRef,
   isRequired = false,
@@ -49,14 +48,11 @@ export function ExamFields({
         placeholder={t('examPlaceholder')}
         sheetTitle={t('examSheetTitle')}
         closeLabel={common('close')}
-        search="inline"
-        searchPlaceholder={t('examSearchPlaceholder')}
         options={examOptions}
         value={draft.examId}
         onChange={(examId) => onChange({ ...draft, examId })}
         error={error}
         triggerRef={examRef}
-        renderNoResults={(query) => <ExamNoResults query={query} onRequest={onRequest} />}
       />
       <SelectField
         id={`${draft.key}-month`}

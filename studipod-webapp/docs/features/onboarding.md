@@ -55,6 +55,9 @@ areas, Study style, Visibility. Exam days follows the exam it belongs to.
   profession from that category with search. "Can't find your profession? Request it"
   under the fields opens a request popup (also offered when a search finds nothing). A
   saved profession brings back its category; a new category clears the profession.
+- **Your exam:** a plain dropdown of the exams listed for the candidate's countries, then
+  an optional month. An exam that isn't listed is requested from "Can't find your exam?
+  Request it" under the fields.
 - **Study style:** a study language (up to three), then 30, 45, 60, 90 min or Custom. Custom opens a centred popup
   for 5 to 180 whole minutes; once set, "Custom: 75 minutes · Change" shows under the
   control. Cancelling a first custom length keeps the previous length.

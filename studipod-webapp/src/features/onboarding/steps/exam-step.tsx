@@ -176,7 +176,7 @@ export function ExamStep({ progress }: StepProps) {
     setErrorKey(null);
   };
 
-  const openRequest = (name: string) => setRequest({ isOpen: true, name });
+  const openRequest = () => setRequest({ isOpen: true, name: '' });
 
   const subtitle = home ? t('subtitle', home) : t('subtitleNoCountry');
 
@@ -186,7 +186,6 @@ export function ExamStep({ progress }: StepProps) {
       examOptions={examOptions}
       monthOptions={withMonth(months, draft.month, locale)}
       onChange={updateDraft}
-      onRequest={openRequest}
       error={errorKey === draft.key ? t('examRequired') : undefined}
       examRef={examRef}
       isRequired={draft.key === drafts[0]?.key && requested.length === 0}
@@ -286,7 +285,7 @@ export function ExamStep({ progress }: StepProps) {
             </button>
             <p className="inline-flex flex-wrap items-center gap-1 text-body-md text-fg-secondary">
               {t('cantFind')}
-              <TextAction onClick={() => openRequest('')} className="text-body-md">
+              <TextAction onClick={openRequest} className="text-body-md">
                 {t('requestIt')}
               </TextAction>
             </p>
