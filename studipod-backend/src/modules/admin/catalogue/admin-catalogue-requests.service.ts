@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { RequestContext } from '../../../common/utils/request-context';
 import { appConfig } from '../../../config/app.config';
-import { emailConfig } from '../../../config/email.config';
 import { PrismaService } from '../../../database/prisma.service';
 import {
   CatalogueRequestStatus,
@@ -15,7 +14,9 @@ import { applyRequestResult } from '../../catalogue/catalogue-request-apply';
 import { CatalogueStore } from '../../catalogue/catalogue-store.service';
 import { countryName } from '../../catalogue/countries';
 import { EmailService } from '../../email/email.service';
-import { renderEmail, type BuiltEmail } from '../../email/render-email';
+import type { TemplateData } from '../../email/content/template-definition';
+import type { EmailTemplateKey } from '../../email/content/template-registry';
+import { EmailContentService } from '../../email/email-content.service';
 import type { AuthenticatedAdministrator } from '../../authentication/admin/admin-session.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { AdminCatalogueListsService } from './admin-catalogue-lists.service';
@@ -30,7 +31,6 @@ import type {
   AdminDeclineRequestDto,
   AdminMatchRequestDto,
 } from './dto/admin-catalogue.dto';
-import { requestAddedEmail, requestDeclinedEmail } from './emails/catalogue-request-emails';
 
 export interface AdminRequestView {
   id: string;
@@ -89,7 +89,7 @@ export class AdminCatalogueRequestsService {
     private readonly lists: AdminCatalogueListsService,
     private readonly audit: AuditLogService,
     private readonly mailer: EmailService,
-    @Inject(emailConfig.KEY) private readonly email: ConfigType<typeof emailConfig>,
+    private readonly content: EmailContentService,
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
   ) {}
 
@@ -259,10 +259,11 @@ export class AdminCatalogueRequestsService {
       const reason = DECLINE_REASON_TEXT[input.reason];
       this.inBackground(id, () =>
         this.forEachAsker(id, (asker) => {
-          this.send(
-            asker,
-            requestDeclinedEmail(this.email.brand, asker, updated.name, reason, message),
-          );
+          this.send('candidate.request-declined', asker, {
+            asked: updated.name,
+            reason,
+            ...(message ? { message } : {}),
+          });
           return Promise.resolve();
         }),
       );
@@ -344,19 +345,13 @@ export class AdminCatalogueRequestsService {
       this.forEachAsker(request.id, async (asker) => {
         const given = await applyRequestResult(this.prisma, result, asker.userId);
         if (notify) {
-          this.send(
-            asker,
-            requestAddedEmail(
-              this.email.brand,
-              asker,
-              kind,
-              request.name,
-              item.name,
-              this.app.webappUrl,
-              matched,
-              given,
-            ),
-          );
+          this.send(matched ? 'candidate.request-matched' : 'candidate.request-added', asker, {
+            asked: request.name,
+            added: item.name,
+            where: kind === 'exam' ? 'your exams' : 'your profile',
+            link: this.app.webappUrl,
+            onProfile: given ? 'yes' : 'no',
+          });
         }
       }),
     );
@@ -390,8 +385,9 @@ export class AdminCatalogueRequestsService {
     }
   }
 
-  private send(to: Person, email: BuiltEmail): void {
-    renderEmail(to.email, email)
+  private send(key: EmailTemplateKey, to: Person, data: TemplateData): void {
+    this.content
+      .compose(key, to.email, { firstName: to.firstName, ...data })
       .then((message) => this.mailer.sendInBackground(message))
       .catch((error: unknown) =>
         this.logger.error(`Request email could not be prepared: ${String(error)}`),

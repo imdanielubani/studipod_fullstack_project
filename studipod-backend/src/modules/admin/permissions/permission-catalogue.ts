@@ -37,6 +37,11 @@ export const PERMISSION_CATALOGUE = [
   { key: 'admins.view', description: 'See administrator accounts and roles' },
   { key: 'security.view', description: 'See security settings and sign-in activity' },
   { key: 'audit.view', description: 'See the audit log' },
+  { key: 'emails.view', description: 'See email templates and email branding' },
+  {
+    key: 'emails.manage',
+    description: 'Change email wording and branding, upload email images and send test emails',
+  },
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_CATALOGUE)[number]['key'];
@@ -67,4 +72,5 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'admins.view',
   'security.view',
   'audit.view',
+  'emails.manage',
 ]);

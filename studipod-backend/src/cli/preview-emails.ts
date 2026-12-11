@@ -2,65 +2,56 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Logger } from '@nestjs/common';
-import {
-  accessRequestAlertEmail,
-  accountLockedAlertEmail,
-  passwordChangedEmail,
-  passwordLinkEmail,
-  signInCodeEmail,
-} from '../modules/authentication/admin/emails/admin-email-templates';
-import { type BuiltEmail, renderEmail } from '../modules/email/render-email';
-import type { EmailBrand } from '../modules/email/templates/brand';
+import { defaultBranding } from '../modules/email/content/branding-defaults';
+import { renderTemplate } from '../modules/email/content/render-template';
+import { EMAIL_TEMPLATES, resolveCopy } from '../modules/email/content/template-registry';
+import type { EmailAudience, EmailBrand } from '../modules/email/templates/brand';
 
-// Renders every email with sample data into ./email-previews (ignored by Git).
-// Usage (after "pnpm build"): pnpm email:preview, then open email-previews/index.html.
+// Renders every email with its sample data and the default branding into
+// ./email-previews (ignored by Git). Wording saved in the dashboard is not used
+// here. Usage (after "pnpm build"): pnpm email:preview, then open
+// email-previews/index.html.
 
 const OUTPUT_DIR = resolve(process.cwd(), 'email-previews');
-const LOCAL_LOGO = resolve(
-  process.cwd(),
-  '../studipod-admin-dashboard/public/logos/studipod-logo.png',
-);
+// The dashboard's public folder, so the preview shows the images without a server.
+const ASSETS = pathToFileURL(resolve(process.cwd(), '../studipod-admin-dashboard/public')).href;
 
-const brand: EmailBrand = {
-  productName: 'StudiPod',
-  // Local file so the preview shows the logo without a public URL.
-  logoUrl: pathToFileURL(LOCAL_LOGO).href,
-  supportEmail: 'support@studipod.com',
-};
-const daniel = { email: 'daniel.ubani@studipod.com', firstName: 'Daniel' };
-const sampleLink = 'https://admin.studipod.com/reset-password?token=sample-token';
-
-const samples: Record<string, BuiltEmail> = {
-  'sign-in-code': signInCodeEmail(brand, daniel, '042917', 10),
-  'password-setup': passwordLinkEmail(brand, daniel, sampleLink, 'setup', '72 hours'),
-  'password-reset': passwordLinkEmail(brand, daniel, sampleLink, 'reset', '30 minutes'),
-  'password-changed': passwordChangedEmail(brand, daniel, new Date('2026-12-01T10:15:00Z')),
-  'account-locked-alert': accountLockedAlertEmail(brand, daniel, {
-    email: 'ada.lovelace@studipod.com',
-    lockedUntil: new Date('2026-12-01T10:30:00Z'),
-    ipAddress: '203.0.113.7',
-  }),
-  'access-request-alert': accessRequestAlertEmail(
-    brand,
-    daniel,
-    { email: 'nora.okafor@studipod.com', firstName: 'Nora', lastName: 'Okafor' },
-    'https://admin.studipod.com',
-  ),
-};
+function brandFor(audience: EmailAudience): EmailBrand {
+  return {
+    ...defaultBranding(audience, {
+      webappUrl: 'https://app.studipod.com',
+      supportEmail: 'support@studipod.com',
+    }),
+    productName: 'StudiPod',
+    audience,
+    logoUrl: `${ASSETS}/logos/studipod-logo.png`,
+    logoOnDarkUrl: `${ASSETS}/logos/studipod-logo-reverse.png`,
+    logoWidth: 1470,
+    logoHeight: 261,
+    bannerUrl: `${ASSETS}/email/banner-${audience}.png`,
+    assetsUrl: ASSETS,
+  };
+}
 
 async function run(): Promise<void> {
   mkdirSync(OUTPUT_DIR, { recursive: true });
   const links: string[] = [];
-  for (const [name, email] of Object.entries(samples)) {
-    const message = await renderEmail(daniel.email, email);
-    writeFileSync(join(OUTPUT_DIR, `${name}.html`), message.html, 'utf8');
+  for (const template of EMAIL_TEMPLATES) {
+    const email = await renderTemplate(
+      template,
+      resolveCopy(template, {}),
+      brandFor(template.audience),
+      template.sample,
+    );
+    const name = template.key;
+    writeFileSync(join(OUTPUT_DIR, `${name}.html`), email.html, 'utf8');
     writeFileSync(
       join(OUTPUT_DIR, `${name}.txt`),
-      `Subject: ${message.subject}\n\n${message.text}\n`,
+      `Subject: ${email.subject}\n\n${email.text}\n`,
       'utf8',
     );
     links.push(
-      `<li><a href="${name}.html">${message.subject}</a> · <a href="${name}.txt">plain text</a></li>`,
+      `<li>${template.audience}: <a href="${name}.html">${email.subject}</a> · <a href="${name}.txt">plain text</a></li>`,
     );
   }
   writeFileSync(

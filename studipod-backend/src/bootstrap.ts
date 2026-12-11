@@ -137,6 +137,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Sidebar › Users › All users: candidate accounts (contact details masked), profiles and the Account deactivation queue. Reading needs users.view. Reactivate, block, unblock, show contact details and approving a deactivation need users.manage, a reason and a code emailed to the administrator; everything is audited.',
         )
         .addTag(
+          'Admin email templates',
+          "Sidebar › Settings › Email templates: the wording of every email StudiPod sends (candidate emails from the webapp and staff emails from the admin dashboard), with previews and test emails, and each audience's branding: colours, logo, banner, the Need help card with the support email and Contact Center number, social links and footer text. Reading needs emails.view; changes need emails.manage; changes are audited.",
+        )
+        .addTag(
           'Catalogue',
           'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
         )

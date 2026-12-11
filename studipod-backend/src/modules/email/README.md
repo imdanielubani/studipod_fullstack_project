@@ -1,6 +1,6 @@
 # Email
 
-**Status:** transactional sending implemented (`EmailService`); delivery webhooks and candidate templates not yet.
+**Status:** transactional sending (`EmailService`) and editable candidate and staff emails implemented; delivery webhooks not yet.
 
 **Responsibility:** sending transactional email through SMTP (Hostinger) or Resend.
 
@@ -11,17 +11,24 @@
 
 ## Templates
 
-Emails are React components ([React Email](https://react.email)) rendered to HTML on the server, each with a hand-written plain-text version.
+Every email is editable on the admin dashboard (Settings › Email templates, `emails.view` and `emails.manage`). Candidates (webapp) and staff (admin dashboard) have their own emails and their own branding.
 
-| Path                              | Contents                                                                                                               |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `templates/brand.ts`              | Colours and fonts (from the admin dashboard design tokens) and the per-environment brand settings                      |
-| `templates/email-layout.tsx`      | Shared layout (logo, card, footer) and blocks: `Paragraph`, `PrimaryButton`, `CodeBox`, `DetailList`, `SecurityNotice` |
-| `render-email.ts`                 | Turns a template into the message `EmailService` sends                                                                 |
-| `../authentication/admin/emails/` | The StudiPod Admin emails                                                                                              |
+| Path                             | Contents                                                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `content/candidate-templates.ts` | The 13 candidate emails: fields an administrator can edit (with default wording), `{{placeholders}}`, sample data, and blocks |
+| `content/staff-templates.ts`     | The 8 staff emails                                                                                                            |
+| `content/template-registry.ts`   | Lookup, placeholder filling, and the checks on edited wording                                                                 |
+| `content/branding-defaults.ts`   | Colours, the Need help card (support email, Contact Center number, button) and footer before anyone changes them              |
+| `content/render-template.ts`     | Wording + branding + data → subject, HTML and plain text                                                                      |
+| `templates/email-layout.tsx`     | The design: logo bar, banner, label and heading, blocks, Need help card, footer with social links                             |
+| `templates/brand.ts`             | Fixed colours and fonts, the branding types, and automatic text colours for readability                                       |
+| `email-content.service.ts`       | Reads saved wording and branding (cached for a minute; defaults when the database can't be read) and composes each email      |
+| `../admin/emails/`               | The dashboard API: wording, preview, test email, branding, logo and banner uploads                                            |
 
-Preview every email locally: `pnpm build && pnpm email:preview`, then open `email-previews/index.html`. To add an email, write a builder that returns `{ subject, element, text }` using the layout blocks, add a sample to `src/cli/preview-emails.ts`, and test it like `admin-email-templates.spec.ts`.
+Only wording that differs from the default is stored, so defaults changed in code still reach emails nobody edited. Codes, links and detail rows always come from the code, so an edit can't remove them; the plain-text version is built from the same blocks as the HTML.
 
-The logo comes from `EMAIL_LOGO_URL` (default: the admin dashboard's public `/logos/studipod-logo.png`); it must be a public HTTPS address, because email apps cannot load local or private images. Without it, the alt text "StudiPod" is shown.
+Preview every email with the default branding: `pnpm build && pnpm email:preview`, then open `email-previews/index.html`. To add an email, add a definition to `content/*-templates.ts`, its key to `EmailTemplateKey`, and send it with `EmailContentService.compose(key, to, data)`; `template-registry.spec.ts` checks every definition renders.
+
+Default images are served by the admin dashboard (`public/logos`, `public/email`, made by `scripts/email-assets/generate.mjs`) from `EMAIL_ASSETS_URL` (default: `ADMIN_DASHBOARD_URL`). Uploaded logos and banners go to the public storage bucket. Both must be public HTTPS addresses, because email apps cannot load local or private images.
 
 Sending moves to a BullMQ queue (with retries) when the worker process exists; see [background-jobs.md](../../../docs/architecture/background-jobs.md). Provider details: [integrations.md](../../../docs/integrations/integrations.md#email-hostinger-smtp-current-or-resend).

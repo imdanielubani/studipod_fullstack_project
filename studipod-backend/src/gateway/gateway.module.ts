@@ -29,6 +29,7 @@ import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
 import { OnboardingController } from './onboarding/onboarding.controller';
 import { OnboardingService } from './onboarding/onboarding.service';
 import { SupportTicketsService } from './support/support-tickets.service';
+import { SupportContactController } from './support/support-contact.controller';
 import { SupportController } from './support/support.controller';
 
 /**
@@ -57,6 +58,7 @@ import { SupportController } from './support/support.controller';
     ExamsController,
     MyExamsController,
     SupportController,
+    SupportContactController,
     AccountDeactivationController,
   ],
   providers: [

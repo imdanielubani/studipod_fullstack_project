@@ -54,6 +54,30 @@ const USER_LINES: Record<string, string> = {
   'admin.users.deactivation_declined': 'Declined the deactivation request of',
 };
 
+const EMAIL_IMAGE_LINES: Record<string, string> = {
+  'admin.emails.logo_updated': 'Changed the email logo',
+  'admin.emails.logo_removed': 'Put back the default email logo',
+  'admin.emails.banner_updated': 'Changed the email banner',
+  'admin.emails.banner_removed': 'Put back the default email banner',
+};
+
+/** "Edited the email Verify email", "Changed the candidate email branding"… Test sends are left out. */
+function emailLine(action: string, metadata: Metadata): string | null {
+  const name = text(metadata, 'name');
+  if (action === 'admin.emails.template_updated') {
+    return name ? `Edited the email ${name}` : 'Edited an email';
+  }
+  if (action === 'admin.emails.template_reset') {
+    return name ? `Reset the email ${name}` : 'Reset an email';
+  }
+  const audience = text(metadata, 'audience');
+  const forWhom =
+    audience === 'staff' ? ' for staff' : audience === 'candidate' ? ' for candidates' : '';
+  if (action === 'admin.emails.branding_updated') return `Changed the email branding${forWhom}`;
+  const image = EMAIL_IMAGE_LINES[action];
+  return image ? `${image}${forWhom}` : null;
+}
+
 /** "Blocked usr_2f81c0aa": candidates are named by reference, never by contact details. */
 function userLine(action: string, metadata: Metadata): string | null {
   const doing = USER_LINES[action];
@@ -94,6 +118,7 @@ export function describeActivity(
   if (account) return account;
   if (action.startsWith('catalogue.')) return catalogueLine(action, metadata);
   if (action.startsWith('admin.users.')) return userLine(action, metadata);
+  if (action.startsWith('admin.emails.')) return emailLine(action, metadata);
   return null;
 }
 
@@ -104,4 +129,8 @@ export const ACTIVITY_ACTIONS = [
   'admin.auth.password.changed',
   'admin.auth.sign_out',
   ...Object.keys(USER_LINES),
+  'admin.emails.template_updated',
+  'admin.emails.template_reset',
+  'admin.emails.branding_updated',
+  ...Object.keys(EMAIL_IMAGE_LINES),
 ] as const;

@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { RequestContext } from '../../../common/utils/request-context';
 import { digestsMatch, generateNumericCode, hmacDigest } from '../../../common/utils/secure-token';
-import { emailConfig } from '../../../config/email.config';
 import { jwtConfig } from '../../../config/jwt.config';
 import { PrismaService } from '../../../database/prisma.service';
 import {
@@ -19,7 +18,7 @@ import { maskEmail as maskAdminEmail } from '../../authentication/admin/admin-si
 import { accountLocked } from '../../authentication/admin/admin-auth.errors';
 import { SignInLockoutService } from '../../authentication/admin/sign-in-lockout.service';
 import { EmailService } from '../../email/email.service';
-import { renderEmail } from '../../email/render-email';
+import { EmailContentService } from '../../email/email-content.service';
 import { UNRESOLVED_STATUSES, ticketReference } from '../../support/support-tickets';
 import { DEACTIVATION_RULES, addDays } from '../../users/account-deactivation';
 import { AccountEmails } from '../../users/account-emails';
@@ -43,7 +42,6 @@ import {
   userNotFound,
 } from './admin-users.errors';
 import type { StartUserActionDto } from './dto/admin-users.dto';
-import { actionCodeEmail } from './emails/action-code-email';
 
 export interface UserActionChallengeView {
   readonly challengeId: string;
@@ -114,7 +112,7 @@ export class AdminUserActionsService {
     private readonly mailer: EmailService,
     private readonly accountEmails: AccountEmails,
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
-    @Inject(emailConfig.KEY) private readonly emailSettings: ConfigType<typeof emailConfig>,
+    private readonly content: EmailContentService,
   ) {}
 
   async start(
@@ -477,14 +475,13 @@ export class AdminUserActionsService {
       where: { id: admin.id },
       select: { firstName: true },
     });
-    const built = actionCodeEmail(
-      this.emailSettings.brand,
-      { firstName: account?.firstName ?? 'there' },
+    const message = await this.content.compose('staff.action-code', admin.email, {
+      firstName: account?.firstName ?? 'there',
       code,
-      phrase,
-      RULES.codeTtlMs / MS_PER_MINUTE,
-    );
-    this.mailer.sendInBackground(await renderEmail(admin.email, built));
+      action: phrase,
+      minutes: String(RULES.codeTtlMs / MS_PER_MINUTE),
+    });
+    this.mailer.sendInBackground(message);
   }
 
   private codeDigest(challengeId: string, code: string): string {

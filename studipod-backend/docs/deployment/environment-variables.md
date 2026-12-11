@@ -84,18 +84,20 @@ In staging and production the API refuses to start if an admin secret is missing
 
 ### Payments, email, video, push
 
-| Variable                                  | Namespace | Description                                                                         |
-| ----------------------------------------- | --------- | ----------------------------------------------------------------------------------- |
-| `STRIPE_SECRET_KEY` **S**                 | `payment` | Test key outside production                                                         |
-| `STRIPE_WEBHOOK_SECRET` **S**             | `payment` | Webhook signing secret                                                              |
-| `EMAIL_LOGO_URL`                          | `email`   | Public HTTPS logo for email headers (default: dashboard `/logos/studipod-logo.png`) |
-| `EMAIL_SUPPORT_ADDRESS`                   | `email`   | Footer contact address (default: `EMAIL_REPLY_TO`)                                  |
-| `EMAIL_PROVIDER`                          | `email`   | `smtp`, `resend` or `log` (see below)                                               |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `email`   | SMTP server (Hostinger: `smtp.hostinger.com`, `465`, `true`)                        |
-| `SMTP_USER` / `SMTP_PASSWORD` **S**       | `email`   | Mailbox login                                                                       |
-| `RESEND_API_KEY` **S**                    | `email`   | Resend API key                                                                      |
-| `RESEND_WEBHOOK_SECRET` **S**             | `email`   | Resend webhook signing secret                                                       |
-| `EMAIL_FROM` / `EMAIL_REPLY_TO`           | `email`   | Sender identity (with SMTP, `EMAIL_FROM` must be the `SMTP_USER` mailbox)           |
+| Variable                                  | Namespace | Description                                                                                                     |
+| ----------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
+| `STRIPE_SECRET_KEY` **S**                 | `payment` | Test key outside production                                                                                     |
+| `STRIPE_WEBHOOK_SECRET` **S**             | `payment` | Webhook signing secret                                                                                          |
+| `EMAIL_ASSETS_URL`                        | `email`   | Public HTTPS base of the default email images: logos, banners and social icons (default: `ADMIN_DASHBOARD_URL`) |
+| `EMAIL_LOGO_URL`                          | `email`   | Default logo on light backgrounds (default: `<EMAIL_ASSETS_URL>/logos/studipod-logo.png`)                       |
+| `EMAIL_LOGO_ON_DARK_URL`                  | `email`   | Default logo on dark backgrounds (default: `<EMAIL_ASSETS_URL>/logos/studipod-logo-reverse.png`)                |
+| `EMAIL_SUPPORT_ADDRESS`                   | `email`   | Default support address in emails (default: `support@studipod.com`); changeable in Settings › Email templates   |
+| `EMAIL_PROVIDER`                          | `email`   | `smtp`, `resend` or `log` (see below)                                                                           |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `email`   | SMTP server (Hostinger: `smtp.hostinger.com`, `465`, `true`)                                                    |
+| `SMTP_USER` / `SMTP_PASSWORD` **S**       | `email`   | Mailbox login                                                                                                   |
+| `RESEND_API_KEY` **S**                    | `email`   | Resend API key                                                                                                  |
+| `RESEND_WEBHOOK_SECRET` **S**             | `email`   | Resend webhook signing secret                                                                                   |
+| `EMAIL_FROM` / `EMAIL_REPLY_TO`           | `email`   | Sender identity (with SMTP, `EMAIL_FROM` must be the `SMTP_USER` mailbox)                                       |
 
 When `EMAIL_PROVIDER` is empty, SMTP is used if `SMTP_HOST` is set, otherwise Resend if `RESEND_API_KEY` is set, otherwise `log` (emails printed, not sent). `log` is refused in staging and production, and the API refuses to start if the chosen provider's settings are incomplete. With SMTP, the login is checked at start-up and a failure is logged.
 | `LIVEKIT_URL` | `video` | `wss://<project>.livekit.cloud` |

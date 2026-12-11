@@ -33,6 +33,22 @@ describe('describeActivity', () => {
     expect(describeActivity('admin.users.code_sent', { userId }, null)).toBeNull();
   });
 
+  it('describes email template and branding changes, but not test emails', () => {
+    expect(describeActivity('admin.emails.template_updated', { name: 'Verify email' }, null)).toBe(
+      'Edited the email Verify email',
+    );
+    expect(describeActivity('admin.emails.template_reset', { name: 'Verify email' }, null)).toBe(
+      'Reset the email Verify email',
+    );
+    expect(describeActivity('admin.emails.branding_updated', { audience: 'staff' }, null)).toBe(
+      'Changed the email branding for staff',
+    );
+    expect(describeActivity('admin.emails.logo_updated', { audience: 'candidate' }, null)).toBe(
+      'Changed the email logo for candidates',
+    );
+    expect(describeActivity('admin.emails.test_sent', { name: 'Verify email' }, null)).toBeNull();
+  });
+
   it('leaves out noise', () => {
     expect(describeActivity('admin.auth.sign_in.code_sent', null, null)).toBeNull();
     expect(describeActivity('catalogue.unknown.thing', null, null)).toBeNull();

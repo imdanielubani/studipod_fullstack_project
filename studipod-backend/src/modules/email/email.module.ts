@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
+import { CloudflareR2Module } from '../../integrations/cloudflare-r2/cloudflare-r2.module';
+import { EmailContentService } from './email-content.service';
 import { EmailService } from './email.service';
 
 @Module({
-  providers: [EmailService],
-  exports: [EmailService],
+  imports: [CloudflareR2Module],
+  providers: [EmailService, EmailContentService],
+  exports: [EmailService, EmailContentService],
 })
 export class EmailModule {}

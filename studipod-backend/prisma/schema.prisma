@@ -67,6 +67,8 @@ model Administrator {
   userActions          AdminUserActionChallenge[]
   contactReveals       AdminContactReveal[]
   deactivationsDecided UserDeactivationRequest[]  @relation("DeactivationDecider")
+  emailBrandingEdits   EmailBranding[]            @relation("EmailBrandingEditor")
+  emailTemplateEdits   EmailTemplateOverride[]    @relation("EmailTemplateEditor")
 
   @@map("administrators")
 }
@@ -838,4 +840,58 @@ model AdminContactReveal {
 
   @@index([administratorId, userId, expiresAt])
   @@map("admin_contact_reveals")
+}
+
+enum EmailAudience {
+  CANDIDATE
+  STAFF
+}
+
+/// How one audience's emails look (Settings › Email templates › Branding). No row
+/// means the defaults in code. Images are keys in the public storage bucket.
+model EmailBranding {
+  audience       EmailAudience @id
+  pageColor      String        @map("page_color") @db.VarChar(7)
+  headerColor    String        @map("header_color") @db.VarChar(7)
+  bannerColor    String        @map("banner_color") @db.VarChar(7)
+  accentColor    String        @map("accent_color") @db.VarChar(7)
+  footerColor    String        @map("footer_color") @db.VarChar(7)
+  showBanner     Boolean       @default(true) @map("show_banner")
+  logoKey        String?       @map("logo_key") @db.VarChar(255)
+  logoWidth      Int?          @map("logo_width")
+  logoHeight     Int?          @map("logo_height")
+  bannerKey      String?       @map("banner_key") @db.VarChar(255)
+  contactHeading String        @map("contact_heading") @db.VarChar(60)
+  supportEmail   String        @map("support_email") @db.VarChar(254)
+  phoneLabel     String        @map("phone_label") @db.VarChar(40)
+  phone          String        @db.VarChar(30)
+  buttonLabel    String        @map("button_label") @db.VarChar(30)
+  buttonUrl      String        @map("button_url") @db.VarChar(500)
+  /// [{ platform, url }], at most one per platform.
+  socials        Json          @default("[]")
+  footerText     String        @map("footer_text") @db.VarChar(300)
+  updatedById    String?       @map("updated_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("EmailBrandingEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("email_branding")
+}
+
+/// The words an administrator changed in one email. Only fields that differ from
+/// the defaults in code are stored; deleting the row resets the email.
+model EmailTemplateOverride {
+  key         String   @id @db.VarChar(80)
+  /// { fieldKey: text }
+  fields      Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("EmailTemplateEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("email_template_overrides")
 }

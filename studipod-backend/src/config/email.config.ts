@@ -5,6 +5,7 @@ export type EmailProvider = 'smtp' | 'resend' | 'log';
 
 const PROVIDERS: readonly EmailProvider[] = ['smtp', 'resend', 'log'];
 const SMTPS_PORT = 465;
+const DEFAULT_SUPPORT_EMAIL = 'support@studipod.com';
 
 /**
  * Which service sends email. EMAIL_PROVIDER wins when set; otherwise SMTP is
@@ -36,6 +37,7 @@ export const emailConfig = registerAs('email', () => {
     /\/+$/,
     '',
   );
+  const assetsUrl = (readString('EMAIL_ASSETS_URL') || dashboardUrl).replace(/\/+$/, '');
   return {
     provider: resolveEmailProvider(
       readString('EMAIL_PROVIDER').toLowerCase(),
@@ -46,9 +48,17 @@ export const emailConfig = registerAs('email', () => {
     replyTo,
     brand: {
       productName: 'StudiPod',
-      /** Must be a public HTTPS URL in production: email clients cannot load private images. */
-      logoUrl: readString('EMAIL_LOGO_URL') || `${dashboardUrl}/logos/studipod-logo.png`,
-      supportEmail: readString('EMAIL_SUPPORT_ADDRESS') || replyTo,
+      /**
+       * Where the default email images are served (the admin dashboard's public
+       * folder): logos, banners and social icons. Must be a public HTTPS URL in
+       * production: email clients cannot load private images.
+       */
+      assetsUrl,
+      logoUrl: readString('EMAIL_LOGO_URL') || `${assetsUrl}/logos/studipod-logo.png`,
+      logoOnDarkUrl:
+        readString('EMAIL_LOGO_ON_DARK_URL') || `${assetsUrl}/logos/studipod-logo-reverse.png`,
+      /** The default support address in emails; administrators can change it in Settings. */
+      supportEmail: readString('EMAIL_SUPPORT_ADDRESS') || DEFAULT_SUPPORT_EMAIL,
     },
     resendApiKey,
     resendWebhookSecret: readString('RESEND_WEBHOOK_SECRET'),
