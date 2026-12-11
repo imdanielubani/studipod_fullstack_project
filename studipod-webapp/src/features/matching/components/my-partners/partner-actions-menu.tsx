@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -35,7 +36,7 @@ type PartnerActionsMenuProps = {
  * The row's ⋯ menu (design "partner actions menu"): view, schedule and message, then the
  * ones that end things — remove, and block and report in red. The first item takes focus;
  * arrows, Home and End move; Escape and Tab return to the button. On phones the same items
- * come up in a bottom sheet (design "partner actions (sheet)"), clear of the tab bar.
+ * come up in a centred popup with a close button, like every other popup.
  */
 export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) {
   const t = useTranslations('Partners');
@@ -120,7 +121,6 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
       ) : null}
 
       <Dialog
-        isSheetOnPhone
         open={isSheetOpen}
         labelledBy={sheetTitleId}
         onDismiss={() => setIsSheetOpen(false)}
@@ -129,11 +129,27 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
           pendingRef.current = null;
           if (action) onAction(action);
         }}
-        contentClassName="gap-2 pb-[max(16px,env(safe-area-inset-bottom))]"
+        contentClassName="gap-2"
       >
-        <h2 id={sheetTitleId} className="px-1 pb-1 text-h4 font-semibold text-fg">
-          {name}
-        </h2>
+        <div className="flex items-center justify-between gap-3 pb-1 pl-1">
+          <h2 id={sheetTitleId} className="min-w-0 truncate text-h4 font-semibold text-fg">
+            {name}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setIsSheetOpen(false)}
+            aria-label={t('close')}
+            className="-m-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            <Image
+              src="/icons/onboarding/x-20-tertiary.svg"
+              alt=""
+              width={20}
+              height={20}
+              unoptimized
+            />
+          </button>
+        </div>
         <ul className="flex flex-col">
           {ITEMS.map((item) => (
             <li

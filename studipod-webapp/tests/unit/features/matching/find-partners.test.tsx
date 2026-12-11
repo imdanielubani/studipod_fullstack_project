@@ -225,3 +225,35 @@ describe('Requests', () => {
     expect(screen.queryByText('Kwame Asante')).toBeNull();
   });
 });
+
+describe('Phones: popups are centred', () => {
+  const isCentred = (dialog: HTMLElement) =>
+    dialog.className.includes('m-auto') && !dialog.className.includes('rounded-t-2xl');
+
+  it('sorts from a centred “Sort by” popup', async () => {
+    globalThis.__mediaMatches = false;
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Sort candidates: Best match' }));
+    const dialog = screen.getByRole('dialog', { name: 'Sort by' });
+    expect(isCentred(dialog)).toBe(true);
+    expect(
+      within(dialog).getByRole('radio', { name: 'Best match' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Online now' }));
+    expect(await screen.findByRole('button', { name: 'Sort candidates: Online now' })).toBeTruthy();
+  });
+
+  it('opens a partner’s actions in a centred popup and runs the chosen one', async () => {
+    globalThis.__mediaMatches = false;
+    renderPage('default', 'partners');
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben Turner' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ben Turner' });
+    expect(isCentred(dialog)).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove connection' }));
+    const alert = await screen.findByRole('alertdialog', {
+      name: /Remove Ben Turner/,
+    });
+    expect(isCentred(alert)).toBe(true);
+  });
+});

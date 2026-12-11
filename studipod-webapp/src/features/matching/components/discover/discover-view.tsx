@@ -36,6 +36,7 @@ import {
 } from './discover-states';
 import { FilterFields } from './filter-fields';
 import { FiltersDrawer } from './filters-drawer';
+import { SortDialog } from './sort-dialog';
 
 /** How long typing must pause before the new count is read out. */
 const ANNOUNCE_DELAY_MS = 600;
@@ -369,15 +370,7 @@ export function DiscoverView({
                 <p className="text-caption text-fg-secondary md:text-body-sm">{summary}</p>
               ) : null}
             </div>
-            <FilterMenu
-              prefix=""
-              menuLabel={t('sort.menu')}
-              options={sortOptions}
-              value={sort}
-              onChange={setSort}
-              align="end"
-              className="shrink-0 md:hidden [&>button]:w-auto"
-            />
+            <SortDialog value={sort} onChange={setSort} className="shrink-0 md:hidden" />
           </div>
 
           {resultsContent}

@@ -45,8 +45,10 @@ type SelectFieldProps = {
   options: readonly SelectOption[];
   value: string | null;
   onChange: (value: string) => void;
-  /** Title of the bottom sheet on phones. */
+  /** Title of the bottom sheet (or centred popup) on phones. */
   sheetTitle: string;
+  /** Phones: list the options in a centred popup instead of the bottom sheet. */
+  isCentredOnPhone?: boolean;
   closeLabel: string;
   search?: SearchMode;
   searchPlaceholder?: string;
@@ -89,6 +91,7 @@ export function SelectField({
   value,
   onChange,
   sheetTitle,
+  isCentredOnPhone = false,
   closeLabel,
   search = 'none',
   searchPlaceholder,
@@ -394,14 +397,16 @@ export function SelectField({
 
       {isWide ? null : (
         <Dialog
-          isSheetOnPhone
+          isSheetOnPhone={!isCentredOnPhone}
           open={isOpen}
           labelledBy={`${fieldId}-sheet-title`}
           onDismiss={() => close()}
           contentClassName={
-            search === 'inline'
-              ? 'gap-4 pb-[max(32px,env(safe-area-inset-bottom))]'
-              : 'gap-2 px-4 pb-[max(32px,env(safe-area-inset-bottom))]'
+            isCentredOnPhone
+              ? 'gap-2'
+              : search === 'inline'
+                ? 'gap-4 pb-[max(32px,env(safe-area-inset-bottom))]'
+                : 'gap-2 px-4 pb-[max(32px,env(safe-area-inset-bottom))]'
           }
         >
           <div className="flex h-7 items-center justify-between gap-3">

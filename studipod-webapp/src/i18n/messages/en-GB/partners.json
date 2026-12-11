@@ -70,6 +70,7 @@
     "sort": {
       "prefix": "Sort:",
       "menu": "Sort candidates",
+      "title": "Sort by",
       "best": "Best match",
       "online": "Online now",
       "sessions": "Most sessions completed",

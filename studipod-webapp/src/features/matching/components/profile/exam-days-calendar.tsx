@@ -41,7 +41,7 @@ export function ExamDaysCalendar({ days, firstName }: ExamDaysCalendarProps) {
   });
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line p-4 md:max-w-[340px]">
+    <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -91,7 +91,7 @@ export function ExamDaysCalendar({ days, firstName }: ExamDaysCalendarProps) {
                     <span
                       aria-hidden={isExam || undefined}
                       className={cn(
-                        'mx-auto grid size-9 place-items-center rounded-full text-body-sm',
+                        'mx-auto grid size-9 place-items-center rounded-full text-body-sm md:size-10 md:text-body-md',
                         isExam ? 'bg-action-primary font-medium text-on-brand' : 'text-fg',
                       )}
                     >

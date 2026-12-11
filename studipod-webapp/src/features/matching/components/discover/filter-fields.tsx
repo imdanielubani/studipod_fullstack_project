@@ -61,6 +61,7 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
           placeholder={t('exam')}
           sheetTitle={t('examSheet')}
           closeLabel={common('close')}
+          isCentredOnPhone
           options={MY_EXAMS.map((exam) => ({ value: exam.id, label: exam.name }))}
           value={filters.exam}
           onChange={(value) => onChange({ exam: value as MyExamId })}
@@ -105,6 +106,7 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
         placeholder={t('language')}
         sheetTitle={t('languageSheet')}
         closeLabel={common('close')}
+        isCentredOnPhone
         options={LANGUAGES.map((value) => ({ value, label: t(`languages.${value}`) }))}
         value={filters.language}
         onChange={(value) => onChange({ language: value as Language })}
@@ -116,6 +118,7 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
           placeholder={t('country')}
           sheetTitle={t('countrySheet')}
           closeLabel={common('close')}
+          isCentredOnPhone
           options={FILTER_COUNTRIES.map((value) => ({ value, label: t(`countries.${value}`) }))}
           value={filters.country}
           onChange={(value) => onChange({ country: value as CountryFilter })}

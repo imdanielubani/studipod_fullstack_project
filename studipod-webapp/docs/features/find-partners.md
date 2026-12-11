@@ -52,16 +52,18 @@ profile.
 
 ## Popups
 
-All popups are centred on every screen, phones included (the shared `Dialog`); only the
-phone partner-actions menu is a bottom sheet. Focus goes back to the card or row they came from, or to the tab when the row
-is gone.
+All popups are centred on every screen, phones included (the shared `Dialog`). On phones
+the partner actions, the "Sort by" choice and the filter pickers (exam, language, country)
+are centred popups too, with a close button, rather than bottom sheets. Focus goes back to
+the card or row they came from, or to the tab when the row is gone.
 
 | Popup           | Contents                                                              |
 | --------------- | --------------------------------------------------------------------- |
 | Profile         | Stats, about, subjects, weak areas, exam-days calendar, compatibility |
 | Connect         | Who it goes to, an optional note written for them, what happens next  |
 | Request limit   | The weekly allowance, a full meter, what still works, See Plus plans  |
-| Partner actions | ⋯ menu on tablet and desktop; a sheet on phones                       |
+| Partner actions | ⋯ menu on tablet and desktop; a centred popup on phones               |
+| Sort by         | Phones: the four orders with a tick on the chosen one                 |
 | Remove / Block  | Alert popups; Cancel is focused first                                 |
 | Report          | Reason (required), details, "Also block"                              |
 
