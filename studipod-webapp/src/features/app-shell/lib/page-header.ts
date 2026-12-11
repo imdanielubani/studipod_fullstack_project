@@ -42,6 +42,10 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.help}/`)) {
     return { backHref: SHELL_ROUTES.help, hasTabBar: false };
   }
+  // A session's details and New session open full-screen over Sessions, with Back to it.
+  if (pathname.startsWith(`${SHELL_ROUTES.sessions}/`)) {
+    return { backHref: SHELL_ROUTES.sessions, hasTabBar: false };
+  }
   // A conversation opens full-screen over Messages, its composer where the tab bar was.
   if (pathname.startsWith(`${SHELL_ROUTES.messages}/`)) {
     return { backHref: SHELL_ROUTES.messages, hasTabBar: false };

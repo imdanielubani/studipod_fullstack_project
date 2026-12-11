@@ -1,0 +1,118 @@
+{
+  "requests": {
+    "received": {
+      "title": "Waiting for your answer",
+      "none": "Nothing is waiting for your answer."
+    },
+    "sent": {
+      "title": "Sent by you",
+      "none": "You haven’t sent any requests that are still open."
+    },
+    "nameSubject": "{name} · {subject}",
+    "when": "{date} · {start}–{end} · {minutes} min",
+    "whenExam": "{date} · {start}–{end} · {minutes} min · {exam}",
+    "fits": "Fits {fit}",
+    "sentExpires": "Sent {sent} · expires {expires}",
+    "suggested": "You suggested {date}, {start} · waiting for {firstName}",
+    "waitingFor": "Waiting for {firstName}",
+    "footnote": "Requests expire after 7 days. Accepting adds the session to both calendars.",
+    "menu": {
+      "requestLabel": "Actions for request from {name}",
+      "sentLabel": "Actions for your request to {name}",
+      "accept": "Accept",
+      "suggest": "Suggest another time",
+      "decline": "Decline",
+      "withdraw": "Withdraw request"
+    },
+    "accept": {
+      "title": "Accept {name}’s request?",
+      "body": "{subject} · {date}, {start}–{end} · {minutes} min · {exam}. It’s added to both calendars and {firstName} is told.",
+      "note": "This fits {fit}.",
+      "cancel": "Cancel",
+      "confirm": "Accept"
+    },
+    "decline": {
+      "title": "Decline {name}’s request?",
+      "body": "{firstName} is told you can’t make {date}, {start}. You can suggest another time instead.",
+      "note": "Declining a request doesn’t affect your reliability.",
+      "keep": "Keep request",
+      "confirm": "Decline"
+    },
+    "withdraw": {
+      "title": "Withdraw your request to {name}?",
+      "body": "{subject} · {date}, {start}–{end}. {firstName} is told the request is no longer open.",
+      "note": "You can send {firstName} a new request at any time.",
+      "keep": "Keep request",
+      "confirm": "Withdraw"
+    },
+    "suggest": {
+      "title": "Suggest another time",
+      "subtitle": "{subject} with {name} · asked for {date}, {start}",
+      "close": "Close",
+      "freeTimes": "Times you’re both free",
+      "slot": "{date} · {start}",
+      "messageLabel": "Message",
+      "optional": "Optional",
+      "messageDefault": "Hi {firstName}, {date} at {start} doesn’t work for me. Could we do one of these instead?",
+      "note": "{firstName}’s request stays open until {firstName} picks a time.",
+      "cancel": "Cancel",
+      "send": "Send suggestion"
+    },
+    "toasts": {
+      "acceptedTitle": "Session confirmed",
+      "acceptedBody": "{subject} with {name} · {date}, {start}. Added to your calendar.",
+      "declinedTitle": "Request declined",
+      "declinedBody": "{name} has been told.",
+      "suggestedTitle": "New time suggested",
+      "suggestedBody": "{name} can pick {date}, {start} or keep the original time.",
+      "withdrawnTitle": "Request withdrawn",
+      "withdrawnBody": "{name} has been told."
+    },
+    "empty": {
+      "title": "No requests right now",
+      "body": "When a partner asks to practise with you, it shows here. Requests you send wait here too until they’re answered."
+    }
+  },
+  "history": {
+    "filtersLabel": "Filter sessions by outcome",
+    "filters": {
+      "all": "All · {count}",
+      "completed": "Completed · {count}",
+      "cancelled": "Cancelled · {count}",
+      "noShow": "No-show · {count}",
+      "declined": "Declined · {count}"
+    },
+    "searchLabel": "Search sessions",
+    "searchPlaceholder": "Search sessions",
+    "caption": "Past sessions",
+    "columns": {
+      "date": "Date",
+      "session": "Session",
+      "partner": "Partner",
+      "length": "Length",
+      "status": "Status"
+    },
+    "dateTime": "{date} · {start}",
+    "minutes": "{minutes} min",
+    "noLength": "None",
+    "lengthLabel": "Length: {length}",
+    "outcome": {
+      "completed": "Completed",
+      "noShow": "No-show · {name}",
+      "noShowYou": "No-show · you",
+      "cancelledByYou": "Cancelled by you",
+      "cancelledBy": "Cancelled by {firstName}",
+      "declinedByYou": "Declined by you",
+      "declinedBy": "Declined by {firstName}"
+    },
+    "showing": "Showing {shown} of {total, plural, one {# session} other {# sessions}}",
+    "pagination": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "noResultsTitle": "No sessions match",
+    "noResultsBody": "Try another search or outcome.",
+    "clear": "Clear search and filter",
+    "emptyTitle": "No past sessions yet",
+    "emptyBody": "Sessions you’ve practised, cancelled or declined show here."
+  }
+}

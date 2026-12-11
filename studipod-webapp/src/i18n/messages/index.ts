@@ -12,6 +12,9 @@ import onboardingProfessionExam from './en-GB/onboarding-profession-exam.json';
 import onboardingSubjectsStyle from './en-GB/onboarding-subjects-style.json';
 import partners from './en-GB/partners.json';
 import settings from './en-GB/settings.json';
+import sessions from './en-GB/sessions.json';
+import sessionsNew from './en-GB/sessions-new.json';
+import sessionsRequests from './en-GB/sessions-requests.json';
 
 /**
  * British English messages. Shared and authentication copy lives in en-GB.json; each group
@@ -19,6 +22,8 @@ import settings from './en-GB/settings.json';
  * "Onboarding" namespace here. The app shell ("Shell"), Home ("Home"), My examinations
  * ("Exams"), the Exam directory ("ExamDirectory"), Find partners ("Partners"), Messages
  * ("Messages"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
+ * Sessions ("Sessions") is split by area: the page and Upcoming, Requests and History, and
+ * New session.
  */
 export const messages = {
   ...core,
@@ -30,6 +35,7 @@ export const messages = {
   ...messagesCopy,
   ...settings,
   ...help,
+  Sessions: { ...sessions.Sessions, ...sessionsRequests, ...sessionsNew },
   Onboarding: {
     ...core.Onboarding,
     ...onboardingLocation,
