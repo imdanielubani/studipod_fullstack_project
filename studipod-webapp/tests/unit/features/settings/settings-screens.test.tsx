@@ -59,7 +59,7 @@ describe('Personal information', () => {
     renderWithIntl(<PersonalInformation preview="default" />);
     const save = screen.getByRole('button', { name: 'Save changes' });
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Danny' } });
-    expect(screen.getByText('Shown as “Danny U.”')).toBeTruthy();
+    expect(screen.getByText('Shown as “Danny Ubani”')).toBeTruthy();
     fireEvent.click(save);
     await waitFor(() => expect(lastToast()?.title).toBe('Changes saved'));
     expect(useSettingsStore.getState().personal.firstName).toBe('Danny');

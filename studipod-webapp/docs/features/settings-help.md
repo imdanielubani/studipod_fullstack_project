@@ -17,7 +17,7 @@ screenshot only previews in the browser.
 
 ## Rules from the design
 
-- Others see your first name and last initial ("Shown as “Daniel U.”").
+- Others see your full name ("Shown as “Daniel Ubani”"), as everywhere in the app.
 - A new email replaces the old one only after its link is confirmed; until then the field
   says Waiting, with Resend link and Cancel change.
 - Changing category clears the profession, so one from the new category must be chosen.

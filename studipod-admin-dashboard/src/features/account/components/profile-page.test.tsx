@@ -50,7 +50,7 @@ describe('ProfilePage', () => {
       'href',
       '/roles-permissions',
     );
-    expect(screen.getByLabelText('Display name')).toHaveValue('Daniel U.');
+    expect(screen.getByLabelText('Display name')).toHaveValue('Daniel Ubani');
     expect(screen.getByLabelText('Work email')).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
@@ -63,7 +63,7 @@ describe('ProfilePage', () => {
     renderWithQueries(<ProfilePage />);
 
     expect(await screen.findByText('Finish setting up your profile')).toBeInTheDocument();
-    expect(screen.getByLabelText('Display name')).toHaveAttribute('placeholder', 'e.g. Daniel U.');
+    expect(screen.getByLabelText('Display name')).toHaveAttribute('placeholder', 'e.g. Daniel Ubani');
   });
 
   it('highlights invalid fields and saves nothing', async () => {
@@ -98,7 +98,7 @@ describe('ProfilePage', () => {
     expect(api.updateProfile).toHaveBeenCalledWith({
       firstName: 'Dan',
       lastName: 'Ubani',
-      displayName: 'Daniel U.',
+      displayName: 'Daniel Ubani',
       jobTitle: 'Platform Lead',
     });
     expect(useSessionStore.getState().administrator?.firstName).toBe('Dan');

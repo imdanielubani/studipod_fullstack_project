@@ -25,7 +25,7 @@ export class AccountProfileDoc {
   @ApiProperty({ example: 'Ubani' })
   lastName!: string;
 
-  @ApiProperty({ type: String, nullable: true, example: 'Daniel U.' })
+  @ApiProperty({ type: String, nullable: true, example: 'Daniel Ubani' })
   displayName!: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: 'Platform Lead' })

@@ -35,7 +35,7 @@ Every change made through them must be written to the audit log.
   "email": "daniel.ubani@studipod.com",
   "firstName": "Daniel",
   "lastName": "Ubani",
-  "displayName": "Daniel U.",
+  "displayName": "Daniel Ubani",
   "jobTitle": "Platform Lead",
   "phoneMasked": "+234 803 ••• 4214",
   "photoUrl": "https://cdn.studipod.com/admins/01a23106-…/photo-4f1c….webp",

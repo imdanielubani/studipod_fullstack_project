@@ -33,7 +33,7 @@ model Administrator {
   email             String              @unique @db.Citext
   firstName         String              @map("first_name") @db.VarChar(100)
   lastName          String              @map("last_name") @db.VarChar(100)
-  /// How the administrator is shown to other admins, for example "Daniel U.".
+  /// How the administrator is shown to other admins, for example "Daniel Ubani".
   displayName       String?             @map("display_name") @db.VarChar(60)
   jobTitle          String?             @map("job_title") @db.VarChar(80)
   /// Security-alert phone in international format. Only ever returned masked.

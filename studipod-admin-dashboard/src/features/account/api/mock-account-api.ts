@@ -82,7 +82,7 @@ function buildState(): MockState {
     email: admin.email,
     firstName: admin.firstName,
     lastName: admin.lastName,
-    displayName: isNewAdmin ? null : `${admin.firstName} ${admin.lastName.charAt(0)}.`,
+    displayName: isNewAdmin ? null : `${admin.firstName} ${admin.lastName}`,
     jobTitle: isNewAdmin ? null : 'Platform Lead',
     phoneMasked: isNewAdmin ? null : '+234 803 ••• 4214',
     photoUrl: null,

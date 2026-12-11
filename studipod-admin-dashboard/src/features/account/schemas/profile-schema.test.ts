@@ -11,7 +11,7 @@ const MASKED = '+234 803 ••• 4214';
 const valid = {
   firstName: 'Daniel',
   lastName: 'Ubani',
-  displayName: 'Daniel U.',
+  displayName: 'Daniel Ubani',
   jobTitle: 'Platform Lead',
   phone: MASKED,
 };
@@ -56,7 +56,7 @@ describe('profileUpdateFromValues', () => {
     expect(profileUpdateFromValues(valid, MASKED)).toEqual({
       firstName: 'Daniel',
       lastName: 'Ubani',
-      displayName: 'Daniel U.',
+      displayName: 'Daniel Ubani',
       jobTitle: 'Platform Lead',
     });
   });

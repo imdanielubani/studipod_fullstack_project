@@ -200,7 +200,7 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
           <TextField
             label="Display name"
             autoComplete="nickname"
-            placeholder={`e.g. ${profile.firstName} ${profile.lastName.charAt(0)}.`}
+            placeholder={`e.g. ${profile.firstName} ${profile.lastName}`}
             helper="Shown in queues and on notes."
             disabled={isSubmitting}
             error={errors.displayName?.message}

@@ -36,7 +36,7 @@ function nameError(value: string, requiredMessage: string, tooLong: string): str
 
 /**
  * Personal information (design "Settings — personal information"): names (others see the
- * first name and last initial), the log-in email with its verification state, an optional
+ * full name, as everywhere in the app), the log-in email with its verification state, an optional
  * mobile number (not used yet) and an optional registration number (never shown).
  */
 export function PersonalInformation({ preview }: { preview: SettingsPreview }) {
@@ -70,8 +70,12 @@ export function PersonalInformation({ preview }: { preview: SettingsPreview }) {
     : null;
   const lastError = hasTriedSave ? nameError(draft.lastName, t('lastNameRequired'), tooLong) : null;
   const isPristine = JSON.stringify(draft) === JSON.stringify(draftOf(saved));
-  const initial = draft.lastName.trim().charAt(0);
-  const shownAs = `${draft.firstName.trim() || saved.firstName}${initial ? ` ${initial}.` : ''}`;
+  const shownAs = [
+    draft.firstName.trim() || saved.firstName,
+    draft.lastName.trim() || saved.lastName,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

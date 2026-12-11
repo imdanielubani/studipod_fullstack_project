@@ -63,7 +63,7 @@ export class UpdateProfileDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    example: 'Daniel U.',
+    example: 'Daniel Ubani',
     minLength: RULES.displayNameMinLength,
     maxLength: RULES.displayNameMaxLength,
     description: 'Null or empty removes it. Omit to keep the saved value.',

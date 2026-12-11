@@ -19,7 +19,7 @@ export function buildProfile(overrides: Partial<AccountProfile> = {}): AccountPr
     email: 'daniel.ubani@studipod.com',
     firstName: 'Daniel',
     lastName: 'Ubani',
-    displayName: 'Daniel U.',
+    displayName: 'Daniel Ubani',
     jobTitle: 'Platform Lead',
     phoneMasked: '+234 803 ••• 4214',
     status: 'ACTIVE',

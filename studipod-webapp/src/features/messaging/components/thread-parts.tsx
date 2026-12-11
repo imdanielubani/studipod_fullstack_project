@@ -12,7 +12,7 @@ import { cn } from '@/lib/utilities/cn';
 import { PEOPLE, titleOf, type Conversation } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
 
-/** "Online · Medical doctor · Manchester", "6 members · Chidi O., Sarah K., Rahul P. and 3 more". */
+/** "Online · Medical doctor · Manchester", "6 members · Chidi Okafor, Sarah Kelly, Rahul Patel and 3 more". */
 export function useConversationStatus(conversation: Conversation) {
   const t = useTranslations('Messages.thread');
   if (conversation.group) {
@@ -124,7 +124,7 @@ type ThreadBannerProps = {
   isFinal?: boolean;
 };
 
-/** "This conversation is archived…" / "You blocked Sarah K.…" with Unarchive or Unblock. */
+/** "This conversation is archived…" / "You blocked Sarah Kelly…" with Unarchive or Unblock. */
 export function ThreadBanner({ text, action, onAction, isFinal = false }: ThreadBannerProps) {
   return (
     <div
