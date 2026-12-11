@@ -24,7 +24,12 @@ function createUnavailableSupportApi(): SupportApi {
         message: 'Contact support is not available yet.',
       }),
     );
-  return { createTicket: unavailable, listTickets: unavailable, attachScreenshot: unavailable };
+  return {
+    contactDetails: unavailable,
+    createTicket: unavailable,
+    listTickets: unavailable,
+    attachScreenshot: unavailable,
+  };
 }
 
 async function createSupportApi(): Promise<SupportApi> {

@@ -4,10 +4,11 @@ import { withAccessToken } from '@/features/authentication/api/session-request';
 import { apiRequest } from '@/lib/api/http-client';
 
 import { SUPPORT_TOPICS } from '../lib/sample-settings';
-import type { SupportApi, SupportTicket } from './contract';
+import type { SupportApi, SupportContact, SupportTicket } from './contract';
 
 /** Support routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
 export const SUPPORT_ENDPOINTS = {
+  contact: '/support/contact',
   tickets: '/support/tickets',
   screenshot: (ticketId: string) => `/support/tickets/${encodeURIComponent(ticketId)}/screenshot`,
 } as const;
@@ -25,8 +26,19 @@ export const ticketSchema: z.ZodType<SupportTicket> = z.object({
   createdAt: z.iso.datetime({ offset: true }),
 });
 
+export const contactSchema: z.ZodType<SupportContact> = z.object({
+  supportEmail: z.string(),
+  phoneLabel: z.string(),
+  phone: z.string(),
+});
+
 export function createHttpSupportApi(baseUrl: string): SupportApi {
   return {
+    contactDetails: () =>
+      withAccessToken(baseUrl, (accessToken) =>
+        apiRequest(baseUrl, SUPPORT_ENDPOINTS.contact, { schema: contactSchema, accessToken }),
+      ),
+
     createTicket: (input) =>
       withAccessToken(baseUrl, (accessToken) =>
         apiRequest(baseUrl, SUPPORT_ENDPOINTS.tickets, {

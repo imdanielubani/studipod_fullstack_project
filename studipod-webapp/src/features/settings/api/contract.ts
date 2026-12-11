@@ -29,7 +29,20 @@ export const SUPPORT_ERROR_CODES = {
   screenshotNotAllowed: 'SCREENSHOT_NOT_ALLOWED',
 } as const;
 
+/**
+ * The support address and Contact Center number candidate emails show
+ * (studipod-backend `GET /support/contact`). Set on the admin dashboard in
+ * Settings › Email templates; either may be empty when hidden there.
+ */
+export type SupportContact = {
+  supportEmail: string;
+  phoneLabel: string;
+  phone: string;
+};
+
 export interface SupportApi {
+  /** Where else candidates can reach support. */
+  contactDetails(): Promise<SupportContact>;
   createTicket(input: NewSupportTicket): Promise<SupportTicket>;
   /** The candidate's own tickets, newest first. */
   listTickets(): Promise<SupportTicket[]>;

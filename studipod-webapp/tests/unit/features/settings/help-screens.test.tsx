@@ -20,8 +20,10 @@ vi.mock('@/components/ui/toast', () => ({
 
 const createTicket = vi.fn();
 const attachScreenshot = vi.fn();
+const contactDetails = vi.fn();
 vi.mock('@/features/settings/api', () => ({
-  loadSupportApi: () => Promise.resolve({ createTicket, attachScreenshot, listTickets: vi.fn() }),
+  loadSupportApi: () =>
+    Promise.resolve({ contactDetails, createTicket, attachScreenshot, listTickets: vi.fn() }),
 }));
 
 const TICKET = {
@@ -54,6 +56,11 @@ beforeEach(() => {
   push.mockClear();
   createTicket.mockReset().mockResolvedValue(TICKET);
   attachScreenshot.mockReset().mockResolvedValue({ ...TICKET, hasScreenshot: true });
+  contactDetails.mockReset().mockResolvedValue({
+    supportEmail: 'support@studipod.com',
+    phoneLabel: 'Contact Center',
+    phone: '02013303366',
+  });
 });
 
 describe('Help centre', () => {
@@ -118,6 +125,30 @@ describe('Contact support', () => {
       target: { value: 'My session with Sarah paused at about 19:18.' },
     });
   };
+
+  it('shows the Contact Center number and support email from the email settings', async () => {
+    renderWithIntl(<ContactSupport preview="default" />);
+    expect(await screen.findByText('Prefer to talk to us?')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '02013303366' }).getAttribute('href')).toBe(
+      'tel:02013303366',
+    );
+    expect(screen.getByRole('link', { name: 'support@studipod.com' }).getAttribute('href')).toBe(
+      'mailto:support@studipod.com',
+    );
+  });
+
+  it('leaves the other ways out when they can’t be loaded or are hidden', async () => {
+    contactDetails.mockRejectedValue(new Error('offline'));
+    const { unmount } = renderWithIntl(<ContactSupport preview="default" />);
+    await waitFor(() => expect(contactDetails).toHaveBeenCalled());
+    expect(screen.queryByText('Prefer to talk to us?')).toBeNull();
+    unmount();
+
+    contactDetails.mockReset().mockResolvedValue({ supportEmail: '', phoneLabel: '', phone: '' });
+    renderWithIntl(<ContactSupport preview="default" />);
+    await waitFor(() => expect(contactDetails).toHaveBeenCalled());
+    expect(screen.queryByText('Prefer to talk to us?')).toBeNull();
+  });
 
   it('asks for a subject and message', () => {
     renderWithIntl(<ContactSupport preview="default" />);

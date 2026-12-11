@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -13,7 +13,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
-import { loadSupportApi } from '../../api';
+import { loadSupportApi, type SupportContact } from '../../api';
 
 import {
   MESSAGE_MAX,
@@ -312,9 +312,63 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
         </form>
       </SettingsCard>
 
+      <OtherWays />
+
       <Note tone="neutral" icon="info">
         {t('safety')}
       </Note>
     </div>
+  );
+}
+
+/** The support address and Contact Center number from the email settings, once loaded. */
+function useSupportContact(): SupportContact | null {
+  const [contact, setContact] = useState<SupportContact | null>(null);
+  useEffect(() => {
+    let isCurrent = true;
+    loadSupportApi()
+      .then((api) => api.contactDetails())
+      .then(
+        (details) => {
+          if (isCurrent) setContact(details);
+        },
+        // Optional extras: the form still works without them.
+        () => undefined,
+      );
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+  return contact;
+}
+
+/** "Prefer to talk to us?" with the Contact Center number and support address. Hidden when neither is set. */
+function OtherWays() {
+  const t = useTranslations('Help.Contact');
+  const contact = useSupportContact();
+  if (!contact || (!contact.phone && !contact.supportEmail)) return null;
+  const link =
+    'font-medium text-link underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:shadow-focus focus-visible:outline-none';
+  return (
+    <Note tone="brand" icon="help" title={t('otherWaysTitle')}>
+      <span className="flex flex-col gap-0.5">
+        {contact.phone ? (
+          <span>
+            {contact.phoneLabel ? `${contact.phoneLabel}: ` : ''}
+            <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className={link}>
+              {contact.phone}
+            </a>
+          </span>
+        ) : null}
+        {contact.supportEmail ? (
+          <span>
+            {t('otherWaysEmail')}{' '}
+            <a href={`mailto:${contact.supportEmail}`} className={link}>
+              {contact.supportEmail}
+            </a>
+          </span>
+        ) : null}
+      </span>
+    </Note>
   );
 }

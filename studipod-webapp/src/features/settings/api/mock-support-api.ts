@@ -10,6 +10,14 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
 export function createMockSupportApi(): SupportApi {
   let tickets: SupportTicket[] = [];
   return {
+    async contactDetails() {
+      await wait();
+      return {
+        supportEmail: 'support@studipod.com',
+        phoneLabel: 'Contact Center',
+        phone: '02013303366',
+      };
+    },
     async createTicket(input) {
       await wait();
       const ticket: SupportTicket = {

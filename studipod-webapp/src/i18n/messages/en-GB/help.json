@@ -47,6 +47,8 @@
     },
     "Contact": {
       "title": "Contact support",
+      "otherWaysTitle": "Prefer to talk to us?",
+      "otherWaysEmail": "Or email",
       "subtitle": "We’ll reply to {email}. Typical reply: within 3 working days on Free.",
       "subtitlePlus": "We’ll reply to {email}. Typical reply: within 1 working day on Plus.",
       "topic": "What’s it about?",
