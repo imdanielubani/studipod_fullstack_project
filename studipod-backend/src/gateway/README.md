@@ -7,9 +7,9 @@ this folder. Admin dashboard routes stay under `src/modules/authentication/admin
 Webapp routes are `/api/v1/<route>`; admin routes are `/api/v1/admin/<route>`. Same API
 server, but separate routes, cookies, token secrets and tables.
 
-| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                              | Used by                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `candidate-auth/` | `sign-up`, `log-in`, `oauth/firebase`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset` | Splash screen, authentication |
+| Folder            | Routes (`POST /api/v1/auth/…`)                                                                                                                                              | Used by                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `candidate-auth/` | `sign-up`, `log-in`, `oauth/google`, `oauth/firebase`, `refresh`, `log-out`, `email/verify`, `email/resend`, `password/forgot`, `password/reset/validate`, `password/reset` | Splash screen, authentication |
 
 Onboarding (`onboarding/`): `GET /api/v1/onboarding`, `PUT /api/v1/onboarding/steps/{step}`,
 `POST …/steps/{step}/skip`, `POST …/restart`, `POST …/finish`, `PUT …/photo` (candidate
@@ -54,8 +54,9 @@ accounts can't log in (`ACCOUNT_BLOCKED`, 403) and their email can't sign up aga
 - `email/verify` and `email/resend` need `Authorization: Bearer
 <accessToken>` (`CandidateAuthGuard`): candidate audience, live session, active account.
 - Emails (code, reset link, password changed) link to `WEBAPP_URL`.
-- Google and Apple sign-in: the webapp signs in with Firebase and sends the ID token to
-  `oauth/firebase`; see `docs/integrations/integrations.md` for the rules and set-up.
+- Google sign-in: the webapp opens Google's own pop-up and sends the one-time code to
+  `oauth/google`. Apple sign-in: the webapp signs in with Firebase and sends the ID token to
+  `oauth/firebase`. See `docs/integrations/integrations.md` for the rules and set-up.
 - Sign-up says when an email already has an account (`EMAIL_ALREADY_REGISTERED`), as the
   design shows. Log in and password reset never reveal it.
 

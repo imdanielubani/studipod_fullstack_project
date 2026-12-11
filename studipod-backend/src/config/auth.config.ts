@@ -9,4 +9,10 @@ export const authConfig = registerAs('auth', () => ({
   adminEmailDomain: readString('ADMIN_EMAIL_DOMAIN', 'studipod.com').toLowerCase(),
   /** Checks new passwords against the Have I Been Pwned range API (k-anonymity). */
   breachedPasswordCheckEnabled: readBool('PASSWORD_BREACH_CHECK_ENABLED', true),
+  /**
+   * Google sign-in for candidates (Google Cloud OAuth client of type "Web application").
+   * The client ID is public (the webapp uses the same one); the secret never leaves the API.
+   */
+  googleClientId: readString('GOOGLE_CLIENT_ID'),
+  googleClientSecret: readString('GOOGLE_CLIENT_SECRET'),
 }));

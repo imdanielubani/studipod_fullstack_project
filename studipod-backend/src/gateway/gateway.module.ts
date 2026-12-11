@@ -4,6 +4,7 @@ import { TrustedOriginGuard } from '../common/guards/trusted-origin.guard';
 import { AuthenticationModule } from '../modules/authentication/authentication.module';
 import { CloudflareR2Module } from '../integrations/cloudflare-r2/cloudflare-r2.module';
 import { FirebaseModule } from '../integrations/firebase/firebase.module';
+import { GoogleModule } from '../integrations/google/google.module';
 import { AdminModule } from '../modules/admin/admin.module';
 import { CatalogueModule } from '../modules/catalogue/catalogue.module';
 import { UsersModule } from '../modules/users/users.module';
@@ -42,6 +43,7 @@ import { SupportController } from './support/support.controller';
     JwtModule.register({}),
     AuthenticationModule,
     EmailModule,
+    GoogleModule,
     FirebaseModule,
     CloudflareR2Module,
     CatalogueModule,

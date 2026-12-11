@@ -12,6 +12,7 @@ Each integration gets a thin wrapper in `src/integrations/<vendor>/` exposing on
 | Resend         | `resend`                                                       | `email`          | `email` (via the `email` queue)                      |
 | Web Push       | `web-push`                                                     | `push`           | `push-notifications`                                 |
 | Firebase (FCM) | `firebase-admin`                                               | `push`           | `push-notifications`                                 |
+| Google sign-in | `google-auth-library`                                          | `auth`           | `gateway/candidate-auth`                             |
 
 ## LiveKit Cloud (video)
 
@@ -58,35 +59,62 @@ Each integration gets a thin wrapper in `src/integrations/<vendor>/` exposing on
 - Subscriptions and device tokens are stored per user and device and deleted when the push service reports them as expired (HTTP 404/410).
 - Push payloads contain no sensitive content (for example "You have a new message", not the message text).
 
-## Firebase Authentication (Google and Apple sign-in)
+## Google and Apple sign-in
 
-Code: `src/integrations/firebase/firebase-auth.ts` (verifier) and
-`src/gateway/candidate-auth/candidate-sso.service.ts` (account rules).
+Code: `src/integrations/google/google-sign-in.ts` (Google), `src/integrations/firebase/firebase-auth.ts`
+(Apple) and `src/gateway/candidate-auth/candidate-sso.service.ts` (account rules, shared by both).
 
-1. The webapp opens the Google or Apple pop-up with the Firebase JS SDK (no Firebase session
-   is kept) and sends the Firebase ID token to `POST /api/v1/auth/oauth/firebase`.
-2. The API verifies it with the Firebase Admin SDK: signature, this project, expiry and not
-   revoked. Only `google.com` and `apple.com` sign-ins with a verified email are accepted.
-3. The API applies StudiPod's rules and starts its own session (the usual refresh cookie):
-   a linked login logs in; a new email creates a verified account; an email that already
-   has a password answers `SSO_EMAIL_HAS_PASSWORD`; a provider-only account links the other
-   provider too. Links are stored in `user_identities` (provider + the provider's own ID).
+**Google (directly, no third party):**
 
-### Setting up the Firebase project (done by a project owner)
+1. The webapp opens Google's own pop-up with Google Identity Services (authorization code
+   flow, `ux_mode: popup`, scopes `openid email profile`) and sends the one-time code to
+   `POST /api/v1/auth/oauth/google`. A random `state` value guards the pop-up reply.
+2. The API exchanges the code with Google using the client secret (redirect URI
+   `postmessage`), then verifies the returned ID token with `google-auth-library`: Google's
+   signature, issued for `GOOGLE_CLIENT_ID`, Google as issuer, not expired. Only a verified
+   email is accepted.
+3. Errors: a used, expired or forged code answers `SSO_FAILED` (`INVALID_CODE`). A wrong
+   client ID or secret, rate limiting, or Google unreachable answers `SSO_UNAVAILABLE` and is
+   logged as an error (look there first if every Google sign-in fails).
 
-1. Firebase console: create the project (the same one can send push notifications).
-2. Authentication > Sign-in method: enable **Google**. Enable **Apple** once the Apple
+**Apple (through Firebase):** the webapp opens the Apple pop-up with the Firebase JS SDK (no
+Firebase session is kept) and sends the Firebase ID token to `POST /api/v1/auth/oauth/firebase`.
+The API verifies it with the Firebase Admin SDK (signature, this project, expiry, not revoked).
+Only `apple.com` sign-ins are accepted there.
+
+**Account rules (both providers):** the API applies StudiPod's rules and starts its own session
+(the usual refresh cookie): a linked login logs in; a new email creates a verified account; an
+email that already has a password answers `SSO_EMAIL_HAS_PASSWORD`; a provider-only account
+links the other provider too. Links are stored in `user_identities` (provider + the provider's
+own ID, Google's `sub`). Logins linked earlier through Firebase stored the same Google `sub`,
+so they keep working.
+
+### Setting up Google sign-in (done by a project owner)
+
+1. Google Cloud console, the project used for StudiPod (the Firebase project `studipodsss`
+   is a Google Cloud project too and can be reused): **APIs & Services > OAuth consent
+   screen**: app name StudiPod, support email, the `studipod.com` domain, scopes `openid`,
+   `email`, `profile`. Publish it (in "Testing" only listed test users can sign in).
+2. **APIs & Services > Credentials > Create credentials > OAuth client ID**, type **Web
+   application**:
+   - Authorised JavaScript origins: `https://app.studipod.com` and, for development,
+     `http://localhost:3100`.
+   - Authorised redirect URIs: none are needed for the pop-up flow.
+3. The **client ID** goes into the API's `GOOGLE_CLIENT_ID` and the webapp's
+   `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (public). The **client secret** goes only into the API's
+   `GOOGLE_CLIENT_SECRET` (secret; never in the webapp).
+
+### Setting up Apple sign-in through Firebase (done by a project owner)
+
+1. Firebase console: Authentication > Sign-in method: enable **Apple** once the Apple
    Developer Program membership exists (Services ID, Team ID, Key ID and `.p8` key go into
    the Apple provider form).
-3. Authentication > Settings > User account linking: choose **Create multiple accounts for
-   each identity provider**, so Firebase never blocks Google and Apple for one email; the
-   API links them itself.
-4. Authentication > Settings > Authorized domains: add the webapp domains
-   (`app.studipod.com`, and `localhost` for development).
-5. Project settings > Your apps: add a **Web app**; its `apiKey`, `authDomain`, `projectId`
-   and `appId` go into the webapp's `NEXT_PUBLIC_FIREBASE_*` variables.
-6. Project settings > Service accounts: generate a private key; its `project_id`,
+2. Authentication > Settings > User account linking: choose **Create multiple accounts for
+   each identity provider**; the API links accounts itself.
+3. Authentication > Settings > Authorized domains: add `app.studipod.com` (and `localhost`).
+4. Project settings > Your apps: a **Web app**; its `apiKey`, `authDomain`, `projectId` and
+   `appId` go into the webapp's `NEXT_PUBLIC_FIREBASE_*` variables.
+5. Project settings > Service accounts: generate a private key; its `project_id`,
    `client_email` and `private_key` go into the API's `FIREBASE_*` variables (secret).
 
-Cost: Google and Apple sign-in are free in Firebase Authentication; Apple sign-in still
-needs the paid Apple Developer Program.
+Cost: Google sign-in is free. Apple sign-in needs the paid Apple Developer Program.

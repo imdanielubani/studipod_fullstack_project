@@ -53,18 +53,20 @@ Legend: **S** = secret (unique per environment, never logged).
 
 ### JWT and cookies (`jwt`)
 
-| Variable                                                 | Description                                                                                                 |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `JWT_ISSUER`                                             | `iss` claim                                                                                                 |
-| `JWT_CANDIDATE_AUDIENCE` / `JWT_ADMIN_AUDIENCE`          | `aud` claims per realm                                                                                      |
-| `JWT_ACCESS_SECRET` **S** / `JWT_ACCESS_TTL`             | Candidate access tokens (default 15m)                                                                       |
-| `JWT_REFRESH_SECRET` **S** / `JWT_REFRESH_TTL`           | Candidate refresh tokens (default 30d)                                                                      |
-| `JWT_ADMIN_ACCESS_SECRET` **S** / `JWT_ADMIN_ACCESS_TTL` | Admin access tokens (default 10m)                                                                           |
-| `JWT_ADMIN_REFRESH_SECRET` **S**                         | HMAC key for stored admin refresh tokens, sign-in codes and reset links; must differ from the access secret |
-| `JWT_ADMIN_REFRESH_TTL`                                  | Admin session idle limit (default 24h)                                                                      |
-| `COOKIE_SECRET` **S**                                    | Cookie signing secret (`@fastify/cookie`)                                                                   |
-| `ADMIN_EMAIL_DOMAIN`                                     | Only this domain can hold admin accounts (default `studipod.com`)                                           |
-| `PASSWORD_BREACH_CHECK_ENABLED`                          | Check new passwords against Have I Been Pwned (default `true`)                                              |
+| Variable                                                 | Description                                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `JWT_ISSUER`                                             | `iss` claim                                                                                                                          |
+| `JWT_CANDIDATE_AUDIENCE` / `JWT_ADMIN_AUDIENCE`          | `aud` claims per realm                                                                                                               |
+| `JWT_ACCESS_SECRET` **S** / `JWT_ACCESS_TTL`             | Candidate access tokens (default 15m)                                                                                                |
+| `JWT_REFRESH_SECRET` **S** / `JWT_REFRESH_TTL`           | Candidate refresh tokens (default 30d)                                                                                               |
+| `JWT_ADMIN_ACCESS_SECRET` **S** / `JWT_ADMIN_ACCESS_TTL` | Admin access tokens (default 10m)                                                                                                    |
+| `JWT_ADMIN_REFRESH_SECRET` **S**                         | HMAC key for stored admin refresh tokens, sign-in codes and reset links; must differ from the access secret                          |
+| `JWT_ADMIN_REFRESH_TTL`                                  | Admin session idle limit (default 24h)                                                                                               |
+| `COOKIE_SECRET` **S**                                    | Cookie signing secret (`@fastify/cookie`)                                                                                            |
+| `ADMIN_EMAIL_DOMAIN`                                     | Only this domain can hold admin accounts (default `studipod.com`)                                                                    |
+| `PASSWORD_BREACH_CHECK_ENABLED`                          | Check new passwords against Have I Been Pwned (default `true`)                                                                       |
+| `GOOGLE_CLIENT_ID`                                       | Google sign-in for candidates: Google Cloud OAuth client ID (public; same value as the webapp's `NEXT_PUBLIC_GOOGLE_CLIENT_ID`)      |
+| `GOOGLE_CLIENT_SECRET` **S**                             | That client's secret; exchanges the sign-in code (`POST /auth/oauth/google`). Without both, Google sign-in answers `SSO_UNAVAILABLE` |
 
 In staging and production the API refuses to start if an admin secret is missing, still a placeholder, or shorter than 32 characters.
 
@@ -100,7 +102,7 @@ When `EMAIL_PROVIDER` is empty, SMTP is used if `SMTP_HOST` is set, otherwise Re
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` **S** | `video` | Token signing credentials |
 | `LIVEKIT_TOKEN_TTL_SECONDS` | `video` | Participant token lifetime (default 3600) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` **S** / `VAPID_SUBJECT` | `push` | Web Push keys |
-| `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` **S** | `push` | Firebase service account: verifies Google / Apple sign-in tokens (`POST /auth/oauth/firebase`) and sends FCM push. Without them, Google / Apple sign-in answers `SSO_UNAVAILABLE` |
+| `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` **S** | `push` | Firebase service account: verifies Apple sign-in tokens (`POST /auth/oauth/firebase`) and sends FCM push. Without them, Apple sign-in answers `SSO_UNAVAILABLE` (Google sign-in does not use Firebase) |
 
 ### Deployment only (Dokploy compose)
 

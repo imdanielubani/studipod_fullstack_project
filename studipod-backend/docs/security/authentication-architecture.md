@@ -2,7 +2,7 @@
 
 > **Status:** administrator authentication is **implemented** (`src/modules/authentication/admin/`).
 > Candidate authentication is **implemented** in the webapp gateway (`src/gateway/candidate-auth/`):
-> sign-up, log in, Google / Apple through Firebase, refresh, log out, email verification, password
+> sign-up, log in, Google (directly with Google) and Apple (through Firebase), refresh, log out, email verification, password
 > reset and account deletion.
 
 ## Two separate realms

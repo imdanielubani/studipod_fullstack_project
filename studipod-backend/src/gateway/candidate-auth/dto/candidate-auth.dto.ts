@@ -148,11 +148,24 @@ export class CandidateResetPasswordDto extends CandidateResetTokenDto {
   logOutOtherDevices!: boolean;
 }
 
+export class CandidateGoogleLogInDto {
+  @ApiProperty({
+    example: '4/0AVMBsJjKp5xQ2vN8rT1yZ3wE6uI9oP0aS2dF4gH6jK8lZ1xC3vB5nM7qW9eR',
+    description:
+      "The one-time authorization code from Google's sign-in pop-up in the webapp (Google Identity Services code client, `ux_mode: popup`). Valid a few minutes and only once; send it straight after the pop-up.",
+    maxLength: 2048,
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2048)
+  code!: string;
+}
+
 export class CandidateFirebaseLogInDto {
   @ApiProperty({
     example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjFlOWdkazcifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2Vu…',
     description:
-      'The Firebase Authentication ID token from Google or Apple sign-in in the webapp (`user.getIdToken()`). Valid about one hour; send it straight after the pop-up.',
+      'The Firebase Authentication ID token from Apple sign-in in the webapp (`user.getIdToken()`). Valid about one hour; send it straight after the pop-up.',
     maxLength: 8192,
   })
   @IsString()

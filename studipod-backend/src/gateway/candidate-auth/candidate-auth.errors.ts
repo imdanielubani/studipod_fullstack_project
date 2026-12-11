@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiException, COMMON_ERROR_CODES } from '../../common/exceptions/api.exception';
 import { UserStatus } from '../../database/prisma/generated/client';
 import { CANDIDATE_AUTH_ERROR_CODES as CODES } from './candidate-auth.constants';
+import type { SignInRefusal } from '../../integrations/sign-in-identity';
 
 // One factory per error of the candidate authentication API, so status, code and
 // copy stay consistent. Codes match the webapp (src/features/authentication/api/contract.ts).
@@ -112,8 +113,7 @@ export const ssoEmailHasPassword = (email: string): ApiException =>
     meta: { email },
   });
 
-export type SsoFailureReason =
-  'INVALID_TOKEN' | 'UNSUPPORTED_PROVIDER' | 'NO_EMAIL' | 'EMAIL_NOT_VERIFIED';
+export type SsoFailureReason = SignInRefusal | 'EMAIL_NOT_VERIFIED';
 
 export const ssoFailed = (reason: SsoFailureReason): ApiException =>
   new ApiException({

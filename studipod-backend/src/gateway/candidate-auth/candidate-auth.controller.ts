@@ -57,6 +57,7 @@ import {
 } from './candidate-session.service';
 import {
   CandidateFirebaseLogInDto,
+  CandidateGoogleLogInDto,
   CandidateForgotPasswordDto,
   CandidateLogInDto,
   CandidateLogOutDto,
@@ -152,15 +153,44 @@ export class CandidateAuthController {
     return this.issue(reply, await this.accounts.logIn(body, requestContext(request)));
   }
 
+  @Post('oauth/google')
+  @HttpCode(HttpStatus.OK)
+  @StrictRateLimit()
+  @UseGuards(TrustedOriginGuard)
+  @ApiTrustedOriginHeaders()
+  @ApiOperation({
+    summary: 'Log in with Google',
+    description:
+      "The webapp opens Google's own sign-in pop-up (Google Identity Services, authorization code flow, `ux_mode: popup`) and sends the one-time code. The API exchanges it with Google using the server's client secret, verifies the returned ID token (Google's signature, issued for this client ID, not expired) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD. No third party is involved and Google holds no StudiPod session.",
+  })
+  @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
+  @ApiErrorResponses(
+    E.validation,
+    E.ssoFailed,
+    E.forbiddenOrigin,
+    E.accountSuspended,
+    E.accountBlocked,
+    E.ssoEmailHasPassword,
+    E.rateLimited,
+    E.ssoUnavailable,
+  )
+  async logInWithGoogle(
+    @Body() body: CandidateGoogleLogInDto,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<CandidateSessionView> {
+    return this.issue(reply, await this.sso.logInWithGoogle(body.code, requestContext(request)));
+  }
+
   @Post('oauth/firebase')
   @HttpCode(HttpStatus.OK)
   @StrictRateLimit()
   @UseGuards(TrustedOriginGuard)
   @ApiTrustedOriginHeaders()
   @ApiOperation({
-    summary: 'Log in with Google or Apple (Firebase)',
+    summary: 'Log in with Apple (Firebase)',
     description:
-      'The webapp signs in with Firebase Authentication (Google or Apple pop-up) and sends the Firebase ID token. The API verifies it with the Firebase Admin SDK (signature, this project, expiry, not revoked) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD.',
+      'The webapp signs in with Firebase Authentication (Apple pop-up) and sends the Firebase ID token. The API verifies it with the Firebase Admin SDK (signature, this project, expiry, not revoked) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). Only Apple sign-ins are accepted here; Google uses `POST /auth/oauth/google` (a Firebase token from Google answers SSO_FAILED with reason UNSUPPORTED_PROVIDER). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD.',
   })
   @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
   @ApiErrorResponses(
@@ -178,7 +208,10 @@ export class CandidateAuthController {
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<CandidateSessionView> {
-    return this.issue(reply, await this.sso.logIn(body.idToken, requestContext(request)));
+    return this.issue(
+      reply,
+      await this.sso.logInWithFirebase(body.idToken, requestContext(request)),
+    );
   }
 
   @Post('refresh')

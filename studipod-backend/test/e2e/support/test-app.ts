@@ -8,10 +8,9 @@ import { AppModule } from '../../../src/app.module';
 import { configureApp, createFastifyAdapter } from '../../../src/bootstrap';
 import { PrismaService } from '../../../src/database/prisma.service';
 import { CatalogueStore } from '../../../src/modules/catalogue/catalogue-store.service';
-import {
-  FirebaseAuthVerifier,
-  type FirebaseVerification,
-} from '../../../src/integrations/firebase/firebase-auth';
+import { FirebaseAuthVerifier } from '../../../src/integrations/firebase/firebase-auth';
+import { GoogleSignInVerifier } from '../../../src/integrations/google/google-sign-in';
+import type { SignInVerification } from '../../../src/integrations/sign-in-identity';
 import {
   ObjectStorage,
   type PublicObject,
@@ -99,17 +98,31 @@ export class MemoryObjectStorage {
   }
 }
 
-/** Answers Firebase ID tokens from a table instead of calling Google. */
+/** Answers Firebase ID tokens (Apple) from a table instead of calling Firebase. */
 export class FakeFirebaseVerifier {
-  readonly tokens = new Map<string, FirebaseVerification>();
+  readonly tokens = new Map<string, SignInVerification>();
   configured = true;
 
   isConfigured(): boolean {
     return this.configured;
   }
 
-  verify(idToken: string): Promise<FirebaseVerification> {
+  verify(idToken: string): Promise<SignInVerification> {
     return Promise.resolve(this.tokens.get(idToken) ?? { ok: false, reason: 'INVALID_TOKEN' });
+  }
+}
+
+/** Answers Google sign-in codes from a table instead of calling Google. */
+export class FakeGoogleVerifier {
+  readonly codes = new Map<string, SignInVerification>();
+  configured = true;
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
+
+  verify(code: string): Promise<SignInVerification> {
+    return Promise.resolve(this.codes.get(code) ?? { ok: false, reason: 'INVALID_CODE' });
   }
 }
 
@@ -138,12 +151,14 @@ export interface TestApp {
   readonly storage: MemoryObjectStorage;
   readonly hasher: PasswordHasher;
   readonly firebase: FakeFirebaseVerifier;
+  readonly google: FakeGoogleVerifier;
 }
 
 export async function createTestApp(): Promise<TestApp> {
   const email = new CapturingEmailService();
   const storage = new MemoryObjectStorage();
   const firebase = new FakeFirebaseVerifier();
+  const google = new FakeGoogleVerifier();
   const moduleRef = await Test.createTestingModule({
     // AuthenticationModule exports the guards' dependencies, as it will for feature modules.
     imports: [AppModule, AuthenticationModule],
@@ -155,6 +170,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(storage)
     .overrideProvider(FirebaseAuthVerifier)
     .useValue(firebase)
+    .overrideProvider(GoogleSignInVerifier)
+    .useValue(google)
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(0));
@@ -170,6 +187,7 @@ export async function createTestApp(): Promise<TestApp> {
     storage,
     hasher: app.get(PasswordHasher),
     firebase,
+    google,
   };
 }
 
@@ -210,6 +228,7 @@ export async function resetState({
   email,
   storage,
   firebase,
+  google,
 }: TestApp): Promise<void> {
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE catalogue_imports, catalogue_request_askers, catalogue_requests, user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
@@ -231,6 +250,8 @@ export async function resetState({
   storage.configured = true;
   firebase.tokens.clear();
   firebase.configured = true;
+  google.codes.clear();
+  google.configured = true;
 }
 
 export interface SeedAdministrator {

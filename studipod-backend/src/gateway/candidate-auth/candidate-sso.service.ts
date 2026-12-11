@@ -7,10 +7,9 @@ import {
   UserStatus,
   type User,
 } from '../../database/prisma/generated/client';
-import {
-  FirebaseAuthVerifier,
-  type FirebaseIdentity,
-} from '../../integrations/firebase/firebase-auth';
+import { FirebaseAuthVerifier } from '../../integrations/firebase/firebase-auth';
+import { GoogleSignInVerifier } from '../../integrations/google/google-sign-in';
+import type { SignInIdentity, SignInVerification } from '../../integrations/sign-in-identity';
 import { AccountReopenService } from '../../modules/users/account-reopen.service';
 import { normaliseEmail } from './candidate-accounts.service';
 import {
@@ -21,7 +20,7 @@ import {
 } from './candidate-auth.errors';
 import { CandidateSessionService, type IssuedCandidateSession } from './candidate-session.service';
 
-const PROVIDERS: Readonly<Record<FirebaseIdentity['provider'], IdentityProvider>> = {
+const PROVIDERS: Readonly<Record<SignInIdentity['provider'], IdentityProvider>> = {
   google: IdentityProvider.GOOGLE,
   apple: IdentityProvider.APPLE,
 };
@@ -37,9 +36,10 @@ export function namesFrom(name: string | null, email: string): { first: string; 
 }
 
 /**
- * Google / Apple log in. The webapp signs in with Firebase Authentication and sends the
- * Firebase ID token; this checks it and applies StudiPod's own account rules, then starts
- * a normal StudiPod session (Firebase never holds the session).
+ * Google / Apple log in. Google: the webapp opens Google's own pop-up and sends the one-time
+ * code, which is exchanged and verified with Google directly. Apple: the webapp signs in with
+ * Firebase Authentication and sends the Firebase ID token. Either way this applies StudiPod's
+ * own account rules, then starts a normal StudiPod session (the provider never holds it).
  *
  * - A linked Google / Apple login: logs in.
  * - A new email: creates an account, already verified (the provider confirmed the email).
@@ -51,15 +51,35 @@ export function namesFrom(name: string | null, email: string): { first: string; 
 export class CandidateSsoService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly google: GoogleSignInVerifier,
     private readonly firebase: FirebaseAuthVerifier,
     private readonly sessions: CandidateSessionService,
     private readonly reopen: AccountReopenService,
   ) {}
 
-  async logIn(idToken: string, context: RequestContext): Promise<IssuedCandidateSession> {
+  /** Google: the one-time code from Google's pop-up. */
+  async logInWithGoogle(code: string, context: RequestContext): Promise<IssuedCandidateSession> {
+    if (!this.google.isConfigured()) throw ssoUnavailable();
+    return this.complete(await this.google.verify(code), context);
+  }
+
+  /** Apple (through Firebase): the Firebase ID token. */
+  async logInWithFirebase(
+    idToken: string,
+    context: RequestContext,
+  ): Promise<IssuedCandidateSession> {
     if (!this.firebase.isConfigured()) throw ssoUnavailable();
-    const verification = await this.firebase.verify(idToken);
-    if (!verification.ok) throw ssoFailed(verification.reason);
+    return this.complete(await this.firebase.verify(idToken), context);
+  }
+
+  private async complete(
+    verification: SignInVerification,
+    context: RequestContext,
+  ): Promise<IssuedCandidateSession> {
+    if (!verification.ok) {
+      if (verification.reason === 'UNREACHABLE') throw ssoUnavailable();
+      throw ssoFailed(verification.reason);
+    }
     const { identity } = verification;
     if (!identity.emailVerified) throw ssoFailed('EMAIL_NOT_VERIFIED');
 
@@ -74,7 +94,7 @@ export class CandidateSsoService {
     return this.sessions.start(current, context, { persistent: true, accountRestored: reopened });
   }
 
-  private async findOrCreate(identity: FirebaseIdentity): Promise<User> {
+  private async findOrCreate(identity: SignInIdentity): Promise<User> {
     const provider = PROVIDERS[identity.provider];
     const email = normaliseEmail(identity.email);
     const now = new Date();

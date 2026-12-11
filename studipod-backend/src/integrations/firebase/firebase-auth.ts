@@ -3,28 +3,15 @@ import type { ConfigType } from '@nestjs/config';
 import { cert, deleteApp, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { pushConfig } from '../../config/push.config';
+import type { SignInIdentity, SignInVerification } from '../sign-in-identity';
 
-/** The providers candidates may sign in with through Firebase. */
-export type FirebaseSignInProvider = 'google' | 'apple';
-
-const PROVIDER_IDS: Readonly<Record<string, FirebaseSignInProvider>> = {
-  'google.com': 'google',
+/**
+ * Providers accepted through Firebase. Google sign-in goes straight to Google
+ * (src/integrations/google), so only Apple is accepted here.
+ */
+const PROVIDER_IDS: Readonly<Record<string, SignInIdentity['provider']>> = {
   'apple.com': 'apple',
 };
-
-/** What the backend trusts from a verified Firebase ID token. */
-export interface FirebaseIdentity {
-  readonly provider: FirebaseSignInProvider;
-  /** The provider's own stable user ID (not the Firebase UID). */
-  readonly subject: string;
-  readonly email: string;
-  readonly emailVerified: boolean;
-  readonly name: string | null;
-}
-
-export type FirebaseVerification =
-  | { readonly ok: true; readonly identity: FirebaseIdentity }
-  | { readonly ok: false; readonly reason: 'INVALID_TOKEN' | 'UNSUPPORTED_PROVIDER' | 'NO_EMAIL' };
 
 const APP_NAME = 'studipod-auth';
 
@@ -36,7 +23,7 @@ export function isFirebaseConfigured(settings: ConfigType<typeof pushConfig>): b
 }
 
 /**
- * Verifies Firebase Authentication ID tokens from the webapp's Google / Apple sign-in.
+ * Verifies Firebase Authentication ID tokens from the webapp's Apple sign-in.
  * Firebase only proves who the candidate is; sessions stay with the StudiPod API.
  * Checks the signature, audience (this project), issuer, expiry and that Firebase has not
  * revoked the token.
@@ -52,7 +39,7 @@ export class FirebaseAuthVerifier implements OnModuleDestroy {
     return isFirebaseConfigured(this.settings);
   }
 
-  async verify(idToken: string): Promise<FirebaseVerification> {
+  async verify(idToken: string): Promise<SignInVerification> {
     let decoded: Awaited<ReturnType<ReturnType<typeof getAuth>['verifyIdToken']>>;
     try {
       decoded = await getAuth(this.firebaseApp()).verifyIdToken(idToken, true);

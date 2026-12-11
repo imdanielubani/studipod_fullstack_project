@@ -113,13 +113,13 @@ export const CANDIDATE_AUTH_DOC_ERRORS = {
     status: HttpStatus.UNAUTHORIZED,
     code: 'SSO_FAILED',
     message: 'We couldn’t confirm that sign-in. Try again.',
-    when: 'The Firebase ID token is invalid, expired or revoked, is not from Google or Apple, or has no verified email. `meta.reason`: INVALID_TOKEN, UNSUPPORTED_PROVIDER, NO_EMAIL or EMAIL_NOT_VERIFIED.',
+    when: 'The provider did not confirm the sign-in. `meta.reason`: INVALID_CODE (Google refused the code: used, expired, or for another client), INVALID_TOKEN (the ID token is invalid, expired, revoked or for another app), UNSUPPORTED_PROVIDER (a Firebase token not from Apple), NO_EMAIL (no email shared) or EMAIL_NOT_VERIFIED.',
     meta: { reason: 'INVALID_TOKEN' },
   },
   ssoUnavailable: {
     status: HttpStatus.SERVICE_UNAVAILABLE,
     code: 'SSO_UNAVAILABLE',
     message: 'Google and Apple sign-in aren’t available right now.',
-    when: 'Firebase is not configured on this server (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY).',
+    when: 'The provider is not configured on this server (Google: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET; Apple: FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY), Google rejected the configured client ID or secret, or Google could not be reached or rate limited the server. Try again later.',
   },
 } as const satisfies Record<string, DocumentedError>;
