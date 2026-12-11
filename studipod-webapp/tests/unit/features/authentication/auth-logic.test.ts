@@ -101,6 +101,28 @@ describe('form schemas', () => {
     });
   });
 
+  it('asks for a password before checking its rules', () => {
+    const result = signUpSchema.safeParse({
+      firstName: 'Daniel',
+      lastName: 'Ubani',
+      email: 'daniel.ubani@nhs.net',
+      password: '',
+      acceptedTerms: true,
+    });
+    expect(result.error?.issues[0]?.message).toBe('Common.newPasswordRequired');
+  });
+
+  it('asks for an email before checking its format', () => {
+    const result = signUpSchema.safeParse({
+      firstName: 'Daniel',
+      lastName: 'Ubani',
+      email: '  ',
+      password: 'Password123!x',
+      acceptedTerms: true,
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual(['Common.emailRequired']);
+  });
+
   it('requires a password to log in', () => {
     const result = logInSchema.safeParse({ email: SEEDED.email, password: '', remember: true });
     expect(result.error?.issues[0]?.message).toBe('Common.passwordRequired');

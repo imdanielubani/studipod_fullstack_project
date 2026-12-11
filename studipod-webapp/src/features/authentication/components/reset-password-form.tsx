@@ -205,6 +205,7 @@ function ResetFields({
           maxLength={PASSWORD_MAX_LENGTH}
           disabled={isSubmitting}
           isInvalid={Boolean(errors.password)}
+          error={messageFor(errors.password?.message)}
           aria-describedby="reset-password-rules"
           footer={
             <>
@@ -212,7 +213,7 @@ function ResetFields({
               <PasswordRules
                 id="reset-password-rules"
                 password={password}
-                showErrors={submitCount > 0 && Boolean(errors.password)}
+                showErrors={submitCount > 0 && Boolean(errors.password) && password.length > 0}
               />
             </>
           }

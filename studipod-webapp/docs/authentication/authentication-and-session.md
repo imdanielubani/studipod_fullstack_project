@@ -77,6 +77,20 @@ notifications feature (a shared device should not keep receiving a previous user
 `(auth)` pages redirect signed-in candidates away. `onboarding` is reachable only while the
 backend reports onboarding as incomplete.
 
+How the client layer works today:
+
+- `SessionGate` wraps `(candidate)`, `onboarding`, Verify email and Account restored. With a
+  session in memory the page shows at once; otherwise the splash shows while the session is
+  restored from the refresh cookie (network problems retry), and a signed-out visitor goes
+  to `/login?next=<page>`. A session that ends while a page is open (renewal refused) goes to
+  `/login?reason=session-expired&next=<page>`; logging out is left to the log-out flow.
+- The access token is renewed one minute before it expires. Requests that meet a 401 at the
+  same moment share one refresh, because the refresh token rotates on every use.
+- `GuestOnly` wraps Log in, Sign up and Forgot password: someone already signed in is sent to
+  Home (or onboarding). It checks once on arrival and never clears the store, so a log in
+  that finishes during the check is kept.
+- The request proxy row above is not built yet; the client gate is the only front-end layer.
+
 ### Cookie visibility: decision to confirm with the backend
 
 The refresh cookie belongs to the API origin and is path-scoped, so the webapp server cannot

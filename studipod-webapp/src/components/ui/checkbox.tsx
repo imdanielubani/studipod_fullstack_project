@@ -63,7 +63,7 @@ export function Checkbox({
               disabled
                 ? 'border-transparent bg-subtle'
                 : invalid
-                  ? 'border-danger bg-surface peer-checked:border-transparent peer-checked:bg-action-primary'
+                  ? 'border-[1.5px] border-danger bg-danger-bg peer-checked:border-transparent peer-checked:bg-action-primary'
                   : 'border-line-strong bg-surface peer-checked:border-transparent peer-checked:bg-action-primary',
               // The tick grows in from 60% when checked (instant when unchecked).
               '[&>img]:invisible [&>img]:scale-[0.6] [&>img]:opacity-0',
@@ -85,7 +85,12 @@ export function Checkbox({
           {label}
         </label>
       </div>
-      {error ? <FieldMessage id={messageId}>{error}</FieldMessage> : null}
+      {/* Lined up with the label, under the box it belongs to. */}
+      {error ? (
+        <FieldMessage id={messageId} className="pl-[26px]">
+          {error}
+        </FieldMessage>
+      ) : null}
     </div>
   );
 }

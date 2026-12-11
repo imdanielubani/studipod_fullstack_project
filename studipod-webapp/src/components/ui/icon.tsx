@@ -1,0 +1,77 @@
+import type { CSSProperties } from 'react';
+
+import { cn } from '@/lib/utilities/cn';
+
+/** Icons of the app shell set (24 grid, 1.75 stroke), served from `public/icons/shell`. */
+export const SHELL_ICONS = [
+  'alert',
+  'bell',
+  'book',
+  'calendar',
+  'card',
+  'check',
+  'check-circle',
+  'chev',
+  'chev-left',
+  'chev-right',
+  'clock',
+  'folder',
+  'groups',
+  'help',
+  'home',
+  'info',
+  'logout',
+  'mail',
+  'menu',
+  'message',
+  'more',
+  'plus',
+  'refresh',
+  'search',
+  'search-user',
+  'settings',
+  'sidebar',
+  'sparkle',
+  'trash',
+  'user',
+  'video',
+  'wifi-off',
+  'x',
+] as const;
+
+export type ShellIconName = (typeof SHELL_ICONS)[number];
+
+type ShellIconProps = {
+  name: ShellIconName;
+  /**
+   * Rendered size in px; the stroke stays 1.75px at every size, as in the design. A
+   * responsive size can override it with a class such as `md:size-4`.
+   */
+  size: number;
+  className?: string;
+};
+
+/**
+ * One shell icon, painted in the current text colour so states can recolour it
+ * (`text-icon`, `text-icon-strong`, `text-icon-brand`…). The SVG file is used as a mask, so
+ * the artwork itself is never redrawn. Decorative: the control around it carries the name.
+ */
+export function ShellIcon({ name, size, className }: ShellIconProps) {
+  const url = `url(/icons/shell/${name}.svg)`;
+  const style = {
+    '--icon-size': `${size}px`,
+    maskImage: url,
+    WebkitMaskImage: url,
+  } as CSSProperties;
+  return (
+    <span
+      aria-hidden
+      data-icon={name}
+      style={style}
+      className={cn(
+        'inline-block size-(--icon-size) shrink-0 bg-current mask-contain mask-center mask-no-repeat',
+        className,
+      )}
+    />
+  );
+}

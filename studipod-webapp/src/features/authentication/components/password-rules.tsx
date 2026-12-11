@@ -9,7 +9,10 @@ import { checkPasswordRules, PASSWORD_RULES } from '../lib/password';
 
 type PasswordRulesProps = {
   password: string;
-  /** After a submit attempt, unmet rules turn red (design "Validation errors"). */
+  /**
+   * After a submit attempt, unmet rules turn red (design "Validation errors"). Only once
+   * something is typed: an empty field gets its own "Create a password" message instead.
+   */
   showErrors: boolean;
   id?: string;
 };
@@ -26,7 +29,7 @@ export function PasswordRules({ password, showErrors, id }: PasswordRulesProps) 
   const results = checkPasswordRules(password);
 
   return (
-    <ul id={id} aria-label={t('label')} className="flex flex-wrap gap-x-4 gap-y-1">
+    <ul id={id} aria-label={t('label')} className="grid grid-cols-2 gap-x-4 gap-y-1">
       {PASSWORD_RULES.map((rule) => {
         const state = results[rule] ? 'met' : showErrors ? 'unmet' : 'pending';
         return (

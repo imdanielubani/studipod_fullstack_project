@@ -84,4 +84,10 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe('#');
   });
+
+  it('shows a short error reference on a server error', () => {
+    renderWithIntl(<FailureAlert failure={{ kind: 'server', reference: '2F4A9C1E' }} />);
+
+    expect(screen.getByText('Error reference: 2F4A9C1E')).toBeTruthy();
+  });
 });

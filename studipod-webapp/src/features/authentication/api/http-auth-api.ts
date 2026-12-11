@@ -8,6 +8,7 @@ import { signInWithFirebase } from './firebase-sign-in';
 import {
   candidateSchema,
   refreshSession,
+  renewSession,
   sessionSchema,
   withAccessToken as withToken,
 } from './session-request';
@@ -53,6 +54,7 @@ export function createHttpAuthApi(
 
   return {
     refresh,
+    renew: () => renewSession(baseUrl),
 
     logInWithProvider: async ({ provider, signal }) => {
       const idToken = await signInWithProvider(provider, signal);

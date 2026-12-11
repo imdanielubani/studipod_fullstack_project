@@ -2,11 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { PLACEHOLDER_HREF } from '@/constants/routes';
 
 import { AUTH_ERROR_CODES, SSO_FAILURE_REASONS, type SsoProvider } from '../api/contract';
 import { metaString, type AuthFailure } from '../lib/errors';
-import { AuthAlert, AuthAlertAction } from './auth-alert';
 import { TextLink } from './auth-parts';
 
 /**
@@ -28,37 +28,49 @@ type FailureAlertProps = {
 export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) {
   const t = useTranslations('Auth');
   const retry = onRetry ? (
-    <AuthAlertAction icon="refresh" onClick={onRetry}>
+    <AlertAction icon="refresh" onClick={onRetry}>
       {t('Common.tryAgainLink')}
-    </AuthAlertAction>
+    </AlertAction>
   ) : undefined;
   const support = (
-    <AuthAlertAction icon="help" href={PLACEHOLDER_HREF}>
+    <AlertAction icon="help" href={PLACEHOLDER_HREF}>
       {t('Common.contactSupport')}
-    </AuthAlertAction>
+    </AlertAction>
   );
 
   if (failure.kind === 'network') {
     return (
-      <AuthAlert tone="danger" icon="wifi-off" title={t('Common.networkTitle')} actions={retry}>
+      <Alert
+        isScrolledIntoView
+        tone="danger"
+        icon="wifi-off"
+        title={t('Common.networkTitle')}
+        actions={retry}
+      >
         {t('Common.networkBody')}
-      </AuthAlert>
+      </Alert>
     );
   }
 
   if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.accountBlocked) {
     return (
-      <AuthAlert tone="danger" title={t('LogIn.blockedTitle')} actions={support}>
+      <Alert isScrolledIntoView tone="danger" title={t('LogIn.blockedTitle')} actions={support}>
         {t('LogIn.blockedBody')}
-      </AuthAlert>
+      </Alert>
     );
   }
 
   if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.accountSuspended) {
     return (
-      <AuthAlert tone="warning" icon="alert" title={t('LogIn.suspendedTitle')} actions={support}>
+      <Alert
+        isScrolledIntoView
+        tone="warning"
+        icon="alert"
+        title={t('LogIn.suspendedTitle')}
+        actions={support}
+      >
         {t('LogIn.suspendedBody')}
-      </AuthAlert>
+      </Alert>
     );
   }
 
@@ -66,9 +78,9 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
     const provider = (metaString(failure.meta, 'provider') ?? 'google') as SsoProvider;
     const name = t(`Sso.${provider}`);
     return (
-      <AuthAlert tone="info" title={t('Sso.closedTitle', { provider: name })}>
+      <Alert isScrolledIntoView tone="info" title={t('Sso.closedTitle', { provider: name })}>
         {t('Sso.closedBody', { provider: name })}
-      </AuthAlert>
+      </Alert>
     );
   }
 
@@ -82,39 +94,67 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
           ? t('Sso.failedUnverifiedBody', { provider: name })
           : t('Sso.failedBody', { provider: name });
     return (
-      <AuthAlert tone="danger" title={t('Sso.failedTitle', { provider: name })} actions={retry}>
+      <Alert
+        isScrolledIntoView
+        tone="danger"
+        title={t('Sso.failedTitle', { provider: name })}
+        actions={retry}
+      >
         {body}
-      </AuthAlert>
+      </Alert>
     );
   }
 
-  return <ServerAlert title={t('Common.serverTitle')} onRetry={onRetry} />;
+  return (
+    <ServerAlert
+      title={t('Common.serverTitle')}
+      onRetry={onRetry}
+      reference={failure.kind === 'server' ? failure.reference : undefined}
+    />
+  );
 }
 
 /** "Something went wrong on our end": what happened, Try again, and where to get help. */
-export function ServerAlert({ title, onRetry }: { title: string; onRetry?: () => void }) {
+export function ServerAlert({
+  title,
+  onRetry,
+  reference,
+}: {
+  title: string;
+  onRetry?: () => void;
+  /** Shown as "Error reference: …" so support can find the request. */
+  reference?: string;
+}) {
   const t = useTranslations('Auth');
   return (
-    <AuthAlert
+    <Alert
+      isScrolledIntoView
       tone="danger"
       title={title}
       actions={
         onRetry ? (
-          <AuthAlertAction icon="refresh" onClick={onRetry}>
+          <AlertAction icon="refresh" onClick={onRetry}>
             {t('Common.tryAgainLink')}
-          </AuthAlertAction>
+          </AlertAction>
         ) : undefined
       }
-      footnote={t.rich('Common.supportNote', {
-        link: (chunks) => (
-          <TextLink href={PLACEHOLDER_HREF} className="font-medium">
-            {chunks}
-          </TextLink>
-        ),
-      })}
+      footnote={
+        <>
+          <span>
+            {t.rich('Common.supportNote', {
+              link: (chunks) => (
+                <TextLink href={PLACEHOLDER_HREF} className="font-medium">
+                  {chunks}
+                </TextLink>
+              ),
+            })}
+          </span>
+          {reference ? <span>{t('Common.errorReference', { reference })}</span> : null}
+        </>
+      }
     >
       {t('Common.serverBody')}
-    </AuthAlert>
+    </Alert>
   );
 }
 

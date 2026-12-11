@@ -16,7 +16,10 @@ export const signUpSchema = z.object({
   firstName: z.string().trim().min(1, 'SignUp.firstNameRequired').max(100),
   lastName: z.string().trim().min(1, 'SignUp.lastNameRequired').max(100),
   email,
-  password: z.string().refine(meetsPasswordRules, 'password-rules'),
+  password: z
+    .string()
+    .min(1, 'Common.newPasswordRequired')
+    .refine(meetsPasswordRules, 'password-rules'),
   acceptedTerms: z.boolean().refine((value) => value, 'SignUp.termsRequired'),
 });
 export type SignUpValues = z.infer<typeof signUpSchema>;
@@ -33,7 +36,10 @@ export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z
   .object({
-    password: z.string().refine(meetsPasswordRules, 'password-rules'),
+    password: z
+      .string()
+      .min(1, 'Common.newPasswordRequired')
+      .refine(meetsPasswordRules, 'password-rules'),
     confirmPassword: z.string(),
     logOutOtherDevices: z.boolean(),
   })

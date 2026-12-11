@@ -88,6 +88,11 @@ export interface AuthApi {
   logInWithProvider(input: { provider: SsoProvider; signal: AbortSignal }): Promise<Session>;
   /** Exchanges the refresh cookie for a session; rejects (401) when signed out. */
   refresh(input?: { signal?: AbortSignal }): Promise<Session>;
+  /**
+   * Renews the signed-in session before its access token expires and keeps it. Calls at the
+   * same moment share one refresh; a refusal ends the session as expired.
+   */
+  renew(): Promise<Session>;
   verifyEmail(input: { code: string }): Promise<Candidate>;
   resendVerification(): Promise<VerificationChallenge>;
   /** Resolves whether or not the email has an account. */

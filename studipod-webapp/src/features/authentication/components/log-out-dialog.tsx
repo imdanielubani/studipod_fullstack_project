@@ -37,7 +37,7 @@ export function LogOutDialog({ open, onClose }: LogOutDialogProps) {
     try {
       const api = await loadAuthApi();
       await api.logOut({ allDevices });
-      clearSession();
+      clearSession('log-out');
       router.replace(`${ROUTES.login}?reason=${LOGIN_REASONS.signedOut}` as typeof ROUTES.login);
     } catch (error: unknown) {
       setFailure(classifyAuthError(error));

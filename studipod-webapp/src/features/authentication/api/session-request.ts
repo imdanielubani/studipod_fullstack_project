@@ -44,10 +44,35 @@ export function refreshSession(baseUrl: string, signal?: AbortSignal): Promise<S
   });
 }
 
+let renewal: Promise<Session> | null = null;
+
+/**
+ * Renews the session once for everyone who needs it at the same moment. The refresh token
+ * rotates on every use, so parallel refreshes would race each other; callers that arrive
+ * while one is running share its answer. The new session is kept in the store. A refusal
+ * (401) ends the session as expired.
+ */
+export function renewSession(baseUrl: string): Promise<Session> {
+  renewal ??= refreshSession(baseUrl)
+    .then((session) => {
+      useSessionStore.getState().setSession(session);
+      return session;
+    })
+    .catch((error: unknown) => {
+      if (isApiError(error) && error.status === UNAUTHORIZED) {
+        useSessionStore.getState().clearSession('expired');
+      }
+      throw error;
+    })
+    .finally(() => {
+      renewal = null;
+    });
+  return renewal;
+}
+
 /**
  * Calls a route that needs the access token (kept in memory only). If it has expired (401),
- * refreshes once from the cookie, keeps the new session and retries; a second 401 means
- * signed out and is passed on.
+ * renews once from the cookie and retries; a second 401 means signed out and is passed on.
  */
 export async function withAccessToken<T>(
   baseUrl: string,
@@ -57,8 +82,7 @@ export async function withAccessToken<T>(
     return await send(useSessionStore.getState().session?.accessToken);
   } catch (error: unknown) {
     if (!isApiError(error) || error.status !== UNAUTHORIZED) throw error;
-    const session = await refreshSession(baseUrl);
-    useSessionStore.getState().setSession(session);
+    const session = await renewSession(baseUrl);
     return send(session.accessToken);
   }
 }

@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Alert, AlertAction } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { OtpInput } from '@/components/ui/otp-input';
 import { notify } from '@/components/ui/toast';
@@ -14,8 +16,7 @@ import { useSessionStore } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, loadAuthApi } from '../api';
 import { classifyAuthError, metaString, type AuthFailure } from '../lib/errors';
-import { AuthAlert, AuthAlertAction } from './auth-alert';
-import { AuthFooterLink, AuthHeading, AuthNote, TextAction, TextLink } from './auth-parts';
+import { AuthFooterLink, AuthHeading, AuthNote, TextAction } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert } from './failure-alert';
 
@@ -23,7 +24,17 @@ const CODE_LENGTH = 6;
 /** A new code can be requested 60 seconds after each email. */
 const RESEND_COOLDOWN_MS = 60_000;
 
-type Problem = { kind: 'wrong' } | { kind: 'too-many' } | { kind: 'failure'; failure: AuthFailure };
+type Problem =
+  | { kind: 'wrong' }
+  /** `minutes`: how long until codes are accepted again (null when the API didn't say). */
+  | { kind: 'too-many'; minutes: number | null }
+  | { kind: 'failure'; failure: AuthFailure };
+
+/** Whole minutes until `retryAt` from the error's meta, at least 1. */
+function minutesUntil(retryAt: string | null): number | null {
+  const at = Date.parse(retryAt ?? '');
+  return Number.isNaN(at) ? null : Math.max(1, Math.ceil((at - Date.now()) / 60_000));
+}
 
 /**
  * Verify email (design 10 · Verify email): Enter code, Code resent (toast), Verifying,
@@ -99,7 +110,10 @@ export function VerifyEmailForm() {
         failure.kind === 'code' &&
         failure.code === AUTH_ERROR_CODES.codeAttemptsExceeded
       ) {
-        setProblem({ kind: 'too-many' });
+        setProblem({
+          kind: 'too-many',
+          minutes: minutesUntil(metaString(failure.meta, 'retryAt')),
+        });
       } else {
         setProblem({ kind: 'failure', failure });
       }
@@ -140,26 +154,28 @@ export function VerifyEmailForm() {
       />
 
       {problem?.kind === 'wrong' ? (
-        <AuthAlert tone="danger" title={t('Verify.wrongTitle')}>
+        <Alert tone="danger" title={t('Verify.wrongTitle')}>
           {t('Verify.wrongBody')}
-        </AuthAlert>
+        </Alert>
       ) : null}
       {problem?.kind === 'too-many' ? (
-        <AuthAlert
+        <Alert
           tone="warning"
           title={t('Verify.tooManyTitle')}
           actions={
-            <AuthAlertAction
+            <AlertAction
               icon="mail"
               onClick={() => void resend()}
               disabled={isResending || !canResend}
             >
               {t('Verify.tooManyAction')}
-            </AuthAlertAction>
+            </AlertAction>
           }
         >
-          {t('Verify.tooManyBody')}
-        </AuthAlert>
+          {problem.minutes === null
+            ? t('Verify.tooManyBodyNoTime')
+            : t('Verify.tooManyBody', { minutes: problem.minutes })}
+        </Alert>
       ) : null}
       {problem?.kind === 'failure' ? <FailureAlert failure={problem.failure} /> : null}
 
@@ -207,12 +223,15 @@ export function VerifyEmailForm() {
         )}
       </p>
 
-      <div className="flex flex-col gap-1 rounded-lg border border-line bg-canvas px-4 py-3">
-        <p className="text-body-sm font-medium text-fg">{t('Verify.laterTitle')}</p>
-        <p className="text-body-sm text-fg-secondary">{t('Verify.laterBody')}</p>
-        <TextLink href={ROUTES.home} className="self-start text-caption font-medium">
+      {/* Looking around first is a real choice, so it is a proper button, not small print. */}
+      <div className="flex flex-col gap-2">
+        <Link
+          href={ROUTES.home}
+          className={buttonVariants({ variant: 'secondary', fullWidth: true })}
+        >
           {t('Verify.laterAction')}
-        </TextLink>
+        </Link>
+        <AuthNote>{t('Verify.laterBody')}</AuthNote>
       </div>
 
       <AuthFooterLink lead={t('Verify.wrongEmail')} href={ROUTES.signUp}>

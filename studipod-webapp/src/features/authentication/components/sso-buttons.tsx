@@ -13,28 +13,27 @@ type SsoButtonsProps = {
 };
 
 const PROVIDERS = [
-  { id: 'google', mark: '/icons/brand/google.svg', short: 'google', long: 'continueWithGoogle' },
-  { id: 'apple', mark: '/icons/brand/apple.svg', short: 'apple', long: 'continueWithApple' },
+  { id: 'google', mark: '/icons/brand/google.svg', label: 'continueWithGoogle' },
+  { id: 'apple', mark: '/icons/brand/apple.svg', label: 'continueWithApple' },
 ] as const;
 
 /**
- * Google and Apple buttons. Desktop: side by side, "Google" / "Apple". Phones: stacked,
- * "Continue with Google" / "Continue with Apple". Disabled: subtle fill, faded marks.
+ * Google and Apple buttons, stacked and labelled "Continue with Google" / "Continue with
+ * Apple" on every screen size. Disabled: subtle fill, faded marks.
  */
 export function SsoButtons({ onSelect, disabled = false }: SsoButtonsProps) {
   const t = useTranslations('Auth.Sso');
 
   return (
-    <div className="flex flex-col gap-3 md:flex-row">
+    <div className="flex flex-col gap-3">
       {PROVIDERS.map((provider) => (
         <button
           key={provider.id}
           type="button"
           disabled={disabled}
           onClick={() => onSelect(provider.id)}
-          aria-label={t(provider.long)}
           className={cn(
-            'flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md border px-5 text-body-md font-medium transition-colors md:h-11 md:w-auto md:flex-1',
+            'flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md border px-5 text-body-md font-medium transition-colors md:h-11',
             'focus-visible:shadow-focus focus-visible:outline-none',
             'border-line-strong bg-surface text-fg hover:bg-action-secondary-hover',
             'disabled:cursor-not-allowed disabled:border-line disabled:bg-action-disabled disabled:text-fg-disabled',
@@ -48,8 +47,7 @@ export function SsoButtons({ onSelect, disabled = false }: SsoButtonsProps) {
             unoptimized
             className={cn('size-[18px]', disabled && 'opacity-40')}
           />
-          <span className="md:hidden">{t(provider.long)}</span>
-          <span className="hidden md:inline">{t(provider.short)}</span>
+          <span>{t(provider.label)}</span>
         </button>
       ))}
     </div>

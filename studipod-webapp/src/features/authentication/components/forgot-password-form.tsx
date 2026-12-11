@@ -111,7 +111,11 @@ export function ForgotPasswordForm() {
       />
 
       {failure?.kind === 'server' ? (
-        <ServerAlert title={t('Forgot.failedTitle')} onRetry={retry} />
+        <ServerAlert
+          title={t('Forgot.failedTitle')}
+          onRetry={retry}
+          reference={failure.reference}
+        />
       ) : failure ? (
         <FailureAlert failure={failure} onRetry={retry} />
       ) : null}

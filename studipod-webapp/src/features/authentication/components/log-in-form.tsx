@@ -7,19 +7,19 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordField, TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
 import { afterLogInPath, LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
-import { useSessionStore, type SsoNotice } from '@/stores/session-store';
+import { readRememberedEmail, useSessionStore, type SsoNotice } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
 import { useSso } from '../hooks/use-sso';
 import { classifyAuthError, metaNumber, metaString, type AuthFailure } from '../lib/errors';
 import { logInSchema, type LogInValues } from '../schemas/auth-schemas';
-import { AuthAlert, AuthAlertAction } from './auth-alert';
 import { AuthDivider, AuthFooterLink, AuthHeading, TextLink } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
@@ -27,7 +27,7 @@ import { SsoButtons, SsoConnecting } from './sso-buttons';
 
 type Problem =
   | { kind: 'wrong'; attemptsRemaining: number | null }
-  | { kind: 'locked'; lockedUntil: number }
+  | { kind: 'locked'; lockedUntil: number; minutes: number }
   | { kind: 'has-password'; notice: SsoNotice }
   /** `provider` is set when the failure came from Google / Apple, so retry goes there. */
   | { kind: 'failure'; failure: AuthFailure; provider?: SsoProvider };
@@ -40,6 +40,11 @@ type LogInFormProps = {
 const LOGGED_OUT_TOAST_ID = 'logged-out';
 
 /** A closed account reopened by logging in shows "Welcome back" first. */
+/** Whole minutes from now until `at` (ms), at least 1: how long logging in is paused. */
+function wholeMinutesUntil(at: number): number {
+  return Math.max(1, Math.ceil((at - Date.now()) / 60_000));
+}
+
 function pathAfterLogIn(session: Session, next: string | null): Route {
   return session.accountRestored ? ROUTES.accountRestored : afterLogInPath(session.candidate, next);
 }
@@ -92,7 +97,10 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       });
       router.replace(ROUTES.login);
     }
-    if (prefillEmail) passwordRef.current?.focus();
+    // After a reload the in-memory email is gone; this tab still remembers it.
+    const remembered = !prefillEmail && isSessionExpired ? readRememberedEmail() : null;
+    if (remembered) setValue('email', remembered);
+    if (prefillEmail || remembered) passwordRef.current?.focus();
     // Runs once per arrival on the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -146,7 +154,11 @@ export function LogInForm({ reason, next }: LogInFormProps) {
         setProblem(
           Number.isNaN(until)
             ? { kind: 'failure', failure: { kind: 'server' } }
-            : { kind: 'locked', lockedUntil: until },
+            : {
+                kind: 'locked',
+                lockedUntil: until,
+                minutes: wholeMinutesUntil(until),
+              },
         );
       } else {
         setProblem({ kind: 'failure', failure });
@@ -169,33 +181,13 @@ export function LogInForm({ reason, next }: LogInFormProps) {
     <AuthShell>
       <AuthHeading title={t('LogIn.title')} subtitle={t('LogIn.subtitle')} />
 
-      {problem?.kind === 'wrong' ? (
-        <AuthAlert tone="danger" title={t('LogIn.wrongTitle')}>
-          {problem.attemptsRemaining === null
-            ? t('LogIn.wrongBodyNoCount')
-            : t('LogIn.wrongBody', { count: problem.attemptsRemaining })}
-        </AuthAlert>
-      ) : null}
-      {isLocked ? (
-        <AuthAlert
-          tone="warning"
-          title={t('LogIn.lockedTitle')}
-          actions={
-            <AuthAlertAction href={ROUTES.forgotPassword}>
-              {t('LogIn.lockedAction')}
-            </AuthAlertAction>
-          }
-        >
-          {t('LogIn.lockedBody')}
-        </AuthAlert>
-      ) : null}
       {problem?.kind === 'has-password' ? (
-        <AuthAlert tone="info" title={t('Sso.hasPasswordTitle')}>
+        <Alert tone="info" title={t('Sso.hasPasswordTitle')}>
           {t('Sso.hasPasswordBody', {
             email: problem.notice.email,
             provider: t(`Sso.${problem.notice.provider}`),
           })}
-        </AuthAlert>
+        </Alert>
       ) : null}
       {problem?.kind === 'failure' ? (
         <FailureAlert
@@ -209,15 +201,35 @@ export function LogInForm({ reason, next }: LogInFormProps) {
         />
       ) : null}
       {isSessionExpired && !problem ? (
-        <AuthAlert tone="info" icon="clock" title={t('LogIn.expiredTitle')}>
+        <Alert tone="info" icon="clock" title={t('LogIn.expiredTitle')}>
           {t('LogIn.expiredBody')}
-        </AuthAlert>
+        </Alert>
       ) : null}
 
       <SsoButtons onSelect={sso.start} disabled={disabled} />
       <AuthDivider>{t('LogIn.divider')}</AuthDivider>
 
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+        {/* Problems with the email and password sit right above those fields. */}
+        {problem?.kind === 'wrong' ? (
+          <Alert tone="danger" title={t('LogIn.wrongTitle')} isScrolledIntoView>
+            {problem.attemptsRemaining === null
+              ? t('LogIn.wrongBodyNoCount')
+              : t('LogIn.wrongBody', { count: problem.attemptsRemaining })}
+          </Alert>
+        ) : null}
+        {isLocked && problem?.kind === 'locked' ? (
+          <Alert
+            tone="warning"
+            title={t('LogIn.lockedTitle')}
+            isScrolledIntoView
+            actions={
+              <AlertAction href={ROUTES.forgotPassword}>{t('LogIn.lockedAction')}</AlertAction>
+            }
+          >
+            {t('LogIn.lockedBody', { minutes: problem.minutes })}
+          </Alert>
+        ) : null}
         <TextField
           label={t('Common.email')}
           placeholder={t('Common.emailPlaceholder')}
@@ -233,7 +245,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
         <PasswordField
           label={t('Common.password')}
           labelAside={
-            disabled ? (
+            isSubmitting ? (
               <span className="text-caption font-medium text-fg-disabled">
                 {t('LogIn.forgotPassword')}
               </span>

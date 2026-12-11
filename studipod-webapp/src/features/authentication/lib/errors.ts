@@ -3,14 +3,21 @@ import { isApiError } from '@/lib/api/api-error';
 /** How a failed call should be presented: a specific error code, or a generic problem. */
 export type AuthFailure =
   | { kind: 'network' }
-  | { kind: 'server' }
+  /** `reference`: a short code from the request ID, for support to find the request. */
+  | { kind: 'server'; reference?: string }
   | { kind: 'code'; code: string; meta: Readonly<Record<string, unknown>> };
 
 export function classifyAuthError(error: unknown): AuthFailure {
   if (!isApiError(error)) return { kind: 'server' };
   if (error.isNetworkError) return { kind: 'network' };
-  if (error.status >= 500) return { kind: 'server' };
+  if (error.status >= 500) return { kind: 'server', reference: errorReference(error.requestId) };
   return { kind: 'code', code: error.code, meta: error.meta };
+}
+
+/** First 8 characters of a request ID, upper case: enough for support to find it. */
+export function errorReference(requestId: string | undefined): string | undefined {
+  const compact = requestId?.replace(/[^a-zA-Z0-9]/g, '');
+  return compact ? compact.slice(0, 8).toUpperCase() : undefined;
 }
 
 /** Reads a string field from error meta, if present. */

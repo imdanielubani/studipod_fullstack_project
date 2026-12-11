@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { PageTransition, TransitionAnchor } from '@/components/motion/page-transition';
-import { PLACEHOLDER_HREF } from '@/constants/routes';
+import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
 import { cn } from '@/lib/utilities/cn';
 
 type AuthShellProps = {
@@ -21,6 +21,10 @@ type AuthShellProps = {
  * form centred on the right. Tablet (768–1023px): the same card with the brand panel as a
  * full-width banner on top and the form centred below. Phones: white page, a short brand
  * band with the logo, then the form.
+ *
+ * Under the form, a quiet footer anchors the column: How it works · Pricing · Help on phones
+ * (where the brand panel and its links are hidden), and the copyright with Terms and
+ * Privacy from tablet up, level with the bottom of the brand panel.
  *
  * Motion: the brand panel stays still between authentication pages while the form fades
  * across; the form's parts rise in one after another (40ms apart) when a screen opens.
@@ -103,16 +107,61 @@ export function AuthShell({
             </aside>
           </TransitionAnchor>
 
-          <main
-            className={cn(
-              'flex flex-1 flex-col items-center px-5 py-6 md:justify-center md:p-10 lg:overflow-y-auto lg:py-6 phone-landscape:px-5 phone-landscape:py-6',
-              centreOnMobile && 'justify-center',
-            )}
-          >
-            <div className="flex w-full max-w-[400px] enter-stagger flex-col gap-4">{children}</div>
+          <main className="flex flex-1 flex-col items-center px-5 py-6 md:p-10 lg:overflow-y-auto lg:pt-6 lg:pb-0 phone-landscape:px-5 phone-landscape:py-6">
+            <div
+              className={cn(
+                'flex w-full flex-1 flex-col items-center md:justify-center',
+                centreOnMobile && 'justify-center',
+              )}
+            >
+              <div className="flex w-full max-w-[400px] enter-stagger flex-col gap-4">
+                {children}
+              </div>
+            </div>
+            <AuthFooter />
           </main>
         </div>
       </div>
     </PageTransition>
+  );
+}
+
+const FOOTER_LINK =
+  'rounded-sm hover:text-fg-secondary focus-visible:shadow-focus focus-visible:outline-none';
+
+/** Phones: How it works · Pricing · Help. Tablet and desktop: © year · Terms · Privacy. */
+function AuthFooter() {
+  const t = useTranslations('Auth.Shell');
+  return (
+    <footer className="mt-8 flex w-full max-w-[400px] justify-center text-caption text-fg-tertiary lg:mt-6 lg:pb-4">
+      <nav aria-label={t('footerLabel')} className="md:hidden phone-landscape:block">
+        <ul className="flex flex-wrap justify-center gap-x-5 gap-y-1">
+          <li>
+            <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
+              {t('howItWorks')}
+            </Link>
+          </li>
+          <li>
+            <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
+              {t('pricing')}
+            </Link>
+          </li>
+          <li>
+            <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
+              {t('help')}
+            </Link>
+          </li>
+        </ul>
+      </nav>
+      <p className="hidden flex-wrap justify-center gap-x-4 gap-y-1 md:flex phone-landscape:hidden">
+        <span>{t('copyright', { year: new Date().getFullYear() })}</span>
+        <Link href={ROUTES.terms} className={FOOTER_LINK}>
+          {t('terms')}
+        </Link>
+        <Link href={ROUTES.privacy} className={FOOTER_LINK}>
+          {t('privacy')}
+        </Link>
+      </p>
+    </footer>
   );
 }

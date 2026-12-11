@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
+import { GuestOnly } from '@/features/authentication/components/guest-only';
 import { SignUpForm } from '@/features/authentication/components/sign-up-form';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -9,5 +10,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function Page() {
-  return <SignUpForm />;
+  return (
+    <GuestOnly>
+      <SignUpForm />
+    </GuestOnly>
+  );
 }

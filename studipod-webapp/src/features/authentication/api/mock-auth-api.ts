@@ -1,4 +1,5 @@
 import { ApiError, CLIENT_ERROR_CODES } from '@/lib/api/api-error';
+import { useSessionStore } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, type AuthApi, type Candidate, type Session } from './contract';
 
@@ -14,6 +15,8 @@ import { AUTH_ERROR_CODES, type AuthApi, type Candidate, type Session } from './
  * - Forgot password with an email starting "error@": "Couldn't send the link".
  * - Reset link token "expired": "This link has expired"; any other token is valid.
  * - Google completes sign-in; Apple reports that the email already has a password.
+ * - The signed-in account survives a reload of the tab, as the real refresh cookie does:
+ *   only the seeded account's email is kept in sessionStorage (never a token).
  */
 
 const LOCK_AFTER_FAILURES = 5;
@@ -25,6 +28,25 @@ const LATENCY_MS = 700;
 const SSO_LATENCY_MS = 2_500;
 const CORRECT_CODE = '123456';
 const EXPIRED_TOKEN = 'expired';
+const CODE_LOCK_MS = 10 * 60_000;
+const SIGNED_IN_KEY = 'studipod.mock.signed-in';
+
+function storedSignedInEmail(): string | null {
+  try {
+    return window.sessionStorage.getItem(SIGNED_IN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeSignedInEmail(email: string | null): void {
+  try {
+    if (email) window.sessionStorage.setItem(SIGNED_IN_KEY, email);
+    else window.sessionStorage.removeItem(SIGNED_IN_KEY);
+  } catch {
+    // No storage: the mock session simply ends on reload.
+  }
+}
 
 type Account = Candidate & { password: string };
 
@@ -38,7 +60,7 @@ const delay = (ms: number, signal?: AbortSignal) =>
   });
 
 function fail(status: number, code: string, message: string, meta: Record<string, unknown> = {}) {
-  return new ApiError({ status, code, message, meta });
+  return new ApiError({ status, code, message, meta, requestId: crypto.randomUUID() });
 }
 
 function networkFailure() {
@@ -66,7 +88,8 @@ export function createMockAuthApi(): AuthApi {
     ],
   ]);
   const failures = new Map<string, { count: number; lockedUntil: number }>();
-  let current: Account | null = null;
+  const remembered = storedSignedInEmail();
+  let current: Account | null = remembered ? (accounts.get(remembered) ?? null) : null;
   let codeAttempts = 0;
   let resendAvailableAt = 0;
 
@@ -74,6 +97,7 @@ export function createMockAuthApi(): AuthApi {
 
   const sessionFor = (account: Account): Session => {
     current = account;
+    storeSignedInEmail(key(account.email));
     const { password: _password, ...candidate } = account;
     return {
       accessToken: `mock.${crypto.randomUUID()}`,
@@ -171,15 +195,30 @@ export function createMockAuthApi(): AuthApi {
       return sessionFor(current);
     },
 
+    async renew() {
+      await delay(LATENCY_MS / 2);
+      if (!current) {
+        useSessionStore.getState().clearSession('expired');
+        throw fail(401, 'UNAUTHENTICATED', 'Not signed in.');
+      }
+      const session = sessionFor(current);
+      useSessionStore.getState().setSession(session);
+      return session;
+    },
+
     async verifyEmail({ code }) {
       await delay(LATENCY_MS);
       if (codeAttempts >= CODE_ATTEMPTS) {
-        throw fail(429, AUTH_ERROR_CODES.codeAttemptsExceeded, 'Too many tries.');
+        throw fail(429, AUTH_ERROR_CODES.codeAttemptsExceeded, 'Too many tries.', {
+          retryAt: new Date(Date.now() + CODE_LOCK_MS).toISOString(),
+        });
       }
       if (code !== CORRECT_CODE) {
         codeAttempts += 1;
         if (codeAttempts >= CODE_ATTEMPTS) {
-          throw fail(429, AUTH_ERROR_CODES.codeAttemptsExceeded, 'Too many tries.');
+          throw fail(429, AUTH_ERROR_CODES.codeAttemptsExceeded, 'Too many tries.', {
+            retryAt: new Date(Date.now() + CODE_LOCK_MS).toISOString(),
+          });
         }
         throw fail(400, AUTH_ERROR_CODES.codeIncorrect, 'That code isn’t right.');
       }
@@ -227,6 +266,7 @@ export function createMockAuthApi(): AuthApi {
     async logOut() {
       await delay(LATENCY_MS);
       current = null;
+      storeSignedInEmail(null);
     },
   };
 }

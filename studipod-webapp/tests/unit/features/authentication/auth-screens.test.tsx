@@ -105,7 +105,7 @@ describe('LogInForm', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Check your email and password, then try again. You have 4 attempts left before logging in is paused for 15 minutes.',
+        'Check your email and password, then try again. You have 4 attempts left before logging in is paused.',
       ),
     ).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();

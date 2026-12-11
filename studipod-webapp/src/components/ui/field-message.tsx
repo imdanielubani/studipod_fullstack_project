@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 type FieldMessageProps = {

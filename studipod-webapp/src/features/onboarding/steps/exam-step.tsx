@@ -241,7 +241,7 @@ export function ExamStep({ progress }: StepProps) {
         <Alert
           tone="danger"
           title={t('loadErrorTitle')}
-          action={
+          actions={
             <TextAction onClick={() => void exams.refetch()} className="text-body-sm">
               {t('retry')}
             </TextAction>
