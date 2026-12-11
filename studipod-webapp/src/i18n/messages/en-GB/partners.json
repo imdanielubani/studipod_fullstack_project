@@ -22,7 +22,10 @@
       "show": "{count, plural, =0 {No candidates} one {Show # candidate} other {Show # candidates}}",
       "exam": "Exam",
       "examSheet": "Choose an exam",
+      "examPlaceholder": "Choose an exam",
       "examHint": "Only exams in your My exams list",
+      "examFirst": "Choose an exam first. The other filters open once you do.",
+      "chooseExamFirst": "Choose an exam first",
       "availability": "Availability",
       "matchSchedule": "Match my onboarding schedule",
       "matchScheduleHint": "Uses the exam days and times you picked in onboarding.",
@@ -113,6 +116,11 @@
       "allowAnySchedule": "Include times outside my schedule",
       "clearSearch": "Clear the search",
       "clear": "Clear all filters"
+    },
+    "chooseExam": {
+      "summary": "No exam chosen yet",
+      "title": "Choose an exam to see partners",
+      "body": "Partners are matched by exam. Pick one of yours in the filters to start."
     },
     "error": {
       "title": "We couldn’t load partners",

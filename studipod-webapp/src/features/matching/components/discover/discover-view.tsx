@@ -17,6 +17,7 @@ import {
   activeFilterCount,
   CANDIDATES,
   DEFAULT_FILTERS,
+  RESET_FILTERS,
   discoverCandidates,
   MY_EXAMS,
   PAGE_SIZE,
@@ -30,6 +31,7 @@ import { CARD, SCROLL_AREA } from '../partner-bits';
 import { CandidateCard, type ConnectState } from './candidate-card';
 import {
   CandidateGridSkeleton,
+  DiscoverChooseExam,
   DiscoverEmpty,
   DiscoverError,
   type WideningSuggestion,
@@ -141,6 +143,7 @@ export function DiscoverView({
 
   const summary = (() => {
     if (status === 'loading') return t('discover.loading');
+    if (filters.exam === null) return t('chooseExam.summary');
     if (search) return t('discover.resultsBody', { count: results.length, query: search });
     return t(isWide ? 'discover.showing' : 'discover.showingShort', {
       shown: shown.length,
@@ -184,6 +187,7 @@ export function DiscoverView({
       return <DiscoverError onRetry={retry} reference={SAMPLE_ERROR_REFERENCE} />;
     }
     if (status === 'loading') return <CandidateGridSkeleton className={GRID} />;
+    if (filters.exam === null) return <DiscoverChooseExam />;
     if (results.length === 0) return <DiscoverEmpty suggestions={suggestions} onClear={clearAll} />;
     return (
       <>
@@ -214,7 +218,7 @@ export function DiscoverView({
   })();
 
   const heading = (() => {
-    if (status !== 'ready') return t('discover.heading');
+    if (status !== 'ready' || filters.exam === null) return t('discover.heading');
     if (results.length === 0)
       return search ? t('empty.searchTitle', { query: search }) : t('empty.title');
     return search ? t('discover.resultsHeading', { query: search }) : t('discover.heading');
@@ -235,7 +239,7 @@ export function DiscoverView({
           <h2 className="text-h4 font-semibold text-fg">{t('filters.title')}</h2>
           <button
             type="button"
-            onClick={() => applyFilters(DEFAULT_FILTERS)}
+            onClick={() => applyFilters(RESET_FILTERS)}
             className="h-8 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
           >
             {t('filters.reset')}
@@ -248,22 +252,27 @@ export function DiscoverView({
         {isBannerShown ? (
           <div
             role="status"
-            className="flex shrink-0 animate-fade-in items-start gap-3 rounded-xl border border-info-subtle bg-info-bg p-3 md:items-center md:px-4"
+            className="flex shrink-0 animate-fade-in items-start gap-3 rounded-xl border border-info-subtle bg-info-bg py-3 pr-1.5 pl-3 sm:items-center md:pr-2 md:pl-4"
           >
-            <ShellIcon name="mail" size={18} className="mt-0.5 shrink-0 text-link md:mt-0" />
-            <p className="flex-1 text-body-sm text-fg">{t('discover.verify')}</p>
-            <button
-              type="button"
-              onClick={resendEmail}
-              className="h-9 shrink-0 cursor-pointer rounded-md px-1 text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-            >
-              {t('discover.verifyResend')}
-            </button>
+            <ShellIcon name="mail" size={18} className="mt-0.5 shrink-0 text-link sm:mt-0" />
+            {/* Phones: the message takes the full width and the action sits under it. */}
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+              <p className="min-w-0 text-body-sm text-pretty text-fg sm:flex-1">
+                {t('discover.verify')}
+              </p>
+              <button
+                type="button"
+                onClick={resendEmail}
+                className="-mx-1 min-h-8 shrink-0 cursor-pointer rounded-md px-1 text-body-sm font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+              >
+                {t('discover.verifyResend')}
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setIsBannerShown(false)}
               aria-label={t('discover.verifyDismiss')}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-icon-strong hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+              className="-my-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-icon-strong hover:bg-black/5 focus-visible:shadow-focus focus-visible:outline-none sm:my-0"
             >
               <ShellIcon name="x" size={16} />
             </button>

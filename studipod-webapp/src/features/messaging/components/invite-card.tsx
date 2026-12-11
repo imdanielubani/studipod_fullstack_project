@@ -88,15 +88,24 @@ export function InviteCard({
           </Link>
         </div>
       ) : invite.status === 'confirmed' ? (
-        <div className="flex animate-fade-in gap-2 px-4 pb-4 max-md:flex-col">
+        // The buttons share a row when the card has room and stack when it doesn't.
+        <div className="flex animate-fade-in flex-wrap gap-2 px-4 pb-4">
           <Link
             href={SHELL_ROUTES.sessions}
-            className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'flex-1')}
+            className={cn(
+              buttonVariants({ variant: 'secondary', size: 'sm' }),
+              'min-w-[136px] flex-1',
+            )}
           >
             {t('view')}
           </Link>
           {invite.isInCalendar ? null : (
-            <Button variant="secondary" size="sm" className="flex-1" onClick={onAddToCalendar}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="min-w-[136px] flex-1"
+              onClick={onAddToCalendar}
+            >
               <ShellIcon name="calendar" size={16} />
               {t('addToCalendar')}
             </Button>

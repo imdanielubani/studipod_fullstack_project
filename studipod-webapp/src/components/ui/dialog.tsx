@@ -36,8 +36,8 @@ type DialogProps = {
  * (`isSheetOnPhone`: top radius 24, 12px by 20px padding). Built on the native <dialog>, so
  * focus trapping, the inert page and focus return come from the browser.
  *
- * Motion: the popup fades and grows in from 96% (250ms) and the sheet slides up on the
- * drawer curve (300ms); both leave the way they came, faster, before the dialog closes.
+ * Motion: the popup fades and grows in from 96% (200ms) and the sheet slides up on the
+ * drawer curve (260ms); both leave the way they came, faster, before the dialog closes.
  */
 export function Dialog({
   open,
@@ -108,25 +108,25 @@ export function Dialog({
       data-closing={isClosing || undefined}
       className={cn(
         'backdrop:bg-overlay',
-        'open:backdrop:animate-in open:backdrop:animation-duration-300 open:backdrop:fade-in-0',
-        'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
+        'open:backdrop:animate-in open:backdrop:animation-duration-200 open:backdrop:fade-in-0',
+        'data-closing:backdrop:animate-out data-closing:backdrop:duration-150 data-closing:backdrop:fade-out-0',
         !isSheetOnPhone
           ? [
               // Phones: a centred card 16px from the edges that fades and grows in from 96%.
               'fixed inset-0 m-auto h-fit max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-none overflow-y-auto rounded-2xl bg-surface p-0 shadow-elevation-xl',
-              'open:animate-in open:ease-out open:animation-duration-250 open:fade-in-0 open:zoom-in-96',
+              'open:animate-in open:ease-out open:animation-duration-200 open:fade-in-0 open:zoom-in-96',
               'data-closing:animate-out data-closing:duration-150 data-closing:ease-out data-closing:fade-out-0 data-closing:fill-mode-forwards data-closing:zoom-out-96',
             ]
           : [
               // Phones: bottom sheet that slides up from the bottom edge and leaves the same way.
               'fixed inset-x-0 top-auto bottom-0 m-0 max-h-[calc(100dvh-24px)] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface p-0 shadow-elevation-xl',
-              'open:animate-in open:ease-drawer open:animation-duration-300 open:slide-in-from-bottom',
-              'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom',
+              'open:animate-in open:ease-drawer open:animation-duration-260 open:slide-in-from-bottom',
+              'data-closing:animate-out data-closing:duration-180 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom',
             ],
         // Tablet and desktop: centred popup that fades and grows in from 96%.
         'md:inset-0 md:m-auto md:h-fit md:w-[440px] md:rounded-xl',
-        'md:open:ease-out md:open:animation-duration-250 md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-96',
-        'md:open:backdrop:duration-250',
+        'md:open:ease-out md:open:animation-duration-200 md:open:fade-in-0 md:open:slide-in-from-bottom-0 md:open:zoom-in-96',
+        'md:open:backdrop:duration-200',
         'md:data-closing:duration-150 md:data-closing:fade-out-0 md:data-closing:slide-out-to-bottom-0 md:data-closing:zoom-out-96',
         'md:data-closing:backdrop:duration-150',
         className,

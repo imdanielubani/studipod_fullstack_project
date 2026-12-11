@@ -57,7 +57,8 @@ export const CONNECT_MESSAGE_MAX = 300;
 export const REPORT_DETAILS_MAX = 500;
 
 export type DiscoverFilters = {
-  exam: MyExamId;
+  /** Chosen first: nothing is listed, and no other filter can be set, until there is one. */
+  exam: MyExamId | null;
   matchSchedule: boolean;
   timezone: TimezoneRange;
   education: readonly EducationLevel[];
@@ -76,14 +77,17 @@ export const DEFAULT_FILTERS: DiscoverFilters = {
   onlyMyCountry: true,
 };
 
+/** What Reset goes back to: the usual filters, with the exam to choose again first. */
+export const RESET_FILTERS: DiscoverFilters = { ...DEFAULT_FILTERS, exam: null };
+
 /**
  * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: the exam
- * (always set), the schedule, the timezone range, each level and a chosen country. "Only
+ * (once chosen), the schedule, the timezone range, each level and a chosen country. "Only
  * my country" is a standing preference, so it isn't counted.
  */
 export function activeFilterCount(filters: DiscoverFilters): number {
   return (
-    1 +
+    Number(filters.exam !== null) +
     Number(filters.matchSchedule) +
     Number(filters.timezone !== 'any') +
     filters.education.length +
@@ -370,7 +374,7 @@ function matchesQuery(entry: Candidate, query: string): boolean {
 }
 
 function passesFilters(entry: Candidate, filters: DiscoverFilters): boolean {
-  if (entry.exam !== filters.exam) return false;
+  if (filters.exam === null || entry.exam !== filters.exam) return false;
   if (filters.timezone === 'same' && entry.gmtOffset !== 0) return false;
   if (filters.timezone === 'near' && Math.abs(entry.gmtOffset) > 2) return false;
   if (filters.education.length > 0 && !filters.education.includes(entry.education)) return false;

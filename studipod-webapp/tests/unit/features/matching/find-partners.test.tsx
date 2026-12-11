@@ -10,6 +10,7 @@ import {
   discoverCandidates,
   parsePreview,
   parseTab,
+  RESET_FILTERS,
   type PartnersPreview,
   type PartnersTab,
 } from '@/features/matching/lib/sample-partners';
@@ -141,6 +142,45 @@ describe('Discover', () => {
     expect(connect.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(connect);
     expect(screen.queryByRole('dialog', { name: 'Connect with Ifeoma Nwosu' })).toBeNull();
+  });
+});
+
+describe('Filters: the exam comes first', () => {
+  it('lists nobody and counts no exam until one is chosen', () => {
+    expect(discoverCandidates(CANDIDATES, RESET_FILTERS, '', 'best')).toHaveLength(0);
+    expect(activeFilterCount(RESET_FILTERS)).toBe(activeFilterCount(DEFAULT_FILTERS) - 1);
+  });
+
+  it('Reset clears the exam, locks the other filters and asks for an exam', async () => {
+    renderPage();
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    fireEvent.click(within(column).getByRole('button', { name: 'Reset' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Choose an exam to see partners' }),
+    ).toBeTruthy();
+    expect(
+      within(column).getByText('Choose an exam first. The other filters open once you do.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'No candidates match these filters' })).toBeNull();
+    const doctorate = within(column).getByRole('checkbox', { name: 'Doctorate' });
+    expect(doctorate.matches(':disabled')).toBe(true);
+
+    fireEvent.click(within(column).getByRole('button', { name: /Exam/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Final FRCA' }));
+    await waitFor(() => expect(doctorate.matches(':disabled')).toBe(false));
+    expect(screen.queryByRole('heading', { name: 'Choose an exam to see partners' })).toBeNull();
+    expect(screen.getByRole('list', { name: /candidates/i })).toBeTruthy();
+  });
+
+  it('on phones, Reset in the panel keeps Show disabled until an exam is chosen', () => {
+    globalThis.__mediaMatches = false;
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Filters, \d+ applied$/ }));
+    const panel = screen.getByRole('dialog', { name: 'Filters' });
+    fireEvent.click(within(panel).getAllByRole('button', { name: 'Reset' }).at(-1)!);
+    const show = within(panel).getByRole('button', { name: 'Choose an exam first' });
+    expect((show as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

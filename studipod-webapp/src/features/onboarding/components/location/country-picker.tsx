@@ -123,7 +123,7 @@ function FullScreenDialog({ open, labelledBy, onDismiss, children }: FullScreenD
       className={cn(
         // 100vh first for browsers without dvh; the effect above then tracks the visible area.
         'fixed inset-x-0 top-0 m-0 h-[100vh] max-h-none w-full max-w-none overflow-hidden bg-surface p-0 backdrop:bg-overlay supports-[height:100dvh]:h-dvh',
-        'open:animate-in open:ease-drawer open:animation-duration-300 open:fade-in-0 open:slide-in-from-bottom-6',
+        'open:animate-in open:ease-drawer open:animation-duration-240 open:fade-in-0 open:slide-in-from-bottom-6',
         'motion-reduce:open:slide-in-from-bottom-0',
       )}
     >

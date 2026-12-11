@@ -242,9 +242,9 @@
    * later content.
    */
   /* Content arriving: fade and an 8px rise. */
-  --animate-enter: motion-enter 320ms var(--motion-ease-out) backwards;
+  --animate-enter: motion-enter 240ms var(--motion-ease-out) backwards;
   /* Something appearing in place (logo, success tick): fade and grow from 96%. */
-  --animate-pop: motion-pop 400ms var(--motion-ease-out) backwards;
+  --animate-pop: motion-pop 260ms var(--motion-ease-out) backwards;
   --animate-fade-in: motion-fade-in 200ms var(--motion-ease-out) backwards;
 
   /* Messages: the dots of "Sarah is typing…" rise in turn. */
@@ -341,17 +341,13 @@
 }
 
 /*
- * Onboarding shows no scrollbar anywhere: the page, the steps, the sidebar and the lists
- * inside them (country list, pickers) still scroll by wheel, touch and keyboard.
+ * No page shows a scrollbar: every page, panel, list, dialog and drawer still scrolls by
+ * wheel, touch, trackpad and keyboard.
  */
-html:has([data-onboarding]),
-[data-onboarding],
-[data-onboarding] * {
+* {
   scrollbar-width: none;
 }
-html:has([data-onboarding])::-webkit-scrollbar,
-[data-onboarding]::-webkit-scrollbar,
-[data-onboarding] *::-webkit-scrollbar {
+*::-webkit-scrollbar {
   display: none;
 }
 
@@ -400,35 +396,35 @@ html:has([data-onboarding])::-webkit-scrollbar,
 }
 
 ::view-transition-old(.page-fade) {
-  animation: 150ms var(--motion-ease-out) both vt-fade-out;
+  animation: 120ms var(--motion-ease-out) both vt-fade-out;
 }
 ::view-transition-new(.page-fade) {
-  animation: 260ms var(--motion-ease-out) 90ms both vt-enter;
+  animation: 200ms var(--motion-ease-out) 60ms both vt-enter;
 }
 
 ::view-transition-old(.nav-forward) {
   --vt-offset: -40px;
   animation:
-    150ms var(--motion-ease-out) both vt-fade-out,
-    300ms var(--motion-ease-out) both vt-slide-out;
+    120ms var(--motion-ease-out) both vt-fade-out,
+    220ms var(--motion-ease-out) both vt-slide-out;
 }
 ::view-transition-new(.nav-forward) {
   --vt-offset: 40px;
   animation:
-    240ms var(--motion-ease-out) 90ms both motion-fade-in,
-    360ms var(--motion-ease-out) both vt-slide-in;
+    180ms var(--motion-ease-out) 60ms both motion-fade-in,
+    260ms var(--motion-ease-out) both vt-slide-in;
 }
 ::view-transition-old(.nav-back) {
   --vt-offset: 40px;
   animation:
-    150ms var(--motion-ease-out) both vt-fade-out,
-    300ms var(--motion-ease-out) both vt-slide-out;
+    120ms var(--motion-ease-out) both vt-fade-out,
+    220ms var(--motion-ease-out) both vt-slide-out;
 }
 ::view-transition-new(.nav-back) {
   --vt-offset: -40px;
   animation:
-    240ms var(--motion-ease-out) 90ms both motion-fade-in,
-    360ms var(--motion-ease-out) both vt-slide-in;
+    180ms var(--motion-ease-out) 60ms both motion-fade-in,
+    260ms var(--motion-ease-out) both vt-slide-in;
 }
 
 /* Anchors (brand panel, onboarding sidebar) stay put while the content beside them changes. */

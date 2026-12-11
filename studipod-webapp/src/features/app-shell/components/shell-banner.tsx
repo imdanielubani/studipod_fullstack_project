@@ -61,7 +61,8 @@ type BannerProps = {
 
 /**
  * Page-level banner (design "Banner") under the top bar: icon, message, one action and a
- * close button. Rises in when it appears.
+ * close button. Phones give the message the full width and put the action under it; from
+ * 640px everything sits on one row. Rises in when it appears.
  */
 export function Banner({
   kind,
@@ -76,24 +77,26 @@ export function Banner({
     <div
       role={style.role}
       className={cn(
-        'flex animate-enter items-center gap-3 rounded-lg border py-3 pr-2 pl-4 md:pr-3',
+        'flex animate-enter items-start gap-3 rounded-lg border py-3 pr-2 pl-4 sm:items-center md:pr-3',
         style.box,
       )}
     >
-      <ShellIcon name={style.icon} size={20} className={style.tint} />
-      <p className="min-w-0 flex-1 text-body-sm text-fg">{message}</p>
-      <button
-        type="button"
-        onClick={onAction}
-        className="shrink-0 cursor-pointer rounded-sm text-body-md font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-      >
-        {actionLabel}
-      </button>
+      <ShellIcon name={style.icon} size={20} className={cn('shrink-0', style.tint)} />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <p className="min-w-0 text-body-sm text-pretty text-fg sm:flex-1">{message}</p>
+        <button
+          type="button"
+          onClick={onAction}
+          className="-mx-1 min-h-8 shrink-0 cursor-pointer rounded-sm px-1 text-body-md font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          {actionLabel}
+        </button>
+      </div>
       <button
         type="button"
         onClick={onDismiss}
         aria-label={dismissLabel}
-        className="-my-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-icon transition-colors duration-150 ease-out hover:bg-black/5 focus-visible:shadow-focus focus-visible:outline-none md:size-8"
+        className="-my-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-icon transition-colors duration-150 ease-out hover:bg-black/5 focus-visible:shadow-focus focus-visible:outline-none sm:-my-2 md:size-8"
       >
         <ShellIcon name="x" size={18} />
       </button>

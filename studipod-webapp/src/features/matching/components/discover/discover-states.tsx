@@ -75,6 +75,26 @@ export function DiscoverEmpty({ suggestions, onClear }: DiscoverEmptyProps) {
 }
 
 /** Couldn't load (design "couldn’t load (error)"): announced; the filters are kept. */
+/** Shown in place of the list after Reset, until an exam is chosen in the filters. */
+export function DiscoverChooseExam() {
+  const t = useTranslations('Partners.chooseExam');
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className={cn(PANEL, 'animate-pop')}>
+      <span
+        aria-hidden
+        className="grid size-[52px] place-items-center rounded-full bg-brand-soft text-icon-brand"
+      >
+        <ShellIcon name="book" size={22} />
+      </span>
+      <h2 id={titleId} className="text-h4 font-semibold text-fg">
+        {t('title')}
+      </h2>
+      <p className="max-w-[360px] text-body-sm text-fg-secondary">{t('body')}</p>
+    </section>
+  );
+}
+
 export function DiscoverError({ onRetry, reference }: { onRetry: () => void; reference: string }) {
   const t = useTranslations('Partners.error');
   const titleId = useId();

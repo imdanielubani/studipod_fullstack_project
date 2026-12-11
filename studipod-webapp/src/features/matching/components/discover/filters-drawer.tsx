@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { DEFAULT_FILTERS, type DiscoverFilters } from '../../lib/sample-partners';
+import { RESET_FILTERS, type DiscoverFilters } from '../../lib/sample-partners';
 import { FilterFields } from './filter-fields';
 
 type FiltersDrawerProps = {
@@ -25,9 +25,10 @@ const ICON_BUTTON =
 /**
  * Filters below desktop (design "filters (panel)"): a 380px panel from the right edge on
  * tablet, a full screen on phones. Changes stay in a draft until "Show N candidates", so
- * the list behind doesn't jump while choosing; closing throws the draft away.
+ * the list behind doesn't jump while choosing; closing throws the draft away. Reset clears
+ * the exam too, and nothing can be shown until an exam is chosen again.
  *
- * Motion: the panel slides in from the right (phones: from the bottom) over 300ms on the
+ * Motion: the panel slides in from the right (phones: from the bottom) over 260ms on the
  * drawer curve and leaves faster; reduced motion only fades.
  */
 export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: FiltersDrawerProps) {
@@ -81,10 +82,10 @@ export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: Fil
       className={cn(
         'backdrop:bg-overlay',
         'fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-canvas p-0 md:left-auto md:w-[380px] md:bg-surface md:shadow-elevation-xl',
-        'open:animate-in open:ease-drawer open:animation-duration-300 open:slide-in-from-bottom md:open:slide-in-from-right',
-        'open:backdrop:animate-in open:backdrop:animation-duration-300 open:backdrop:fade-in-0',
-        'data-closing:animate-out data-closing:duration-200 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom md:data-closing:slide-out-to-right',
-        'data-closing:backdrop:animate-out data-closing:backdrop:duration-200 data-closing:backdrop:fade-out-0',
+        'open:animate-in open:ease-drawer open:animation-duration-260 open:slide-in-from-bottom md:open:slide-in-from-right',
+        'open:backdrop:animate-in open:backdrop:animation-duration-200 open:backdrop:fade-in-0',
+        'data-closing:animate-out data-closing:duration-180 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom md:data-closing:slide-out-to-right',
+        'data-closing:backdrop:animate-out data-closing:backdrop:duration-150 data-closing:backdrop:fade-out-0',
         'motion-reduce:open:fade-in-0 motion-reduce:open:slide-in-from-bottom-0 motion-reduce:md:open:slide-in-from-right-0',
       )}
     >
@@ -104,7 +105,7 @@ export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: Fil
             </h2>
             <button
               type="button"
-              onClick={() => setDraft(DEFAULT_FILTERS)}
+              onClick={() => setDraft(RESET_FILTERS)}
               className="ml-4 hidden h-9 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none md:inline"
             >
               {t('filters.reset')}
@@ -127,11 +128,15 @@ export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: Fil
           </div>
 
           <footer className="flex shrink-0 gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-3">
-            <Button variant="secondary" onClick={() => setDraft(DEFAULT_FILTERS)}>
+            <Button variant="secondary" onClick={() => setDraft(RESET_FILTERS)}>
               {t('filters.reset')}
             </Button>
-            <Button className="flex-1" onClick={() => onApply(draft)} disabled={count === 0}>
-              {t('filters.show', { count })}
+            <Button
+              className="flex-1"
+              onClick={() => onApply(draft)}
+              disabled={draft.exam === null || count === 0}
+            >
+              {draft.exam === null ? t('filters.chooseExamFirst') : t('filters.show', { count })}
             </Button>
           </footer>
         </div>

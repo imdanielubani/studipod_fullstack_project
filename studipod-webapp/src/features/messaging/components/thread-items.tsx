@@ -176,7 +176,13 @@ export function BubbleRow({
         {isHighlighted ? (
           <span className={cn(OVERLINE, 'px-1 text-link')}>{t('searchMatch')}</span>
         ) : null}
-        <div className={cn('flex items-center gap-1', isMine ? 'flex-row-reverse' : 'flex-row')}>
+        {/* Never wider than the column, so wide cards (invitations, files) shrink to fit. */}
+        <div
+          className={cn(
+            'flex max-w-full items-center gap-1',
+            isMine ? 'flex-row-reverse' : 'flex-row',
+          )}
+        >
           <div
             onPointerDown={startPress}
             onPointerUp={endPress}

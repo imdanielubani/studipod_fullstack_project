@@ -6,6 +6,7 @@ import { useId, type ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
+import { cn } from '@/lib/utilities/cn';
 
 import {
   EDUCATION_LEVELS,
@@ -39,12 +40,15 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 /**
  * The filter controls (design "Filters"): exam (from My exams), the onboarding schedule,
  * timezone range, educational level, language and country. Shared by the desktop column
- * and the tablet and phone panel.
+ * and the tablet and phone panel. The exam comes first: until one is chosen, the other
+ * filters are greyed out and can't be changed.
  */
 export function FilterFields({ filters, onChange }: FilterFieldsProps) {
   const t = useTranslations('Partners.filters');
   const common = useTranslations('Partners');
   const timezoneLabelId = useId();
+  const examHintId = useId();
+  const hasExam = filters.exam !== null;
 
   const toggleEducation = (level: DiscoverFilters['education'][number]) =>
     onChange({
@@ -58,7 +62,7 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
       <div className="flex flex-col gap-2">
         <SelectField
           label={t('exam')}
-          placeholder={t('exam')}
+          placeholder={t('examPlaceholder')}
           sheetTitle={t('examSheet')}
           closeLabel={common('close')}
           isCentredOnPhone
@@ -66,69 +70,85 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
           value={filters.exam}
           onChange={(value) => onChange({ exam: value as MyExamId })}
         />
-        <p className="text-caption text-fg-tertiary">{t('examHint')}</p>
-      </div>
-
-      <Group title={t('availability')}>
-        <Checkbox
-          label={t('matchSchedule')}
-          checked={filters.matchSchedule}
-          onChange={(event) => onChange({ matchSchedule: event.target.checked })}
-        />
-        <p className="text-caption text-fg-tertiary">{t('matchScheduleHint')}</p>
-      </Group>
-
-      <div className="flex flex-col gap-2.5">
-        <p id={timezoneLabelId} className="text-body-md font-semibold text-fg">
-          {t('timezone')}
+        <p
+          id={examHintId}
+          key={String(hasExam)}
+          className={cn(
+            'animate-fade-in text-caption',
+            hasExam ? 'text-fg-tertiary' : 'font-medium text-link',
+          )}
+        >
+          {t(hasExam ? 'examHint' : 'examFirst')}
         </p>
-        <SegmentedControl
-          labelledBy={timezoneLabelId}
-          options={TIMEZONE_RANGES.map((value) => ({ value, label: t(`timezones.${value}`) }))}
-          value={filters.timezone}
-          onChange={(value) => onChange({ timezone: value })}
-        />
       </div>
 
-      <Group title={t('education')}>
-        {EDUCATION_LEVELS.map((level) => (
+      {/* A disabled fieldset turns off every control inside it at once. */}
+      <fieldset
+        disabled={!hasExam}
+        aria-describedby={hasExam ? undefined : examHintId}
+        className="flex min-w-0 flex-col gap-6 transition-opacity duration-150 ease-out disabled:opacity-50"
+      >
+        <Group title={t('availability')}>
           <Checkbox
-            key={level}
-            label={t(`educationLevels.${level}`)}
-            checked={filters.education.includes(level)}
-            onChange={() => toggleEducation(level)}
+            label={t('matchSchedule')}
+            checked={filters.matchSchedule}
+            onChange={(event) => onChange({ matchSchedule: event.target.checked })}
           />
-        ))}
-      </Group>
+          <p className="text-caption text-fg-tertiary">{t('matchScheduleHint')}</p>
+        </Group>
 
-      <SelectField
-        label={t('language')}
-        placeholder={t('language')}
-        sheetTitle={t('languageSheet')}
-        closeLabel={common('close')}
-        isCentredOnPhone
-        options={LANGUAGES.map((value) => ({ value, label: t(`languages.${value}`) }))}
-        value={filters.language}
-        onChange={(value) => onChange({ language: value as Language })}
-      />
+        <div className="flex flex-col gap-2.5">
+          <p id={timezoneLabelId} className="text-body-md font-semibold text-fg">
+            {t('timezone')}
+          </p>
+          <SegmentedControl
+            labelledBy={timezoneLabelId}
+            options={TIMEZONE_RANGES.map((value) => ({ value, label: t(`timezones.${value}`) }))}
+            value={filters.timezone}
+            onChange={(value) => onChange({ timezone: value })}
+          />
+        </div>
 
-      <div className="flex flex-col gap-3">
+        <Group title={t('education')}>
+          {EDUCATION_LEVELS.map((level) => (
+            <Checkbox
+              key={level}
+              label={t(`educationLevels.${level}`)}
+              checked={filters.education.includes(level)}
+              onChange={() => toggleEducation(level)}
+            />
+          ))}
+        </Group>
+
         <SelectField
-          label={t('country')}
-          placeholder={t('country')}
-          sheetTitle={t('countrySheet')}
+          label={t('language')}
+          placeholder={t('language')}
+          sheetTitle={t('languageSheet')}
           closeLabel={common('close')}
           isCentredOnPhone
-          options={FILTER_COUNTRIES.map((value) => ({ value, label: t(`countries.${value}`) }))}
-          value={filters.country}
-          onChange={(value) => onChange({ country: value as CountryFilter })}
+          options={LANGUAGES.map((value) => ({ value, label: t(`languages.${value}`) }))}
+          value={filters.language}
+          onChange={(value) => onChange({ language: value as Language })}
         />
-        <Checkbox
-          label={t('onlyMyCountry', { country: 'UK' })}
-          checked={filters.onlyMyCountry}
-          onChange={(event) => onChange({ onlyMyCountry: event.target.checked })}
-        />
-      </div>
+
+        <div className="flex flex-col gap-3">
+          <SelectField
+            label={t('country')}
+            placeholder={t('country')}
+            sheetTitle={t('countrySheet')}
+            closeLabel={common('close')}
+            isCentredOnPhone
+            options={FILTER_COUNTRIES.map((value) => ({ value, label: t(`countries.${value}`) }))}
+            value={filters.country}
+            onChange={(value) => onChange({ country: value as CountryFilter })}
+          />
+          <Checkbox
+            label={t('onlyMyCountry', { country: 'UK' })}
+            checked={filters.onlyMyCountry}
+            onChange={(event) => onChange({ onlyMyCountry: event.target.checked })}
+          />
+        </div>
+      </fieldset>
     </div>
   );
 }
