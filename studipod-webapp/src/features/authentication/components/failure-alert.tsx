@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
-import { ROUTES } from '@/constants/routes';
+import { PLACEHOLDER_HREF } from '@/constants/routes';
 
 import { AUTH_ERROR_CODES, SSO_FAILURE_REASONS, type SsoProvider } from '../api/contract';
 import { metaString, type AuthFailure } from '../lib/errors';
@@ -33,7 +33,7 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
     </AuthAlertAction>
   ) : undefined;
   const support = (
-    <AuthAlertAction icon="help" href={ROUTES.help}>
+    <AuthAlertAction icon="help" href={PLACEHOLDER_HREF}>
       {t('Common.contactSupport')}
     </AuthAlertAction>
   );
@@ -107,7 +107,7 @@ export function ServerAlert({ title, onRetry }: { title: string; onRetry?: () =>
       }
       footnote={t.rich('Common.supportNote', {
         link: (chunks) => (
-          <TextLink href={ROUTES.help} className="font-medium">
+          <TextLink href={PLACEHOLDER_HREF} className="font-medium">
             {chunks}
           </TextLink>
         ),
