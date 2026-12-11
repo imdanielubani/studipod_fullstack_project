@@ -44,7 +44,7 @@
       "backToLogIn": "Back to log in",
       "dismiss": "Dismiss notification",
       "tryAgainLink": "Try again",
-      "emailInvalid": "Enter a valid email address, like name@example.com",
+      "emailInvalid": "Enter a valid email address.",
       "passwordRequired": "Enter your password to continue",
       "passwordPlaceholder": "Enter your password",
       "networkTitle": "We can’t connect to StudiPod",
