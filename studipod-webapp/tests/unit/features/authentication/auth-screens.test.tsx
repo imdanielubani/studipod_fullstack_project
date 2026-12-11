@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ForgotPasswordForm } from '@/features/authentication/components/forgot-password-form';
 import { LogInForm } from '@/features/authentication/components/log-in-form';
 import { SignUpForm } from '@/features/authentication/components/sign-up-form';
 import { messages } from '@/i18n/messages';
@@ -49,7 +50,7 @@ describe('SignUpForm', () => {
     expect(screen.getByText('Enter your last name')).toBeTruthy();
     expect(screen.getByText('Enter a valid email address.')).toBeTruthy();
     expect(
-      screen.getByText('To create an account, agree to the Terms of Service and Privacy Policy'),
+      screen.getByText('Agree to the Terms of Service and Privacy Policy to create your account'),
     ).toBeTruthy();
   });
 
@@ -93,6 +94,18 @@ describe('SignUpForm', () => {
 });
 
 describe('LogInForm', () => {
+  it('puts Forgot password under the password, beside Keep me logged in', () => {
+    renderWithIntl(<LogInForm reason={null} next={null} />);
+
+    const forgot = screen.getByRole('link', { name: 'Forgot password?' });
+    const keep = screen.getByLabelText('Keep me logged in for 30 days');
+    const password = screen.getByLabelText('Password', { exact: true });
+    expect(forgot.getAttribute('href')).toBe('/forgot-password');
+    // Document order: password field, then the checkbox, then the link.
+    expect(password.compareDocumentPosition(keep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(keep.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('says how many tries are left after a wrong password', async () => {
     renderWithIntl(<LogInForm reason={null} next={null} />);
 
@@ -140,5 +153,16 @@ describe('LogInForm', () => {
 
     expect(screen.getByText('You’ve been logged out')).toBeTruthy();
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('daniel.ubani@nhs.net');
+  });
+});
+
+describe('ForgotPasswordForm', () => {
+  it('starts with a way back to Log in, above the heading', () => {
+    renderWithIntl(<ForgotPasswordForm />);
+
+    const back = screen.getByRole('link', { name: 'Back to log in' });
+    const heading = screen.getByRole('heading', { name: 'Reset your password' });
+    expect(back.getAttribute('href')).toBe('/login');
+    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

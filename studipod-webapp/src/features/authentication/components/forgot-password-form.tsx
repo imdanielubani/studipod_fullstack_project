@@ -15,7 +15,7 @@ import { ROUTES } from '@/constants/routes';
 import { loadAuthApi } from '../api';
 import { classifyAuthError, type AuthFailure } from '../lib/errors';
 import { forgotPasswordSchema, type ForgotPasswordValues } from '../schemas/auth-schemas';
-import { AuthFooterLink, AuthHeading, AuthNote, TextAction } from './auth-parts';
+import { AuthBackLink, AuthHeading, AuthNote, TextAction } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert, ServerAlert, useMessageKey } from './failure-alert';
 
@@ -104,6 +104,7 @@ export function ForgotPasswordForm() {
 
   return (
     <AuthShell>
+      <AuthBackLink href={ROUTES.login}>{t('Common.backToLogIn')}</AuthBackLink>
       <AuthHeading
         badge={<IconBadge icon="/icons/ui/lock-28-brand.svg" size="md" tone="brand" />}
         title={t('Forgot.title')}
@@ -142,9 +143,6 @@ export function ForgotPasswordForm() {
         </Button>
       </form>
 
-      <AuthFooterLink lead={t('Forgot.remembered')} href={ROUTES.login}>
-        {t('Common.backToLogIn')}
-      </AuthFooterLink>
       <AuthNote>{t('Forgot.ssoNote')}</AuthNote>
     </AuthShell>
   );

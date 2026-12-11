@@ -31,7 +31,7 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
     expect(screen.getByText('Google sign-in didn’t go through')).toBeTruthy();
     expect(
       screen.getByText(
-        'Google didn’t share your email address with StudiPod. Try again and allow access to your email, or log in with your email.',
+        'Google didn’t share your email address with StudiPod. Try again and allow access to your email, or log in with your email and password.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Something went wrong')).toBeNull();
@@ -45,7 +45,7 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
     expect(screen.getByText('Apple sign-in didn’t go through')).toBeTruthy();
     expect(
       screen.getByText(
-        'Your Apple email address isn’t verified yet. Verify it with Apple and try again, or log in with your email.',
+        'Your Apple email address isn’t verified yet. Verify it with Apple and try again, or log in with your email and password.',
       ),
     ).toBeTruthy();
   });
@@ -55,7 +55,7 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
 
     expect(
       screen.getByText(
-        'We couldn’t confirm your Google sign-in. Try again, or log in with your email.',
+        'We couldn’t confirm your Google sign-in. Try again, or log in with your email and password.',
       ),
     ).toBeTruthy();
   });

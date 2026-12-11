@@ -18,7 +18,7 @@ import { AUTH_ERROR_CODES, loadAuthApi } from '../api';
 import { classifyAuthError, type AuthFailure } from '../lib/errors';
 import { PASSWORD_MAX_LENGTH } from '../lib/password';
 import { resetPasswordSchema, type ResetPasswordValues } from '../schemas/auth-schemas';
-import { AuthFooterLink, AuthHeading } from './auth-parts';
+import { AuthBackLink, AuthHeading } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
 import { PasswordRules } from './password-rules';
@@ -86,6 +86,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   if (link.kind === 'expired') {
     return (
       <AuthShell>
+        <AuthBackLink href={ROUTES.login}>{t('Common.backToLogIn')}</AuthBackLink>
         <AuthHeading
           badge={<IconBadge icon="/icons/ui/clock-28-warning.svg" size="md" tone="warning" />}
           title={t('Reset.expiredTitle')}
@@ -94,13 +95,13 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
         <Button fullWidth onClick={() => router.push(ROUTES.forgotPassword)}>
           {t('Reset.sendNewLink')}
         </Button>
-        <AuthFooterLink href={ROUTES.login}>{t('Common.backToLogIn')}</AuthFooterLink>
       </AuthShell>
     );
   }
 
   return (
     <AuthShell>
+      <AuthBackLink href={ROUTES.login}>{t('Common.backToLogIn')}</AuthBackLink>
       <AuthHeading
         title={t('Reset.title')}
         subtitle={
@@ -138,7 +139,6 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
           onRetryFailure={() => setSubmitFailure(null)}
         />
       ) : null}
-      <AuthFooterLink href={ROUTES.login}>{t('Common.backToLogIn')}</AuthFooterLink>
     </AuthShell>
   );
 }

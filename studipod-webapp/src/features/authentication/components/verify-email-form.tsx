@@ -16,7 +16,7 @@ import { useSessionStore } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, loadAuthApi } from '../api';
 import { classifyAuthError, metaString, type AuthFailure } from '../lib/errors';
-import { AuthFooterLink, AuthHeading, AuthNote, TextAction } from './auth-parts';
+import { AuthHeading, AuthNote, TextAction } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert } from './failure-alert';
 
@@ -54,9 +54,27 @@ export function VerifyEmailForm() {
   const [isVerified, setIsVerified] = useState(false);
   const [resendAt, setResendAt] = useState(() => Date.now() + RESEND_COOLDOWN_MS);
   const codeRef = useRef<HTMLDivElement>(null);
+  const clearSession = useSessionStore((state) => state.clearSession);
+  const [isLeaving, setIsLeaving] = useState(false);
   const resendSeconds = useCountdown(resendAt);
   /** A new code can be requested only once the countdown has finished. */
   const canResend = resendSeconds === 0;
+
+  /**
+   * "Sign up with a different email": this unverified account is signed in, and Sign up is
+   * for signed-out visitors, so log out first (best effort) and then start again.
+   */
+  const signUpAgain = async () => {
+    setIsLeaving(true);
+    try {
+      const api = await loadAuthApi();
+      await api.logOut({ allDevices: false });
+    } catch {
+      // Leave anyway. If the API kept the session, Sign up sends them back here to retry.
+    }
+    clearSession('log-out');
+    router.push(ROUTES.signUp);
+  };
 
   const email = candidate?.email ?? null;
 
@@ -234,9 +252,12 @@ export function VerifyEmailForm() {
         <AuthNote>{t('Verify.laterBody')}</AuthNote>
       </div>
 
-      <AuthFooterLink lead={t('Verify.wrongEmail')} href={ROUTES.signUp}>
-        {t('Verify.changeEmail')}
-      </AuthFooterLink>
+      <p className="flex flex-wrap justify-center gap-1 text-body-md">
+        <span className="text-fg-secondary">{t('Verify.wrongEmail')}</span>
+        <TextAction onClick={() => void signUpAgain()} disabled={isLeaving}>
+          {t('Verify.changeEmail')}
+        </TextAction>
+      </p>
     </AuthShell>
   );
 }

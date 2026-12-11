@@ -244,17 +244,6 @@ export function LogInForm({ reason, next }: LogInFormProps) {
         />
         <PasswordField
           label={t('Common.password')}
-          labelAside={
-            isSubmitting ? (
-              <span className="text-caption font-medium text-fg-disabled">
-                {t('LogIn.forgotPassword')}
-              </span>
-            ) : (
-              <TextLink href={ROUTES.forgotPassword} className="text-caption font-medium">
-                {t('LogIn.forgotPassword')}
-              </TextLink>
-            )
-          }
           showLabel={t('Common.show')}
           hideLabel={t('Common.hide')}
           placeholder={t('Common.passwordPlaceholder')}
@@ -268,7 +257,24 @@ export function LogInForm({ reason, next }: LogInFormProps) {
             passwordRef.current = node;
           }}
         />
-        <Checkbox label={t('LogIn.keepLoggedIn')} disabled={disabled} {...register('remember')} />
+        {/* Under the password: stay logged in on the left, the way to reset it on the right. */}
+        <div className="flex items-start justify-between gap-3">
+          <Checkbox
+            label={t('LogIn.keepLoggedIn')}
+            disabled={disabled}
+            className="w-auto"
+            {...register('remember')}
+          />
+          {isSubmitting ? (
+            <span className="shrink-0 text-body-sm font-medium text-fg-disabled">
+              {t('LogIn.forgotPassword')}
+            </span>
+          ) : (
+            <TextLink href={ROUTES.forgotPassword} className="shrink-0 text-body-sm font-medium">
+              {t('LogIn.forgotPassword')}
+            </TextLink>
+          )}
+        </div>
         {isLocked ? (
           <Button type="submit" fullWidth disabled>
             {lockSeconds === null

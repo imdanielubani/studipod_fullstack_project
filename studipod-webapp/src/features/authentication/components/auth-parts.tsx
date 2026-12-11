@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 
+import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 type AuthHeadingProps = {
@@ -22,6 +23,22 @@ export function AuthHeading({ title, subtitle, badge, centred = false }: AuthHea
         {subtitle ? <p className="text-body-md text-fg-secondary">{subtitle}</p> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * "‹ Back to log in" at the top of a secondary screen (Reset password, Choose a new
+ * password), above the heading, where people look for the way back.
+ */
+export function AuthBackLink({ href, children }: { href: Route; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="-ml-1 inline-flex w-fit items-center gap-1 rounded-sm py-1 pr-1 text-body-sm font-medium text-fg-secondary transition-colors hover:text-fg focus-visible:shadow-focus focus-visible:outline-none"
+    >
+      <ShellIcon name="chev-left" size={16} />
+      {children}
+    </Link>
   );
 }
 
