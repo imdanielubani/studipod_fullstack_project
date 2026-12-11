@@ -1,10 +1,9 @@
 {
   "Location": {
     "title": "Where are you based?",
-    "subtitle": "Choose the country you live in, then your state or region. This sets your timezone automatically.",
-    "subtitleShort": "Choose the country you live in, then your state or region. This sets your timezone.",
+    "subtitle": "Choose the country you live in, then your state or region. We use it to set your timezone.",
+    "subtitleShort": "Choose your country, then your state or region. We use it to set your timezone.",
     "countryLabel": "Country",
-    "countryHint": "Choose one",
     "otherCountry": "Other country",
     "noneChosen": "None chosen",
     "countryError": "Choose your country to continue",

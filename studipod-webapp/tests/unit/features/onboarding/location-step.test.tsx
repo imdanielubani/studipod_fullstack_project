@@ -80,22 +80,31 @@ function isChosen(name: string): boolean {
 }
 
 describe('LocationStep', () => {
-  it('starts with the nine default countries as one choice, the United Kingdom chosen', async () => {
+  it('starts with the nine default countries as one required choice, none chosen', () => {
     renderStep();
 
     expect(screen.getByRole('heading', { name: 'Where are you based?' })).toBeTruthy();
-    expect(screen.getByText('Choose one')).toBeTruthy();
-    expect(within(countryGroup()).getAllByRole('radio')).toHaveLength(9);
-    expect(isChosen('United Kingdom')).toBe(true);
+    expect(screen.getByText('Required')).toBeTruthy();
+    const tiles = within(countryGroup()).getAllByRole('radio') as HTMLInputElement[];
+    expect(tiles).toHaveLength(9);
+    expect(tiles.some((tile) => tile.checked)).toBe(false);
     expect(screen.getByRole('button', { name: 'Other country' })).toBeTruthy();
-    expect(screen.queryByText('None chosen')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.getByText('Set automatically from your region')).toBeTruthy();
-    expect(await screen.findByText('Choose your region')).toBeTruthy();
+    expect(screen.getByText('Choose a country first')).toBeTruthy();
+  });
+
+  it('asks for a country first', () => {
+    renderStep();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByText('Choose your country to continue')).toBeTruthy();
   });
 
   it('asks for a region and focuses it', async () => {
     renderStep();
+    fireEvent.click(within(countryGroup()).getByRole('radio', { name: 'United Kingdom' }));
     await screen.findByText('Choose your region');
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -107,6 +116,7 @@ describe('LocationStep', () => {
     const saveStep = await spySave();
     renderStep();
 
+    fireEvent.click(within(countryGroup()).getByRole('radio', { name: 'United Kingdom' }));
     await chooseRegion('London');
 
     expect(await screen.findByText(/^Europe\/London · GMT/)).toBeTruthy();
@@ -176,7 +186,6 @@ describe('LocationStep', () => {
     const tiles = within(countryGroup()).getAllByRole('radio');
     expect(tiles).toHaveLength(10);
     expect(isChosen('Ghana')).toBe(true);
-    expect(isChosen('United Kingdom')).toBe(false);
     expect(success).toHaveBeenCalledWith({
       id: 'location-country-set',
       title: 'Country set to Ghana',
@@ -187,6 +196,7 @@ describe('LocationStep', () => {
 
   it('keeps the country when the picker is cancelled', async () => {
     renderStep();
+    fireEvent.click(within(countryGroup()).getByRole('radio', { name: 'United Kingdom' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Other country' }));
     const dialog = await screen.findByRole('dialog', { name: 'Choose your country' });

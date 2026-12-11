@@ -1,9 +1,16 @@
 'use client';
 
-import type { ComponentType } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useSyncExternalStore, type ComponentType } from 'react';
 
 import type { OnboardingProgress } from '../api';
-import type { StepId } from '../lib/steps';
+import {
+  ONBOARDING_ROUTES,
+  blockingStep,
+  isEditingFromSetup,
+  stepRoute,
+  type StepId,
+} from '../lib/steps';
 import { ExamDaysStep } from '../steps/exam-days-step';
 import { ExamStep } from '../steps/exam-step';
 import { LocationStep } from '../steps/location-step';
@@ -22,13 +29,45 @@ const STEPS: Record<StepId, ComponentType<StepProps>> = {
   location: LocationStep,
   profession: ProfessionStep,
   exam: ExamStep,
+  'exam-days': ExamDaysStep,
   subjects: SubjectsStep,
   'study-style': StudyStyleStep,
-  'exam-days': ExamDaysStep,
   visibility: VisibilityStep,
 };
 
+const noSubscription = () => () => undefined;
+
+/** `?from=setup`, read without touching `window` during the server render. */
+function useIsEditingFromSetup(): boolean {
+  return useSyncExternalStore(noSubscription, isEditingFromSetup, () => false);
+}
+
 export function OnboardingStepView({ step }: { step: StepId }) {
+  return <StepGate>{(progress) => <GuardedStep step={step} progress={progress} />}</StepGate>;
+}
+
+/**
+ * Opens a step only when it makes sense to:
+ * - set-up already finished: back to All set (unless a step was opened from there to change
+ *   one answer);
+ * - a required step (location, exam) still unanswered before this one: to that step.
+ */
+function GuardedStep({ step, progress }: { step: StepId; progress: OnboardingProgress }) {
+  const router = useRouter();
+  const isEditing = useIsEditingFromSetup();
+  const destination =
+    progress.isFinished && !isEditing
+      ? ONBOARDING_ROUTES.allSet
+      : (() => {
+          const blocked = blockingStep(step, progress.answers);
+          return blocked ? stepRoute(blocked) : null;
+        })();
+
+  useEffect(() => {
+    if (destination) router.replace(destination);
+  }, [destination, router]);
+
+  if (destination) return null;
   const Step = STEPS[step];
-  return <StepGate>{(progress) => <Step progress={progress} />}</StepGate>;
+  return <Step progress={progress} />;
 }

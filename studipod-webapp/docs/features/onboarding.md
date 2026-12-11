@@ -24,15 +24,38 @@ Design `11 · Onboarding & Profile Setup`. Code: `src/features/onboarding`, rout
 Every step renders inside `StepFrame`: title, content, Back, Skip and the primary button,
 with "Saving…" and "Try again".
 
+The steps, in order: Welcome, Location, Profession, Your exam, Exam days, Subjects & weak
+areas, Study style, Visibility. Exam days follows the exam it belongs to.
+
+## Rules
+
+- **Required steps:** Location and Your exam (marked "Required"). Opening any later step
+  before they're answered, by its address or otherwise, goes to the first one missing
+  (`blockingStep` in `lib/steps.ts`). Finding partners does the same.
+- **After set-up:** the steps send a finished candidate to All set, except a step opened
+  from there with `?from=setup` to change one answer.
+- **Nothing is chosen for the candidate:** no country, study language, session length or
+  partner level is preselected; the profile only holds answers they gave. Continue asks
+  for what is missing; Skip leaves the step for later.
+- **Exam days:** Continue with no days asks "Skip exam days?", the same as Skip.
+- **Save & exit:** saves the open step when it is complete enough to save (each step
+  registers its answer with `useExitDraft`), then goes to Home. If that save fails, the
+  popup offers Try again or Leave without saving. Home shows "Finish setting up your
+  profile · Continue setup" until set-up is finished, and the Home welcome popup waits
+  until then too.
+- **Start again (Welcome back):** a link under the saved summary, not the Back button,
+  and it asks before clearing every answer.
+
 ## Step notes
 
-- **Where you are:** one country, from nine tiles or "Other country" (a search of all 195;
+- **Location:** one country, from nine tiles or "Other country" (a search of all 195;
   a popup on tablet and desktop, a full screen on phones). A country found by search joins
   the tiles, chosen, with "Country set to …". The region or state then sets the timezone.
 - **Profession:** Category first (Medical, Tech, Art, Law, Business & finance, …), then a
-  profession from that category with search and "Request it". A saved profession brings
-  back its category; a new category clears the profession.
-- **Study style:** 30, 45, 60, 90 min or Custom. Custom opens a centred popup
+  profession from that category with search. "Can't find your profession? Request it"
+  under the fields opens a request popup (also offered when a search finds nothing). A
+  saved profession brings back its category; a new category clears the profession.
+- **Study style:** a study language (up to three), then 30, 45, 60, 90 min or Custom. Custom opens a centred popup
   for 5 to 180 whole minutes; once set, "Custom: 75 minutes · Change" shows under the
   control. Cancelling a first custom length keeps the previous length.
 
@@ -50,7 +73,8 @@ The tokens and utilities are described in `src/app/globals.css` (motion section)
 ## Development mock
 
 With `NEXT_PUBLIC_AUTH_MOCK=true` the mock in `api/mock-onboarding-api.ts` serves the
-catalogues and keeps answers in memory for the page session. To try the failure states:
+catalogues and keeps answers in memory for the page session, so reloading the page starts
+again from Location (the step guard sends you there). To try the failure states:
 
 - Typing a subject containing "fail" makes saving fail once.
 - An exam other than Final FRCA or USMLE Step 2 CK finds no partners.

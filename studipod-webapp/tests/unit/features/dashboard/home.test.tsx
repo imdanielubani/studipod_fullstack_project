@@ -92,6 +92,25 @@ describe('sample session timing', () => {
 });
 
 describe('HomeDashboard', () => {
+  it('offers Continue setup to a candidate who left profile set-up early', () => {
+    const session = useSessionStore.getState().session!;
+    useSessionStore.setState({
+      session: { ...session, candidate: { ...session.candidate, onboardingCompleted: false } },
+    });
+    renderHome();
+
+    expect(screen.getByText('Finish setting up your profile')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Continue setup' }).getAttribute('href')).toBe(
+      '/onboarding',
+    );
+  });
+
+  it('shows no set-up prompt once set-up is finished', () => {
+    renderHome();
+
+    expect(screen.queryByText('Finish setting up your profile')).toBeNull();
+  });
+
   it('greets the candidate and shows the week, the next session, partners and groups', () => {
     renderHome();
 

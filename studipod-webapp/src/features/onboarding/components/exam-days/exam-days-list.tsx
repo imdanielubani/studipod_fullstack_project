@@ -16,7 +16,8 @@ type ExamDaysListProps = {
 
 /**
  * "Your exam days" (design 2.5): a count beside the heading, then one card per picked day
- * (sorted by date), or the "No exam days yet" box; the timezone footnote closes the column.
+ * (sorted by date), or the "No exam days yet" box; the timezone footnote sits right under
+ * them.
  */
 export function ExamDaysList({ days, timeZone, onChange, onRemove }: ExamDaysListProps) {
   const t = useTranslations('Onboarding.ExamDays');
@@ -39,13 +40,10 @@ export function ExamDaysList({ days, timeZone, onChange, onRemove }: ExamDaysLis
       </div>
 
       {days.length === 0 ? (
-        <>
-          <div className="flex animate-fade-in flex-col gap-1.5 rounded-lg bg-subtle p-4">
-            <p className="text-body-sm font-medium text-fg">{t('emptyTitle')}</p>
-            <p className="text-body-sm text-fg-secondary">{t('emptyBody')}</p>
-          </div>
-          <span aria-hidden className="hidden h-[100px] lg:block" />
-        </>
+        <div className="flex animate-fade-in flex-col gap-1.5 rounded-lg bg-subtle p-4">
+          <p className="text-body-sm font-medium text-fg">{t('emptyTitle')}</p>
+          <p className="text-body-sm text-fg-secondary">{t('emptyBody')}</p>
+        </div>
       ) : (
         <ul className="flex flex-col gap-3 md:gap-2">
           {days.map((day) => (

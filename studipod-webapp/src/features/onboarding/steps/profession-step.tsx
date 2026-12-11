@@ -5,12 +5,15 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { SelectField, type SelectOption } from '@/components/ui/select-field';
+import { TextAction } from '@/features/authentication/components/auth-parts';
 
 import { loadOnboardingApi, type CatalogueItem } from '../api';
 import type { StepProps } from '../components/onboarding-step-view';
 import { ProfessionNoResults } from '../components/profession/profession-no-results';
+import { RequestProfessionDialog } from '../components/profession/request-profession-dialog';
 import { useDebouncedValue } from '../components/profession/use-debounced-value';
 import { StepFrame } from '../components/step-frame';
+import { useExitDraft } from '../hooks/use-exit-draft';
 import { onboardingKeys, useSaveStep } from '../hooks/use-onboarding';
 
 /** Wait this long after the last keystroke before searching the catalogue. */
@@ -47,6 +50,7 @@ export function ProfessionStep({ progress }: StepProps) {
     saved?.educationLevelId ?? null,
   );
   const [query, setQuery] = useState('');
+  const [isRequestOpen, setIsRequestOpen] = useState(false);
   const debouncedQuery = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
 
   const savedProfession = useQuery({
@@ -113,6 +117,10 @@ export function ProfessionStep({ progress }: StepProps) {
     setChosen(professionItems.find((item) => item.id === id) ?? null);
   };
 
+  useExitDraft('profession', () =>
+    professionId || educationLevelId ? { professionId, educationLevelId } : null,
+  );
+
   return (
     <StepFrame
       title={t('title')}
@@ -163,7 +171,14 @@ export function ProfessionStep({ progress }: StepProps) {
         disabled={educationLevels.isPending}
         error={educationLevels.isError ? t('loadError') : undefined}
       />
-      <p className="text-body-sm leading-5 text-fg-secondary md:leading-6">{t('helper')}</p>
+      {/* The same place and wording as "Can't find your exam? Request it" on the exam step. */}
+      <p className="inline-flex flex-wrap items-center gap-1 text-body-md text-fg-secondary">
+        {t('cantFind')}
+        <TextAction onClick={() => setIsRequestOpen(true)} className="text-body-md">
+          {t('requestIt')}
+        </TextAction>
+      </p>
+      <RequestProfessionDialog open={isRequestOpen} onClose={() => setIsRequestOpen(false)} />
     </StepFrame>
   );
 }

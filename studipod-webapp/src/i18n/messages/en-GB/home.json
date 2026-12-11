@@ -165,6 +165,9 @@
       "back": "Back",
       "next": "Next",
       "done": "Done"
-    }
+    },
+    "setupTitle": "Finish setting up your profile",
+    "setupBody": "Until you finish, we can only suggest a few partners. Your answers so far are saved.",
+    "setupAction": "Continue setup"
   }
 }

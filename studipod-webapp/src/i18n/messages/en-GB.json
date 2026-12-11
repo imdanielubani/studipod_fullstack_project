@@ -252,7 +252,7 @@
     },
     "Steps": {
       "welcome": "Welcome",
-      "location": "Where you are",
+      "location": "Location",
       "profession": "Profession",
       "exam": "Your exam",
       "subjects": "Subjects & weak areas",
@@ -272,7 +272,9 @@
       "loadErrorBody": "Check your connection, then try again.",
       "loading": "Loading your profile…",
       "close": "Close",
-      "optional": "Optional"
+      "optional": "Optional",
+      "required": "Required",
+      "cancel": "Cancel"
     },
     "Welcome": {
       "title": "Welcome to StudiPod, {name}",
@@ -280,9 +282,9 @@
       "subtitle": "Let’s set up your profile so we can match you with candidates preparing for the same exam.",
       "listLabel": "What you’ll set up",
       "examTitle": "Your exam",
-      "examBody": "Pick your exam, subjects and the areas you want to practise most.",
-      "freeTitle": "When you’re free",
-      "freeBody": "Tell us when you usually study so we can match across timezones.",
+      "examBody": "Choose your exam, the subjects you’re revising and the areas you find hardest.",
+      "freeTitle": "Your exam days",
+      "freeBody": "Add the days you’re sitting your exam, so we can match you with candidates on the same dates and in nearby timezones.",
       "visibilityTitle": "Who can find you",
       "visibilityBody": "Choose who sees your profile. You can change it any time.",
       "note": "Takes about 3 minutes. Only your location and exam are required — you can skip the rest and finish later.",
@@ -291,18 +293,29 @@
     "Resume": {
       "title": "Welcome back, {name}",
       "titleNoName": "Welcome back",
-      "subtitle": "You’re on step {number} of {total}. Everything you entered last time is saved.",
+      "subtitle": "You’re on step {number} of {total}. Everything you’ve saved so far is below.",
       "savedLabel": "Saved so far",
       "next": "Next: {step}",
       "startAgain": "Start again",
-      "continue": "Continue where I left off"
+      "continue": "Continue where I left off",
+      "startAgainLead": "Want to change everything?",
+      "confirmTitle": "Start again from the beginning?",
+      "confirmBody": "This clears every answer you’ve saved so far. You can’t undo this.",
+      "confirmCancel": "Keep my answers",
+      "confirmAction": "Clear and start again",
+      "confirmClearing": "Clearing…",
+      "clearErrorTitle": "We couldn’t clear your answers"
     },
     "SaveExit": {
       "title": "Save and finish later?",
-      "body": "Your answers so far are saved. Until you finish, we can only suggest a few partners. We’ll remind you by email.",
-      "bodyShort": "Your answers so far are saved. Until you finish, we can only suggest a few partners.",
+      "body": "We’ll save this step and everything before it. Until you finish setting up, we can only suggest a few partners.",
       "keepGoing": "Keep going",
-      "confirm": "Save & exit"
+      "confirm": "Save & exit",
+      "errorTitle": "We couldn’t save this step",
+      "errorBody": "Check your connection and try again, or leave without saving this step. Earlier steps are already saved.",
+      "leaveWithoutSaving": "Leave without saving",
+      "saving": "Saving…",
+      "tryAgain": "Try again"
     }
   }
 }

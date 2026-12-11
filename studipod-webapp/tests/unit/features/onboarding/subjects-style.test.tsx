@@ -71,13 +71,13 @@ describe('SubjectsStep', () => {
   it('names the primary exam in the subtitle', async () => {
     renderStep(<SubjectsStep progress={FRCA_PROGRESS} />);
     expect(
-      await screen.findByText(/revising for Final FRCA, then add/, {}, SAVE_TIMEOUT),
+      await screen.findByText(/revising for Final FRCA, then the areas/, {}, SAVE_TIMEOUT),
     ).toBeTruthy();
   });
 
   it('falls back to “your exam” when no exam was chosen', () => {
     renderStep(<SubjectsStep progress={progressWith({})} />);
-    expect(screen.getByText(/revising for your exam, then add/)).toBeTruthy();
+    expect(screen.getByText(/revising for your exam, then the areas/)).toBeTruthy();
     expect(screen.getAllByText('None yet')).toHaveLength(2);
   });
 
@@ -166,17 +166,39 @@ describe('SubjectsStep', () => {
   });
 });
 
+/** Picks a language in the first (empty) select once the list has loaded. */
+async function chooseLanguage(name: string) {
+  const trigger = await waitFor(() => {
+    const button = screen.getByRole('button', { name: /^Study language/ }) as HTMLButtonElement;
+    if (button.disabled) throw new Error('languages still loading');
+    return button;
+  });
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('option', { name }));
+}
+
 describe('StudyStyleStep', () => {
-  it('starts from English, 60 min and similar level, and saves them', async () => {
+  it('starts with nothing chosen and asks for each answer before saving', async () => {
     const saveStep = await spyOnSave();
     renderStep(<StudyStyleStep progress={progressWith({})} />);
 
-    expect(await screen.findByRole('button', { name: /Study language English/ })).toBeTruthy();
-    expect((screen.getByRole('radio', { name: '60 min' }) as HTMLInputElement).checked).toBe(true);
-    expect(
-      (screen.getByRole('radio', { name: 'Similar level to me' }) as HTMLInputElement).checked,
-    ).toBe(true);
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: /^Study language/ }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    expect(screen.getByText('Choose a language')).toBeTruthy();
+    const checked = (screen.getAllByRole('radio') as HTMLInputElement[]).filter((r) => r.checked);
+    expect(checked).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Add another language' })).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Choose the language you study in')).toBeTruthy();
+    expect(screen.getByText('Choose how long you usually study for')).toBeTruthy();
+    expect(screen.getByText('Choose the level of partner you prefer')).toBeTruthy();
+    expect(saveStep).not.toHaveBeenCalled();
+
+    await chooseLanguage('English');
     fireEvent.click(screen.getByRole('radio', { name: '90 min' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Anyone preparing for my exam' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -193,7 +215,8 @@ describe('StudyStyleStep', () => {
   it('sets a custom session length from 5 to 180 minutes and saves it', async () => {
     const saveStep = await spyOnSave();
     renderStep(<StudyStyleStep progress={progressWith({})} />);
-    await screen.findByRole('button', { name: /Study language English/ });
+    await chooseLanguage('English');
+    fireEvent.click(screen.getByRole('radio', { name: 'Similar level to me' }));
 
     fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
     const dialog = await screen.findByRole('dialog', { name: 'Custom session length' });
@@ -231,7 +254,7 @@ describe('StudyStyleStep', () => {
 
   it('goes back to the previous length when a first custom length is cancelled', async () => {
     renderStep(<StudyStyleStep progress={progressWith({})} />);
-    await screen.findByRole('button', { name: /Study language English/ });
+    fireEvent.click(screen.getByRole('radio', { name: '60 min' }));
 
     fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
     const dialog = await screen.findByRole('dialog', { name: 'Custom session length' });
@@ -262,6 +285,7 @@ describe('StudyStyleStep', () => {
 
   it('adds up to three languages without repeats, and removes them', async () => {
     renderStep(<StudyStyleStep progress={progressWith({})} />);
+    await chooseLanguage('English');
     const add = await screen.findByRole('button', { name: 'Add another language' });
 
     fireEvent.click(add);

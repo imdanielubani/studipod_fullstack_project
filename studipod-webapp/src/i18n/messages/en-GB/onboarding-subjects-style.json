@@ -1,12 +1,12 @@
 {
   "Subjects": {
     "title": "Subjects & weak areas",
-    "subtitle": "Add the subjects you’re revising for {exam}, then add the areas you find hardest. Type one and press Enter or Add.",
-    "subtitleNoExam": "Add the subjects you’re revising for your exam, then add the areas you find hardest. Type one and press Enter or Add.",
+    "subtitle": "Add the subjects you’re revising for {exam}, then the areas you find hardest.",
+    "subtitleNoExam": "Add the subjects you’re revising for your exam, then the areas you find hardest.",
     "subjectsLabel": "Subjects you’re revising",
-    "subjectsPlaceholder": "Type a subject, e.g. Pharmacology",
+    "subjectsPlaceholder": "Type a subject and press Enter, e.g. Pharmacology",
     "weakAreasLabel": "Your weak areas",
-    "weakAreasPlaceholder": "Type an area you find hard",
+    "weakAreasPlaceholder": "Type an area you find hard and press Enter",
     "counter": "{count, plural, =0 {None yet} other {# added}}",
     "add": "Add",
     "addSubject": "Add subject",
@@ -48,6 +48,9 @@
     },
     "partnerLabel": "Partner level",
     "partnerSimilar": "Similar level to me",
-    "partnerAny": "Anyone preparing for my exam"
+    "partnerAny": "Anyone preparing for my exam",
+    "languageRequired": "Choose the language you study in",
+    "sessionRequired": "Choose how long you usually study for",
+    "partnerRequired": "Choose the level of partner you prefer"
   }
 }

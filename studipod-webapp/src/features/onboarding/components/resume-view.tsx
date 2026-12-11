@@ -4,8 +4,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 
 import { NAV_BACK, NAV_FORWARD } from '@/components/motion/page-transition';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogActions } from '@/components/ui/dialog';
+import { TextAction } from '@/features/authentication/components/auth-parts';
 import { useSessionStore } from '@/stores/session-store';
 
 import { loadOnboardingApi, type OnboardingProgress } from '../api';
@@ -14,9 +19,9 @@ import { STEP_COUNT, STEP_IDS, stepNumber, stepRoute } from '../lib/steps';
 import { StepFrame } from './step-frame';
 
 /**
- * Welcome back (design: Welcome back · resume): what is saved so far and where the candidate
- * left off. "Continue where I left off" slides forward to that step; "Start again" clears the
- * answers and slides back to Welcome.
+ * Welcome back: what is saved so far and where the candidate left off. "Continue where I left
+ * off" slides forward to that step. "Start again" clears every answer, so it is a quiet link
+ * under the summary (not in the Back position) and asks first.
  */
 export function ResumeView({ progress }: { progress: OnboardingProgress }) {
   const t = useTranslations('Onboarding');
@@ -25,10 +30,12 @@ export function ResumeView({ progress }: { progress: OnboardingProgress }) {
   const firstName = useSessionStore((state) => state.session?.candidate.firstName);
   const current = progress.currentStep;
   const number = stepNumber(current);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
   const restart = useMutation({
     mutationFn: async () => (await loadOnboardingApi()).restart(),
     onSuccess: (next) => {
+      setIsConfirmOpen(false);
       queryClient.setQueryData(onboardingKeys.progress, next);
       router.push(stepRoute('welcome'), { transitionTypes: [NAV_BACK] });
     },
@@ -45,10 +52,7 @@ export function ResumeView({ progress }: { progress: OnboardingProgress }) {
       subtitle={t('Resume.subtitle', { number, total: STEP_COUNT })}
       primaryLabel={t('Resume.continue')}
       onPrimary={() => router.push(stepRoute(current), { transitionTypes: [NAV_FORWARD] })}
-      onBack={() => restart.mutate()}
-      backLabel={t('Resume.startAgain')}
       isSaving={restart.isPending}
-      hasSaveError={restart.isError}
     >
       <section
         aria-label={t('Resume.savedLabel')}
@@ -92,6 +96,53 @@ export function ResumeView({ progress }: { progress: OnboardingProgress }) {
           </li>
         </ul>
       </section>
+      <p className="flex flex-wrap items-center gap-1 text-body-md text-fg-secondary">
+        {t('Resume.startAgainLead')}
+        <TextAction onClick={() => setIsConfirmOpen(true)} className="text-body-md">
+          {t('Resume.startAgain')}
+        </TextAction>
+      </p>
+      <Dialog
+        open={isConfirmOpen}
+        labelledBy="start-again-title"
+        describedBy="start-again-body"
+        onDismiss={() => {
+          setIsConfirmOpen(false);
+          restart.reset();
+        }}
+        className="md:w-[460px]"
+      >
+        <div className="flex flex-col gap-2">
+          <h2 id="start-again-title" className="text-h3 font-semibold text-fg">
+            {t('Resume.confirmTitle')}
+          </h2>
+          <p id="start-again-body" className="text-body-md text-fg-secondary">
+            {t('Resume.confirmBody')}
+          </p>
+        </div>
+        {restart.isError ? (
+          <Alert tone="danger" title={t('Resume.clearErrorTitle')}>
+            {t('Common.loadErrorBody')}
+          </Alert>
+        ) : null}
+        <DialogActions>
+          <Button
+            variant="secondary"
+            onClick={() => setIsConfirmOpen(false)}
+            disabled={restart.isPending}
+          >
+            {t('Resume.confirmCancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isLoading={restart.isPending}
+            loadingLabel={t('Resume.confirmClearing')}
+            onClick={() => restart.mutate()}
+          >
+            {t('Resume.confirmAction')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </StepFrame>
   );
 }

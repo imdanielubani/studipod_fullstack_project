@@ -61,7 +61,8 @@ describe('onboarding steps', () => {
   it('orders the eight steps and maps URLs to them', () => {
     expect(stepNumber('welcome')).toBe(1);
     expect(stepNumber('visibility')).toBe(8);
-    expect(nextStep('exam')).toBe('subjects');
+    expect(nextStep('exam')).toBe('exam-days');
+    expect(nextStep('exam-days')).toBe('subjects');
     expect(nextStep('visibility')).toBeNull();
     expect(previousStep('welcome')).toBeNull();
     expect(stepFromPath('/onboarding/study-style')).toBe('study-style');
@@ -95,7 +96,7 @@ describe('mock onboarding API', () => {
     });
     expect(afterExam.completion).toBe(55);
     expect(afterExam.summaries.exam).toBe('Final FRCA · Sep 2027');
-    expect(afterExam.currentStep).toBe('subjects');
+    expect(afterExam.currentStep).toBe('exam-days');
   }, 15_000);
 
   it('skipping a step completes it without counting towards completion', async () => {
@@ -152,7 +153,7 @@ describe('WelcomeStep', () => {
     renderWithProviders(<WelcomeStep progress={EMPTY_PROGRESS} />);
 
     expect(screen.getByRole('heading', { name: 'Welcome to StudiPod, Daniel' })).toBeTruthy();
-    expect(screen.getByText('When you’re free')).toBeTruthy();
+    expect(screen.getByText('Your exam days')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Let’s get started' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
@@ -164,7 +165,7 @@ describe('ResumeView', () => {
       <ResumeView
         progress={{
           ...EMPTY_PROGRESS,
-          currentStep: 'subjects',
+          currentStep: 'exam-days',
           completedSteps: ['welcome', 'location', 'profession', 'exam'],
           summaries: {
             location: 'United Kingdom · London',
@@ -178,13 +179,15 @@ describe('ResumeView', () => {
 
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeTruthy();
     expect(
-      screen.getByText('You’re on step 5 of 8. Everything you entered last time is saved.'),
+      screen.getByText('You’re on step 5 of 8. Everything you’ve saved so far is below.'),
     ).toBeTruthy();
     expect(screen.getByText('Final FRCA · Sep 2027')).toBeTruthy();
-    expect(screen.getByText('Next: Subjects & weak areas')).toBeTruthy();
+    expect(screen.getByText('Next: Exam days')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
-    expect(push).toHaveBeenCalledWith('/onboarding/subjects', { transitionTypes: ['nav-forward'] });
+    expect(push).toHaveBeenCalledWith('/onboarding/exam-days', {
+      transitionTypes: ['nav-forward'],
+    });
   });
 });
 
@@ -205,7 +208,7 @@ describe('changing one answer from setup complete', () => {
 
     window.history.pushState({}, '', '/onboarding/exam-days');
     result.current.goNext();
-    expect(push).toHaveBeenLastCalledWith('/onboarding/visibility', {
+    expect(push).toHaveBeenLastCalledWith('/onboarding/subjects', {
       transitionTypes: ['nav-forward'],
     });
   });

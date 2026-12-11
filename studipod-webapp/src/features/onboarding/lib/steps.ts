@@ -1,14 +1,17 @@
 import type { Route } from 'next';
 
-/** The eight tracked onboarding steps, in order (design 11 · Onboarding & Profile Setup). */
+/**
+ * The eight tracked onboarding steps, in order. Exam days follows the exam it belongs to,
+ * so the exam, its month and its days are answered together.
+ */
 export const STEP_IDS = [
   'welcome',
   'location',
   'profession',
   'exam',
+  'exam-days',
   'subjects',
   'study-style',
-  'exam-days',
   'visibility',
 ] as const;
 
@@ -18,6 +21,20 @@ export const STEP_COUNT = STEP_IDS.length;
 
 /** Steps that must be answered; every other step after Welcome can be skipped. */
 export const REQUIRED_STEPS: readonly StepId[] = ['location', 'exam'];
+
+/**
+ * Where a candidate opening `step` must go instead, if anywhere: a step after an unanswered
+ * required step (location, exam) leads back to the first of those, so nobody reaches later
+ * steps, or the matching, without them. Earlier steps are always open for changes.
+ */
+export function blockingStep(
+  step: StepId,
+  answered: Partial<Record<StepId, unknown>>,
+): StepId | null {
+  const missing = REQUIRED_STEPS.find((required) => !answered[required]);
+  if (!missing) return null;
+  return STEP_IDS.indexOf(step) > STEP_IDS.indexOf(missing) ? missing : null;
+}
 
 export const ONBOARDING_ROUTES = {
   entry: '/onboarding' as Route,

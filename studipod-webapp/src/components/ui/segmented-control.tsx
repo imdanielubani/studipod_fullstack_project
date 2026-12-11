@@ -36,10 +36,10 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const generatedName = useId();
   const groupName = name ?? generatedName;
-  const index = Math.max(
-    0,
-    options.findIndex((option) => option.value === value),
-  );
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  // No highlight until something is chosen (an unanswered question shows no answer).
+  const hasSelection = selectedIndex >= 0;
+  const index = Math.max(0, selectedIndex);
   const count = options.length;
 
   return (
@@ -51,7 +51,10 @@ export function SegmentedControl<T extends string>({
     >
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 rounded-md bg-surface shadow-elevation-xs transition-transform duration-220 ease-in-out"
+        className={cn(
+          'absolute inset-y-1 left-1 rounded-md bg-surface shadow-elevation-xs transition-[transform,opacity] duration-220 ease-in-out',
+          !hasSelection && 'opacity-0',
+        )}
         style={{
           width: `calc((100% - 8px - ${(count - 1) * 4}px) / ${count})`,
           transform: `translateX(calc(${index} * (100% + 4px)))`,

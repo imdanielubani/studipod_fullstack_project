@@ -20,6 +20,7 @@ import { SkipExamDaysDialog } from '../components/exam-days/skip-exam-days-dialo
 import { usePrimaryExamName } from '../components/exam-days/use-exam-days-format';
 import type { StepProps } from '../components/onboarding-step-view';
 import { StepFrame } from '../components/step-frame';
+import { useExitDraft } from '../hooks/use-exit-draft';
 import { useSaveStep } from '../hooks/use-onboarding';
 
 /**
@@ -58,7 +59,16 @@ export function ExamDaysStep({ progress }: StepProps) {
     setDays((current) => current.map((day) => (day.date === next.date ? next : day)));
   };
 
+  useExitDraft('exam-days', () =>
+    days.length > 0 && days.every((day) => isTimeRangeValid(day)) ? { days } : null,
+  );
+
   const onContinue = () => {
+    // Continue with no days is a skip in disguise: ask the same question Skip asks.
+    if (days.length === 0) {
+      setIsSkipOpen(true);
+      return;
+    }
     if (days.some((day) => !isTimeRangeValid(day))) {
       contentRef.current?.querySelector<HTMLSelectElement>('[data-invalid-end]')?.focus();
       return;

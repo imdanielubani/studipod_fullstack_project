@@ -25,6 +25,7 @@ import { ExamSummaryCard } from '../components/exam/exam-summary-card';
 import { PRESELECTED_COUNTRY } from '../components/location/location-data';
 import type { StepProps } from '../components/onboarding-step-view';
 import { StepFrame } from '../components/step-frame';
+import { useExitDraft } from '../hooks/use-exit-draft';
 import { onboardingKeys, useSaveStep } from '../hooks/use-onboarding';
 
 /** Onboarding takes a primary exam and at most one more. */
@@ -144,6 +145,12 @@ export function ExamStep({ progress }: StepProps) {
     setHasChanged(true);
   };
 
+  useExitDraft('exam', () => {
+    const chosen = drafts.flatMap(({ examId, month }) => (examId ? [{ examId, month }] : []));
+    if (chosen.length === 0 && requested.length === 0) return null;
+    return { exams: chosen, ...(requested.length > 0 ? { requestedExams: requested } : {}) };
+  });
+
   const onContinue = () => {
     if (exams.isPending) return;
     const chosen = drafts.flatMap(({ examId, month }) => (examId ? [{ examId, month }] : []));
@@ -182,6 +189,7 @@ export function ExamStep({ progress }: StepProps) {
       onRequest={openRequest}
       error={errorKey === draft.key ? t('examRequired') : undefined}
       examRef={examRef}
+      isRequired={draft.key === drafts[0]?.key && requested.length === 0}
     />
   );
 

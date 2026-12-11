@@ -87,7 +87,7 @@ describe('ExamDaysStep', () => {
     expect(screen.getByRole('heading', { name: 'When are your exam days?' })).toBeTruthy();
     expect(
       await screen.findByText(
-        'Pick every day you’re sitting Final FRCA — one day or ten, it’s up to you. Then choose a time for each day.',
+        'Select every day you’re sitting Final FRCA, then choose a time for each day.',
         {},
         { timeout: 3_000 },
       ),
@@ -196,14 +196,15 @@ describe('ExamDaysStep', () => {
     );
   });
 
-  it('saves with no days picked', async () => {
+  it('asks the skip question when Continue is pressed with no days picked', async () => {
     const api = await loadOnboardingApi();
     const saveStep = vi.spyOn(api, 'saveStep');
     renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    await waitFor(() => expect(saveStep).toHaveBeenCalledWith('exam-days', { days: [] }));
+    expect(screen.getByRole('dialog', { name: 'Skip exam days?' })).toBeTruthy();
+    expect(saveStep).not.toHaveBeenCalled();
   });
 
   it('moves through the grid with the keyboard', () => {

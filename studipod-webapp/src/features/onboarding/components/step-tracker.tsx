@@ -18,7 +18,8 @@ type StepTrackerProps = {
 /**
  * Vertical tracker in the desktop sidebar: a 28px circle per step joined by 2×14 connectors.
  * Completed steps show a white tick on blue with their saved answer; the current step is a
- * white circle with "In progress"; the rest are translucent. Circles and connectors ease to
+ * white circle with "In progress"; the rest are dimmed white (not link-blue: the tracker
+ * shows progress and isn't clickable). Circles and connectors ease to
  * their new colour as the candidate moves on.
  */
 export function StepTracker({ current, completed, summaries }: StepTrackerProps) {
@@ -47,7 +48,7 @@ export function StepTracker({ current, completed, summaries }: StepTrackerProps)
                   'transition-[background-color,border-color,color] duration-300 ease-out',
                   isDone && 'border-transparent bg-action-primary',
                   isCurrent && 'border-transparent bg-surface text-link',
-                  !isDone && !isCurrent && 'border-white/18 bg-white/8 text-on-sidebar-muted',
+                  !isDone && !isCurrent && 'border-white/18 bg-white/8 text-white/60',
                 )}
               >
                 {isDone ? (
@@ -67,7 +68,7 @@ export function StepTracker({ current, completed, summaries }: StepTrackerProps)
                 <span
                   className={cn(
                     'text-body-md font-medium transition-colors duration-300 ease-out',
-                    isDone || isCurrent ? 'text-on-brand' : 'text-on-sidebar-muted',
+                    isDone || isCurrent ? 'text-on-brand' : 'text-white/60',
                   )}
                 >
                   {t(`Steps.${step}`)}

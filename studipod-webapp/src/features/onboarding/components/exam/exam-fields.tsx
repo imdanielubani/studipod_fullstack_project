@@ -15,6 +15,8 @@ export type ExamDraft = {
 };
 
 type ExamFieldsProps = {
+  /** The first exam is required (unless one has been requested): shows \"Required\". */
+  isRequired?: boolean;
   draft: ExamDraft;
   examOptions: readonly SelectOption[];
   monthOptions: readonly SelectOption[];
@@ -33,6 +35,7 @@ export function ExamFields({
   onRequest,
   error,
   examRef,
+  isRequired = false,
 }: ExamFieldsProps) {
   const t = useTranslations('Onboarding.Exam');
   const common = useTranslations('Onboarding.Common');
@@ -42,6 +45,7 @@ export function ExamFields({
       <SelectField
         id={`${draft.key}-exam`}
         label={t('examLabel')}
+        hint={isRequired ? common('required') : undefined}
         placeholder={t('examPlaceholder')}
         sheetTitle={t('examSheetTitle')}
         closeLabel={common('close')}

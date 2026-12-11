@@ -18,10 +18,10 @@ import { CountryTile } from '../components/location/country-tile';
 import {
   DEFAULT_COUNTRIES,
   PHONE_HIDDEN_COUNTRIES,
-  PRESELECTED_COUNTRY,
   createCountryLookup,
 } from '../components/location/location-data';
 import { TimezoneField } from '../components/location/timezone-field';
+import { useExitDraft } from '../hooks/use-exit-draft';
 import { onboardingKeys, useSaveStep } from '../hooks/use-onboarding';
 
 /** Where the candidate lives: region and timezone belong to the chosen country. */
@@ -42,7 +42,8 @@ export function LocationStep({ progress }: StepProps) {
 
   const saved = progress.answers.location;
   const [country, setCountry] = useState<CountryCode | null>(
-    () => saved?.homeCountry ?? PRESELECTED_COUNTRY,
+    // Nothing is chosen for the candidate; a guess would be wrong for most of the world.
+    () => saved?.homeCountry ?? null,
   );
   const [extraTile, setExtraTile] = useState<CountryCode | null>(() =>
     saved && !DEFAULT_COUNTRIES.includes(saved.homeCountry) ? saved.homeCountry : null,
@@ -77,6 +78,13 @@ export function LocationStep({ progress }: StepProps) {
 
   const countryError = showErrors && !country ? t('countryError') : null;
   const regionError = showErrors && country && !region ? t('regionError') : null;
+
+  // Save & exit keeps a complete answer on this step too.
+  useExitDraft('location', () =>
+    country && region && timezone
+      ? { countries: [country], homeCountry: country, regionId: region.id, timezone }
+      : null,
+  );
 
   const submit = () => {
     if (!country || !region || !timezone) {
@@ -121,7 +129,7 @@ export function LocationStep({ progress }: StepProps) {
           <span id={ids.country} className="text-body-md font-medium text-fg">
             {t('countryLabel')}
           </span>
-          <span className="text-caption text-fg-secondary">{t('countryHint')}</span>
+          <span className="text-caption text-fg-secondary">{tc('required')}</span>
         </div>
         <div
           role="radiogroup"

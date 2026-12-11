@@ -7,6 +7,7 @@ import type { StepProps } from '../components/onboarding-step-view';
 import { StepFrame } from '../components/step-frame';
 import { ChipInput } from '../components/subjects/chip-input';
 import { usePrimaryExamName } from '../components/subjects/use-primary-exam-name';
+import { useExitDraft } from '../hooks/use-exit-draft';
 import { useSaveStep } from '../hooks/use-onboarding';
 
 /**
@@ -25,6 +26,10 @@ export function SubjectsStep({ progress }: StepProps) {
 
   const subtitle = examName ? t('subtitle', { exam: examName }) : t('subtitleNoExam');
   const removeLabel = (name: string) => t('remove', { name });
+
+  useExitDraft('subjects', () =>
+    subjects.length > 0 || weakAreas.length > 0 ? { subjects, weakAreas } : null,
+  );
 
   return (
     <StepFrame

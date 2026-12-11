@@ -65,12 +65,32 @@ afterEach(() => {
 });
 
 describe('ProfessionStep', () => {
+  it('requests a missing profession from the link under the fields', async () => {
+    const api = await loadOnboardingApi();
+    const requestProfession = vi.spyOn(api, 'requestProfession');
+    renderStep(<ProfessionStep progress={progressWith()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request it' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Request a profession' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    expect(within(dialog).getByText('Enter the name of your profession')).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText('Profession'), {
+      target: { value: 'Physician associate' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    await waitFor(() =>
+      expect(requestProfession).toHaveBeenCalledWith({ name: 'Physician associate' }),
+    );
+  });
+
   it('asks for a category first, then saves a profession from it', async () => {
     renderStep(<ProfessionStep progress={progressWith()} />);
 
     expect(screen.getByRole('heading', { name: 'What’s your profession?' })).toBeTruthy();
-    expect(screen.getByText(/Choose your category first/)).toBeTruthy();
-    expect(screen.getByText(/Lists are kept up to date by StudiPod/)).toBeTruthy();
+    expect(screen.getByText(/Choose a category, then your profession/)).toBeTruthy();
+    expect(screen.getByText('Can’t find your profession?')).toBeTruthy();
     const profession = screen.getByRole('button', { name: /^Profession/ }) as HTMLButtonElement;
     expect(profession.disabled).toBe(true);
     expect(within(profession).getByText('Choose a category first')).toBeTruthy();
@@ -230,7 +250,7 @@ describe('ExamStep', () => {
 
     expect(
       screen.getByText(
-        'Showing exams in the United Kingdom. You can add more from the Exam directory later.',
+        'Showing exams in the United Kingdom. You can add more exams later from the Exam directory.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Loading exams for the United Kingdom…')).toBeTruthy();

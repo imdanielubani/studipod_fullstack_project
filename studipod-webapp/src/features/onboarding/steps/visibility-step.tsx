@@ -11,6 +11,7 @@ import { usePrimaryExamName } from '../components/exam-days/use-exam-days-format
 import type { StepProps } from '../components/onboarding-step-view';
 import { StepFrame } from '../components/step-frame';
 import { VisibilityPreview } from '../components/visibility/visibility-preview';
+import { useExitDraft } from '../hooks/use-exit-draft';
 import { useSaveStep } from '../hooks/use-onboarding';
 
 /**
@@ -28,6 +29,13 @@ export function VisibilityStep({ progress }: StepProps) {
   const [showExamDate, setShowExamDate] = useState(saved?.showExamDate ?? true);
 
   const examName = usePrimaryExamName(progress) ?? t('examFallback');
+
+  useExitDraft('visibility', () => ({
+    visibility,
+    showProfession,
+    showEducationLevel,
+    showExamDate,
+  }));
 
   return (
     <StepFrame
@@ -61,8 +69,11 @@ export function VisibilityStep({ progress }: StepProps) {
               />
             ))}
           </div>
-          <fieldset className="flex flex-col gap-4">
-            <legend className="sr-only">{t('detailsLabel')}</legend>
+          {/* Its own titled group under a rule, so the switches don't read as more options. */}
+          <fieldset className="flex flex-col gap-4 border-t border-line pt-5">
+            <legend className="float-left mb-1 w-full text-body-md font-medium text-fg">
+              {t('detailsLabel')}
+            </legend>
             <Switch
               label={t('showProfession')}
               checked={showProfession}

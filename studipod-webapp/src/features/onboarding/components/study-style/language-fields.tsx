@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { SelectField, type SelectOption } from '@/components/ui/select-field';
 import { cn } from '@/lib/utilities/cn';
@@ -26,6 +26,8 @@ type LanguageFieldsProps = {
   addText: string;
   placeholder: string;
   closeLabel: string;
+  /** Shown under the first select when Continue is pressed with no language chosen. */
+  firstError?: ReactNode;
 };
 
 /** Next free id for a new row (ids only key the rows; they are never saved). */
@@ -54,6 +56,7 @@ export function LanguageFields({
   addText,
   placeholder,
   closeLabel,
+  firstError,
 }: LanguageFieldsProps) {
   const addRef = useRef<HTMLButtonElement>(null);
   const focusAdd = useRef(false);
@@ -67,7 +70,12 @@ export function LanguageFields({
 
   const chosen = new Set(rows.map((row) => row.code));
   const firstFree = languages.find((language) => !chosen.has(language.code));
-  const canAdd = rows.length < MAX_LANGUAGES && Boolean(firstFree) && !isLoading;
+  // Another language only once every row has one (no stack of empty selects).
+  const canAdd =
+    rows.length < MAX_LANGUAGES &&
+    rows.every((row) => row.code !== '') &&
+    Boolean(firstFree) &&
+    !isLoading;
 
   const optionsFor = (code: string): readonly SelectOption[] =>
     languages
@@ -100,6 +108,7 @@ export function LanguageFields({
             value={row.code}
             onChange={(code) => update(row.id, code)}
             disabled={disabled || isLoading}
+            error={index === 0 ? firstError : undefined}
             labelAside={
               index > 0 ? (
                 <button

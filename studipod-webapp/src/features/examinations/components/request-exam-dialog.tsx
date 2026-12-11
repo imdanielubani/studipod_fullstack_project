@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
 import { Alert } from '@/components/ui/alert';
+import { BodyPortal } from '@/components/ui/body-portal';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { SelectField } from '@/components/ui/select-field';
@@ -65,10 +66,12 @@ type RequestExamDialogProps = {
 export function RequestExamDialog({ open, onClose, ...formProps }: RequestExamDialogProps) {
   const titleId = useId();
   return (
-    <Dialog open={open} labelledBy={titleId} onDismiss={onClose} className="md:w-[460px]">
-      {/* The dialog mounts its content only while shown, so each opening starts afresh. */}
-      <RequestExamForm titleId={titleId} onClose={onClose} {...formProps} />
-    </Dialog>
+    <BodyPortal>
+      <Dialog open={open} labelledBy={titleId} onDismiss={onClose} className="md:w-[460px]">
+        {/* The dialog mounts its content only while shown, so each opening starts afresh. */}
+        <RequestExamForm titleId={titleId} onClose={onClose} {...formProps} />
+      </Dialog>
+    </BodyPortal>
   );
 }
 

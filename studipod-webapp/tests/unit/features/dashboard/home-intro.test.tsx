@@ -72,6 +72,19 @@ describe('Home intro, once per account', () => {
     await waitFor(() => expect(markHomeIntroSeen).toHaveBeenCalledTimes(1));
   });
 
+  it('waits until profile set-up is finished', () => {
+    useSessionStore.setState({
+      session: {
+        accessToken: 'token',
+        accessTokenExpiresAt: '2026-12-05T10:15:00.000Z',
+        candidate: { ...CANDIDATE, onboardingCompleted: false },
+      },
+    });
+    renderIntro();
+
+    expect(welcomeTitle()).toBeNull();
+  });
+
   it('never shows for an account that has seen it on any device, or when signed out', () => {
     signIn(true);
     const { unmount } = renderIntro();

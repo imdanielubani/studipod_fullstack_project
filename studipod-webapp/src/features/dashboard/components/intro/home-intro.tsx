@@ -23,8 +23,9 @@ type Stage = 'welcome' | TourStep;
 
 /**
  * New-candidate intro (design "new user intro"): the welcome popup, then an optional
- * three-step tour of Find partners, Sessions and Messages. Shown once per account: until
- * the account's `homeIntroSeen` is true, on whichever device the candidate opens Home.
+ * three-step tour of Find partners, Sessions and Messages. Shown once per account, after
+ * profile set-up is finished: until the account's `homeIntroSeen` is true, on whichever
+ * device the candidate opens Home.
  * Skipping or finishing at any point saves it to the account.
  */
 export function HomeIntro({ isForced, firstName, exam }: HomeIntroProps) {
@@ -37,7 +38,10 @@ export function HomeIntro({ isForced, firstName, exam }: HomeIntroProps) {
     retry: SAVE_RETRIES,
   });
 
-  const isDue = isForced || (candidate !== undefined && !candidate.homeIntroSeen);
+  // "Your profile is ready" waits until set-up is finished (Save & exit lands here early).
+  const isDue =
+    isForced ||
+    (candidate !== undefined && candidate.onboardingCompleted && !candidate.homeIntroSeen);
   const isOpen = isDue && !isDone;
 
   const finish = () => {
