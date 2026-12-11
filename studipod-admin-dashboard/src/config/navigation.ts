@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Flag,
+  Settings,
   ShieldCheck,
   Shuffle,
   Users,
@@ -27,7 +28,10 @@ export type NavPage = {
   key: string;
   label: string;
   href: string;
-  /** Permission key required to see the page (for example "users.view"). */
+  /**
+   * Permission key required to see the page (for example "users.view"), or
+   * EVERY_ADMINISTRATOR for pages anyone signed in may open.
+   */
   permission: string;
   /**
    * True when app/(dashboard)/<href>/page.tsx exists. Set it when a screen is
@@ -35,6 +39,9 @@ export type NavPage = {
    */
   hasDedicatedPage?: true;
 };
+
+/** Used as a page's permission when every administrator may open it (My profile). */
+export const EVERY_ADMINISTRATOR = 'every-administrator';
 
 export type NavGroup = {
   key: string;
@@ -384,6 +391,27 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
           { key: 'security', label: 'Security', href: '/security', permission: 'security.view' },
         ],
       },
+      {
+        key: 'settings',
+        label: 'Settings',
+        icon: Settings,
+        pages: [
+          {
+            key: 'account',
+            label: 'Account',
+            href: '/profile',
+            permission: EVERY_ADMINISTRATOR,
+            hasDedicatedPage: true,
+          },
+          {
+            key: 'email-templates',
+            label: 'Email templates',
+            href: '/settings/email-templates',
+            permission: 'emails.view',
+            hasDedicatedPage: true,
+          },
+        ],
+      },
     ],
   },
 ];
@@ -406,9 +434,9 @@ export function catchAllAddresses(sections: ReadonlyArray<NavSection> = NAVIGATI
   return pages.map((page) => page.href);
 }
 
-/** Grants access when the administrator holds the key or the wildcard "*". */
+/** Grants access when the administrator holds the key or the wildcard "*", or the page is open to everyone. */
 export function hasPermission(permissions: ReadonlyArray<string>, key: string): boolean {
-  return permissions.includes('*') || permissions.includes(key);
+  return key === EVERY_ADMINISTRATOR || permissions.includes('*') || permissions.includes(key);
 }
 
 /** Navigation reduced to what the administrator may see; empty groups and sections drop out. */

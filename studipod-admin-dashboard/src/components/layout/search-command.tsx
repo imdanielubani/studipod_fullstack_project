@@ -15,12 +15,15 @@ export type SearchDestination = { key: string; label: string; context: string; h
 export function buildSearchDestinations(sections: ReadonlyArray<NavSection>): SearchDestination[] {
   const pages = sections.flatMap((section) =>
     section.groups.flatMap((group) =>
-      group.pages.map((page) => ({
-        key: page.key,
-        label: page.label,
-        context: group.label,
-        href: page.href,
-      })),
+      // Settings › Account is the same page as My profile, listed once below.
+      group.pages
+        .filter((page) => page.href !== ACCOUNT_PAGES.profile.href)
+        .map((page) => ({
+          key: page.key,
+          label: page.label,
+          context: group.label,
+          href: page.href,
+        })),
     ),
   );
   return [

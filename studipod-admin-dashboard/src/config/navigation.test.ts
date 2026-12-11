@@ -5,6 +5,7 @@ import {
   filterNavigation,
   findNavLocation,
   findNavPageByHref,
+  EVERY_ADMINISTRATOR,
   hasPermission,
   NAVIGATION,
 } from './navigation';
@@ -12,7 +13,7 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 5 sections, 13 groups, 38 pages', () => {
+  it('matches the designed structure: 5 sections, 14 groups, 39 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
       'Intelligence',
@@ -20,8 +21,8 @@ describe('navigation config', () => {
       'Business',
       'Platform',
     ]);
-    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(13);
-    expect(allPages).toHaveLength(37);
+    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(14);
+    expect(allPages).toHaveLength(39);
     // Dashboard, Users and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)
@@ -63,6 +64,7 @@ describe('hasPermission', () => {
     expect(hasPermission(['*'], 'billing.view')).toBe(true);
     expect(hasPermission(['users.view'], 'users.verify')).toBe(false);
     expect(hasPermission([], 'dashboard.view')).toBe(false);
+    expect(hasPermission([], EVERY_ADMINISTRATOR)).toBe(true);
   });
 });
 
@@ -70,7 +72,7 @@ describe('filterNavigation', () => {
   it('keeps only permitted pages and drops empty groups and sections', () => {
     const visible = filterNavigation(['dashboard.view', 'tickets.view']);
 
-    expect(visible.map((section) => section.key)).toEqual(['operate', 'trust-safety']);
+    expect(visible.map((section) => section.key)).toEqual(['operate', 'trust-safety', 'platform']);
     expect(visible[0]?.groups.map((group) => group.key)).toEqual(['dashboard']);
     expect(visible[0]?.groups[0]?.pages.map((page) => page.key)).toEqual(['overview']);
     expect(visible[1]?.groups[0]?.pages.map((page) => page.key)).toEqual(['tickets']);
@@ -78,12 +80,17 @@ describe('filterNavigation', () => {
 
   it('shows everything for the wildcard and nothing without permissions', () => {
     expect(filterNavigation(['*'])).toHaveLength(5);
-    expect(filterNavigation([])).toEqual([]);
+    // Without permissions only Settings › Account (My profile) is left.
+    const bare = filterNavigation([]);
+    expect(bare.map((section) => section.key)).toEqual(['platform']);
+    expect(bare[0]?.groups.flatMap((group) => group.pages.map((page) => page.key))).toEqual([
+      'account',
+    ]);
   });
 
   it('does not change the source configuration', () => {
     filterNavigation([]);
-    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(13);
+    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(14);
   });
 });
 
@@ -115,6 +122,17 @@ describe('findNavLocation', () => {
       'Import & export',
     ]);
     expect(findNavLocation('/examinations/requests')?.page.key).toBe('catalogue-requests');
+  });
+
+  it('puts My profile under Settings › Account and email screens under Email templates', () => {
+    expect(findNavLocation('/profile')?.page.key).toBe('account');
+    expect(findNavLocation('/profile/security')?.page.key).toBe('account');
+    expect(findNavLocation('/settings/email-templates/staff.sign-in-code')?.page.key).toBe(
+      'email-templates',
+    );
+    expect(findNavLocation('/settings/email-templates/branding/candidate')?.group.key).toBe(
+      'settings',
+    );
   });
 
   it('finds exact pages only with findNavPageByHref', () => {

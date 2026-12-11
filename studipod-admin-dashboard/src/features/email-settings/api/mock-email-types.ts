@@ -1,0 +1,20 @@
+import type { Audience, TemplateVariable } from './contract';
+
+/** One editable email as the backend defines it (development mock only). */
+export type MockTemplateDefinition = {
+  key: string;
+  audience: Audience;
+  group: string;
+  name: string;
+  description: string;
+  variables: ReadonlyArray<TemplateVariable>;
+  fields: ReadonlyArray<{
+    key: string;
+    label: string;
+    kind: 'line' | 'text';
+    required: boolean;
+    hint: string | null;
+    defaultValue: string;
+  }>;
+  sample: Readonly<Record<string, string>>;
+};
