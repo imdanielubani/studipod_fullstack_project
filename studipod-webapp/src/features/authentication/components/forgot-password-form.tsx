@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { TextField } from '@/components/ui/text-field';
@@ -18,7 +17,7 @@ import { classifyAuthError, type AuthFailure } from '../lib/errors';
 import { forgotPasswordSchema, type ForgotPasswordValues } from '../schemas/auth-schemas';
 import { AuthFooterLink, AuthHeading, AuthNote, TextAction } from './auth-parts';
 import { AuthShell } from './auth-shell';
-import { FailureAlert, useMessageKey } from './failure-alert';
+import { FailureAlert, ServerAlert, useMessageKey } from './failure-alert';
 
 /**
  * Forgot password (design 10 · Forgot password): Default, Invalid email, Sending,
@@ -112,13 +111,7 @@ export function ForgotPasswordForm() {
       />
 
       {failure?.kind === 'server' ? (
-        <Alert
-          tone="danger"
-          title={t('Forgot.failedTitle')}
-          action={<TextAction onClick={retry}>{t('Common.tryAgainLink')}</TextAction>}
-        >
-          {t('Common.serverBody')}
-        </Alert>
+        <ServerAlert title={t('Forgot.failedTitle')} onRetry={retry} />
       ) : failure ? (
         <FailureAlert failure={failure} onRetry={retry} />
       ) : null}

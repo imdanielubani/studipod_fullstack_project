@@ -7,7 +7,6 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordField, TextField } from '@/components/ui/text-field';
@@ -20,6 +19,7 @@ import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '.
 import { useSso } from '../hooks/use-sso';
 import { classifyAuthError, metaNumber, metaString, type AuthFailure } from '../lib/errors';
 import { logInSchema, type LogInValues } from '../schemas/auth-schemas';
+import { AuthAlert, AuthAlertAction } from './auth-alert';
 import { AuthDivider, AuthFooterLink, AuthHeading, TextLink } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
@@ -170,28 +170,32 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       <AuthHeading title={t('LogIn.title')} subtitle={t('LogIn.subtitle')} />
 
       {problem?.kind === 'wrong' ? (
-        <Alert tone="danger" title={t('LogIn.wrongTitle')}>
+        <AuthAlert tone="danger" title={t('LogIn.wrongTitle')}>
           {problem.attemptsRemaining === null
             ? t('LogIn.wrongBodyNoCount')
             : t('LogIn.wrongBody', { count: problem.attemptsRemaining })}
-        </Alert>
+        </AuthAlert>
       ) : null}
       {isLocked ? (
-        <Alert
+        <AuthAlert
           tone="warning"
           title={t('LogIn.lockedTitle')}
-          action={<TextLink href={ROUTES.forgotPassword}>{t('LogIn.lockedAction')}</TextLink>}
+          actions={
+            <AuthAlertAction href={ROUTES.forgotPassword}>
+              {t('LogIn.lockedAction')}
+            </AuthAlertAction>
+          }
         >
           {t('LogIn.lockedBody')}
-        </Alert>
+        </AuthAlert>
       ) : null}
       {problem?.kind === 'has-password' ? (
-        <Alert tone="info" title={t('Sso.hasPasswordTitle')}>
+        <AuthAlert tone="info" title={t('Sso.hasPasswordTitle')}>
           {t('Sso.hasPasswordBody', {
             email: problem.notice.email,
             provider: t(`Sso.${problem.notice.provider}`),
           })}
-        </Alert>
+        </AuthAlert>
       ) : null}
       {problem?.kind === 'failure' ? (
         <FailureAlert
@@ -205,9 +209,9 @@ export function LogInForm({ reason, next }: LogInFormProps) {
         />
       ) : null}
       {isSessionExpired && !problem ? (
-        <Alert tone="info" title={t('LogIn.expiredTitle')}>
+        <AuthAlert tone="info" icon="clock" title={t('LogIn.expiredTitle')}>
           {t('LogIn.expiredBody')}
-        </Alert>
+        </AuthAlert>
       ) : null}
 
       <SsoButtons onSelect={sso.start} disabled={disabled} />

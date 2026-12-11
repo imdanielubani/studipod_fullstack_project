@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordField, TextField } from '@/components/ui/text-field';
@@ -18,6 +17,7 @@ import { useSso } from '../hooks/use-sso';
 import { classifyAuthError, type AuthFailure } from '../lib/errors';
 import { PASSWORD_MAX_LENGTH } from '../lib/password';
 import { signUpSchema, type SignUpValues } from '../schemas/auth-schemas';
+import { AuthAlert, AuthAlertAction } from './auth-alert';
 import { AuthDivider, AuthFooterLink, AuthHeading, AuthNote, TextLink } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
@@ -114,13 +114,21 @@ export function SignUpForm() {
       <AuthHeading title={t('SignUp.title')} subtitle={t('SignUp.subtitle')} />
 
       {problem?.kind === 'email-taken' ? (
-        <Alert
-          tone="danger"
+        <AuthAlert
+          tone="warning"
+          icon="user"
           title={t('SignUp.emailTakenTitle')}
-          action={<TextLink href={ROUTES.login}>{t('SignUp.emailTakenAction')}</TextLink>}
+          actions={
+            <>
+              <AuthAlertAction href={ROUTES.login}>{t('SignUp.emailTakenAction')}</AuthAlertAction>
+              <AuthAlertAction href={ROUTES.forgotPassword}>
+                {t('SignUp.emailTakenReset')}
+              </AuthAlertAction>
+            </>
+          }
         >
           {t('SignUp.emailTakenBody')}
-        </Alert>
+        </AuthAlert>
       ) : null}
       {problem?.kind === 'failure' ? (
         <FailureAlert

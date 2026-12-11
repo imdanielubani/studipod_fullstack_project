@@ -2,19 +2,21 @@
 
 import { useTranslations } from 'next-intl';
 
-import { Alert } from '@/components/ui/alert';
+import { ROUTES } from '@/constants/routes';
 
 import { AUTH_ERROR_CODES, SSO_FAILURE_REASONS, type SsoProvider } from '../api/contract';
 import { metaString, type AuthFailure } from '../lib/errors';
-import { TextAction } from './auth-parts';
+import { AuthAlert, AuthAlertAction } from './auth-alert';
+import { TextLink } from './auth-parts';
 
 /**
  * Generic problems shared by the auth screens:
- * - no connection: "Can’t reach StudiPod" with "Try again →";
+ * - no connection: "We can’t connect to StudiPod" with Try again;
  * - a provider window closed early: "Google sign-in didn’t finish";
  * - a provider sign-in the API refused: why (no email shared, email not verified);
- * - a blocked or suspended account: why it can't log in (no retry);
- * - anything else (server error, unavailable): "Something went wrong" with "Try again →".
+ * - a blocked or suspended account: why it can't log in, with Contact support (no retry);
+ * - anything else (server error, unavailable): "Something went wrong on our end" with
+ *   Try again and a line pointing to support.
  */
 type FailureAlertProps = {
   failure: AuthFailure;
@@ -26,30 +28,37 @@ type FailureAlertProps = {
 export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) {
   const t = useTranslations('Auth');
   const retry = onRetry ? (
-    <TextAction onClick={onRetry}>{t('Common.tryAgainLink')}</TextAction>
+    <AuthAlertAction icon="refresh" onClick={onRetry}>
+      {t('Common.tryAgainLink')}
+    </AuthAlertAction>
   ) : undefined;
+  const support = (
+    <AuthAlertAction icon="help" href={ROUTES.help}>
+      {t('Common.contactSupport')}
+    </AuthAlertAction>
+  );
 
   if (failure.kind === 'network') {
     return (
-      <Alert tone="danger" title={t('Common.networkTitle')} action={retry}>
+      <AuthAlert tone="danger" icon="wifi-off" title={t('Common.networkTitle')} actions={retry}>
         {t('Common.networkBody')}
-      </Alert>
+      </AuthAlert>
     );
   }
 
   if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.accountBlocked) {
     return (
-      <Alert tone="danger" title={t('LogIn.blockedTitle')}>
+      <AuthAlert tone="danger" title={t('LogIn.blockedTitle')} actions={support}>
         {t('LogIn.blockedBody')}
-      </Alert>
+      </AuthAlert>
     );
   }
 
   if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.accountSuspended) {
     return (
-      <Alert tone="danger" title={t('LogIn.suspendedTitle')}>
+      <AuthAlert tone="warning" icon="alert" title={t('LogIn.suspendedTitle')} actions={support}>
         {t('LogIn.suspendedBody')}
-      </Alert>
+      </AuthAlert>
     );
   }
 
@@ -57,9 +66,9 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
     const provider = (metaString(failure.meta, 'provider') ?? 'google') as SsoProvider;
     const name = t(`Sso.${provider}`);
     return (
-      <Alert tone="danger" title={t('Sso.closedTitle', { provider: name })}>
+      <AuthAlert tone="info" title={t('Sso.closedTitle', { provider: name })}>
         {t('Sso.closedBody', { provider: name })}
-      </Alert>
+      </AuthAlert>
     );
   }
 
@@ -73,16 +82,39 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
           ? t('Sso.failedUnverifiedBody', { provider: name })
           : t('Sso.failedBody', { provider: name });
     return (
-      <Alert tone="danger" title={t('Sso.failedTitle', { provider: name })} action={retry}>
+      <AuthAlert tone="danger" title={t('Sso.failedTitle', { provider: name })} actions={retry}>
         {body}
-      </Alert>
+      </AuthAlert>
     );
   }
 
+  return <ServerAlert title={t('Common.serverTitle')} onRetry={onRetry} />;
+}
+
+/** "Something went wrong on our end": what happened, Try again, and where to get help. */
+export function ServerAlert({ title, onRetry }: { title: string; onRetry?: () => void }) {
+  const t = useTranslations('Auth');
   return (
-    <Alert tone="danger" title={t('Common.serverTitle')} action={retry}>
+    <AuthAlert
+      tone="danger"
+      title={title}
+      actions={
+        onRetry ? (
+          <AuthAlertAction icon="refresh" onClick={onRetry}>
+            {t('Common.tryAgainLink')}
+          </AuthAlertAction>
+        ) : undefined
+      }
+      footnote={t.rich('Common.supportNote', {
+        link: (chunks) => (
+          <TextLink href={ROUTES.help} className="font-medium">
+            {chunks}
+          </TextLink>
+        ),
+      })}
+    >
       {t('Common.serverBody')}
-    </Alert>
+    </AuthAlert>
   );
 }
 

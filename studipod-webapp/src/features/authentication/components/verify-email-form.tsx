@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
-import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { OtpInput } from '@/components/ui/otp-input';
@@ -15,6 +14,7 @@ import { useSessionStore } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, loadAuthApi } from '../api';
 import { classifyAuthError, metaString, type AuthFailure } from '../lib/errors';
+import { AuthAlert, AuthAlertAction } from './auth-alert';
 import { AuthFooterLink, AuthHeading, AuthNote, TextAction, TextLink } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert } from './failure-alert';
@@ -140,22 +140,26 @@ export function VerifyEmailForm() {
       />
 
       {problem?.kind === 'wrong' ? (
-        <Alert tone="danger" title={t('Verify.wrongTitle')}>
+        <AuthAlert tone="danger" title={t('Verify.wrongTitle')}>
           {t('Verify.wrongBody')}
-        </Alert>
+        </AuthAlert>
       ) : null}
       {problem?.kind === 'too-many' ? (
-        <Alert
+        <AuthAlert
           tone="warning"
           title={t('Verify.tooManyTitle')}
-          action={
-            <TextAction onClick={() => void resend()} disabled={isResending || !canResend}>
+          actions={
+            <AuthAlertAction
+              icon="mail"
+              onClick={() => void resend()}
+              disabled={isResending || !canResend}
+            >
               {t('Verify.tooManyAction')}
-            </TextAction>
+            </AuthAlertAction>
           }
         >
           {t('Verify.tooManyBody')}
-        </Alert>
+        </AuthAlert>
       ) : null}
       {problem?.kind === 'failure' ? <FailureAlert failure={problem.failure} /> : null}
 

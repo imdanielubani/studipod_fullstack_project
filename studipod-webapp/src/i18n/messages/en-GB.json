@@ -43,14 +43,14 @@
       "password": "Password",
       "backToLogIn": "Back to log in",
       "dismiss": "Dismiss notification",
-      "tryAgainLink": "Try again →",
+      "tryAgainLink": "Try again",
       "emailInvalid": "Enter a full email address, like name@example.com",
       "passwordRequired": "Enter your password",
       "passwordPlaceholder": "Enter your password",
-      "networkTitle": "Can’t reach StudiPod",
-      "networkBody": "Check your internet connection, then try again. Nothing you typed has been lost.",
-      "serverTitle": "Something went wrong",
-      "serverBody": "Something went wrong on our side. Please try again in a moment.",
+      "networkTitle": "We can’t connect to StudiPod",
+      "networkBody": "Check your internet connection and try again. Everything you’ve entered is still here.",
+      "serverTitle": "Something went wrong on our end",
+      "serverBody": "We couldn’t complete your request. This isn’t a problem with your details — please try again in a moment.",
       "rules": {
         "length": "8+ characters",
         "letter": "A letter",
@@ -73,7 +73,9 @@
           "capitals": "Mix capital and small letters to make it stronger"
         }
       },
-      "newPasswordPlaceholder": "Create a password"
+      "newPasswordPlaceholder": "Create a password",
+      "contactSupport": "Contact support",
+      "supportNote": "If this keeps happening, <link>contact support</link>."
     },
     "Sso": {
       "google": "Google",
@@ -111,8 +113,9 @@
       "logIn": "Log in",
       "ssoTerms": "Continuing with Google or Apple means you accept the Terms and Privacy Policy.",
       "emailTakenTitle": "This email already has an account",
-      "emailTakenBody": "Log in instead, or reset your password if you’ve forgotten it.",
-      "emailTakenAction": "Log in →"
+      "emailTakenBody": "Log in to your existing account, or reset your password if you’ve forgotten it.",
+      "emailTakenAction": "Log in",
+      "emailTakenReset": "Reset password"
     },
     "LogIn": {
       "metaTitle": "Log in",
@@ -126,20 +129,20 @@
       "newHere": "New to StudiPod?",
       "createAccount": "Create an account",
       "wrongTitle": "Email or password is incorrect",
-      "wrongBody": "Check both and try again. {count, plural, one {# more try} other {# more tries}} before logging in pauses for 15 minutes.",
-      "wrongBodyNoCount": "Check both and try again.",
-      "lockedTitle": "Too many attempts",
-      "lockedBody": "Logging in is paused for 15 minutes to protect your account. You can reset your password now.",
-      "lockedAction": "Reset password →",
+      "wrongBody": "Check your email and password, then try again. You have {count, plural, one {# attempt} other {# attempts}} left before logging in is paused for 15 minutes.",
+      "wrongBodyNoCount": "Check your email and password, then try again.",
+      "lockedTitle": "Logging in is temporarily paused",
+      "lockedBody": "After several unsuccessful attempts, we’ve paused logging in for 15 minutes to keep your account safe. You can reset your password now.",
+      "lockedAction": "Reset password",
       "lockedButton": "Try again in {time}",
       "expiredTitle": "You’ve been logged out",
       "expiredBody": "Your session ended for security. Log in again and we’ll take you back to where you were.",
       "loggedOutTitle": "You’ve logged out",
       "loggedOutBody": "See you at your next session.",
       "blockedTitle": "This account is blocked",
-      "blockedBody": "StudiPod blocked it for breaking the community rules. We emailed you the details.",
+      "blockedBody": "StudiPod blocked this account for breaking the community rules. We’ve emailed you the details.",
       "suspendedTitle": "This account is suspended",
-      "suspendedBody": "It was paused after reports from other candidates. We emailed you the details."
+      "suspendedBody": "This account was paused after reports from other candidates. We’ve emailed you the details."
     },
     "Verify": {
       "metaTitle": "Verify your email",
@@ -162,10 +165,10 @@
       "resentBody": "Check {email}. Earlier codes no longer work.",
       "resentBodyNoEmail": "Check your inbox. Earlier codes no longer work.",
       "wrongTitle": "That code isn’t right",
-      "wrongBody": "Check you’re using the most recent email from StudiPod. Codes expire after 24 hours.",
+      "wrongBody": "Make sure you’re using the code from the most recent StudiPod email. Codes expire after 24 hours.",
       "tooManyTitle": "Too many tries",
-      "tooManyBody": "Wait 10 minutes, or send yourself a new code.",
-      "tooManyAction": "Send a new code →",
+      "tooManyBody": "For your security, wait 10 minutes before trying again — or send yourself a new code.",
+      "tooManyAction": "Send a new code",
       "verifiedTitle": "Email verified",
       "verifiedBody": "Thanks, {name}. Next, tell us about your exam so we can find partners who match.",
       "verifiedBodyNoName": "Thanks. Next, tell us about your exam so we can find partners who match.",
@@ -180,7 +183,7 @@
       "submitting": "Sending link…",
       "remembered": "Remembered it?",
       "ssoNote": "Signed up with Google or Apple? You don’t have a StudiPod password — use that button on the log-in page instead.",
-      "failedTitle": "Couldn’t send the link",
+      "failedTitle": "We couldn’t send the reset link",
       "sentTitle": "Check your inbox",
       "sentBody": "If {email} has a StudiPod account, a reset link is on its way. The link works once and expires in 1 hour.",
       "sendAgainLead": "Nothing after 5 minutes? Check spam, or",

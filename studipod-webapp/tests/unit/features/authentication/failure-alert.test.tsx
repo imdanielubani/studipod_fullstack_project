@@ -35,7 +35,7 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Something went wrong')).toBeNull();
-    fireEvent.click(screen.getByText('Try again →'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -60,9 +60,32 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
     ).toBeTruthy();
   });
 
-  it('still says “Something went wrong” for a server error', () => {
-    renderWithIntl(<FailureAlert failure={{ kind: 'server' }} provider="google" />);
+  it('says something went wrong on our end, with Try again and a support link', () => {
+    const onRetry = vi.fn();
+    renderWithIntl(
+      <FailureAlert failure={{ kind: 'server' }} provider="google" onRetry={onRetry} />,
+    );
 
-    expect(screen.getByText('Something went wrong')).toBeTruthy();
+    expect(screen.getByText('Something went wrong on our end')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link', { name: 'contact support' }).getAttribute('href')).toBe(
+      '/help',
+    );
+  });
+
+  it('offers Contact support, not Try again, to a blocked account', () => {
+    renderWithIntl(
+      <FailureAlert
+        failure={{ kind: 'code', code: 'ACCOUNT_BLOCKED', meta: {} }}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('This account is blocked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
+      '/help',
+    );
   });
 });

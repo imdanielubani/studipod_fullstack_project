@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +64,11 @@ describe('SignUpForm', () => {
     expect(
       await screen.findByText('This email already has an account', {}, { timeout: 3_000 }),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Log in →' }).getAttribute('href')).toBe('/login');
+    const alert = within(screen.getByRole('alert'));
+    expect(alert.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
+    expect(alert.getByRole('link', { name: 'Reset password' }).getAttribute('href')).toBe(
+      '/forgot-password',
+    );
   });
   it('rates the password as it is typed and gives one tip', () => {
     renderWithIntl(<SignUpForm />);
@@ -99,7 +103,7 @@ describe('LogInForm', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Check both and try again. 4 more tries before logging in pauses for 15 minutes.',
+        'Check your email and password, then try again. You have 4 attempts left before logging in is paused for 15 minutes.',
       ),
     ).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
@@ -124,7 +128,7 @@ describe('LogInForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByText('This account is blocked', {}, { timeout: 3_000 })).toBeTruthy();
-    expect(screen.queryByText('Try again →')).toBeNull();
+    expect(screen.queryByText('Try again')).toBeNull();
     expect(replace).not.toHaveBeenCalled();
   });
 

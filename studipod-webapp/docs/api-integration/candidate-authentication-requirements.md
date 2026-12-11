@@ -55,7 +55,7 @@ also includes `homeIntroSeen`: while it is false, Home shows the welcome and tou
 API without the field is read as `true`, so an older backend never shows the intro.
 
 Errors use the standard envelope `{ error: { code, message, details, meta, requestId } }`.
-No connection and 5xx responses show "Can’t reach StudiPod" / "Something went wrong".
+No connection and 5xx responses show "We can’t connect to StudiPod" / "Something went wrong on our end", each with Try again; 5xx also points to support. Blocked and suspended accounts get Contact support instead of Try again.
 
 ## Rules from the design
 
