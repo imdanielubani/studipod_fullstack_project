@@ -9,6 +9,7 @@ import { meetsPasswordRules } from '../lib/password';
 const email = z
   .string()
   .trim()
+  .min(1, 'Common.emailRequired')
   .pipe(z.email({ error: 'Common.emailInvalid' }));
 
 export const signUpSchema = z.object({

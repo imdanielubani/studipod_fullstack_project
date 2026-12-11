@@ -60,7 +60,7 @@ export function TextField({
       <div
         className={cn(
           'flex h-12 w-full items-center gap-2 rounded-md border px-4 transition-[border-color,box-shadow,background-color] duration-150 ease-out md:h-11',
-          appearance === 'outline' && !disabled ? 'bg-surface' : 'bg-subtle',
+          (appearance === 'outline' || invalid) && !disabled ? 'bg-surface' : 'bg-subtle',
           invalid
             ? 'border-danger focus-within:shadow-focus-danger'
             : cn(

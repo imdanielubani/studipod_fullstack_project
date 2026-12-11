@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import type { ReactNode } from 'react';
 
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
 type FieldMessageProps = {
@@ -10,26 +10,26 @@ type FieldMessageProps = {
   className?: string;
 };
 
-/** Line under a field: 14px alert icon and 12/16 danger text for errors, plain helper text otherwise. */
+/**
+ * Line under a field. Errors: a 14px alert icon aligned to the first line and 13/18 medium
+ * danger text that wraps cleanly; helper text stays 12/16 tertiary.
+ */
 export function FieldMessage({ id, tone = 'error', children, className }: FieldMessageProps) {
   return (
     <p
       id={id}
       className={cn(
-        'flex w-full animate-fade-in items-center gap-1 text-caption',
-        tone === 'error' ? 'text-danger-fg' : 'text-fg-tertiary',
+        'flex w-full animate-fade-in items-start gap-1.5',
+        tone === 'error'
+          ? 'text-body-sm font-medium text-danger-fg'
+          : 'items-center gap-1 text-caption text-fg-tertiary',
         className,
       )}
     >
       {tone === 'error' ? (
-        <Image
-          src="/icons/ui/alert-14-danger.svg"
-          alt=""
-          width={14}
-          height={14}
-          unoptimized
-          className="size-3.5 shrink-0"
-        />
+        <span aria-hidden className="mt-0.5 shrink-0 text-icon-danger">
+          <ShellIcon name="alert" size={14} />
+        </span>
       ) : null}
       <span className="min-w-0 flex-1">{children}</span>
     </p>

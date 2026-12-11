@@ -47,8 +47,10 @@ describe('SignUpForm', () => {
 
     expect(await screen.findByText('Enter your first name')).toBeTruthy();
     expect(screen.getByText('Enter your last name')).toBeTruthy();
-    expect(screen.getByText('Enter a full email address, like name@example.com')).toBeTruthy();
-    expect(screen.getByText('Accept the Terms and Privacy Policy to continue')).toBeTruthy();
+    expect(screen.getByText('Enter a valid email address, like name@example.com')).toBeTruthy();
+    expect(
+      screen.getByText('To create an account, agree to the Terms of Service and Privacy Policy'),
+    ).toBeTruthy();
   });
 
   it('explains that the email already has an account', async () => {

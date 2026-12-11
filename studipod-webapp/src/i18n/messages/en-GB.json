@@ -44,8 +44,8 @@
       "backToLogIn": "Back to log in",
       "dismiss": "Dismiss notification",
       "tryAgainLink": "Try again",
-      "emailInvalid": "Enter a full email address, like name@example.com",
-      "passwordRequired": "Enter your password",
+      "emailInvalid": "Enter a valid email address, like name@example.com",
+      "passwordRequired": "Enter your password to continue",
       "passwordPlaceholder": "Enter your password",
       "networkTitle": "We can’t connect to StudiPod",
       "networkBody": "Check your internet connection and try again. Everything you’ve entered is still here.",
@@ -75,7 +75,8 @@
       },
       "newPasswordPlaceholder": "Create a password",
       "contactSupport": "Contact support",
-      "supportNote": "If this keeps happening, <link>contact support</link>."
+      "supportNote": "If this keeps happening, <link>contact support</link>.",
+      "emailRequired": "Enter your email address"
     },
     "Sso": {
       "google": "Google",
@@ -106,7 +107,7 @@
       "firstNameRequired": "Enter your first name",
       "lastNameRequired": "Enter your last name",
       "terms": "I agree to StudiPod’s <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
-      "termsRequired": "Accept the Terms and Privacy Policy to continue",
+      "termsRequired": "To create an account, agree to the Terms of Service and Privacy Policy",
       "submit": "Create account",
       "submitting": "Creating account…",
       "haveAccount": "Already have an account?",
@@ -199,7 +200,7 @@
       "checking": "Checking your link…",
       "newPassword": "New password",
       "confirmPassword": "Confirm new password",
-      "mismatch": "Passwords don’t match",
+      "mismatch": "These passwords don’t match. Enter the same password in both fields.",
       "logOutOthers": "Log me out of all other devices",
       "submit": "Update password",
       "submitting": "Updating password…",
