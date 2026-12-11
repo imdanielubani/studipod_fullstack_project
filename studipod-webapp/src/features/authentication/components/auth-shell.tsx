@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { PageTransition, TransitionAnchor } from '@/components/motion/page-transition';
-import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
+import { PLACEHOLDER_HREF } from '@/constants/routes';
 import { cn } from '@/lib/utilities/cn';
 
 type AuthShellProps = {
@@ -155,10 +155,10 @@ function AuthFooter() {
       </nav>
       <p className="hidden flex-wrap justify-center gap-x-4 gap-y-1 md:flex phone-landscape:hidden">
         <span>{t('copyright', { year: new Date().getFullYear() })}</span>
-        <Link href={ROUTES.terms} className={FOOTER_LINK}>
+        <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
           {t('terms')}
         </Link>
-        <Link href={ROUTES.privacy} className={FOOTER_LINK}>
+        <Link href={PLACEHOLDER_HREF} className={FOOTER_LINK}>
           {t('privacy')}
         </Link>
       </p>

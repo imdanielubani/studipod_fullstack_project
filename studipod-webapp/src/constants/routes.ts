@@ -23,7 +23,7 @@ export const ROUTES = {
   privacy: '/privacy' as Route,
 } as const satisfies Record<string, Route>;
 
-/** Stand-in for links whose destination isn't decided yet (auth panel, Contact support). */
+/** Stand-in for links whose destination isn't decided yet (auth panel, Terms, Privacy, Contact support). */
 export const PLACEHOLDER_HREF = '#' as Route;
 
 /** Public marketing site ("Go to studipod.com" after deleting an account). */

@@ -10,7 +10,7 @@ import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordField, TextField } from '@/components/ui/text-field';
-import { ROUTES } from '@/constants/routes';
+import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, loadAuthApi, type SsoProvider } from '../api';
@@ -204,12 +204,12 @@ export function SignUpForm() {
           error={messageFor(errors.acceptedTerms?.message)}
           label={t.rich('SignUp.terms', {
             terms: (chunks) => (
-              <TextLink href={ROUTES.terms} className="font-medium">
+              <TextLink href={PLACEHOLDER_HREF} className="font-medium">
                 {chunks}
               </TextLink>
             ),
             privacy: (chunks) => (
-              <TextLink href={ROUTES.privacy} className="font-medium">
+              <TextLink href={PLACEHOLDER_HREF} className="font-medium">
                 {chunks}
               </TextLink>
             ),
