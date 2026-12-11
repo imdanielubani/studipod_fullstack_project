@@ -77,7 +77,7 @@ describe('format helpers', () => {
   it('describes the age of the oldest request', () => {
     const now = new Date('2026-12-02T12:00:00Z');
     expect(formatAge('2026-11-18T09:00:00Z', now)).toBe('14 days');
-    expect(formatAge(null, now)).toBe('—');
+    expect(formatAge(null, now)).toBe('None');
   });
 
   it('labels decline reasons by type', () => {

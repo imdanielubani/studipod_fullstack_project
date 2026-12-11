@@ -7,7 +7,9 @@ import type { DashboardOverview, SupportPriority, SupportTopic } from '../api/co
 
 /** Shown in place of a value the platform doesn't record yet. */
 export const NOT_TRACKED = 'Not tracked yet';
-export const NO_VALUE = '—';
+export const NO_VALUE = 'Not yet';
+/** The header strip's values while the overview loads (the header badge says Loading). */
+export const LOADING_VALUE = '…';
 
 const numberFormat = new Intl.NumberFormat('en-GB');
 export const formatCount = (value: number) => numberFormat.format(value);

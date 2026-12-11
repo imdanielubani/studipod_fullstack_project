@@ -29,9 +29,9 @@ export function formatRecentInSentence(iso: string): string {
     : text;
 }
 
-/** Whole days since a moment: "14 days", "1 day", "Today". */
+/** Whole days since a moment: "14 days", "1 day", "Today" ("None" without one). */
 export function formatAge(iso: string | null, now = new Date()): string {
-  if (!iso) return '—';
+  if (!iso) return 'None';
   const days = differenceInCalendarDays(now, new Date(iso));
   if (days <= 0) return 'Today';
   return plural(days, 'day');

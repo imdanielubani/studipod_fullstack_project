@@ -200,7 +200,7 @@ export function ImportExportPage() {
             ? changed
             : isPhoneScreen()
               ? `${changed} ${skippedCount} skipped.`
-              : `${changed} ${skippedCount} ${skippedCount === 1 ? 'row was' : 'rows were'} skipped — download them from Recent imports.`,
+              : `${changed} ${skippedCount} ${skippedCount === 1 ? 'row was' : 'rows were'} skipped. Download them from Recent imports.`,
       });
     } catch (error: unknown) {
       notifyCatalogueFailure(error);

@@ -292,7 +292,7 @@ function StrengthMeter({ metCount }: { metCount: number }) {
       <p className="flex justify-between text-caption">
         <span className="text-fg-secondary">Strength</span>
         <span className={cn('font-medium', metCount === 0 ? 'text-fg-tertiary' : level.text)}>
-          {metCount === 0 ? '—' : level.label}
+          {metCount === 0 ? 'Not rated yet' : level.label}
         </span>
       </p>
     </div>

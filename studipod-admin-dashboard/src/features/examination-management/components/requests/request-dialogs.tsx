@@ -144,7 +144,7 @@ export function AddRequestDialog({
       description={
         isExam ? (
           <ByScreen phone="It’s added exactly as you type it.">
-            Check the spelling and country — it’s added exactly as you type it.
+            Check the spelling and country. It’s added exactly as you type it.
           </ByScreen>
         ) : (
           'Check the spelling and pick its group.'

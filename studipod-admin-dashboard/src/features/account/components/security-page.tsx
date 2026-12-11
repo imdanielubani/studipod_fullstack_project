@@ -61,8 +61,8 @@ const ACTIVITY_ROW =
 
 const stillSecure = (reference: string | undefined) =>
   reference
-    ? `Your account is still secure. Try again — if it keeps happening, quote reference ${reference}.`
-    : 'Your account is still secure. Try again — if it keeps happening, contact a Super Admin.';
+    ? `Your account is still secure. Try again. If it keeps happening, quote reference ${reference}.`
+    : 'Your account is still secure. Try again. If it keeps happening, contact a Super Admin.';
 
 /** Security: password, active sessions and recent sign-in activity. */
 export function SecurityPage() {
@@ -90,7 +90,7 @@ export function SecurityPage() {
             <AccountLoadError
               title="We couldn’t load your security settings"
               describe={(reference) =>
-                `Your account is still secure. Check your connection and try again${reference ? ` — if it keeps happening, quote reference ${reference}` : ''}.`
+                `Your account is still secure. Check your connection and try again.${reference ? ` If it keeps happening, quote reference ${reference}.` : ''}`
               }
               error={profile.error}
               onRetry={() => void profile.refetch()}

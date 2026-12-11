@@ -102,7 +102,7 @@ describe('SecurityPage', () => {
     expect(await screen.findByText('We couldn’t load your sessions')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Your account is still secure. Try again — if it keeps happening, quote reference err_3a9f0.',
+        'Your account is still secure. Try again. If it keeps happening, quote reference err_3a9f0.',
       ),
     ).toBeInTheDocument();
     expect(await screen.findByRole('list', { name: 'Sign-in activity' })).toBeInTheDocument();

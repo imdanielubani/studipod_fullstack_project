@@ -66,8 +66,8 @@ export function ListError({
         title={title}
         description={
           reference
-            ? `No account was changed. Try again — if it keeps happening, quote reference ${reference}.`
-            : 'No account was changed. Try again — if it keeps happening, check your connection.'
+            ? `No account was changed. Try again. If it keeps happening, quote reference ${reference}.`
+            : 'No account was changed. Try again. If it keeps happening, check your connection.'
         }
         actions={
           <>

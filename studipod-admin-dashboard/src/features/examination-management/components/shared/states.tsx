@@ -43,8 +43,8 @@ export function LoadError({
         title={title}
         description={
           reference
-            ? `Nothing was changed. Try again — if it keeps happening, quote reference ${reference}.`
-            : 'Nothing was changed. Try again — if it keeps happening, check the status page.'
+            ? `Nothing was changed. Try again. If it keeps happening, quote reference ${reference}.`
+            : 'Nothing was changed. Try again. If it keeps happening, check the status page.'
         }
         actions={
           <>

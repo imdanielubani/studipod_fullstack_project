@@ -18,7 +18,7 @@ import { isApiError } from '@/services/http/api-error';
 import type { DashboardOverview } from '../api/contract';
 import { useDashboardOverview } from '../api/queries';
 import {
-  NO_VALUE,
+  LOADING_VALUE,
   isHiddenForRole,
   isNewPlatform,
   kpiCards,
@@ -35,9 +35,9 @@ import {
 
 const NO_PERMISSIONS: ReadonlyArray<string> = [];
 const LOADING_STATS: HeaderStat[] = [
-  { label: 'Active now', value: NO_VALUE },
-  { label: 'Sessions in progress', value: NO_VALUE },
-  { label: 'Open tickets', value: NO_VALUE },
+  { label: 'Active now', value: LOADING_VALUE },
+  { label: 'Sessions in progress', value: LOADING_VALUE },
+  { label: 'Open tickets', value: LOADING_VALUE },
 ];
 const KPI_GRID = 'grid grid-cols-2 gap-3 md:gap-x-4 md:gap-y-6 lg:grid-cols-4';
 const STATE_CARD =
@@ -221,8 +221,8 @@ function LoadFailed({
         title="We couldn’t load the dashboard"
         description={
           reference
-            ? `Try again — if it keeps happening, quote reference ${reference}.`
-            : 'Try again — if it keeps happening, check the status page.'
+            ? `Try again. If it keeps happening, quote reference ${reference}.`
+            : 'Try again. If it keeps happening, check the status page.'
         }
         actions={
           <Button

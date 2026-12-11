@@ -8,7 +8,7 @@ import { formatDayMonth, formatTime, plural } from '../../lib/format';
 /** Shown where the candidate didn't give a value. */
 export const NOT_GIVEN = 'Not given';
 /** Shown where there is no value at all (for example no renewal date). */
-export const NO_VALUE = '—';
+export const NO_VALUE = 'None';
 
 const SLOT_LABELS: Record<string, string> = {
   morning: 'Mornings',

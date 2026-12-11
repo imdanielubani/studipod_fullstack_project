@@ -31,7 +31,7 @@ describe('dashboard presentation', () => {
       'Video minutes',
       'Open tickets',
     ]);
-    expect(cards[3]).toMatchObject({ value: '—', detail: 'Not tracked yet' });
+    expect(cards[3]).toMatchObject({ value: 'Not yet', detail: 'Not tracked yet' });
   });
 
   it('describes registrations against the previous 30 days', () => {
@@ -59,7 +59,7 @@ describe('dashboard presentation', () => {
   it('shows the now strip with an untracked dash', () => {
     expect(nowStats(sampleOverview(NOW))).toEqual([
       { label: 'Active now', value: '312' },
-      { label: 'Sessions in progress', value: '—' },
+      { label: 'Sessions in progress', value: 'Not yet' },
       { label: 'Open tickets', value: '18' },
     ]);
   });

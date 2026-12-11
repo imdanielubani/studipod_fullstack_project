@@ -265,7 +265,7 @@ describe('All users', () => {
     expect(await screen.findByText('We couldn’t load users')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'No account was changed. Try again — if it keeps happening, quote reference err_u10c9.',
+        'No account was changed. Try again. If it keeps happening, quote reference err_u10c9.',
       ),
     ).toBeInTheDocument();
     api.listUsers.mockResolvedValue(page([row()]));

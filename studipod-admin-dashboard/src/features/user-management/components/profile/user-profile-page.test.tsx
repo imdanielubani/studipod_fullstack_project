@@ -378,7 +378,7 @@ describe('UserProfilePage', () => {
     expect(await screen.findByText('We couldn’t load this profile')).toBeTruthy();
     expect(
       screen.getByText(
-        'Their account hasn’t changed. Try again — if it keeps happening, quote reference err_u20b7.',
+        'Their account hasn’t changed. Try again. If it keeps happening, quote reference err_u20b7.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

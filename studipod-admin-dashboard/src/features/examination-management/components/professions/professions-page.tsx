@@ -371,7 +371,7 @@ function ProfessionsPanel({ tabs, addButton, isAdding, onAddClosed }: PanelProps
         icon={Star}
         tone="brand"
         title={`Add ${target?.name ?? ''} to the popular list?`}
-        description={`Popular professions show before candidates search. Keep the list short — ${formatCount(all.filter((p) => p.popular).length)} is already a lot.`}
+        description={`Popular professions show before candidates search. Keep the list short: ${formatCount(all.filter((p) => p.popular).length)} is already a lot.`}
         effects={[
           `${target?.name ?? 'It'} shows in the first list on onboarding step 3`,
           'It stays in search as before',

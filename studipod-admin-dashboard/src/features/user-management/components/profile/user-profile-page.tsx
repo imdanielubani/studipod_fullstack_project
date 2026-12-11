@@ -144,8 +144,8 @@ export function UserProfilePage({ id }: { id: string }) {
             title="We couldn’t load this profile"
             description={
               reference
-                ? `Their account hasn’t changed. Try again — if it keeps happening, quote reference ${reference}.`
-                : 'Their account hasn’t changed. Try again — if it keeps happening, check your connection.'
+                ? `Their account hasn’t changed. Try again. If it keeps happening, quote reference ${reference}.`
+                : 'Their account hasn’t changed. Try again. If it keeps happening, check your connection.'
             }
             actions={
               <>

@@ -106,7 +106,7 @@ export function SessionExpiredDialog({ onSignInAgain }: { onSignInAgain: () => v
             Your session has expired
           </h2>
           <p id={descriptionId} className="text-body-md text-fg-secondary">
-            You were signed out after 24 hours of inactivity. Sign in again to continue — unsaved
+            You were signed out after 24 hours of inactivity. Sign in again to continue. Unsaved
             changes on this page may be lost.
           </p>
         </div>

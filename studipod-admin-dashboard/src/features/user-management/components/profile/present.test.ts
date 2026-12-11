@@ -23,7 +23,7 @@ describe('profile formatting', () => {
     expect(formatExamDays(['2027-01-17', '2027-01-16'])).toBe('16–17 Jan 2027');
     expect(formatExamDays(['2027-01-16', '2027-01-20'])).toBe('16, 20 Jan 2027');
     expect(formatExamDays(['2027-01-30', '2027-02-02'])).toBe('30 Jan – 2 Feb 2027');
-    expect(formatExamDays([])).toBe('—');
+    expect(formatExamDays([])).toBe('None');
   });
 
   it('formats account facts', () => {

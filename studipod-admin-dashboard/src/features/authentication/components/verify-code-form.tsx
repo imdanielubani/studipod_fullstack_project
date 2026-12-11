@@ -143,7 +143,7 @@ function VerifyCodeStep({ challenge }: { challenge: SignInChallenge }) {
   }
 
   const helper = isExpired
-    ? 'This code has expired. Codes last 10 minutes — send a new one to continue.'
+    ? 'This code has expired. Codes last 10 minutes, so send a new one to continue.'
     : problem?.kind === 'incorrect'
       ? incorrectCopy(problem.attemptsRemaining)
       : resendRemaining > 0
