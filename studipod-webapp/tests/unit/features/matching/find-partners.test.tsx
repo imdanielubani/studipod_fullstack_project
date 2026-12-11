@@ -75,7 +75,7 @@ describe('Discover', () => {
     expect(screen.getByRole('heading', { name: 'Recommended for you' })).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Candidates' });
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0);
-    expect(screen.getByText('Not weak in Physics — your weak area')).toBeTruthy();
+    expect(screen.getByText('Strong in Physics, your weak area')).toBeTruthy();
   });
 
   it('sends a connection request from the popup and confirms it with a toast', async () => {

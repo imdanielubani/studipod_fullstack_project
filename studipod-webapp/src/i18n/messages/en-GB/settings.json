@@ -47,7 +47,7 @@
       "savedTitle": "Changes saved",
       "savedBody": "Your details are up to date.",
       "errorTitle": "We couldn’t save your changes",
-      "errorBody": "Check your connection — your edits are still here. Error reference: {reference}",
+      "errorBody": "Check your connection. Your edits are still here. Error reference: {reference}",
       "retry": "Try again",
       "passwordLabel": "Your password",
       "passwordPlaceholder": "Enter your password",
@@ -74,7 +74,7 @@
       "cancelChange": "Cancel change",
       "mobile": "Mobile number (optional)",
       "mobilePlaceholder": "Add a number for session reminders by text",
-      "mobileHint": "Coming later — not used yet.",
+      "mobileHint": "Coming later. Not used yet.",
       "registration": "Professional registration number (optional)",
       "registrationPlaceholder": "e.g. GMC, NMC, bar or chartered number",
       "registrationHint": "Never shown to partners. It may be used for verification badges later.",
@@ -99,7 +99,7 @@
     "Profile": {
       "completion": "{percent}%",
       "completionTitle": "Your profile is {percent}% complete",
-      "completionBody": "Add a profile photo to reach 100% — partners are more likely to accept.",
+      "completionBody": "Add a profile photo to reach 100%. Partners are more likely to accept.",
       "addPhoto": "Add photo",
       "title": "Profile",
       "subtitle": "What partners see on your card and in search.",
@@ -158,7 +158,7 @@
       "autoLabel": "Set automatically",
       "timezoneHintDst": "Set from {region} · now {time}. Updates for daylight saving.",
       "timezoneHintNoDst": "Set from {region} · now {time}. No daylight saving in {country}.",
-      "note": "Changing your state or region moves your availability and calendar to the new timezone. Booked sessions keep their real time — your partners won’t see a change."
+      "note": "Changing your state or region moves your availability and calendar to the new timezone. Booked sessions keep their real time, so your partners won’t see a change."
     },
     "Security": {
       "passwordTitle": "Password",
@@ -207,7 +207,7 @@
         "submit": "Verify and turn on",
         "submitting": "Verifying…",
         "doneTitle": "Two-step verification is on",
-        "doneBody": "Save your backup codes somewhere safe — you’ll need them if you lose your phone."
+        "doneBody": "Save your backup codes somewhere safe. You’ll need them if you lose your phone."
       },
       "TurnOff": {
         "title": "Turn off two-step verification?",
@@ -302,7 +302,7 @@
       "availabilityValue": "Mon, Tue, Thu evenings · Sat daytime",
       "online": "When you’re online or last seen",
       "onlineOn": "Green dot when online · “Last seen …” when offline",
-      "onlineOff": "Off — others don’t see your dot or last seen, and you don’t see theirs",
+      "onlineOff": "Off. Others don’t see your dot or last seen, and you don’t see theirs",
       "onlineHiddenTitle": "Online status hidden",
       "onlineHiddenBody": "Turn it back on here at any time.",
       "onlineShownTitle": "Online status shown",
@@ -322,7 +322,7 @@
       "readReceipts": "Read receipts",
       "readReceiptsHint": "Let others see when you’ve read their messages",
       "activity": "Use my activity to improve matching",
-      "activityHint": "Sessions and topics — never your private notes",
+      "activityHint": "Sessions and topics, never your private notes",
       "analytics": "Analytics cookies",
       "analyticsHint": "Help us understand how StudiPod is used",
       "policyLink": "Privacy policy"
@@ -453,7 +453,7 @@
         "shortTitle": "The short version",
         "short": {
           "matching": "We use your profile, exams and availability to match you with partners.",
-          "partners": "Partners see your first name, last initial, profession, educational level and exam — never your email.",
+          "partners": "Partners see your first name, last initial, profession, educational level and exam, but never your email.",
           "notes": "Your private notes are only visible to you.",
           "calls": "Video calls are not recorded.",
           "control": "You can download or delete your data at any time in Settings."
@@ -483,7 +483,7 @@
       "restoredMeta": "Welcome back",
       "restoredTitle": "Welcome back, {name}",
       "restoredTitleNoName": "Welcome back",
-      "restoredBody": "Your account is open again and won’t be deleted. Sessions cancelled when it closed aren’t brought back — book them again from Sessions.",
+      "restoredBody": "Your account is open again and won’t be deleted. Sessions cancelled when it closed aren’t brought back. Book them again from Sessions.",
       "home": "Go to Home",
       "restoredSentTo": "We’ve emailed a confirmation to {email}."
     }

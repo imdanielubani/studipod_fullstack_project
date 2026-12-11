@@ -24,8 +24,9 @@ Design `11 · Onboarding & Profile Setup`. Code: `src/features/onboarding`, rout
 Every step renders inside `StepFrame`: title, content, Back, Skip and the primary button,
 with "Saving…" and "Try again".
 
-The steps, in order: Welcome, Location, Profession, Your exam, Exam days, Subjects & weak
-areas, Study style, Visibility. Exam days follows the exam it belongs to.
+The steps, in order: Welcome, Location, Profession, Your exam, Study days ("When are you
+available to study?", route `/onboarding/exam-days`), Subjects & weak areas, Study style,
+Visibility. Study days follows the exam it belongs to.
 
 ## Rules
 
@@ -37,7 +38,7 @@ areas, Study style, Visibility. Exam days follows the exam it belongs to.
 - **Nothing is chosen for the candidate:** no country, study language, session length or
   partner level is preselected; the profile only holds answers they gave. Continue asks
   for what is missing; Skip leaves the step for later.
-- **Exam days:** Continue with no days asks "Skip exam days?", the same as Skip.
+- **Study days:** Continue with no days asks "Skip study days?", the same as Skip.
 - **Save & exit:** saves the open step when it is complete enough to save (each step
   registers its answer with `useExitDraft`), then goes to Home. If that save fails, the
   popup offers Try again or Leave without saving. Home shows "Finish setting up your

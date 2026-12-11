@@ -132,7 +132,7 @@
     },
     "States": {
       "errorTitle": "We couldn’t load this page",
-      "errorBody": "Something went wrong on our side. Your sessions and messages are safe — try again in a moment.",
+      "errorBody": "Something went wrong on our side. Your sessions and messages are safe. Try again in a moment.",
       "errorReference": "Error reference: {reference} · share it with support if this keeps happening",
       "tryAgain": "Try again",
       "goHome": "Go to Home",

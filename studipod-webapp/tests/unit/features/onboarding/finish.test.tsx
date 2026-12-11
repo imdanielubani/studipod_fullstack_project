@@ -200,15 +200,15 @@ describe('AllSetView', () => {
     renderView(<AllSetView />);
 
     expect(
-      await screen.findByRole('heading', { name: 'You’re all set — no matches yet' }),
+      await screen.findByRole('heading', { name: 'You’re all set, but no matches yet' }),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'No one preparing for Final FRCA has exam days close to yours yet. We’ll notify you as soon as someone does.',
+        'No one preparing for Final FRCA is free to study at times close to yours yet. We’ll notify you as soon as someone does.',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Get matched sooner' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Change your exam days' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Change your study days' }).getAttribute('href')).toBe(
       '/onboarding/exam-days?from=setup',
     );
     expect(

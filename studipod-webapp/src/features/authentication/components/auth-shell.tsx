@@ -22,6 +22,9 @@ type AuthShellProps = {
  * full-width banner on top and the form centred below. Phones: white page, a short brand
  * band with the logo, then the form.
  *
+ * The brand band (phones), banner (tablet) and panel (desktop) never scroll: the page is
+ * exactly the screen's height and only the form column scrolls under them.
+ *
  * Under the form, a quiet footer anchors the column: How it works · Pricing · Help on phones
  * (where the brand panel and its links are hidden), and the copyright with Terms and
  * Privacy from tablet up, level with the bottom of the brand panel.
@@ -38,11 +41,11 @@ export function AuthShell({
 
   return (
     <PageTransition>
-      <div className="flex min-h-dvh flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:bg-subtle md:p-8 lg:h-dvh lg:min-h-[640px] phone-landscape:bg-surface phone-landscape:p-0">
-        <div className="flex flex-1 flex-col md:rounded-2xl md:bg-surface md:p-4 md:shadow-elevation-sm lg:flex-row phone-landscape:rounded-none phone-landscape:p-0 phone-landscape:shadow-none">
+      <div className="flex h-dvh flex-col overflow-hidden bg-surface pb-[env(safe-area-inset-bottom)] md:bg-subtle md:p-8 lg:min-h-[640px] phone-landscape:bg-surface phone-landscape:p-0">
+        <div className="flex min-h-0 flex-1 flex-col md:rounded-2xl md:bg-surface md:p-4 md:shadow-elevation-sm lg:flex-row phone-landscape:rounded-none phone-landscape:p-0 phone-landscape:shadow-none">
           {/* Phones: brand band. */}
           <TransitionAnchor name="auth-brand-band">
-            <header className="flex flex-col gap-4 px-5 py-6 bg-brand-glow md:hidden phone-landscape:flex">
+            <header className="flex shrink-0 flex-col gap-4 px-5 py-6 bg-brand-glow md:hidden phone-landscape:flex">
               <Image
                 src="/images/studipod-logo-reverse.png"
                 alt={t('logoAlt')}
@@ -107,7 +110,7 @@ export function AuthShell({
             </aside>
           </TransitionAnchor>
 
-          <main className="flex flex-1 flex-col items-center px-5 py-6 md:p-10 lg:overflow-y-auto lg:pt-6 lg:pb-0 phone-landscape:px-5 phone-landscape:py-6">
+          <main className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto overscroll-contain px-5 py-6 md:p-10 lg:pt-6 lg:pb-0 phone-landscape:px-5 phone-landscape:py-6">
             <div
               className={cn(
                 'flex w-full flex-1 flex-col items-center md:justify-center',

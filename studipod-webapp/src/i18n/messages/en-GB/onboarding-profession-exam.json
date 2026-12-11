@@ -13,7 +13,7 @@
     "educationLabel": "Educational level",
     "educationPlaceholder": "Choose your educational level",
     "educationSheetTitle": "Choose your educational level",
-    "noResults": "No profession called “{query}” yet. Request it and we’ll add it — you can carry on meanwhile.",
+    "noResults": "No profession called “{query}” yet. Request it and we’ll add it. You can carry on in the meantime.",
     "requestAction": "Request “{query}”",
     "requesting": "Sending request…",
     "requestError": "Check your connection, then try again.",

@@ -73,7 +73,7 @@
           "common": "This is a commonly used password",
           "personal": "Avoid using your name or email",
           "pattern": "Avoid repeats and sequences like 1234 or qwerty",
-          "longer": "Make it longer — 12+ characters is better",
+          "longer": "Make it longer. 12 or more characters is better",
           "capitals": "Mix capital and small letters to make it stronger"
         }
       },
@@ -130,7 +130,7 @@
       "subtitle": "Log in to see your sessions, messages and progress.",
       "divider": "or log in with email",
       "forgotPassword": "Forgot password?",
-      "keepLoggedIn": "Keep me logged in for 30 days",
+      "keepLoggedIn": "Remember me for 30 days",
       "submit": "Log in",
       "submitting": "Logging in…",
       "newHere": "New to StudiPod?",
@@ -174,14 +174,14 @@
       "wrongTitle": "That code is incorrect",
       "wrongBody": "Make sure you’re using the code from the most recent StudiPod email.",
       "tooManyTitle": "Too many incorrect codes",
-      "tooManyBody": "For your security, wait {minutes, plural, one {# minute} other {# minutes}} before trying again — or send yourself a new code.",
+      "tooManyBody": "For your security, wait {minutes, plural, one {# minute} other {# minutes}} before trying again, or send yourself a new code.",
       "tooManyAction": "Send a new code",
       "verifiedTitle": "Email verified",
       "verifiedBody": "Thanks, {name}. Next, tell us about your exam so we can find partners who match.",
       "verifiedBodyNoName": "Thanks. Next, tell us about your exam so we can find partners who match.",
       "setUpProfile": "Set up my profile",
       "setUpHint": "Takes about 3 minutes. You can change anything later.",
-      "tooManyBodyNoTime": "For your security, wait a few minutes before trying again — or send yourself a new code."
+      "tooManyBodyNoTime": "For your security, wait a few minutes before trying again, or send yourself a new code."
     },
     "Forgot": {
       "metaTitle": "Reset your password",
@@ -189,7 +189,7 @@
       "subtitle": "Enter the email address for your account and we’ll send you a link to choose a new password.",
       "submit": "Send reset link",
       "submitting": "Sending link…",
-      "ssoNote": "Signed up with Google or Apple? You don’t have a StudiPod password — log in with Google or Apple instead.",
+      "ssoNote": "Signed up with Google or Apple? You don’t have a StudiPod password, so log in with Google or Apple instead.",
       "failedTitle": "We couldn’t send the reset link",
       "sentTitle": "Check your inbox",
       "sentBody": "If {email} has a StudiPod account, we’ve sent a link to reset your password. The link works once and expires in 1 hour.",
@@ -257,7 +257,7 @@
       "exam": "Your exam",
       "subjects": "Subjects & weak areas",
       "study-style": "Study style",
-      "exam-days": "Exam days",
+      "exam-days": "Study days",
       "visibility": "Visibility"
     },
     "Common": {
@@ -267,7 +267,7 @@
       "saving": "Saving…",
       "tryAgain": "Try again",
       "saveErrorTitle": "We couldn’t save this step",
-      "saveErrorBody": "Check your connection — your choices are still here.",
+      "saveErrorBody": "Check your connection. Your choices are still here.",
       "loadErrorTitle": "We couldn’t load your profile",
       "loadErrorBody": "Check your connection, then try again.",
       "loading": "Loading your profile…",
@@ -283,11 +283,11 @@
       "listLabel": "What you’ll set up",
       "examTitle": "Your exam",
       "examBody": "Choose your exam, the subjects you’re revising and the areas you find hardest.",
-      "freeTitle": "Your exam days",
-      "freeBody": "Add the days you’re sitting your exam, so we can match you with candidates on the same dates and in nearby timezones.",
+      "freeTitle": "When you’re free to study",
+      "freeBody": "Add the days and times you can study, so we can match you with candidates who are free at the same times and in nearby timezones.",
       "visibilityTitle": "Who can find you",
       "visibilityBody": "Choose who sees your profile. You can change it any time.",
-      "note": "Takes about 3 minutes. Only your location and exam are required — you can skip the rest and finish later.",
+      "note": "Takes about 3 minutes. Only your location and exam are required. You can skip the rest and finish later.",
       "start": "Let’s get started"
     },
     "Resume": {

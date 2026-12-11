@@ -203,7 +203,7 @@ describe('ProfessionStep', () => {
 
     expect(
       await screen.findByText(
-        'No profession called “Marine biologist” yet. Request it and we’ll add it — you can carry on meanwhile.',
+        'No profession called “Marine biologist” yet. Request it and we’ll add it. You can carry on in the meantime.',
         {},
         { timeout: 3_000 },
       ),

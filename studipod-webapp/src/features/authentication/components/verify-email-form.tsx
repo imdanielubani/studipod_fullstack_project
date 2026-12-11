@@ -5,11 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
-import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { OtpInput } from '@/components/ui/otp-input';
-import { notify } from '@/components/ui/toast';
+import { notify, TOAST_DURATION_MS } from '@/components/ui/toast';
 import { ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { useSessionStore } from '@/stores/session-store';
@@ -19,6 +18,7 @@ import { classifyAuthError, metaString, type AuthFailure } from '../lib/errors';
 import { AuthHeading, AuthNote, TextAction } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert } from './failure-alert';
+import { ProblemToast } from './problem-toast';
 
 const CODE_LENGTH = 6;
 /** A new code can be requested 60 seconds after each email. */
@@ -39,6 +39,9 @@ function minutesUntil(retryAt: string | null): number | null {
 /**
  * Verify email (design 10 · Verify email): Enter code, Code resent (toast), Verifying,
  * Wrong or expired code, Too many tries, Email verified.
+ *
+ * A wrong code or too many tries shows a toast. The code boxes stay red until the code is
+ * changed or the toast's time is up; after too many tries Verify stays off for that long.
  */
 export function VerifyEmailForm() {
   const t = useTranslations('Auth');
@@ -77,6 +80,14 @@ export function VerifyEmailForm() {
   };
 
   const email = candidate?.email ?? null;
+
+  // The red code boxes (and, after too many tries, the paused Verify) leave with the toast.
+  useEffect(() => {
+    if (problem?.kind !== 'wrong' && problem?.kind !== 'too-many') return;
+    const duration = TOAST_DURATION_MS[problem.kind === 'wrong' ? 'danger' : 'warning'];
+    const timer = window.setTimeout(() => setProblem(null), duration);
+    return () => window.clearTimeout(timer);
+  }, [problem]);
 
   // The code boxes are disabled while verifying; put focus back in the first one afterwards.
   useEffect(() => {
@@ -172,28 +183,31 @@ export function VerifyEmailForm() {
       />
 
       {problem?.kind === 'wrong' ? (
-        <Alert tone="danger" title={t('Verify.wrongTitle')}>
-          {t('Verify.wrongBody')}
-        </Alert>
+        <ProblemToast
+          id="auth-code-wrong"
+          tone="danger"
+          title={t('Verify.wrongTitle')}
+          description={t('Verify.wrongBody')}
+          dismissLabel={t('Common.dismiss')}
+        />
       ) : null}
       {problem?.kind === 'too-many' ? (
-        <Alert
+        <ProblemToast
+          id="auth-code-too-many"
           tone="warning"
           title={t('Verify.tooManyTitle')}
-          actions={
-            <AlertAction
-              icon="mail"
-              onClick={() => void resend()}
-              disabled={isResending || !canResend}
-            >
-              {t('Verify.tooManyAction')}
-            </AlertAction>
+          description={
+            problem.minutes === null
+              ? t('Verify.tooManyBodyNoTime')
+              : t('Verify.tooManyBody', { minutes: problem.minutes })
           }
-        >
-          {problem.minutes === null
-            ? t('Verify.tooManyBodyNoTime')
-            : t('Verify.tooManyBody', { minutes: problem.minutes })}
-        </Alert>
+          dismissLabel={t('Common.dismiss')}
+          action={
+            canResend && !isResending
+              ? { label: t('Verify.tooManyAction'), onClick: () => void resend() }
+              : undefined
+          }
+        />
       ) : null}
       {problem?.kind === 'failure' ? <FailureAlert failure={problem.failure} /> : null}
 

@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { notify, Toaster } from '@/components/ui/toast';
 
 import { FailureAlert } from '@/features/authentication/components/failure-alert';
 import type { AuthFailure } from '@/features/authentication/lib/errors';
@@ -11,6 +13,7 @@ function renderWithIntl(ui: ReactNode) {
   return render(
     <NextIntlClientProvider locale="en-GB" messages={messages}>
       {ui}
+      <Toaster />
     </NextIntlClientProvider>,
   );
 }
@@ -89,5 +92,32 @@ describe('FailureAlert for a refused Google / Apple sign-in', () => {
     renderWithIntl(<FailureAlert failure={{ kind: 'server', reference: '2F4A9C1E' }} />);
 
     expect(screen.getByText('Error reference: 2F4A9C1E')).toBeTruthy();
+  });
+});
+
+describe('FailureAlert as a toast', () => {
+  afterEach(() => {
+    notify.dismiss();
+  });
+
+  it('shows no connection as a toast that offers Try again', async () => {
+    const onRetry = vi.fn();
+    renderWithIntl(<FailureAlert failure={{ kind: 'network' }} onRetry={onRetry} />);
+
+    const toast = await screen.findByRole('alert');
+    expect(toast.textContent).toContain('We can’t connect to StudiPod');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a closed Apple pop-up as a quiet toast', async () => {
+    renderWithIntl(
+      <FailureAlert
+        failure={{ kind: 'code', code: 'SSO_CANCELLED', meta: { provider: 'apple' } }}
+      />,
+    );
+
+    const toast = await screen.findByRole('status');
+    expect(toast.textContent).toContain('Apple');
   });
 });

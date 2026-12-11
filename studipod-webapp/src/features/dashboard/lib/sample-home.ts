@@ -65,7 +65,7 @@ export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
     reasons: [
       'Same exam: Final FRCA',
       'Free Tue & Thu evenings, like you',
-      'Not weak in Physics — your weak area',
+      'Strong in Physics, your weak area',
     ],
     reasonsShort: ['Same exam: Final FRCA', 'Free Tue & Thu evenings', 'Not weak in Physics'],
   },
@@ -110,7 +110,7 @@ export type SampleGroup = {
 const GROUPS: readonly SampleGroup[] = [
   {
     id: 'we',
-    name: 'Final FRCA Oral — weekday evenings',
+    name: 'Final FRCA Oral: weekday evenings',
     initials: 'WE',
     tone: 'blue',
     members: 24,

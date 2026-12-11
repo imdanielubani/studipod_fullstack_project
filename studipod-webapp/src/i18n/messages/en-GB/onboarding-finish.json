@@ -30,11 +30,11 @@
       "loadErrorBody": "Check your connection, then try again."
     },
     "Empty": {
-      "title": "You’re all set — no matches yet",
-      "body": "No one preparing for {exam} has exam days close to yours yet. We’ll notify you as soon as someone does.",
-      "bodyNoExam": "No one preparing for your exam has exam days close to yours yet. We’ll notify you as soon as someone does.",
+      "title": "You’re all set, but no matches yet",
+      "body": "No one preparing for {exam} is free to study at times close to yours yet. We’ll notify you as soon as someone does.",
+      "bodyNoExam": "No one preparing for your exam is free to study at times close to yours yet. We’ll notify you as soon as someone does.",
       "soonerTitle": "Get matched sooner",
-      "changeDays": "Change your exam days",
+      "changeDays": "Change your study days",
       "everyone": "Let everyone on StudiPod find you",
       "dashboard": "Go to my dashboard"
     },

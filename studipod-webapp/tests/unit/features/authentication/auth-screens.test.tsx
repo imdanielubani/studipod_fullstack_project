@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForgotPasswordForm } from '@/features/authentication/components/forgot-password-form';
 import { LogInForm } from '@/features/authentication/components/log-in-form';
 import { SignUpForm } from '@/features/authentication/components/sign-up-form';
+import { notify, Toaster, TOAST_DURATION_MS } from '@/components/ui/toast';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -17,6 +18,7 @@ function renderWithIntl(ui: ReactNode) {
   return render(
     <NextIntlClientProvider locale="en-GB" messages={messages}>
       {ui}
+      <Toaster />
     </NextIntlClientProvider>,
   );
 }
@@ -36,6 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notify.dismiss();
   vi.unstubAllEnvs();
 });
 
@@ -67,11 +70,16 @@ describe('SignUpForm', () => {
     expect(
       await screen.findByText('This email already has an account', {}, { timeout: 3_000 }),
     ).toBeTruthy();
-    const alert = within(screen.getByRole('alert'));
-    expect(alert.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/login');
-    expect(alert.getByRole('link', { name: 'Reset password' }).getAttribute('href')).toBe(
-      '/forgot-password',
-    );
+    // A toast with both ways forward; the email stays red until it is edited.
+    const toast = within(screen.getByRole('alert'));
+    const email = screen.getByLabelText('Email');
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.click(toast.getByRole('button', { name: 'Reset password' }));
+    expect(push).toHaveBeenCalledWith('/forgot-password');
+
+    fireEvent.change(email, { target: { value: 'daniel@example.com' } });
+    expect(email.getAttribute('aria-invalid')).not.toBe('true');
   });
   it('rates the password as it is typed and gives one tip', () => {
     renderWithIntl(<SignUpForm />);
@@ -94,11 +102,11 @@ describe('SignUpForm', () => {
 });
 
 describe('LogInForm', () => {
-  it('puts Forgot password under the password, beside Keep me logged in', () => {
+  it('puts Forgot password under the password, beside Remember me', () => {
     renderWithIntl(<LogInForm reason={null} next={null} />);
 
     const forgot = screen.getByRole('link', { name: 'Forgot password?' });
-    const keep = screen.getByLabelText('Keep me logged in for 30 days');
+    const keep = screen.getByLabelText('Remember me for 30 days');
     const password = screen.getByLabelText('Password', { exact: true });
     expect(forgot.getAttribute('href')).toBe('/forgot-password');
     // Document order: password field, then the checkbox, then the link.
@@ -121,7 +129,35 @@ describe('LogInForm', () => {
         'Check your email and password, then try again. You have 4 attempts left before logging in is paused.',
       ),
     ).toBeTruthy();
+    expect(screen.getByRole('alert')).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
+
+    // Both fields stay red until one is edited.
+    const password = screen.getByLabelText('Password', { exact: true });
+    expect(password.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(password, { target: { value: 'nope12345' } });
+    expect(password.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('clears the red email and password on its own when the toast’s time is up', async () => {
+    // A clock that runs normally but can be moved forward.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderWithIntl(<LogInForm reason={null} next={null} />);
+      const password = screen.getByLabelText('Password', { exact: true });
+      fireEvent.change(screen.getByLabelText('Email'), {
+        target: { value: 'daniel.ubani@nhs.net' },
+      });
+      fireEvent.change(password, { target: { value: 'nope1234' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+      await screen.findByText('Email or password is incorrect', {}, { timeout: 3_000 });
+      expect(password.getAttribute('aria-invalid')).toBe('true');
+
+      act(() => vi.advanceTimersByTime(TOAST_DURATION_MS.danger));
+      expect(password.getAttribute('aria-invalid')).not.toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('logs in and goes to onboarding while the profile set-up is unfinished', async () => {
@@ -147,11 +183,12 @@ describe('LogInForm', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('prefills the email and explains an expired session', () => {
+  it('prefills the email and explains an expired session', async () => {
     useSessionStore.setState({ lastEmail: 'daniel.ubani@nhs.net' });
     renderWithIntl(<LogInForm reason="session-expired" next={null} />);
 
-    expect(screen.getByText('You’ve been logged out')).toBeTruthy();
+    expect(await screen.findByText('You’ve been logged out')).toBeTruthy();
+    expect(screen.getByRole('status')).toBeTruthy();
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('daniel.ubani@nhs.net');
   });
 });

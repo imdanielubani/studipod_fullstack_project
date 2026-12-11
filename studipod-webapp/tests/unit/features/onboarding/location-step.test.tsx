@@ -147,7 +147,7 @@ describe('LocationStep', () => {
     await chooseRegion('Florida');
 
     expect(
-      await screen.findByText('Florida has two timezones — pick the one you live in.'),
+      await screen.findByText('Florida has two timezones. Pick the one you live in.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /Central time \(Panhandle\)/ }));
 

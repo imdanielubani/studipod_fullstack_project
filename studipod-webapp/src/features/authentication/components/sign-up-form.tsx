@@ -3,12 +3,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
-import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { TOAST_DURATION_MS } from '@/components/ui/toast';
 import { PasswordField, TextField } from '@/components/ui/text-field';
 import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
@@ -23,6 +23,7 @@ import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
 import { PasswordRules } from './password-rules';
 import { PasswordStrength } from './password-strength';
+import { ProblemToast } from './problem-toast';
 import { SsoButtons, SsoConnecting } from './sso-buttons';
 
 type Problem =
@@ -30,7 +31,11 @@ type Problem =
   /** `provider` is set when the failure came from Google / Apple, so retry goes there. */
   | { kind: 'failure'; failure: AuthFailure; provider?: SsoProvider };
 
-/** Sign up (design 10 · Sign up): Default, Validation errors, Loading, Email already registered. */
+/**
+ * Sign up (design 10 · Sign up): Default, Validation errors, Loading, Email already registered.
+ * An email that already has an account shows a toast with Log in and Reset password; the
+ * email field stays red until it is edited or the toast's time is up.
+ */
 export function SignUpForm() {
   const t = useTranslations('Auth');
   const messageFor = useMessageKey();
@@ -38,6 +43,10 @@ export function SignUpForm() {
   const setSession = useSessionStore((state) => state.setSession);
   const setSsoNotice = useSessionStore((state) => state.setSsoNotice);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const clearEmailTaken = useCallback(
+    () => setProblem((current) => (current?.kind === 'email-taken' ? null : current)),
+    [],
+  );
 
   const {
     register,
@@ -59,6 +68,12 @@ export function SignUpForm() {
   useEffect(() => {
     if (!isSubmitting && problem?.kind === 'email-taken') setFocus('email');
   }, [problem, isSubmitting, setFocus]);
+
+  useEffect(() => {
+    if (problem?.kind !== 'email-taken') return;
+    const timer = window.setTimeout(clearEmailTaken, TOAST_DURATION_MS.warning);
+    return () => window.clearTimeout(timer);
+  }, [problem, clearEmailTaken]);
 
   const sso = useSso({
     onSuccess: () => router.replace(ROUTES.onboarding),
@@ -114,19 +129,19 @@ export function SignUpForm() {
       <AuthHeading title={t('SignUp.title')} subtitle={t('SignUp.subtitle')} />
 
       {problem?.kind === 'email-taken' ? (
-        <Alert
+        <ProblemToast
+          id="auth-email-taken"
           tone="warning"
           icon="user"
           title={t('SignUp.emailTakenTitle')}
-          actions={
-            <>
-              <AlertAction href={ROUTES.login}>{t('SignUp.emailTakenAction')}</AlertAction>
-              <AlertAction href={ROUTES.forgotPassword}>{t('SignUp.emailTakenReset')}</AlertAction>
-            </>
-          }
-        >
-          {t('SignUp.emailTakenBody')}
-        </Alert>
+          description={t('SignUp.emailTakenBody')}
+          dismissLabel={t('Common.dismiss')}
+          action={{ label: t('SignUp.emailTakenAction'), onClick: () => router.push(ROUTES.login) }}
+          secondaryAction={{
+            label: t('SignUp.emailTakenReset'),
+            onClick: () => router.push(ROUTES.forgotPassword),
+          }}
+        />
       ) : null}
       {problem?.kind === 'failure' ? (
         <FailureAlert
@@ -174,7 +189,7 @@ export function SignUpForm() {
           disabled={disabled}
           error={messageFor(errors.email?.message)}
           isInvalid={problem?.kind === 'email-taken'}
-          {...register('email')}
+          {...register('email', { onChange: clearEmailTaken })}
         />
         <PasswordField
           label={t('Common.password')}

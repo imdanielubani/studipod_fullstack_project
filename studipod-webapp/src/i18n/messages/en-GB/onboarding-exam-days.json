@@ -1,10 +1,10 @@
 {
   "ExamDays": {
-    "title": "When are your exam days?",
-    "subtitle": "Select every day you’re sitting {exam}, then choose a time for each day.",
+    "title": "When are you available to study?",
+    "subtitle": "Select the days you’re free to study for {exam}, then choose a time for each day.",
     "examFallback": "your exam",
     "skipForNow": "Skip for now",
-    "calendarLabel": "Exam day calendar",
+    "calendarLabel": "Study day calendar",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "chooseMonth": "{month}, choose month and year",
@@ -14,11 +14,11 @@
     "monthSheetTitle": "Choose month and year",
     "close": "Close",
     "dayLabel": "{date}{isToday, select, true {, today} other {}}",
-    "legend": "Exam day — select a day to add or remove it",
-    "listTitle": "Your exam days",
+    "legend": "Study day. Select a day to add or remove it.",
+    "listTitle": "Your study days",
     "count": "{count, plural, =0 {None yet} one {# day} other {# days}}",
-    "emptyTitle": "No exam days yet",
-    "emptyBody": "Select the days you’re sitting your exam on the calendar, then choose a time for each.",
+    "emptyTitle": "No study days yet",
+    "emptyBody": "Select the days you’re free to study on the calendar, then choose a time for each.",
     "removeDay": "Remove {date}",
     "timeOfDay": "Time of day for {date}",
     "slots": {
@@ -99,9 +99,9 @@
       "12": "Dec"
     },
     "Skip": {
-      "title": "Skip exam days?",
-      "body": "We match you with people whose exams fall on the same days, so matches are less accurate without them. You can add your exam days later in My exams.",
-      "bodyShort": "Matches are less accurate without your exam days. You can add them later in My exams.",
+      "title": "Skip study days?",
+      "body": "We match you with people who are free to study at the same times, so matches are less accurate without your study days. You can add them later in My exams.",
+      "bodyShort": "Matches are less accurate without your study days. You can add them later in My exams.",
       "goBack": "Go back",
       "confirm": "Skip for now"
     },
@@ -138,7 +138,7 @@
       "separator": " · ",
       "exam": "Exam",
       "location": "Location",
-      "examDays": "Exam days",
+      "examDays": "Study days",
       "place": "{region}, {country}",
       "dayWithTime": "{date} ({time})",
       "range": "{start}–{end}",

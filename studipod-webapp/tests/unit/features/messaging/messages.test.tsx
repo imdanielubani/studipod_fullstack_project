@@ -289,7 +289,7 @@ describe('Messages on tablet and desktop', () => {
     renderMessages({ conversationId: 'final-frca-sep-2027' });
     expect(screen.getByText('2 new messages')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Group info' })[0]!);
-    const dialog = await screen.findByRole('dialog', { name: 'Final FRCA — Sep 2027' });
+    const dialog = await screen.findByRole('dialog', { name: 'Final FRCA, Sep 2027' });
     expect(isCentred(dialog)).toBe(true);
     expect(within(dialog).getByText('Moderator')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('switch', { name: 'Mute this group' }));

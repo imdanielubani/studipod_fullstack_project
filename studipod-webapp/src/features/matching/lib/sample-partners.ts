@@ -145,8 +145,8 @@ function factors(overrides: Partial<Record<MatchFactor['key'], string>>): MatchF
     exam: 'Same: Final FRCA',
     availability: '~11 h overlap a week',
     subjects: '4 subjects in common',
-    weakAreas: 'Not weak in Physics — your weak area',
-    profession: 'Medical doctor — same profession',
+    weakAreas: 'Strong in Physics, your weak area',
+    profession: 'Medical doctor, same profession',
     timezone: 'Same (GMT+0)',
   };
   return (Object.keys(base) as MatchFactor['key'][]).map((key) => ({
@@ -215,7 +215,7 @@ export const CANDIDATES: readonly Candidate[] = [
     joined: 3,
     reasons: [
       { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Not weak in Physics — your weak area' },
+      { kind: 'check', text: 'Strong in Physics, your weak area' },
       { kind: 'time', text: 'Tue & Thu evenings · Sat mornings' },
     ],
   }),
@@ -502,7 +502,7 @@ export const SAMPLE_REQUESTS: readonly PartnerRequest[] = [
     match: 88,
     sentAgo: '2 h ago',
     message:
-      'Hi Daniel, we’re both sitting the Final FRCA in September — want to practise Pharmacology together?',
+      'Hi Daniel, we’re both sitting the Final FRCA in September. Want to practise Pharmacology together?',
   },
   {
     id: 'kwame',

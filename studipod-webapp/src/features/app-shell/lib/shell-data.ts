@@ -49,7 +49,7 @@ export const SAMPLE_SHELL_DATA: Omit<ShellData, 'user'> = {
       id: 'n2',
       kind: 'group',
       isUnread: true,
-      title: 'New post in Final FRCA — Sep 2027',
+      title: 'New post in Final FRCA, Sep 2027',
       body: 'Chidi Okafor shared SOE revision notes',
       time: '1 h',
     },

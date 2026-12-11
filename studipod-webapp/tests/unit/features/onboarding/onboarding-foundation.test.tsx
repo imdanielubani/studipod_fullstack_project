@@ -153,7 +153,7 @@ describe('WelcomeStep', () => {
     renderWithProviders(<WelcomeStep progress={EMPTY_PROGRESS} />);
 
     expect(screen.getByRole('heading', { name: 'Welcome to StudiPod, Daniel' })).toBeTruthy();
-    expect(screen.getByText('Your exam days')).toBeTruthy();
+    expect(screen.getByText('When you’re free to study')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Let’s get started' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
@@ -182,7 +182,7 @@ describe('ResumeView', () => {
       screen.getByText('You’re on step 5 of 8. Everything you’ve saved so far is below.'),
     ).toBeTruthy();
     expect(screen.getByText('Final FRCA · Sep 2027')).toBeTruthy();
-    expect(screen.getByText('Next: Exam days')).toBeTruthy();
+    expect(screen.getByText('Next: Study days')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     expect(push).toHaveBeenCalledWith('/onboarding/exam-days', {

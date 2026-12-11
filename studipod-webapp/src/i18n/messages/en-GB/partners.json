@@ -251,7 +251,7 @@
       "note": "Reports are confidential. Our team reviews every report; {firstName} won’t know who reported them.",
       "send": "Send report",
       "doneTitle": "Report sent",
-      "doneBody": "Thanks — our team will review it. {name} won’t know it was you."
+      "doneBody": "Thanks. Our team will review it. {name} won’t know it was you."
     },
     "requests": {
       "received": "Received",
@@ -263,7 +263,7 @@
       "accept": "Accept",
       "acceptLabel": "Accept {name}’s request",
       "declineLabel": "Decline {name}’s request",
-      "note": "Requests expire after 7 days. Declining is private — the sender isn’t told why.",
+      "note": "Requests expire after 7 days. Declining is private, and the sender isn’t told why.",
       "receivedEmpty": "No requests right now",
       "receivedEmptyBody": "When someone asks to practise with you, it shows up here.",
       "sentEmpty": "No pending requests",

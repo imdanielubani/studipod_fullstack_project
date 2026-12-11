@@ -4,14 +4,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { Alert, AlertAction } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PasswordField, TextField } from '@/components/ui/text-field';
-import { notify } from '@/components/ui/toast';
+import { notify, TOAST_DURATION_MS } from '@/components/ui/toast';
 import { afterLogInPath, LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { readRememberedEmail, useSessionStore, type SsoNotice } from '@/stores/session-store';
@@ -23,6 +22,7 @@ import { logInSchema, type LogInValues } from '../schemas/auth-schemas';
 import { AuthDivider, AuthFooterLink, AuthHeading, TextLink } from './auth-parts';
 import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
+import { ProblemToast } from './problem-toast';
 import { SsoButtons, SsoConnecting } from './sso-buttons';
 
 type Problem =
@@ -38,20 +38,24 @@ type LogInFormProps = {
 };
 
 const LOGGED_OUT_TOAST_ID = 'logged-out';
+const SESSION_EXPIRED_TOAST_ID = 'session-expired';
 
-/** A closed account reopened by logging in shows "Welcome back" first. */
 /** Whole minutes from now until `at` (ms), at least 1: how long logging in is paused. */
 function wholeMinutesUntil(at: number): number {
   return Math.max(1, Math.ceil((at - Date.now()) / 60_000));
 }
 
+/** A closed account reopened by logging in shows "Welcome back" first. */
 function pathAfterLogIn(session: Session, next: string | null): Route {
   return session.accountRestored ? ROUTES.accountRestored : afterLogInPath(session.candidate, next);
 }
 
 /**
  * Log in (design 10 · Log in): Default, Loading, Wrong email or password, Too many attempts,
- * No connection, Session expired, After logging out (toast), and the provider states.
+ * No connection, Session expired, After logging out, and the provider states.
+ *
+ * Problems show as toasts that leave on their own. After a wrong email or password the two
+ * fields stay red until the candidate edits one or the toast's time is up.
  */
 export function LogInForm({ reason, next }: LogInFormProps) {
   const t = useTranslations('Auth');
@@ -77,7 +81,14 @@ export function LogInForm({ reason, next }: LogInFormProps) {
     defaultValues: { email: prefillEmail, password: '', remember: true },
     reValidateMode: 'onChange',
   });
-  const { ref: passwordRegisterRef, ...passwordField } = register('password');
+  // Editing either field after a wrong email or password clears the red outlines.
+  const clearWrong = useCallback(
+    () => setProblem((current) => (current?.kind === 'wrong' ? null : current)),
+    [],
+  );
+  const { ref: passwordRegisterRef, ...passwordField } = register('password', {
+    onChange: clearWrong,
+  });
 
   const lockedUntil = problem?.kind === 'locked' ? problem.lockedUntil : null;
   const lockSeconds = useCountdown(lockedUntil);
@@ -97,6 +108,14 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       });
       router.replace(ROUTES.login);
     }
+    if (isSessionExpired && !initialNotice) {
+      notify.info({
+        id: SESSION_EXPIRED_TOAST_ID,
+        title: t('LogIn.expiredTitle'),
+        description: t('LogIn.expiredBody'),
+        dismissLabel: t('Common.dismiss'),
+      });
+    }
     // After a reload the in-memory email is gone; this tab still remembers it.
     const remembered = !prefillEmail && isSessionExpired ? readRememberedEmail() : null;
     if (remembered) setValue('email', remembered);
@@ -111,6 +130,13 @@ export function LogInForm({ reason, next }: LogInFormProps) {
     if (isSubmitting || !problem || problem.kind === 'locked') return;
     passwordRef.current?.focus();
   }, [problem, isSubmitting]);
+
+  // The red outlines leave with the "Wrong email or password" toast.
+  useEffect(() => {
+    if (problem?.kind !== 'wrong') return;
+    const timer = window.setTimeout(clearWrong, TOAST_DURATION_MS.danger);
+    return () => window.clearTimeout(timer);
+  }, [problem, clearWrong]);
 
   const sso = useSso({
     onSuccess: (session) => router.replace(pathAfterLogIn(session, next)),
@@ -182,12 +208,16 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       <AuthHeading title={t('LogIn.title')} subtitle={t('LogIn.subtitle')} />
 
       {problem?.kind === 'has-password' ? (
-        <Alert tone="info" title={t('Sso.hasPasswordTitle')}>
-          {t('Sso.hasPasswordBody', {
+        <ProblemToast
+          id="auth-has-password"
+          tone="info"
+          title={t('Sso.hasPasswordTitle')}
+          description={t('Sso.hasPasswordBody', {
             email: problem.notice.email,
             provider: t(`Sso.${problem.notice.provider}`),
           })}
-        </Alert>
+          dismissLabel={t('Common.dismiss')}
+        />
       ) : null}
       {problem?.kind === 'failure' ? (
         <FailureAlert
@@ -200,35 +230,37 @@ export function LogInForm({ reason, next }: LogInFormProps) {
           }}
         />
       ) : null}
-      {isSessionExpired && !problem ? (
-        <Alert tone="info" icon="clock" title={t('LogIn.expiredTitle')}>
-          {t('LogIn.expiredBody')}
-        </Alert>
-      ) : null}
 
       <SsoButtons onSelect={sso.start} disabled={disabled} />
       <AuthDivider>{t('LogIn.divider')}</AuthDivider>
 
       <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
-        {/* Problems with the email and password sit right above those fields. */}
         {problem?.kind === 'wrong' ? (
-          <Alert tone="danger" title={t('LogIn.wrongTitle')} isScrolledIntoView>
-            {problem.attemptsRemaining === null
-              ? t('LogIn.wrongBodyNoCount')
-              : t('LogIn.wrongBody', { count: problem.attemptsRemaining })}
-          </Alert>
+          <ProblemToast
+            id="auth-wrong-credentials"
+            tone="danger"
+            title={t('LogIn.wrongTitle')}
+            description={
+              problem.attemptsRemaining === null
+                ? t('LogIn.wrongBodyNoCount')
+                : t('LogIn.wrongBody', { count: problem.attemptsRemaining })
+            }
+            dismissLabel={t('Common.dismiss')}
+          />
         ) : null}
+        {/* The button counts down the wait; the toast says why and offers a reset. */}
         {isLocked && problem?.kind === 'locked' ? (
-          <Alert
+          <ProblemToast
+            id="auth-locked"
             tone="warning"
             title={t('LogIn.lockedTitle')}
-            isScrolledIntoView
-            actions={
-              <AlertAction href={ROUTES.forgotPassword}>{t('LogIn.lockedAction')}</AlertAction>
-            }
-          >
-            {t('LogIn.lockedBody', { minutes: problem.minutes })}
-          </Alert>
+            description={t('LogIn.lockedBody', { minutes: problem.minutes })}
+            dismissLabel={t('Common.dismiss')}
+            action={{
+              label: t('LogIn.lockedAction'),
+              onClick: () => router.push(ROUTES.forgotPassword),
+            }}
+          />
         ) : null}
         <TextField
           label={t('Common.email')}
@@ -240,7 +272,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
           disabled={disabled}
           error={messageFor(errors.email?.message)}
           isInvalid={credentialsInvalid}
-          {...register('email')}
+          {...register('email', { onChange: clearWrong })}
         />
         <PasswordField
           label={t('Common.password')}

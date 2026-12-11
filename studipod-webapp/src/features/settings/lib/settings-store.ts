@@ -81,7 +81,7 @@ export const INITIAL_SETTINGS: SettingsState = {
     professionId: 'medical-doctor',
     educationId: 'postgraduate',
     about:
-      'Medical doctor in London. Happy to be the examiner — I like running pharmacology and physiology mock questions.',
+      'Medical doctor in London. Happy to be the examiner. I like running pharmacology and physiology mock questions.',
     sessionLength: 60,
     isCustomLength: false,
     studyLanguage: 'en',

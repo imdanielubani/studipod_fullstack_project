@@ -6,7 +6,7 @@
     "greeting": "How can we help, {name}?",
     "greetingNoName": "How can we help?",
     "searchLabel": "Search help",
-    "searchPlaceholder": "Search help — e.g. “video minutes”, “cancel a session”",
+    "searchPlaceholder": "Search help, e.g. “video minutes” or “cancel a session”",
     "searchPlaceholderShort": "Search help",
     "searchSubmit": "Search",
     "clearSearch": "Clear search",
@@ -33,7 +33,7 @@
     "yes": "Yes",
     "no": "No",
     "thanks": "Thanks for letting us know.",
-    "thanksNo": "Thanks — contact support and we’ll help with the rest.",
+    "thanksNo": "Thanks. Contact support and we’ll help with the rest.",
     "related": "Related",
     "topics": {
       "getting-started": "Getting started",
@@ -76,14 +76,14 @@
       "device": "Include device and connection details to help us fix it faster",
       "send": "Send message",
       "sending": "Sending…",
-      "safety": "Feel unsafe or need to report someone? Use Report on their profile or message — it goes straight to our safety team.",
+      "safety": "Feel unsafe or need to report someone? Use Report on their profile or in a message. It goes straight to our safety team.",
       "sentTitle": "Message sent · ticket #{ticket}",
       "sentBody": "We’ll reply to {email} within 3 working days.",
       "sentBodyPlus": "We’ll reply to {email} within 1 working day.",
       "errorTitle": "We couldn’t send your message",
-      "errorBody": "Check your connection and try again — your message is still here. Error reference: {reference}.",
-      "errorBodyNoReference": "Check your connection and try again — your message is still here.",
-      "screenshotFailed": "Your screenshot couldn’t be attached — reply to our email with it instead."
+      "errorBody": "Check your connection and try again. Your message is still here. Error reference: {reference}.",
+      "errorBodyNoReference": "Check your connection and try again. Your message is still here.",
+      "screenshotFailed": "Your screenshot couldn’t be attached. Reply to our email with it instead."
     },
     "articles": {
       "set-up-profile": {
@@ -98,7 +98,7 @@
           },
           {
             "title": "Complete your profile",
-            "body": "Go to Settings → Profile. Adding a photo takes your profile to 100% — partners are more likely to accept."
+            "body": "Go to Settings → Profile. Adding a photo takes your profile to 100%, and partners are more likely to accept."
           }
         ]
       },
@@ -166,7 +166,7 @@
           },
           {
             "title": "Rather than cancelling",
-            "body": "Try Reschedule first — your partner can accept a new time without losing the session."
+            "body": "Try Reschedule first. Your partner can accept a new time without losing the session."
           }
         ]
       },
@@ -198,7 +198,7 @@
         "sections": [
           {
             "title": "You ran out of video minutes",
-            "body": "On the Free plan you get 60 video minutes a month. When they run out the call pauses — your chat and notes keep working. Minutes reset on the 1st of each month."
+            "body": "On the Free plan you get 60 video minutes a month. When they run out, the call pauses, but your chat and notes keep working. Minutes reset on the 1st of each month."
           },
           {
             "title": "Your connection dropped",
@@ -270,7 +270,7 @@
           },
           {
             "title": "Filter",
-            "body": "Narrow results by exam, level, availability and more. Active filters show above the list — choose × to remove one."
+            "body": "Narrow results by exam, level, availability and more. Active filters show above the list. Choose × to remove one."
           },
           {
             "title": "What “Best match” means",
@@ -419,7 +419,7 @@
         "sections": [
           {
             "title": "How exams are grouped",
-            "body": "Exams are grouped by category — Medical, Tech, Art, Law and Business & finance — the same as the category in your profile."
+            "body": "Exams are grouped by category (Medical, Tech, Art, Law, and Business & finance), the same as the category in your profile."
           },
           {
             "title": "Your category first",

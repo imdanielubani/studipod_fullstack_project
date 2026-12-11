@@ -84,17 +84,17 @@ describe('ExamDaysStep', () => {
   it('names the exam and opens on the exam month with nothing picked', async () => {
     renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
 
-    expect(screen.getByRole('heading', { name: 'When are your exam days?' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'When are you available to study?' })).toBeTruthy();
     expect(
       await screen.findByText(
-        'Select every day you’re sitting Final FRCA, then choose a time for each day.',
+        'Select the days you’re free to study for Final FRCA, then choose a time for each day.',
         {},
         { timeout: 3_000 },
       ),
     ).toBeTruthy();
     expect(screen.getByText('September 2027')).toBeTruthy();
     expect(screen.getByText('None yet')).toBeTruthy();
-    expect(screen.getByText('No exam days yet')).toBeTruthy();
+    expect(screen.getByText('No study days yet')).toBeTruthy();
     expect(screen.getByText(/^Times are in Europe\/London \(GMT[+-]\d+\)\./)).toBeTruthy();
   });
 
@@ -203,7 +203,7 @@ describe('ExamDaysStep', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(screen.getByRole('dialog', { name: 'Skip exam days?' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Skip study days?' })).toBeTruthy();
     expect(saveStep).not.toHaveBeenCalled();
   });
 
@@ -257,10 +257,10 @@ describe('ExamDaysStep', () => {
     renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Skip for now' })[0]!);
-    const dialog = screen.getByRole('dialog', { name: 'Skip exam days?' });
+    const dialog = screen.getByRole('dialog', { name: 'Skip study days?' });
     expect(
       within(dialog).getByText(
-        'We match you with people whose exams fall on the same days, so matches are less accurate without them. You can add your exam days later in My exams.',
+        'We match you with people who are free to study at the same times, so matches are less accurate without your study days. You can add them later in My exams.',
       ),
     ).toBeTruthy();
 
@@ -275,10 +275,10 @@ describe('ExamDaysStep', () => {
     renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Skip for now' })[0]!);
-    const dialog = screen.getByRole('dialog', { name: 'Skip exam days?' });
+    const dialog = screen.getByRole('dialog', { name: 'Skip study days?' });
     expect(
       within(dialog).getByText(
-        'Matches are less accurate without your exam days. You can add them later in My exams.',
+        'Matches are less accurate without your study days. You can add them later in My exams.',
       ),
     ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Go back' }));
@@ -336,7 +336,7 @@ describe('VisibilityStep', () => {
     expect(screen.queryByText(/Postgraduate degree/)).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Show my exam month, date and year' }));
     expect(screen.getByText('Final FRCA')).toBeTruthy();
-    expect(screen.queryByText('Exam days')).toBeNull();
+    expect(screen.queryByText('Study days')).toBeNull();
   });
 
   it('saves the choices with Finish setup and moves on', async () => {

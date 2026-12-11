@@ -21,8 +21,8 @@
     "timezonePending": "Set automatically from your region",
     "timezoneHelper": "Set from {region} · now {time}. Updates for daylight saving.",
     "timezoneHelperShort": "Set from {region} · now {time}.",
-    "timezoneChoiceHelper": "{region} has {count, plural, =2 {two} other {#}} timezones — pick the one you live in.",
-    "timezoneChoiceHelperShort": "{region} has {count, plural, =2 {two} other {#}} timezones — pick yours.",
+    "timezoneChoiceHelper": "{region} has {count, plural, =2 {two} other {#}} timezones. Pick the one you live in.",
+    "timezoneChoiceHelperShort": "{region} has {count, plural, =2 {two} other {#}} timezones. Pick yours.",
     "timezoneOption": "{zone} · now {time}",
     "Picker": {
       "title": "Choose your country",

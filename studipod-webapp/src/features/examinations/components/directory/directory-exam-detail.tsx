@@ -134,7 +134,10 @@ export function DirectoryExamDetail({ exam }: { exam: DirectoryExamDetailData })
     : [
         { value: format.number(exam.preparing), label: t('detail.stats.preparing') },
         {
-          value: exam.inTimezone === null ? '—' : format.number(exam.inTimezone),
+          value:
+            exam.inTimezone === null
+              ? t('detail.stats.inTimezoneUnknown')
+              : format.number(exam.inTimezone),
           label: t('detail.stats.inTimezone'),
         },
         {

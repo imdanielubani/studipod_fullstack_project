@@ -80,7 +80,7 @@
       "details": "Anything else?",
       "detailsPlaceholder": "The exam body, a link, or anything that helps us find it",
       "optional": "Optional",
-      "footnote": "You can’t add exams yourself — this keeps the directory accurate for everyone.",
+      "footnote": "You can’t add exams yourself. This keeps the directory accurate for everyone.",
       "cancel": "Cancel",
       "send": "Send request",
       "sending": "Sending…",
@@ -99,6 +99,7 @@
       "stats": {
         "preparing": "Candidates preparing",
         "inTimezone": "In your timezone",
+        "inTimezoneUnknown": "Not known",
         "usualMonths": "Usual exam months",
         "examDay": "Your exam day",
         "examDayNotSet": "Not set yet",
@@ -112,7 +113,7 @@
       "coversBody": "Subjects from the official syllabus. You add your own subjects and weak areas in My exams.",
       "partners": {
         "title": "Study partners",
-        "notAdded": "{preparing, number} candidates are preparing for {exam} — {inTimezone, number} in or near your timezone. Add an exam to My exams before you can find a partner for it.",
+        "notAdded": "{preparing, number} candidates are preparing for {exam}, and {inTimezone, number} of them are in or near your timezone. Add an exam to My exams before you can find a partner for it.",
         "notAddedNoTimezone": "{preparing, number} candidates are preparing for {exam}. Add an exam to My exams before you can find a partner for it.",
         "added": "{preparing, number} candidates are preparing for {exam}. {partners, plural, =0 {You don’t have partners for it yet.} one {You have # partner for it already.} other {You have # partners for it already.}}",
         "find": "Find partners for {exam}"

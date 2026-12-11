@@ -8,11 +8,12 @@ import { PLACEHOLDER_HREF } from '@/constants/routes';
 import { AUTH_ERROR_CODES, SSO_FAILURE_REASONS, type SsoProvider } from '../api/contract';
 import { metaString, type AuthFailure } from '../lib/errors';
 import { TextLink } from './auth-parts';
+import { ProblemToast } from './problem-toast';
 
 /**
  * Generic problems shared by the auth screens:
- * - no connection: "We can’t connect to StudiPod" with Try again;
- * - a provider window closed early: "Google sign-in didn’t finish";
+ * - no connection: a toast, "We can’t connect to StudiPod", with Try again;
+ * - a provider window closed early: a toast, "Google sign-in didn’t finish";
  * - a provider sign-in the API refused: why (no email shared, email not verified);
  * - a blocked or suspended account: why it can't log in, with Contact support (no retry);
  * - anything else (server error, unavailable): "Something went wrong on our end" with
@@ -40,15 +41,15 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
 
   if (failure.kind === 'network') {
     return (
-      <Alert
-        isScrolledIntoView
+      <ProblemToast
+        id="auth-no-connection"
         tone="danger"
         icon="wifi-off"
         title={t('Common.networkTitle')}
-        actions={retry}
-      >
-        {t('Common.networkBody')}
-      </Alert>
+        description={t('Common.networkBody')}
+        dismissLabel={t('Common.dismiss')}
+        action={onRetry ? { label: t('Common.tryAgainLink'), onClick: onRetry } : undefined}
+      />
     );
   }
 
@@ -78,9 +79,13 @@ export function FailureAlert({ failure, onRetry, provider }: FailureAlertProps) 
     const provider = (metaString(failure.meta, 'provider') ?? 'google') as SsoProvider;
     const name = t(`Sso.${provider}`);
     return (
-      <Alert isScrolledIntoView tone="info" title={t('Sso.closedTitle', { provider: name })}>
-        {t('Sso.closedBody', { provider: name })}
-      </Alert>
+      <ProblemToast
+        id="auth-sso-closed"
+        tone="info"
+        title={t('Sso.closedTitle', { provider: name })}
+        description={t('Sso.closedBody', { provider: name })}
+        dismissLabel={t('Common.dismiss')}
+      />
     );
   }
 
