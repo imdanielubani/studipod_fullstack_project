@@ -11,6 +11,7 @@
 | `permissions/`    | Permission catalogue (`<area>.<action>`, matching the dashboard) and its start-up sync |
 | `audit-logs/`     | Append-only record of privileged and security-relevant actions                         |
 | `users/`          | Users › All users: candidate list, profiles, deactivation queue and account actions    |
+| `moderation/`     | Moderation: Queue, Case, Private messages, Blocks, History and appeals (see below)     |
 
 ## Users (`users/`)
 
@@ -29,3 +30,17 @@
 - Plan is Free for everyone until billing exists.
 
 See [authentication-architecture.md](../../../docs/security/authentication-architecture.md) and [security-standards.md](../../../docs/security/security-standards.md#audit-logging).
+
+## Moderation (`moderation/`)
+
+- Every `GET /admin/moderation/*` needs `moderation.view`. Assign, escalate, decide, close,
+  answer appeals and open a report from Blocks need `moderation.manage` (sensitive). Reading
+  reported private messages needs `moderation.messages` (sensitive). `GET
+/admin/users/{id}/moderation` needs `users.view` and `moderation.view`.
+- Restrict, suspend and block, and opening private messages, email the administrator a
+  6-digit code (`POST /admin/moderation/challenges/{id}/confirm`), with the same rules as the
+  Users actions.
+- Escalated reports can only be decided or sent back by a Super Admin. An appeal must be
+  answered by someone other than the administrator who decided.
+- Every change writes an `admin.moderation.*` audit entry. Rules and emails: see
+  `src/modules/moderation/README.md`.

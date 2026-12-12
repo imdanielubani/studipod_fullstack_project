@@ -157,6 +157,18 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Sidebar › Bookings: Sessions (summary, list and detail, cancelling for everyone, reversing a no-show, clearing a late cancellation), Problems (no-show disputes, reliability and booking restrictions), Booking settings, and the Sessions tab of a user’s profile. Candidates’ cancellation messages are never returned; dispute messages are, as they are written to StudiPod. Reading needs bookings.view; changes need bookings.manage and are audited.',
         )
         .addTag(
+          'Messages',
+          'Webapp Messages: one-to-one conversations between partners (former partners stay readable), delivery ticks, read, mute, archive, delete for me, and reporting from chat. Only connected partners can write; a block either way or a messaging restriction stops sending. Needs the candidate access token.',
+        )
+        .addTag(
+          'Moderation',
+          'Webapp account standing: decisions Moderation made about the candidate (never the administrator’s note or name), a messaging restriction, appeals within 14 days, and updates on reports they sent. Two public routes let suspended or blocked people appeal with the one-time link from their email.',
+        )
+        .addTag(
+          'Admin moderation',
+          'Sidebar › Moderation: the Queue (severity and due times), the Case page (reports without who sent them, evidence, escalation, decision and history), reading reported private messages (moderation.messages, a reason and an emailed code, 30 minutes, other Super Admins emailed), Blocks, History and appeals (answered by a different administrator), and the Moderation tab of a user’s profile. Reading needs moderation.view; changes need moderation.manage; restrict, suspend and block need an emailed code. Everything is audited.',
+        )
+        .addTag(
           'Catalogue',
           'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
         )

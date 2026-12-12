@@ -8,8 +8,10 @@ import {
   orderedPair,
   type PoolMember,
 } from '../../modules/matching/matching-pool.service';
+import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
+import type { ReportReason as ModerationReason } from '../../modules/moderation/moderation.constants';
 import type { BlockDto, ReportDto } from './dto/partners.dto';
-import { REPORT_REASON_TO_DB, type BlockSource } from './partners.constants';
+import type { BlockSource, ReportReason } from './partners.constants';
 import { invalidField, partnerNotFound } from './partners.errors';
 import { PartnersContextService } from './partners-context.service';
 import {
@@ -67,6 +69,7 @@ export class PartnerConnectionsService {
     private readonly pool: MatchingPoolService,
     private readonly context: PartnersContextService,
     private readonly storage: ObjectStorage,
+    private readonly cases: ModerationCasesService,
   ) {}
 
   async partners(userId: string): Promise<{ items: PartnerView[] }> {
@@ -122,18 +125,20 @@ export class PartnerConnectionsService {
     await this.prisma.userBlock.deleteMany({ where: { blockerId: userId, blockedId: otherId } });
   }
 
-  /** Confidential: Moderation reviews it; the reported person never learns who sent it. */
+  /**
+   * Confidential: the report opens or joins a Moderation case about the person; they never
+   * learn who sent it.
+   */
   async report(userId: string, body: ReportDto): Promise<void> {
     await this.existingOther(userId, body.userId);
     await this.prisma.$transaction(async (tx) => {
-      await tx.userReport.create({
-        data: {
-          reporterId: userId,
-          reportedId: body.userId,
-          reason: REPORT_REASON_TO_DB[body.reason],
-          details: body.details ? body.details : null,
-          source: 'partners',
-        },
+      await this.cases.fileCandidateReport(tx, {
+        reporterId: userId,
+        reportedId: body.userId,
+        reason: MODERATION_REASON[body.reason],
+        details: body.details ? body.details : null,
+        source: 'partners',
+        messageIds: [],
       });
       if (body.alsoBlock) await blockIn(tx, userId, body.userId, 'partners');
     });
@@ -146,8 +151,17 @@ export class PartnerConnectionsService {
   }
 }
 
+const MODERATION_REASON: Record<ReportReason, ModerationReason> = {
+  offensive: 'offensive',
+  harassment: 'harassment',
+  'no-show': 'noShow',
+  fake: 'fake',
+  spam: 'spam',
+  other: 'other',
+};
+
 /** Blocks, ends any partnership and withdraws pending requests both ways. */
-async function blockIn(
+export async function blockIn(
   tx: Prisma.TransactionClient,
   userId: string,
   otherId: string,

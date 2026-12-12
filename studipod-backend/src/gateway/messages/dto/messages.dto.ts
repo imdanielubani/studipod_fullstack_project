@@ -1,0 +1,135 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import {
+  CONVERSATION_FILTERS,
+  MESSAGING_RULES,
+  type ConversationFilter,
+} from '../../../modules/messaging/messaging.constants';
+import {
+  MODERATION_RULES,
+  REPORT_REASONS,
+  type ReportReason,
+} from '../../../modules/moderation/moderation.constants';
+
+const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
+const trim = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+const emptyToUndefined = ({ value }: TransformFnParams): unknown => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
+
+export class ConversationsQueryDto {
+  @ApiPropertyOptional({ enum: CONVERSATION_FILTERS, default: 'all' })
+  @IsOptional()
+  @IsIn(CONVERSATION_FILTERS)
+  filter?: ConversationFilter;
+}
+
+export class StartConversationDto {
+  @ApiProperty({ example: ID, description: 'A connected partner.' })
+  @IsUUID()
+  partnerId!: string;
+}
+
+export class MessagesQueryDto {
+  @ApiPropertyOptional({ example: ID, description: 'Load the messages before this one.' })
+  @IsOptional()
+  @IsUUID()
+  before?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: MESSAGING_RULES.maxPageSize, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MESSAGING_RULES.maxPageSize)
+  limit?: number;
+}
+
+export class SendMessageDto {
+  @ApiProperty({
+    example: 'Are we still on for 7pm?',
+    minLength: 1,
+    maxLength: MESSAGING_RULES.textMax,
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(MESSAGING_RULES.textMax)
+  text!: string;
+}
+
+export class UpdateConversationDto {
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isMuted?: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  isArchived?: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  isMarkedUnread?: boolean;
+}
+
+export class ReportMessagesDto {
+  @ApiProperty({ example: ID })
+  @IsUUID()
+  conversationId!: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: [ID],
+    description:
+      'The other person’s messages in this conversation (at most 20). Leave empty to report the person.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MODERATION_RULES.maxReportedMessages)
+  @IsUUID('all', { each: true })
+  messageIds?: string[];
+
+  @ApiProperty({
+    enum: REPORT_REASONS,
+    example: 'harassment',
+    description:
+      'With messages: spam, harassment, offensive or other. Reporting the person: any reason.',
+  })
+  @IsIn(REPORT_REASONS)
+  reason!: ReportReason;
+
+  @ApiPropertyOptional({
+    example: 'Keeps sending the same link after I asked him to stop.',
+    maxLength: MODERATION_RULES.reportDetailsMax,
+    description: 'Required when the reason is "other".',
+  })
+  @IsOptional()
+  @Transform(emptyToUndefined)
+  @IsString()
+  @MaxLength(MODERATION_RULES.reportDetailsMax)
+  details?: string;
+
+  @ApiProperty({ example: false, description: 'Also block them.' })
+  @IsBoolean()
+  alsoBlock!: boolean;
+}

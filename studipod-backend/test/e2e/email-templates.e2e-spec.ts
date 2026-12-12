@@ -161,13 +161,13 @@ describe('Email templates', () => {
     const list = data<{ key: string; audience: string; customised: boolean }[]>(
       await call('GET', '/admin/email-templates', token),
     );
-    expect(list).toHaveLength(21);
+    expect(list).toHaveLength(28);
     expect(list[0]).toMatchObject({
       key: 'candidate.verify-email',
       audience: 'candidate',
       customised: false,
     });
-    expect(list.filter((item) => item.audience === 'staff')).toHaveLength(8);
+    expect(list.filter((item) => item.audience === 'staff')).toHaveLength(9);
 
     const detail = data<TemplateDetail>(
       await call('GET', '/admin/email-templates/staff.sign-in-code', token),

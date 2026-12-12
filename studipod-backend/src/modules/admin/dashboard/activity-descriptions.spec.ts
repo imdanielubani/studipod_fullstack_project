@@ -82,3 +82,19 @@ describe('support tickets', () => {
     expect(ticketReference(1042)).toBe('TCK-1042');
   });
 });
+
+describe('moderation activity', () => {
+  it('names the report and what was decided', () => {
+    expect(
+      describeActivity('admin.moderation.decided', { kind: 'warn', case: 'RPT-2059' }, null),
+    ).toBe('Warned a candidate on report RPT-2059');
+    expect(describeActivity('admin.moderation.closed', { case: 'RPT-2059' }, null)).toBe(
+      'Closed report RPT-2059',
+    );
+    expect(describeActivity('admin.moderation.messages_opened', { case: 'RPT-2060' }, null)).toBe(
+      'Opened the reported messages on RPT-2060',
+    );
+    expect(describeActivity('admin.moderation.closed', null, null)).toBe('Closed a report');
+    expect(describeActivity('admin.moderation.code_sent', null, null)).toBeNull();
+  });
+});

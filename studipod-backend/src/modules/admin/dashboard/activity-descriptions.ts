@@ -115,6 +115,36 @@ const BOOKING_LINES: Record<string, string> = {
   'admin.bookings.restriction_lifted': 'Lifted a booking restriction',
 };
 
+const DECISION_LINES: Record<string, string> = {
+  dismiss: 'Dismissed report',
+  warn: 'Warned a candidate on report',
+  restrict: 'Restricted messaging on report',
+  suspend: 'Suspended a candidate on report',
+  block: 'Blocked a candidate on report',
+};
+
+const MODERATION_LINES: Record<string, string> = {
+  'admin.moderation.assigned': 'Assigned report',
+  'admin.moderation.escalated': 'Escalated report',
+  'admin.moderation.sent_back': 'Sent back report',
+  'admin.moderation.decided': 'Decided report',
+  'admin.moderation.closed': 'Closed report',
+  'admin.moderation.messages_opened': 'Opened the reported messages on',
+  'admin.moderation.appeal_answered': 'Answered an appeal on',
+  'admin.moderation.report_opened': 'Opened report',
+};
+
+function moderationLine(action: string, metadata: Metadata): string | null {
+  const base = MODERATION_LINES[action];
+  if (!base) return null;
+  const kind = text(metadata, 'kind');
+  const line =
+    action === 'admin.moderation.decided' && kind ? (DECISION_LINES[kind] ?? base) : base;
+  const reference = text(metadata, 'case');
+  if (reference) return `${line} ${reference}`;
+  return line.endsWith(' on') ? `${line} a report` : line.replace(/ report$/, ' a report');
+}
+
 /** "Signed in from Lagos, NG", "Added exam MRCEM Primary"… or null to leave the event out. */
 export function describeActivity(
   action: string,
@@ -132,6 +162,7 @@ export function describeActivity(
   if (action === 'admin.matching.settings_updated') return 'Changed the matching rules';
   const booking = BOOKING_LINES[action];
   if (booking) return booking;
+  if (action.startsWith('admin.moderation.')) return moderationLine(action, metadata);
   return null;
 }
 
@@ -148,4 +179,5 @@ export const ACTIVITY_ACTIONS = [
   ...Object.keys(EMAIL_IMAGE_LINES),
   'admin.matching.settings_updated',
   ...Object.keys(BOOKING_LINES),
+  ...Object.keys(MODERATION_LINES),
 ] as const;

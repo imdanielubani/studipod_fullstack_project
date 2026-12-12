@@ -36,6 +36,16 @@ export const PERMISSION_CATALOGUE = [
   { key: 'groups.view', description: 'See study groups' },
   { key: 'video.view', description: 'See video session records' },
   { key: 'moderation.view', description: 'See reports and moderation queues' },
+  {
+    key: 'moderation.manage',
+    description:
+      'Assign, escalate and decide reports (warn, restrict messaging, suspend, block), close them, answer appeals and open a report from Blocks',
+  },
+  {
+    key: 'moderation.messages',
+    description:
+      'Read the private messages a report points at, for 30 minutes, with a reason and an emailed code',
+  },
   { key: 'content.view', description: 'See resources and content' },
   { key: 'content.approve', description: 'Approve or reject content' },
   { key: 'tickets.view', description: 'See support tickets' },
@@ -85,4 +95,6 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'emails.manage',
   'matching.manage',
   'bookings.manage',
+  'moderation.manage',
+  'moderation.messages',
 ]);

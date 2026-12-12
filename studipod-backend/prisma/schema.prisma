@@ -75,6 +75,17 @@ model Administrator {
   sessionEvents         StudySessionEvent[]
   disputesResolved      BookingDispute[]
   restrictionsMade      BookingRestriction[]
+  casesAssigned         ModerationCase[]           @relation("CaseAssignee")
+  reportsOpened         UserReport[]
+  casesEscalated        ModerationCase[]           @relation("CaseEscalator")
+  casesSentBack         ModerationCase[]           @relation("CaseSender")
+  casesClosed           ModerationCase[]           @relation("CaseCloser")
+  caseEvents            ModerationCaseEvent[]
+  decisionsMade         ModerationDecision[]       @relation("DecisionMaker")
+  decisionsReversed     ModerationDecision[]       @relation("DecisionReverser")
+  appealsAnswered       ModerationAppeal[]
+  moderationChallenges  ModerationChallenge[]
+  messageAccessGrants   MessageAccessGrant[]
 
   @@map("administrators")
 }
@@ -358,6 +369,14 @@ model User {
   sessionEvents       StudySessionEvent[]
   bookingDisputes     BookingDispute[]
   bookingRestriction  BookingRestriction?
+  conversationsAsA    Conversation[]             @relation("ConversationA")
+  conversationsAsB    Conversation[]             @relation("ConversationB")
+  conversationMembers ConversationMember[]
+  messagesSent        Message[]
+  messageHides        MessageHide[]
+  moderationCases     ModerationCase[]           @relation("CaseSubject")
+  moderationDecisions ModerationDecision[]
+  moderationAppeals   ModerationAppeal[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -1033,18 +1052,27 @@ enum UserReportStatus {
 /// A candidate reporting another. Confidential: the reported candidate never sees who sent it.
 model UserReport {
   id         String           @id @default(uuid(7)) @db.Uuid
-  reporterId String           @map("reporter_id") @db.Uuid
+  /// The candidate who reported; null when an administrator opened it from Moderation › Blocks.
+  reporterId String?          @map("reporter_id") @db.Uuid
+  /// The administrator who opened it (source "admin").
+  openedById String?          @map("opened_by_id") @db.Uuid
   reportedId String           @map("reported_id") @db.Uuid
   reason     UserReportReason
   details    String?          @db.VarChar(500)
   /// Where it was sent from, for example "partners".
   source     String           @db.VarChar(40)
   status     UserReportStatus @default(OPEN)
+  /// The Moderation case the report belongs to (several reports can share one).
+  caseId     String?          @map("case_id") @db.Uuid
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  reporter User @relation("ReportMadeBy", fields: [reporterId], references: [id], onDelete: Cascade)
-  reported User @relation("ReportAgainst", fields: [reportedId], references: [id], onDelete: Cascade)
+  reporter User?               @relation("ReportMadeBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  openedBy Administrator?      @relation(fields: [openedById], references: [id], onDelete: SetNull)
+  reported User                @relation("ReportAgainst", fields: [reportedId], references: [id], onDelete: Cascade)
+  case     ModerationCase?     @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  messages UserReportMessage[]
 
+  @@index([caseId])
   @@index([reportedId, status])
   @@index([reporterId])
   @@index([createdAt])
@@ -1164,13 +1192,13 @@ model StudySession {
   createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organiser          User                      @relation("SessionOrganiser", fields: [organiserId], references: [id], onDelete: Cascade)
-  pendingProposedBy  User?                     @relation("SessionPendingProposer", fields: [pendingProposedById], references: [id], onDelete: SetNull)
-  cancelledBy        User?                     @relation("SessionCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
-  cancelledByAdmin   Administrator?            @relation("SessionAdminCanceller", fields: [cancelledByAdminId], references: [id], onDelete: SetNull)
-  participants       StudySessionParticipant[]
-  events             StudySessionEvent[]
-  disputes           BookingDispute[]
+  organiser         User                      @relation("SessionOrganiser", fields: [organiserId], references: [id], onDelete: Cascade)
+  pendingProposedBy User?                     @relation("SessionPendingProposer", fields: [pendingProposedById], references: [id], onDelete: SetNull)
+  cancelledBy       User?                     @relation("SessionCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelledByAdmin  Administrator?            @relation("SessionAdminCanceller", fields: [cancelledByAdminId], references: [id], onDelete: SetNull)
+  participants      StudySessionParticipant[]
+  events            StudySessionEvent[]
+  disputes          BookingDispute[]
 
   @@index([organiserId, createdAt])
   @@index([status, startsAt])
@@ -1294,4 +1322,310 @@ model BookingRestriction {
   @@index([until])
   @@index([createdById])
   @@map("booking_restrictions")
+}
+
+/// A one-to-one conversation between two candidates. user_a_id < user_b_id. Only connected
+/// partners can write; the conversation stays readable after they stop being partners.
+model Conversation {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userAId       String    @map("user_a_id") @db.Uuid
+  userBId       String    @map("user_b_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
+
+  userA    User                 @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User                 @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  members  ConversationMember[]
+  messages Message[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+/// Each person's own view of a conversation: read up to, marked unread, muted, archived.
+model ConversationMember {
+  conversationId String    @map("conversation_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  lastReadAt     DateTime? @map("last_read_at") @db.Timestamptz(3)
+  markedUnread   Boolean   @default(false) @map("marked_unread")
+  mutedAt        DateTime? @map("muted_at") @db.Timestamptz(3)
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_members")
+}
+
+/// A private message. Never returned to administrators unless they open it for a report
+/// (Moderation › Private messages, 30 minutes, with a reason and an emailed code).
+model Message {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  senderId       String    @map("sender_id") @db.Uuid
+  body           String    @db.VarChar(2000)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When the recipient's app first loaded it.
+  deliveredAt    DateTime? @map("delivered_at") @db.Timestamptz(3)
+  /// When the recipient read the conversation after it arrived.
+  seenAt         DateTime? @map("seen_at") @db.Timestamptz(3)
+  /// Removed by StudiPod: the text is no longer shown to anyone.
+  removedAt      DateTime? @map("removed_at") @db.Timestamptz(3)
+
+  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  hides        MessageHide[]
+  reports      UserReportMessage[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+  @@map("messages")
+}
+
+/// "Delete for me": the message is hidden for this person only.
+model MessageHide {
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_hides")
+}
+
+/// The messages a report points at.
+model UserReportMessage {
+  reportId  String @map("report_id") @db.Uuid
+  messageId String @map("message_id") @db.Uuid
+
+  report  UserReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  message Message    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([reportId, messageId])
+  @@index([messageId])
+  @@map("user_report_messages")
+}
+
+enum ModerationCaseKind {
+  MESSAGES
+  USER
+}
+
+enum ModerationCaseStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ESCALATED
+  DECIDED
+  CLOSED
+}
+
+enum ModerationSeverity {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ModerationDecisionKind {
+  DISMISS
+  WARN
+  RESTRICT
+  SUSPEND
+  BLOCK
+}
+
+enum ModerationEventKind {
+  SUBMITTED
+  REPORT_ADDED
+  ASSIGNED
+  ESCALATED
+  SENT_BACK
+  ACCESS_OPENED
+  ACCESS_ENDED
+  DECIDED
+  CLOSED
+  APPEALED
+  APPEAL_ANSWERED
+}
+
+enum ModerationAppealStatus {
+  WAITING
+  KEPT
+  CHANGED
+}
+
+enum ModerationChallengePurpose {
+  DECISION
+  MESSAGE_ACCESS
+}
+
+/// Admin Moderation: one or more reports about the same person and kind, with what was decided.
+model ModerationCase {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  /// Shown as RPT-2059. Starts at 2001.
+  number           Int                  @unique @default(autoincrement())
+  kind             ModerationCaseKind
+  subjectId        String               @map("subject_id") @db.Uuid
+  reason           UserReportReason
+  severity         ModerationSeverity
+  status           ModerationCaseStatus @default(SUBMITTED)
+  assigneeId       String?              @map("assignee_id") @db.Uuid
+  dueAt            DateTime             @map("due_at") @db.Timestamptz(3)
+  escalatedAt      DateTime?            @map("escalated_at") @db.Timestamptz(3)
+  escalatedById    String?              @map("escalated_by_id") @db.Uuid
+  escalationReason String?              @map("escalation_reason") @db.VarChar(500)
+  sentBackAt       DateTime?            @map("sent_back_at") @db.Timestamptz(3)
+  sentBackById     String?              @map("sent_back_by_id") @db.Uuid
+  sentBackAdvice   String?              @map("sent_back_advice") @db.VarChar(500)
+  closedAt         DateTime?            @map("closed_at") @db.Timestamptz(3)
+  closedById       String?              @map("closed_by_id") @db.Uuid
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subject     User                  @relation("CaseSubject", fields: [subjectId], references: [id], onDelete: Cascade)
+  assignee    Administrator?        @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  escalatedBy Administrator?        @relation("CaseEscalator", fields: [escalatedById], references: [id], onDelete: SetNull)
+  sentBackBy  Administrator?        @relation("CaseSender", fields: [sentBackById], references: [id], onDelete: SetNull)
+  closedBy    Administrator?        @relation("CaseCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  reports     UserReport[]
+  events      ModerationCaseEvent[]
+  decision    ModerationDecision?
+  challenges  ModerationChallenge[]
+  grants      MessageAccessGrant[]
+
+  @@index([status, dueAt])
+  @@index([subjectId, kind, status])
+  @@index([assigneeId])
+  @@index([createdAt])
+  @@map("moderation_cases")
+}
+
+/// A step in a case's history.
+model ModerationCaseEvent {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  caseId          String              @map("case_id") @db.Uuid
+  kind            ModerationEventKind
+  /// An administrator did it; null for a candidate (never named) or the system.
+  administratorId String?             @map("administrator_id") @db.Uuid
+  byCandidate     Boolean             @default(false) @map("by_candidate")
+  note            String?             @db.VarChar(1000)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  case          ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  administrator Administrator? @relation(fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@index([caseId, createdAt])
+  @@index([administratorId])
+  @@map("moderation_case_events")
+}
+
+/// What was decided on a case. The person sees the kind and category, never the note.
+model ModerationDecision {
+  id                String                 @id @default(uuid(7)) @db.Uuid
+  caseId            String                 @unique @map("case_id") @db.Uuid
+  userId            String                 @map("user_id") @db.Uuid
+  kind              ModerationDecisionKind
+  reasonCategory    UserReportReason       @map("reason_category")
+  note              String                 @db.VarChar(1000)
+  days              Int?                   @db.SmallInt
+  /// End of a messaging restriction.
+  endsAt            DateTime?              @map("ends_at") @db.Timestamptz(3)
+  decidedById       String?                @map("decided_by_id") @db.Uuid
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  appealBy          DateTime               @map("appeal_by") @db.Timestamptz(3)
+  /// The person saw the notice in the webapp.
+  seenAt            DateTime?              @map("seen_at") @db.Timestamptz(3)
+  /// Changed on appeal: the effect was undone.
+  reversedAt        DateTime?              @map("reversed_at") @db.Timestamptz(3)
+  reversedById      String?                @map("reversed_by_id") @db.Uuid
+  /// One-time appeal link for people who can't sign in (suspended or blocked).
+  appealTokenDigest String?                @unique @map("appeal_token_digest") @db.VarChar(128)
+  appealTokenUsedAt DateTime?              @map("appeal_token_used_at") @db.Timestamptz(3)
+
+  case       ModerationCase    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy  Administrator?    @relation("DecisionMaker", fields: [decidedById], references: [id], onDelete: SetNull)
+  reversedBy Administrator?    @relation("DecisionReverser", fields: [reversedById], references: [id], onDelete: SetNull)
+  appeal     ModerationAppeal?
+
+  @@index([userId, createdAt])
+  @@index([kind, createdAt])
+  @@index([decidedById])
+  @@index([createdAt])
+  @@map("moderation_decisions")
+}
+
+/// An appeal against a decision. A different administrator answers it.
+model ModerationAppeal {
+  id           String                 @id @default(uuid(7)) @db.Uuid
+  /// Shown as APL-101. Starts at 101.
+  number       Int                    @unique @default(autoincrement())
+  decisionId   String                 @unique @map("decision_id") @db.Uuid
+  userId       String                 @map("user_id") @db.Uuid
+  message      String                 @db.VarChar(1000)
+  status       ModerationAppealStatus @default(WAITING)
+  answeredById String?                @map("answered_by_id") @db.Uuid
+  answerNote   String?                @map("answer_note") @db.VarChar(1000)
+  answeredAt   DateTime?              @map("answered_at") @db.Timestamptz(3)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  decision   ModerationDecision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answeredBy Administrator?     @relation(fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([answeredById])
+  @@map("moderation_appeals")
+}
+
+/// A sensitive Moderation step waiting for the code emailed to the administrator: a
+/// restrict, suspend or block decision, or opening private messages.
+model ModerationChallenge {
+  id                String                     @id @default(uuid(7)) @db.Uuid
+  administratorId   String                     @map("administrator_id") @db.Uuid
+  caseId            String                     @map("case_id") @db.Uuid
+  purpose           ModerationChallengePurpose
+  payload           Json
+  codeDigest        String                     @map("code_digest") @db.VarChar(128)
+  codeExpiresAt     DateTime                   @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime                   @map("resend_available_at") @db.Timestamptz(3)
+  resendCount       Int                        @default(0) @map("resend_count") @db.SmallInt
+  attemptsRemaining Int                        @map("attempts_remaining") @db.SmallInt
+  expiresAt         DateTime                   @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime?                  @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  administrator Administrator  @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  case          ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, consumedAt])
+  @@index([caseId])
+  @@map("moderation_challenges")
+}
+
+/// 30 minutes of access to a case's reported messages for one administrator.
+model MessageAccessGrant {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  caseId          String    @map("case_id") @db.Uuid
+  administratorId String    @map("administrator_id") @db.Uuid
+  reason          String    @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  endedAt         DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  case          ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  administrator Administrator  @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, administratorId])
+  @@index([administratorId])
+  @@map("message_access_grants")
 }

@@ -372,6 +372,59 @@ const actionCode: TemplateDefinition = {
   }),
 };
 
+const messagesOpened: TemplateDefinition = {
+  key: 'staff.messages-opened',
+  audience: 'staff',
+  group: 'Alerts for Super Admins',
+  name: 'Private messages opened',
+  description:
+    'Sent to every other Super Admin when an administrator opens reported private messages in Moderation.',
+  variables: [
+    firstName,
+    variable('adminName', 'Who opened them', 'Tobi Okonkwo'),
+    variable('caseNumber', 'Report', 'RPT-2059'),
+    variable('reason', 'Their reason', 'Checking the harassment report before deciding.'),
+    variable('until', 'Access ends', '2026-12-12 11:31 UTC'),
+  ],
+  fields: [
+    common.subject('{{adminName}} opened reported messages on {{caseNumber}}'),
+    common.preview('Access lasts 30 minutes and covers only the reported messages.'),
+    common.eyebrow('Privacy alert'),
+    common.heading('Reported messages were opened'),
+    common.greeting(),
+    text(
+      'intro',
+      'Message',
+      '{{adminName}} opened the reported private messages on {{caseNumber}}. Access lasts 30 minutes and covers only the reported messages.',
+    ),
+    text('advice', 'Advice', 'If this wasn’t expected, check the case and the audit log.'),
+    common.reason(SUPER_ADMIN_REASON),
+  ],
+  sample: {
+    firstName: 'Daniel',
+    adminName: 'Tobi Okonkwo',
+    caseNumber: 'RPT-2059',
+    reason: 'Checking the harassment report before deciding.',
+    until: '2026-12-12 11:31 UTC',
+  },
+  build: (c, d) => ({
+    ...frame(c),
+    blocks: [
+      ...paragraphs(c.greeting ?? ''),
+      ...paragraphs(c.intro ?? ''),
+      {
+        type: 'details',
+        rows: [
+          ['Report', d.caseNumber ?? ''],
+          ['Reason given', d.reason ?? ''],
+          ['Access ends', d.until ?? ''],
+        ],
+      },
+      ...notice('', c.advice ?? ''),
+    ],
+  }),
+};
+
 export const STAFF_TEMPLATES: readonly TemplateDefinition[] = [
   signInCode,
   passwordLink('reset'),
@@ -381,4 +434,5 @@ export const STAFF_TEMPLATES: readonly TemplateDefinition[] = [
   accessRequest,
   signInReported,
   actionCode,
+  messagesOpened,
 ];

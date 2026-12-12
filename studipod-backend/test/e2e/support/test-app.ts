@@ -233,6 +233,9 @@ export async function resetState({
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE catalogue_imports, catalogue_request_askers, catalogue_requests, user_refresh_tokens, user_sessions, users, admin_sign_in_reports, audit_logs, admin_access_requests, admin_password_reset_tokens, admin_refresh_tokens, admin_sessions, admin_sign_in_challenges, administrator_roles, administrators CASCADE',
   );
+  // Moderation numbers start again (RPT-2001, APL-101) so tests can name them.
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE moderation_cases_number_seq RESTART WITH 2001');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE moderation_appeals_number_seq RESTART WITH 101');
   // The catalogue is seeded by a migration; tests that change it get a fresh copy each time.
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE catalogue_exams, catalogue_professions, catalogue_profession_groups, catalogue_education_levels, catalogue_languages, catalogue_country_settings, catalogue_regions CASCADE',

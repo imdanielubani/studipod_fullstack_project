@@ -29,6 +29,12 @@ export type EmailTemplateKey =
   | 'candidate.request-added'
   | 'candidate.request-matched'
   | 'candidate.request-declined'
+  | 'candidate.moderation-warning'
+  | 'candidate.moderation-restricted'
+  | 'candidate.moderation-suspended'
+  | 'candidate.moderation-blocked'
+  | 'candidate.report-reviewed'
+  | 'candidate.appeal-answered'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'
@@ -36,7 +42,8 @@ export type EmailTemplateKey =
   | 'staff.account-locked'
   | 'staff.access-request'
   | 'staff.sign-in-reported'
-  | 'staff.action-code';
+  | 'staff.action-code'
+  | 'staff.messages-opened';
 
 export function findTemplate(key: string): TemplateDefinition | undefined {
   return BY_KEY.get(key);

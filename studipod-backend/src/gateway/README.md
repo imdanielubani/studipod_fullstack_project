@@ -19,6 +19,15 @@ and stored in `candidate_onboarding.answers`; Finish sets `users.onboarding_comp
 The catalogue lives in code (`onboarding/catalogue/catalogue.data.ts`, same IDs as the
 webapp) until the admin catalogue screens exist.
 
+Messages (`messages/`): `/api/v1/messages/conversations` (list, open with a partner, one
+conversation, its messages, send, read, mute, archive or mark unread, delete for me),
+`GET /api/v1/messages/unread` for the badge, and `POST /api/v1/messages/reports`. Rules:
+`src/modules/messaging/README.md`.
+
+Account standing (`moderation/`): `GET /api/v1/moderation/me`, `POST …/notices/{id}/seen`,
+`POST …/appeals`, and the public `GET`/`POST …/appeals/by-token` for suspended or blocked
+people using the link from their email. Rules: `src/modules/moderation/README.md`.
+
 Account deactivation (`account-deactivation/`): `GET`, `POST` and `DELETE
 /api/v1/account/deactivation-request` (candidate access token). Candidates can't delete their
 own account: they ask, and an administrator answers within 30 days (Users › All users ›

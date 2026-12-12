@@ -13,6 +13,7 @@ import {
   FINISHED_DB_STATUSES,
 } from '../../bookings/bookings.constants';
 import { BookingsStoreService, type SessionRecord } from '../../bookings/bookings-store.service';
+import { adminCancelIn } from '../../bookings/session-cancellation';
 import { CatalogueStore } from '../../catalogue/catalogue-store.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import {
@@ -108,27 +109,9 @@ export class AdminBookingSessionsService {
       throw bookingInvalidState('Only sessions that haven’t finished can be cancelled.');
     }
     await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.studySession.updateMany({
-        where: { id: session.id, status: session.status },
-        data: {
-          status: 'CANCELLED',
-          cancelledAt: now,
-          cancelledById: null,
-          cancelledByAdminId: admin.id,
-          cancelReason: 'ADMIN',
-          cancelMessage: null,
-          cancelIsLate: false,
-          pendingStartsAt: null,
-          pendingEndsAt: null,
-          pendingProposedById: null,
-          pendingProposedAt: null,
-        },
-      });
-      if (changed.count === 0)
+      if (!(await adminCancelIn(tx, session, admin.id, note, now))) {
         throw bookingInvalidState('The session changed. Reload and try again.');
-      await tx.studySessionEvent.create({
-        data: { sessionId: session.id, kind: 'CANCELLED', actorAdminId: admin.id, note },
-      });
+      }
     });
     await this.record(AUDIT.sessionCancelled, admin, context, { sessionId: session.id, note });
     return this.detail(session.id, now);

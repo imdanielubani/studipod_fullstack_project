@@ -167,11 +167,13 @@ function accountEmail(definition: {
   buttonLabel?: string;
   quote?: boolean;
   sample?: Record<string, string>;
+  group?: TemplateDefinition['group'];
+  eyebrow?: string;
 }): TemplateDefinition {
   const fields = [
     common.subject(definition.subject),
     common.preview(definition.body.split('\n\n')[0] ?? ''),
-    common.eyebrow('Your account'),
+    common.eyebrow(definition.eyebrow ?? 'Your account'),
     common.heading(definition.heading),
     common.greeting(),
     text('body', 'Message', definition.body, { required: true }),
@@ -182,7 +184,7 @@ function accountEmail(definition: {
   return {
     key: definition.key,
     audience: 'candidate',
-    group: 'Your account',
+    group: definition.group ?? 'Your account',
     name: definition.name,
     description: definition.description,
     variables: [firstName, ...(definition.variables ?? [])],
@@ -421,6 +423,96 @@ const requestDeclined: TemplateDefinition = {
   }),
 };
 
+// Moderation: what the person reported is told, and what reporters are told. The person
+// never sees the administrator's note or name, only the outcome and its reason.
+
+const SAMPLE_STANDING_LINK = 'https://app.studipod.com/settings/account-standing';
+const SAMPLE_APPEAL_LINK = 'https://app.studipod.com/appeal?token=sample';
+const reasonLabel = variable('reasonLabel', 'Reason', 'harassment');
+const appealByDate = variable('appealBy', 'Appeal by date', '26 December 2026');
+
+const moderationEmail = (definition: Parameters<typeof accountEmail>[0]) =>
+  accountEmail({ ...definition, group: 'Safety and moderation', eyebrow: 'Community rules' });
+
+const moderationWarning = moderationEmail({
+  key: 'candidate.moderation-warning',
+  name: 'Warning',
+  description: 'Sent when Moderation warns a candidate after a report.',
+  variables: [reasonLabel, appealByDate],
+  subject: 'A warning about your StudiPod account',
+  heading: 'You’ve received a warning',
+  body: 'We reviewed a report about your account and found it broke our community rules ({{reasonLabel}}). This is a warning. Nothing else changes.\n\nThink we got this wrong? You can appeal in Settings › Account standing until {{appealBy}}.',
+  buttonLabel: 'View account standing',
+  sample: { reasonLabel: 'harassment', appealBy: '26 December 2026', link: SAMPLE_STANDING_LINK },
+});
+
+const moderationRestricted = moderationEmail({
+  key: 'candidate.moderation-restricted',
+  name: 'Messaging restricted',
+  description: 'Sent when Moderation stops a candidate sending messages for a time.',
+  variables: [reasonLabel, variable('until', 'Until', '19 December 2026'), appealByDate],
+  subject: 'You can’t send messages on StudiPod for now',
+  heading: 'Messaging is paused on your account',
+  body: 'We reviewed a report about your account and found it broke our community rules ({{reasonLabel}}). You can’t send private messages until {{until}}.\n\nYou can still read your messages and join the sessions you booked.\n\nThink we got this wrong? You can appeal in Settings › Account standing until {{appealBy}}.',
+  buttonLabel: 'View account standing',
+  sample: {
+    reasonLabel: 'harassment',
+    until: '19 December 2026',
+    appealBy: '26 December 2026',
+    link: SAMPLE_STANDING_LINK,
+  },
+});
+
+const moderationSuspended = moderationEmail({
+  key: 'candidate.moderation-suspended',
+  name: 'Account suspended',
+  description:
+    'Sent when Moderation suspends an account. The button opens a one-time appeal page that works without logging in.',
+  variables: [reasonLabel, appealByDate],
+  subject: 'Your StudiPod account is suspended',
+  heading: 'Your account is suspended',
+  body: 'We reviewed a report about your account and found it broke our community rules ({{reasonLabel}}). Your account is suspended: you’ve been signed out and can’t log in until our team reactivates it.\n\nThink we got this wrong? You can appeal until {{appealBy}}.',
+  buttonLabel: 'Appeal this decision',
+  sample: { reasonLabel: 'harassment', appealBy: '26 December 2026', link: SAMPLE_APPEAL_LINK },
+});
+
+const moderationBlocked = moderationEmail({
+  key: 'candidate.moderation-blocked',
+  name: 'Account blocked after a report',
+  description:
+    'Sent when Moderation blocks an account. The button opens a one-time appeal page that works without logging in.',
+  variables: [reasonLabel, appealByDate],
+  subject: 'Your StudiPod account is blocked',
+  heading: 'Your account is blocked',
+  body: 'We reviewed a report about your account and found serious or repeated harm ({{reasonLabel}}). Your account is blocked: you’ve been signed out and can’t log in.\n\nThink we got this wrong? You can appeal until {{appealBy}}.',
+  buttonLabel: 'Appeal this decision',
+  sample: { reasonLabel: 'harassment', appealBy: '26 December 2026', link: SAMPLE_APPEAL_LINK },
+});
+
+const reportReviewed = moderationEmail({
+  key: 'candidate.report-reviewed',
+  name: 'Report reviewed',
+  description: 'Sent to everyone who reported someone when Moderation closes the case.',
+  variables: [
+    variable('outcome', 'What we found', 'We found it broke our community rules and took action.'),
+  ],
+  subject: 'We reviewed your report',
+  heading: 'We reviewed your report',
+  body: 'Thanks for telling us. {{outcome}}\n\nThe person you reported is never told who reported them.',
+  sample: { outcome: 'We found it broke our community rules and took action.' },
+});
+
+const appealAnswered = moderationEmail({
+  key: 'candidate.appeal-answered',
+  name: 'Appeal answered',
+  description: 'Sent when another member of the team answers a candidate’s appeal.',
+  variables: [variable('outcome', 'The answer', 'We looked again and changed our decision.')],
+  subject: 'We answered your appeal',
+  heading: 'We answered your appeal',
+  body: 'Someone who wasn’t part of the first decision reviewed your appeal. {{outcome}}',
+  sample: { outcome: 'We looked again and changed our decision.' },
+});
+
 export const CANDIDATE_TEMPLATES: readonly TemplateDefinition[] = [
   verifyEmail,
   passwordReset,
@@ -435,4 +527,10 @@ export const CANDIDATE_TEMPLATES: readonly TemplateDefinition[] = [
   requestAnswered('added'),
   requestAnswered('matched'),
   requestDeclined,
+  moderationWarning,
+  moderationRestricted,
+  moderationSuspended,
+  moderationBlocked,
+  reportReviewed,
+  appealAnswered,
 ];
