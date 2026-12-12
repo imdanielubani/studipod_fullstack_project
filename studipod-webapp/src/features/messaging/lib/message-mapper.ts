@@ -123,7 +123,11 @@ export function mapConversations(
       isMuted: view.isMuted,
       isBlocked: blockedIds.has(view.partner.id),
       summary: view.lastMessage
-        ? { text: view.lastMessage.text, fromMe: view.lastMessage.fromMe }
+        ? {
+            text: view.lastMessage.text,
+            fromMe: view.lastMessage.fromMe,
+            ...(view.lastMessage.isDeleted ? { isDeleted: true } : {}),
+          }
         : null,
       cantMessage: view.cantMessageReason,
     };
@@ -150,6 +154,20 @@ export function mapMessages(
       at,
       ...(view.fromMe && view.status ? { status: view.status } : {}),
       ...(view.isRemoved ? { isRemoved: true } : {}),
+      ...(view.isDeleted ? { isDeleted: true } : {}),
+      ...(view.editedAt ? { isEdited: true } : {}),
+      ...(view.replyTo
+        ? {
+            replyTo: {
+              id: view.replyTo.id,
+              from: view.replyTo.fromMe ? ME : partnerId,
+              text: view.replyTo.text,
+              ...(view.replyTo.isRemoved ? { isRemoved: true } : {}),
+              ...(view.replyTo.isDeleted ? { isDeleted: true } : {}),
+            },
+          }
+        : {}),
+      ...(view.reactions.length > 0 ? { reactions: view.reactions } : {}),
     };
   });
   const ids = new Set(fromApi.map((item) => item.id));

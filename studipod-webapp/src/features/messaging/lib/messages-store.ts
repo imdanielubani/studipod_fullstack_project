@@ -9,6 +9,8 @@ import {
   type Conversation,
   type DeliveryStatus,
   type MessagesPreview,
+  type QuotedItem,
+  type Reaction,
   type ThreadItem,
 } from './sample-messages';
 
@@ -39,7 +41,17 @@ type MessagesState = {
   unreadTotal: number | null;
   /** Live: messages deleted for you here; kept out of the API's answers while Undo shows. */
   hiddenIds: readonly string[];
+  /**
+   * Live: edits, deletes for everyone and reactions sent but not yet answered, by message id.
+   * They stay on screen over any answer that arrives meanwhile.
+   */
+  heldChanges: Readonly<Record<string, TextChange>>;
 };
+
+/** What a change sets on a text message until the API answers. */
+export type TextChange = Partial<
+  Pick<Extract<ThreadItem, { kind: 'text' }>, 'text' | 'isEdited' | 'isDeleted' | 'reactions'>
+>;
 
 type MessagesActions = {
   reset: (seed: MessagesPreview, conversations: readonly Conversation[]) => void;
@@ -61,7 +73,19 @@ type MessagesActions = {
   /** Live: the API stored a message written here; it takes the API's id and status. */
   confirmSent: (id: string, localId: string, message: MessageView) => void;
   open: (id: string) => void;
-  send: (id: string, text: string, options: { isOffline: boolean }) => string;
+  send: (id: string, text: string, options: { isOffline: boolean; replyTo?: QuotedItem }) => string;
+  /** Your message's new text ("Edited" shows by it). */
+  editMessage: (id: string, messageId: string, text: string) => void;
+  /** Your message, deleted for both of you: a note shows instead. */
+  deleteForEveryone: (id: string, messageId: string) => void;
+  /** Your one reaction on a message; null takes it away. */
+  setReaction: (id: string, messageId: string, emoji: string | null) => void;
+  /** Live: keeps a change on screen until the API answers; returns it, to let it go. */
+  holdChange: (messageId: string, change: TextChange) => TextChange;
+  /** Live: the API answered; only this change goes (a newer one on the message stays). */
+  releaseChange: (messageId: string, change: TextChange) => void;
+  /** Live: puts a message back as it was (the API refused a change). */
+  replaceItem: (id: string, item: ThreadItem) => void;
   setStatus: (id: string, messageId: string, status: DeliveryStatus) => void;
   markUnread: (id: string) => void;
   setMuted: (id: string, isMuted: boolean) => void;
@@ -85,6 +109,30 @@ type MessagesActions = {
 export const TYPING_SHOWN_MS = 4_000;
 const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+/** A message's reactions with yours changed to `emoji` (or taken away with null). */
+export function withMyReaction(
+  reactions: readonly Reaction[],
+  emoji: string | null,
+): readonly Reaction[] {
+  const without = reactions.flatMap((reaction) =>
+    reaction.isMine
+      ? reaction.count > 1
+        ? [{ ...reaction, count: reaction.count - 1, isMine: false }]
+        : []
+      : [reaction],
+  );
+  if (emoji === null) return without;
+  const existing = without.find((reaction) => reaction.emoji === emoji);
+  if (existing) {
+    return without.map((reaction) =>
+      reaction.emoji === emoji
+        ? { ...reaction, count: reaction.count + 1, isMine: true }
+        : reaction,
+    );
+  }
+  return [...without, { emoji, count: 1, isMine: true }];
+}
+
 /** Activity numbers above the sample's own (largest 1644), so new activity sorts first. */
 const FIRST_CLOCK = 10_000;
 
@@ -101,6 +149,33 @@ const withToday = (items: readonly ThreadItem[]): ThreadItem[] =>
   isToday(items)
     ? [...items]
     : [...items, { kind: 'date', id: newId('d'), label: 'Today', shortLabel: 'Today' }];
+
+/** Changes still waiting for the API, laid over the messages it sent. */
+function withHeld(items: ThreadItem[], held: Readonly<Record<string, TextChange>>): ThreadItem[] {
+  if (Object.keys(held).length === 0) return items;
+  return items.map((item) => {
+    const change = item.kind === 'text' ? held[item.id] : undefined;
+    return change && item.kind === 'text' ? { ...item, ...change } : item;
+  });
+}
+
+/** Live: the list's last message follows a change to it. */
+function summaryAfter(
+  conversation: Conversation,
+  items: readonly ThreadItem[],
+  messageId: string,
+): Pick<Conversation, 'summary'> | Record<string, never> {
+  if (conversation.summary === undefined) return {};
+  const last = [...items].reverse().find((item) => item.kind === 'text');
+  if (last?.kind !== 'text' || last.id !== messageId) return {};
+  return {
+    summary: {
+      text: last.isDeleted ? null : last.text,
+      fromMe: last.from === ME,
+      ...(last.isDeleted ? { isDeleted: true } : {}),
+    },
+  };
+}
 
 export const useMessagesStore = create<MessagesState & MessagesActions>((set, get) => {
   const update = (id: string, change: (conversation: Conversation) => Conversation) =>
@@ -131,6 +206,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     restriction: null,
     unreadTotal: null,
     hiddenIds: [],
+    heldChanges: {},
 
     reset: (seed, conversations) =>
       set({ mode: 'sample', seed, conversations, clock: FIRST_CLOCK }),
@@ -152,10 +228,13 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
       const hidden = new Set(get().hiddenIds);
       const shown = page.items.filter((item) => !hidden.has(item.id));
       update(id, (conversation) => {
-        const items = mapMessages(
-          shown,
-          conversation.items.filter((item) => !hidden.has(item.id)),
-          conversation.personId ?? '',
+        const items = withHeld(
+          mapMessages(
+            shown,
+            conversation.items.filter((item) => !hidden.has(item.id)),
+            conversation.personId ?? '',
+          ),
+          get().heldChanges,
         );
         // With older pages loaded, the newest page no longer says what's left before them.
         const hasLoadedOlder = items.some(
@@ -180,9 +259,35 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
       update(id, (conversation) => ({
         ...conversation,
         hasOlder: page.hasMore,
-        items: prependMessages(shown, conversation.items, conversation.personId ?? ''),
+        items: withHeld(
+          prependMessages(shown, conversation.items, conversation.personId ?? ''),
+          get().heldChanges,
+        ),
       }));
     },
+
+    holdChange: (messageId, change) => {
+      set((state) => ({
+        heldChanges: {
+          ...state.heldChanges,
+          [messageId]: change,
+        },
+      }));
+      return change;
+    },
+
+    releaseChange: (messageId, change) =>
+      set((state) => {
+        if (state.heldChanges[messageId] !== change) return state;
+        const { [messageId]: _released, ...rest } = state.heldChanges;
+        return { heldChanges: rest };
+      }),
+
+    replaceItem: (id, item) =>
+      update(id, (conversation) => ({
+        ...conversation,
+        items: conversation.items.map((entry) => (entry.id === item.id ? item : entry)),
+      })),
 
     setHidden: (messageId, isHidden) =>
       set((state) => ({
@@ -240,7 +345,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
           : { ...conversation, unread: 0, isMarkedUnread: false, hasOpened: true },
       ),
 
-    send: (id, text, { isOffline }) => {
+    send: (id, text, { isOffline, replyTo }) => {
       const messageId = newId('m');
       const clock = get().clock + 1;
       set({ clock });
@@ -260,6 +365,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             time: clockTime(),
             status: isOffline ? 'failed' : 'sent',
             at: Date.now(),
+            ...(replyTo ? { replyTo } : {}),
             ...(get().mode === 'live' ? { isPending: !isOffline } : {}),
           },
         ],
@@ -267,6 +373,42 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
       }));
       return messageId;
     },
+
+    editMessage: (id, messageId, text) =>
+      update(id, (conversation) => {
+        const items = conversation.items.map((item) =>
+          item.id === messageId && item.kind === 'text' ? { ...item, text, isEdited: true } : item,
+        );
+        return { ...conversation, items, ...summaryAfter(conversation, items, messageId) };
+      }),
+
+    deleteForEveryone: (id, messageId) =>
+      update(id, (conversation) => {
+        const items = conversation.items.map((item) => {
+          if (item.kind !== 'text') return item;
+          if (item.id === messageId) {
+            const { reactions: _reactions, isEdited: _isEdited, ...rest } = item;
+            return { ...rest, text: '', isDeleted: true };
+          }
+          // Replies quoting it no longer show its words.
+          return item.replyTo?.id === messageId
+            ? { ...item, replyTo: { ...item.replyTo, text: null, isDeleted: true } }
+            : item;
+        });
+        return { ...conversation, items, ...summaryAfter(conversation, items, messageId) };
+      }),
+
+    setReaction: (id, messageId, emoji) =>
+      update(id, (conversation) => ({
+        ...conversation,
+        items: conversation.items.map((item) => {
+          if (item.id !== messageId || item.kind !== 'text') return item;
+          const reactions = withMyReaction(item.reactions ?? [], emoji);
+          if (reactions.length > 0) return { ...item, reactions };
+          const { reactions: _reactions, ...rest } = item;
+          return rest;
+        }),
+      })),
 
     setStatus: (id, messageId, status) =>
       update(id, (conversation) => ({

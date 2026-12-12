@@ -45,6 +45,10 @@ const api = {
   update: vi.fn<MessagesApi['update']>(),
   deleteForMe: vi.fn<MessagesApi['deleteForMe']>(),
   restore: vi.fn<MessagesApi['restore']>(),
+  edit: vi.fn<MessagesApi['edit']>(),
+  deleteForEveryone: vi.fn<MessagesApi['deleteForEveryone']>(),
+  react: vi.fn<MessagesApi['react']>(),
+  unreact: vi.fn<MessagesApi['unreact']>(),
   search: vi.fn<MessagesApi['search']>(),
   presenceSettings: vi.fn<MessagesApi['presenceSettings']>(),
   setPresenceSettings: vi.fn<MessagesApi['setPresenceSettings']>(),
@@ -422,5 +426,251 @@ describe('reporting a person', () => {
   it('uses the Messages API name for no-shows', () => {
     expect(toApiPersonReason('no-show')).toBe('noShow');
     expect(toApiPersonReason('harassment')).toBe('harassment');
+  });
+});
+
+describe('Messages › edit, delete for everyone, reactions and replies', () => {
+  // Their message two minutes ago, then yours a minute ago (the menus follow the clock).
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const justNow = () => minutesAgo(1);
+  let theirs = messageView();
+  const mine = (parts: Parameters<typeof messageView>[0] = {}) =>
+    messageView({ at: justNow(), ...parts });
+  beforeEach(() => {
+    theirs = messageView({
+      id: 'm-2',
+      fromMe: false,
+      text: 'See you at seven',
+      status: null,
+      at: minutesAgo(2),
+    });
+  });
+
+  async function openThread() {
+    renderMessages({ conversationId: 'c-1' });
+    await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByText(
+      'See you at seven',
+    );
+  }
+  const openActions = (index: number) =>
+    fireEvent.click(
+      within(thread()).getAllByRole('button', { name: 'Actions for this message' })[
+        index
+      ] as HTMLElement,
+    );
+
+  it('edits your message: the composer holds it, Save sends it and "Edited" shows', async () => {
+    api.messages.mockResolvedValue({ items: [theirs, mine()], hasMore: false });
+    api.edit.mockResolvedValue(mine({ text: 'Shall we practise at eight?', editedAt: justNow() }));
+    await openThread();
+    openActions(1);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Sarah Kingsley');
+    expect(box.value).toBe('Shall we practise tonight?');
+    expect(within(thread()).getByText('Editing message')).toBeTruthy();
+    fireEvent.change(box, { target: { value: 'Shall we practise at eight?' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(within(thread()).getByText('Shall we practise at eight?')).toBeTruthy();
+    expect(within(thread()).getByText('Edited')).toBeTruthy();
+    await waitFor(() =>
+      expect(api.edit).toHaveBeenCalledWith('c-1', 'm-1', 'Shall we practise at eight?'),
+    );
+    expect(box.value).toBe('');
+    expect(within(thread()).queryByText('Editing message')).toBeNull();
+  });
+
+  it('cancels an edit with Escape and gives back what was being written', async () => {
+    api.messages.mockResolvedValue({ items: [theirs, mine()], hasMore: false });
+    await openThread();
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Message to Sarah Kingsley');
+    fireEvent.change(box, { target: { value: 'Half a thought' } });
+    openActions(1);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    expect(box.value).toBe('Shall we practise tonight?');
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(box.value).toBe('Half a thought');
+    expect(api.edit).not.toHaveBeenCalled();
+  });
+
+  it('says why an edit was refused and shows the API’s copy again', async () => {
+    api.messages.mockResolvedValue({ items: [theirs, mine()], hasMore: false });
+    api.edit.mockRejectedValue(
+      new ApiError({ status: 403, code: MESSAGES_ERROR_CODES.notEditable, message: 'Too late.' }),
+    );
+    await openThread();
+    openActions(1);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const box = screen.getByLabelText('Message to Sarah Kingsley');
+    fireEvent.change(box, { target: { value: 'Changed my mind' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() =>
+      expect(notifyError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Message not changed',
+          description: expect.stringContaining('15 minutes'),
+        }),
+      ),
+    );
+    expect(await within(thread()).findByText('Shall we practise tonight?')).toBeTruthy();
+  });
+
+  it('offers Edit for 15 minutes and Delete for everyone for a day, on your messages only', async () => {
+    api.messages.mockResolvedValue({
+      items: [mine({ at: minutesAgo(20) }), theirs],
+      hasMore: false,
+    });
+    await openThread();
+    openActions(0);
+    expect(await screen.findByRole('menuitem', { name: 'Delete for everyone' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    openActions(1);
+    expect(await screen.findByRole('menuitem', { name: 'Reply' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Delete for everyone' })).toBeNull();
+  });
+
+  it('deletes for everyone after asking', async () => {
+    api.messages.mockResolvedValue({ items: [theirs, mine()], hasMore: false });
+    api.deleteForEveryone.mockResolvedValue(undefined);
+    await openThread();
+    openActions(1);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete for everyone' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete for everyone?' });
+    expect(within(dialog).getByText(/Sarah Kingsley won’t see this message any more/)).toBeTruthy();
+    expect(api.deleteForEveryone).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete for everyone' }));
+    expect(await within(thread()).findByText('You deleted this message.')).toBeTruthy();
+    await waitFor(() => expect(api.deleteForEveryone).toHaveBeenCalledWith('c-1', 'm-1'));
+    await waitFor(() =>
+      expect(notifySuccess).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Deleted for everyone' }),
+      ),
+    );
+  });
+
+  it('reacts from the menu, and the chip takes it back', async () => {
+    api.messages.mockResolvedValue({ items: [theirs, mine()], hasMore: false });
+    api.react.mockResolvedValue({
+      ...theirs,
+      reactions: [{ emoji: '👍', count: 1, isMine: true }],
+    });
+    api.unreact.mockResolvedValue(undefined);
+    await openThread();
+    openActions(0);
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'React with 👍' }));
+    const chip = await within(thread()).findByRole('button', {
+      name: '👍: 1 reaction, including yours',
+    });
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(api.react).toHaveBeenCalledWith('c-1', 'm-2', '👍'));
+    fireEvent.click(chip);
+    await waitFor(() => expect(api.unreact).toHaveBeenCalledWith('c-1', 'm-2'));
+  });
+
+  it('replies to a message and shows what it quotes', async () => {
+    api.messages.mockResolvedValue({ items: [theirs, mine()], hasMore: false });
+    api.send.mockResolvedValue(
+      mine({
+        id: 'm-3',
+        text: 'Seven works',
+        status: 'sent',
+        replyTo: {
+          id: 'm-2',
+          fromMe: false,
+          text: 'See you at seven',
+          isRemoved: false,
+          isDeleted: false,
+        },
+      }),
+    );
+    await openThread();
+    openActions(0);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reply' }));
+    expect(within(thread()).getByText('Replying to Sarah Kingsley')).toBeTruthy();
+    const box = screen.getByLabelText('Message to Sarah Kingsley');
+    fireEvent.change(box, { target: { value: 'Seven works' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() =>
+      expect(api.send).toHaveBeenCalledWith('c-1', 'Seven works', { replyToId: 'm-2' }),
+    );
+    expect(within(thread()).queryByText('Replying to Sarah Kingsley')).toBeNull();
+    expect(
+      within(thread()).getByRole('button', {
+        name: 'Show the message from Sarah Kingsley this replies to',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('shows what the API says: Edited, deleted for everyone, quotes and reactions', async () => {
+    api.messages.mockResolvedValue({
+      items: [
+        mine({ editedAt: justNow(), reactions: [{ emoji: '❤️', count: 1, isMine: false }] }),
+        messageView({
+          id: 'm-2',
+          fromMe: false,
+          text: null,
+          isDeleted: true,
+          status: null,
+          at: justNow(),
+        }),
+        messageView({
+          id: 'm-3',
+          fromMe: false,
+          text: 'Never mind',
+          status: null,
+          at: justNow(),
+          replyTo: { id: 'm-2', fromMe: false, text: null, isRemoved: false, isDeleted: true },
+        }),
+      ],
+      hasMore: false,
+    });
+    renderMessages({ conversationId: 'c-1' });
+    await screen.findByRole('region', { name: /Sarah Kingsley/ });
+    expect(await within(thread()).findByText('Never mind')).toBeTruthy();
+    expect(within(thread()).getByText('Edited')).toBeTruthy();
+    expect(within(thread()).getAllByText('This message was deleted.').length).toBe(2);
+    expect(within(thread()).getByRole('button', { name: '❤️: 1 reaction' })).toBeTruthy();
+  });
+
+  it('checks older pages again when something changes, so edits there show', async () => {
+    let olderText = 'Are you free on Thursday?';
+    api.messages.mockImplementation((_id, options) =>
+      Promise.resolve(
+        options?.before
+          ? {
+              items: [
+                messageView({
+                  id: 'm-0',
+                  fromMe: false,
+                  text: olderText,
+                  at: '2026-12-10T09:00:00.000Z',
+                  status: null,
+                }),
+              ],
+              hasMore: false,
+            }
+          : { items: [messageView()], hasMore: true },
+      ),
+    );
+    route = { conversationId: 'c-1' };
+    render(
+      <Providers>
+        <MessagesBadgeSync />
+        <MessagesFrame />
+      </Providers>,
+    );
+    fireEvent.click(
+      await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByRole(
+        'button',
+        { name: 'Load older messages' },
+      ),
+    );
+    expect(await within(thread()).findByText('Are you free on Thursday?')).toBeTruthy();
+    olderText = 'Are you free on Friday?';
+    act(() => dispatchRealtime('message:updated', { conversationId: 'c-1', messageId: 'm-0' }));
+    expect(await within(thread()).findByText('Are you free on Friday?')).toBeTruthy();
+    expect(api.messages).toHaveBeenCalledWith('c-1', { before: 'm-1', limit: 100 });
+    expect(within(thread()).queryByRole('button', { name: 'Load older messages' })).toBeNull();
   });
 });

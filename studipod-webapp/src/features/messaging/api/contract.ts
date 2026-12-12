@@ -48,12 +48,14 @@ export type MessagesPerson = {
 
 export type LastMessage = {
   id: string;
-  /** Null when StudiPod removed the message. */
+  /** Null when StudiPod removed the message or the sender deleted it for everyone. */
   text: string | null;
   at: string;
   fromMe: boolean;
   /** Only on your own messages. */
   status: MessageStatus | null;
+  /** Deleted for everyone by the sender. */
+  isDeleted: boolean;
 };
 
 export type ConversationView = {
@@ -72,15 +74,43 @@ export type ConversationView = {
   updatedAt: string;
 };
 
+/** Reactions on offer: one per person per message. */
+export const MESSAGE_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
+export type MessageReaction = (typeof MESSAGE_REACTIONS)[number];
+
+/** The sender can edit a message for 15 minutes after sending it. */
+export const MESSAGE_EDIT_WINDOW_MS = 15 * 60_000;
+/** The sender can delete a message for everyone for 24 hours after sending it. */
+export const MESSAGE_DELETE_WINDOW_MS = 24 * 60 * 60_000;
+
+/** The message a reply quotes; its text is null when removed or deleted for everyone. */
+export type QuotedMessage = {
+  id: string;
+  fromMe: boolean;
+  text: string | null;
+  isRemoved: boolean;
+  isDeleted: boolean;
+};
+
+/** One emoji on a message: how many chose it, and whether you did. */
+export type ReactionCount = { emoji: string; count: number; isMine: boolean };
+
 export type MessageView = {
   id: string;
   fromMe: boolean;
-  /** Null when StudiPod removed it. */
+  /** Null when StudiPod removed it or the sender deleted it for everyone. */
   text: string | null;
   at: string;
   /** Only on your own messages. */
   status: MessageStatus | null;
+  /** Removed by StudiPod. */
   isRemoved: boolean;
+  /** Deleted for everyone by the sender. */
+  isDeleted: boolean;
+  /** When the sender last edited it; null if never. */
+  editedAt: string | null;
+  replyTo: QuotedMessage | null;
+  reactions: ReactionCount[];
 };
 
 /** You can read but not send until then (a moderation decision). */
@@ -131,7 +161,15 @@ export interface MessagesApi {
   start(partnerId: string): Promise<ConversationView>;
   conversation(id: string): Promise<ConversationView>;
   messages(id: string, options?: { before?: string; limit?: number }): Promise<MessagesPage>;
-  send(id: string, text: string): Promise<MessageView>;
+  /** `replyToId`: quotes an earlier message of this conversation. */
+  send(id: string, text: string, options?: { replyToId?: string }): Promise<MessageView>;
+  /** Your own message, for 15 minutes after sending. */
+  edit(id: string, messageId: string, text: string): Promise<MessageView>;
+  /** Your own message, for 24 hours after sending; both of you see it was deleted. */
+  deleteForEveryone(id: string, messageId: string): Promise<void>;
+  /** Sets your one reaction on a message (it replaces your earlier one). */
+  react(id: string, messageId: string, emoji: MessageReaction): Promise<MessageView>;
+  unreact(id: string, messageId: string): Promise<void>;
   read(id: string): Promise<void>;
   update(id: string, change: ConversationChange): Promise<ConversationView>;
   /** Hides a message for you only, straight away. */
@@ -152,6 +190,8 @@ export const MESSAGES_ERROR_CODES = {
   restricted: 'messages.restricted',
   rateLimited: 'messages.rate_limited',
   unavailable: 'messages.unavailable',
+  /** Not your message, removed or deleted, or the time to change it has passed. */
+  notEditable: 'messages.not_editable',
 } as const;
 
 /** The longest message (characters). */

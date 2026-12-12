@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useNow, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -32,10 +32,11 @@ import {
   titleOf,
   type Conversation,
   type MessageItem,
+  type QuotedItem,
   type ThreadItem,
 } from '../lib/sample-messages';
 import { ActionMenu } from './action-menu';
-import { Composer } from './composer';
+import { Composer, type ComposerContext } from './composer';
 import { textOf, useConversationActions } from './conversation-actions';
 import { GroupAvatars } from './group-info-dialog';
 import { InviteCard } from './invite-card';
@@ -44,12 +45,17 @@ import {
   BubbleRow,
   DateDivider,
   NewMessagesDivider,
+  ReactionChips,
+  ReplyQuote,
   ResourceCard,
   nameOf,
   SystemNote,
   TextBubble,
   TypingIndicator,
 } from './thread-items';
+
+/** How long a message stays ringed after its reply's quote was chosen. */
+const FOCUS_RING_MS = 1600;
 
 /** How long the sample takes to say Delivered, then Seen, after a message is sent. */
 const DELIVERED_AFTER_MS = 700;
@@ -92,9 +98,33 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   }, [isLive, stored, overview, inCalendar, t]);
   const isWide = useMediaQuery(TABLET_UP);
   const isOnline = useOnlineStatus();
-  const actions = useConversationActions(conversation, isLive);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  // Edit lasts 15 minutes and delete for everyone 24 hours: the menus follow the clock.
+  const now = useNow({ updateInterval: 30_000 }).getTime();
+  const isGroupThread = stored.kind === 'group';
+  const canWrite =
+    !stored.isBlocked && (!isLive || (!stored.cantMessage && !restriction && !isGroupThread));
+  const [replyTo, setReplyTo] = useState<QuotedItem | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  /** What was being written before an edit started: it comes back afterwards. */
+  const draftBeforeEdit = useRef('');
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const actions = useConversationActions(conversation, isLive, {
+    canWrite,
+    now,
+    onReply: (item) => {
+      if (editing) stopEditing();
+      setReplyTo({ id: item.id, from: item.from, text: textOf(item) });
+      composerRef.current?.focus();
+    },
+    onEdit: (item) => {
+      if (!editing) draftBeforeEdit.current = draft;
+      setReplyTo(null);
+      setEditing({ id: item.id, text: item.text });
+      setDraftState(item.text);
+      composerRef.current?.focus();
+    },
+  });
+  const scrollRef = useRef<HTMLDivElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [draft, setDraftState] = useState('');
   const [popupMessageId, setPopupMessageId] = useState<string | null>(null);
@@ -115,6 +145,20 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     [signalTyping],
   );
   const title = titleOf(conversation);
+  const stopEditing = () => {
+    setEditing(null);
+    setDraftState(draftBeforeEdit.current);
+    draftBeforeEdit.current = '';
+  };
+  // A reply to a message that was deleted or removed meanwhile can't be sent: it goes.
+  const quotedNow = replyTo ? conversation.items.find((item) => item.id === replyTo.id) : undefined;
+  const activeReply =
+    replyTo &&
+    quotedNow?.kind === 'text' &&
+    quotedNow.isDeleted !== true &&
+    quotedNow.isRemoved !== true
+      ? replyTo
+      : null;
 
   // Opening reads it. Waits for the frame to start the sample account (its effect runs after
   // this one), so the read isn't undone by the start.
@@ -137,20 +181,40 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // The newest message is in view when the thread opens and whenever one arrives (older
   // messages loaded above keep their place instead: see LoadOlder). A search result is
   // scrolled to once it shows, after older pages load if it is further back.
+  // A reply's quote scrolls to the message it quotes, loading older pages if needed.
   const lastItemId = conversation.items.at(-1)?.id;
   const isFirstScroll = useRef(true);
-  const hasScrolledToMatch = useRef(false);
-  const isMatchShown = useFindMessage(stored, highlightId, live, isLive);
+  const scrolledTo = useRef<string | null>(null);
+  const [jumpId, setJumpId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const targetId = jumpId ?? highlightId;
+  const isMatchShown = useFindMessage(stored, targetId, live, isLive);
+  useEffect(() => {
+    if (!focusId) return undefined;
+    const timer = setTimeout(() => setFocusId(null), FOCUS_RING_MS);
+    return () => clearTimeout(timer);
+  }, [focusId]);
+  const jumpTo = (messageId: string) => {
+    scrolledTo.current = null;
+    setJumpId(messageId);
+    setFocusId(messageId);
+    if (conversation.items.some((item) => item.id === messageId)) {
+      scrolledTo.current = messageId;
+      document
+        .querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
+        ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    }
+  };
   useLayoutEffect(() => {
-    if (highlightId && isMatchShown && !hasScrolledToMatch.current) {
-      hasScrolledToMatch.current = true;
+    if (targetId && isMatchShown && scrolledTo.current !== targetId) {
+      scrolledTo.current = targetId;
       isFirstScroll.current = false;
       document
-        .querySelector(`[data-message-id="${CSS.escape(highlightId)}"]`)
+        .querySelector(`[data-message-id="${CSS.escape(targetId)}"]`)
         ?.scrollIntoView?.({ block: 'center' });
       return;
     }
-    if (highlightId && !hasScrolledToMatch.current && !isFirstScroll.current) return;
+    if (targetId && scrolledTo.current !== targetId && !isFirstScroll.current) return;
     const behavior = isFirstScroll.current ? 'instant' : 'smooth';
     isFirstScroll.current = false;
     if (isWide) {
@@ -158,7 +222,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     } else {
       document.documentElement.scrollTo?.({ top: document.documentElement.scrollHeight, behavior });
     }
-  }, [lastItemId, highlightId, isMatchShown, isWide]);
+  }, [lastItemId, targetId, isMatchShown, isWide]);
 
   const getScroller = useCallback(
     () => (isWide ? scrollRef.current : document.documentElement),
@@ -219,20 +283,63 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     });
   };
 
+  /** Saves an edit: the new text shows at once; a refusal puts the old one back and says why. */
+  const saveEdit = (target: { id: string; text: string }, text: string) => {
+    stopEditing();
+    composerRef.current?.focus();
+    if (text === target.text) return;
+    if (isLive) {
+      void live.edit(conversation.id, target.id, text).then(actions.changeFailed);
+      return;
+    }
+    useMessagesStore.getState().editMessage(conversation.id, target.id, text);
+  };
+
   const send = (text: string) => {
+    if (editing) {
+      saveEdit(editing, text);
+      return;
+    }
+    const quoted = activeReply ?? undefined;
+    setReplyTo(null);
     setDraft('');
     composerRef.current?.focus();
     if (isLive) {
       // Writing in an archived conversation brings it back to All, as the banner says.
       if (stored.isArchived) void live.update(conversation.id, { isArchived: false });
-      void live.send(conversation.id, text, !isOnline).then(explain);
+      void live.send(conversation.id, text, !isOnline, quoted).then(explain);
       return;
     }
-    const messageId = useMessagesStore
-      .getState()
-      .send(conversation.id, text, { isOffline: !isOnline });
+    const messageId = useMessagesStore.getState().send(conversation.id, text, {
+      isOffline: !isOnline,
+      ...(quoted ? { replyTo: quoted } : {}),
+    });
     if (isOnline) deliver(messageId);
   };
+
+  const composerContext: ComposerContext | null = editing
+    ? {
+        kind: 'edit',
+        title: t('composer.editing'),
+        text: editing.text,
+        onCancel: () => {
+          stopEditing();
+          composerRef.current?.focus();
+        },
+      }
+    : activeReply
+      ? {
+          kind: 'reply',
+          title: t('composer.replyingTo', {
+            name: activeReply.from === ME ? t('reply.you') : nameOf(activeReply.from),
+          }),
+          text: activeReply.text ?? '',
+          onCancel: () => {
+            setReplyTo(null);
+            composerRef.current?.focus();
+          },
+        }
+      : null;
 
   const retry = (messageId: string) => {
     if (!isOnline) return;
@@ -311,13 +418,30 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       previous !== undefined && isMessage(previous) && previous.from === item.from;
     const isMine = item.from === ME;
     const quote = textOf(item);
+    const isGone = item.kind === 'text' && (item.isRemoved === true || item.isDeleted === true);
+    const goneText =
+      item.kind === 'text' && item.isRemoved
+        ? t('thread.removed')
+        : isMine
+          ? t('thread.deletedMine')
+          : t('thread.deleted');
+    const replyTo = item.kind === 'text' && !isGone ? item.replyTo : undefined;
     const body =
       item.kind === 'text' ? (
         <TextBubble
-          text={item.isRemoved ? t('thread.removed') : item.text}
+          text={isGone ? goneText : item.text}
           isMine={isMine}
           isFailed={item.status === 'failed'}
-          isRemoved={item.isRemoved === true}
+          isRemoved={isGone}
+          quote={
+            replyTo ? (
+              <ReplyQuote
+                quote={replyTo}
+                isOnBrand={isMine && item.status !== 'failed'}
+                onOpen={() => jumpTo(replyTo.id)}
+              />
+            ) : undefined
+          }
         />
       ) : item.kind === 'invite' ? (
         <InviteCard
@@ -337,7 +461,17 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
         isGroup={isGroup}
         isContinued={isContinued}
         isHighlighted={item.id === highlightId}
+        isFocused={item.id === focusId}
         isNew={!renderedIds.has(item.id)}
+        reactions={
+          item.kind === 'text' && !isGone && item.reactions && item.reactions.length > 0 ? (
+            <ReactionChips
+              reactions={item.reactions}
+              isMine={isMine}
+              onToggle={canWrite ? (emoji) => actions.toggleReaction(item, emoji) : undefined}
+            />
+          ) : undefined
+        }
         onRetry={() => retry(item.id)}
         onLongPress={isWide ? undefined : () => setPopupMessageId(item.id)}
         actions={
@@ -350,6 +484,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             }
             quote={quote}
             items={actions.messageMenu(item)}
+            reactions={actions.reactionPicker(item)}
             onSelect={(action) => actions.onMessageAction(item, action)}
             isPopupOpen={popupMessageId === item.id}
             onPopupOpenChange={(isOpen) => setPopupMessageId(isOpen ? item.id : null)}
@@ -493,10 +628,11 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           <Composer
             recipient={title}
             value={draft}
-            onChange={setDraft}
+            onChange={editing ? setDraftState : setDraft}
             onSend={send}
             canInvite
             inputRef={composerRef}
+            context={composerContext}
           />
         </>
       )}

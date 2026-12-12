@@ -6,9 +6,10 @@ import { useMemo } from 'react';
 import { loadPartnersApi } from '@/features/matching/api';
 import { partnersKeys } from '@/features/matching/hooks/use-partners';
 
-import type { ConversationChange, MessagesReport } from '../api';
+import type { ConversationChange, MessageReaction, MessagesReport } from '../api';
 import { oldestMessageId } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
+import type { QuotedItem } from '../lib/sample-messages';
 import {
   MESSAGES_PAGE_SIZE,
   messagesApi,
@@ -36,9 +37,13 @@ export function useLiveMessages() {
       conversationId: string,
       localId: string,
       text: string,
+      replyToId?: string,
     ): Promise<MessagesProblem | null> => {
       try {
-        const message = await (await messagesApi()).send(conversationId, text);
+        const api = await messagesApi();
+        const message = replyToId
+          ? await api.send(conversationId, text, { replyToId })
+          : await api.send(conversationId, text);
         store().confirmSent(conversationId, localId, message);
         void refresh();
         return null;
@@ -50,6 +55,49 @@ export function useLiveMessages() {
         }
         void refresh();
         return problem;
+      }
+    };
+
+    const itemOf = (conversationId: string, messageId: string) =>
+      store()
+        .conversations.find((entry) => entry.id === conversationId)
+        ?.items.find((item) => item.id === messageId);
+
+    /**
+     * A change to a message: shown at once and held over any answer that arrives meanwhile,
+     * then sent. A refusal puts the message back as it was; the lists load again either way.
+     */
+    const change = async (
+      conversationId: string,
+      messageId: string,
+      show: () => void,
+      run: (api: Awaited<ReturnType<typeof messagesApi>>) => Promise<unknown>,
+    ): Promise<MessagesProblem | null> => {
+      const before = itemOf(conversationId, messageId);
+      show();
+      const after = itemOf(conversationId, messageId);
+      const held =
+        after?.kind === 'text'
+          ? store().holdChange(messageId, {
+              text: after.text,
+              isEdited: after.isEdited ?? false,
+              isDeleted: after.isDeleted ?? false,
+              reactions: after.reactions ?? [],
+            })
+          : null;
+      try {
+        await run(await messagesApi());
+        return null;
+      } catch (error) {
+        if (before) store().replaceItem(conversationId, before);
+        const problem = messagesProblemOf(error);
+        if (problem.kind === 'restricted' && problem.until) {
+          store().setRestriction({ until: problem.until });
+        }
+        return problem;
+      } finally {
+        if (held) store().releaseChange(messageId, held);
+        void refresh();
       }
     };
 
@@ -75,18 +123,50 @@ export function useLiveMessages() {
         }
       },
 
-      send: (conversationId: string, text: string, isOffline: boolean) => {
-        const localId = store().send(conversationId, text, { isOffline });
+      send: (conversationId: string, text: string, isOffline: boolean, replyTo?: QuotedItem) => {
+        const localId = store().send(conversationId, text, {
+          isOffline,
+          ...(replyTo ? { replyTo } : {}),
+        });
         if (isOffline) return Promise.resolve<MessagesProblem | null>({ kind: 'other' });
-        return deliver(conversationId, localId, text);
+        return deliver(conversationId, localId, text, replyTo?.id);
       },
+
+      /** Your message's new text: shows at once; a refusal puts the API's copy back. */
+      edit: (conversationId: string, messageId: string, text: string) =>
+        change(
+          conversationId,
+          messageId,
+          () => store().editMessage(conversationId, messageId, text),
+          (api) => api.edit(conversationId, messageId, text),
+        ),
+
+      deleteForEveryone: (conversationId: string, messageId: string) =>
+        change(
+          conversationId,
+          messageId,
+          () => store().deleteForEveryone(conversationId, messageId),
+          (api) => api.deleteForEveryone(conversationId, messageId),
+        ),
+
+      /** Your reaction (null takes it away). */
+      react: (conversationId: string, messageId: string, emoji: MessageReaction | null) =>
+        change(
+          conversationId,
+          messageId,
+          () => store().setReaction(conversationId, messageId, emoji),
+          (api) =>
+            emoji === null
+              ? api.unreact(conversationId, messageId)
+              : api.react(conversationId, messageId, emoji),
+        ),
 
       retry: (conversationId: string, messageId: string) => {
         const conversation = store().conversations.find((entry) => entry.id === conversationId);
         const item = conversation?.items.find((entry) => entry.id === messageId);
         if (item?.kind !== 'text') return Promise.resolve<MessagesProblem | null>(null);
         store().setStatus(conversationId, messageId, 'sent');
-        return deliver(conversationId, messageId, item.text);
+        return deliver(conversationId, messageId, item.text, item.replyTo?.id);
       },
 
       /** Opening reads it: the partner sees "Seen" and the badge drops. */

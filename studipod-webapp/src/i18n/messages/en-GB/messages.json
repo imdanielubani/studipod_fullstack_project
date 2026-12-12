@@ -50,7 +50,9 @@
       "archivedEmpty": "No archived conversations",
       "unreadEmpty": "You’re all caught up",
       "groupsEmpty": "You haven’t joined any groups yet",
-      "removed": "Message removed by StudiPod"
+      "removed": "Message removed by StudiPod",
+      "deleted": "This message was deleted",
+      "deletedMine": "You deleted a message"
     },
     "empty": {
       "title": "No conversations yet",
@@ -92,7 +94,10 @@
       "loadingMessages": "Loading messages",
       "loadOlder": "Load older messages",
       "loadingOlder": "Loading older messages",
-      "olderFailed": "We couldn’t load older messages. Try again."
+      "olderFailed": "We couldn’t load older messages. Try again.",
+      "edited": "Edited",
+      "deleted": "This message was deleted.",
+      "deletedMine": "You deleted this message."
     },
     "invite": {
       "label": "Session invitation",
@@ -117,7 +122,14 @@
       "send": "Send",
       "invite": "Invite to a session",
       "hint": "Enter to send · Shift + Enter for a new line",
-      "tooLong": "Messages can be up to {max} characters."
+      "tooLong": "Messages can be up to {max} characters.",
+      "save": "Save",
+      "cancelEdit": "Cancel editing",
+      "cancelReply": "Cancel reply",
+      "hintReply": "Enter to send · Esc to cancel the reply",
+      "hintEdit": "Enter to save · Esc to cancel",
+      "editing": "Editing message",
+      "replyingTo": "Replying to {name}"
     },
     "archivedBanner": {
       "body": "This conversation is archived. Sending a message moves it back to All.",
@@ -139,9 +151,12 @@
       "menu": "Message actions",
       "title": "Message from {name}",
       "titleMine": "Your message",
+      "reply": "Reply",
       "copy": "Copy",
+      "edit": "Edit",
       "report": "Report message",
       "delete": "Delete for me",
+      "deleteEveryone": "Delete for everyone",
       "hint": "Press and hold a message for its actions."
     },
     "menu": {
@@ -212,7 +227,12 @@
       "restrictedBody": "You can send messages again from {date}.",
       "notAllowedBody": "You can’t message {name} right now.",
       "actionFailedTitle": "That didn’t save",
-      "actionFailedBody": "Check your connection and try again."
+      "actionFailedBody": "Check your connection and try again.",
+      "changeFailedTitle": "Message not changed",
+      "changeClosedBody": "It can’t be changed any more. You can edit a message for 15 minutes and delete it for everyone for 24 hours.",
+      "changeNotAllowedBody": "You can’t message this person right now.",
+      "deletedEveryoneTitle": "Deleted for everyone",
+      "deletedEveryoneBody": "No one in this conversation can see it any more."
     },
     "report": {
       "title": "Report this message",
@@ -266,6 +286,25 @@
     "days": {
       "today": "Today",
       "yesterday": "Yesterday"
+    },
+    "reply": {
+      "you": "You",
+      "removed": "This message was removed by StudiPod.",
+      "deleted": "This message was deleted.",
+      "open": "Show the message from {name} this replies to"
+    },
+    "reactions": {
+      "label": "Reactions",
+      "react": "React with {emoji}",
+      "mine": "{emoji}: {count, plural, one {# reaction} other {# reactions}}, including yours",
+      "theirs": "{emoji}: {count, plural, one {# reaction} other {# reactions}}"
+    },
+    "deleteEveryone": {
+      "title": "Delete for everyone?",
+      "body": "{audience} won’t see this message any more. You can’t undo this.",
+      "group": "The group",
+      "cancel": "Cancel",
+      "confirm": "Delete for everyone"
     }
   }
 }

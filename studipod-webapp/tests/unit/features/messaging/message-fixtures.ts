@@ -21,6 +21,7 @@ export function conversationView(parts: Partial<ConversationView> = {}): Convers
       at: '2026-12-12T14:00:00.000Z',
       fromMe: false,
       status: null,
+      isDeleted: false,
     },
     unreadCount: 1,
     isMarkedUnread: false,
@@ -42,6 +43,10 @@ export function messageView(parts: Partial<MessageView> = {}): MessageView {
     at: '2026-12-12T13:00:00.000Z',
     status: 'seen',
     isRemoved: false,
+    isDeleted: false,
+    editedAt: null,
+    replyTo: null,
+    reactions: [],
     ...parts,
   };
 }

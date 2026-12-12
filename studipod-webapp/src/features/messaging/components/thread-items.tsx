@@ -15,6 +15,8 @@ import {
   personOf,
   type MessageItem,
   type PersonId,
+  type QuotedItem,
+  type Reaction,
   type ThreadItem,
 } from '../lib/sample-messages';
 
@@ -101,9 +103,13 @@ type BubbleRowProps = {
   /** Same sender as the message before: no repeated name. */
   isContinued: boolean;
   isHighlighted: boolean;
+  /** A reply's quote was chosen: ringed like a search match, without its label. */
+  isFocused?: boolean;
   isNew: boolean;
   /** The ⋯ for this message (Copy, Report, Delete); tablet and desktop show it on hover. */
   actions?: ReactNode;
+  /** Reactions under the bubble. */
+  reactions?: ReactNode;
   /** Phones: a press and hold opens the actions. */
   onLongPress?: () => void;
   onRetry?: () => void;
@@ -121,8 +127,10 @@ export function BubbleRow({
   isGroup,
   isContinued,
   isHighlighted,
+  isFocused = false,
   isNew,
   actions,
+  reactions,
   onLongPress,
   onRetry,
   children,
@@ -132,6 +140,7 @@ export function BubbleRow({
   const sender = item.from === ME ? null : personOf(item.from);
   const status = item.kind === 'text' ? item.status : undefined;
   const isFailed = status === 'failed';
+  const isEdited = item.kind === 'text' && item.isEdited === true && item.isDeleted !== true;
   const role = item.kind === 'invite' ? undefined : item.role;
 
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -195,7 +204,7 @@ export function BubbleRow({
             }}
             className={cn(
               'min-w-0 rounded-2xl transition-shadow duration-200 ease-out',
-              isHighlighted && 'shadow-focus',
+              (isHighlighted || isFocused) && 'shadow-focus',
               onLongPress && 'select-none [-webkit-touch-callout:none]',
             )}
           >
@@ -208,6 +217,7 @@ export function BubbleRow({
             </div>
           ) : null}
         </div>
+        {reactions}
         <p
           className={cn(
             'flex items-center gap-1 px-1 text-caption',
@@ -230,6 +240,12 @@ export function BubbleRow({
           ) : (
             <>
               <span>{item.time}</span>
+              {isEdited ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>{t('edited')}</span>
+                </>
+              ) : null}
               {isMine && status ? <DeliveryMark status={status} /> : null}
             </>
           )}
@@ -264,17 +280,20 @@ export function TextBubble({
   isMine,
   isFailed,
   isRemoved = false,
+  quote,
 }: {
   text: string;
   isMine: boolean;
   isFailed: boolean;
-  /** Removed by StudiPod: a muted note in place of the text. */
+  /** Removed by StudiPod or deleted for everyone: a muted note in place of the text. */
   isRemoved?: boolean;
+  /** The message it replies to, above the text. */
+  quote?: ReactNode;
 }) {
   return (
-    <p
+    <div
       className={cn(
-        'px-4 py-2 text-body-md break-words whitespace-pre-wrap',
+        'flex flex-col gap-1.5 px-4 py-2 text-body-md',
         isRemoved
           ? 'rounded-2xl border border-dashed border-line bg-subtle text-fg-tertiary italic'
           : isMine
@@ -282,10 +301,134 @@ export function TextBubble({
               ? 'rounded-2xl rounded-br-sm border border-danger-fg/40 bg-danger-bg text-fg'
               : 'rounded-2xl rounded-br-sm bg-action-primary text-on-brand'
             : 'rounded-2xl rounded-bl-sm border border-line bg-surface text-fg',
+        quote ? 'pt-2.5' : null,
       )}
     >
-      {text}
-    </p>
+      {quote}
+      <p className="break-words whitespace-pre-wrap">{text}</p>
+    </div>
+  );
+}
+
+/**
+ * The message a reply quotes, inside its bubble: who wrote it and its first lines. Choosing
+ * it scrolls to that message (loading older ones if needed).
+ */
+export function ReplyQuote({
+  quote,
+  isOnBrand,
+  onOpen,
+}: {
+  quote: QuotedItem;
+  /** Inside your own blue bubble. */
+  isOnBrand: boolean;
+  onOpen?: () => void;
+}) {
+  const t = useTranslations('Messages.reply');
+  const author = quote.from === ME ? t('you') : nameOf(quote.from);
+  const words = quote.isRemoved
+    ? t('removed')
+    : quote.isDeleted
+      ? t('deleted')
+      : (quote.text ?? '');
+  const isGone = quote.isRemoved === true || quote.isDeleted === true;
+  const content = (
+    <>
+      <span className="block truncate text-caption font-semibold">{author}</span>
+      <span className={cn('line-clamp-2 text-body-sm', isGone && 'italic')}>{words}</span>
+    </>
+  );
+  const className = cn(
+    'block w-full min-w-0 rounded-lg border-l-[3px] px-2.5 py-1.5 text-left not-italic',
+    isOnBrand
+      ? 'border-on-brand/70 bg-on-brand/15 text-on-brand'
+      : 'border-action-primary bg-subtle text-fg-secondary',
+  );
+  if (!onOpen || isGone) return <span className={className}>{content}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={t('open', { name: author })}
+      className={cn(
+        className,
+        'cursor-pointer transition-[background-color,transform] duration-150 ease-out active:scale-[0.98]',
+        'focus-visible:shadow-focus focus-visible:outline-none motion-reduce:active:scale-100',
+        isOnBrand ? 'hover:bg-on-brand/25' : 'hover:bg-line',
+      )}
+    >
+      {content}
+    </button>
+  );
+}
+
+/**
+ * Reactions under a bubble: each emoji with how many chose it. Choosing one sets it as yours
+ * (or takes yours away); without `onToggle` they only show.
+ */
+export function ReactionChips({
+  reactions,
+  isMine,
+  onToggle,
+}: {
+  reactions: readonly Reaction[];
+  isMine: boolean;
+  onToggle?: (emoji: string) => void;
+}) {
+  const t = useTranslations('Messages.reactions');
+  if (reactions.length === 0) return null;
+  return (
+    <ul
+      aria-label={t('label')}
+      className={cn('-mt-2.5 flex flex-wrap gap-1 px-2', isMine ? 'justify-end' : 'justify-start')}
+    >
+      {reactions.map((reaction) => {
+        const label = reaction.isMine
+          ? t('mine', { emoji: reaction.emoji, count: reaction.count })
+          : t('theirs', { emoji: reaction.emoji, count: reaction.count });
+        const chip = (
+          <>
+            <span aria-hidden className="text-[14px] leading-none">
+              {reaction.emoji}
+            </span>
+            {reaction.count > 1 ? (
+              <span aria-hidden className="text-caption font-medium">
+                {reaction.count}
+              </span>
+            ) : null}
+          </>
+        );
+        const className = cn(
+          'flex h-6 min-w-6 animate-pop items-center justify-center gap-1 rounded-full border px-1.5 shadow-elevation-sm',
+          reaction.isMine
+            ? 'border-action-primary/40 bg-brand-soft text-link'
+            : 'border-line bg-surface text-fg-secondary',
+        );
+        return (
+          <li key={reaction.emoji}>
+            {onToggle ? (
+              <button
+                type="button"
+                aria-pressed={reaction.isMine}
+                aria-label={label}
+                onClick={() => onToggle(reaction.emoji)}
+                className={cn(
+                  className,
+                  'cursor-pointer transition-transform duration-150 ease-out active:scale-90 motion-reduce:active:scale-100',
+                  'focus-visible:shadow-focus focus-visible:outline-none',
+                )}
+              >
+                {chip}
+              </button>
+            ) : (
+              <span role="img" aria-label={label} className={className}>
+                {chip}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

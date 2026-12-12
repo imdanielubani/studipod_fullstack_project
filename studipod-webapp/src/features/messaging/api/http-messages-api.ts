@@ -6,6 +6,7 @@ import { apiRequest } from '@/lib/api/http-client';
 import {
   CANT_MESSAGE_REASONS,
   MESSAGE_STATUSES,
+  type QuotedMessage,
   type ConversationListFilter,
   type ConversationsPage,
   type ConversationView,
@@ -29,6 +30,10 @@ export const MESSAGES_ENDPOINTS = {
     `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`,
   restore: (id: string, messageId: string) =>
     `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/restore`,
+  everyone: (id: string, messageId: string) =>
+    `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/everyone`,
+  reaction: (id: string, messageId: string) =>
+    `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/reaction`,
 } as const;
 
 const isoDate = z.iso.datetime({ offset: true });
@@ -55,6 +60,7 @@ export const conversationSchema = z.object({
       at: isoDate,
       fromMe: z.boolean(),
       status,
+      isDeleted: z.boolean().default(false),
     })
     .nullable(),
   unreadCount: z.number().int().nonnegative(),
@@ -67,6 +73,15 @@ export const conversationSchema = z.object({
   updatedAt: isoDate,
 }) satisfies z.ZodType<ConversationView>;
 
+const quotedSchema = z.object({
+  id: z.string().min(1),
+  fromMe: z.boolean(),
+  text: z.string().nullable(),
+  isRemoved: z.boolean(),
+  isDeleted: z.boolean(),
+}) satisfies z.ZodType<QuotedMessage>;
+
+// Fields added later default, so an older API still reads.
 export const messageSchema = z.object({
   id: z.string().min(1),
   fromMe: z.boolean(),
@@ -74,6 +89,18 @@ export const messageSchema = z.object({
   at: isoDate,
   status,
   isRemoved: z.boolean(),
+  isDeleted: z.boolean().default(false),
+  editedAt: isoDate.nullable().default(null),
+  replyTo: quotedSchema.nullable().default(null),
+  reactions: z
+    .array(
+      z.object({
+        emoji: z.string().min(1),
+        count: z.number().int().positive(),
+        isMine: z.boolean(),
+      }),
+    )
+    .default([]),
 }) satisfies z.ZodType<MessageView>;
 
 export const conversationsPageSchema = z.object({
@@ -109,7 +136,7 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
   const call = <T>(
     path: string,
     schema: z.ZodType<T> | null,
-    init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
+    init: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown } = {},
   ) =>
     withAccessToken(baseUrl, (accessToken) =>
       apiRequest(baseUrl, path, { ...init, schema, accessToken }),
@@ -127,8 +154,27 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
     conversation: (id) => call(MESSAGES_ENDPOINTS.conversation(id), conversationSchema),
     messages: (id, options) =>
       call(`${MESSAGES_ENDPOINTS.messages(id)}${messagesSearch(options)}`, messagesPageSchema),
-    send: (id, text) =>
-      call(MESSAGES_ENDPOINTS.messages(id), messageSchema, { method: 'POST', body: { text } }),
+    send: (id, text, options = {}) =>
+      call(MESSAGES_ENDPOINTS.messages(id), messageSchema, {
+        method: 'POST',
+        body: options.replyToId ? { text, replyToId: options.replyToId } : { text },
+      }),
+    edit: (id, messageId, text) =>
+      call(MESSAGES_ENDPOINTS.message(id, messageId), messageSchema, {
+        method: 'PATCH',
+        body: { text },
+      }),
+    deleteForEveryone: async (id, messageId) => {
+      await call(MESSAGES_ENDPOINTS.everyone(id, messageId), null, { method: 'DELETE' });
+    },
+    react: (id, messageId, emoji) =>
+      call(MESSAGES_ENDPOINTS.reaction(id, messageId), messageSchema, {
+        method: 'PUT',
+        body: { emoji },
+      }),
+    unreact: async (id, messageId) => {
+      await call(MESSAGES_ENDPOINTS.reaction(id, messageId), null, { method: 'DELETE' });
+    },
     read: async (id) => {
       await call(MESSAGES_ENDPOINTS.read(id), null, { method: 'POST' });
     },

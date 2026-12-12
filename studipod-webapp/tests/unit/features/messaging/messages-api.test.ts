@@ -50,6 +50,17 @@ describe('messages contract', () => {
     expect(parsed.items[0]?.isRemoved).toBe(true);
   });
 
+  it('reads an older API without edits, deletes, replies or reactions', () => {
+    const { isDeleted: _d, editedAt: _e, replyTo: _r, reactions: _x, ...older } = messageView();
+    const parsed = messagesPageSchema.parse({ items: [older], hasMore: false });
+    expect(parsed.items[0]).toMatchObject({
+      isDeleted: false,
+      editedAt: null,
+      replyTo: null,
+      reactions: [],
+    });
+  });
+
   it('rejects an unknown reason for not messaging', () => {
     const bad = {
       items: [{ ...conversationView(), cantMessageReason: 'busy' }],
@@ -89,6 +100,47 @@ describe('createHttpMessagesApi', () => {
     expect(url).toBe(`${BASE}/messages/conversations/c-1/messages`);
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({ text: 'Hello' });
+  });
+
+  it('sends a reply with the message it quotes', async () => {
+    const fetch = serve(201, { data: messageView({ id: 'm-new', status: 'sent' }) });
+    await createHttpMessagesApi(BASE).send('c-1', 'Yes', { replyToId: 'm-2' });
+    expect(JSON.parse(String(call(fetch)[1].body))).toEqual({ text: 'Yes', replyToId: 'm-2' });
+  });
+
+  it('edits with PATCH on the message', async () => {
+    const fetch = serve(200, {
+      data: messageView({ text: 'At eight', editedAt: '2026-12-12T10:01:00.000Z' }),
+    });
+    const edited = await createHttpMessagesApi(BASE).edit('c-1', 'm-1', 'At eight');
+    const [url, init] = call(fetch);
+    expect(edited.editedAt).toBe('2026-12-12T10:01:00.000Z');
+    expect(url).toBe(`${BASE}/messages/conversations/c-1/messages/m-1`);
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({ text: 'At eight' });
+  });
+
+  it('deletes for everyone with DELETE …/everyone', async () => {
+    const fetch = serve(204, undefined);
+    await createHttpMessagesApi(BASE).deleteForEveryone('c-1', 'm-1');
+    const [url, init] = call(fetch);
+    expect(url).toBe(`${BASE}/messages/conversations/c-1/messages/m-1/everyone`);
+    expect(init.method).toBe('DELETE');
+  });
+
+  it('reacts with PUT …/reaction and takes it back with DELETE', async () => {
+    const fetch = serve(200, {
+      data: messageView({ reactions: [{ emoji: '👍', count: 1, isMine: true }] }),
+    });
+    const reacted = await createHttpMessagesApi(BASE).react('c-1', 'm-1', '👍');
+    expect(reacted.reactions).toEqual([{ emoji: '👍', count: 1, isMine: true }]);
+    expect(call(fetch)[0]).toBe(`${BASE}/messages/conversations/c-1/messages/m-1/reaction`);
+    expect(call(fetch)[1].method).toBe('PUT');
+    expect(JSON.parse(String(call(fetch)[1].body))).toEqual({ emoji: '👍' });
+    const removed = serve(204, undefined);
+    await createHttpMessagesApi(BASE).unreact('c-1', 'm-1');
+    expect(call(removed)[0]).toBe(`${BASE}/messages/conversations/c-1/messages/m-1/reaction`);
+    expect(call(removed)[1].method).toBe('DELETE');
   });
 
   it('marks read with POST …/read (no content)', async () => {
@@ -191,5 +243,40 @@ describe('createMockMessagesApi', () => {
     await run(api.read(first.id));
     const after = await run(api.conversations());
     expect(after.items.find((entry) => entry.id === first.id)?.unreadCount).toBe(0);
+  });
+
+  it('edits, reacts, replies and deletes for everyone in memory, as the API does', async () => {
+    vi.useFakeTimers();
+    const api = createMockMessagesApi();
+    const run = async <T>(promise: Promise<T>) => {
+      await vi.runAllTimersAsync();
+      return promise;
+    };
+    const question = await run(api.send('c-rahul', 'Physiology on Monday?'));
+    const reply = await run(api.send('c-rahul', 'Or Tuesday', { replyToId: question.id }));
+    expect(reply.replyTo).toMatchObject({ id: question.id, text: 'Physiology on Monday?' });
+    expect(
+      (await run(api.edit('c-rahul', question.id, 'Physiology on Wednesday?'))).editedAt,
+    ).not.toBeNull();
+    expect((await run(api.react('c-rahul', question.id, '👍'))).reactions).toEqual([
+      { emoji: '👍', count: 1, isMine: true },
+    ]);
+    await run(api.deleteForEveryone('c-rahul', question.id));
+    const thread = await run(api.messages('c-rahul'));
+    expect(thread.items.find((item) => item.id === question.id)).toMatchObject({
+      text: null,
+      isDeleted: true,
+      reactions: [],
+    });
+    expect(thread.items.find((item) => item.id === reply.id)?.replyTo).toMatchObject({
+      text: null,
+      isDeleted: true,
+    });
+    // Their messages, and yours after the window, can't be changed.
+    const refused = expect(api.edit('c-rahul', 'rahul-m2', 'Mine now')).rejects.toMatchObject({
+      code: MESSAGES_ERROR_CODES.notEditable,
+    });
+    await vi.runAllTimersAsync();
+    await refused;
   });
 });

@@ -18,6 +18,14 @@ export type ActionMenuItem<TAction extends string> = {
   dividerBefore?: boolean;
 };
 
+/** A row of emojis above the actions (a message's reactions). */
+export type ReactionPicker = {
+  options: readonly string[];
+  /** Your reaction now; choosing it again takes it away. */
+  selected: string | null;
+  onReact: (emoji: string | null) => void;
+};
+
 type ActionMenuProps<TAction extends string> = {
   /** Accessible name of the button and the menu ("Conversation options"). */
   label: string;
@@ -36,6 +44,7 @@ type ActionMenuProps<TAction extends string> = {
   align?: 'start' | 'end';
   /** Called when the menu opens or closes (a message keeps its ⋯ showing meanwhile). */
   onOpenChange?: (isOpen: boolean) => void;
+  reactions?: ReactionPicker;
   children?: ReactNode;
 };
 
@@ -63,6 +72,7 @@ export function ActionMenu<TAction extends string>({
   onPopupOpenChange,
   align = 'end',
   onOpenChange,
+  reactions,
 }: ActionMenuProps<TAction>) {
   const t = useTranslations('Messages');
   const isWide = useMediaQuery(TABLET_UP);
@@ -75,7 +85,7 @@ export function ActionMenu<TAction extends string>({
     else setOwnPopupOpen(next);
   };
   // Chosen in the popup: run once it has gone, so the next popup gets the focus.
-  const pendingRef = useRef<TAction | null>(null);
+  const pendingRef = useRef<(() => void) | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
 
   const onOpenChangeRef = useRef(onOpenChange);
@@ -122,6 +132,25 @@ export function ActionMenu<TAction extends string>({
     close(true);
     onSelect(action);
   };
+  const react = (emoji: string) => {
+    if (!reactions) return;
+    const next = reactions.selected === emoji ? null : emoji;
+    if (isWide) {
+      close(true);
+      reactions.onReact(next);
+      return;
+    }
+    pendingRef.current = () => reactions.onReact(next);
+    setPopupOpen(false);
+  };
+  const reactionRow = reactions ? (
+    <ReactionRow
+      picker={reactions}
+      onReact={react}
+      label={(emoji) => t('reactions.react', { emoji })}
+      isMenu={isWide}
+    />
+  ) : null;
 
   return (
     <>
@@ -176,6 +205,8 @@ export function ActionMenu<TAction extends string>({
             align === 'start' ? 'origin-top-left' : 'origin-top-right',
           )}
         >
+          {reactionRow}
+          {reactionRow ? <span role="separator" className="my-1 h-px bg-line" /> : null}
           {items.map((item) => (
             <div key={item.id} className="contents">
               {item.dividerBefore ? <span role="separator" className="my-1 h-px bg-line" /> : null}
@@ -208,9 +239,9 @@ export function ActionMenu<TAction extends string>({
           labelledBy={popupTitleId}
           onDismiss={() => setPopupOpen(false)}
           onClosed={() => {
-            const action = pendingRef.current;
+            const run = pendingRef.current;
             pendingRef.current = null;
-            if (action) onSelect(action);
+            if (run) run();
             else triggerRef.current?.focus();
           }}
           contentClassName="gap-2"
@@ -239,6 +270,7 @@ export function ActionMenu<TAction extends string>({
               “{quote}”
             </p>
           ) : null}
+          {reactionRow}
           <ul className="flex flex-col">
             {items.map((item) => (
               <li
@@ -248,7 +280,7 @@ export function ActionMenu<TAction extends string>({
                 <button
                   type="button"
                   onClick={() => {
-                    pendingRef.current = item.id;
+                    pendingRef.current = () => onSelect(item.id);
                     setPopupOpen(false);
                   }}
                   className={cn(
@@ -270,5 +302,51 @@ export function ActionMenu<TAction extends string>({
         </Dialog>
       )}
     </>
+  );
+}
+
+/**
+ * The emojis on offer, your current one ringed. In the tablet and desktop menu each is a
+ * menu item (arrows move through them with the actions); on phones, plain buttons.
+ */
+function ReactionRow({
+  picker,
+  onReact,
+  label,
+  isMenu,
+}: {
+  picker: ReactionPicker;
+  onReact: (emoji: string) => void;
+  label: (emoji: string) => string;
+  isMenu: boolean;
+}) {
+  return (
+    <div className={cn('flex items-center justify-between', isMenu ? 'px-1 pb-1' : 'pb-1')}>
+      {picker.options.map((emoji) => {
+        const isSelected = picker.selected === emoji;
+        return (
+          <button
+            key={emoji}
+            type="button"
+            role={isMenu ? 'menuitemradio' : undefined}
+            aria-checked={isMenu ? isSelected : undefined}
+            aria-pressed={isMenu ? undefined : isSelected}
+            tabIndex={isMenu ? -1 : undefined}
+            aria-label={label(emoji)}
+            onClick={() => onReact(emoji)}
+            className={cn(
+              'grid cursor-pointer place-items-center rounded-full text-[20px] leading-none',
+              'transition-[background-color,transform] duration-150 ease-out hover:bg-subtle active:scale-90',
+              'focus-visible:bg-subtle focus-visible:shadow-focus focus-visible:outline-none',
+              'motion-reduce:transition-none motion-reduce:active:scale-100',
+              isMenu ? 'size-8' : 'size-11',
+              isSelected && 'bg-brand-soft hover:bg-brand-soft',
+            )}
+          >
+            <span aria-hidden>{emoji}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

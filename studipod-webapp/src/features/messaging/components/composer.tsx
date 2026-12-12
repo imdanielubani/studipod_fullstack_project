@@ -12,6 +12,16 @@ import { cn } from '@/lib/utilities/cn';
 
 import { MESSAGE_MAX } from '../lib/sample-messages';
 
+/** What the composer is doing besides writing a new message. */
+export type ComposerContext = {
+  kind: 'reply' | 'edit';
+  /** "Replying to Sarah Kelly", "Editing message". */
+  title: string;
+  /** The quoted words. */
+  text: string;
+  onCancel: () => void;
+};
+
 type ComposerProps = {
   /** Who the message goes to ("Message to Sarah Kelly"). */
   recipient: string;
@@ -22,6 +32,8 @@ type ComposerProps = {
   canInvite: boolean;
   /** The message box, so the thread can put the cursor back after sending. */
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  /** Replying to or editing a message: a bar above the box with Cancel. */
+  context?: ComposerContext | null;
 };
 
 /** Tallest the message box grows before it scrolls (five lines). */
@@ -40,6 +52,7 @@ export function Composer({
   onSend,
   canInvite,
   inputRef,
+  context = null,
 }: ComposerProps) {
   const t = useTranslations('Messages.composer');
   const hintId = useId();
@@ -47,6 +60,8 @@ export function Composer({
   const errorId = useId();
   const isTooLong = value.length > MESSAGE_MAX;
   const canSend = value.trim().length > 0 && !isTooLong;
+  const isEditing = context?.kind === 'edit';
+  const sendLabel = isEditing ? t('save') : t('send');
 
   useLayoutEffect(() => {
     const box = inputRef.current;
@@ -72,8 +87,32 @@ export function Composer({
         'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:pb-[calc(8px+env(safe-area-inset-bottom))]',
       )}
     >
+      {context ? (
+        <div
+          key={`${context.kind}-${context.title}-${context.text}`}
+          className="flex animate-enter items-center gap-3 rounded-lg bg-subtle py-1.5 pr-1 pl-3"
+        >
+          <ShellIcon
+            name={isEditing ? 'pencil' : 'reply'}
+            size={16}
+            className="shrink-0 text-icon-brand"
+          />
+          <div className="flex min-w-0 flex-1 flex-col border-l-[3px] border-action-primary pl-2.5">
+            <p className="truncate text-caption font-semibold text-link">{context.title}</p>
+            <p className="truncate text-body-sm text-fg-secondary">{context.text}</p>
+          </div>
+          <button
+            type="button"
+            onClick={context.onCancel}
+            aria-label={isEditing ? t('cancelEdit') : t('cancelReply')}
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-icon-strong transition-colors duration-150 ease-out hover:bg-line focus-visible:shadow-focus focus-visible:outline-none max-md:size-11"
+          >
+            <ShellIcon name="x" size={16} />
+          </button>
+        </div>
+      ) : null}
       <div className="flex items-end gap-2">
-        {canInvite ? (
+        {canInvite && !isEditing ? (
           <Link
             href={SHELL_ROUTES.sessions}
             aria-label={t('invite')}
@@ -97,6 +136,11 @@ export function Composer({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
+            if (event.key === 'Escape' && context) {
+              event.preventDefault();
+              context.onCancel();
+              return;
+            }
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
             event.preventDefault();
             send();
@@ -104,7 +148,7 @@ export function Composer({
           placeholder={isWide ? t('placeholder') : t('placeholderShort')}
           aria-describedby={isTooLong ? errorId : hintId}
           aria-invalid={isTooLong || undefined}
-          enterKeyHint="send"
+          enterKeyHint={isEditing ? 'done' : 'send'}
           className={cn(
             'min-h-10 min-w-0 flex-1 resize-none rounded-lg border border-line bg-subtle px-4 py-2 text-body-md text-fg outline-none',
             'transition-[border-color,box-shadow,background-color] duration-150 ease-out placeholder:text-fg-tertiary',
@@ -116,7 +160,7 @@ export function Composer({
         <button
           type="submit"
           disabled={!canSend}
-          aria-label={t('send')}
+          aria-label={sendLabel}
           className={cn(
             'flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-action-primary px-4 text-body-md font-medium text-on-brand',
             'hover:bg-action-primary-hover transition-[background-color,transform,opacity] duration-150 ease-out active:scale-95',
@@ -124,15 +168,15 @@ export function Composer({
             'max-md:size-11 max-md:rounded-full max-md:px-0',
           )}
         >
-          <ShellIcon name="chev-right" size={18} />
-          <span className="max-md:sr-only">{t('send')}</span>
+          <ShellIcon name={isEditing ? 'check' : 'chev-right'} size={18} />
+          <span className="max-md:sr-only">{sendLabel}</span>
         </button>
       </div>
       {isTooLong ? (
         <FieldMessage id={errorId}>{t('tooLong', { max: MESSAGE_MAX })}</FieldMessage>
       ) : (
         <p id={hintId} className="text-caption text-fg-tertiary max-md:sr-only">
-          {t('hint')}
+          {context ? t(isEditing ? 'hintEdit' : 'hintReply') : t('hint')}
         </p>
       )}
     </form>

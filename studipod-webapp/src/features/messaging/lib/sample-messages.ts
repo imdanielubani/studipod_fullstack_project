@@ -192,6 +192,18 @@ export type Invite = {
   isInCalendar?: boolean;
 };
 
+/** The message a reply quotes (its text is null when removed or deleted for everyone). */
+export type QuotedItem = {
+  id: string;
+  from: Sender;
+  text: string | null;
+  isRemoved?: boolean;
+  isDeleted?: boolean;
+};
+
+/** One emoji on a message: how many chose it, and whether you did. */
+export type Reaction = { emoji: string; count: number; isMine: boolean };
+
 export type ThreadItem =
   | { kind: 'date'; id: string; label: string; shortLabel: string }
   | {
@@ -207,6 +219,13 @@ export type ThreadItem =
       at?: number;
       /** Removed by StudiPod: the text is gone and a note shows instead. */
       isRemoved?: boolean;
+      /** Deleted for everyone by the sender: the text is gone and a note shows instead. */
+      isDeleted?: boolean;
+      /** The sender changed the text after sending it. */
+      isEdited?: boolean;
+      /** The message this one replies to. */
+      replyTo?: QuotedItem;
+      reactions?: readonly Reaction[];
       /** Live: written here and not yet confirmed by the API. */
       isPending?: boolean;
     }
@@ -281,7 +300,7 @@ export type Conversation = {
   /** What the new partner is preparing for (the empty thread's note). */
   starterNote?: string;
   /** Live: the list's last message (the thread may not be loaded yet). */
-  summary?: { text: string | null; fromMe: boolean } | null;
+  summary?: { text: string | null; fromMe: boolean; isDeleted?: boolean } | null;
   /** Live: why new messages can't be sent; null when they can. */
   cantMessage?: 'notConnected' | 'unavailable' | 'restricted' | null;
   /** Live: the messages have been loaded at least once. */
@@ -692,6 +711,7 @@ export type Preview =
   | { kind: 'declined'; short: string }
   | { kind: 'blocked'; name: string }
   | { kind: 'removed' }
+  | { kind: 'deleted'; byMe: boolean }
   | { kind: 'none' };
 
 export function previewOf(conversation: Conversation): Preview {
@@ -713,6 +733,8 @@ export function previewOf(conversation: Conversation): Preview {
   }
   if (last.kind === 'invite')
     return { kind: 'invite', byMe: last.from === ME, short: last.invite.short };
+  if (last.kind === 'text' && last.isDeleted) return { kind: 'deleted', byMe: last.from === ME };
+  if (last.kind === 'text' && last.isRemoved) return { kind: 'removed' };
   const text = last.kind === 'resource' ? last.title : last.text;
   if (last.from === ME) return { kind: 'text', by: 'me', text };
   if (conversation.kind === 'group') {
@@ -725,6 +747,7 @@ export function previewOf(conversation: Conversation): Preview {
 function livePreviewOf(conversation: Conversation): Preview {
   const summary = conversation.summary;
   if (!summary) return conversation.isNewPartner ? { kind: 'new' } : { kind: 'none' };
+  if (summary.isDeleted) return { kind: 'deleted', byMe: summary.fromMe };
   if (summary.text === null) return { kind: 'removed' };
   return { kind: 'text', by: summary.fromMe ? 'me' : 'other', text: summary.text };
 }

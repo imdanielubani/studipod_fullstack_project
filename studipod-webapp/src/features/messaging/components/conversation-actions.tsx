@@ -16,8 +16,16 @@ import { ProfileDialog } from '@/features/matching/components/profile/profile-di
 import { useCandidateProfile } from '@/features/matching/hooks/use-partners';
 import { findProfile } from '@/features/matching/lib/sample-partners';
 
-import type { ApiPersonReportReason, ConversationChange } from '../api';
+import {
+  MESSAGE_DELETE_WINDOW_MS,
+  MESSAGE_EDIT_WINDOW_MS,
+  MESSAGE_REACTIONS,
+  type ApiPersonReportReason,
+  type ConversationChange,
+  type MessageReaction,
+} from '../api';
 import { useLiveMessages } from '../hooks/use-live-messages';
+import type { MessagesProblem } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
 import {
   clockTime,
@@ -28,7 +36,8 @@ import {
   type MessageItem,
   type Person,
 } from '../lib/sample-messages';
-import type { ActionMenuItem } from './action-menu';
+import type { ActionMenuItem, ReactionPicker } from './action-menu';
+import { DeleteEveryoneDialog, type DeletedMessage } from './delete-everyone-dialog';
 import { GroupInfoDialog } from './group-info-dialog';
 import {
   ReportMessageDialog,
@@ -40,7 +49,28 @@ import { nameOf } from './thread-items';
 export type ConversationAction =
   'viewProfile' | 'book' | 'groupInfo' | 'mute' | 'markUnread' | 'archive' | 'block' | 'report';
 
-export type MessageAction = 'copy' | 'report' | 'delete';
+export type MessageAction = 'reply' | 'copy' | 'edit' | 'report' | 'delete' | 'deleteEveryone';
+
+/** What the thread does when a message is replied to or edited (the composer is its own). */
+export type MessageHandlers = {
+  onReply: (item: MessageItem) => void;
+  onEdit: (item: Extract<MessageItem, { kind: 'text' }>) => void;
+  /** New messages, replies, edits and reactions can be sent here now. */
+  canWrite: boolean;
+  /** The time the menus are worked out for (edit for 15 minutes, delete for 24 hours). */
+  now: number;
+};
+
+/** Removed by StudiPod or deleted for everyone: only Delete for me is left. */
+const isGone = (item: MessageItem) =>
+  item.kind === 'text' && (item.isRemoved === true || item.isDeleted === true);
+
+/** Your own text message, still within `windowMs` of being sent (live messages know when). */
+function isOwnWithin(item: MessageItem, now: number, windowMs: number): boolean {
+  if (item.kind !== 'text' || item.from !== ME || isGone(item)) return false;
+  if (item.isPending === true || item.status === 'failed') return false;
+  return item.at === undefined || now - item.at <= windowMs;
+}
 
 /** The person as Find partners' block and report popups expect them. */
 function asPartner(person: Person): PartnerTarget {
@@ -64,7 +94,11 @@ export function toApiPersonReason(reason: PartnerReport['reason']): ApiPersonRep
  * (all centred) and the toasts that confirm them. Each change shows at once; live
  * conversations (`isLive`) also send it to the API, and a failure says so.
  */
-export function useConversationActions(conversation: Conversation, isLive = false) {
+export function useConversationActions(
+  conversation: Conversation,
+  isLive = false,
+  handlers?: MessageHandlers,
+) {
   const t = useTranslations('Messages');
   const router = useRouter();
   const store = useMessagesStore.getState;
@@ -78,6 +112,7 @@ export function useConversationActions(conversation: Conversation, isLive = fals
   const [blockTarget, setBlockTarget] = useState<PartnerTarget | null>(null);
   const [reportTarget, setReportTarget] = useState<PartnerTarget | null>(null);
   const [reportedMessage, setReportedMessage] = useState<ReportedMessage | null>(null);
+  const [deletingForEveryone, setDeletingForEveryone] = useState<DeletedMessage | null>(null);
 
   const toast = (
     id: string,
@@ -232,22 +267,117 @@ export function useConversationActions(conversation: Conversation, isLive = fals
     }
   };
 
-  const messageMenu = (item: MessageItem): ActionMenuItem<MessageAction>[] => [
-    { id: 'copy', label: t('messageActions.copy'), icon: 'card' },
-    ...(item.from === ME
-      ? []
-      : [
-          {
-            id: 'report' as const,
-            label: t('messageActions.report'),
-            icon: 'alert' as const,
-            isDanger: true,
-          },
-        ]),
-    { id: 'delete', label: t('messageActions.delete'), icon: 'x', dividerBefore: true },
-  ];
+  /** Says why a change to a message didn't go through; the API's copy is back on screen. */
+  const changeFailed = (problem: MessagesProblem | null) => {
+    if (!problem) return;
+    notify.error({
+      id: 'messages-change',
+      title: t('toasts.changeFailedTitle'),
+      description:
+        problem.kind === 'notEditable'
+          ? t('toasts.changeClosedBody')
+          : problem.kind === 'restricted' || problem.kind === 'notAllowed'
+            ? t('toasts.changeNotAllowedBody')
+            : t('toasts.actionFailedBody'),
+      dismissLabel: t('toastDismiss'),
+    });
+  };
+
+  const canWrite = handlers?.canWrite ?? false;
+  const now = handlers?.now ?? 0;
+  const canChange = (item: MessageItem) => handlers !== undefined && item.kind === 'text';
+
+  const messageMenu = (item: MessageItem): ActionMenuItem<MessageAction>[] => {
+    if (isGone(item)) {
+      return [{ id: 'delete', label: t('messageActions.delete'), icon: 'x' }];
+    }
+    const isSent = item.kind !== 'text' || (item.isPending !== true && item.status !== 'failed');
+    return [
+      ...(canChange(item) && canWrite && isSent
+        ? [{ id: 'reply' as const, label: t('messageActions.reply'), icon: 'reply' as const }]
+        : []),
+      { id: 'copy', label: t('messageActions.copy'), icon: 'card' },
+      ...(canChange(item) && canWrite && isOwnWithin(item, now, MESSAGE_EDIT_WINDOW_MS)
+        ? [{ id: 'edit' as const, label: t('messageActions.edit'), icon: 'pencil' as const }]
+        : []),
+      ...(item.from === ME
+        ? []
+        : [
+            {
+              id: 'report' as const,
+              label: t('messageActions.report'),
+              icon: 'alert' as const,
+              isDanger: true,
+            },
+          ]),
+      { id: 'delete', label: t('messageActions.delete'), icon: 'x', dividerBefore: true },
+      ...(canChange(item) && isOwnWithin(item, now, MESSAGE_DELETE_WINDOW_MS)
+        ? [
+            {
+              id: 'deleteEveryone' as const,
+              label: t('messageActions.deleteEveryone'),
+              icon: 'trash' as const,
+              isDanger: true,
+            },
+          ]
+        : []),
+    ];
+  };
+
+  /** The emojis in a message's menu, when you can react to it. */
+  const reactionPicker = (item: MessageItem): ReactionPicker | undefined => {
+    if (!canChange(item) || !canWrite || isGone(item) || item.kind !== 'text') return undefined;
+    if (item.isPending === true || item.status === 'failed') return undefined;
+    return {
+      options: MESSAGE_REACTIONS,
+      selected: item.reactions?.find((reaction) => reaction.isMine)?.emoji ?? null,
+      onReact: (emoji) => react(item, emoji),
+    };
+  };
+
+  /** Your reaction on a message (null takes it away). */
+  const react = (item: MessageItem, emoji: string | null) => {
+    if (emoji !== null && !(MESSAGE_REACTIONS as readonly string[]).includes(emoji)) return;
+    if (isLive) {
+      void live.react(conversation.id, item.id, emoji as MessageReaction | null).then(changeFailed);
+      return;
+    }
+    store().setReaction(conversation.id, item.id, emoji);
+  };
+
+  /** A reaction chip under a bubble: yours goes, anyone else's becomes yours. */
+  const toggleReaction = (item: MessageItem, emoji: string) => {
+    const mine =
+      item.kind === 'text' ? item.reactions?.find((reaction) => reaction.isMine)?.emoji : undefined;
+    react(item, mine === emoji ? null : emoji);
+  };
+
+  const deleteForEveryone = (message: DeletedMessage) => {
+    setDeletingForEveryone(null);
+    if (isLive) {
+      void live.deleteForEveryone(conversation.id, message.id).then((problem) => {
+        if (problem) changeFailed(problem);
+        else toast('deleted', t('toasts.deletedEveryoneTitle'), t('toasts.deletedEveryoneBody'));
+      });
+      return;
+    }
+    store().deleteForEveryone(conversation.id, message.id);
+    toast('deleted', t('toasts.deletedEveryoneTitle'), t('toasts.deletedEveryoneBody'));
+  };
 
   const onMessageAction = (item: MessageItem, action: MessageAction) => {
+    if (action === 'reply') {
+      handlers?.onReply(item);
+      return;
+    }
+    if (action === 'edit') {
+      if (item.kind === 'text') handlers?.onEdit(item);
+      return;
+    }
+    if (action === 'deleteEveryone') {
+      setDeletingForEveryone({ id: item.id, text: textOf(item) });
+      return;
+    }
     if (action === 'copy') {
       const copy = navigator.clipboard?.writeText(textOf(item));
       if (!copy) {
@@ -379,6 +509,12 @@ export function useConversationActions(conversation: Conversation, isLive = fals
         onCancel={() => setReportTarget(null)}
         onSend={sendUserReport}
       />
+      <DeleteEveryoneDialog
+        message={deletingForEveryone}
+        audience={isGroup ? t('deleteEveryone.group') : name}
+        onCancel={() => setDeletingForEveryone(null)}
+        onConfirm={deleteForEveryone}
+      />
       <ReportMessageDialog
         message={reportedMessage}
         canBlock={!isGroup && !conversation.isBlocked}
@@ -414,6 +550,9 @@ export function useConversationActions(conversation: Conversation, isLive = fals
     onConversationAction,
     messageMenu,
     onMessageAction,
+    reactionPicker,
+    toggleReaction,
+    changeFailed,
     openGroupInfo: () => setIsGroupInfoOpen(true),
     unblock,
     unarchive: () => setArchived(false),

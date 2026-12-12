@@ -7,6 +7,7 @@ import { useIsRealtimeConnected, useRealtime, useRealtimeRestored } from '@/lib/
 
 import { loadMessagesApi, MESSAGES_ERROR_CODES, type MessagesApi } from '../api';
 import { useMessagesStore } from '../lib/messages-store';
+import { loadThread, MESSAGES_PAGE_SIZE, oldestLoadedAt } from '../lib/thread-pages';
 
 export const messagesKeys = {
   all: ['messages'] as const,
@@ -63,15 +64,23 @@ export function useArchivedQuery({ enabled = true }: { enabled?: boolean } = {})
   });
 }
 
-/** Messages per page: the newest page here, older pages from "Load older messages". */
-export const MESSAGES_PAGE_SIZE = 50;
+export { MESSAGES_PAGE_SIZE };
 
-/** The newest 50 messages of one conversation, checked every few seconds while open. */
+/**
+ * One conversation's messages, checked every few seconds while open: the newest 50, and the
+ * older pages already shown, so changes to older messages show too.
+ */
 export function useThreadQuery(id: string | null) {
   const pollMs = useMessagesPollMs();
   return useQuery({
     queryKey: messagesKeys.thread(id ?? ''),
-    queryFn: async () => (await messagesApi()).messages(id ?? '', { limit: MESSAGES_PAGE_SIZE }),
+    queryFn: async () => {
+      const conversation = useMessagesStore
+        .getState()
+        .conversations.find((entry) => entry.id === id);
+      const since = conversation?.isLoaded ? oldestLoadedAt(conversation.items) : null;
+      return loadThread(await messagesApi(), id ?? '', since);
+    },
     refetchInterval: pollMs.thread,
     retry: 1,
     enabled: id !== null,
@@ -132,6 +141,7 @@ export function useMessagesRealtime() {
 export type MessagesProblem =
   | { kind: 'restricted'; until: string | null }
   | { kind: 'notAllowed' }
+  | { kind: 'notEditable' }
   | { kind: 'rateLimited'; retryAt: string | null }
   | { kind: 'other' };
 
@@ -144,6 +154,8 @@ export function messagesProblemOf(error: unknown): MessagesProblem {
     }
     case MESSAGES_ERROR_CODES.notAllowed:
       return { kind: 'notAllowed' };
+    case MESSAGES_ERROR_CODES.notEditable:
+      return { kind: 'notEditable' };
     case MESSAGES_ERROR_CODES.rateLimited: {
       const retryAt = error.meta.retryAt;
       return { kind: 'rateLimited', retryAt: typeof retryAt === 'string' ? retryAt : null };

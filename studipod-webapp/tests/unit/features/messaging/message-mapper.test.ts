@@ -70,7 +70,14 @@ describe('mapConversations', () => {
         conversationView(),
         conversationView({
           id: 'c-2',
-          lastMessage: { id: 'x', text: null, at: NOW.toISOString(), fromMe: false, status: null },
+          lastMessage: {
+            id: 'x',
+            text: null,
+            at: NOW.toISOString(),
+            fromMe: false,
+            status: null,
+            isDeleted: false,
+          },
         }),
         conversationView({ id: 'c-3', lastMessage: null, isNewPartner: true, unreadCount: 0 }),
       ],

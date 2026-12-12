@@ -69,12 +69,12 @@ other." and Unblock.
 
 All popups are centred on every screen, phones included (the shared `Dialog`).
 
-| Opened from                | Tablet and desktop | Phones        | Items                                                                      |
-| -------------------------- | ------------------ | ------------- | -------------------------------------------------------------------------- |
-| Conversation ⋯             | Menu               | Centred popup | View profile, Book a session, Mute, Mark as unread, Archive, Block, Report |
-| Group ⋯                    | Menu               | Centred popup | Group info, Mute, Mark as unread, Archive group                            |
-| Message ⋯ (hover or focus) | Menu               | —             | Copy, Report message (others' messages), Delete for me                     |
-| Press and hold a message   | —                  | Centred popup | The message quoted, then the same three actions                            |
+| Opened from                | Tablet and desktop | Phones        | Items                                                                            |
+| -------------------------- | ------------------ | ------------- | -------------------------------------------------------------------------------- |
+| Conversation ⋯             | Menu               | Centred popup | View profile, Book a session, Mute, Mark as unread, Archive, Block, Report       |
+| Group ⋯                    | Menu               | Centred popup | Group info, Mute, Mark as unread, Archive group                                  |
+| Message ⋯ (hover or focus) | Menu               | —             | Reactions, Reply, Copy, Edit, Report message, Delete for me, Delete for everyone |
+| Press and hold a message   | —                  | Centred popup | The message quoted, the reactions, then the same actions                         |
 
 | Popup               | Contents                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------- |
@@ -101,6 +101,25 @@ away; Undo asks the API to show the message again, so closing the tab never lose
 - **Typing**: the composer sends `typing` over the chat socket at most every 2 seconds;
   "… is typing" shows for 4 quiet seconds or until their message arrives.
 
+## Live: replies, edits, deletes for everyone and reactions
+
+- **Reply** puts the message above the composer (X or Escape drops it). The sent message
+  quotes it; choosing the quote scrolls to the original, loading older pages if needed.
+- **Edit** (your own messages, for 15 minutes) puts the text in the composer with Save; Escape
+  gives back what you were writing. Both people see "Edited".
+- **Delete for everyone** (your own messages, for 24 hours) asks first and can't be undone.
+  Both people see "This message was deleted." (you see "You deleted this message."), and
+  quotes of it lose their words. Reported messages stay readable to Moderation.
+- **Reactions**: one per person per message from 👍 ❤️ 😂 😮 😢 🙏, at the top of the
+  message menu; the chips under a message add yours or take it back.
+- Each change shows at once and stays until the API answers; a refusal puts the message back
+  and says why. `message:updated` brings the other person's changes.
+- **Older pages stay fresh**: when a thread loads again (a chat event, focus, reconnect), it
+  reloads every page back to the oldest message on screen (100 at a time, at most 20 asks),
+  so edits, deletes, reactions and ticks on older messages show too.
+- Edit, Delete for everyone, Reply and reactions only show where they would work: never on
+  removed or deleted messages, and not while you can't write to the person.
+
 ## Design states (`?preview=`)
 
 `invite` (Chidi's Sunday mock waits for an answer), `failed` (a message sent offline),
@@ -110,7 +129,8 @@ conversations yet, Find partners). The offline banner is the shell's.
 ## Motion
 
 Rows and members enter in a stagger; new messages rise in (the candidate's pop from the
-corner); badges pop when counts change; the typing dots rise in turn; menus pop from their
+corner); badges pop when counts change; reaction chips pop in; a quoted message briefly
+rings when you jump to it; the reply and edit bar rises in above the composer; the typing dots rise in turn; menus pop from their
 ⋯; the filter's selected item and the search field ease between states. With reduced motion
 all of it becomes a plain fade, and the typing dots stay still.
 

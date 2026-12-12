@@ -334,6 +334,8 @@ function usePreviewText() {
         return t('blocked', { name: preview.name });
       case 'removed':
         return t('removed');
+      case 'deleted':
+        return preview.byMe ? t('deletedMine') : t('deleted');
       default:
         return '';
     }
