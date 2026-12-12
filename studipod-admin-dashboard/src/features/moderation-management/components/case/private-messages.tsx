@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Eye, Lock, TriangleAlert } from 'lucide-react';
+import { Clock, Eye, FileText, Lock, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Alert } from '@/components/ui/alert';
@@ -23,6 +23,7 @@ import {
   MODERATION_LIMITS,
   type CaseDetail,
   type ModerationChallenge,
+  type ReportedFile,
 } from '../../api/contract';
 import {
   moderationKeys,
@@ -307,9 +308,14 @@ export function OpenMessages({
                     {formatWhen(message.at)}
                   </p>
                 </div>
-                <p className="relative mt-1 text-body-sm break-words text-fg">
-                  {message.text ?? <span className="text-fg-tertiary">Removed by StudiPod.</span>}
-                </p>
+                {message.text === null ? (
+                  <p className="relative mt-1 text-body-sm text-fg-tertiary">
+                    Removed by StudiPod.
+                  </p>
+                ) : message.text ? (
+                  <p className="relative mt-1 text-body-sm break-words text-fg">{message.text}</p>
+                ) : null}
+                {message.attachment ? <ReportedFileView file={message.attachment} /> : null}
                 {message.deletedBySenderAt || message.editedAt ? (
                   <div className="relative mt-2 flex flex-wrap gap-1.5">
                     {message.deletedBySenderAt ? (
@@ -407,5 +413,50 @@ export function TimeUpDialog({
         </>
       }
     />
+  );
+}
+
+/** "184 KB", "3.4 MB". */
+function fileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * A reported message's photo (shown inline, not draggable) or PDF (opened in a new tab).
+ * Links are short-lived: they stop working when message access ends.
+ */
+function ReportedFileView({ file }: { file: ReportedFile }) {
+  if (!file.url) {
+    return (
+      <p className="relative mt-2 text-caption text-fg-tertiary">
+        {file.kind === 'image' ? 'Photo' : 'PDF'} “{file.name}” can’t be shown right now.
+      </p>
+    );
+  }
+  if (file.kind === 'image') {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed link
+      <img
+        src={file.url}
+        alt={`Photo sent with the message: ${file.name}`}
+        draggable={false}
+        className="relative mt-2 max-h-72 w-auto max-w-full rounded-md border border-line object-contain motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0"
+      />
+    );
+  }
+  return (
+    <a
+      href={file.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="relative mt-2 inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-body-sm text-fg transition-colors hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+    >
+      <FileText aria-hidden className="size-4 shrink-0 text-fg-secondary" />
+      <span className="truncate">{file.name}</span>
+      <span className="shrink-0 text-caption text-fg-secondary">
+        PDF · {fileSize(file.sizeBytes)}
+      </span>
+    </a>
   );
 }

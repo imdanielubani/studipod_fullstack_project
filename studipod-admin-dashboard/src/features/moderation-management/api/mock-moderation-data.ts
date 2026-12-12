@@ -66,6 +66,11 @@ export const PEOPLE_COUNT = PEOPLE.length;
 export const SEVERITY_OF = SEVERITY_OF_REASON;
 export const DUE_HOURS: Record<Severity, number> = { high: 4, medium: 24, low: 48 };
 
+/** A sample photo for a reported message (drawn inline, so the sample needs no storage). */
+const SAMPLE_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#eef2f7"/><rect x="40" y="40" width="400" height="44" rx="6" fill="#c9d3e0"/><rect x="40" y="110" width="300" height="20" rx="4" fill="#dbe2ec"/><rect x="40" y="150" width="340" height="20" rx="4" fill="#dbe2ec"/><rect x="40" y="190" width="260" height="20" rx="4" fill="#dbe2ec"/></svg>',
+)}`;
+
 export type MockCase = Omit<CaseDetail, 'can' | 'access' | 'isOverdue'>;
 export type MockMessage = {
   id: string;
@@ -75,6 +80,8 @@ export type MockMessage = {
   earlier?: Array<{ text: string; hoursAgo: number }>;
   /** Deleted for everyone by the sender this long ago. */
   deletedHoursAgo?: number;
+  /** A photo or PDF sent with it. */
+  file?: { kind: 'image' | 'pdf'; name: string; sizeBytes: number; url: string };
 };
 
 type OpenSeed = {
@@ -151,7 +158,17 @@ const OPEN: OpenSeed[] = [
         hoursAgo: 13,
         deletedHoursAgo: 12,
       },
-      { id: 'msg_2059_3', text: 'I know when your exam is. Don’t ignore me.', hoursAgo: 4.8 },
+      {
+        id: 'msg_2059_3',
+        text: 'I know when your exam is. Don’t ignore me.',
+        hoursAgo: 4.8,
+        file: {
+          kind: 'image',
+          name: 'exam-timetable.png',
+          sizeBytes: 184_320,
+          url: SAMPLE_PHOTO,
+        },
+      },
     ],
   },
   {

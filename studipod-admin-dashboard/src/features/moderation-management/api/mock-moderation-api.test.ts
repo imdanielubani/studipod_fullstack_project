@@ -116,6 +116,13 @@ describe('createMockModerationApi', () => {
       deletedBySenderAt: null,
       earlierVersions: [],
     });
+    // A photo sent with a reported message comes with a link that ends with access.
+    expect(read.messages[0]?.attachment).toBeNull();
+    expect(read.messages[2]?.attachment).toMatchObject({
+      kind: 'image',
+      name: 'exam-timetable.png',
+      urlExpiresAt: result.access.expiresAt,
+    });
     expect((await api.getCase(target.id)).access).not.toBeNull();
 
     await api.endMessageAccess(target.id);

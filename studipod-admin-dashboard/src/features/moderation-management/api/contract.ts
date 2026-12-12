@@ -352,6 +352,19 @@ export type ConfirmResult = z.infer<typeof confirmResultSchema>;
 
 export const accessRequestSchema = z.object({ challenge: challengeSchema });
 
+/** A reported message's file: `url` is a short-lived signed link (null when storage is off). */
+export const reportedFileSchema = z.object({
+  kind: z.enum(['image', 'pdf']),
+  name: z.string(),
+  contentType: z.string(),
+  sizeBytes: int,
+  width: int.nullable(),
+  height: int.nullable(),
+  url: z.string().nullable(),
+  urlExpiresAt: iso.nullable(),
+});
+export type ReportedFile = z.infer<typeof reportedFileSchema>;
+
 export const caseMessagesSchema = z.object({
   expiresAt: iso,
   messages: z.array(
@@ -369,6 +382,8 @@ export const caseMessagesSchema = z.object({
       deletedBySenderAt: iso.nullable().default(null),
       /** What it said before each edit, oldest first. */
       earlierVersions: z.array(z.object({ text: z.string(), replacedAt: iso })).default([]),
+      /** Its photo or PDF. Null without one, or when StudiPod removed the message. */
+      attachment: reportedFileSchema.nullable().default(null),
     }),
   ),
 });

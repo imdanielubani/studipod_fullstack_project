@@ -551,6 +551,15 @@ export function createMockModerationApi({ latencyMs = LATENCY_MS } = {}): Modera
               text: version.text,
               replacedAt: iso(startedAt - version.hoursAgo * HOUR_MS),
             })),
+            attachment: message.file
+              ? {
+                  ...message.file,
+                  contentType: message.file.kind === 'pdf' ? 'application/pdf' : 'image/jpeg',
+                  width: null,
+                  height: null,
+                  urlExpiresAt: iso(grant),
+                }
+              : null,
           })),
       });
     },
