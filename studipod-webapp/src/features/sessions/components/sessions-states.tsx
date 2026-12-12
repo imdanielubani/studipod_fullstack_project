@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Bone } from '@/features/app-shell/components/page-states';
+import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
@@ -65,7 +65,10 @@ function StateMessage({
   return (
     <section
       aria-labelledby={titleId}
-      className="mx-auto flex w-full max-w-[480px] animate-pop flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-8 text-center md:gap-4 md:p-10"
+      className={cn(
+        FULL_STATE,
+        'flex w-full animate-pop flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface px-5 py-10 text-center md:gap-4 md:p-10',
+      )}
     >
       <span
         aria-hidden
@@ -79,9 +82,9 @@ function StateMessage({
       <h2 id={titleId} className="text-h3 font-semibold text-fg">
         {title}
       </h2>
-      <p className="text-body-md text-fg-secondary">{body}</p>
+      <p className="max-w-[440px] text-body-md text-fg-secondary">{body}</p>
       {children ? (
-        <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:justify-center">
+        <div className="flex w-full max-w-[440px] flex-col gap-3 md:w-auto md:max-w-none md:flex-row md:justify-center">
           {children}
         </div>
       ) : null}

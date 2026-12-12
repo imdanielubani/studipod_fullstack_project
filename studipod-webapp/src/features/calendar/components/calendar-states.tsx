@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Bone } from '@/features/app-shell/components/page-states';
+import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
@@ -43,7 +43,10 @@ export function CalendarError({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="flex animate-enter flex-col items-center gap-3 px-4 py-14 text-center"
+      className={cn(
+        FULL_STATE,
+        'flex animate-enter flex-col items-center justify-center gap-3 px-4 py-14 text-center',
+      )}
     >
       <span
         aria-hidden
@@ -52,7 +55,7 @@ export function CalendarError({ onRetry }: { onRetry: () => void }) {
         <ShellIcon name="alert" size={24} />
       </span>
       <h2 className="text-h3 font-semibold text-fg">{t('errorTitle')}</h2>
-      <p className="text-body-md text-fg-secondary">{t('errorBody')}</p>
+      <p className="max-w-[440px] text-body-md text-fg-secondary">{t('errorBody')}</p>
       <Button size="md" onClick={onRetry} className="mt-1 h-12 md:h-10">
         <ShellIcon name="refresh" size={18} />
         {t('tryAgain')}

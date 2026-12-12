@@ -268,11 +268,57 @@ describe('Discover', () => {
   });
 });
 
+describe('Filters: Reset', () => {
+  it('stays inactive until a filter changes or something is searched', async () => {
+    renderPage();
+    await findCards();
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    const reset = within(column).getByRole('button', { name: 'Reset' });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search candidates' }), {
+      target: { value: 'Physiology' },
+    });
+    expect((reset as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(reset);
+    expect(
+      (screen.getByRole('searchbox', { name: 'Search candidates' }) as HTMLInputElement).value,
+    ).toBe('');
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('becomes active when a filter changes and inactive again when it is put back', async () => {
+    renderPage();
+    await findCards();
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    const reset = within(column).getByRole('button', { name: 'Reset' });
+    const doctorate = within(column).getByRole('checkbox', { name: 'Doctorate' });
+    fireEvent.click(doctorate);
+    expect((reset as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(doctorate);
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('in the phone panel, follows the choices made in the panel', async () => {
+    globalThis.__mediaMatches = false;
+    renderPage();
+    await findCards();
+    fireEvent.click(screen.getByRole('button', { name: /^Filters, \d+ applied$/ }));
+    const panel = screen.getByRole('dialog', { name: 'Filters' });
+    const resets = within(panel).getAllByRole('button', { name: 'Reset' });
+    resets.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Doctorate' }));
+    resets.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(false));
+  });
+});
+
 describe('Filters: the exam comes first', () => {
   it('Reset clears the exam, locks the other filters and asks for an exam', async () => {
     renderPage();
     await findCards();
     const column = screen.getByRole('complementary', { name: 'Filters' });
+    fireEvent.click(within(column).getByRole('checkbox', { name: 'Doctorate' }));
     fireEvent.click(within(column).getByRole('button', { name: 'Reset' }));
 
     expect(
@@ -306,6 +352,7 @@ describe('Filters: the exam comes first', () => {
     expect(
       await within(panel).findByRole('button', { name: /^Show \d+ candidates?$/ }),
     ).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Doctorate' }));
     fireEvent.click(within(panel).getAllByRole('button', { name: 'Reset' }).at(-1)!);
     const show = within(panel).getByRole('button', { name: 'Choose an exam first' });
     expect((show as HTMLButtonElement).disabled).toBe(true);

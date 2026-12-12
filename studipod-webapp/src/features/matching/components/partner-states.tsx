@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Bone } from '@/features/app-shell/components/page-states';
+import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
@@ -44,7 +44,8 @@ export function PartnersPanelError({ onRetry, isRetrying }: PartnersPanelErrorPr
       aria-labelledby={titleId}
       className={cn(
         CARD,
-        'flex min-h-[320px] animate-pop flex-col items-center justify-center gap-3 px-5 py-10 text-center',
+        FULL_STATE,
+        'flex animate-pop flex-col items-center justify-center gap-3 px-5 py-10 text-center',
       )}
     >
       <span

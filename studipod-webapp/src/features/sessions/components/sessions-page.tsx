@@ -61,7 +61,7 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
   const hasTabs = state === 'default' || state === 'no-show';
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-24 md:gap-6 md:pb-0">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 pb-24 md:gap-6 md:pb-0">
       <header className="flex flex-wrap items-start justify-between gap-4 max-md:contents">
         <div className="flex min-w-0 flex-col gap-1 max-md:contents">
           {/* Phones show the title in the top bar; the heading stays for screen readers. */}

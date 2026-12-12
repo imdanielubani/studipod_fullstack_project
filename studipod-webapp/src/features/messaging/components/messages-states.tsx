@@ -64,6 +64,9 @@ const ICON_TONES = {
   neutral: 'bg-subtle text-fg-tertiary',
 } as const;
 
+/** Phones: the conversation list card has no height of its own, so a state fills the screen. */
+const PHONE_FILL = 'max-md:min-h-[max(360px,calc(100dvh-300px))]';
+
 /** An icon in a circle, a title, a line and an action, centred in its pane. */
 export function StatePanel({ icon, tone, title, body, children, className }: StatePanelProps) {
   const titleId = useId();
@@ -94,7 +97,13 @@ export function StatePanel({ icon, tone, title, body, children, className }: Sta
 export function ListEmpty() {
   const t = useTranslations('Messages.empty');
   return (
-    <StatePanel icon="message" tone="brand" title={t('title')} body={t('body')}>
+    <StatePanel
+      icon="message"
+      tone="brand"
+      title={t('title')}
+      body={t('body')}
+      className={PHONE_FILL}
+    >
       <Link href={SHELL_ROUTES.partners} className={cn(buttonVariants({ size: 'md' }), 'mt-1')}>
         <ShellIcon name="search-user" size={18} />
         {t('action')}
@@ -107,7 +116,13 @@ export function ListEmpty() {
 export function ListError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Messages.error');
   return (
-    <StatePanel icon="alert" tone="danger" title={t('title')} body={t('body')}>
+    <StatePanel
+      icon="alert"
+      tone="danger"
+      title={t('title')}
+      body={t('body')}
+      className={PHONE_FILL}
+    >
       <Button variant="secondary" size="md" onClick={onRetry} className="mt-1">
         <ShellIcon name="refresh" size={18} />
         {t('retry')}

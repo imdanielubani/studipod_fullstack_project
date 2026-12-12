@@ -26,6 +26,7 @@ import {
   activeFilterCount,
   defaultFilters,
   discoverQuery,
+  isAtStart,
   resetFilters,
   type DiscoverFilters,
 } from '../../lib/discover-filters';
@@ -98,6 +99,11 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
 
   const applyFilters = (next: DiscoverFilters) => setFilters(next);
   const patchFilters = (patch: Partial<DiscoverFilters>) => applyFilters({ ...filters, ...patch });
+  const canReset = !isAtStart(filters, defaults, query);
+  const reset = () => {
+    applyFilters(resetFilters(defaults));
+    setQuery('');
+  };
   const clearAll = () => {
     applyFilters(defaults);
     setQuery('');
@@ -307,8 +313,15 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
           <h2 className="text-h4 font-semibold text-fg">{t('filters.title')}</h2>
           <button
             type="button"
-            onClick={() => applyFilters(resetFilters(defaults))}
-            className="h-8 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+            onClick={reset}
+            disabled={!canReset}
+            aria-disabled={!canReset}
+            className={cn(
+              'h-8 rounded-md px-1 text-body-md font-medium transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
+              canReset
+                ? 'cursor-pointer text-link hover:underline'
+                : 'cursor-not-allowed text-fg-disabled',
+            )}
           >
             {t('filters.reset')}
           </button>
@@ -438,7 +451,11 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
               <h2
                 ref={headingRef}
                 tabIndex={-1}
-                className="text-h4 font-semibold text-fg focus:outline-none md:text-h3"
+                // Couldn't load: the card sits right under the search, as in the design.
+                className={cn(
+                  'text-h4 font-semibold text-fg focus:outline-none md:text-h3',
+                  hasFailed && 'sr-only',
+                )}
               >
                 {heading}
               </h2>

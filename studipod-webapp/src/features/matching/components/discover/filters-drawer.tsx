@@ -11,7 +11,12 @@ import { useDebouncedValue } from '@/features/onboarding/components/profession/u
 
 import type { PartnersOverview, SortOption } from '../../api/contract';
 import { useDiscoverCount } from '../../hooks/use-partners';
-import { discoverQuery, resetFilters, type DiscoverFilters } from '../../lib/discover-filters';
+import {
+  discoverQuery,
+  isAtStart,
+  resetFilters,
+  type DiscoverFilters,
+} from '../../lib/discover-filters';
 import { FilterFields } from './filter-fields';
 
 /** Waits for a pause in ticking boxes before counting again. */
@@ -57,6 +62,7 @@ export function FiltersDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(filters);
   const [isClosing, setIsClosing] = useState(false);
+  const canReset = !isAtStart(draft, defaults);
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
@@ -129,7 +135,14 @@ export function FiltersDrawer({
             <button
               type="button"
               onClick={() => setDraft(resetFilters(defaults))}
-              className="ml-4 hidden h-9 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none md:inline"
+              disabled={!canReset}
+              aria-disabled={!canReset}
+              className={cn(
+                'ml-4 hidden h-9 rounded-md px-1 text-body-md font-medium transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none md:inline',
+                canReset
+                  ? 'cursor-pointer text-link hover:underline'
+                  : 'cursor-not-allowed text-fg-disabled',
+              )}
             >
               {t('filters.reset')}
             </button>
@@ -152,7 +165,12 @@ export function FiltersDrawer({
           </div>
 
           <footer className="flex shrink-0 gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-3">
-            <Button variant="secondary" onClick={() => setDraft(resetFilters(defaults))}>
+            <Button
+              variant="secondary"
+              onClick={() => setDraft(resetFilters(defaults))}
+              disabled={!canReset}
+              aria-disabled={!canReset}
+            >
               {t('filters.reset')}
             </Button>
             <Button

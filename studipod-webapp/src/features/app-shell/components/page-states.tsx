@@ -23,6 +23,15 @@ export function Bone({ className }: { className?: string }) {
 const CARD = 'rounded-xl border border-line bg-surface';
 
 /**
+ * Empty, no results, couldn't load and not found states fill the space they replace
+ * instead of sitting in a short box: they grow into their column (flex-1) and, where the
+ * column has no height of its own, still cover the rest of the screen (phones) or at least
+ * 480px (tablet and desktop). Put the content inside in a centred flex column.
+ */
+export const FULL_STATE =
+  'min-h-[max(360px,calc(100dvh-300px))] flex-1 md:min-h-[min(480px,calc(100dvh-260px))]';
+
+/**
  * Loading state (design "Desktop / Loading", "Mobile / Loading"): skeletons in the shape of
  * a page while the shell stays in place. Phones: four stacked cards. Tablet and desktop: a
  * hero with three tiles over two list cards.
@@ -114,10 +123,13 @@ type StateCardProps = {
 function StateCard({ tone, icon, title, body, actions, footnote }: StateCardProps) {
   const titleId = useId();
   return (
-    <div className="flex flex-1 items-center justify-center py-6">
+    <div className="flex flex-1 flex-col">
       <section
         aria-labelledby={titleId}
-        className="flex w-full max-w-[480px] animate-pop flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-8 text-center md:gap-4 md:p-10"
+        className={cn(
+          FULL_STATE,
+          'flex w-full animate-pop flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface px-5 py-10 text-center md:gap-4 md:p-10',
+        )}
       >
         <span
           aria-hidden
@@ -131,8 +143,8 @@ function StateCard({ tone, icon, title, body, actions, footnote }: StateCardProp
         <h1 id={titleId} className="text-h3 font-semibold text-fg md:text-h2">
           {title}
         </h1>
-        <p className="text-body-md text-fg-secondary">{body}</p>
-        <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:justify-center">
+        <p className="max-w-[440px] text-body-md text-fg-secondary">{body}</p>
+        <div className="flex w-full max-w-[440px] flex-col gap-3 md:w-auto md:max-w-none md:flex-row md:justify-center">
           {actions}
         </div>
         {footnote ? <p className="text-caption text-fg-tertiary">{footnote}</p> : null}

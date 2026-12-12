@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { FULL_STATE } from '@/features/app-shell/components/page-states';
 import { cn } from '@/lib/utilities/cn';
 
 import type { Partner } from '../../api/contract';
@@ -36,7 +37,8 @@ export function MyPartnersView({ partners, onAction, onDiscover }: MyPartnersVie
         aria-labelledby={`${searchId}-empty`}
         className={cn(
           CARD,
-          'flex min-h-[360px] animate-pop flex-col items-center justify-center gap-3 px-5 py-10 text-center',
+          FULL_STATE,
+          'flex animate-pop flex-col items-center justify-center gap-3 px-5 py-10 text-center',
         )}
       >
         <span

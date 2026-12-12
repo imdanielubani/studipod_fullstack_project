@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Bone } from '@/features/app-shell/components/page-states';
+import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
@@ -12,7 +12,8 @@ import { CARD } from '../partner-bits';
 
 const PANEL = cn(
   CARD,
-  'flex min-h-[420px] flex-col items-center justify-center gap-4 px-4 py-10 text-center md:min-h-[320px] md:px-10',
+  FULL_STATE,
+  'flex flex-col items-center justify-center gap-4 px-4 py-10 text-center md:px-10',
 );
 
 export type WideningSuggestion = { id: string; label: string; count: number; apply: () => void };
@@ -106,11 +107,7 @@ export function DiscoverError({ onRetry, isRetrying = false, reference }: Discov
   const t = useTranslations('Partners.error');
   const titleId = useId();
   return (
-    <section
-      role="alert"
-      aria-labelledby={titleId}
-      className={cn(PANEL, 'animate-pop md:min-h-[380px]')}
-    >
+    <section role="alert" aria-labelledby={titleId} className={cn(PANEL, 'animate-pop')}>
       <span
         aria-hidden
         className="grid size-[52px] place-items-center rounded-full bg-danger-bg text-icon-danger"

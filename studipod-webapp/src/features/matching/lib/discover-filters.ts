@@ -33,6 +33,32 @@ export const resetFilters = (defaults: DiscoverFilters): DiscoverFilters => ({
   exam: null,
 });
 
+function sameFilters(a: DiscoverFilters, b: DiscoverFilters): boolean {
+  return (
+    a.exam === b.exam &&
+    a.matchSchedule === b.matchSchedule &&
+    a.timezone === b.timezone &&
+    a.language === b.language &&
+    a.country === b.country &&
+    a.onlyMyCountry === b.onlyMyCountry &&
+    a.education.length === b.education.length &&
+    a.education.every((id) => b.education.includes(id))
+  );
+}
+
+/**
+ * True while there is nothing to reset: the filters are where they start (or where Reset
+ * left them) and nothing is typed in the search.
+ */
+export function isAtStart(
+  filters: DiscoverFilters,
+  defaults: DiscoverFilters,
+  query = '',
+): boolean {
+  if (query.trim() !== '') return false;
+  return sameFilters(filters, defaults) || sameFilters(filters, resetFilters(defaults));
+}
+
 /**
  * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: the exam
  * (once chosen), the schedule, the timezone range, each level, a language and a country.
