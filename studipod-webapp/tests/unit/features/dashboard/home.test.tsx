@@ -1,15 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HomeDashboard } from '@/features/dashboard/components/home-dashboard';
 import {
+  nextSession,
   parseHomePreview,
-  sampleSessionTiming,
   type HomePreview,
 } from '@/features/dashboard/lib/sample-home';
+import { UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -55,8 +57,9 @@ function signIn(emailVerified = true) {
 
 beforeEach(() => {
   // Thu 26 Nov 2026, 16:45 on the device, as in the design.
-  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date(2026, 10, 26, 16, 45));
+  useSessionsStore.getState().reset();
   notifySuccess.mockClear();
   signIn();
 });
@@ -65,22 +68,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('sample session timing', () => {
+describe('next session', () => {
+  const at = (hour: number, minute: number) =>
+    nextSession(UPCOMING_SESSIONS, new Date(2026, 10, 26, hour, minute), 'default');
+
   it('keeps Join locked until 10 minutes before, then counts down', () => {
-    const early = sampleSessionTiming(new Date(2026, 10, 26, 18, 49), 'default');
-    expect(early).toMatchObject({ day: 'today', join: 'waiting', minutesToStart: 11 });
-
-    const open = sampleSessionTiming(new Date(2026, 10, 26, 18, 52), 'default');
-    expect(open).toMatchObject({ join: 'open', minutesToStart: 8 });
-
-    const started = sampleSessionTiming(new Date(2026, 10, 26, 19, 20), 'default');
-    expect(started).toMatchObject({ day: 'today', join: 'open', minutesToStart: 0 });
+    expect(at(18, 49)?.timing).toMatchObject({ day: 'today', join: 'waiting', minutesToStart: 11 });
+    expect(at(18, 52)?.timing).toMatchObject({ join: 'open', minutesToStart: 8 });
+    expect(at(19, 20)?.timing).toMatchObject({ day: 'today', join: 'open', minutesToStart: 0 });
   });
 
-  it("moves to tomorrow once today's session has ended", () => {
-    const timing = sampleSessionTiming(new Date(2026, 10, 26, 20, 5), 'default');
-    expect(timing.day).toBe('tomorrow');
-    expect(timing.start.getDate()).toBe(27);
+  it('moves on to the next booked session once today’s has ended', () => {
+    // Rahul's Sat 28 Nov session is only proposed, so the next booked one is Tue 1 Dec.
+    const next = at(20, 5);
+    expect(next?.session.title).toBe('Exam practice');
+    expect(next?.timing).toMatchObject({ day: 'later', date: 'Tue 1 Dec' });
   });
 
   it('accepts only known previews', () => {
@@ -128,6 +130,26 @@ describe('HomeDashboard', () => {
     expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
     const groups = screen.getByRole('region', { name: 'Study groups' });
     expect(within(groups).getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('shows the same next session as Sessions and the Calendar, on the real date', () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 10, 0));
+    renderHome();
+    const session = screen.getByRole('region', { name: 'Your next session' });
+    expect(within(session).getByText('Pharmacology practice')).toBeTruthy();
+    expect(within(session).getByText('Today · 19:00–20:00 · 60 min')).toBeTruthy();
+    expect(within(session).getByText('12')).toBeTruthy();
+    expect(useSessionsStore.getState().upcoming[0]?.date).toBe('Sat 12 Dec');
+  });
+
+  it('follows Sessions: a cancelled session leaves Home', () => {
+    renderHome();
+    act(() => useSessionsStore.getState().cancelSession('pharmacology-practice'));
+    const session = screen.getByRole('region', { name: 'Your next session' });
+    expect(within(session).getByText('Exam practice')).toBeTruthy();
+    expect(within(session).getByText('Tue 1 Dec · 19:00–20:00 · 60 min')).toBeTruthy();
+    const tiles = screen.getByRole('list', { name: 'This week at a glance' });
+    expect(within(tiles).getByText('Next: Tue 1 Dec, 19:00')).toBeTruthy();
   });
 
   it('opens Join ten minutes before the start', () => {

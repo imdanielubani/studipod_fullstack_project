@@ -7,13 +7,16 @@ import { Alert, AlertAction } from '@/components/ui/alert';
 import { ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
-import { useHomeClock } from '../hooks/use-home-clock';
+import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
+
+import { dateOfClock } from '../hooks/use-home-clock';
 import {
   isIntroPreview,
   isNewCandidatePreview,
+  nextSession,
   sampleGroups,
   samplePartners,
-  sampleSessionTiming,
   SAMPLE_EXAM,
   type HomePreview,
 } from '../lib/sample-home';
@@ -45,7 +48,9 @@ type HomeDashboardProps = {
 export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
   const t = useTranslations('Home');
   const candidate = useSessionStore((state) => state.session?.candidate);
-  const now = useHomeClock();
+  // The same clock and sessions as Calendar and Sessions, moved onto today.
+  const now = dateOfClock(useSessionsToday());
+  const upcoming = useSessionsStore((state) => state.upcoming);
   const [hasSessionsError, setHasSessionsError] = useState(preview === 'error');
 
   if (preview === 'loading') return <HomeSkeleton />;
@@ -53,9 +58,8 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
   const isNewCandidate = isNewCandidatePreview(preview);
   // Signed out (sample data) counts as verified so the screen matches the default design.
   const canBook = candidate?.emailVerified ?? true;
-  const timing = sampleSessionTiming(now, preview);
-  let sessionStatus: 'session' | 'empty' | 'error' = 'session';
-  if (isNewCandidate) sessionStatus = 'empty';
+  const next = isNewCandidate ? null : nextSession(upcoming, now, preview);
+  let sessionStatus: 'session' | 'empty' | 'error' = next ? 'session' : 'empty';
   if (hasSessionsError) sessionStatus = 'error';
 
   return (
@@ -73,7 +77,8 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
       <WelcomeBand
         firstName={candidate?.firstName}
         now={now}
-        session={timing}
+        session={next?.timing ?? null}
+        upcomingCount={upcoming.length}
         isNewCandidate={isNewCandidate}
         canBook={canBook}
       />
@@ -82,7 +87,7 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-6">
           <NextSessionCard
             status={sessionStatus}
-            timing={timing}
+            next={next}
             onRetry={() => setHasSessionsError(false)}
           />
           <PartnersCard partners={samplePartners(preview)} />

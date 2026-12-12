@@ -24,7 +24,10 @@ import {
 type WelcomeBandProps = {
   firstName?: string;
   now: Date;
-  session: SessionTiming;
+  /** The next booked session, or null when nothing is booked. */
+  session: SessionTiming | null;
+  /** Sessions in Upcoming (booked and proposed), as on the Sessions tab. */
+  upcomingCount: number;
   /** A new candidate gets the welcome, and the tiles read zero with "None booked yet" etc. */
   isNewCandidate: boolean;
   /** Booking stays locked until the email address is verified. */
@@ -41,6 +44,7 @@ export function WelcomeBand({
   firstName,
   now,
   session,
+  upcomingCount,
   isNewCandidate,
   canBook,
 }: WelcomeBandProps) {
@@ -136,7 +140,12 @@ export function WelcomeBand({
         className="grid grid-cols-2 gap-2 md:gap-4 @min-[880px]/home:grid-cols-4"
       >
         {SAMPLE_TILES.map((tile) => (
-          <Tile key={tile.id} tile={tile} session={session} isEmpty={isNewCandidate} />
+          <Tile
+            key={tile.id}
+            tile={tile.id === 'upcoming' ? { ...tile, value: upcomingCount } : tile}
+            session={session}
+            isEmpty={isNewCandidate || (tile.id === 'upcoming' && !session)}
+          />
         ))}
       </ul>
     </section>
@@ -145,7 +154,7 @@ export function WelcomeBand({
 
 type TileProps = {
   tile: HomeTile;
-  session: SessionTiming;
+  session: SessionTiming | null;
   /** Nothing yet: the value reads 0 and the helper says what's missing. */
   isEmpty: boolean;
 };
@@ -155,8 +164,9 @@ function Tile({ tile, session, isEmpty }: TileProps) {
   const values = {
     goal: SAMPLE_WEEKLY_GOAL,
     count: SAMPLE_UNREAD_CONVERSATIONS,
-    day: session.day,
-    time: formatTime(session.start),
+    day: session?.day ?? 'later',
+    date: session?.date ?? '',
+    time: session ? formatTime(session.start) : '',
   };
   const count = isEmpty ? 0 : tile.value;
   const value = tile.id === 'practice' ? t('practice.value', { hours: count }) : count;

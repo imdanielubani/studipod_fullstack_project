@@ -10,7 +10,9 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import { formatTime, formatWeekday } from '../lib/format';
-import { JOIN_OPENS_BEFORE_MIN, SAMPLE_NEXT_SESSION, type SessionTiming } from '../lib/sample-home';
+import { personOf } from '@/features/sessions/lib/sample-sessions';
+
+import { JOIN_OPENS_BEFORE_MIN, type NextSession } from '../lib/sample-home';
 import { CARD, CardEmpty, CardHeader, CardLink, PILL } from './home-card';
 
 const MINUTE_MS = 60_000;
@@ -18,7 +20,8 @@ const MINUTE_MS = 60_000;
 type NextSessionCardProps = {
   /** `session`: the next booked session; `empty`: none yet; `error`: it failed to load. */
   status: 'session' | 'empty' | 'error';
-  timing: SessionTiming;
+  /** Needed when `status` is `session`. */
+  next: NextSession | null;
   onRetry: () => void;
 };
 
@@ -28,7 +31,7 @@ type NextSessionCardProps = {
  * the primary "Join now". When none is booked an empty state points to partners; when the
  * sessions fail to load the error stays inside this card so the rest of Home still works.
  */
-export function NextSessionCard({ status, timing, onRetry }: NextSessionCardProps) {
+export function NextSessionCard({ status, next, onRetry }: NextSessionCardProps) {
   const t = useTranslations('Home.nextSession');
   return (
     <section aria-labelledby="next-session" className={CARD}>
@@ -48,16 +51,18 @@ export function NextSessionCard({ status, timing, onRetry }: NextSessionCardProp
           )
         }
       />
-      {status === 'session' ? <SessionRow timing={timing} /> : null}
+      {status === 'session' && next ? <SessionRow next={next} /> : null}
       {status === 'empty' ? <EmptySessions /> : null}
       {status === 'error' ? <SessionsError onRetry={onRetry} /> : null}
     </section>
   );
 }
 
-function SessionRow({ timing }: { timing: SessionTiming }) {
+function SessionRow({ next }: { next: NextSession }) {
   const t = useTranslations('Home.nextSession');
-  const { topic, partner, minutes } = SAMPLE_NEXT_SESSION;
+  const { session, timing } = next;
+  const { title: topic, minutes } = session;
+  const partner = personOf(session.partnerId);
   const opensAt = formatTime(new Date(timing.start.getTime() - JOIN_OPENS_BEFORE_MIN * MINUTE_MS));
   const isOpen = timing.join === 'open';
   const hasStarted = timing.minutesToStart === 0;
@@ -98,6 +103,7 @@ function SessionRow({ timing }: { timing: SessionTiming }) {
           <p className="text-body-sm text-fg-secondary">
             {t('when', {
               day: timing.day,
+              date: timing.date,
               start: formatTime(timing.start),
               end: formatTime(timing.end),
               minutes,

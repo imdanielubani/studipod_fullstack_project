@@ -1,23 +1,19 @@
-import { useSyncExternalStore } from 'react';
+import { useClock } from '@/features/calendar/components/use-clock';
+import { SAMPLE_CLOCK, type Clock } from '@/features/calendar/lib/calendar-clock';
 
-const TICK_MS = 30_000;
+/** A clock reading as a local Date: "2026-11-26" at 1005 minutes is 26 Nov, 16:45. */
+export function dateOfClock({ today, minutes }: Clock): Date {
+  const [year = 0, month = 1, day = 1] = today.split('-').map(Number);
+  return new Date(year, month - 1, day, Math.floor(minutes / 60), minutes % 60);
+}
 
 /**
  * The time the design was drawn at (Thu 26 Nov 2026, 16:45). The server and the first
  * client render use it, so the markup matches; the device clock takes over straight after.
  */
-export const DESIGN_NOW = new Date(2026, 10, 26, 16, 45);
+export const DESIGN_NOW = dateOfClock(SAMPLE_CLOCK);
 
-function subscribe(onTick: () => void): () => void {
-  const timer = window.setInterval(onTick, TICK_MS);
-  return () => window.clearInterval(timer);
-}
-
-// Rounded to the tick, so the snapshot is stable between ticks.
-const getSnapshot = () => Math.floor(Date.now() / TICK_MS) * TICK_MS;
-const getServerSnapshot = () => DESIGN_NOW.getTime();
-
-/** The device time, refreshed every 30 seconds (enough for "starts in 8 min"). */
+/** The device time to the minute: the same clock as Calendar and Sessions. */
 export function useHomeClock(): Date {
-  return new Date(useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot));
+  return dateOfClock(useClock());
 }

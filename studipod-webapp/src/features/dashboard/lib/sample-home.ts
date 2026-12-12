@@ -1,5 +1,8 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
 import type { ShellIconName } from '@/features/app-shell/components/shell-icon';
+import { shortDate } from '@/features/calendar/lib/calendar-dates';
+import type { UpcomingSession } from '@/features/sessions/lib/sample-sessions';
+import { isoOfLabel } from '@/features/sessions/lib/session-dates';
 
 /**
  * Home content until the dashboard has its data. Everything here is sample data from the
@@ -27,14 +30,6 @@ export const SAMPLE_TILES: readonly HomeTile[] = [
 export const SAMPLE_UNREAD_CONVERSATIONS = 2;
 
 export type SamplePerson = { name: string; initials: string; tone: AvatarTone };
-
-export const SAMPLE_NEXT_SESSION = {
-  topic: 'Pharmacology practice',
-  partner: { name: 'Sarah Kelly', initials: 'SK', tone: 'rose' } satisfies SamplePerson,
-  /** Local start time and length; the session is today, or tomorrow once today's has ended. */
-  startHour: 19,
-  minutes: 60,
-};
 
 /** "Join" opens this long before the start. */
 export const JOIN_OPENS_BEFORE_MIN = 10;
@@ -230,33 +225,71 @@ export function dayPart(hour: number): DayPart {
 export type SessionTiming = {
   start: Date;
   end: Date;
-  day: 'today' | 'tomorrow';
+  /** `later`: after tomorrow; `date` then says which day ("Thu 17 Dec"). */
+  day: 'today' | 'tomorrow' | 'later';
+  date: string;
   /** `waiting`: Join is locked until it opens; `open`: Join now (from 10 min before). */
   join: 'waiting' | 'open';
   /** Minutes until the start, 0 once it has started. */
   minutesToStart: number;
 };
 
+export type NextSession = { session: UpcomingSession; timing: SessionTiming };
+
+/** Booked sessions: Confirmed, or Rescheduled while the new time waits for an answer. */
+function isBooked(session: UpcomingSession): boolean {
+  return session.status === 'confirmed' || session.status === 'rescheduled';
+}
+
+function startOf(session: UpcomingSession, now: Date): Date | null {
+  const todayIso = isoOf(now);
+  const date = isoOfLabel(session.date, todayIso);
+  if (!date) return null;
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  const [hours = 0, minutes = 0] = session.start.split(':').map(Number);
+  return new Date(year, month - 1, day, hours, minutes);
+}
+
+function isoOf(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 /**
- * When the sample session runs relative to `now`: today at 19:00, or tomorrow once today's
- * has ended. The `soon` preview starts it 8 minutes from now so Join is open.
+ * The next booked session in Sessions that hasn't ended, and when it runs relative to `now`.
+ * The `soon` preview starts it 8 minutes from now so Join is open.
  */
-export function sampleSessionTiming(now: Date, preview: HomePreview): SessionTiming {
-  const { startHour, minutes } = SAMPLE_NEXT_SESSION;
-  let start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour);
+export function nextSession(
+  upcoming: readonly UpcomingSession[],
+  now: Date,
+  preview: HomePreview,
+): NextSession | null {
+  const candidates = upcoming.flatMap((session) => {
+    const start = startOf(session, now);
+    if (!start || !isBooked(session)) return [];
+    const end = new Date(start.getTime() + session.minutes * MINUTE_MS);
+    return end.getTime() > now.getTime() ? [{ session, start }] : [];
+  });
+  candidates.sort((a, b) => a.start.getTime() - b.start.getTime());
+  const [first] = candidates;
+  if (!first) return null;
+  let { start } = first;
   if (preview === 'soon') {
     start = new Date(Math.ceil(now.getTime() / MINUTE_MS) * MINUTE_MS + 8 * MINUTE_MS);
-  } else if (now.getTime() >= start.getTime() + minutes * MINUTE_MS) {
-    start = new Date(start.getTime() + DAY_MS);
   }
-  const end = new Date(start.getTime() + minutes * MINUTE_MS);
-  const isToday = start.getDate() === now.getDate();
+  const end = new Date(start.getTime() + first.session.minutes * MINUTE_MS);
+  const days = daysUntil(isoOf(start), now);
   const msToStart = start.getTime() - now.getTime();
   return {
-    start,
-    end,
-    day: isToday ? 'today' : 'tomorrow',
-    join: msToStart <= JOIN_OPENS_BEFORE_MIN * MINUTE_MS ? 'open' : 'waiting',
-    minutesToStart: Math.max(Math.ceil(msToStart / MINUTE_MS), 0),
+    session: first.session,
+    timing: {
+      start,
+      end,
+      day: days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'later',
+      date: shortDate(isoOf(start)),
+      join: msToStart <= JOIN_OPENS_BEFORE_MIN * MINUTE_MS ? 'open' : 'waiting',
+      minutesToStart: Math.max(Math.ceil(msToStart / MINUTE_MS), 0),
+    },
   };
 }

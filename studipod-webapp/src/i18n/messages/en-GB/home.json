@@ -47,8 +47,8 @@
       "upcoming": {
         "label": "Upcoming sessions",
         "short": "Upcoming",
-        "helper": "Next: {day, select, today {today} other {tomorrow}}, {time}",
-        "helperShort": "Next: {day, select, today {today} other {tomorrow}} {time}",
+        "helper": "Next: {day, select, today {today} tomorrow {tomorrow} other {{date}}}, {time}",
+        "helperShort": "Next: {day, select, today {today} tomorrow {tomorrow} other {{date}}} {time}",
         "empty": "Nothing booked yet",
         "emptyShort": "nothing booked yet"
       }
@@ -58,7 +58,7 @@
       "viewCalendar": "View calendar",
       "allSessions": "All sessions",
       "confirmed": "Confirmed",
-      "when": "{day, select, today {Today} other {Tomorrow}} · {start}–{end} · {minutes} min",
+      "when": "{day, select, today {Today} tomorrow {Tomorrow} other {{date}}} · {start}–{end} · {minutes} min",
       "with": "with {name}",
       "join": "Join",
       "joinNow": "Join now",
