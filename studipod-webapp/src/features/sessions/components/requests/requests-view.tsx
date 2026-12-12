@@ -1,10 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type Ref } from 'react';
+import { useRef, useState, type Ref } from 'react';
 
 import { notify } from '@/components/ui/toast';
-import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
 import {
   personOf,
@@ -24,6 +23,7 @@ import {
   SentRequestItem,
   type RequestAction,
 } from './request-items';
+import { SessionsStateCard } from '../sessions-states';
 import { SuggestTimeDialog } from './suggest-time-dialog';
 
 type OpenDialog =
@@ -121,7 +121,7 @@ export function RequestsView() {
     open && open.kind === kind && 'request' in open ? open.request : null;
 
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
+    <div className="flex flex-1 flex-col gap-4 md:gap-6">
       {requests.length === 0 && sent.length === 0 ? (
         <RequestsEmpty headingRef={emptyHeadingRef} />
       ) : (
@@ -187,27 +187,12 @@ export function RequestsView() {
 
 function RequestsEmpty({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const t = useTranslations('Sessions.requests.empty');
-  const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex animate-pop flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-10 text-center md:gap-4 md:p-12"
-    >
-      <span
-        aria-hidden
-        className="grid size-14 place-items-center rounded-full bg-brand-soft text-icon-brand"
-      >
-        <ShellIcon name="calendar" size={28} />
-      </span>
-      <h2
-        id={titleId}
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-h3 font-semibold text-fg focus-visible:outline-none"
-      >
-        {t('title')}
-      </h2>
-      <p className="max-w-[420px] text-body-md text-fg-secondary">{t('body')}</p>
-    </section>
+    <SessionsStateCard
+      icon="calendar"
+      title={t('title')}
+      body={t('body')}
+      headingRef={headingRef}
+    />
   );
 }

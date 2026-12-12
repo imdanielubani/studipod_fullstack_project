@@ -86,10 +86,17 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
   };
 
   const isEmpty = shown === 'empty';
-  const hasTabs = shown === 'default' || shown === 'no-show';
+  // The design keeps the tabs on the empty page too; Upcoming then shows the empty card.
+  const hasTabs = shown === 'default' || shown === 'no-show' || isEmpty;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 pb-24 md:gap-6 md:pb-0">
+    <div
+      className={cn(
+        'flex min-w-0 flex-1 flex-col gap-4 md:gap-6',
+        // Phones: room for the floating New session button, which the empty page doesn't show.
+        isEmpty ? null : 'pb-24 md:pb-0',
+      )}
+    >
       <header className="flex flex-wrap items-start justify-between gap-4 max-md:contents">
         <div className="flex min-w-0 flex-col gap-1 max-md:contents">
           {/* Phones show the title in the top bar; the heading stays for screen readers. */}
@@ -113,8 +120,6 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
       {shown === 'error' ? (
         <SessionsError onRetry={() => (live && retry ? retry() : setState('loading'))} />
       ) : null}
-      {isEmpty ? <SessionsEmpty onPractiseNow={practiseNow} /> : null}
-
       {hasTabs ? (
         <>
           <SessionsTabs
@@ -128,9 +133,12 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
             role="tabpanel"
             id={idFor(tab).panel}
             aria-labelledby={idFor(tab).tab}
-            className="min-w-0 animate-enter"
+            className="flex min-w-0 flex-1 animate-enter flex-col"
           >
-            {tab === 'upcoming' ? <UpcomingView isNoShowPreview={shown === 'no-show'} /> : null}
+            {tab === 'upcoming' && isEmpty ? <SessionsEmpty onPractiseNow={practiseNow} /> : null}
+            {tab === 'upcoming' && !isEmpty ? (
+              <UpcomingView isNoShowPreview={shown === 'no-show'} />
+            ) : null}
             {tab === 'requests' ? <RequestsView /> : null}
             {tab === 'history' ? <HistoryView /> : null}
           </div>

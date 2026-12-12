@@ -10,6 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { PastSession } from '../../lib/sample-sessions';
 import { useSessionsStore } from '../../lib/sessions-store';
+import { SessionsStateCard } from '../sessions-states';
 import { DisputeDialog } from './dispute-dialog';
 import {
   filterHistory,
@@ -64,7 +65,7 @@ export function HistoryView() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 md:gap-5">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-5">
       <div className="flex animate-enter flex-col gap-3 lg:flex-row lg:items-center">
         <FilterChips filter={filter} counts={counts} onChange={chooseFilter} />
         <SearchBox
@@ -77,9 +78,10 @@ export function HistoryView() {
       </div>
 
       {history.length === 0 ? (
-        <HistoryMessage title={t('emptyTitle')} body={t('emptyBody')} />
+        <HistoryMessage icon="calendar" title={t('emptyTitle')} body={t('emptyBody')} />
       ) : rows.length === 0 ? (
         <HistoryMessage
+          icon="search"
           title={t('noResultsTitle')}
           body={t('noResultsBody')}
           action={
@@ -239,31 +241,19 @@ function Pagination({
 }
 
 function HistoryMessage({
+  icon,
   title,
   body,
   action,
 }: {
+  icon: 'calendar' | 'search';
   title: string;
   body: string;
   action?: ReactNode;
 }) {
-  const titleId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="flex animate-pop flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-10 text-center md:p-12"
-    >
-      <span
-        aria-hidden
-        className="grid size-14 place-items-center rounded-full bg-brand-soft text-icon-brand"
-      >
-        <ShellIcon name="search" size={28} />
-      </span>
-      <h2 id={titleId} className="text-h3 font-semibold text-fg">
-        {title}
-      </h2>
-      <p className="max-w-[420px] text-body-md text-fg-secondary">{body}</p>
+    <SessionsStateCard icon={icon} title={title} body={body}>
       {action}
-    </section>
+    </SessionsStateCard>
   );
 }

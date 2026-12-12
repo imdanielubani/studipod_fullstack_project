@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utilities/cn';
 
 import type { UpcomingGroup, UpcomingSession } from '../lib/sample-sessions';
 import { useSessionsStore } from '../lib/sessions-store';
@@ -68,7 +69,12 @@ export function UpcomingView({ isNoShowPreview }: { isNoShowPreview: boolean }) 
     waitingId && group === 'today' ? t('noShow.now') : t(`groups.${group}`);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
+    <div
+      className={cn(
+        'flex min-w-0 flex-col gap-4 lg:flex-row lg:gap-5',
+        upcoming.length === 0 ? 'flex-1' : 'lg:items-start',
+      )}
+    >
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {waitingSession ? (
           <NoShowBanner

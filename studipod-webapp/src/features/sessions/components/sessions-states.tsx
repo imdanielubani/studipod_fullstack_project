@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useId, type Ref } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
+import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
@@ -46,29 +46,34 @@ export function SessionsLoading() {
   );
 }
 
-function StateMessage({
+/**
+ * The message card behind every Sessions empty, no results and error state (design "Sessions,
+ * no sessions yet"): it fills the rest of the tab, with the icon, title, body and actions
+ * centred inside.
+ */
+export function SessionsStateCard({
   icon,
-  tone,
+  tone = 'brand',
   title,
   body,
   footnote,
+  headingRef,
   children,
 }: {
-  icon: 'video' | 'alert' | 'calendar';
-  tone: 'brand' | 'danger';
+  icon: 'video' | 'alert' | 'calendar' | 'search';
+  tone?: 'brand' | 'danger';
   title: string;
   body: string;
   footnote?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   children?: React.ReactNode;
 }) {
   const titleId = useId();
   return (
     <section
       aria-labelledby={titleId}
-      className={cn(
-        FULL_STATE,
-        'flex w-full animate-pop flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface px-5 py-10 text-center md:gap-4 md:p-10',
-      )}
+      // The page, tab panel and view are flex columns down to here, so flex-1 fills the tab.
+      className="flex min-h-[320px] w-full flex-1 animate-pop flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface px-5 py-10 text-center md:gap-4 md:px-10 md:py-12"
     >
       <span
         aria-hidden
@@ -77,12 +82,17 @@ function StateMessage({
           tone === 'danger' ? 'bg-danger-bg text-icon-danger' : 'bg-brand-soft text-icon-brand',
         )}
       >
-        <ShellIcon name={icon} size={28} />
+        <ShellIcon name={icon} size={30} />
       </span>
-      <h2 id={titleId} className="text-h3 font-semibold text-fg">
+      <h2
+        id={titleId}
+        ref={headingRef}
+        tabIndex={headingRef ? -1 : undefined}
+        className="text-h3 font-semibold text-fg focus-visible:outline-none md:text-h2"
+      >
         {title}
       </h2>
-      <p className="max-w-[440px] text-body-md text-fg-secondary">{body}</p>
+      <p className="max-w-[480px] text-body-md text-fg-secondary">{body}</p>
       {children ? (
         <div className="flex w-full max-w-[440px] flex-col gap-3 md:w-auto md:max-w-none md:flex-row md:justify-center">
           {children}
@@ -93,16 +103,15 @@ function StateMessage({
   );
 }
 
-/** Design "Sessions, empty": nothing booked, with New session and Practise now. */
+/** Design "Sessions, no sessions yet": nothing booked, with Practise now and New session. */
 export function SessionsEmpty({ onPractiseNow }: { onPractiseNow: () => void }) {
   const t = useTranslations('Sessions');
   return (
-    <StateMessage
-      icon="video"
-      tone="brand"
-      title={t('states.emptyTitle')}
-      body={t('states.emptyBody')}
-    >
+    <SessionsStateCard icon="calendar" title={t('states.emptyTitle')} body={t('states.emptyBody')}>
+      <Button variant="secondary" size="md" onClick={onPractiseNow} className="h-12 md:h-10">
+        <ShellIcon name="video" size={18} />
+        {t('practiseNowButton')}
+      </Button>
       <Link
         href={SESSIONS_ROUTES.newSession}
         className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'h-12 md:h-10')}
@@ -110,11 +119,7 @@ export function SessionsEmpty({ onPractiseNow }: { onPractiseNow: () => void }) 
         <ShellIcon name="plus" size={18} />
         {t('newSessionButton')}
       </Link>
-      <Button variant="secondary" size="md" onClick={onPractiseNow} className="h-12 md:h-10">
-        <ShellIcon name="video" size={18} />
-        {t('practiseNowButton')}
-      </Button>
-    </StateMessage>
+    </SessionsStateCard>
   );
 }
 
@@ -122,7 +127,7 @@ export function SessionsEmpty({ onPractiseNow }: { onPractiseNow: () => void }) 
 export function NothingUpcoming() {
   const t = useTranslations('Sessions.states');
   return (
-    <StateMessage
+    <SessionsStateCard
       icon="calendar"
       tone="brand"
       title={t('noUpcomingTitle')}
@@ -135,7 +140,7 @@ export function NothingUpcoming() {
 export function SessionsError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Sessions.states');
   return (
-    <StateMessage
+    <SessionsStateCard
       icon="alert"
       tone="danger"
       title={t('errorTitle')}
@@ -146,6 +151,6 @@ export function SessionsError({ onRetry }: { onRetry: () => void }) {
         <ShellIcon name="refresh" size={18} />
         {t('tryAgain')}
       </Button>
-    </StateMessage>
+    </SessionsStateCard>
   );
 }
