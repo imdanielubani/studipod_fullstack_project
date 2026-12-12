@@ -11,6 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { personOf, type IncomingRequest, type TimeSlot } from '../../lib/sample-sessions';
 import { useSessionsStore } from '../../lib/sessions-store';
+import { FreeTimesSync } from '../free-times-sync';
 import { InfoNote, useShown } from './request-dialogs';
 
 type SuggestTimeDialogProps = {
@@ -61,7 +62,9 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
   const slotsLabelId = useId();
   const messageId = useId();
   const freeTimes = useSessionsStore((state) => state.freeTimes);
-  const [slotId, setSlotId] = useState(freeTimes[0]?.id ?? '');
+  const [picked, setSlotId] = useState(freeTimes[0]?.id ?? '');
+  // Free times from the API arrive after the popup opens: until one is picked, the first.
+  const slotId = freeTimes.some((entry) => entry.id === picked) ? picked : (freeTimes[0]?.id ?? '');
   const [message, setMessage] = useState(() =>
     t('messageDefault', {
       firstName: partner.firstName,
@@ -80,6 +83,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
         if (slot) onSend(request, slot, message.trim());
       }}
     >
+      <FreeTimesSync partnerIds={[request.partnerId]} minutes={request.minutes} />
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 id={titleId} className="text-h3 font-semibold text-fg">

@@ -32,6 +32,7 @@ export const SAMPLE_UNREAD_CONVERSATIONS = 2;
 export type SamplePerson = { name: string; initials: string; tone: AvatarTone };
 
 /** "Join" opens this long before the start. */
+/** The booking rules' default: Join opens this many minutes before the start. */
 export const JOIN_OPENS_BEFORE_MIN = 10;
 
 export type SamplePartner = SamplePerson & {
@@ -259,11 +260,13 @@ function isoOf(date: Date): string {
 /**
  * The next booked session in Sessions that hasn't ended, and when it runs relative to `now`.
  * The `soon` preview starts it 8 minutes from now so Join is open.
+ * Join opens `joinOpensMinutes` before the start (from the booking rules).
  */
 export function nextSession(
   upcoming: readonly UpcomingSession[],
   now: Date,
   preview: HomePreview,
+  joinOpensMinutes: number = JOIN_OPENS_BEFORE_MIN,
 ): NextSession | null {
   const candidates = upcoming.flatMap((session) => {
     const start = startOf(session, now);
@@ -288,7 +291,7 @@ export function nextSession(
       end,
       day: days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'later',
       date: shortDate(isoOf(start)),
-      join: msToStart <= JOIN_OPENS_BEFORE_MIN * MINUTE_MS ? 'open' : 'waiting',
+      join: msToStart <= joinOpensMinutes * MINUTE_MS ? 'open' : 'waiting',
       minutesToStart: Math.max(Math.ceil(msToStart / MINUTE_MS), 0),
     },
   };

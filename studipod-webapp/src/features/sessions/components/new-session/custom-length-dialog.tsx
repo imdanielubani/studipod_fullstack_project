@@ -9,7 +9,7 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { CUSTOM_LENGTH_MAX, CUSTOM_LENGTH_MIN } from '../../lib/sample-sessions';
+import { useBookingRules } from '../../lib/sessions-store';
 import { parseCustomMinutes } from './new-session-data';
 
 type CustomLengthDialogProps = {
@@ -19,8 +19,6 @@ type CustomLengthDialogProps = {
   onCancel: () => void;
   onSave: (minutes: number) => void;
 };
-
-const RANGE = { min: CUSTOM_LENGTH_MIN, max: CUSTOM_LENGTH_MAX };
 
 /**
  * "Custom session length", as in onboarding: whole minutes from 5 to 180, checked on Save.
@@ -34,6 +32,8 @@ export function CustomLengthDialog({
   onSave,
 }: CustomLengthDialogProps) {
   const t = useTranslations('Sessions.newSession.custom');
+  const { customLength } = useBookingRules();
+  const RANGE = { min: customLength.min, max: customLength.max };
   const titleId = useId();
   const bodyId = useId();
   const messageId = useId();

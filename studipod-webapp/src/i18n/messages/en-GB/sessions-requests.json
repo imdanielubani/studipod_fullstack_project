@@ -15,7 +15,7 @@
     "sentExpires": "Sent {sent} · expires {expires}",
     "suggested": "You suggested {date}, {start} · waiting for {firstName}",
     "waitingFor": "Waiting for {firstName}",
-    "footnote": "Requests expire after 7 days. Accepting adds the session to both calendars.",
+    "footnote": "Requests expire after {days, plural, one {# day} other {# days}}. Accepting adds the session to both calendars.",
     "menu": {
       "requestLabel": "Actions for request from {name}",
       "sentLabel": "Actions for your request to {name}",
@@ -71,7 +71,8 @@
     "empty": {
       "title": "No requests right now",
       "body": "When a partner asks to practise with you, it shows here. Requests you send wait here too until they’re answered."
-    }
+    },
+    "newTime": "New time · currently {date}, {start}"
   },
   "history": {
     "filtersLabel": "Filter sessions by outcome",
@@ -103,7 +104,9 @@
       "cancelledByYou": "Cancelled by you",
       "cancelledBy": "Cancelled by {firstName}",
       "declinedByYou": "Declined by you",
-      "declinedBy": "Declined by {firstName}"
+      "declinedBy": "Declined by {firstName}",
+      "noReply": "No reply from {firstName}",
+      "noReplyYou": "Not answered by you"
     },
     "showing": "Showing {shown} of {total, plural, one {# session} other {# sessions}}",
     "pagination": "Pages",
@@ -113,6 +116,24 @@
     "noResultsBody": "Try another search or outcome.",
     "clear": "Clear search and filter",
     "emptyTitle": "No past sessions yet",
-    "emptyBody": "Sessions you’ve practised, cancelled or declined show here."
+    "emptyBody": "Sessions you’ve practised, cancelled or declined show here.",
+    "dispute": {
+      "action": "Dispute",
+      "actionLabel": "Dispute the no-show for {subject} on {date}",
+      "open": "Dispute sent",
+      "upheld": "Dispute reviewed · no-show stays",
+      "reversed": "Dispute accepted · no-show removed",
+      "dialogTitle": "Dispute this no-show?",
+      "dialogBody": "{name} marked you as a no-show for {subject} on {date}, {start}. Tell StudiPod what happened and our team will look at it.",
+      "messageLabel": "What happened",
+      "optional": "Optional",
+      "messagePlaceholder": "For example: I joined on time but the room wouldn’t open.",
+      "note": "You can dispute a no-show for {days} days. We’ll tell you what we decide.",
+      "cancel": "Cancel",
+      "confirm": "Send dispute",
+      "sentTitle": "Dispute sent",
+      "sentBody": "We’ll look at what happened and let you know.",
+      "dismiss": "Dismiss"
+    }
   }
 }

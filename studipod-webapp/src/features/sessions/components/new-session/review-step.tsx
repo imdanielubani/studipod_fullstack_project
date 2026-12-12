@@ -5,7 +5,7 @@ import { useId } from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 
-import { REQUEST_EXPIRY_DAYS } from '../../lib/sample-sessions';
+import { useBookingRules } from '../../lib/sessions-store';
 import { chosenTime, type NewSessionDraft } from './new-session-data';
 import { namesOf } from './new-session-parts';
 
@@ -22,6 +22,7 @@ type ReviewStepProps = {
  */
 export function ReviewStep({ draft, onChange }: ReviewStepProps) {
   const t = useTranslations('Sessions.newSession.review');
+  const rules = useBookingRules();
   const tDetails = useTranslations('Sessions.newSession.details');
   const messageId = useId();
   const { people, names, count } = namesOf(draft);
@@ -97,7 +98,7 @@ export function ReviewStep({ draft, onChange }: ReviewStepProps) {
       <p className="text-caption text-fg-tertiary">
         {isNow
           ? t('expiryNow', { names, count })
-          : t('expiry', { names, count, days: REQUEST_EXPIRY_DAYS })}
+          : t('expiry', { names, count, days: rules.requestExpiryDays })}
       </p>
     </div>
   );

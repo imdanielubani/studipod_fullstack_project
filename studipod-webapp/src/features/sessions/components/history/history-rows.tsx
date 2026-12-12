@@ -12,6 +12,7 @@ const OUTCOME_TONES: Readonly<Record<PastSession['outcome'], BadgeTone>> = {
   noShow: 'danger',
   cancelled: 'neutral',
   declined: 'neutral',
+  expired: 'neutral',
 };
 
 /** "Completed", "No-show · Ben Turner", "Cancelled by Rahul", "Declined by you". */
@@ -26,8 +27,42 @@ function OutcomeBadge({ session }: { session: PastSession }) {
       isYou ? t('cancelledByYou') : t('cancelledBy', { firstName: partner.firstName }),
     declined: () =>
       isYou ? t('declinedByYou') : t('declinedBy', { firstName: partner.firstName }),
+    expired: () => (isYou ? t('noReplyYou') : t('noReply', { firstName: partner.firstName })),
   }[session.outcome]();
   return <StatusBadge tone={OUTCOME_TONES[session.outcome]}>{label}</StatusBadge>;
+}
+
+/** Opens the dispute popup for a no-show marked against you. */
+export type OnDispute = (session: PastSession) => void;
+
+/**
+ * Under a no-show marked against you: Dispute while you still can, then how it's going.
+ */
+function DisputeLine({ session, onDispute }: { session: PastSession; onDispute?: OnDispute }) {
+  const t = useTranslations('Sessions.history.dispute');
+  if (session.canDispute && onDispute) {
+    return (
+      <button
+        type="button"
+        onClick={() => onDispute(session)}
+        aria-label={t('actionLabel', { subject: session.subject, date: session.date })}
+        className="-my-1 cursor-pointer self-start rounded-sm py-1 text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        {t('action')}
+      </button>
+    );
+  }
+  if (!session.dispute || session.dispute === 'none') return null;
+  return <span className="text-caption text-fg-tertiary">{t(session.dispute)}</span>;
+}
+
+function Outcome({ session, onDispute }: { session: PastSession; onDispute?: OnDispute }) {
+  return (
+    <span className="flex flex-col items-end gap-1 md:items-start">
+      <OutcomeBadge session={session} />
+      <DisputeLine session={session} onDispute={onDispute} />
+    </span>
+  );
 }
 
 function useLength() {
@@ -48,10 +83,12 @@ export function HistoryTable({
   rows,
   caption,
   animationKey,
+  onDispute,
 }: {
   rows: readonly PastSession[];
   caption: string;
   animationKey: string;
+  onDispute?: OnDispute;
 }) {
   const t = useTranslations('Sessions.history');
   const lengthOf = useLength();
@@ -109,7 +146,7 @@ export function HistoryTable({
                   {lengthOf(session)}
                 </td>
                 <td className={CELL}>
-                  <OutcomeBadge session={session} />
+                  <Outcome session={session} onDispute={onDispute} />
                 </td>
               </tr>
             );
@@ -125,10 +162,12 @@ export function HistoryCards({
   rows,
   label,
   animationKey,
+  onDispute,
 }: {
   rows: readonly PastSession[];
   label: string;
   animationKey: string;
+  onDispute?: OnDispute;
 }) {
   const t = useTranslations('Sessions.history');
   const lengthOf = useLength();
@@ -154,7 +193,7 @@ export function HistoryCards({
                 {t('lengthLabel', { length: lengthOf(session) })}
               </p>
             </div>
-            <OutcomeBadge session={session} />
+            <Outcome session={session} onDispute={onDispute} />
           </li>
         );
       })}

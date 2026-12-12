@@ -6,10 +6,18 @@ export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 /** Rows per page of History. */
 export const HISTORY_PAGE_SIZE = 8;
 
+/** Requests nobody answered sit with the declined ones. */
+function matches(filter: HistoryFilter, outcome: HistoryOutcome): boolean {
+  if (filter === 'all') return true;
+  return filter === 'declined'
+    ? outcome === 'declined' || outcome === 'expired'
+    : outcome === filter;
+}
+
 /** How many past sessions each filter chip would show. */
 export function historyCounts(history: readonly PastSession[]): Record<HistoryFilter, number> {
-  const count = (outcome: HistoryOutcome) =>
-    history.filter((entry) => entry.outcome === outcome).length;
+  const count = (filter: HistoryFilter) =>
+    history.filter((entry) => matches(filter, entry.outcome)).length;
   return {
     all: history.length,
     completed: count('completed'),
@@ -27,7 +35,7 @@ export function filterHistory(
 ): PastSession[] {
   const needle = query.trim().toLocaleLowerCase('en-GB');
   return history.filter((entry) => {
-    if (filter !== 'all' && entry.outcome !== filter) return false;
+    if (!matches(filter, entry.outcome)) return false;
     if (!needle) return true;
     const haystack = `${entry.subject} ${personOf(entry.partnerId).name}`.toLocaleLowerCase(
       'en-GB',

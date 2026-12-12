@@ -23,19 +23,11 @@ export const SESSIONS_ROUTES = {
 
 export const SAMPLE_ERROR_REFERENCE = '8SB4-17';
 
-/** Requests answered after this many days lapse. */
-export const REQUEST_EXPIRY_DAYS = 7;
-
-/** A no-show can be marked this many minutes after the start. */
-export const NO_SHOW_AFTER_MINUTES = 10;
-
-/** "Practise now" invitations lapse after two minutes. */
-export const PRACTISE_NOW_EXPIRY_MS = 2 * 60_000;
-
-/** Session lengths offered in New session; anything else is "Custom" (as in onboarding). */
-export const SESSION_LENGTHS = [30, 45, 60, 90] as const;
-export const CUSTOM_LENGTH_MIN = 5;
-export const CUSTOM_LENGTH_MAX = 180;
+/*
+ * The booking rules (request expiry, lengths, people limits, the late-cancellation window and
+ * so on) come from the API with the sessions; see DEFAULT_BOOKING_RULES in ../api/contract and
+ * useBookingRules in ./sessions-store.
+ */
 
 export type Person = {
   id: string;
@@ -86,28 +78,36 @@ function person(
   };
 }
 
+/** People met through the API (partners, people in sessions), by id. */
+const registered = new Map<string, Person>();
+
+/** Remembers people from the API so every screen can show them by id. */
+export function registerPeople(people: readonly Person[]): void {
+  for (const entry of people) registered.set(entry.id, entry);
+}
+
+/** Whether a person is known: from the API, or in the sample. */
+export function hasPerson(id: string): boolean {
+  return registered.has(id) || Object.hasOwn(PEOPLE, id);
+}
+
 export function personOf(id: string): Person {
-  const found = PEOPLE[id];
+  const found = registered.get(id) ?? PEOPLE[id];
   if (!found) throw new Error(`Unknown person: ${id}`);
   return found;
 }
 
 export type Visibility = 'private' | 'group' | 'open';
 
-/**
- * How many people a session holds, you included. Private sessions take 2 to 10;
- * My group and Open sessions take 2 to 50.
- */
+/** How many people a session holds, you included: at least 2 (the most is a booking rule). */
 export const SESSION_MIN_PEOPLE = 2;
-export const SESSION_MAX_PEOPLE: Readonly<Record<Visibility, number>> = {
-  private: 10,
-  group: 50,
-  open: 50,
-};
 
 /** The most people you can invite yourself: the session's limit, less you. */
-export function maxInviteesFor(visibility: Visibility): number {
-  return SESSION_MAX_PEOPLE[visibility] - 1;
+export function maxInviteesFor(
+  visibility: Visibility,
+  maxPeople: Readonly<Record<Visibility, number>>,
+): number {
+  return maxPeople[visibility] - 1;
 }
 
 /** Where a session sits in Upcoming. */
@@ -146,9 +146,22 @@ export type UpcomingSession = {
   expires?: string;
   /** Rescheduled: the new time waiting for the partner. */
   proposedTime?: { date: string; start: string };
-  /** Join opens 10 minutes before the start. */
+  /** Join opens a few minutes before the start (a booking rule). */
   joinOpensAt: string;
   timeline: readonly TimelineStep[];
+  /** Sessions from the API: the exact times and who's in it. */
+  live?: LiveTimes;
+};
+
+/** What a session from the API adds: exact times, and everyone else in it. */
+export type LiveTimes = {
+  startsAt: string;
+  endsAt: string;
+  /** From when you can mark a no-show. */
+  canMarkNoShowAt: string;
+  phase: 'upcoming' | 'inProgress' | 'past';
+  isInstant: boolean;
+  participantIds: readonly string[];
 };
 
 export const UPCOMING_SESSIONS: readonly UpcomingSession[] = [
@@ -228,7 +241,14 @@ export const UPCOMING_SESSIONS: readonly UpcomingSession[] = [
 ];
 
 /** Free times shared with a partner, offered when rescheduling or suggesting a time. */
-export type TimeSlot = { id: string; date: string; start: string; end: string };
+export type TimeSlot = {
+  id: string;
+  date: string;
+  start: string;
+  end: string;
+  /** Free times from the API: the exact start. */
+  startsAt?: string;
+};
 
 export const SHARED_FREE_TIMES: readonly TimeSlot[] = [
   { id: 'thu-3-dec', date: 'Thu 3 Dec', start: '19:00', end: '20:00' },
@@ -255,6 +275,8 @@ export type IncomingRequest = {
   expires: string;
   /** Set once you've suggested another time. */
   suggested?: TimeSlot;
+  /** A new time for a session that's already booked (the old time stays until you accept). */
+  replaces?: { date: string; start: string };
 };
 
 export const INCOMING_REQUESTS: readonly IncomingRequest[] = [
@@ -290,7 +312,11 @@ export const INCOMING_REQUESTS: readonly IncomingRequest[] = [
   },
 ];
 
-export type HistoryOutcome = 'completed' | 'cancelled' | 'noShow' | 'declined';
+/** `expired`: nobody answered the request in time. */
+export type HistoryOutcome = 'completed' | 'cancelled' | 'noShow' | 'declined' | 'expired';
+
+/** A no-show marked against you: `none` until you dispute it. */
+export type DisputeState = 'none' | 'open' | 'upheld' | 'reversed';
 
 export type PastSession = {
   id: string;
@@ -301,8 +327,12 @@ export type PastSession = {
   /** Minutes practised; null when the session didn't happen. */
   minutes: number | null;
   outcome: HistoryOutcome;
-  /** Cancelled or declined: who did it. */
+  /** Cancelled or declined: who did it. No-show: who didn't come. Expired: who didn't answer. */
   by?: 'you' | 'partner';
+  /** A no-show marked against you: whether you've disputed it, and how it went. */
+  dispute?: DisputeState;
+  /** You can still dispute this no-show. */
+  canDispute?: boolean;
 };
 
 export function parseSessionsTab(value: string | string[] | undefined): SessionsTab {

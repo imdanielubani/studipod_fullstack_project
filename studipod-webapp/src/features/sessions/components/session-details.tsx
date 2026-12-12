@@ -54,7 +54,7 @@ export function SessionDetails({
   const t = useTranslations('Sessions');
   const titleId = useId();
   const partner = personOf(session.partnerId);
-  const items = useSessionMenuItems(isInCalendar);
+  const items = useSessionMenuItems(isInCalendar, session);
   const isPage = variant === 'page';
   const phoneCard = isPage
     ? 'max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:p-4'

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactN
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { SessionsSync } from '@/features/sessions/components/sessions-sync';
 import { useSessionActions } from '@/features/sessions/components/use-session-actions';
 import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
@@ -88,6 +89,13 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
   const applyPreview = useCalendarStore((state) => state.applyPreview);
   const upcoming = useSessionsStore((state) => state.upcoming);
   const history = useSessionsStore((state) => state.history);
+  const sessionsStatus = useSessionsStore((state) => state.status);
+  const retrySessions = useSessionsStore((state) => state.retry);
+  // With the API, its loading and error states lead unless `?preview=` asks for one.
+  const isLive = sessionsStatus !== 'sample' && preview === 'default';
+  let shownLoadState = loadState;
+  if (isLive && sessionsStatus === 'loading') shownLoadState = 'loading';
+  else if (isLive && sessionsStatus === 'error') shownLoadState = 'error';
   const events = useMemo(
     () => buildEvents(upcoming, history),
     // The sample sessions move with the date (see calendar-clock).
@@ -134,17 +142,18 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
     view,
     date,
     events,
-    loadState,
+    loadState: shownLoadState,
     selectedId: open?.event.id ?? null,
     go,
     onSelect: select,
-    onRetry: () => setLoadState('loading'),
+    onRetry: () => (isLive && retrySessions ? retrySessions() : setLoadState('loading')),
     onConnect: sync.openConnect,
     onOpenSettings: sync.openSettings,
   };
 
   return (
     <>
+      <SessionsSync />
       {isWide ? <WideCalendar {...shared} /> : <PhoneCalendar {...shared} />}
       <EventDetailsLayer open={open} onClose={close} onAction={onAction} />
       {dialogs}

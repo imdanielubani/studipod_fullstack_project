@@ -9,7 +9,8 @@ import { SelectField } from '@/components/ui/select-field';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { SESSION_LENGTHS, SESSION_MAX_PEOPLE, type Visibility } from '../../lib/sample-sessions';
+import type { Visibility } from '../../lib/sample-sessions';
+import { useBookingRules, useSessionsStore } from '../../lib/sessions-store';
 import { CustomLengthDialog } from './custom-length-dialog';
 import {
   EXAM_GROUP,
@@ -41,16 +42,21 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
   const ids = useId();
   const isWide = useMediaQuery(TABLET_UP);
   const [isCustomOpen, setIsCustomOpen] = useState(false);
+  const rules = useBookingRules();
+  const exams = useSessionsStore((state) => state.exams);
+  const examOptions = exams ? exams.map((exam) => exam.name) : EXAM_OPTIONS;
+  // Visibilities the admin dashboard has switched off aren't offered (Private always is).
+  const visibilities = VISIBILITIES.filter((value) => rules.visibility[value]);
 
   const isCustom = !isPresetLength(draft.minutes);
   // Custom stays lit while its popup is open, as in the design.
   const lengthValue = isCustomOpen || isCustom ? CUSTOM : String(draft.minutes);
   const lengthOptions = [
-    ...SESSION_LENGTHS.map((minutes) => ({
+    ...rules.sessionLengths.map((minutes) => ({
       value: String(minutes),
       label: t('lengthOption', { minutes }),
     })),
-    { value: CUSTOM, label: t('custom') },
+    ...(rules.customLength.enabled ? [{ value: CUSTOM, label: t('custom') }] : []),
   ];
 
   const typeTitles: Record<SessionType, { title: string; body: string }> = {
@@ -58,14 +64,14 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
     now: { title: t('now'), body: t('nowBody') },
   };
   const visibilityTitles: Record<Visibility, { title: string; body: string }> = {
-    private: { title: t('private'), body: t('privateBody', { max: SESSION_MAX_PEOPLE.private }) },
+    private: { title: t('private'), body: t('privateBody', { max: rules.maxPeople.private }) },
     group: {
       title: t('group'),
-      body: t('groupBody', { group: EXAM_GROUP, max: SESSION_MAX_PEOPLE.group }),
+      body: t('groupBody', { group: EXAM_GROUP, max: rules.maxPeople.group }),
     },
     open: {
       title: t('open'),
-      body: t('openBody', { exam: draft.exam, max: SESSION_MAX_PEOPLE.open }),
+      body: t('openBody', { exam: draft.exam, max: rules.maxPeople.open }),
     },
   };
 
@@ -108,7 +114,7 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
           placeholder={t('examPlaceholder')}
           sheetTitle={t('exam')}
           closeLabel={t('close')}
-          options={EXAM_OPTIONS.map((exam) => ({ value: exam, label: exam }))}
+          options={examOptions.map((exam) => ({ value: exam, label: exam }))}
           value={draft.exam}
           onChange={(exam) => onChange({ exam })}
         />
@@ -158,7 +164,7 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
         </legend>
         {isWide ? (
           <div className="flex flex-col gap-3">
-            {VISIBILITIES.map((value) => (
+            {visibilities.map((value) => (
               <RadioCard
                 key={value}
                 name={`${ids}-visibility-cards`}
@@ -175,7 +181,7 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
           <>
             <SegmentedControl
               labelledBy={`${ids}-visibility`}
-              options={VISIBILITIES.map((value) => ({
+              options={visibilities.map((value) => ({
                 value,
                 label: visibilityTitles[value].title,
               }))}

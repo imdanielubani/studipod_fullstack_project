@@ -23,7 +23,8 @@ type ConfirmShellProps = {
   tone: 'brand' | 'danger';
   title: string;
   body: string;
-  note: string;
+  /** The grey note under the text; left out when there's nothing to add. */
+  note?: string;
   cancelLabel: string;
   confirmLabel: string;
   onCancel: () => void;
@@ -84,7 +85,7 @@ function ConfirmShell({
           {body}
         </p>
       </div>
-      <InfoNote>{note}</InfoNote>
+      {note ? <InfoNote>{note}</InfoNote> : null}
       <DialogActions>
         <Button
           variant="secondary"
@@ -151,7 +152,7 @@ export function AcceptRequestDialog({
         exam: shown.exam,
         firstName: partner.firstName,
       })}
-      note={t('accept.note', { fit: shown.fit })}
+      note={shown.fit ? t('accept.note', { fit: shown.fit }) : undefined}
       cancelLabel={t('accept.cancel')}
       confirmLabel={t('accept.confirm')}
       onCancel={onCancel}

@@ -17,6 +17,8 @@ import { useSessionsStore } from '../lib/sessions-store';
 import { useSessionMenuItems } from './session-card';
 import { SessionDetails } from './session-details';
 import { useSessionActions } from './use-session-actions';
+import { SessionsSync } from './sessions-sync';
+import { SessionsLoading } from './sessions-states';
 import { useSessionsToday } from './use-sessions-today';
 
 /**
@@ -32,7 +34,9 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
     state.upcoming.find((entry) => entry.id === sessionId),
   );
   const isInCalendar = useSessionsStore((state) => state.inCalendar.includes(sessionId));
-  const items = useSessionMenuItems(isInCalendar);
+  // With the API, the session isn't known until the list has loaded.
+  const isLoading = useSessionsStore((state) => state.status === 'loading');
+  const items = useSessionMenuItems(isInCalendar, session);
   const { onAction, dialogs } = useSessionActions({
     onCancelled: () => router.push(SESSIONS_ROUTES.list),
   });
@@ -70,6 +74,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-4 md:max-w-[720px] md:gap-5">
+      <SessionsSync />
       <nav aria-label={t('detail.back')} className="hidden md:block">
         <ol className="flex items-center gap-2 text-body-md">
           <li>
@@ -99,6 +104,8 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
             onBackToRoom={backToRoom}
           />
         </div>
+      ) : isLoading ? (
+        <SessionsLoading />
       ) : (
         <section className="mx-auto flex w-full max-w-[480px] animate-pop flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-8 text-center md:p-10">
           <span

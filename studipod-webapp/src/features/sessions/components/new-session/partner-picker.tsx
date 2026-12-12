@@ -8,7 +8,8 @@ import { ShellIcon } from '@/components/ui/icon';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { cn } from '@/lib/utilities/cn';
 
-import { PEOPLE, personOf, type Person } from '../../lib/sample-sessions';
+import { hasPerson, PEOPLE, personOf, type Person } from '../../lib/sample-sessions';
+import { useSessionsStore } from '../../lib/sessions-store';
 
 type PartnerPickerProps = {
   labelId: string;
@@ -44,9 +45,10 @@ export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerP
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const options = Object.values(PEOPLE).filter(
-    (person) => !value.includes(person.id) && matches(person, query),
-  );
+  // Your connected partners from the API; the sample offers everyone it knows.
+  const partners = useSessionsStore((state) => state.partners);
+  const people = partners ? partners.filter(hasPerson).map(personOf) : Object.values(PEOPLE);
+  const options = people.filter((person) => !value.includes(person.id) && matches(person, query));
   const active = Math.min(activeIndex, Math.max(0, options.length - 1));
   const isFull = value.length >= max;
   const showList = !isFull && isOpen && (options.length > 0 || query.trim().length > 0);
@@ -99,7 +101,7 @@ export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerP
               : 'border-line-strong focus-within:border-focus focus-within:shadow-focus',
           )}
         >
-          {value.map((id) => {
+          {value.filter(hasPerson).map((id) => {
             const person = personOf(id);
             return (
               <span

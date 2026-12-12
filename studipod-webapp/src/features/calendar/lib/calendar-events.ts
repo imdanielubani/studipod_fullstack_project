@@ -59,6 +59,7 @@ const PAST_STATUS: Readonly<Record<PastSession['outcome'], EventStatus | null>> 
   cancelled: 'cancelled',
   noShow: 'missed',
   declined: null,
+  expired: null,
 };
 
 function fromPast(past: PastSession): CalendarEvent | null {

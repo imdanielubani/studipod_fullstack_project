@@ -12,7 +12,7 @@ import {
   type TimeSlot,
   type UpcomingSession,
 } from '../../lib/sample-sessions';
-import { sentRequestsOf, useSessionsStore } from '../../lib/sessions-store';
+import { sentRequestsOf, useBookingRules, useSessionsStore } from '../../lib/sessions-store';
 import {
   AcceptRequestDialog,
   DeclineRequestDialog,
@@ -39,6 +39,7 @@ type OpenDialog =
 export function RequestsView() {
   const t = useTranslations('Sessions.requests');
   const tShared = useTranslations('Sessions');
+  const rules = useBookingRules();
   const requests = useSessionsStore((state) => state.requests);
   const upcoming = useSessionsStore((state) => state.upcoming);
   const acceptRequest = useSessionsStore((state) => state.acceptRequest);
@@ -157,7 +158,9 @@ export function RequestsView() {
           </RequestSection>
         </>
       )}
-      <p className="animate-fade-in text-caption text-fg-tertiary">{t('footnote')}</p>
+      <p className="animate-fade-in text-caption text-fg-tertiary">
+        {t('footnote', { days: rules.requestExpiryDays })}
+      </p>
 
       <AcceptRequestDialog
         request={requestFor('accept')}

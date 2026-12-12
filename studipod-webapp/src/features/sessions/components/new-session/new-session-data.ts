@@ -8,13 +8,11 @@ import {
   shortWeekday,
 } from '@/features/calendar/lib/calendar-dates';
 
+import type { BookingRules, NewSessionInput } from '../../api/contract';
 import {
-  CUSTOM_LENGTH_MAX,
-  CUSTOM_LENGTH_MIN,
+  hasPerson,
   PEOPLE,
-  PRACTISE_NOW_EXPIRY_MS,
-  REQUEST_EXPIRY_DAYS,
-  SESSION_LENGTHS,
+  personOf,
   type Person,
   type TimeSlot,
   type UpcomingGroup,
@@ -25,9 +23,14 @@ import { groupFor } from '../../lib/session-dates';
 import { useSessionsStore } from '../../lib/sessions-store';
 
 /**
- * Choices and helpers for New session. UI only: "today" and "now" are the device's date and
- * time (see calendar-clock), as in Calendar and the rest of Sessions.
+ * Choices and helpers for New session. "today" and "now" are the device's date and time (see
+ * calendar-clock), as in Calendar and the rest of Sessions; the lengths, limits and expiry
+ * follow the booking rules in the sessions store.
  */
+
+function rules(): BookingRules {
+  return useSessionsStore.getState().rules;
+}
 
 export type SessionType = 'scheduled' | 'now';
 
@@ -117,21 +120,33 @@ export function addMinutes(clock: string, minutes: number): string {
   return toClock(toMinutes(clock) + minutes);
 }
 
-/** Whole minutes from 5 to 180, or null. */
+/** Whole minutes within the custom length range (5 to 180 by default), or null. */
 export function parseCustomMinutes(text: string): number | null {
   const trimmed = text.trim();
   if (!/^\d{1,3}$/.test(trimmed)) return null;
   const minutes = Number(trimmed);
-  return minutes >= CUSTOM_LENGTH_MIN && minutes <= CUSTOM_LENGTH_MAX ? minutes : null;
+  const { min, max } = rules().customLength;
+  return minutes >= min && minutes <= max ? minutes : null;
 }
 
 export function isPresetLength(minutes: number): boolean {
-  return (SESSION_LENGTHS as readonly number[]).includes(minutes);
+  return rules().sessionLengths.includes(minutes);
 }
 
-/** Partners shown for Practise now: connected and online. */
+/** Your connected partners: from the API, or the sample's. */
+export function connectedPartners(): Person[] {
+  const partners = useSessionsStore.getState().partners;
+  if (partners) return partners.filter(hasPerson).map(personOf);
+  return Object.values(PEOPLE).filter((person) => person.isConnected);
+}
+
+/**
+ * Partners shown for Practise now: connected and online. The API doesn't say who's online
+ * yet, so with it every connected partner is offered.
+ */
 export function onlinePartners(): Person[] {
-  return Object.values(PEOPLE).filter((person) => person.isOnline && person.isConnected);
+  const partners = connectedPartners();
+  return useSessionsStore.getState().partners ? partners : partners.filter((p) => p.isOnline);
 }
 
 export type NewSessionDraft = {
@@ -175,15 +190,18 @@ export function offeredDate(label: string | null): string | null {
 export function initialDraft(
   inviteeId: string | null,
   startingTime: StartingTime = { date: null, start: null },
+  type: SessionType = 'scheduled',
 ): NewSessionDraft {
   const isChosen = Boolean(startingTime.date || startingTime.start);
+  const { status, exams } = useSessionsStore.getState();
   return {
-    type: 'scheduled',
-    exam: EXAM,
+    type,
+    exam: exams?.[0]?.name ?? EXAM,
     subject: null,
     minutes: 60,
     visibility: 'private',
-    invitees: inviteeId && PEOPLE[inviteeId] ? [inviteeId] : [],
+    // Partners from the API may still be loading: keep the id, it shows once they arrive.
+    invitees: inviteeId && (hasPerson(inviteeId) || status !== 'sample') ? [inviteeId] : [],
     nowPartnerId: null,
     slotId: isChosen ? null : (freeTimes()[0]?.id ?? null),
     customDate: startingTime.date,
@@ -196,7 +214,7 @@ export function initialDraft(
 /** The people the invitation goes to. */
 export function inviteesOf(draft: NewSessionDraft): Person[] {
   const ids = draft.type === 'now' ? [draft.nowPartnerId] : draft.invitees;
-  return ids.flatMap((id) => (id && PEOPLE[id] ? [PEOPLE[id]] : []));
+  return ids.flatMap((id) => (id && hasPerson(id) ? [personOf(id)] : []));
 }
 
 export type ChosenTime = { date: string; start: string; end: string };
@@ -244,9 +262,10 @@ export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[]
   const day = dayOf(time.date);
   const offset = day?.offset ?? DAYS_OFFERED;
   const isNow = draft.type === 'now';
+  const { practiseNowExpirySeconds, requestExpiryDays, joinOpensMinutes } = rules();
   const expires = isNow
-    ? `today at ${addMinutes(nowClock(), PRACTISE_NOW_EXPIRY_MS / 60_000)}`
-    : calendarDay(REQUEST_EXPIRY_DAYS).label;
+    ? `today at ${addMinutes(nowClock(), Math.ceil(practiseNowExpirySeconds / 60))}`
+    : calendarDay(requestExpiryDays).label;
   sentCount += 1;
   return inviteesOf(draft).map((person) => ({
     id: `new-${sentCount}-${person.id}`,
@@ -265,7 +284,7 @@ export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[]
     isToday: offset === 0,
     visibility: draft.visibility,
     expires,
-    joinOpensAt: addMinutes(time.start, -10),
+    joinOpensAt: addMinutes(time.start, -joinOpensMinutes),
     timeline: [
       { kind: 'proposed', by: 'you', at: 'Just now' },
       { kind: 'partnerAnswers' },
@@ -276,4 +295,36 @@ export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[]
       { kind: 'completed' },
     ],
   }));
+}
+
+/** The exact start of the chosen time, for the API (now for Practise now). */
+export function startsAtOf(draft: NewSessionDraft): string | null {
+  if (draft.type === 'now') return new Date().toISOString();
+  const slot = freeTimes().find((entry) => entry.id === draft.slotId);
+  if (slot?.startsAt) return slot.startsAt;
+  const time = chosenTime(draft);
+  const day = time ? dayOf(time.date) : null;
+  if (!time || !day) return null;
+  const date = addDays(today(), day.offset);
+  const [year = 0, month = 1, dayOfMonthValue = 1] = date.split('-').map(Number);
+  const [hours = 0, minutes = 0] = time.start.split(':').map(Number);
+  return new Date(year, month - 1, dayOfMonthValue, hours, minutes).toISOString();
+}
+
+/** The draft as the API takes it; null until it's complete. */
+export function newSessionInput(draft: NewSessionDraft, examId: string): NewSessionInput | null {
+  const startsAt = startsAtOf(draft);
+  const invitees = inviteesOf(draft);
+  if (!draft.subject || !startsAt || invitees.length === 0) return null;
+  return {
+    title: draft.subject,
+    examId,
+    subject: draft.subject,
+    kind: draft.type === 'now' ? 'instant' : 'booked',
+    visibility: draft.visibility,
+    startsAt,
+    minutes: draft.minutes,
+    inviteeIds: invitees.map((person) => person.id),
+    ...(draft.message.trim() ? { message: draft.message.trim() } : {}),
+  };
 }

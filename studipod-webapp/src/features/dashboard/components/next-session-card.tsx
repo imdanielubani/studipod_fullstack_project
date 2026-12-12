@@ -7,12 +7,12 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { personOf } from '@/features/sessions/lib/sample-sessions';
+import { useBookingRules } from '@/features/sessions/lib/sessions-store';
 import { cn } from '@/lib/utilities/cn';
 
 import { formatTime, formatWeekday } from '../lib/format';
-import { personOf } from '@/features/sessions/lib/sample-sessions';
-
-import { JOIN_OPENS_BEFORE_MIN, type NextSession } from '../lib/sample-home';
+import type { NextSession } from '../lib/sample-home';
 import { CARD, CardEmpty, CardHeader, CardLink, PILL } from './home-card';
 
 const MINUTE_MS = 60_000;
@@ -27,7 +27,7 @@ type NextSessionCardProps = {
 
 /**
  * Your next session (design "Upcoming sessions"): only the next one; View calendar (All
- * sessions on phones) has the rest. Join opens 10 minutes before the start and turns into
+ * sessions on phones) has the rest. Join opens before the start (10 minutes by default) and turns into
  * the primary "Join now". When none is booked an empty state points to partners; when the
  * sessions fail to load the error stays inside this card so the rest of Home still works.
  */
@@ -63,7 +63,8 @@ function SessionRow({ next }: { next: NextSession }) {
   const { session, timing } = next;
   const { title: topic, minutes } = session;
   const partner = personOf(session.partnerId);
-  const opensAt = formatTime(new Date(timing.start.getTime() - JOIN_OPENS_BEFORE_MIN * MINUTE_MS));
+  const { joinOpensMinutes } = useBookingRules();
+  const opensAt = formatTime(new Date(timing.start.getTime() - joinOpensMinutes * MINUTE_MS));
   const isOpen = timing.join === 'open';
   const hasStarted = timing.minutesToStart === 0;
 

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_BOOKING_RULES } from '@/features/sessions/api/contract';
 import { NewSessionFlow } from '@/features/sessions/components/new-session/new-session-flow';
 import {
   addMinutes,
@@ -194,9 +195,14 @@ describe('New session: how many people', () => {
   const invitees = (count: number) => Array.from({ length: count }, (_, index) => `p${index}`);
 
   it('lets Private hold up to 10 people and My group or Open up to 50, you included', () => {
-    expect(maxInviteesFor('private')).toBe(9);
-    expect(maxInviteesFor('group')).toBe(49);
-    expect(maxInviteesFor('open')).toBe(49);
+    const { maxPeople } = DEFAULT_BOOKING_RULES;
+    expect(maxInviteesFor('private', maxPeople)).toBe(9);
+    expect(maxInviteesFor('group', maxPeople)).toBe(49);
+    expect(maxInviteesFor('open', maxPeople)).toBe(49);
+  });
+
+  it('follows the limits the booking rules set', () => {
+    expect(maxInviteesFor('private', { private: 4, group: 20, open: 30 })).toBe(3);
   });
 
   it('flags too many people for the visibility chosen', () => {

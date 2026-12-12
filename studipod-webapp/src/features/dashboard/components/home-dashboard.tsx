@@ -7,8 +7,9 @@ import { Alert, AlertAction } from '@/components/ui/alert';
 import { ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
+import { SessionsSync } from '@/features/sessions/components/sessions-sync';
 import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
-import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
+import { useBookingRules, useSessionsStore } from '@/features/sessions/lib/sessions-store';
 
 import { dateOfClock } from '../hooks/use-home-clock';
 import {
@@ -52,18 +53,31 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
   const now = dateOfClock(useSessionsToday());
   const upcoming = useSessionsStore((state) => state.upcoming);
   const [hasSessionsError, setHasSessionsError] = useState(preview === 'error');
+  const sessionsStatus = useSessionsStore((state) => state.status);
+  const retrySessions = useSessionsStore((state) => state.retry);
+  const { joinOpensMinutes } = useBookingRules();
+  // With the API, its loading and error states lead unless `?preview=` asks for one.
+  const isLive = sessionsStatus !== 'sample' && preview === 'default';
 
-  if (preview === 'loading') return <HomeSkeleton />;
+  if (preview === 'loading' || (isLive && sessionsStatus === 'loading')) {
+    return (
+      <>
+        <SessionsSync />
+        <HomeSkeleton />
+      </>
+    );
+  }
 
   const isNewCandidate = isNewCandidatePreview(preview);
   // Signed out (sample data) counts as verified so the screen matches the default design.
   const canBook = candidate?.emailVerified ?? true;
-  const next = isNewCandidate ? null : nextSession(upcoming, now, preview);
+  const next = isNewCandidate ? null : nextSession(upcoming, now, preview, joinOpensMinutes);
   let sessionStatus: 'session' | 'empty' | 'error' = next ? 'session' : 'empty';
-  if (hasSessionsError) sessionStatus = 'error';
+  if (hasSessionsError || (isLive && sessionsStatus === 'error')) sessionStatus = 'error';
 
   return (
     <div className="@container/home flex enter-stagger flex-col gap-4 md:gap-6">
+      <SessionsSync />
       {/* Left set-up early (Save & exit): the way back, where they land. */}
       {candidate && !candidate.onboardingCompleted ? (
         <Alert
@@ -88,7 +102,7 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
           <NextSessionCard
             status={sessionStatus}
             next={next}
-            onRetry={() => setHasSessionsError(false)}
+            onRetry={() => (isLive && retrySessions ? retrySessions() : setHasSessionsError(false))}
           />
           <PartnersCard partners={samplePartners(preview)} />
         </div>

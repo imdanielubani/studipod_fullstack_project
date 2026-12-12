@@ -78,3 +78,33 @@ export function groupFor(date: IsoDate, today: IsoDate): UpcomingGroup {
 export function hasEnded(session: Pick<UpcomingSession, 'isToday' | 'end'>): boolean {
   return session.isToday && nowMinutes() >= toMinutes(session.end);
 }
+
+/** When a session starts: its exact time from the API, or its date label and start. */
+export function startOf(
+  session: Pick<UpcomingSession, 'date' | 'start' | 'live'>,
+  today: IsoDate,
+): Date | null {
+  if (session.live) return new Date(session.live.startsAt);
+  const date = isoOfLabel(session.date, today);
+  if (!date) return null;
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  const [hours = 0, minutes = 0] = session.start.split(':').map(Number);
+  return new Date(year, month - 1, day, hours, minutes);
+}
+
+/**
+ * The late-cancellation window: from when cancelling counts against you ("17:00"), and
+ * whether that's already passed.
+ */
+export function lateCancellation(
+  session: Pick<UpcomingSession, 'date' | 'start' | 'live'>,
+  today: IsoDate,
+  hours: number,
+  now: Date = new Date(),
+): { from: string; isLate: boolean } {
+  const start = startOf(session, today);
+  if (!start) return { from: session.start, isLate: false };
+  const from = new Date(start.getTime() - hours * 3_600_000);
+  const clock = `${String(from.getHours()).padStart(2, '0')}:${String(from.getMinutes()).padStart(2, '0')}`;
+  return { from: clock, isLate: now.getTime() >= from.getTime() };
+}

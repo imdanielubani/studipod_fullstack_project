@@ -4,10 +4,13 @@ import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
+import type { PastSession } from '../../lib/sample-sessions';
 import { useSessionsStore } from '../../lib/sessions-store';
+import { DisputeDialog } from './dispute-dialog';
 import {
   filterHistory,
   HISTORY_FILTERS,
@@ -21,11 +24,14 @@ import { HistoryCards, HistoryTable } from './history-rows';
 /**
  * History (design "Sessions, history"): outcome chips with counts, a search over subjects and
  * partners, then the sessions 8 at a time. A table on tablet and desktop, a card list on
- * phones. Changing the filter or the search goes back to the first page.
+ * phones. Changing the filter or the search goes back to the first page. A no-show marked
+ * against you can be disputed from its row.
  */
 export function HistoryView() {
   const t = useTranslations('Sessions.history');
   const history = useSessionsStore((state) => state.history);
+  const disputeNoShow = useSessionsStore((state) => state.disputeNoShow);
+  const [disputing, setDisputing] = useState<PastSession | null>(null);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -45,6 +51,16 @@ export function HistoryView() {
     setFilter('all');
     setQuery('');
     setPage(1);
+  };
+  const confirmDispute = (session: PastSession, message: string) => {
+    setDisputing(null);
+    disputeNoShow(session.id, message || undefined);
+    notify.success({
+      id: `dispute-${session.id}`,
+      title: t('dispute.sentTitle'),
+      description: t('dispute.sentBody'),
+      dismissLabel: t('dispute.dismiss'),
+    });
   };
 
   return (
@@ -74,8 +90,18 @@ export function HistoryView() {
         />
       ) : (
         <>
-          <HistoryTable rows={rows} caption={t('caption')} animationKey={animationKey} />
-          <HistoryCards rows={rows} label={t('caption')} animationKey={animationKey} />
+          <HistoryTable
+            rows={rows}
+            caption={t('caption')}
+            animationKey={animationKey}
+            onDispute={setDisputing}
+          />
+          <HistoryCards
+            rows={rows}
+            label={t('caption')}
+            animationKey={animationKey}
+            onDispute={setDisputing}
+          />
           <Pagination
             shown={rows.length}
             total={matching.length}
@@ -85,6 +111,11 @@ export function HistoryView() {
           />
         </>
       )}
+      <DisputeDialog
+        session={disputing}
+        onCancel={() => setDisputing(null)}
+        onConfirm={confirmDispute}
+      />
     </div>
   );
 }

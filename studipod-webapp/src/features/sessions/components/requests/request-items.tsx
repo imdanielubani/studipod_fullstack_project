@@ -95,10 +95,18 @@ export function IncomingRequestItem({
             exam: request.exam,
           })}
         </p>
-        <p className="flex items-start gap-2 text-caption text-success-fg">
-          <ShellIcon name="check-circle" size={14} className="mt-px text-icon-success" />
-          <span className="min-w-0">{t('fits', { fit: request.fit })}</span>
-        </p>
+        {request.replaces ? (
+          <p className="text-caption text-fg-secondary">
+            {t('newTime', { date: request.replaces.date, start: request.replaces.start })}
+          </p>
+        ) : null}
+        {/* Why it suits you, when known (the sample works it out from your availability). */}
+        {request.fit ? (
+          <p className="flex items-start gap-2 text-caption text-success-fg">
+            <ShellIcon name="check-circle" size={14} className="mt-px text-icon-success" />
+            <span className="min-w-0">{t('fits', { fit: request.fit })}</span>
+          </p>
+        ) : null}
         {request.suggested ? (
           <p key={request.suggested.id} className="animate-fade-in text-caption text-fg-tertiary">
             {t('suggested', {
@@ -107,11 +115,11 @@ export function IncomingRequestItem({
               firstName: partner.firstName,
             })}
           </p>
-        ) : (
+        ) : request.expires ? (
           <p className="text-caption text-fg-tertiary">
             {t('sentExpires', { sent: request.sent, expires: request.expires })}
           </p>
-        )}
+        ) : null}
       </div>
       <ActionMenu
         label={t('menu.requestLabel', { name: partner.name })}

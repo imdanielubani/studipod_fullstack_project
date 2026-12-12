@@ -105,7 +105,8 @@
       "reschedule": "Reschedule",
       "addToCalendar": "Add to calendar",
       "inCalendar": "Already in your calendar",
-      "cancel": "Cancel session"
+      "cancel": "Cancel session",
+      "markNoShow": "Mark as no-show"
     },
     "toasts": {
       "dismiss": "Dismiss",
@@ -122,8 +123,8 @@
     },
     "cancelDialog": {
       "title": "Cancel {title} with {name}?",
-      "notLate": "This isn’t a late cancellation. From {time} (2 hours before), cancelling counts against your reliability.",
-      "late": "This is a late cancellation: it’s within 2 hours of the start, so it counts against your reliability.",
+      "notLate": "This isn’t a late cancellation. From {time} ({hours, plural, one {# hour} other {# hours}} before), cancelling counts against your reliability.",
+      "late": "This is a late cancellation: it’s within {hours, plural, one {# hour} other {# hours}} of the start, so it counts against your reliability.",
       "reasonLabel": "Reason (shared with {firstName})",
       "reasons": {
         "cameUp": "Something came up",
@@ -182,6 +183,19 @@
       "errorBody": "Your bookings are safe. Try again in a moment.",
       "tryAgain": "Try again",
       "errorReference": "Error reference: {reference}"
+    },
+    "live": {
+      "dismiss": "Dismiss",
+      "failedTitle": "That didn’t go through",
+      "failedBody": "Your sessions have been refreshed. Try again in a moment.",
+      "weeklyLimitTitle": "You’ve reached this week’s limit",
+      "weeklyLimitBody": "You can propose {limit, plural, one {# session} other {# sessions}} a week. You can propose more from {date}.",
+      "restrictedTitle": "Booking is paused on your account",
+      "restrictedBody": "You can book sessions again from {date}. You can still join sessions already booked.",
+      "tooEarlyBody": "You can mark a no-show a few minutes after the start.",
+      "alreadyDisputedBody": "You’ve already disputed this no-show.",
+      "weekly": "{used} of {limit} sessions proposed this week",
+      "weeklyFull": "You’ve proposed {limit, plural, one {# session} other {# sessions}} this week. You can propose more from {date}."
     }
   }
 }

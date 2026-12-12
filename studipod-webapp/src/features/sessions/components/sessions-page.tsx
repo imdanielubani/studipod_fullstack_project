@@ -1,5 +1,6 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,10 +11,11 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { SESSIONS_ROUTES, type SessionsPreview, type SessionsTab } from '../lib/sample-sessions';
-import { useSessionsStore } from '../lib/sessions-store';
+import { isLive, useSessionsStore, type SessionsStatus } from '../lib/sessions-store';
 import { HistoryView } from './history/history-view';
 import { PractiseNowDialog } from './practise-now-dialog';
 import { RequestsView } from './requests/requests-view';
+import { SessionsSync } from './sessions-sync';
 import { SessionsTabs } from './sessions-tabs';
 import { SessionsEmpty, SessionsError, SessionsLoading } from './sessions-states';
 import { UpcomingView } from './upcoming-view';
@@ -23,6 +25,16 @@ import { useSessionsToday } from './use-sessions-today';
 const RETRY_LOADING_MS = 900;
 
 type SessionsPageProps = { preview: SessionsPreview; initialTab: SessionsTab };
+
+/** What the page shows for the API's loading state, when no `?preview=` asks otherwise. */
+function liveState(status: SessionsStatus, isEmpty: boolean): SessionsPreview {
+  if (status === 'loading') return 'loading';
+  if (status === 'error') return 'error';
+  return isEmpty ? 'empty' : 'default';
+}
+
+/** Practise now with the API starts New session on an instant session. */
+const PRACTISE_NOW_ROUTE = `${SESSIONS_ROUTES.newSession}?type=now` as Route;
 
 /**
  * Sessions (design 17): the header with Practise now and New session, the Upcoming, Requests
@@ -40,6 +52,15 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
   const [isPractising, setIsPractising] = useState(false);
   const upcomingCount = useSessionsStore((store) => store.upcoming.length);
   const requestsCount = useSessionsStore((store) => store.requests.length);
+  const historyCount = useSessionsStore((store) => store.history.length);
+  const status = useSessionsStore((store) => store.status);
+  const retry = useSessionsStore((store) => store.retry);
+  const live = status !== 'sample';
+  // With the API its loading, error and empty states lead; `?preview=` still shows any state.
+  const shown =
+    live && preview === 'default'
+      ? liveState(status, upcomingCount + requestsCount + historyCount === 0)
+      : state;
 
   useEffect(() => {
     if (state !== 'loading' || preview === 'loading') return undefined;
@@ -59,8 +80,13 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
     router.replace(`${pathname}${query}` as typeof pathname, { scroll: false });
   };
 
-  const isEmpty = state === 'empty';
-  const hasTabs = state === 'default' || state === 'no-show';
+  const practiseNow = () => {
+    if (isLive()) router.push(PRACTISE_NOW_ROUTE);
+    else setIsPractising(true);
+  };
+
+  const isEmpty = shown === 'empty';
+  const hasTabs = shown === 'default' || shown === 'no-show';
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 pb-24 md:gap-6 md:pb-0">
@@ -71,7 +97,7 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
           <p className="text-body-md text-fg-secondary max-md:hidden">{t('subtitle')}</p>
         </div>
         <div className="flex gap-3 max-md:hidden">
-          <Button variant="secondary" size="md" onClick={() => setIsPractising(true)}>
+          <Button variant="secondary" size="md" onClick={practiseNow}>
             <ShellIcon name="video" size={18} />
             {t('practiseNowButton')}
           </Button>
@@ -82,9 +108,12 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
         </div>
       </header>
 
-      {state === 'loading' ? <SessionsLoading /> : null}
-      {state === 'error' ? <SessionsError onRetry={() => setState('loading')} /> : null}
-      {isEmpty ? <SessionsEmpty onPractiseNow={() => setIsPractising(true)} /> : null}
+      <SessionsSync />
+      {shown === 'loading' ? <SessionsLoading /> : null}
+      {shown === 'error' ? (
+        <SessionsError onRetry={() => (live && retry ? retry() : setState('loading'))} />
+      ) : null}
+      {isEmpty ? <SessionsEmpty onPractiseNow={practiseNow} /> : null}
 
       {hasTabs ? (
         <>
@@ -101,7 +130,7 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
             aria-labelledby={idFor(tab).tab}
             className="min-w-0 animate-enter"
           >
-            {tab === 'upcoming' ? <UpcomingView isNoShowPreview={state === 'no-show'} /> : null}
+            {tab === 'upcoming' ? <UpcomingView isNoShowPreview={shown === 'no-show'} /> : null}
             {tab === 'requests' ? <RequestsView /> : null}
             {tab === 'history' ? <HistoryView /> : null}
           </div>

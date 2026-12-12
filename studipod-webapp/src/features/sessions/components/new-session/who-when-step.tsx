@@ -11,13 +11,9 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  maxInviteesFor,
-  personOf,
-  SESSION_MAX_PEOPLE,
-  type UpcomingSession,
-} from '../../lib/sample-sessions';
-import { useSessionsStore } from '../../lib/sessions-store';
+import { maxInviteesFor, personOf, type UpcomingSession } from '../../lib/sample-sessions';
+import { useBookingRules, useSessionsStore } from '../../lib/sessions-store';
+import { FreeTimesSync } from '../free-times-sync';
 import {
   addMinutes,
   calendarDays,
@@ -45,7 +41,8 @@ type WhenProblem = 'required' | 'dateRequired' | 'startRequired' | null;
 
 export function whoWhenProblems(draft: NewSessionDraft): { who: WhoProblem; when: WhenProblem } {
   if (draft.type === 'now') return { who: draft.nowPartnerId ? null : 'nowRequired', when: null };
-  const extra = draft.invitees.length - maxInviteesFor(draft.visibility);
+  const { maxPeople } = useSessionsStore.getState().rules;
+  const extra = draft.invitees.length - maxInviteesFor(draft.visibility, maxPeople);
   let who: WhoProblem = null;
   if (draft.invitees.length === 0) who = 'required';
   else if (extra > 0) who = 'tooMany';
@@ -78,6 +75,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
   const ids = useId();
   const isWide = useMediaQuery(TABLET_UP);
   const freeTimes = useSessionsStore((state) => state.freeTimes);
+  const rules = useBookingRules();
   const [isAnotherOpen, setIsAnotherOpen] = useState(
     Boolean(draft.customDate || draft.customStart),
   );
@@ -88,7 +86,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
   const isCustomInvalid =
     Boolean(clash) || (showErrors && problems.when !== null && problems.when !== 'required');
 
-  const max = SESSION_MAX_PEOPLE[draft.visibility];
+  const max = rules.maxPeople[draft.visibility];
   // Too many people shows straight away: it can only happen after choosing Private.
   let whoError: string | undefined;
   if (problems.who === 'tooMany') {
@@ -102,6 +100,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
 
   return (
     <div className="flex enter-stagger flex-col gap-6">
+      <FreeTimesSync partnerIds={draft.invitees} minutes={draft.minutes} />
       <div className="flex flex-col gap-3">
         <span id={`${ids}-who`} className={LABEL}>
           {t('label')}
@@ -110,7 +109,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
           labelId={`${ids}-who`}
           value={draft.invitees}
           onChange={(invitees) => onChange({ invitees })}
-          max={maxInviteesFor(draft.visibility)}
+          max={maxInviteesFor(draft.visibility, rules.maxPeople)}
           error={whoError}
         />
         {notConnected.map((person) => (

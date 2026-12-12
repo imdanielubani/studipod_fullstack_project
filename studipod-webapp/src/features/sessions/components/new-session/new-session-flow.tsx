@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/components/ui/icon';
@@ -11,8 +12,12 @@ import { notify } from '@/components/ui/toast';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 
-import { REQUEST_EXPIRY_DAYS, SESSIONS_ROUTES } from '../../lib/sample-sessions';
-import { useSessionsStore } from '../../lib/sessions-store';
+import type { ApiSession } from '../../api/contract';
+import { sessionsApi, sessionsKeys } from '../../hooks/use-sessions';
+import { SESSIONS_ROUTES } from '../../lib/sample-sessions';
+import { isLive, useBookingRules, useSessionsStore } from '../../lib/sessions-store';
+import { PractiseNowDialog } from '../practise-now-dialog';
+import { SessionsSync, useSessionsProblemToast } from '../sessions-sync';
 import { DetailsStep } from './details-step';
 import {
   buildProposedSessions,
@@ -20,20 +25,25 @@ import {
   findClash,
   initialDraft,
   NEW_SESSION_STEPS,
+  newSessionInput,
   type NewSessionDraft,
   type NewSessionStep,
+  type SessionType,
   type StartingTime,
 } from './new-session-data';
 import { namesOf, SessionSummary, StepActions, Stepper } from './new-session-parts';
 import { ReviewStep } from './review-step';
 import { whoWhenProblems, WhoWhenStep } from './who-when-step';
 import { useSessionsToday } from '../use-sessions-today';
+import { WeeklyAllowance } from './weekly-allowance';
 
 type NewSessionFlowProps = {
   /** A partner to invite already (from "Invite to a session" on their profile): `?with=`. */
   inviteeId?: string | null;
   /** A day and start already chosen (from a free slot in Calendar): `?date=&start=`. */
   startingTime?: StartingTime;
+  /** Start on Practise now rather than a scheduled session: `?type=now`. */
+  sessionType?: SessionType;
 };
 
 function isStepValid(step: NewSessionStep, draft: NewSessionDraft): boolean {
@@ -50,14 +60,24 @@ function isStepValid(step: NewSessionStep, draft: NewSessionDraft): boolean {
  * session" summary that fills in as choices are made. UI only: sending adds the invitation
  * to Upcoming as Proposed for this visit, confirms with a toast and returns to Sessions.
  */
-export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlowProps) {
+export function NewSessionFlow({
+  inviteeId = null,
+  startingTime,
+  sessionType = 'scheduled',
+}: NewSessionFlowProps) {
   useSessionsToday();
   const t = useTranslations('Sessions.newSession');
   const router = useRouter();
   const isWide = useMediaQuery(TABLET_UP);
   const upcoming = useSessionsStore((state) => state.upcoming);
   const addProposedSession = useSessionsStore((state) => state.addProposedSession);
-  const [draft, setDraft] = useState(() => initialDraft(inviteeId, startingTime));
+  // Only the API needs the query cache; the built-in sample works without one.
+  const queryClient = useContext(QueryClientContext);
+  const showProblem = useSessionsProblemToast();
+  const rules = useBookingRules();
+  const exams = useSessionsStore((state) => state.exams);
+  const [draft, setDraft] = useState(() => initialDraft(inviteeId, startingTime, sessionType));
+  const [instant, setInstant] = useState<ApiSession | null>(null);
   const [step, setStep] = useState<NewSessionStep>('details');
   const [showErrors, setShowErrors] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -85,11 +105,7 @@ export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlo
     setStep(next);
   };
 
-  const send = () => {
-    const sessions = buildProposedSessions(draft);
-    if (sessions.length === 0) return;
-    setIsSending(true);
-    sessions.forEach((session) => addProposedSession(session));
+  const announceSent = () => {
     const { names, count } = namesOf(draft, 'name');
     notify.success({
       id: 'session-invitation-sent',
@@ -97,9 +113,42 @@ export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlo
       description:
         draft.type === 'now'
           ? t('toast.bodyNow', { names, count })
-          : t('toast.body', { names, count, days: REQUEST_EXPIRY_DAYS }),
+          : t('toast.body', { names, count, days: rules.requestExpiryDays }),
       dismissLabel: t('toast.dismiss'),
     });
+  };
+
+  // With the API: send it, then wait with Practise now or go back to Sessions.
+  const sendLive = async () => {
+    const examId = (exams?.find((exam) => exam.name === draft.exam) ?? exams?.[0])?.id;
+    const input = examId ? newSessionInput(draft, examId) : null;
+    if (!input) return;
+    setIsSending(true);
+    try {
+      const session = await (await sessionsApi()).create(input);
+      await queryClient?.invalidateQueries({ queryKey: sessionsKeys.all });
+      if (session.kind === 'instant') {
+        setInstant(session);
+        return;
+      }
+      announceSent();
+      router.push(SESSIONS_ROUTES.list);
+    } catch (error) {
+      showProblem(error);
+      setIsSending(false);
+    }
+  };
+
+  const send = () => {
+    if (isLive()) {
+      void sendLive();
+      return;
+    }
+    const sessions = buildProposedSessions(draft);
+    if (sessions.length === 0) return;
+    setIsSending(true);
+    sessions.forEach((session) => addProposedSession(session));
+    announceSent();
     router.push(SESSIONS_ROUTES.list);
   };
 
@@ -145,7 +194,11 @@ export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlo
         </ol>
       </nav>
 
-      <h1 className="sr-only text-h1 font-bold text-fg md:not-sr-only">{t('title')}</h1>
+      <SessionsSync />
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h1 className="sr-only text-h1 font-bold text-fg md:not-sr-only">{t('title')}</h1>
+        <WeeklyAllowance />
+      </div>
 
       <Stepper step={step} />
 
@@ -202,6 +255,15 @@ export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlo
 
         <SessionSummary draft={draft} clash={clash} />
       </div>
+
+      <PractiseNowDialog
+        open={instant !== null}
+        session={instant}
+        onClose={() => {
+          setInstant(null);
+          router.push(SESSIONS_ROUTES.list);
+        }}
+      />
     </div>
   );
 }

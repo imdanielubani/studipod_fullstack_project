@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { notify } from '@/components/ui/toast';
 
 import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
-import { useSessionsStore } from '../lib/sessions-store';
+import { useSessionsStore, type CancelDetails } from '../lib/sessions-store';
 import type { SessionAction } from './session-card';
 import { CancelSessionDialog, RescheduleDialog } from './session-dialogs';
 
@@ -30,12 +30,22 @@ export function useSessionActions({ onCancelled, onClosed }: Options = {}): {
   const addToCalendar = useSessionsStore((state) => state.addToCalendar);
   const cancelSession = useSessionsStore((state) => state.cancelSession);
   const rescheduleSession = useSessionsStore((state) => state.rescheduleSession);
+  const markNoShow = useSessionsStore((state) => state.markNoShow);
   const [cancelling, setCancelling] = useState<UpcomingSession | null>(null);
   const [rescheduling, setRescheduling] = useState<UpcomingSession | null>(null);
 
   const onAction = (action: SessionAction, session: UpcomingSession) => {
     if (action === 'cancel') setCancelling(session);
     if (action === 'reschedule') setRescheduling(session);
+    if (action === 'markNoShow') {
+      markNoShow(session.id);
+      notify.success({
+        id: `no-show-${session.id}`,
+        title: t('noShowTitle'),
+        description: t('noShowBody'),
+        dismissLabel: t('dismiss'),
+      });
+    }
     if (action === 'addToCalendar') {
       addToCalendar(session.id);
       notify.success({
@@ -53,9 +63,9 @@ export function useSessionActions({ onCancelled, onClosed }: Options = {}): {
     }
   };
 
-  const confirmCancel = (session: UpcomingSession) => {
+  const confirmCancel = (session: UpcomingSession, details: CancelDetails) => {
     setCancelling(null);
-    cancelSession(session.id);
+    cancelSession(session.id, details);
     notify.success({
       id: `cancelled-${session.id}`,
       title: t('cancelledTitle'),

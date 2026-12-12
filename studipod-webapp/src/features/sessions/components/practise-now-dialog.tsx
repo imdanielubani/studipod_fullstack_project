@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -10,11 +11,17 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { personOf, PRACTISE_NOW_EXPIRY_MS } from '../lib/sample-sessions';
+import type { ApiSession } from '../api/contract';
+import { sessionsApi, sessionsKeys, useSessionQuery } from '../hooks/use-sessions';
+import { personOf, type Person } from '../lib/sample-sessions';
+import { partnerOf, toPerson } from '../lib/session-mapper';
+import { useBookingRules } from '../lib/sessions-store';
 
 /** In the sample, the partner accepts after a few seconds. */
 export const SAMPLE_ACCEPT_AFTER_MS = 6_000;
 const TICK_MS = 1_000;
+/** How often a live invitation checks whether the partner has answered. */
+const LIVE_POLL_MS = 3_000;
 
 const PARTNER_ID = 'tom';
 const SUBJECT = 'Pharmacology';
@@ -28,11 +35,31 @@ function formatLeft(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/** Counts down to `endsAt` (a time in ms) every second while `isRunning`. */
+function useCountdown(endsAt: number, isRunning: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    const tick = window.setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => window.clearInterval(tick);
+  }, [isRunning, endsAt]);
+  return Math.max(0, endsAt - now);
+}
+
 /**
  * Design "Practise now": an invitation to a partner who's online now. It waits with a
- * two-minute countdown, then shows Accepted with Join room, or Invite expired.
+ * countdown, then shows Accepted with Join room, or Invite expired. With the API it follows
+ * the instant session just sent (`session`); the sample invites Tom and he accepts.
  */
-export function PractiseNowDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function PractiseNowDialog({
+  open,
+  onClose,
+  session = null,
+}: {
+  open: boolean;
+  onClose: () => void;
+  session?: ApiSession | null;
+}) {
   return (
     <Dialog
       open={open}
@@ -40,36 +67,108 @@ export function PractiseNowDialog({ open, onClose }: { open: boolean; onClose: (
       onDismiss={onClose}
       className="md:w-[400px]"
     >
-      {open ? <PractiseNowBody onClose={onClose} /> : null}
+      {open && session ? <LivePractiseNow session={session} onClose={onClose} /> : null}
+      {open && !session ? <SamplePractiseNow onClose={onClose} /> : null}
     </Dialog>
   );
 }
 
-function PractiseNowBody({ onClose }: { onClose: () => void }) {
+function SamplePractiseNow({ onClose }: { onClose: () => void }) {
+  const { practiseNowExpirySeconds } = useBookingRules();
+  const total = practiseNowExpirySeconds * 1000;
+  const [attempt, setAttempt] = useState(0);
+  const [isAccepted, setIsAccepted] = useState(false);
+  const [endsAt, setEndsAt] = useState(() => Date.now() + total);
+  const left = useCountdown(endsAt, !isAccepted);
+  const stage: Stage = isAccepted ? 'accepted' : left <= 0 ? 'expired' : 'waiting';
+
+  useEffect(() => {
+    const accept = window.setTimeout(() => setIsAccepted(true), SAMPLE_ACCEPT_AFTER_MS);
+    return () => window.clearTimeout(accept);
+  }, [attempt]);
+
+  return (
+    <PractiseNowBody
+      partner={personOf(PARTNER_ID)}
+      meta={{ exam: EXAM, subject: SUBJECT, minutes: MINUTES }}
+      stage={stage}
+      left={left}
+      total={total}
+      onClose={onClose}
+      onRetry={() => {
+        setEndsAt(Date.now() + total);
+        setIsAccepted(false);
+        setAttempt((count) => count + 1);
+      }}
+    />
+  );
+}
+
+/** Follows the instant session until the partner accepts, it expires or you cancel it. */
+function LivePractiseNow({ session, onClose }: { session: ApiSession; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const { practiseNowExpirySeconds } = useBookingRules();
+  const [isWaiting, setIsWaiting] = useState(true);
+  const latest = useSessionQuery(session.id, isWaiting ? LIVE_POLL_MS : false).data ?? session;
+  // No expiry means nothing left to wait for.
+  const expiresAt = latest.expiresAt ? Date.parse(latest.expiresAt) : 0;
+  const left = useCountdown(expiresAt, isWaiting);
+  let stage: Stage = 'waiting';
+  if (latest.status === 'confirmed') stage = 'accepted';
+  else if (latest.status !== 'proposed' || left <= 0) stage = 'expired';
+  if (isWaiting && stage !== 'waiting') setIsWaiting(false);
+
+  const other = partnerOf(latest);
+  const close = () => {
+    void queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
+    onClose();
+  };
+
+  return (
+    <PractiseNowBody
+      partner={other ? toPerson(other) : personOf(PARTNER_ID)}
+      meta={{ exam: latest.exam.name, subject: latest.subject, minutes: latest.minutes }}
+      stage={stage}
+      left={left}
+      total={practiseNowExpirySeconds * 1000}
+      onClose={close}
+      onCancelInvite={async () => {
+        // Withdrawing tells the partner straight away; the list refreshes either way.
+        await (await sessionsApi()).withdraw(latest.id).catch(() => undefined);
+      }}
+      onRetry={close}
+    />
+  );
+}
+
+type BodyProps = {
+  partner: Person;
+  meta: { exam: string; subject: string; minutes: number };
+  stage: Stage;
+  /** Time left, in ms, and the whole wait. */
+  left: number;
+  total: number;
+  onClose: () => void;
+  onCancelInvite?: () => Promise<void>;
+  onRetry: () => void;
+};
+
+function PractiseNowBody({
+  partner,
+  meta,
+  stage,
+  left,
+  total,
+  onClose,
+  onCancelInvite,
+  onRetry,
+}: BodyProps) {
   const t = useTranslations('Sessions.practiseNow');
   const tt = useTranslations('Sessions.toasts');
   const statusId = useId();
-  const partner = personOf(PARTNER_ID);
-  const [attempt, setAttempt] = useState(0);
-  const [stage, setStage] = useState<Stage>('waiting');
-  const [left, setLeft] = useState(PRACTISE_NOW_EXPIRY_MS);
-
-  useEffect(() => {
-    if (stage !== 'waiting') return undefined;
-    const startedAt = Date.now();
-    const tick = window.setInterval(() => {
-      const remaining = PRACTISE_NOW_EXPIRY_MS - (Date.now() - startedAt);
-      setLeft(remaining);
-      if (remaining <= 0) setStage('expired');
-    }, TICK_MS);
-    const accept = window.setTimeout(() => setStage('accepted'), SAMPLE_ACCEPT_AFTER_MS);
-    return () => {
-      window.clearInterval(tick);
-      window.clearTimeout(accept);
-    };
-  }, [stage, attempt]);
 
   const cancelInvite = () => {
+    void onCancelInvite?.();
     onClose();
     notify.info({
       id: 'practise-now',
@@ -89,13 +188,8 @@ function PractiseNowBody({ onClose }: { onClose: () => void }) {
     });
   };
 
-  const retry = () => {
-    setLeft(PRACTISE_NOW_EXPIRY_MS);
-    setStage('waiting');
-    setAttempt((count) => count + 1);
-  };
-
-  const progress = Math.max(0, left / PRACTISE_NOW_EXPIRY_MS);
+  const retry = onRetry;
+  const progress = total > 0 ? Math.min(1, Math.max(0, left / total)) : 0;
 
   return (
     <>
@@ -126,7 +220,7 @@ function PractiseNowBody({ onClose }: { onClose: () => void }) {
               className="absolute inset-0 rounded-full bg-action-primary/25 motion-safe:animate-ping"
             />
           ) : null}
-          <Avatar initials={partner.initials} tone="blue" size={48} className="relative" />
+          <Avatar initials={partner.initials} tone={partner.tone} size={48} className="relative" />
           {stage === 'accepted' ? (
             <span
               aria-hidden
@@ -141,9 +235,7 @@ function PractiseNowBody({ onClose }: { onClose: () => void }) {
             <p className="text-body-lg font-semibold text-fg">
               {t('waiting', { name: partner.name })}
             </p>
-            <p className="text-body-sm text-fg-secondary">
-              {t('meta', { exam: EXAM, subject: SUBJECT, minutes: MINUTES })}
-            </p>
+            <p className="text-body-sm text-fg-secondary">{t('meta', meta)}</p>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-bg px-2.5 py-0.5 text-caption font-medium text-warning-fg">
               <ShellIcon name="clock" size={14} />
               {t('expiresIn', { time: formatLeft(left) })}

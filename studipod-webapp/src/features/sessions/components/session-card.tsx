@@ -12,7 +12,7 @@ import { hasEnded } from '../lib/session-dates';
 import { DateTile, MORE_BUTTON } from './session-bits';
 import { SessionStatusBadge } from './session-status';
 
-export type SessionAction = 'reschedule' | 'addToCalendar' | 'cancel';
+export type SessionAction = 'reschedule' | 'addToCalendar' | 'markNoShow' | 'cancel';
 
 type SessionCardProps = {
   session: UpcomingSession;
@@ -43,7 +43,7 @@ export function SessionCard({
 }: SessionCardProps) {
   const t = useTranslations('Sessions');
   const partner = personOf(session.partnerId);
-  const items = useSessionMenuItems(isInCalendar);
+  const items = useSessionMenuItems(isInCalendar, session);
   const times = { date: session.date, start: session.start, end: session.end };
   const when = session.isToday
     ? t('card.whenToday', { ...times, minutes: session.minutes })
@@ -157,7 +157,20 @@ function captionOf(
 }
 
 /** Reschedule, Add to calendar and Cancel session (red, after a divider). */
-export function useSessionMenuItems(isInCalendar: boolean): ActionMenuItem<SessionAction>[] {
+/**
+ * With the API, a confirmed session that should have started can have its partner marked as a
+ * no-show (the sample shows this from the video room instead).
+ */
+export function canMarkNoShow(session: UpcomingSession | undefined, now = Date.now()): boolean {
+  const live = session?.live;
+  if (!live || session.status !== 'confirmed') return false;
+  return now >= Date.parse(live.canMarkNoShowAt) && now < Date.parse(live.endsAt);
+}
+
+export function useSessionMenuItems(
+  isInCalendar: boolean,
+  session?: UpcomingSession,
+): ActionMenuItem<SessionAction>[] {
   const t = useTranslations('Sessions.actions');
   return [
     { id: 'reschedule', label: t('reschedule'), icon: 'clock' },
@@ -166,6 +179,9 @@ export function useSessionMenuItems(isInCalendar: boolean): ActionMenuItem<Sessi
       label: isInCalendar ? t('inCalendar') : t('addToCalendar'),
       icon: isInCalendar ? 'check' : 'calendar',
     },
+    ...(canMarkNoShow(session)
+      ? [{ id: 'markNoShow' as const, label: t('markNoShow'), icon: 'user' as const }]
+      : []),
     { id: 'cancel', label: t('cancel'), icon: 'x', isDanger: true, dividerBefore: true },
   ];
 }
