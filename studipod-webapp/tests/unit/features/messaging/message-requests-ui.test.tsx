@@ -88,7 +88,6 @@ function renderMessages(next: typeof route = {}) {
   );
 }
 
-
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   partners.listBlocks.mockReset().mockResolvedValue([]);
@@ -257,9 +256,9 @@ describe('Messages › files', () => {
     await screen.findByLabelText('Message to Sarah Kingsley');
     const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     const big = new File(['x'], 'scan.pdf', { type: 'application/pdf' });
-    Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
+    Object.defineProperty(big, 'size', { value: 51 * 1024 * 1024 });
     fireEvent.change(input, { target: { files: [big] } });
-    expect(await screen.findByText(/10 MB or less/)).toBeTruthy();
+    expect(await screen.findByText(/50 MB or less/)).toBeTruthy();
     expect(api.sendFile).not.toHaveBeenCalled();
   });
 });

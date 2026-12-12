@@ -77,14 +77,14 @@ export type Attachment = FileSummary & {
   urlExpiresAt: string | null;
 };
 
-/** Photos (JPG, PNG, WebP) and PDFs, one per message, up to 10 MB. */
+/** Photos (JPG, PNG, WebP) and PDFs, one per message, up to 50 MB. */
 export const ATTACHMENT_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp',
   'application/pdf',
 ] as const;
-export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
 
 export type LastMessage = {
   id: string;

@@ -56,7 +56,7 @@ const MAX_HEIGHT = 120;
  * Writing a message (design "Composer"). Tablet and desktop: Invite to a session, the message
  * box, Send and the keyboard hint. Phones: pinned to the bottom of the screen with a rounded
  * box and a round Send. Enter sends, Shift + Enter starts a new line; the box grows with
- * what's written up to five lines. The paperclip adds one photo or PDF (up to 10 MB); what's
+ * what's written up to five lines. The paperclip adds one photo or PDF (up to 50 MB); what's
  * written becomes its caption.
  */
 export function Composer({

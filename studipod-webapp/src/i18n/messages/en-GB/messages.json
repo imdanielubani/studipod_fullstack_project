@@ -145,7 +145,7 @@
       "removeFile": "Remove {name}",
       "filePhoto": "Photo",
       "filePdf": "PDF",
-      "fileTooLarge": "That file is too large. Choose one of 10 MB or less.",
+      "fileTooLarge": "That file is too large. Choose one of 50 MB or less.",
       "fileUnsupported": "Choose a JPG, PNG or WebP photo, or a PDF."
     },
     "archivedBanner": {
@@ -260,7 +260,7 @@
       "requestLimitedBody": "You can send up to 10 message requests a day. Try again later.",
       "requestLimitedUntil": "You can send up to 10 message requests a day. Try again after {time}.",
       "fileNotAllowedBody": "Files can be sent once {name} accepts your message request.",
-      "fileTooLargeBody": "That file is too large. Choose one of 10 MB or less.",
+      "fileTooLargeBody": "That file is too large. Choose one of 50 MB or less.",
       "fileUnsupportedBody": "Send a JPG, PNG or WebP photo, or a PDF.",
       "filesUnavailableBody": "Sending files isn’t available right now. Try again later.",
       "startFailedTitle": "Couldn’t open the conversation",
