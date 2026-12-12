@@ -144,13 +144,6 @@ export function ActivityTab({ activity }: { activity: UserProfile['activity'] })
   );
 }
 
-/** Reports aren't part of StudiPod yet, so there are none about anyone. */
-export function ModerationTab() {
-  return (
-    <StateCard icon={SearchX} title="No reports" description="No one has reported this person." />
-  );
-}
-
 export function SupportTab({ tickets }: { tickets: UserProfile['support'] }) {
   if (tickets.length === 0) {
     return (

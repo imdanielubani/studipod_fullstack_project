@@ -9,6 +9,7 @@ import { PageContent, PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { UserSessionsTab } from '@/features/booking-management/components/user-sessions-tab';
+import { UserModerationTab } from '@/features/moderation-management/components/user-moderation-tab';
 import { useBookingsPermissions } from '@/features/booking-management/lib/permissions';
 import { UserMatchingTab } from '@/features/matching-management/components/user-matching-tab';
 import { useMatchingPermissions } from '@/features/matching-management/lib/permissions';
@@ -25,7 +26,7 @@ import { useUserProfile, usersKeys } from '../../api/queries';
 import { PLAN_LABELS, STATUS_LABELS, STATUS_TONES, formatLastActive } from '../../lib/format';
 import { useUserPermissions } from '../../lib/permissions';
 import { UserActionDialog } from '../user-action-dialog';
-import { ActivityTab, ExamsTab, ModerationTab, SupportTab } from './other-tabs';
+import { ActivityTab, ExamsTab, SupportTab } from './other-tabs';
 import { NOT_GIVEN, headerDescription } from './present';
 import { ProfileTab, RestrictionBanner } from './profile-tab';
 import {
@@ -241,7 +242,7 @@ export function UserProfilePage({ id }: { id: string }) {
             {tab === 'activity' ? <ActivityTab activity={data.activity} /> : null}
             {tab === 'matching' && canViewMatching ? <UserMatchingTab userId={data.id} /> : null}
             {tab === 'sessions' && canViewSessions ? <UserSessionsTab userId={data.id} /> : null}
-            {tab === 'moderation' ? <ModerationTab /> : null}
+            {tab === 'moderation' ? <UserModerationTab userId={data.id} /> : null}
             {tab === 'support' ? <SupportTab tickets={data.support} /> : null}
           </TabPanel>
         ) : (

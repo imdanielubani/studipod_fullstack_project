@@ -84,19 +84,20 @@ Empty folders are kept with `.gitkeep` until they receive code.
 
 ## Documentation
 
-| Topic                       | Document                                                                                   |
-| --------------------------- | ------------------------------------------------------------------------------------------ |
-| Frontend architecture       | [docs/architecture/frontend-architecture.md](docs/architecture/frontend-architecture.md)   |
-| App shell                   | [docs/architecture/app-shell.md](docs/architecture/app-shell.md)                           |
-| Backend API integration     | [docs/api/api-integration.md](docs/api/api-integration.md)                                 |
-| Admin authentication API    | [docs/api/admin-authentication-contract.md](docs/api/admin-authentication-contract.md)     |
-| Authentication and sessions | [docs/security/authentication-and-session.md](docs/security/authentication-and-session.md) |
-| Security architecture       | [docs/security/security-architecture.md](docs/security/security-architecture.md)           |
-| Environment variables       | [docs/deployment/environment-variables.md](docs/deployment/environment-variables.md)       |
-| Matching guide (for admins) | [docs/guides/matching.md](docs/guides/matching.md)                                         |
-| Bookings guide (for admins) | [docs/guides/bookings.md](docs/guides/bookings.md)                                         |
-| Dokploy deployment          | [infrastructure/dokploy/README.md](infrastructure/dokploy/README.md)                       |
-| Cloudflare and Access       | [infrastructure/cloudflare/README.md](infrastructure/cloudflare/README.md)                 |
+| Topic                         | Document                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| Frontend architecture         | [docs/architecture/frontend-architecture.md](docs/architecture/frontend-architecture.md)   |
+| App shell                     | [docs/architecture/app-shell.md](docs/architecture/app-shell.md)                           |
+| Backend API integration       | [docs/api/api-integration.md](docs/api/api-integration.md)                                 |
+| Admin authentication API      | [docs/api/admin-authentication-contract.md](docs/api/admin-authentication-contract.md)     |
+| Authentication and sessions   | [docs/security/authentication-and-session.md](docs/security/authentication-and-session.md) |
+| Security architecture         | [docs/security/security-architecture.md](docs/security/security-architecture.md)           |
+| Environment variables         | [docs/deployment/environment-variables.md](docs/deployment/environment-variables.md)       |
+| Matching guide (for admins)   | [docs/guides/matching.md](docs/guides/matching.md)                                         |
+| Bookings guide (for admins)   | [docs/guides/bookings.md](docs/guides/bookings.md)                                         |
+| Moderation guide (for admins) | [docs/guides/moderation.md](docs/guides/moderation.md)                                     |
+| Dokploy deployment            | [infrastructure/dokploy/README.md](infrastructure/dokploy/README.md)                       |
+| Cloudflare and Access         | [infrastructure/cloudflare/README.md](infrastructure/cloudflare/README.md)                 |
 
 ## Docker
 

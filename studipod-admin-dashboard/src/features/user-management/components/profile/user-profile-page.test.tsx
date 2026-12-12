@@ -195,7 +195,7 @@ describe('UserProfilePage', () => {
     expect(screen.queryByRole('tab', { name: 'Matching' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Moderation' }));
-    expect(screen.getByText('No reports')).toBeTruthy();
+    expect(screen.getByText('You can’t see their reports')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Support' }));
     expect(screen.getAllByText('TCK-8851').length).toBeGreaterThan(0);

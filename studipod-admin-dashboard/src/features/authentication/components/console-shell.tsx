@@ -8,6 +8,7 @@ import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
 import { useDashboardOverview } from '@/features/dashboard-overview/api/queries';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
+import { useModerationSummary } from '@/features/moderation-management/api/queries';
 
 import { describeAdministrator, describeSignIn } from '../lib/identity';
 import { useDisplayedSession } from '../session/displayed-session';
@@ -40,9 +41,20 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     : false;
   const overview = useDashboardOverview(canSeeTickets && !hasEnded);
   const pendingTickets = canSeeTickets ? (overview.data?.pendingTickets?.total ?? 0) : 0;
+  // Open reports in the moderation queue (refreshed every minute).
+  const canSeeModeration = administrator
+    ? hasPermission(administrator.permissions, 'moderation.view')
+    : false;
+  const moderationSummary = useModerationSummary({ enabled: canSeeModeration && !hasEnded });
+  const openReports = canSeeModeration ? (moderationSummary.data?.open ?? 0) : 0;
   const navCounts = useMemo<NavCounts>(
-    () => ({ 'catalogue-requests': waiting, support: pendingTickets, tickets: pendingTickets }),
-    [waiting, pendingTickets],
+    () => ({
+      'catalogue-requests': waiting,
+      support: pendingTickets,
+      tickets: pendingTickets,
+      moderation: openReports,
+    }),
+    [waiting, pendingTickets, openReports],
   );
 
   const handleSignOut = useCallback(() => {
