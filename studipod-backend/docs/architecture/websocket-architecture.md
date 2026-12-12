@@ -13,21 +13,23 @@
 
 1. The client sends its access token in the handshake `auth.token` (never the query string, which ends up in logs).
 2. Namespace middleware verifies it exactly like REST: the candidate token (`CandidateSessionService.authenticate`) for `/chat` and `/notifications`, the admin token (`AdminSessionService.authenticate`) for `/admin`. A missing, bad, revoked or idle token gets `connect_error` with `message: 'unauthorized'` and no reason.
-3. The socket joins its rooms on connection. Clients never join rooms themselves; there are no client-to-server events.
+3. The socket joins its rooms on connection. Clients never join rooms themselves. The only client-to-server event is `typing` on `/chat` (see Typing).
 4. A socket is disconnected 60 seconds after its access token expires. The client refreshes over REST and reconnects with the new token.
 
 ## Namespaces, rooms and events
 
 Events are delivery hints: payloads carry ids only and the clients re-sync over REST. Types live in `src/websocket/events/realtime-events.ts`.
 
-| Namespace        | Rooms                                                                 | Events                                                                                                                        |
-| ---------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `/chat`          | `user:<userId>`                                                       | `message:created {conversationId, messageId}`, `message:updated {conversationId, messageId}`, `conversation:updated {conversationId}` |
-| `/notifications` | `user:<userId>`                                                       | `notification:created {id, unreadCount}`, `notification:read {unreadCount}`, `session:updated {sessionId}`, `standing:updated {}` |
-| `/admin`         | `admin:<adminId>`, `admin:broadcast`, `admin:moderation`, `admin:notifications` | `moderation:summary {open}` (to `admin:moderation`), `notifications:failed {deliveryId}` (to `admin:notifications`) |
+| Namespace        | Rooms                                                                           | Events                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/chat`          | `user:<userId>`                                                                 | `message:created {conversationId, messageId}`, `message:updated {conversationId, messageId}`, `conversation:updated {conversationId}`, `presence:updated {userId}`, `typing {conversationId}` |
+| `/notifications` | `user:<userId>`                                                                 | `notification:created {id, unreadCount}`, `notification:read {unreadCount}`, `session:updated {sessionId}`, `standing:updated {}`                                                             |
+| `/admin`         | `admin:<adminId>`, `admin:broadcast`, `admin:moderation`, `admin:notifications` | `moderation:summary {open}` (to `admin:moderation`), `notifications:failed {deliveryId}` (to `admin:notifications`)                                                                           |
 
 - `admin:moderation` holds admins with `moderation.manage` or `moderation.messages`; `admin:notifications` holds admins with `notifications.view` (a subset of `admin:broadcast`).
 - `message:created` goes to both people; `message:updated` to the sender when the recipient's app received or read it, and to the person who deleted a message for themselves; `conversation:updated` for mute, archive, mark unread, read, blocks and messaging restrictions.
+
+- `presence:updated` goes to everyone the person has a conversation with when their first `/chat` socket opens or their last one closes, and to them and those people when they change "show online status" (`PATCH /v1/messages/presence`). Clients reload the conversation list, which carries `partner.presence`.
 
 ## Writes go through REST
 
@@ -35,7 +37,13 @@ The API persists to PostgreSQL, then publishes through `RealtimePublisher` (`src
 
 ## Presence
 
-While a candidate has a `/chat` socket, the gateway keeps the Valkey set `<REDIS_KEY_PREFIX>ws:online:<userId>` (socket ids, 90 second TTL refreshed every 30 seconds). The API reads it when a message is stored: if the recipient is connected, the message is marked delivered at once and the sender gets `message:updated`. Presence is never shown to anyone.
+While a candidate has a `/chat` socket, the gateway keeps the Valkey set `<REDIS_KEY_PREFIX>ws:online:<userId>` (socket ids, 90 second TTL refreshed every 30 seconds). The API reads it when a message is stored: if the recipient is connected, the message is marked delivered at once and the sender gets `message:updated`.
+
+Messages shows it as "Online", else "Last seen …" from `users.last_seen_at` (stamped when the first socket opens and the last one closes). It is shown between two people only when both have `users.show_online_status` on (off hides yours and everyone else's from you) and neither blocked the other; otherwise `partner.presence` is null (`MessagePresenceService`, `src/modules/messaging/message-presence.service.ts`).
+
+## Typing
+
+A client sends `typing {conversationId}` on `/chat` while its composer changes (at most every 2 seconds). The gateway drops anything sooner than 2 seconds after the last one for that conversation, checks the sender is in the conversation and that neither person blocked the other (cached per socket for a minute), and emits `typing {conversationId}` to the other person's room only. Clients show "… is typing" for 4 quiet seconds, or until the message arrives. Nothing is stored.
 
 ## Scaling
 

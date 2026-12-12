@@ -436,6 +436,110 @@ describe('Messages', () => {
     expect(await t.prisma.moderationCase.count()).toBe(2);
   });
 
+  it('searches every conversation, newest first, without hidden or removed messages', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const tunde = await candidate('Tunde', 'Bakare');
+    await partners(daniel, chiamaka);
+    await partners(daniel, tunde);
+    const withChiamaka = await open(daniel, chiamaka);
+    const withTunde = await open(daniel, tunde);
+    const first = await send(chiamaka, withChiamaka, 'Bring the anticoagulant questions');
+    const hidden = await send(daniel, withChiamaka, 'Anticoagulant notes are in the folder');
+    const removed = await send(tunde, withTunde, 'ANTICOAGULANT reversal at 7?');
+    const newest = await send(tunde, withTunde, 'Warfarin and anticoagulants tonight');
+    await send(tunde, withTunde, 'Nothing to see here');
+    await t.prisma.message.update({ where: { id: removed.id }, data: { removedAt: new Date() } });
+    await call(
+      'DELETE',
+      `/messages/conversations/${withChiamaka}/messages/${hidden.id}`,
+      daniel.token,
+    );
+    // Chiamaka and Tunde aren't partners: Tunde's words never show in her search.
+    const theirs = await call('GET', '/messages/search?q=warfarin', chiamaka.token);
+    expect(data<{ items: unknown[] }>(theirs).items).toEqual([]);
+
+    type Page = {
+      items: { conversationId: string; message: { id: string; fromMe: boolean } }[];
+      hasMore: boolean;
+    };
+    const found = data<Page>(await call('GET', '/messages/search?q=anticoag', daniel.token));
+    expect(found.items.map((item) => item.message.id)).toEqual([newest.id, first.id]);
+    expect(found.items[0]?.conversationId).toBe(withTunde);
+    expect(found.items[0]?.message.fromMe).toBe(false);
+    expect(found.hasMore).toBe(false);
+
+    const older = data<Page>(
+      await call('GET', `/messages/search?q=anticoag&before=${newest.id}`, daniel.token),
+    );
+    expect(older.items.map((item) => item.message.id)).toEqual([first.id]);
+
+    // % and _ are searched as typed.
+    const literal = await call('GET', '/messages/search?q=%25%25', daniel.token);
+    expect(data<Page>(literal).items).toEqual([]);
+    const tooShort = await call('GET', '/messages/search?q=a', daniel.token);
+    expect(tooShort.statusCode).toBe(400);
+    expect(errorOf(tooShort).details?.[0]?.field).toBe('q');
+  });
+
+  it('undoes delete for me', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    await partners(daniel, chiamaka);
+    const id = await open(daniel, chiamaka);
+    const message = await send(chiamaka, id, 'Page 42 has the answer');
+    const path = `/messages/conversations/${id}/messages/${message.id}`;
+    expect((await call('DELETE', path, daniel.token)).statusCode).toBe(204);
+    const page = async () =>
+      data<{ items: Message[] }>(
+        await call('GET', `/messages/conversations/${id}/messages`, daniel.token),
+      ).items;
+    expect(await page()).toEqual([]);
+    expect((await call('POST', `${path}/restore`, daniel.token)).statusCode).toBe(204);
+    expect((await page()).map((item) => item.id)).toEqual([message.id]);
+    // Again: nothing to undo, still fine.
+    expect((await call('POST', `${path}/restore`, daniel.token)).statusCode).toBe(204);
+    const stranger = await candidate('Tunde', 'Bakare');
+    expect((await call('POST', `${path}/restore`, stranger.token)).statusCode).toBe(404);
+  });
+
+  it('shares online status only when both people share theirs', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    await partners(daniel, chiamaka);
+    await open(daniel, chiamaka);
+    const seenAt = new Date('2026-12-12T09:30:00.000Z');
+    await t.prisma.user.update({ where: { id: chiamaka.id }, data: { lastSeenAt: seenAt } });
+    type Presence = { isOnline: boolean; lastSeenAt: string | null } | null;
+    const presenceOf = async (viewer: Person) =>
+      ((await list(viewer)).items[0]?.partner as { presence?: Presence } | undefined)?.presence;
+
+    expect(await presenceOf(daniel)).toEqual({
+      isOnline: false,
+      lastSeenAt: seenAt.toISOString(),
+    });
+    expect(data(await call('GET', '/messages/presence', daniel.token))).toEqual({
+      showOnline: true,
+    });
+
+    // Daniel hides his: he no longer sees hers, and she no longer sees his.
+    const hidden = await call('PATCH', '/messages/presence', daniel.token, { showOnline: false });
+    expect(data(hidden)).toEqual({ showOnline: false });
+    expect(await presenceOf(daniel)).toBeNull();
+    expect(await presenceOf(chiamaka)).toBeNull();
+    await call('PATCH', '/messages/presence', daniel.token, { showOnline: true });
+    expect(await presenceOf(chiamaka)).not.toBeNull();
+
+    // A block hides it both ways.
+    await t.prisma.userBlock.create({
+      data: { blockerId: chiamaka.id, blockedId: daniel.id, source: 'MESSAGES' },
+    });
+    expect(await presenceOf(daniel)).toBeNull();
+
+    const invalid = await call('PATCH', '/messages/presence', daniel.token, { showOnline: 'yes' });
+    expect(invalid.statusCode).toBe(400);
+  });
+
   it('documents every endpoint under the Messages tag', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const expected: Record<string, string[]> = {
@@ -446,6 +550,9 @@ describe('Messages', () => {
       '/api/v1/messages/conversations/{id}/read': ['post'],
       '/api/v1/messages/conversations/{id}/messages/{messageId}': ['delete'],
       '/api/v1/messages/reports': ['post'],
+      '/api/v1/messages/search': ['get'],
+      '/api/v1/messages/presence': ['get', 'patch'],
+      '/api/v1/messages/conversations/{id}/messages/{messageId}/restore': ['post'],
     };
     for (const [path, methods] of Object.entries(expected)) {
       const item = document.paths[path] as Record<string, { tags?: string[] }> | undefined;

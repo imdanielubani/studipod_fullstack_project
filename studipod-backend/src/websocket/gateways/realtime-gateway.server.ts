@@ -7,8 +7,15 @@ import { appConfig } from '../../config/app.config';
 import { redisConfig } from '../../config/redis.config';
 import { CandidateSessionService } from '../../gateway/candidate-auth/candidate-session.service';
 import { AdminSessionService } from '../../modules/authentication/admin/admin-session.service';
+import { MessagePresenceService } from '../../modules/messaging/message-presence.service';
 import { createAdapterClients, type AdapterClients } from '../adapters/redis-adapter';
-import { NAMESPACES, ONLINE_HEARTBEAT_MS, ROOMS } from '../events/realtime-events';
+import {
+  CLIENT_TYPING_EVENT,
+  NAMESPACES,
+  ONLINE_HEARTBEAT_MS,
+  ROOMS,
+  TYPING_MIN_INTERVAL_MS,
+} from '../events/realtime-events';
 import { ChatPresence } from '../presence';
 import { tokenOf, unauthorized, watchExpiry, type SocketIdentity } from './socket-auth';
 
@@ -19,11 +26,22 @@ const MAX_MESSAGE_BYTES = 16_384;
 
 const MODERATION_PERMISSIONS = ['moderation.manage', 'moderation.messages'];
 const NOTIFICATION_PERMISSION = 'notifications.view';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** How long a socket remembers who hears its typing in a conversation. */
+const TYPING_RECIPIENT_TTL_MS = 60_000;
+
+/** Per socket: the last typing relay and the checked recipient, per conversation. */
+interface TypingState {
+  readonly lastSentAt: Map<string, number>;
+  readonly recipients: Map<string, { readonly id: string | null; readonly at: number }>;
+}
 
 /**
  * The Socket.IO gateway process: /chat and /notifications for candidates, /admin for the
- * dashboard. Clients only listen; the API and the worker emit through the Valkey adapter,
- * so any number of gateways can run. Every connection proves itself with the same access
+ * dashboard. The API and the worker emit through the Valkey adapter, so any number of
+ * gateways can run. Clients only listen, except "typing" on /chat, which goes to the other
+ * person in that conversation. Opening the first /chat socket or closing the last one
+ * tells the people this candidate talks to that their online status changed. Every connection proves itself with the same access
  * token as REST and is dropped a minute after that token expires.
  */
 @Injectable()
@@ -39,6 +57,7 @@ export class RealtimeGatewayServer implements OnApplicationShutdown {
     private readonly admins: AdminSessionService,
     private readonly jwt: JwtService,
     private readonly presence: ChatPresence,
+    private readonly messaging: MessagePresenceService,
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
     @Inject(redisConfig.KEY) private readonly redis: ConfigType<typeof redisConfig>,
   ) {}
@@ -117,9 +136,17 @@ export class RealtimeGatewayServer implements OnApplicationShutdown {
       void socket.join(ROOMS.user(identity.userId));
       watchExpiry(socket, identity.expiresAt);
       if (!tracksPresence) return;
-      void this.presence.add(identity.userId, socket.id);
+      void this.presence.add(identity.userId, socket.id).then((isFirst) => {
+        if (isFirst) void this.announcePresence(identity.userId);
+      });
+      const typing: TypingState = { lastSentAt: new Map(), recipients: new Map() };
+      socket.on(CLIENT_TYPING_EVENT, (payload: unknown) => {
+        void this.relayTyping(identity.userId, payload, typing);
+      });
       socket.on('disconnect', () => {
-        void this.presence.remove(identity.userId, socket.id);
+        void this.presence.remove(identity.userId, socket.id).then((wasLast) => {
+          if (wasLast) void this.announcePresence(identity.userId);
+        });
       });
     });
   }
@@ -173,6 +200,46 @@ export class RealtimeGatewayServer implements OnApplicationShutdown {
     const exp =
       claims && typeof claims === 'object' ? (claims as { exp?: unknown }).exp : undefined;
     return typeof exp === 'number' ? exp * 1000 : null;
+  }
+
+  /** Stamps "last seen" and tells the people this candidate talks to (if they share it). */
+  private async announcePresence(userId: string): Promise<void> {
+    try {
+      await this.messaging.touchLastSeen(userId);
+      if (!(await this.messaging.showsOnline(userId))) return;
+      const audience = await this.messaging.audience(userId);
+      if (audience.length === 0) return;
+      this.io
+        ?.of(NAMESPACES.chat)
+        .to(audience.map(ROOMS.user))
+        .emit('presence:updated', { userId });
+    } catch (error: unknown) {
+      this.logger.warn(`Presence change was not announced: ${String(error)}`);
+    }
+  }
+
+  /** "typing" from a client: checked, throttled, then sent to the other person only. */
+  private async relayTyping(userId: string, payload: unknown, state: TypingState): Promise<void> {
+    const conversationId =
+      payload && typeof payload === 'object'
+        ? (payload as { conversationId?: unknown }).conversationId
+        : undefined;
+    if (typeof conversationId !== 'string' || !UUID_PATTERN.test(conversationId)) return;
+    const now = Date.now();
+    const last = state.lastSentAt.get(conversationId) ?? 0;
+    if (now - last < TYPING_MIN_INTERVAL_MS) return;
+    state.lastSentAt.set(conversationId, now);
+    try {
+      let recipient = state.recipients.get(conversationId);
+      if (!recipient || now - recipient.at > TYPING_RECIPIENT_TTL_MS) {
+        recipient = { id: await this.messaging.typingRecipient(userId, conversationId), at: now };
+        state.recipients.set(conversationId, recipient);
+      }
+      if (!recipient.id) return;
+      this.io?.of(NAMESPACES.chat).to(ROOMS.user(recipient.id)).emit('typing', { conversationId });
+    } catch (error: unknown) {
+      this.logger.warn(`Typing was not relayed: ${String(error)}`);
+    }
   }
 
   private async refreshPresence(): Promise<void> {

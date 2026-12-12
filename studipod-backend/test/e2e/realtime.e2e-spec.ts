@@ -6,6 +6,7 @@ import { appConfig } from '../../src/config/app.config';
 import { redisConfig } from '../../src/config/redis.config';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
 import { AdminSessionService } from '../../src/modules/authentication/admin/admin-session.service';
+import { MessagePresenceService } from '../../src/modules/messaging/message-presence.service';
 import { NotificationEvents } from '../../src/modules/notifications/notification-events.service';
 import { RealtimeGatewayServer } from '../../src/websocket/gateways/realtime-gateway.server';
 import { ChatPresence } from '../../src/websocket/presence';
@@ -96,6 +97,31 @@ function refused(socket: Socket): Promise<string> {
   });
 }
 
+/** Resolves true if `event` arrives within `ms`, false otherwise. */
+function arrives(socket: Socket, event: string, ms = 1_500): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      socket.off(event, onEvent);
+      resolve(false);
+    }, ms);
+    const onEvent = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    socket.once(event, onEvent);
+  });
+}
+
+/** Two partners with a conversation; returns its id. */
+async function partners(first: Person, second: Person): Promise<string> {
+  const [userAId, userBId] = first.id < second.id ? [first.id, second.id] : [second.id, first.id];
+  await t.prisma.partnership.create({ data: { userAId, userBId } });
+  const opened = await call('POST', '/messages/conversations', first.token, {
+    partnerId: second.id,
+  });
+  return data<{ id: string }>(opened).id;
+}
+
 function next<T>(socket: Socket, event: string): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`No ${event} event`)), EVENT_TIMEOUT_MS);
@@ -136,6 +162,7 @@ beforeAll(async () => {
     t.app.get(AdminSessionService),
     t.app.get(JwtService, { strict: false }),
     t.app.get(ChatPresence, { strict: false }),
+    t.app.get(MessagePresenceService, { strict: false }),
     t.app.get<ConfigType<typeof appConfig>>(appConfig.KEY),
     t.app.get<ConfigType<typeof redisConfig>>(redisConfig.KEY),
   );
@@ -219,5 +246,58 @@ describe('Realtime gateway', () => {
     const summary = next<{ open: number }>(admin, 'moderation:summary');
     await t.app.get(NotificationEvents, { strict: false }).moderationChanged();
     expect(await summary).toEqual({ open: 0 });
+  });
+
+  it('passes typing to the other person only, at most every two seconds', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const tunde = await candidate('Tunde', 'Bakare');
+    const conversationId = await partners(daniel, chiamaka);
+    const sender = connect('/chat', daniel.token);
+    const receiver = connect('/chat', chiamaka.token);
+    const outsider = connect('/chat', tunde.token);
+    await Promise.all([connected(sender), connected(receiver), connected(outsider)]);
+
+    const typing = next<{ conversationId: string }>(receiver, 'typing');
+    const leaked = arrives(outsider, 'typing');
+    sender.emit('typing', { conversationId });
+    expect(await typing).toEqual({ conversationId });
+    expect(await leaked).toBe(false);
+
+    // Straight away again: dropped.
+    const again = arrives(receiver, 'typing', 1_000);
+    sender.emit('typing', { conversationId });
+    expect(await again).toBe(false);
+
+    // Someone outside the conversation can't type into it.
+    const intruded = arrives(receiver, 'typing');
+    outsider.emit('typing', { conversationId });
+    expect(await intruded).toBe(false);
+  });
+
+  it('tells the people you talk to when you come online, and shows it in the list', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    await partners(daniel, chiamaka);
+    const watcher = connect('/chat', chiamaka.token);
+    await connected(watcher);
+
+    const cameOnline = next<{ userId: string }>(watcher, 'presence:updated');
+    const daniels = connect('/chat', daniel.token);
+    await connected(daniels);
+    expect(await cameOnline).toEqual({ userId: daniel.id });
+
+    type List = { items: { partner: { presence: { isOnline: boolean } | null } }[] };
+    const online = data<List>(await call('GET', '/messages/conversations', chiamaka.token));
+    expect(online.items[0]?.partner.presence?.isOnline).toBe(true);
+
+    const wentOffline = next<{ userId: string }>(watcher, 'presence:updated');
+    daniels.disconnect();
+    expect(await wentOffline).toEqual({ userId: daniel.id });
+    const offline = data<{
+      items: { partner: { presence: { isOnline: boolean; lastSeenAt: string | null } | null } }[];
+    }>(await call('GET', '/messages/conversations', chiamaka.token));
+    expect(offline.items[0]?.partner.presence?.isOnline).toBe(false);
+    expect(typeof offline.items[0]?.partner.presence?.lastSeenAt).toBe('string');
   });
 });

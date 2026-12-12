@@ -1,0 +1,91 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../database/prisma/generated/client';
+import { PrismaService } from '../../database/prisma.service';
+import { MESSAGING_RULES as RULES } from '../../modules/messaging/messaging.constants';
+import type { SearchMessagesQueryDto } from './dto/messages.dto';
+import { messageNotFound } from './messages.errors';
+import { messageView, type MessageView } from './messages.service';
+
+export interface SearchMatchView {
+  readonly conversationId: string;
+  readonly message: MessageView;
+}
+
+export interface SearchPageView {
+  readonly items: SearchMatchView[];
+  readonly hasMore: boolean;
+}
+
+interface MatchRow {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  created_at: Date;
+  delivered_at: Date | null;
+  seen_at: Date | null;
+  removed_at: Date | null;
+}
+
+/** `%`, `_` and `\` match themselves, so the words are searched as typed. */
+export function likePattern(words: string): string {
+  return `%${words.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}
+
+/**
+ * Search in Messages: the candidate's own conversations, newest match first. Messages they
+ * deleted for themselves and messages StudiPod removed are never found.
+ */
+@Injectable()
+export class MessageSearchService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async search(userId: string, query: SearchMessagesQueryDto): Promise<SearchPageView> {
+    const limit = RULES.searchPageSize;
+    let cursor: Prisma.Sql = Prisma.empty;
+    if (query.before) {
+      const before = await this.prisma.message.findFirst({
+        where: {
+          id: query.before,
+          conversation: { OR: [{ userAId: userId }, { userBId: userId }] },
+        },
+        select: { id: true, createdAt: true },
+      });
+      if (!before) throw messageNotFound();
+      cursor = Prisma.sql`AND (m.created_at < ${before.createdAt}
+        OR (m.created_at = ${before.createdAt} AND m.id < ${before.id}::uuid))`;
+    }
+    const rows = await this.prisma.$queryRaw<MatchRow[]>`
+      SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at,
+             m.delivered_at, m.seen_at, m.removed_at
+      FROM messages m
+      JOIN conversations c ON c.id = m.conversation_id
+      WHERE (c.user_a_id = ${userId}::uuid OR c.user_b_id = ${userId}::uuid)
+        AND m.removed_at IS NULL
+        AND m.body ILIKE ${likePattern(query.q)}
+        AND NOT EXISTS (
+          SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = ${userId}::uuid
+        )
+        ${cursor}
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT ${limit + 1}`;
+    return {
+      items: rows.slice(0, limit).map((row) => ({
+        conversationId: row.conversation_id,
+        message: messageView(
+          {
+            id: row.id,
+            senderId: row.sender_id,
+            body: row.body,
+            createdAt: row.created_at,
+            deliveredAt: row.delivered_at,
+            seenAt: row.seen_at,
+            removedAt: row.removed_at,
+          },
+          userId,
+        ),
+      })),
+      hasMore: rows.length > limit,
+    };
+  }
+}

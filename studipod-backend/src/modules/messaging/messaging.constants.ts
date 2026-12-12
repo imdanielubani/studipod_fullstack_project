@@ -16,6 +16,10 @@ export const MESSAGING_RULES = {
   minuteMs: 60_000,
   defaultPageSize: 50,
   maxPageSize: 100,
+  /** Search across every conversation: words of 2 to 100 characters, 20 matches a page. */
+  searchMin: 2,
+  searchMax: 100,
+  searchPageSize: 20,
 } as const;
 
 export const MESSAGES_ERROR_CODES = {

@@ -26,6 +26,8 @@ import type { AuthenticatedCandidate } from '../candidate-auth/candidate-session
 import {
   ConversationsQueryDto,
   MessagesQueryDto,
+  PresenceSettingsDto,
+  SearchMessagesQueryDto,
   ReportMessagesDto,
   SendMessageDto,
   StartConversationDto,
@@ -36,8 +38,11 @@ import {
   ConversationListDoc,
   MessageDoc,
   MessagePageDoc,
+  PresenceSettingsDoc,
+  SearchPageDoc,
   UnreadDoc,
 } from './dto/messages.responses';
+import { MessageSearchService, type SearchPageView } from './message-search.service';
 import { MESSAGES_DOC_ERRORS as E } from './messages.docs';
 import {
   MessagesService,
@@ -53,7 +58,7 @@ const UUID = new ParseUUIDPipe();
 
 /**
  * Webapp Messages: one-to-one conversations between partners, delivery ticks, read, mute,
- * archive, delete for me, and reporting from chat. Blocking from chat uses
+ * archive, delete for me (with undo), search, online status, and reporting from chat. Blocking from chat uses
  * POST /v1/partners/blocks with source "messages". Every route needs the candidate access token.
  */
 @ApiTags('Messages')
@@ -61,7 +66,10 @@ const UUID = new ParseUUIDPipe();
 @Controller({ path: 'messages', version: '1' })
 @UseGuards(CandidateAuthGuard)
 export class MessagesController {
-  constructor(private readonly messages: MessagesService) {}
+  constructor(
+    private readonly messages: MessagesService,
+    private readonly searcher: MessageSearchService,
+  ) {}
 
   @Get('conversations')
   @ApiOperation({
@@ -88,6 +96,48 @@ export class MessagesController {
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
   unread(@CurrentCandidate() candidate: Candidate): Promise<{ count: number }> {
     return this.messages.unread(candidate.id);
+  }
+
+  @Get('search')
+  @ApiOperation({
+    summary: 'Search messages',
+    description:
+      'Finds `q` (2 to 100 characters, any case) in the text of every conversation the candidate is in, archived ones included. Newest first, 20 at a time; pass the last match’s message id as `before` for more. Messages they deleted for themselves and messages StudiPod removed are never found.',
+  })
+  @ApiDataResponse(HttpStatus.OK, SearchPageDoc, 'The matches.')
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)
+  search(
+    @CurrentCandidate() candidate: Candidate,
+    @Query() query: SearchMessagesQueryDto,
+  ): Promise<SearchPageView> {
+    return this.searcher.search(candidate.id, query);
+  }
+
+  @Get('presence')
+  @ApiOperation({
+    summary: 'Online status setting',
+    description:
+      'Settings › Privacy & visibility › "When you’re online or last seen". On by default.',
+  })
+  @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The setting.')
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  presence(@CurrentCandidate() candidate: Candidate): Promise<{ showOnline: boolean }> {
+    return this.messages.presenceSettings(candidate.id);
+  }
+
+  @Patch('presence')
+  @ApiOperation({
+    summary: 'Show or hide online status',
+    description:
+      'Off: nobody sees when this candidate is online or was last seen, and they no longer see anyone else’s. The people they talk to are told over Socket.IO (`presence:updated` on /chat).',
+  })
+  @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The setting.')
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
+  setPresence(
+    @CurrentCandidate() candidate: Candidate,
+    @Body() body: PresenceSettingsDto,
+  ): Promise<{ showOnline: boolean }> {
+    return this.messages.setPresenceSettings(candidate.id, body.showOnline);
   }
 
   @Post('conversations')
@@ -197,7 +247,8 @@ export class MessagesController {
   @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
   @ApiOperation({
     summary: 'Delete for me',
-    description: 'Hides the message for this candidate only. The other person still sees it.',
+    description:
+      'Hides the message for this candidate only, straight away. The other person still sees it. Undo with POST …/restore.',
   })
   @ApiNoContentResponse({ description: 'Hidden.' })
   @ApiErrorResponses(E.unauthenticated, E.notFound, E.rateLimited)
@@ -207,6 +258,25 @@ export class MessagesController {
     @Param('messageId', UUID) messageId: string,
   ): Promise<void> {
     await this.messages.hide(candidate.id, id, messageId);
+  }
+
+  @Post('conversations/:id/messages/:messageId/restore')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @CONVERSATION_ID
+  @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
+  @ApiOperation({
+    summary: 'Undo delete for me',
+    description:
+      'Shows a message this candidate deleted for themselves again. Nothing changes if it wasn’t hidden.',
+  })
+  @ApiNoContentResponse({ description: 'Shown again.' })
+  @ApiErrorResponses(E.unauthenticated, E.notFound, E.rateLimited)
+  async unhide(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Param('messageId', UUID) messageId: string,
+  ): Promise<void> {
+    await this.messages.unhide(candidate.id, id, messageId);
   }
 
   @Post('reports')

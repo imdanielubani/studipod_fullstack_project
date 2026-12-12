@@ -4,6 +4,10 @@ import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { CatalogueStore } from '../../modules/catalogue/catalogue-store.service';
 import { conversationPair, otherMember } from '../../modules/conversations/conversation-pair';
 import { MatchingPoolService, fullName } from '../../modules/matching/matching-pool.service';
+import {
+  MessagePresenceService,
+  type PresenceView,
+} from '../../modules/messaging/message-presence.service';
 import { cantMessageReason, deliveryStatus } from '../../modules/messaging/message-rules';
 import {
   MESSAGING_RULES as RULES,
@@ -13,6 +17,7 @@ import {
 } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
+import { RealtimePublisher } from '../../websocket/realtime-publisher';
 import {
   MESSAGE_REPORT_REASONS,
   type ReportReason,
@@ -41,6 +46,8 @@ export interface MessagePersonView {
   readonly avatarUrl: string | null;
   readonly profession: string | null;
   readonly city: string | null;
+  /** Null when either person hides their online status, or one blocked the other. */
+  readonly presence: PresenceView | null;
 }
 
 export interface ConversationView {
@@ -126,7 +133,21 @@ export class MessagesService {
     private readonly storage: ObjectStorage,
     private readonly cases: ModerationCasesService,
     private readonly events: NotificationEvents,
+    private readonly presence: MessagePresenceService,
+    private readonly realtime: RealtimePublisher,
   ) {}
+
+  async presenceSettings(userId: string): Promise<{ showOnline: boolean }> {
+    return { showOnline: await this.presence.showsOnline(userId) };
+  }
+
+  /** Shows or hides this person's online status; everyone they talk to reloads theirs. */
+  async setPresenceSettings(userId: string, showOnline: boolean): Promise<{ showOnline: boolean }> {
+    await this.presence.setShowsOnline(userId, showOnline);
+    const audience = await this.presence.audience(userId);
+    this.realtime.presenceUpdated([userId, ...audience], userId);
+    return { showOnline };
+  }
 
   async list(userId: string, filter: ConversationFilter = 'all'): Promise<ConversationListView> {
     const now = new Date();
@@ -343,6 +364,18 @@ export class MessagesService {
     this.events.messageHidden(userId, conversationId, messageId);
   }
 
+  /** Undo of Delete for me: the message shows for this person again. */
+  async unhide(userId: string, conversationId: string, messageId: string): Promise<void> {
+    await this.member(userId, conversationId);
+    const message = await this.prisma.message.findFirst({
+      where: { id: messageId, conversationId },
+      select: { id: true },
+    });
+    if (!message) throw messageNotFound();
+    await this.prisma.messageHide.deleteMany({ where: { messageId, userId } });
+    this.events.messageHidden(userId, conversationId, messageId);
+  }
+
   /** Confidential: opens or joins a Moderation case; the person never learns who reported. */
   async report(userId: string, body: ReportMessagesDto): Promise<void> {
     const row = await this.member(userId, body.conversationId);
@@ -497,7 +530,7 @@ export class MessagesService {
         this.pool.members(others),
         this.prisma.user.findMany({
           where: { id: { in: others } },
-          select: { id: true, status: true },
+          select: { id: true, status: true, showOnlineStatus: true, lastSeenAt: true },
         }),
         this.prisma.conversationMember.findMany({
           where: { conversationId: { in: ids }, userId },
@@ -533,9 +566,10 @@ export class MessagesService {
     const blockedWith = new Set(
       blocks.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)),
     );
-    const [lastMessages, unread] = await Promise.all([
+    const [lastMessages, unread, presence] = await Promise.all([
       this.lastMessages(userId, ids),
       this.unreadCounts(userId, ids),
+      this.presence.viewsFor(userId, people, blockedWith),
     ]);
 
     return rows.flatMap((row) => {
@@ -564,6 +598,7 @@ export class MessagesService {
             avatarUrl: this.storage.publicUrlOrNull(user.photoKey),
             profession: professionOf(answers, catalogue) || null,
             city: cityOf(answers, catalogue) || null,
+            presence: presence.get(partnerId) ?? null,
           },
           lastMessage: last
             ? {
@@ -656,7 +691,7 @@ function matchesFilter(view: ConversationView, filter: ConversationFilter): bool
   return !view.isArchived;
 }
 
-function messageView(
+export function messageView(
   row: {
     id: string;
     senderId: string;

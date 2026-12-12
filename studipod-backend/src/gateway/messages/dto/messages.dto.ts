@@ -133,3 +133,32 @@ export class ReportMessagesDto {
   @IsBoolean()
   alsoBlock!: boolean;
 }
+
+export class SearchMessagesQueryDto {
+  @ApiProperty({
+    example: 'anticoagulant',
+    minLength: MESSAGING_RULES.searchMin,
+    maxLength: MESSAGING_RULES.searchMax,
+    description: 'Words to find in message text, any case.',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(MESSAGING_RULES.searchMin)
+  @MaxLength(MESSAGING_RULES.searchMax)
+  q!: string;
+
+  @ApiPropertyOptional({ example: ID, description: 'The matches older than this message.' })
+  @IsOptional()
+  @IsUUID()
+  before?: string;
+}
+
+export class PresenceSettingsDto {
+  @ApiProperty({
+    example: true,
+    description:
+      'Let the people you talk to see when you’re online and when you were last seen. Off also hides theirs from you.',
+  })
+  @IsBoolean()
+  showOnline!: boolean;
+}

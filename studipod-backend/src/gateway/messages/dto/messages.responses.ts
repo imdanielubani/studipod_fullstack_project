@@ -9,6 +9,17 @@ import {
 const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 const AT = '2026-12-12T10:00:00.000Z';
 
+export class PresenceDoc {
+  @ApiProperty({ example: false }) isOnline!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: AT,
+    description: 'When their app was last open; null if never.',
+  })
+  lastSeenAt!: string | null;
+}
+
 export class MessagePersonDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'Sarah Kelly' }) fullName!: string;
@@ -18,6 +29,13 @@ export class MessagePersonDoc {
   @ApiProperty({ type: String, nullable: true, example: 'Medical doctor' }) profession!:
     string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Manchester' }) city!: string | null;
+  @ApiProperty({
+    type: PresenceDoc,
+    nullable: true,
+    description:
+      'Null when either person turned off their online status, or one of them blocked the other.',
+  })
+  presence!: PresenceDoc | null;
 }
 
 class LastMessageDoc {
@@ -97,4 +115,18 @@ export class MessageDoc {
 export class MessagePageDoc {
   @ApiProperty({ type: [MessageDoc], description: 'Oldest first.' }) items!: MessageDoc[];
   @ApiProperty({ example: false }) hasMore!: boolean;
+}
+
+class SearchMatchDoc {
+  @ApiProperty({ example: ID }) conversationId!: string;
+  @ApiProperty({ type: MessageDoc }) message!: MessageDoc;
+}
+
+export class SearchPageDoc {
+  @ApiProperty({ type: [SearchMatchDoc], description: 'Newest first.' }) items!: SearchMatchDoc[];
+  @ApiProperty({ example: false }) hasMore!: boolean;
+}
+
+export class PresenceSettingsDoc {
+  @ApiProperty({ example: true }) showOnline!: boolean;
 }

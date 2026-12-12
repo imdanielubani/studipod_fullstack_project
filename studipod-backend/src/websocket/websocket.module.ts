@@ -4,6 +4,7 @@ import { RootConfigModule } from '../config/root-config.module';
 import { DatabaseModule } from '../database/database.module';
 import { CandidateSessionService } from '../gateway/candidate-auth/candidate-session.service';
 import { AuthenticationModule } from '../modules/authentication/authentication.module';
+import { MessagePresenceService } from '../modules/messaging/message-presence.service';
 import { RedisModule } from '../shared/redis/redis.module';
 import { RealtimeGatewayServer } from './gateways/realtime-gateway.server';
 import { ChatPresence } from './presence';
@@ -20,7 +21,7 @@ import { ChatPresence } from './presence';
     JwtModule.register({}),
     AuthenticationModule,
   ],
-  providers: [CandidateSessionService, ChatPresence, RealtimeGatewayServer],
+  providers: [CandidateSessionService, ChatPresence, MessagePresenceService, RealtimeGatewayServer],
   exports: [RealtimeGatewayServer],
 })
 export class WebsocketModule {}

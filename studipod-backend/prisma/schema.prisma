@@ -336,6 +336,11 @@ model User {
   /// The Home welcome and tour were seen (skipped or finished); shown once per account.
   homeIntroSeenAt       DateTime?  @map("home_intro_seen_at") @db.Timestamptz(3)
   lastActiveAt          DateTime?  @map("last_active_at") @db.Timestamptz(3)
+  /// Messages: others may see when this person is online and when they were last seen.
+  /// Off also hides everyone else's online status from them.
+  showOnlineStatus      Boolean    @default(true) @map("show_online_status")
+  /// Messages: when their last app connection opened or closed (the "Last seen" time).
+  lastSeenAt            DateTime?  @map("last_seen_at") @db.Timestamptz(3)
   /// When the status last changed to SUSPENDED or BLOCKED; null while ACTIVE.
   restrictedAt          DateTime?  @map("restricted_at") @db.Timestamptz(3)
   /// Why: a block reason key (see admin-users.constants.ts) or the suspension trigger.

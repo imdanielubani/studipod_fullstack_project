@@ -28,6 +28,16 @@ export interface ConversationEventPayload {
   readonly conversationId: string;
 }
 
+/** Someone's online status changed (or what this person may see of it): reload the list. */
+export interface PresenceEventPayload {
+  readonly userId: string;
+}
+
+/** The other person is typing in this conversation; shown for a few seconds. */
+export interface TypingEventPayload {
+  readonly conversationId: string;
+}
+
 export interface NotificationCreatedPayload {
   readonly id: string;
   readonly unreadCount: number;
@@ -56,7 +66,13 @@ export interface ChatEvents {
   'message:created': MessageEventPayload;
   'message:updated': MessageEventPayload;
   'conversation:updated': ConversationEventPayload;
+  'presence:updated': PresenceEventPayload;
+  typing: TypingEventPayload;
 }
+
+/** The one event a client sends: "I'm typing in this conversation" (at most every 2 s). */
+export const CLIENT_TYPING_EVENT = 'typing';
+export const TYPING_MIN_INTERVAL_MS = 2_000;
 
 export interface NotificationEvents {
   'notification:created': NotificationCreatedPayload;

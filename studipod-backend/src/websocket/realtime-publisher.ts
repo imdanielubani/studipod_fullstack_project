@@ -58,6 +58,11 @@ export class RealtimePublisher {
     this.send(NAMESPACES.chat, [ROOMS.user(userId)], 'conversation:updated', payload);
   }
 
+  /** `userId`'s online status, or the setting that shows it, changed. */
+  presenceUpdated(userIds: readonly string[], userId: string): void {
+    this.send(NAMESPACES.chat, userIds.map(ROOMS.user), 'presence:updated', { userId });
+  }
+
   notificationCreated(userId: string, id: string, unreadCount: number): void {
     this.send(NAMESPACES.notifications, [ROOMS.user(userId)], 'notification:created', {
       id,

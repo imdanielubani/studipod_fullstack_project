@@ -27,6 +27,9 @@ import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
 import { CandidateExamsService } from './exams/candidate-exams.service';
 import { ExamsController } from './exams/exams.controller';
 import { MyExamsController } from './exams/my-exams.controller';
+import { MessagePresenceService } from '../modules/messaging/message-presence.service';
+import { ChatPresence } from '../websocket/presence';
+import { MessageSearchService } from './messages/message-search.service';
 import { MessagesController } from './messages/messages.controller';
 import { MessagesService } from './messages/messages.service';
 import { ModerationController } from './moderation/moderation.controller';
@@ -106,6 +109,9 @@ import { SupportController } from './support/support.controller';
     SessionsService,
     SessionActionsService,
     MessagesService,
+    MessageSearchService,
+    MessagePresenceService,
+    ChatPresence,
     ModerationService,
     CandidateLoginLockout,
     CandidateAuthEmails,

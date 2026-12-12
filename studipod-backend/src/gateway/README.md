@@ -20,8 +20,9 @@ The catalogue lives in code (`onboarding/catalogue/catalogue.data.ts`, same IDs 
 webapp) until the admin catalogue screens exist.
 
 Messages (`messages/`): `/api/v1/messages/conversations` (list, open with a partner, one
-conversation, its messages, send, read, mute, archive or mark unread, delete for me),
-`GET /api/v1/messages/unread` for the badge, and `POST /api/v1/messages/reports`. Rules:
+conversation, its messages, send, read, mute, archive or mark unread, delete for me and its
+undo), `GET /api/v1/messages/unread` for the badge, `GET /api/v1/messages/search`,
+`GET`/`PATCH /api/v1/messages/presence` (show online status) and `POST /api/v1/messages/reports`. Rules:
 `src/modules/messaging/README.md`.
 
 Account standing (`moderation/`): `GET /api/v1/moderation/me`, `POST …/notices/{id}/seen`,
