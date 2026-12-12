@@ -56,7 +56,15 @@ export type MessagesPerson = {
 export const MESSAGE_POLICIES = ['everyone', 'partnersGroups', 'partners'] as const;
 export type MessagePolicy = (typeof MESSAGE_POLICIES)[number];
 
-export type MessagingSettings = { showOnline: boolean; whoCanMessage: MessagePolicy };
+/**
+ * Settings › Privacy kept by the Messages API. `readReceipts`: "Seen" shows only when both
+ * people have read receipts on.
+ */
+export type MessagingSettings = {
+  showOnline: boolean;
+  readReceipts: boolean;
+  whoCanMessage: MessagePolicy;
+};
 
 export const ATTACHMENT_KINDS = ['image', 'pdf'] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];

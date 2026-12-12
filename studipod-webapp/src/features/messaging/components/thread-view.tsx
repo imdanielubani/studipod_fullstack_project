@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { useOnlineStatus } from '@/hooks/use-online-status';
@@ -736,7 +736,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             value={draft}
             onChange={editing ? setDraftState : setDraft}
             onSend={send}
-            canInvite={!stored.request}
+            inviteHref={stored.request ? null : newSessionHref(stored.personId)}
             inputRef={composerRef}
             context={composerContext}
             file={canAttach ? file : null}

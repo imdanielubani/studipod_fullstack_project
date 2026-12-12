@@ -25,6 +25,12 @@ export const SHELL_ROUTES = {
   plans: '/subscription/plans' as Route,
 } as const satisfies Record<string, Route>;
 
+/** New session, with this partner already invited when there is one (`?with=`). */
+export function newSessionHref(partnerId?: string | null): Route {
+  const base = `${SHELL_ROUTES.sessions}/new`;
+  return (partnerId ? `${base}?with=${encodeURIComponent(partnerId)}` : base) as Route;
+}
+
 export type NavId =
   | 'home'
   | 'partners'

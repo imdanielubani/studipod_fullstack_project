@@ -1,5 +1,6 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -7,7 +8,6 @@ import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { FieldMessage } from '@/components/ui/field-message';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import { MESSAGE_MAX } from '../lib/sample-messages';
@@ -36,8 +36,8 @@ type ComposerProps = {
   value: string;
   onChange: (value: string) => void;
   onSend: (text: string) => void;
-  /** Groups have no one-to-one invitation from here. */
-  canInvite: boolean;
+  /** "Invite to a session": a new session with this person invited; null hides it. */
+  inviteHref: Route | null;
   /** The message box, so the thread can put the cursor back after sending. */
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Replying to or editing a message: a bar above the box with Cancel. */
@@ -64,7 +64,7 @@ export function Composer({
   value,
   onChange,
   onSend,
-  canInvite,
+  inviteHref,
   inputRef,
   context = null,
   file = null,
@@ -149,9 +149,9 @@ export function Composer({
         </div>
       ) : null}
       <div className="flex items-end gap-2">
-        {canInvite && !isEditing ? (
+        {inviteHref && !isEditing ? (
           <Link
-            href={SHELL_ROUTES.sessions}
+            href={inviteHref}
             aria-label={t('invite')}
             title={t('invite')}
             className={cn(

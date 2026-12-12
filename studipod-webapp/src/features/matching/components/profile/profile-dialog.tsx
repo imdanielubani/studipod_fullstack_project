@@ -11,7 +11,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { notify } from '@/components/ui/toast';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { cn } from '@/lib/utilities/cn';
 
@@ -372,7 +372,7 @@ function ProfileActions({ profile, onConnect, onRespond, isInConversation }: Pro
           <>
             {messageButton}
             <Link
-              href={SHELL_ROUTES.sessions}
+              href={newSessionHref(profile.id)}
               className={cn(
                 buttonVariants({ variant: isInConversation ? 'secondary' : 'primary' }),
                 'flex-1 md:flex-none',

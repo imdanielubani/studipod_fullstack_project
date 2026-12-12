@@ -147,6 +147,7 @@ export const searchPageSchema = z.object({
 
 const presenceSettingsSchema = z.object({
   showOnline: z.boolean(),
+  readReceipts: z.boolean().default(true),
   whoCanMessage: z.enum(MESSAGE_POLICIES).default('everyone'),
 });
 

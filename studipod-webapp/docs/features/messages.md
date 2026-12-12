@@ -4,10 +4,14 @@ One-to-one conversations with partners and the groups a candidate has joined. Ro
 `/messages` and `/messages/[conversationId]`, inside the [app shell](app-shell.md). Code in
 `src/features/messaging` (`components/` and `lib/`).
 
-**UI only.** Conversations, people and invitations are sample data kept in memory
-(`lib/messages-store.ts`). Sending, accepting, archiving, muting, deleting, blocking and
-reporting change the screen and show their toasts; nothing is sent. Moving between
-conversations keeps what was written; a reload starts again from the sample account.
+**Where the data comes from** (`api/index.ts`, the same switch as Sessions):
+
+- **The API** when `NEXT_PUBLIC_API_URL` is set: `api/http-messages-api.ts`, kept fresh by
+  the chat socket (`NEXT_PUBLIC_WS_URL`, see `components/messages-sync.tsx`).
+- **The mock API** with `NEXT_PUBLIC_AUTH_MOCK=true` in development
+  (`api/mock-messages-api.ts`): the same flows in memory, for the seeded mock account.
+- **The sample** otherwise, and for every `?preview=` state: `lib/sample-messages.ts` in
+  `lib/messages-store.ts`. Nothing is sent and a reload starts again.
 
 ## Layout
 
@@ -29,7 +33,8 @@ bottom. New message floats above the tab bar on the list.
 
 ## The list
 
-New message (+), search, and a filter: All · Unread · Groups · Archived. Unread counts
+New message (+), search, and a filter: All · Unread · Groups · Archived. A "Message
+requests" row above the list opens the requests (see below). Unread counts
 conversations with new messages, marked as unread or with a new partner nobody has
 written to. A row shows the avatar with the online dot, the name, the time (blue when
 unread), the last message ("You: …", "Chidi: …", "Session invitation · Sun 6 Dec, 14:00")
@@ -56,14 +61,61 @@ marks where the unread part started when the conversation was opened. Other item
 A new partner with no messages shows who they are, two suggested first messages (they fill
 the composer) and Invite to a session.
 
-**Composer:** Invite to a session (Sessions), the message box (it grows to five lines),
-Send. Enter sends; Shift + Enter starts a new line; up to 2,000 characters. Sent messages
-show Delivered, then Seen when the other person is online. Sent while offline, a message
-shows "Not sent · 16:44 · Retry".
+**Composer:** Invite to a session, attach a photo or PDF, the message box (it grows to five
+lines), Send. Enter sends; Shift + Enter starts a new line; up to 2,000 characters. Sent
+while offline, a message shows "Not sent · 16:44 · Retry".
+
+**Invite to a session** (the composer, the new partner card, Book a session in ⋯ and the
+profile) opens a new session with that person already invited:
+`/sessions/new?with=<their id>` (`newSessionHref` in `app-shell/lib/navigation.ts`).
+
+**Ticks:** Sent, then Delivered once the other person's app has loaded it, then Seen once
+they open the conversation. Seen only shows while both people have read receipts on (see
+Privacy below); otherwise a read message stays at Delivered.
 
 An archived conversation shows a banner with Unarchive; sending moves it back to All. A
 blocked one replaces the composer with "You blocked Sarah Kelly. You can't message each
 other." and Unblock.
+
+## Message requests
+
+Someone who isn't your partner can send you **one message**, if your "Who can message you"
+setting allows it. It waits under Message requests, not in All, with no ticks for the
+sender ("Message request sent"). They can't write again, or send files, until you accept.
+
+- **Accept:** the conversation moves to All and both of you can write as normal.
+- **Delete:** it disappears for you; the sender isn't told. **Delete and block** blocks them
+  too.
+- Each person can send up to 10 requests a day; the limit says when they can try again.
+- Strangers don't see each other's online status while a request waits.
+- If both of you opened a conversation, it's accepted straight away.
+
+## Photos and PDFs
+
+The paperclip in the composer attaches **one file per message**,
+with an optional caption:
+
+- **JPG, PNG and WebP photos, and PDFs, up to 50 MB.** HEIC isn't accepted (export it as JPG
+  first). The type is checked from the file's contents, not its name.
+- Photos are re-encoded on the server (which drops their location and camera details)
+  and shown as a thumbnail that opens full size; PDFs show as a card with the name and size.
+- Files are private: they're served through short-lived signed links, only to the two
+  people in the conversation (and to Moderation when the message is reported).
+- A message request can't carry a file; the composer explains why.
+- The list and quotes say "Photo" or the PDF's name when a message has no caption.
+
+## Privacy (Settings › Privacy & visibility)
+
+All three are saved by the API (`GET`/`PATCH /messages/presence`) and take effect at once;
+the people you talk to reload their list.
+
+| Setting                         | Default  | Effect                                                                                                               |
+| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| When you're online or last seen | On       | Off hides yours from everyone and theirs from you                                                                    |
+| Read receipts                   | On       | Off: nobody sees Seen on what they sent you, and you don't see Seen on what you send. Unread counts are not affected |
+| Who can message you             | Everyone | Everyone, Partners and study groups (partners only until groups exist), or Partners only. Requests already sent stay |
+
+With the sample, these switches stay on the device.
 
 ## Menus and popups
 
@@ -76,13 +128,13 @@ All popups are centred on every screen, phones included (the shared `Dialog`).
 | Message ⋯ (hover or focus) | Menu               | —             | Reactions, Reply, Copy, Edit, Report message, Delete for me, Delete for everyone |
 | Press and hold a message   | —                  | Centred popup | The message quoted, the reactions, then the same actions                         |
 
-| Popup               | Contents                                                                                     |
-| ------------------- | -------------------------------------------------------------------------------------------- |
-| New message         | Search, partners (the newest marked New partner), groups; Start conversation                 |
-| Report this message | The message quoted, a reason (required), details for Something else (required), Also block   |
-| Group info          | Members with Moderator and You, description, Mute this group, Leave, Report, View group page |
-| View profile        | Find partners' profile, with Book a session (no Message: you're already here)                |
-| Block / Report      | Find partners' popups; Block has the red alert badge from this design                        |
+| Popup               | Contents                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| New message         | Search, every partner (the newest marked New partner, including ones you haven't written to), groups; Start conversation |
+| Report this message | The message quoted, a reason (required), details for Something else (required), Also block                               |
+| Group info          | Members with Moderator and You, description, Mute this group, Leave, Report, View group page                             |
+| View profile        | Find partners' profile, with Book a session (no Message: you're already here)                                            |
+| Block / Report      | Find partners' popups; Block has the red alert badge from this design                                                    |
 
 Toasts confirm each action. Archive, Delete for me and Block offer Undo or Unblock in the
 toast (the shared toast gained an optional action link). Delete for me is saved straight
@@ -138,10 +190,7 @@ all of it becomes a plain fade, and the typing dots stay still.
 
 - Names are shown in full ("Sarah Kelly", "Mei Chen"), here and everywhere else in the app.
 - Message actions on phones are a centred popup (the design shows a bottom sheet).
-- Book a session and Suggest another time go to Sessions, which isn't built yet.
 
 ## Open questions
 
-- How long Delivered and Seen take, and whether Seen can be turned off.
 - Whether leaving a group needs a confirmation.
-- Which file types can be shared in a conversation.

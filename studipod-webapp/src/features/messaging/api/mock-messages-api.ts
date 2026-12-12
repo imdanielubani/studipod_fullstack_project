@@ -253,6 +253,8 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
 
   let showOnline = true;
   let whoCanMessage: MessagePolicy = 'everyone';
+  /** Off: nobody sees "Seen" on what they sent you, and you don't see theirs. */
+  let readReceipts = true;
   /** People you opened a request with from their profile. */
   const met = new Map<string, MessagesPerson>();
 
@@ -288,6 +290,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
     // No ticks until a request is accepted.
     if (waiting(conversation)) return 'sent';
     const age = now() - message.at;
+    if (!readReceipts) return age >= DELIVERED_AFTER_MS ? 'delivered' : 'sent';
     if (message.seenAt !== null && message.seenAt <= now()) return 'seen';
     if (QUICK_READERS.has(conversation.partnerId) && age >= SEEN_AFTER_MS) return 'seen';
     return age >= DELIVERED_AFTER_MS ? 'delivered' : 'sent';
@@ -739,12 +742,13 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         const page = matches.slice(start, start + SEARCH_PAGE_SIZE);
         return { items: page, hasMore: matches.length > start + SEARCH_PAGE_SIZE };
       }),
-    presenceSettings: () => delay(() => ({ showOnline, whoCanMessage })),
+    presenceSettings: () => delay(() => ({ showOnline, readReceipts, whoCanMessage })),
     setPresenceSettings: (change) =>
       delay(() => {
         if (change.showOnline !== undefined) showOnline = change.showOnline;
+        if (change.readReceipts !== undefined) readReceipts = change.readReceipts;
         if (change.whoCanMessage !== undefined) whoCanMessage = change.whoCanMessage;
-        return { showOnline, whoCanMessage };
+        return { showOnline, readReceipts, whoCanMessage };
       }),
     report: (report) =>
       delay(() => {

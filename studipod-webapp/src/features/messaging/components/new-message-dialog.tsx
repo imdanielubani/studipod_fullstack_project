@@ -7,17 +7,24 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { FieldMessage } from '@/components/ui/field-message';
+import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import type { Partner } from '@/features/matching/api';
+import { usePartnersList } from '@/features/matching/hooks/use-partners';
 import { cn } from '@/lib/utilities/cn';
 
+import { useLiveMessages } from '../hooks/use-live-messages';
 import { PARTNER_IDS, personOf, type Conversation } from '../lib/sample-messages';
 import { OVERLINE } from './thread-items';
 
 type NewMessageDialogProps = {
   open: boolean;
   conversations: readonly Conversation[];
-  /** With the API: every partner you can message, the newest connections first. */
+  /**
+   * With the API: everyone you can message (your conversations, newest connections first)
+   * and every partner you haven't written to yet, whose conversation starts on Start.
+   */
   isLive?: boolean;
   onCancel: () => void;
   onStart: (conversationId: string) => void;
@@ -25,7 +32,10 @@ type NewMessageDialogProps = {
 };
 
 type Option = {
-  conversationId: string;
+  /** Unique in the list: the conversation, or the partner without one yet. */
+  key: string;
+  conversationId: string | null;
+  personId: string | null;
   label: string;
   detail: string;
   initials: string;
@@ -79,17 +89,41 @@ function livePartnerIds(conversations: readonly Conversation[]): string[] {
     .flatMap((entry) => (entry.personId ? [entry.personId] : []));
 }
 
+/** Partners with no conversation yet (or none in the list), the newest connections first. */
+function partnersWithoutConversation(
+  partners: readonly Partner[],
+  conversations: readonly Conversation[],
+): Option[] {
+  const known = new Set(conversations.flatMap((entry) => (entry.personId ? [entry.personId] : [])));
+  return [...partners]
+    .filter((partner) => !known.has(partner.id))
+    .sort((a, b) => b.since.localeCompare(a.since))
+    .map((partner) => ({
+      key: `partner:${partner.id}`,
+      conversationId: null,
+      personId: partner.id,
+      label: partner.name,
+      detail: [partner.profession, partner.city].filter(Boolean).join(' · '),
+      initials: partner.initials,
+      tone: 'blue',
+      isNewPartner: false,
+    }));
+}
+
 function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: FormProps) {
   const t = useTranslations('Messages.newMessageDialog');
   const tm = useTranslations('Messages');
   const searchId = useId();
   const errorId = useId();
+  const live = useLiveMessages();
+  const partnersList = usePartnersList();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
 
   const partnerIds = isLive ? livePartnerIds(conversations) : PARTNER_IDS;
-  const partners: Option[] = partnerIds.flatMap((personId) => {
+  const withConversation: Option[] = partnerIds.flatMap((personId) => {
     const conversation = conversations.find(
       (entry) => entry.personId === personId && !entry.isBlocked,
     );
@@ -97,7 +131,9 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
     const person = personOf(personId);
     return [
       {
+        key: conversation.id,
         conversationId: conversation.id,
+        personId,
         label: person.name,
         detail: [person.profession, person.city].filter(Boolean).join(' · '),
         initials: person.initials,
@@ -106,11 +142,17 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
       },
     ];
   });
+  const partners: Option[] =
+    isLive && partnersList.data
+      ? [...withConversation, ...partnersWithoutConversation(partnersList.data, conversations)]
+      : withConversation;
   const groups: Option[] = conversations.flatMap((conversation) =>
     conversation.group
       ? [
           {
+            key: conversation.id,
             conversationId: conversation.id,
+            personId: null,
             label: conversation.group.name,
             detail: t('members', { count: conversation.group.memberIds.length + 1 }),
             initials: conversation.group.initials,
@@ -126,19 +168,44 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
   const shownGroups = groups.filter(matches);
   const hasResults = shownPartners.length + shownGroups.length > 0;
 
+  const options = [...partners, ...groups];
+
+  /** Opens the conversation, starting it first for a partner you haven't written to. */
+  const startWith = async (key: string) => {
+    const option = options.find((entry) => entry.key === key);
+    if (!option || isStarting) return;
+    if (option.conversationId) {
+      onStart(option.conversationId);
+      return;
+    }
+    if (!option.personId) return;
+    setIsStarting(true);
+    try {
+      onStart(await live.start(option.personId));
+    } catch {
+      setIsStarting(false);
+      notify.error({
+        id: 'new-message-start',
+        title: tm('toasts.startFailedTitle'),
+        description: tm('toasts.startFailedBody'),
+        dismissLabel: tm('toastDismiss'),
+      });
+    }
+  };
+
   const renderOption = (option: Option) => {
-    const isSelected = selected === option.conversationId;
+    const isSelected = selected === option.key;
     return (
-      <li key={option.conversationId}>
+      <li key={option.key}>
         <button
           type="button"
           role="radio"
           aria-checked={isSelected}
           onClick={() => {
-            setSelected(option.conversationId);
+            setSelected(option.key);
             setHasError(false);
           }}
-          onDoubleClick={() => onStart(option.conversationId)}
+          onDoubleClick={() => void startWith(option.key)}
           className={cn(
             'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left',
             'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
@@ -177,7 +244,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
           setHasError(true);
           return;
         }
-        onStart(selected);
+        void startWith(selected);
       }}
     >
       <div className="flex items-center justify-between gap-3">
@@ -254,7 +321,13 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
         >
           {tm('cancel')}
         </Button>
-        <Button type="submit" size="md" className="max-md:h-12">
+        <Button
+          type="submit"
+          size="md"
+          disabled={isStarting}
+          aria-busy={isStarting}
+          className="max-md:h-12"
+        >
           {t('start')}
         </Button>
       </DialogActions>

@@ -12,6 +12,8 @@ const IS_SAMPLE = messagesSource() === 'sample';
 export type MessagingSettingsState = {
   /** The saved online status setting; null until it has loaded (or with the sample). */
   showOnline: boolean | null;
+  /** Read receipts ("Seen"); null until it has loaded (or with the sample). */
+  readReceipts: boolean | null;
   /** Who can send you a message request; null until it has loaded (or with the sample). */
   whoCanMessage: MessagePolicy | null;
   /** Saves a change; resolves false when it couldn't be saved (the control goes back). */
@@ -20,7 +22,8 @@ export type MessagingSettingsState = {
 
 /**
  * Settings › Privacy & visibility, kept by the Messages API: "When you're online or last
- * seen" (off hides yours from everyone and theirs from you) and "Who can message you".
+ * seen" (off hides yours from everyone and theirs from you), "Read receipts" (the same,
+ * for "Seen") and "Who can message you".
  * Messages reloads its list after a change, since what it may show has changed.
  */
 export function useMessagingSettings(): MessagingSettingsState {
@@ -52,6 +55,7 @@ export function useMessagingSettings(): MessagingSettingsState {
 
   return {
     showOnline: IS_SAMPLE ? null : (query.data?.showOnline ?? null),
+    readReceipts: IS_SAMPLE ? null : (query.data?.readReceipts ?? null),
     whoCanMessage: IS_SAMPLE ? null : (query.data?.whoCanMessage ?? null),
     save: async (change) => {
       if (IS_SAMPLE) return true;

@@ -49,8 +49,16 @@ beforeEach(() => {
 
 describe('Privacy › online status with the API', () => {
   it('shows the saved setting and saves a change', async () => {
-    api.presenceSettings.mockResolvedValue({ showOnline: false, whoCanMessage: 'everyone' });
-    api.setPresenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'everyone' });
+    api.presenceSettings.mockResolvedValue({
+      showOnline: false,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
+    api.setPresenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
     renderPrivacy();
     await waitFor(() => expect(onlineSwitch().getAttribute('aria-checked')).toBe('false'));
     fireEvent.click(onlineSwitch());
@@ -59,7 +67,11 @@ describe('Privacy › online status with the API', () => {
   });
 
   it('switches back and says so when it could not be saved', async () => {
-    api.presenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'everyone' });
+    api.presenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
     api.setPresenceSettings.mockRejectedValue(new Error('offline'));
     renderPrivacy();
     await waitFor(() => expect(api.presenceSettings).toHaveBeenCalled());
@@ -77,9 +89,17 @@ const policyButton = () => screen.getByRole('button', { name: /Who can message y
 
 describe('Privacy › who can message you with the API', () => {
   it('shows the saved choice and saves each of the three options', async () => {
-    api.presenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'partners' });
+    api.presenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: true,
+      whoCanMessage: 'partners',
+    });
     api.setPresenceSettings.mockImplementation((change) =>
-      Promise.resolve({ showOnline: true, whoCanMessage: change.whoCanMessage ?? 'partners' }),
+      Promise.resolve({
+        showOnline: true,
+        readReceipts: true,
+        whoCanMessage: change.whoCanMessage ?? 'partners',
+      }),
     );
     renderPrivacy();
     await waitFor(() => expect(policyButton().textContent).toContain('Partners only'));
@@ -100,7 +120,11 @@ describe('Privacy › who can message you with the API', () => {
   });
 
   it('puts the old choice back and says so when it could not be saved', async () => {
-    api.presenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'everyone' });
+    api.presenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
     api.setPresenceSettings.mockRejectedValue(new Error('offline'));
     renderPrivacy();
     await waitFor(() => expect(api.presenceSettings).toHaveBeenCalled());
@@ -112,6 +136,49 @@ describe('Privacy › who can message you with the API', () => {
       ),
     );
     expect(policyButton().textContent).toContain('Anyone on StudiPod');
+  });
+});
+
+const receiptsSwitch = () => screen.getByRole('switch', { name: /Read receipts/ });
+
+describe('Privacy › read receipts with the API', () => {
+  it('shows the saved setting and saves a change', async () => {
+    api.presenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: false,
+      whoCanMessage: 'everyone',
+    });
+    api.setPresenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
+    renderPrivacy();
+    await waitFor(() => expect(receiptsSwitch().getAttribute('aria-checked')).toBe('false'));
+    expect(screen.getByText(/you don’t see when they’ve read yours/)).toBeTruthy();
+    fireEvent.click(receiptsSwitch());
+    await waitFor(() =>
+      expect(api.setPresenceSettings).toHaveBeenCalledWith({ readReceipts: true }),
+    );
+    expect(receiptsSwitch().getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('switches back and says so when it could not be saved', async () => {
+    api.presenceSettings.mockResolvedValue({
+      showOnline: true,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
+    api.setPresenceSettings.mockRejectedValue(new Error('offline'));
+    renderPrivacy();
+    await waitFor(() => expect(api.presenceSettings).toHaveBeenCalled());
+    fireEvent.click(receiptsSwitch());
+    await waitFor(() =>
+      expect(notifyError).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Couldn’t save read receipts' }),
+      ),
+    );
+    expect(receiptsSwitch().getAttribute('aria-checked')).toBe('true');
   });
 });
 

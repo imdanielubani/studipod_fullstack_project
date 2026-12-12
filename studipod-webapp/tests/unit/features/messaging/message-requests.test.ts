@@ -132,12 +132,19 @@ describe('message requests and files › createHttpMessagesApi', () => {
     expect(JSON.parse(String(call(fetch)[1].body))).toEqual({ alsoBlock: true });
   });
 
-  it('reads and saves who can message you with the online setting', async () => {
+  it('reads and saves who can message you and read receipts with the online setting', async () => {
+    // An older API without read receipts: they count as on.
     let fetch = serve(200, { data: { showOnline: true, whoCanMessage: 'partnersGroups' } });
     expect(await createHttpMessagesApi(BASE).presenceSettings()).toEqual({
       showOnline: true,
+      readReceipts: true,
       whoCanMessage: 'partnersGroups',
     });
+    fetch = serve(200, {
+      data: { showOnline: true, readReceipts: false, whoCanMessage: 'partnersGroups' },
+    });
+    await createHttpMessagesApi(BASE).setPresenceSettings({ readReceipts: false });
+    expect(JSON.parse(String(call(fetch)[1].body))).toEqual({ readReceipts: false });
     fetch = serve(200, { data: { showOnline: true, whoCanMessage: 'partners' } });
     await createHttpMessagesApi(BASE).setPresenceSettings({ whoCanMessage: 'partners' });
     expect(call(fetch)[1].method).toBe('PATCH');
@@ -209,8 +216,15 @@ describe('message requests and files › sample API', () => {
     await run(api.setPresenceSettings({ whoCanMessage: 'partners' }));
     expect(await run(api.presenceSettings())).toEqual({
       showOnline: true,
+      readReceipts: true,
       whoCanMessage: 'partners',
     });
+    // Read receipts off: what you send stops at Delivered.
+    await run(api.setPresenceSettings({ readReceipts: false }));
+    const thread = await run(api.messages('c-rahul'));
+    expect(thread.items.filter((item) => item.fromMe).map((item) => item.status)).not.toContain(
+      'seen',
+    );
   });
 });
 

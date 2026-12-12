@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { newSessionHref } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import { personOf, titleOf, type Conversation } from '../lib/sample-messages';
@@ -207,7 +207,10 @@ export function NewPartnerIntro({ conversation, onStarter }: NewPartnerIntroProp
           </li>
         ))}
       </ul>
-      <Link href={SHELL_ROUTES.sessions} className={cn(buttonVariants({ size: 'md' }), 'mt-2')}>
+      <Link
+        href={newSessionHref(conversation.personId)}
+        className={cn(buttonVariants({ size: 'md' }), 'mt-2')}
+      >
         <ShellIcon name="calendar" size={18} />
         {t('invite', { firstName: person.firstName })}
       </Link>

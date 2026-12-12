@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { notify } from '@/components/ui/toast';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import {
   BlockPartnerDialog,
   ReportPartnerDialog,
@@ -238,7 +238,7 @@ export function useConversationActions(
         setIsProfileOpen(true);
         break;
       case 'book':
-        router.push(SHELL_ROUTES.sessions);
+        router.push(newSessionHref(conversation.personId));
         break;
       case 'groupInfo':
         setIsGroupInfoOpen(true);

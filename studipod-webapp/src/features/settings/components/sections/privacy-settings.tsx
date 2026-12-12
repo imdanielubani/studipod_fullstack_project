@@ -63,6 +63,7 @@ export function PrivacySettings() {
   // Kept by Messages; the store holds them with the sample (and until they load).
   const messaging = useMessagingSettings();
   const showOnline = messaging.showOnline ?? privacy.showOnline;
+  const readReceipts = messaging.readReceipts ?? privacy.readReceipts;
   const whoCanMessage = messaging.whoCanMessage
     ? POLICY_FROM_API[messaging.whoCanMessage]
     : privacy.whoCanMessage;
@@ -184,9 +185,21 @@ export function PrivacySettings() {
         <div className="flex flex-col divide-y divide-line border-t border-line [&>*]:py-3 [&>*:last-child]:pb-0">
           <Switch
             label={t('readReceipts')}
-            description={t('readReceiptsHint')}
-            checked={privacy.readReceipts}
-            onChange={(readReceipts) => change({ readReceipts })}
+            description={readReceipts ? t('readReceiptsHint') : t('readReceiptsOffHint')}
+            checked={readReceipts}
+            onChange={(next) => {
+              change({ readReceipts: next });
+              void messaging.save({ readReceipts: next }).then((isSaved) => {
+                if (isSaved) return;
+                update('privacy', { readReceipts: !next });
+                notify.error({
+                  id: 'settings-saved',
+                  title: t('readReceiptsFailedTitle'),
+                  description: t('readReceiptsFailedBody'),
+                  dismissLabel: tc('dismiss'),
+                });
+              });
+            }}
           />
           <Switch
             label={t('activity')}
