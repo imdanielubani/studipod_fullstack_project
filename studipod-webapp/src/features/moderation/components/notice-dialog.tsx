@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/button';
 import { DialogActions } from '@/components/ui/dialog';
 import { Popup } from '@/features/settings/components/dialogs/popup';
+import { HELP_CONTACT } from '@/features/settings/lib/help-articles';
 
 import type { Notice } from '../api';
 import { longDay } from '../lib/notice-format';
@@ -83,6 +85,12 @@ function NoticeFacts({ notice }: { notice: Notice }) {
       </dl>
       {appealLine ? <p className="text-body-sm text-fg-secondary">{appealLine}</p> : null}
       <p className="text-body-sm text-fg-tertiary">{t('Notice.privacy')}</p>
+      <p className="text-body-sm text-fg-secondary">
+        {t('Notice.questions')}{' '}
+        <Link href={HELP_CONTACT} className="font-medium text-link hover:underline">
+          {t('Notice.contactSupport')}
+        </Link>
+      </p>
     </div>
   );
 }

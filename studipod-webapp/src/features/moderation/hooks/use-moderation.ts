@@ -43,6 +43,12 @@ export function unseenNotice(standing: AccountStanding | undefined): Notice | nu
   return standing?.notices.find((notice) => notice.seenAt === null) ?? null;
 }
 
+/** Whether a decision banner is waiting, so the shell's own banners can wait their turn. */
+export function useHasUnseenNotice(): boolean {
+  const standing = useAccountStanding();
+  return unseenNotice(standing.data) !== null;
+}
+
 export function useMarkNoticeSeen() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -90,6 +96,13 @@ export function appealProblemOf(error: unknown): AppealProblem {
     default:
       return 'other';
   }
+}
+
+/** The support address a public appeal error carries, for people who can't log in. */
+export function supportEmailOf(error: unknown): string | null {
+  if (!isApiError(error)) return null;
+  const value = error.meta.supportEmail;
+  return typeof value === 'string' && value.includes('@') ? value : null;
 }
 
 /** The decision an appeal link points to (public: no sign-in). */

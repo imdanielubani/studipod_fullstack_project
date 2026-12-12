@@ -59,6 +59,8 @@ export type TokenDecision = {
   createdAt: string;
   appealBy: string;
   alreadyAppealed: boolean;
+  /** Where people who can't log in can contact support. */
+  supportEmail: string;
 };
 
 export interface ModerationApi {

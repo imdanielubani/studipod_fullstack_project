@@ -57,6 +57,7 @@ export const tokenDecisionSchema = z.object({
   createdAt: isoDate,
   appealBy: isoDate,
   alreadyAppealed: z.boolean(),
+  supportEmail: z.string().min(3),
 }) satisfies z.ZodType<TokenDecision>;
 
 export function createHttpModerationApi(baseUrl: string): ModerationApi {

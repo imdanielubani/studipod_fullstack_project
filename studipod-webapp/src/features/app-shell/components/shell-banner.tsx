@@ -13,7 +13,10 @@ import { SHELL_ROUTES } from '../lib/navigation';
 import type { ShellData } from '../lib/shell-data';
 import { ShellIcon, type ShellIconName } from './shell-icon';
 
-/** Most urgent first: only the first applicable banner shows. */
+/**
+ * Most urgent first: only the first applicable banner shows. A decision notice from
+ * Moderation (its own banner) ranks after offline and before verify email.
+ */
 export const BANNER_PRIORITY = ['error', 'offline', 'verifyEmail', 'minutesLow'] as const;
 export type BannerKind = (typeof BANNER_PRIORITY)[number];
 
@@ -107,17 +110,24 @@ export function Banner({
   );
 }
 
+/** Banners that wait while a Moderation decision notice is showing. */
+const BELOW_ACCOUNT_NOTICE: ReadonlySet<BannerKind> = new Set(['verifyEmail', 'minutesLow']);
+
 /**
  * Chooses the banner for the shell: offline comes from the browser, verify email from the
  * signed-in account, and minutes low from plan usage. Payment errors need the billing
  * service, which does not exist yet. A dismissed banner stays hidden for this visit.
+ * `hasAccountNotice`: a decision notice is showing, so the less urgent banners wait for it,
+ * and only one banner is ever shown.
  */
 export function ShellBanner({
   data,
   isEmailVerified,
+  hasAccountNotice = false,
 }: {
   data: ShellData;
   isEmailVerified: boolean;
+  hasAccountNotice?: boolean;
 }) {
   const t = useTranslations('Shell.Banner');
   const isOnline = useOnlineStatus();
@@ -132,7 +142,12 @@ export function ShellBanner({
     verifyEmail: data.user !== null && !isEmailVerified,
     minutesLow: data.plan === 'free' && minutesLeft <= MINUTES_LOW_THRESHOLD,
   };
-  const kind = BANNER_PRIORITY.find((value) => applies[value] && !dismissed.has(value));
+  const kind = BANNER_PRIORITY.find(
+    (value) =>
+      applies[value] &&
+      !dismissed.has(value) &&
+      !(hasAccountNotice && BELOW_ACCOUNT_NOTICE.has(value)),
+  );
   if (!kind) return null;
 
   const actions: Record<BannerKind, () => void> = {

@@ -7,8 +7,10 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { LogOutDialog } from '@/features/authentication/components/log-out-dialog';
 import { MessagesBadgeSync } from '@/features/messaging/components/messages-sync';
 import { ModerationBanner } from '@/features/moderation/components/moderation-banner';
+import { useHasUnseenNotice } from '@/features/moderation/hooks/use-moderation';
 import { SessionsBadgeSync } from '@/features/sessions/components/sessions-sync';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { useOnlineStatus } from '@/hooks/use-online-status';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -57,6 +59,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations('Shell');
   const pathname = usePathname();
   const data = useShellData();
+  const isOnline = useOnlineStatus();
+  const hasAccountNotice = useHasUnseenNotice();
   const isEmailVerified = useSessionStore(
     (state) => state.session?.candidate.emailVerified ?? true,
   );
@@ -221,8 +225,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {/* A page marked data-fill-height (Find partners) fits here and scrolls inside. */}
           <div className="flex w-full flex-1 flex-col gap-4 md:gap-6 md:has-[[data-fill-height]]:min-h-0">
-            {pushedPage ? null : <ModerationBanner />}
-            {pushedPage ? null : <ShellBanner data={data} isEmailVerified={isEmailVerified} />}
+            {/* One banner at a time: offline, then a decision notice, then the rest. */}
+            {pushedPage ? null : <ModerationBanner isHidden={!isOnline} />}
+            {pushedPage ? null : (
+              <ShellBanner
+                data={data}
+                isEmailVerified={isEmailVerified}
+                hasAccountNotice={hasAccountNotice && isOnline}
+              />
+            )}
             {children}
           </div>
         </main>

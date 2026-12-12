@@ -12,7 +12,7 @@ import {
   type ThreadItem,
 } from './sample-messages';
 
-import { mapConversations, mapMessages } from './message-mapper';
+import { mapConversations, mapMessages, prependMessages } from './message-mapper';
 
 /**
  * Messages shared by /messages and /messages/[conversationId], so moving between
@@ -47,6 +47,8 @@ type MessagesActions = {
   startLive: () => void;
   hydrateList: (page: ConversationsPage, blockedIds: ReadonlySet<string>) => void;
   hydrateThread: (id: string, page: MessagesPage) => void;
+  /** Live: an older page of messages, from "Load older messages". */
+  prependOlder: (id: string, page: MessagesPage) => void;
   setLiveStatus: (status: LiveStatus) => void;
   setUnreadTotal: (count: number) => void;
   setRestriction: (restriction: { until: string } | null) => void;
@@ -141,10 +143,36 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     hydrateThread: (id, page) => {
       const hidden = new Set(get().hiddenIds);
       const shown = page.items.filter((item) => !hidden.has(item.id));
+      update(id, (conversation) => {
+        const items = mapMessages(
+          shown,
+          conversation.items.filter((item) => !hidden.has(item.id)),
+          conversation.personId ?? '',
+        );
+        // With older pages loaded, the newest page no longer says what's left before them.
+        const hasLoadedOlder = items.some(
+          (item) =>
+            item.kind === 'text' &&
+            !shown.some((view) => view.id === item.id) &&
+            item.isPending !== true &&
+            item.status !== 'failed',
+        );
+        return {
+          ...conversation,
+          hasOlder: hasLoadedOlder ? (conversation.hasOlder ?? false) : page.hasMore,
+          isLoaded: true,
+          items,
+        };
+      });
+    },
+
+    prependOlder: (id, page) => {
+      const hidden = new Set(get().hiddenIds);
+      const shown = page.items.filter((item) => !hidden.has(item.id));
       update(id, (conversation) => ({
         ...conversation,
-        isLoaded: true,
-        items: mapMessages(shown, conversation.items, conversation.personId ?? ''),
+        hasOlder: page.hasMore,
+        items: prependMessages(shown, conversation.items, conversation.personId ?? ''),
       }));
     },
 

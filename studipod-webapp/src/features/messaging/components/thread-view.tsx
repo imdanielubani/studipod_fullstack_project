@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
@@ -17,6 +17,7 @@ import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 
 import { useLiveMessages } from '../hooks/use-live-messages';
+import { LoadOlder } from './load-older';
 import type { MessagesProblem } from '../hooks/use-messages';
 import { buildThread, clockOf, invitesWith } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
@@ -120,8 +121,9 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     return () => timers.forEach(clearTimeout);
   }, []);
 
-  // The newest message is in view when the thread opens and whenever one arrives.
-  const itemCount = conversation.items.length;
+  // The newest message is in view when the thread opens and whenever one arrives (older
+  // messages loaded above keep their place instead: see LoadOlder).
+  const lastItemId = conversation.items.at(-1)?.id;
   const isFirstScroll = useRef(true);
   useLayoutEffect(() => {
     if (highlightId && isFirstScroll.current) {
@@ -138,7 +140,12 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     } else {
       document.documentElement.scrollTo?.({ top: document.documentElement.scrollHeight, behavior });
     }
-  }, [itemCount, highlightId, isWide]);
+  }, [lastItemId, highlightId, isWide]);
+
+  const getScroller = useCallback(
+    () => (isWide ? scrollRef.current : document.documentElement),
+    [isWide],
+  );
 
   const menu = (
     <ActionMenu
@@ -399,6 +406,13 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             aria-live="polite"
             aria-relevant="additions"
           >
+            {isLive && stored.hasOlder ? (
+              <LoadOlder
+                firstItemId={conversation.items[0]?.id}
+                getScroller={getScroller}
+                onLoad={() => live.loadOlder(conversation.id)}
+              />
+            ) : null}
             {conversation.items.map((item, index) => {
               const divider =
                 item.id === dividerBeforeId ? (

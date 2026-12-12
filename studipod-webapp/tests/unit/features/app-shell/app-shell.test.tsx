@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/features/app-shell/components/app-shell';
 import { NotificationsList } from '@/features/app-shell/components/notifications-list';
 import { PageError, PageNotFound } from '@/features/app-shell/components/page-states';
+import { ShellBanner } from '@/features/app-shell/components/shell-banner';
 import { Sidebar } from '@/features/app-shell/components/sidebar';
 import { isActivePath, navIdForPath } from '@/features/app-shell/lib/navigation';
 import { useNotificationState } from '@/features/app-shell/lib/notification-state';
@@ -238,6 +239,23 @@ describe('AppShell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.getByText(/Verify your email/)).toBeTruthy();
+    onLine.mockRestore();
+  });
+
+  it('lets a decision notice go first: verify email waits, offline does not', () => {
+    const plus: ShellData = { ...DATA, plan: 'plus' };
+    const { unmount } = renderWithProviders(
+      <ShellBanner data={plus} isEmailVerified={false} hasAccountNotice />,
+    );
+    expect(screen.queryByText(/Verify your email/)).toBeNull();
+    unmount();
+
+    renderWithProviders(<ShellBanner data={plus} isEmailVerified={false} />);
+    expect(screen.getByText(/Verify your email/)).toBeTruthy();
+
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderWithProviders(<ShellBanner data={plus} isEmailVerified={false} hasAccountNotice />);
+    expect(screen.getByText(/You’re offline/)).toBeTruthy();
     onLine.mockRestore();
   });
 

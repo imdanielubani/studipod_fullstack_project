@@ -145,6 +145,57 @@ describe('Messages with the API', () => {
     expect(within(thread()).getAllByText('Anaesthetics trainee · Leeds').length).toBeGreaterThan(0);
   });
 
+  it('loads older messages above, with before, until there are none left', async () => {
+    api.messages.mockImplementation((_id, options) =>
+      Promise.resolve(
+        options?.before
+          ? {
+              items: [
+                messageView({
+                  id: 'm-0',
+                  fromMe: false,
+                  text: 'Are you free on Thursday?',
+                  at: '2026-12-10T09:00:00.000Z',
+                  status: null,
+                }),
+              ],
+              hasMore: false,
+            }
+          : { items: [messageView()], hasMore: true },
+      ),
+    );
+    renderMessages({ conversationId: 'c-1' });
+    fireEvent.click(
+      await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByRole(
+        'button',
+        { name: 'Load older messages' },
+      ),
+    );
+    expect(await within(thread()).findByText('Are you free on Thursday?')).toBeTruthy();
+    expect(api.messages).toHaveBeenCalledWith('c-1', { before: 'm-1', limit: 50 });
+    expect(within(thread()).getByText('Shall we practise tonight?')).toBeTruthy();
+    expect(within(thread()).queryByRole('button', { name: 'Load older messages' })).toBeNull();
+  });
+
+  it('says when older messages could not be loaded, and keeps the button', async () => {
+    api.messages.mockImplementation((_id, options) =>
+      options?.before
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve({ items: [messageView()], hasMore: true }),
+    );
+    renderMessages({ conversationId: 'c-1' });
+    fireEvent.click(
+      await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByRole(
+        'button',
+        { name: 'Load older messages' },
+      ),
+    );
+    expect(
+      await within(thread()).findByText('We couldn’t load older messages. Try again.'),
+    ).toBeTruthy();
+    expect(within(thread()).getByRole('button', { name: 'Load older messages' })).toBeTruthy();
+  });
+
   it('sends a message and shows it straight away', async () => {
     api.send.mockResolvedValue(
       messageView({ id: 'm-new', text: 'On my way', status: 'sent', at: new Date().toISOString() }),

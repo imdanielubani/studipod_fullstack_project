@@ -7,6 +7,8 @@ import {
   listTimeOf,
   mapConversations,
   mapMessages,
+  oldestMessageId,
+  prependMessages,
 } from '@/features/messaging/lib/message-mapper';
 import {
   ME,
@@ -113,18 +115,74 @@ describe('mapMessages', () => {
       status: 'failed',
       at: now,
     };
-    const old: ThreadItem = { kind: 'text', id: 'gone', from: ME, text: 'x', time: '1', at: 1 };
+    // Within the page's time but no longer in it: deleted, so it goes.
+    const gone: ThreadItem = {
+      kind: 'text',
+      id: 'gone',
+      from: ME,
+      text: 'x',
+      time: '1',
+      at: Date.parse('2026-12-12T13:30:00.000Z'),
+    };
     const items = mapMessages(
       [
         messageView(),
-        messageView({ id: 'm-2', fromMe: false, text: null, isRemoved: true, status: null }),
+        messageView({
+          id: 'm-2',
+          fromMe: false,
+          text: null,
+          isRemoved: true,
+          status: null,
+          at: '2026-12-12T14:00:00.000Z',
+        }),
       ],
-      [pending, failed, old],
+      [pending, failed, gone],
       'u-sarah',
     );
     expect(items.map((item) => item.id)).toEqual(['m-1', 'm-2', 'local-1', 'local-2']);
     expect(items[0]).toMatchObject({ from: ME, status: 'seen' });
     expect(items[1]).toMatchObject({ from: 'u-sarah', isRemoved: true });
+  });
+
+  it('keeps older messages loaded before the newest page', () => {
+    const older: ThreadItem = {
+      kind: 'text',
+      id: 'm-0',
+      from: 'u-sarah',
+      text: 'Morning!',
+      time: '09:00',
+      at: Date.parse('2026-12-12T09:00:00.000Z'),
+    };
+    const items = mapMessages([messageView()], [older], 'u-sarah');
+    expect(items.map((item) => item.id)).toEqual(['m-0', 'm-1']);
+  });
+});
+
+describe('older pages', () => {
+  it('adds an older page before the thread, once, and finds where the next one starts', () => {
+    const shown = mapMessages([messageView()], [], 'u-sarah');
+    const page = [
+      messageView({ id: 'm-a', fromMe: false, text: 'First', at: '2026-12-10T10:00:00.000Z' }),
+      messageView({ id: 'm-b', text: 'Second', at: '2026-12-11T10:00:00.000Z' }),
+      messageView(),
+    ];
+    const items = prependMessages(page, shown, 'u-sarah');
+    expect(items.map((item) => item.id)).toEqual(['m-a', 'm-b', 'm-1']);
+    expect(oldestMessageId(items)).toBe('m-a');
+  });
+
+  it('starts the next page after messages still sending', () => {
+    const pending: ThreadItem = {
+      kind: 'text',
+      id: 'local-1',
+      from: ME,
+      text: 'Hi',
+      time: '08:00',
+      at: 1,
+      isPending: true,
+    };
+    expect(oldestMessageId([pending, ...mapMessages([messageView()], [], 'u-sarah')])).toBe('m-1');
+    expect(oldestMessageId([])).toBeNull();
   });
 });
 

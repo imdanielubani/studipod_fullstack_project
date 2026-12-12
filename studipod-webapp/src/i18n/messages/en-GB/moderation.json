@@ -45,7 +45,9 @@
       "appealWaiting": "You appealed on {date}. We’ll email you when we’ve reviewed it.",
       "appealKept": "We reviewed your appeal and kept this decision.",
       "appealChanged": "We reviewed your appeal and changed this decision.",
-      "appealClosed": "The time to appeal this decision has passed."
+      "appealClosed": "The time to appeal this decision has passed.",
+      "questions": "Questions about this decision?",
+      "contactSupport": "Contact support"
     },
     "Appeal": {
       "title": "Appeal this decision",
@@ -109,12 +111,16 @@
       "usedTitle": "You’ve already appealed",
       "usedBody": "We’re reviewing your appeal and will email you the outcome.",
       "invalidTitle": "This link no longer works",
-      "invalidBody": "Appeal links work once, for 14 days. Log in to see your account standing, or reply to the email we sent you.",
+      "invalidBody": "Appeal links work once, for 14 days. Log in to see your account standing.",
       "expiredTitle": "The time to appeal has passed",
-      "expiredBody": "Decisions can be appealed for 14 days after we make them. Reply to the email we sent you if you think this is a mistake.",
+      "expiredBody": "Decisions can be appealed for 14 days after we make them.",
       "sentTitle": "Appeal sent",
       "sentBody": "A different reviewer will look at it, usually within 3 working days. We’ll email you the outcome.",
-      "logIn": "Go to log in"
+      "logIn": "Go to log in",
+      "helpWithEmail": "Need help? Email our support team at {email}.",
+      "helpNoEmail": "Need help? Reply to the email we sent you.",
+      "contactSupport": "Contact support",
+      "questions": "Questions about this decision? Email <link>{email}</link>."
     }
   }
 }

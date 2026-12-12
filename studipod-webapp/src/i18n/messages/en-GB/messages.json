@@ -83,7 +83,10 @@
       "retry": "Retry",
       "label": "Conversation with {name}",
       "removed": "This message was removed by StudiPod.",
-      "loadingMessages": "Loading messages"
+      "loadingMessages": "Loading messages",
+      "loadOlder": "Load older messages",
+      "loadingOlder": "Loading older messages",
+      "olderFailed": "We couldn’t load older messages. Try again."
     },
     "invite": {
       "label": "Session invitation",

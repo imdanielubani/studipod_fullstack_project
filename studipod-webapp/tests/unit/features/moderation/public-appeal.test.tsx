@@ -32,6 +32,7 @@ const DECISION = {
   createdAt: '2026-12-12T10:00:00.000Z',
   appealBy: '2099-12-26T10:00:00.000Z',
   alreadyAppealed: false,
+  supportEmail: 'help@example.com',
 };
 
 function renderPage(token: string | null) {
@@ -70,18 +71,40 @@ describe('public appeal page', () => {
     expect(await screen.findByRole('heading', { name: 'Appeal sent' })).toBeTruthy();
   });
 
+  it('offers support by email next to the form, since people here can’t log in', async () => {
+    api.tokenDecision.mockResolvedValue(DECISION);
+    renderPage('tok-1');
+    const link = await screen.findByRole('link', { name: 'help@example.com' });
+    expect(link.getAttribute('href')).toBe('mailto:help@example.com');
+  });
+
   it('says a link without a token no longer works', () => {
     renderPage(null);
     expect(screen.getByRole('heading', { name: 'This link no longer works' })).toBeTruthy();
     expect(api.tokenDecision).not.toHaveBeenCalled();
   });
 
-  it('says an unknown link no longer works', async () => {
+  it('says an unknown link no longer works and offers the support address it came with', async () => {
     api.tokenDecision.mockRejectedValue(
-      new ApiError({ status: 404, code: MODERATION_ERROR_CODES.invalidToken, message: '' }),
+      new ApiError({
+        status: 400,
+        code: MODERATION_ERROR_CODES.invalidToken,
+        message: '',
+        meta: { supportEmail: 'help@example.com' },
+      }),
     );
     renderPage('nope');
     expect(await screen.findByRole('heading', { name: 'This link no longer works' })).toBeTruthy();
+    expect(screen.getByText('Need help? Email our support team at help@example.com.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
+      'mailto:help@example.com',
+    );
+  });
+
+  it('falls back to replying to the email when no address is known', () => {
+    renderPage(null);
+    expect(screen.getByText('Need help? Reply to the email we sent you.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Contact support' })).toBeNull();
   });
 
   it('says an appeal was already sent', async () => {
@@ -111,6 +134,9 @@ describe('public appeal page', () => {
     expect(
       await screen.findByRole('heading', { name: 'The time to appeal has passed' }),
     ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
+      'mailto:help@example.com',
+    );
   });
 
   it('moves to the used state when the appeal was sent from elsewhere', async () => {

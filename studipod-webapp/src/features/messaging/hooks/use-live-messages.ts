@@ -7,8 +7,15 @@ import { loadPartnersApi } from '@/features/matching/api';
 import { partnersKeys } from '@/features/matching/hooks/use-partners';
 
 import type { ConversationChange, MessagesReport } from '../api';
+import { oldestMessageId } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
-import { messagesApi, messagesKeys, messagesProblemOf, type MessagesProblem } from './use-messages';
+import {
+  MESSAGES_PAGE_SIZE,
+  messagesApi,
+  messagesKeys,
+  messagesProblemOf,
+  type MessagesProblem,
+} from './use-messages';
 
 /** How long Undo stays offered after Delete for me, before the API is told. */
 export const DELETE_UNDO_MS = 6_000;
@@ -50,6 +57,25 @@ export function useLiveMessages() {
 
     return {
       refresh,
+
+      /** The page before the oldest message shown; false when it couldn't be loaded. */
+      loadOlder: async (conversationId: string): Promise<boolean> => {
+        const conversation = store().conversations.find((entry) => entry.id === conversationId);
+        const before = conversation ? oldestMessageId(conversation.items) : null;
+        if (!before) return true;
+        try {
+          const page = await (
+            await messagesApi()
+          ).messages(conversationId, {
+            before,
+            limit: MESSAGES_PAGE_SIZE,
+          });
+          store().prependOlder(conversationId, page);
+          return true;
+        } catch {
+          return false;
+        }
+      },
 
       send: (conversationId: string, text: string, isOffline: boolean) => {
         const localId = store().send(conversationId, text, { isOffline });

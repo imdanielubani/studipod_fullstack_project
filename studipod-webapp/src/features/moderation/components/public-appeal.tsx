@@ -14,6 +14,7 @@ import { AuthShell } from '@/features/authentication/components/auth-shell';
 import type { TokenDecision } from '../api';
 import {
   appealProblemOf,
+  supportEmailOf,
   useTokenAppeal,
   useTokenDecision,
   type AppealProblem,
@@ -42,6 +43,10 @@ export function PublicAppeal({ token }: { token: string | null }) {
   const [usedOnSubmit, setUsedOnSubmit] = useState(false);
   const [invalidOnSubmit, setInvalidOnSubmit] = useState(false);
   const [closedOnSubmit, setClosedOnSubmit] = useState(false);
+  const [errorEmail, setErrorEmail] = useState<string | null>(null);
+  // The backend sends the support address with the decision and with link errors, since
+  // people here can't log in to reach Help.
+  const supportEmail = decision.data?.supportEmail ?? supportEmailOf(decision.error) ?? errorEmail;
 
   const screen = ((): Screen => {
     if (!token || invalidOnSubmit) return { kind: 'invalid' };
@@ -65,6 +70,7 @@ export function PublicAppeal({ token }: { token: string | null }) {
         badge={<IconBadge icon="/icons/ui/check-32-success.svg" size="lg" tone="success" />}
         title={t('sentTitle')}
         body={t('sentBody')}
+        supportEmail={supportEmail}
       />
     );
   }
@@ -81,6 +87,7 @@ export function PublicAppeal({ token }: { token: string | null }) {
         }
         title={t(`${screen.kind}Title`)}
         body={t(`${screen.kind}Body`)}
+        supportEmail={supportEmail}
       />
     );
   }
@@ -106,23 +113,44 @@ export function PublicAppeal({ token }: { token: string | null }) {
           onUsed={() => setUsedOnSubmit(true)}
           onInvalid={() => setInvalidOnSubmit(true)}
           onClosed={() => setClosedOnSubmit(true)}
+          onSupportEmail={setErrorEmail}
         />
       ) : null}
     </AuthShell>
   );
 }
 
-function Ending({ badge, title, body }: { badge: ReactNode; title: string; body: string }) {
+type EndingProps = {
+  badge: ReactNode;
+  title: string;
+  body: string;
+  supportEmail: string | null;
+};
+
+function Ending({ badge, title, body, supportEmail }: EndingProps) {
   const t = useTranslations('Moderation.Public');
   return (
     <AuthShell>
       <AuthHeading badge={badge} title={title} subtitle={body} />
-      <Link
-        href={ROUTES.login}
-        className={buttonVariants({ variant: 'secondary', fullWidth: true })}
-      >
-        {t('logIn')}
-      </Link>
+      <p className="animate-fade-in text-body-md text-fg-secondary">
+        {supportEmail ? t('helpWithEmail', { email: supportEmail }) : t('helpNoEmail')}
+      </p>
+      <div className="flex flex-col gap-3">
+        {supportEmail ? (
+          <a
+            href={`mailto:${supportEmail}`}
+            className={buttonVariants({ variant: 'primary', fullWidth: true })}
+          >
+            {t('contactSupport')}
+          </a>
+        ) : null}
+        <Link
+          href={ROUTES.login}
+          className={buttonVariants({ variant: 'secondary', fullWidth: true })}
+        >
+          {t('logIn')}
+        </Link>
+      </div>
     </AuthShell>
   );
 }
@@ -135,9 +163,19 @@ type AppealFormProps = {
   onInvalid: () => void;
   /** The time to appeal ran out while the page was open. */
   onClosed: () => void;
+  /** A support address that came with an error, for the ending screens. */
+  onSupportEmail: (email: string) => void;
 };
 
-function AppealForm({ token, decision, onSent, onUsed, onInvalid, onClosed }: AppealFormProps) {
+function AppealForm({
+  token,
+  decision,
+  onSent,
+  onUsed,
+  onInvalid,
+  onClosed,
+  onSupportEmail,
+}: AppealFormProps) {
   const t = useTranslations('Moderation');
   const send = useTokenAppeal();
   const [message, setMessage] = useState('');
@@ -165,6 +203,8 @@ function AppealForm({ token, decision, onSent, onUsed, onInvalid, onClosed }: Ap
         onSuccess: onSent,
         onError: (error) => {
           const found = appealProblemOf(error);
+          const email = supportEmailOf(error);
+          if (email) onSupportEmail(email);
           if (found === 'already') onUsed();
           else if (found === 'invalidLink') onInvalid();
           else if (found === 'closed') onClosed();
@@ -208,6 +248,19 @@ function AppealForm({ token, decision, onSent, onUsed, onInvalid, onClosed }: Ap
       <Button type="submit" fullWidth isLoading={send.isPending} loadingLabel={t('Appeal.sending')}>
         {t('Appeal.send')}
       </Button>
+      <p className="text-center text-body-sm text-fg-tertiary">
+        {t.rich('Public.questions', {
+          email: decision.supportEmail,
+          link: (chunks) => (
+            <a
+              href={`mailto:${decision.supportEmail}`}
+              className="font-medium text-link hover:underline"
+            >
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
     </form>
   );
 }

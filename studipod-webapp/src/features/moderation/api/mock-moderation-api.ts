@@ -22,8 +22,16 @@ const DAY_MS = 86_400_000;
 const APPEAL_DAYS = 14;
 const RESTRICTION_DAYS = 7;
 
-function fail(code: string, message: string, status: number): ApiError {
-  return new ApiError({ status, code, message });
+/** The sample support address (the same one the sample Help centre shows). */
+const SUPPORT_EMAIL = 'support@studipod.com';
+
+function fail(
+  code: string,
+  message: string,
+  status: number,
+  meta?: Readonly<Record<string, unknown>>,
+): ApiError {
+  return new ApiError({ status, code, message, ...(meta ? { meta } : {}) });
 }
 
 export function createMockModerationApi(now: () => number = () => Date.now()): ModerationApi {
@@ -84,7 +92,9 @@ export function createMockModerationApi(now: () => number = () => Date.now()): M
 
   const tokenDecision = (token: string): TokenDecision => {
     if (token !== 'demo-suspend' && token !== 'demo-used') {
-      throw fail(MODERATION_ERROR_CODES.invalidToken, 'This link no longer works.', 404);
+      throw fail(MODERATION_ERROR_CODES.invalidToken, 'This link no longer works.', 400, {
+        supportEmail: SUPPORT_EMAIL,
+      });
     }
     const decided = now() - DAY_MS;
     return {
@@ -93,6 +103,7 @@ export function createMockModerationApi(now: () => number = () => Date.now()): M
       createdAt: new Date(decided).toISOString(),
       appealBy: new Date(decided + APPEAL_DAYS * DAY_MS).toISOString(),
       alreadyAppealed: tokenAppeals.has(token),
+      supportEmail: SUPPORT_EMAIL,
     };
   };
 

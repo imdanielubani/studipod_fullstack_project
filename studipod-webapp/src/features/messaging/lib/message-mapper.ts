@@ -86,6 +86,7 @@ export function mapConversations(
       personId: view.partner.id,
       items: before?.items ?? [],
       isLoaded: before?.isLoaded ?? false,
+      ...(before?.hasOlder ? { hasOlder: true } : {}),
       updatedAt,
       timeLabel: listTimeOf(updatedAt, now, words),
       unread: view.unreadCount,
@@ -127,13 +128,39 @@ export function mapMessages(
     };
   });
   const ids = new Set(fromApi.map((item) => item.id));
+  // Older messages loaded with "Load older messages" sit before this page: they stay.
+  const oldestAt = fromApi.length > 0 ? Math.min(...fromApi.map(timeOf)) : -Infinity;
   const local = previous.filter(
     (item) =>
       !ids.has(item.id) &&
       (item.kind === 'system' ||
-        (item.kind === 'text' && (item.isPending === true || item.status === 'failed'))),
+        (item.kind === 'text' &&
+          (item.isPending === true || item.status === 'failed' || timeOf(item) < oldestAt))),
   );
   return sortByTime([...fromApi, ...local]);
+}
+
+/** An older page (from "Load older messages") added before what the thread shows. */
+export function prependMessages(
+  views: readonly MessageView[],
+  previous: readonly ThreadItem[],
+  partnerId: string,
+): ThreadItem[] {
+  const ids = new Set(previous.map((item) => item.id));
+  const older = mapMessages(
+    views.filter((view) => !ids.has(view.id)),
+    [],
+    partnerId,
+  );
+  return sortByTime([...older, ...previous]);
+}
+
+/** The oldest message the API sent for this thread: where an older page starts. */
+export function oldestMessageId(items: readonly ThreadItem[]): string | null {
+  const oldest = items.find(
+    (item) => item.kind === 'text' && item.isPending !== true && item.status !== 'failed',
+  );
+  return oldest?.id ?? null;
 }
 
 const timeOf = (item: ThreadItem): number =>

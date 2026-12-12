@@ -14,8 +14,9 @@ import { NoticeDialog } from './notice-dialog';
 /**
  * Under the top bar, once per decision: a warning, a messaging pause or a suspension
  * StudiPod made about you. See details opens the decision; closing either marks it seen.
+ * `isHidden` gives way to a more urgent shell banner (offline); the dialogs still work.
  */
-export function ModerationBanner() {
+export function ModerationBanner({ isHidden = false }: { isHidden?: boolean }) {
   const t = useTranslations('Moderation.Banner');
   const standing = useAccountStanding();
   const markSeen = useMarkNoticeSeen();
@@ -30,7 +31,7 @@ export function ModerationBanner() {
 
   return (
     <>
-      {notice && dialog === null ? (
+      {notice && dialog === null && !isHidden ? (
         <Banner
           key={notice.id}
           kind={notice.kind === 'warn' ? 'verifyEmail' : 'minutesLow'}

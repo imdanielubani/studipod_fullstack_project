@@ -286,6 +286,8 @@ export type Conversation = {
   cantMessage?: 'notConnected' | 'unavailable' | 'restricted' | null;
   /** Live: the messages have been loaded at least once. */
   isLoaded?: boolean;
+  /** Live: older messages than the thread shows can be loaded. */
+  hasOlder?: boolean;
 };
 
 const TODAY = { kind: 'date', label: 'Today', shortLabel: 'Today' } as const;

@@ -42,11 +42,14 @@ export function useArchivedQuery({ enabled = true }: { enabled?: boolean } = {})
   });
 }
 
+/** Messages per page: the newest page here, older pages from "Load older messages". */
+export const MESSAGES_PAGE_SIZE = 50;
+
 /** The newest 50 messages of one conversation, checked every few seconds while open. */
 export function useThreadQuery(id: string | null) {
   return useQuery({
     queryKey: messagesKeys.thread(id ?? ''),
-    queryFn: async () => (await messagesApi()).messages(id ?? '', { limit: 50 }),
+    queryFn: async () => (await messagesApi()).messages(id ?? '', { limit: MESSAGES_PAGE_SIZE }),
     refetchInterval: MESSAGES_POLL_MS.thread,
     retry: 1,
     enabled: id !== null,

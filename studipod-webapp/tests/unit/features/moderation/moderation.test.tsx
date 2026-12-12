@@ -133,6 +133,7 @@ describe('moderation contract', () => {
               createdAt: '2026-12-12T10:00:00.000Z',
               appealBy: '2026-12-26T10:00:00.000Z',
               alreadyAppealed: false,
+              supportEmail: 'support@studipod.com',
             },
           }),
           { status: 200 },
@@ -142,6 +143,7 @@ describe('moderation contract', () => {
     vi.stubGlobal('fetch', fetch);
     const decision = await createHttpModerationApi(BASE).tokenDecision('a b');
     expect(decision.kind).toBe('suspend');
+    expect(decision.supportEmail).toBe('support@studipod.com');
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`${BASE}/moderation/appeals/by-token?token=a%20b`);
     expect(new Headers(init.headers).has('Authorization')).toBe(false);
@@ -196,6 +198,9 @@ describe('notice banner', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Sending messages is paused' });
     expect(within(dialog).getByText('Harassment or bullying')).toBeTruthy();
     expect(within(dialog).getByText('We never share who reported you.')).toBeTruthy();
+    expect(within(dialog).getByRole('link', { name: 'Contact support' }).getAttribute('href')).toBe(
+      '/help/contact',
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'OK, got it' }));
     await waitFor(() => expect(api.markSeen).toHaveBeenCalledWith('d-1'));
   });
