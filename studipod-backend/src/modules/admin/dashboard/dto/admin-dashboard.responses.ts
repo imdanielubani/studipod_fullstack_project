@@ -13,7 +13,7 @@ export class UntrackedDoc {
     enum: [false],
     example: false,
     description:
-      'Not recorded by the platform yet (payments, subscriptions, study sessions and video arrive later). Show it as “Not tracked yet”, never as 0.',
+      'Not recorded by the platform yet (payments, subscriptions and video arrive later). Show it as “Not tracked yet”, never as 0.',
   })
   tracked!: false;
 }
@@ -60,8 +60,11 @@ export class DashboardNowDoc {
   })
   activeNow?: CountDoc;
 
-  @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs bookings.view.' })
-  sessionsInProgress?: UntrackedDoc;
+  @ApiPropertyOptional({
+    type: CountDoc,
+    description: 'Confirmed study sessions under way right now. Needs bookings.view.',
+  })
+  sessionsInProgress?: CountDoc;
 
   @ApiPropertyOptional({
     type: CountDoc,
@@ -93,8 +96,12 @@ export class DashboardKpisDoc {
   @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs billing.view.' })
   monthlyRecurringRevenue?: UntrackedDoc;
 
-  @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs bookings.view.' })
-  studySessions?: UntrackedDoc;
+  @ApiPropertyOptional({
+    type: CountDoc,
+    description:
+      'Study sessions held (finished, not cancelled or a no-show) in the last 30 days. Needs bookings.view.',
+  })
+  studySessions?: CountDoc;
 
   @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs video.view.' })
   videoMinutes?: UntrackedDoc;

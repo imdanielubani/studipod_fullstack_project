@@ -149,6 +149,14 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Webapp Find partners: Discover candidates on the same exam, the profile with its compatibility breakdown, connection requests (weekly allowance, expiry), My partners, and blocking and reporting. Needs the candidate access token.',
         )
         .addTag(
+          'Sessions',
+          'Webapp Sessions: Upcoming, Requests and History, New session and Practise now, accepting and declining, suggesting another time, withdrawing, cancelling (late cancellations count against reliability), marking a no-show and disputing one, and times partners are all free. Rules come from Bookings › Booking settings. Needs the candidate access token.',
+        )
+        .addTag(
+          'Admin bookings',
+          'Sidebar › Bookings: Sessions (summary, list and detail, cancelling for everyone, reversing a no-show, clearing a late cancellation), Problems (no-show disputes, reliability and booking restrictions), Booking settings, and the Sessions tab of a user’s profile. Candidates’ cancellation messages are never returned; dispute messages are, as they are written to StudiPod. Reading needs bookings.view; changes need bookings.manage and are audited.',
+        )
+        .addTag(
           'Catalogue',
           'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
         )

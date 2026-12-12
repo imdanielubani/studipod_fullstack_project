@@ -28,6 +28,11 @@ export const PERMISSION_CATALOGUE = [
       'Change the matching rules: score weights, ratings, Discover defaults and request limits',
   },
   { key: 'bookings.view', description: 'See study sessions and bookings' },
+  {
+    key: 'bookings.manage',
+    description:
+      'Cancel sessions, reverse no-shows, clear late cancellations, resolve disputes, restrict booking and change the booking rules',
+  },
   { key: 'groups.view', description: 'See study groups' },
   { key: 'video.view', description: 'See video session records' },
   { key: 'moderation.view', description: 'See reports and moderation queues' },
@@ -79,4 +84,5 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'audit.view',
   'emails.manage',
   'matching.manage',
+  'bookings.manage',
 ]);

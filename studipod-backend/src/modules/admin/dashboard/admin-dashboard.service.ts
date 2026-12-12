@@ -39,7 +39,7 @@ export const DASHBOARD_RULES = {
   activityScan: 40,
 } as const;
 
-/** A figure the platform doesn’t record yet (payments, subscriptions, sessions, video). */
+/** A figure the platform doesn’t record yet (payments, subscriptions, video). */
 export interface UntrackedView {
   readonly tracked: false;
 }
@@ -73,7 +73,7 @@ export interface DashboardView {
   readonly generatedAt: string;
   readonly now: {
     readonly activeNow?: CountView;
-    readonly sessionsInProgress?: UntrackedView;
+    readonly sessionsInProgress?: CountView;
     readonly openTickets?: CountView;
   };
   readonly kpis: {
@@ -82,7 +82,8 @@ export interface DashboardView {
     readonly newRegistrations?: CountView & { readonly previous30Days: number };
     readonly activeSubscriptions?: UntrackedView;
     readonly monthlyRecurringRevenue?: UntrackedView;
-    readonly studySessions?: UntrackedView;
+    /** Sessions held in the last 30 days. */
+    readonly studySessions?: CountView;
     readonly videoMinutes?: UntrackedView;
     readonly openTickets?: CountView & { readonly overdue: number };
   };
@@ -106,20 +107,20 @@ export class AdminDashboardService {
 
   async overview(admin: AuthenticatedAdministrator, now = new Date()): Promise<DashboardView> {
     const can = (permission: string) => admin.permissions.includes(permission);
-    const [users, tickets, activity] = await Promise.all([
+    const [users, tickets, activity, bookings] = await Promise.all([
       can('users.view') ? this.users(now) : null,
       can('tickets.view') ? this.tickets(now) : null,
       can('audit.view') ? this.activity() : null,
+      can('bookings.view') ? this.sessions(now) : null,
     ]);
     const billing = can('billing.view');
-    const bookings = can('bookings.view');
     const video = can('video.view');
 
     return {
       generatedAt: now.toISOString(),
       now: {
         ...(users ? { activeNow: { tracked: true, value: users.activeNow } } : {}),
-        ...(bookings ? { sessionsInProgress: UNTRACKED } : {}),
+        ...(bookings ? { sessionsInProgress: { tracked: true, value: bookings.inProgress } } : {}),
         ...(tickets ? { openTickets: { tracked: true, value: tickets.open } } : {}),
       },
       kpis: {
@@ -140,7 +141,7 @@ export class AdminDashboardService {
             }
           : {}),
         ...(billing ? { activeSubscriptions: UNTRACKED, monthlyRecurringRevenue: UNTRACKED } : {}),
-        ...(bookings ? { studySessions: UNTRACKED } : {}),
+        ...(bookings ? { studySessions: { tracked: true, value: bookings.heldLast30 } } : {}),
         ...(video ? { videoMinutes: UNTRACKED } : {}),
         ...(tickets
           ? { openTickets: { tracked: true, value: tickets.open, overdue: tickets.overdue } }
@@ -153,6 +154,25 @@ export class AdminDashboardService {
       ...(video ? { failedVideoSessions: UNTRACKED } : {}),
       ...(activity ? { activity: { tracked: true, items: activity } } : {}),
     };
+  }
+
+  /** Study sessions under way now, and held (completed) in the last 30 days. */
+  private async sessions(now: Date) {
+    const since = new Date(now.getTime() - DASHBOARD_RULES.registrationWindowMs);
+    const [inProgress, heldLast30] = await Promise.all([
+      this.prisma.studySession.count({
+        where: { status: 'CONFIRMED', startsAt: { lte: now }, endsAt: { gt: now } },
+      }),
+      this.prisma.studySession.count({
+        where: {
+          OR: [
+            { status: 'COMPLETED', endsAt: { gte: since, lte: now } },
+            { status: 'CONFIRMED', endsAt: { gte: since, lte: now } },
+          ],
+        },
+      }),
+    ]);
+    return { inProgress, heldLast30 };
   }
 
   private async users(now: Date) {

@@ -105,6 +105,16 @@ function catalogueLine(action: string, metadata: Metadata): string | null {
   return name ? `${doing} ${noun} ${name}` : `${doing} a ${noun}`;
 }
 
+const BOOKING_LINES: Record<string, string> = {
+  'admin.bookings.settings_updated': 'Changed the booking rules',
+  'admin.bookings.session_cancelled': 'Cancelled a study session',
+  'admin.bookings.no_show_reversed': 'Reversed a no-show',
+  'admin.bookings.late_cancellation_cleared': 'Cleared a late cancellation',
+  'admin.bookings.dispute_resolved': 'Resolved a no-show dispute',
+  'admin.bookings.restriction_added': 'Restricted a candidate from booking',
+  'admin.bookings.restriction_lifted': 'Lifted a booking restriction',
+};
+
 /** "Signed in from Lagos, NG", "Added exam MRCEM Primary"… or null to leave the event out. */
 export function describeActivity(
   action: string,
@@ -120,6 +130,8 @@ export function describeActivity(
   if (action.startsWith('admin.users.')) return userLine(action, metadata);
   if (action.startsWith('admin.emails.')) return emailLine(action, metadata);
   if (action === 'admin.matching.settings_updated') return 'Changed the matching rules';
+  const booking = BOOKING_LINES[action];
+  if (booking) return booking;
   return null;
 }
 
@@ -135,4 +147,5 @@ export const ACTIVITY_ACTIONS = [
   'admin.emails.branding_updated',
   ...Object.keys(EMAIL_IMAGE_LINES),
   'admin.matching.settings_updated',
+  ...Object.keys(BOOKING_LINES),
 ] as const;

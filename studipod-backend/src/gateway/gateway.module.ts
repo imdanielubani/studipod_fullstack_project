@@ -7,6 +7,7 @@ import { FirebaseModule } from '../integrations/firebase/firebase.module';
 import { GoogleModule } from '../integrations/google/google.module';
 import { AdminModule } from '../modules/admin/admin.module';
 import { CatalogueModule } from '../modules/catalogue/catalogue.module';
+import { BookingsModule } from '../modules/bookings/bookings.module';
 import { MatchingModule } from '../modules/matching/matching.module';
 import { UsersModule } from '../modules/users/users.module';
 import { AccountDeactivationController } from './account-deactivation/account-deactivation.controller';
@@ -34,6 +35,9 @@ import { PartnerRequestsService } from './partners/partner-requests.service';
 import { PartnersContextService } from './partners/partners-context.service';
 import { PartnersDiscoverService } from './partners/partners-discover.service';
 import { PartnersController } from './partners/partners.controller';
+import { SessionActionsService } from './sessions/session-actions.service';
+import { SessionsController } from './sessions/sessions.controller';
+import { SessionsService } from './sessions/sessions.service';
 import { SupportTicketsService } from './support/support-tickets.service';
 import { SupportContactController } from './support/support-contact.controller';
 import { SupportController } from './support/support.controller';
@@ -57,6 +61,7 @@ import { SupportController } from './support/support.controller';
     AdminModule,
     UsersModule,
     MatchingModule,
+    BookingsModule,
   ],
   controllers: [
     CandidateAuthController,
@@ -68,6 +73,7 @@ import { SupportController } from './support/support.controller';
     SupportContactController,
     AccountDeactivationController,
     PartnersController,
+    SessionsController,
   ],
   providers: [
     CandidateSessionService,
@@ -85,6 +91,8 @@ import { SupportController } from './support/support.controller';
     PartnersDiscoverService,
     PartnerRequestsService,
     PartnerConnectionsService,
+    SessionsService,
+    SessionActionsService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

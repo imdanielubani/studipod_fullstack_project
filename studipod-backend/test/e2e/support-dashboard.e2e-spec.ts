@@ -255,7 +255,7 @@ describe('Admin dashboard', () => {
 
     expect(view.now).toEqual({
       activeNow: { tracked: true, value: 2 },
-      sessionsInProgress: { tracked: false },
+      sessionsInProgress: { tracked: true, value: 0 },
       openTickets: { tracked: true, value: 3 },
     });
     expect(view.kpis).toEqual({
@@ -264,7 +264,7 @@ describe('Admin dashboard', () => {
       newRegistrations: { tracked: true, value: 2, previous30Days: 1 },
       activeSubscriptions: { tracked: false },
       monthlyRecurringRevenue: { tracked: false },
-      studySessions: { tracked: false },
+      studySessions: { tracked: true, value: 0 },
       videoMinutes: { tracked: false },
       openTickets: { tracked: true, value: 3, overdue: 1 },
     });

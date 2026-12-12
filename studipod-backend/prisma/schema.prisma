@@ -70,6 +70,11 @@ model Administrator {
   emailBrandingEdits    EmailBranding[]            @relation("EmailBrandingEditor")
   emailTemplateEdits    EmailTemplateOverride[]    @relation("EmailTemplateEditor")
   matchingSettingsEdits MatchingSettings[]         @relation("MatchingSettingsEditor")
+  bookingSettingsEdits  BookingSettings[]          @relation("BookingSettingsEditor")
+  sessionsCancelled     StudySession[]             @relation("SessionAdminCanceller")
+  sessionEvents         StudySessionEvent[]
+  disputesResolved      BookingDispute[]
+  restrictionsMade      BookingRestriction[]
 
   @@map("administrators")
 }
@@ -345,6 +350,14 @@ model User {
   reportsMade         UserReport[]               @relation("ReportMadeBy")
   reportsReceived     UserReport[]               @relation("ReportAgainst")
   matchingEvents      MatchingEvent[]
+  sessionsOrganised   StudySession[]             @relation("SessionOrganiser")
+  sessionsCancelled   StudySession[]             @relation("SessionCanceller")
+  sessionsRescheduled StudySession[]             @relation("SessionPendingProposer")
+  sessionSeats        StudySessionParticipant[]  @relation("SessionSeat")
+  noShowsMarked       StudySessionParticipant[]  @relation("NoShowMarker")
+  sessionEvents       StudySessionEvent[]
+  bookingDisputes     BookingDispute[]
+  bookingRestriction  BookingRestriction?
 
   @@index([status, createdAt])
   @@map("users")
@@ -1056,4 +1069,229 @@ model MatchingEvent {
   @@index([kind, createdAt])
   @@index([userId, kind, createdAt])
   @@map("matching_events")
+}
+
+/// Booking rules (admin Bookings › Booking settings). One row with id 1; no row means the
+/// defaults in code (src/modules/bookings/bookings.constants.ts).
+model BookingSettings {
+  id          Int      @id @default(1) @db.SmallInt
+  /// Every rule, validated by the API before saving; keys missing here use the defaults.
+  rules       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("BookingSettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("booking_settings")
+}
+
+enum StudySessionStatus {
+  PROPOSED
+  CONFIRMED
+  /// Confirmed and past its end. Confirmed rows past ends_at are swept to this lazily.
+  COMPLETED
+  CANCELLED
+  DECLINED
+  /// Not answered before expires_at. Proposed rows past it are swept to this lazily.
+  EXPIRED
+  NO_SHOW
+  /// The organiser took the proposal back before anyone answered. Never listed.
+  WITHDRAWN
+}
+
+enum StudySessionVisibility {
+  PRIVATE
+  GROUP
+  OPEN
+}
+
+enum StudySessionKind {
+  BOOKED
+  /// Practise now: starts when the invitee accepts.
+  INSTANT
+}
+
+enum SessionCancelReason {
+  CAME_UP
+  UNWELL
+  WORK
+  OTHER
+  ADMIN
+}
+
+enum SessionParticipantRole {
+  ORGANISER
+  INVITEE
+}
+
+enum SessionParticipantResponse {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+/// A study session between candidates (webapp Sessions). Times are UTC.
+model StudySession {
+  id                  String                 @id @default(uuid(7)) @db.Uuid
+  organiserId         String                 @map("organiser_id") @db.Uuid
+  title               String                 @db.VarChar(120)
+  subject             String                 @db.VarChar(120)
+  examId              String                 @map("exam_id") @db.VarChar(80)
+  kind                StudySessionKind       @default(BOOKED)
+  visibility          StudySessionVisibility @default(PRIVATE)
+  status              StudySessionStatus     @default(PROPOSED)
+  startsAt            DateTime               @map("starts_at") @db.Timestamptz(3)
+  endsAt              DateTime               @map("ends_at") @db.Timestamptz(3)
+  minutes             Int                    @db.SmallInt
+  /// Proposed sessions lapse at this time.
+  expiresAt           DateTime?              @map("expires_at") @db.Timestamptz(3)
+  /// The organiser’s message with the proposal. Private to the participants.
+  message             String?                @db.VarChar(500)
+  /// A new time someone suggested, waiting for the others. The old time stands until then.
+  pendingStartsAt     DateTime?              @map("pending_starts_at") @db.Timestamptz(3)
+  pendingEndsAt       DateTime?              @map("pending_ends_at") @db.Timestamptz(3)
+  pendingProposedById String?                @map("pending_proposed_by_id") @db.Uuid
+  pendingProposedAt   DateTime?              @map("pending_proposed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?              @map("cancelled_at") @db.Timestamptz(3)
+  cancelledById       String?                @map("cancelled_by_id") @db.Uuid
+  cancelledByAdminId  String?                @map("cancelled_by_admin_id") @db.Uuid
+  cancelReason        SessionCancelReason?   @map("cancel_reason")
+  /// Shared with the other participants; never returned to administrators.
+  cancelMessage       String?                @map("cancel_message") @db.VarChar(500)
+  cancelIsLate        Boolean                @default(false) @map("cancel_is_late")
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organiser          User                      @relation("SessionOrganiser", fields: [organiserId], references: [id], onDelete: Cascade)
+  pendingProposedBy  User?                     @relation("SessionPendingProposer", fields: [pendingProposedById], references: [id], onDelete: SetNull)
+  cancelledBy        User?                     @relation("SessionCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
+  cancelledByAdmin   Administrator?            @relation("SessionAdminCanceller", fields: [cancelledByAdminId], references: [id], onDelete: SetNull)
+  participants       StudySessionParticipant[]
+  events             StudySessionEvent[]
+  disputes           BookingDispute[]
+
+  @@index([organiserId, createdAt])
+  @@index([status, startsAt])
+  @@index([status, expiresAt])
+  @@index([status, endsAt])
+  @@index([startsAt])
+  @@index([cancelledAt])
+  @@index([pendingProposedById])
+  @@index([cancelledById])
+  @@index([cancelledByAdminId])
+  @@map("study_sessions")
+}
+
+/// Everyone in a session, the organiser included.
+model StudySessionParticipant {
+  sessionId          String                     @map("session_id") @db.Uuid
+  userId             String                     @map("user_id") @db.Uuid
+  role               SessionParticipantRole
+  response           SessionParticipantResponse @default(PENDING)
+  respondedAt        DateTime?                  @map("responded_at") @db.Timestamptz(3)
+  /// Left a group session that carried on without them.
+  leftAt             DateTime?                  @map("left_at") @db.Timestamptz(3)
+  /// Cancelled within the late window: a strike unless cleared.
+  lateCancellationAt DateTime?                  @map("late_cancellation_at") @db.Timestamptz(3)
+  lateClearedAt      DateTime?                  @map("late_cleared_at") @db.Timestamptz(3)
+  /// Marked as a no-show by another participant: a strike unless reversed.
+  noShowAt           DateTime?                  @map("no_show_at") @db.Timestamptz(3)
+  noShowMarkedById   String?                    @map("no_show_marked_by_id") @db.Uuid
+  noShowReversedAt   DateTime?                  @map("no_show_reversed_at") @db.Timestamptz(3)
+
+  session      StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user         User         @relation("SessionSeat", fields: [userId], references: [id], onDelete: Cascade)
+  noShowMarker User?        @relation("NoShowMarker", fields: [noShowMarkedById], references: [id], onDelete: SetNull)
+
+  @@id([sessionId, userId])
+  @@index([userId, response])
+  @@index([noShowAt])
+  @@index([lateCancellationAt])
+  @@index([noShowMarkedById])
+  @@map("study_session_participants")
+}
+
+enum StudySessionEventKind {
+  PROPOSED
+  CONFIRMED
+  NEW_TIME_PROPOSED
+  NEW_TIME_ACCEPTED
+  NEW_TIME_DECLINED
+  DECLINED
+  WITHDRAWN
+  CANCELLED
+  NO_SHOW
+  NO_SHOW_REVERSED
+  LATE_CANCELLATION_CLEARED
+  DISPUTED
+  DISPUTE_RESOLVED
+}
+
+/// The session timeline. Expiry and completion come from the session itself.
+model StudySessionEvent {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  sessionId    String                @map("session_id") @db.Uuid
+  kind         StudySessionEventKind
+  actorUserId  String?               @map("actor_user_id") @db.Uuid
+  actorAdminId String?               @map("actor_admin_id") @db.Uuid
+  /// Administrator notes only; candidates’ messages are never stored here.
+  note         String?               @db.VarChar(500)
+  data         Json?
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session    StudySession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  actorUser  User?          @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorAdmin Administrator? @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+  @@index([actorUserId])
+  @@index([actorAdminId])
+  @@map("study_session_events")
+}
+
+enum BookingDisputeStatus {
+  OPEN
+  UPHELD
+  REVERSED
+}
+
+/// A candidate saying a no-show marked against them was wrong. Addressed to StudiPod.
+model BookingDispute {
+  id             String               @id @default(uuid(7)) @db.Uuid
+  sessionId      String               @map("session_id") @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  message        String?              @db.VarChar(1000)
+  status         BookingDisputeStatus @default(OPEN)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  resolvedById   String?              @map("resolved_by_id") @db.Uuid
+  resolutionNote String?              @map("resolution_note") @db.VarChar(500)
+
+  session    StudySession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resolvedBy Administrator? @relation(fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, userId])
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([resolvedById])
+  @@map("booking_disputes")
+}
+
+/// A candidate who may not propose sessions until `until` (admin Bookings › Problems).
+model BookingRestriction {
+  userId      String   @id @map("user_id") @db.Uuid
+  until       DateTime @db.Timestamptz(3)
+  note        String   @db.VarChar(500)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdBy Administrator? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([until])
+  @@index([createdById])
+  @@map("booking_restrictions")
 }

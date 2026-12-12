@@ -31,7 +31,7 @@ export class AdminDashboardController {
   @ApiOperation({
     summary: 'Get the dashboard overview',
     description:
-      'Counts and short lists read from real records at the time of the request: candidates (users.view), support tickets (tickets.view) and recent administrator activity (audit.view). Parts the administrator’s role can’t open are left out of the response. Payments, subscriptions, study sessions and video are not recorded yet and come back as `{ "tracked": false }` (with billing.view, bookings.view or video.view). The dashboard asks again every minute.',
+      'Counts and short lists read from real records at the time of the request: candidates (users.view), study sessions (bookings.view), support tickets (tickets.view) and recent administrator activity (audit.view). Parts the administrator’s role can’t open are left out of the response. Payments, subscriptions and video are not recorded yet and come back as `{ "tracked": false }` (with billing.view or video.view). The dashboard asks again every minute.',
   })
   @ApiDataResponse(HttpStatus.OK, DashboardDoc, 'The overview.')
   @ApiErrorResponses(E.unauthenticated, FORBIDDEN, E.rateLimited)
