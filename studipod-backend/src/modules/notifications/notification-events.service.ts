@@ -14,6 +14,11 @@ export interface SentMessage {
   readonly messageId: string;
   readonly senderId: string;
   readonly recipientId: string;
+  /**
+   * The one message of a message request: it isn't marked delivered when the recipient is
+   * online (its sender gets no ticks until it is accepted).
+   */
+  readonly isRequest?: boolean;
 }
 
 export type SessionNoticeKey = Extract<
@@ -65,7 +70,7 @@ export class NotificationEvents {
     await this.safely('message sent', async () => {
       const { conversationId, messageId, senderId, recipientId } = message;
       this.realtime.messageCreated([senderId, recipientId], { conversationId, messageId });
-      if (await this.presence.isOnline(recipientId)) {
+      if (!message.isRequest && (await this.presence.isOnline(recipientId))) {
         const { count } = await this.prisma.message.updateMany({
           where: { id: messageId, deliveredAt: null },
           data: { deliveredAt: new Date() },
@@ -123,6 +128,17 @@ export class NotificationEvents {
         select: { id: true },
       });
       if (latest) this.realtime.messageUpdated(otherId, { conversationId, messageId: latest.id });
+    });
+  }
+
+  /**
+   * A message request read or deleted: its notice is read and this person's other tabs
+   * update. Its sender isn't told.
+   */
+  async readWithoutReceipt(userId: string, conversationId: string): Promise<void> {
+    await this.safely('request read', async () => {
+      await this.notifications.readConversation(userId, conversationId);
+      this.realtime.conversationUpdated(userId, { conversationId });
     });
   }
 

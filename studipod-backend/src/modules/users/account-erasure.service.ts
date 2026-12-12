@@ -16,8 +16,9 @@ export const ACCOUNT_ERASED_AUDIT = 'admin.users.account_erased';
 
 /**
  * Erases accounts whose approved deactivation passed its 30 days without the person
- * signing in again. Runs every hour; deleting is idempotent, so overlapping runs on
- * several instances are harmless.
+ * signing in again: the account and its conversations go (both people's messages in them),
+ * with the profile photo and the files sent in those conversations. Runs every hour;
+ * deleting is idempotent, so overlapping runs on several instances are harmless.
  */
 @Injectable()
 export class AccountErasureService {
@@ -42,12 +43,18 @@ export class AccountErasureService {
     });
     let erased = 0;
     for (const { userId, user } of due) {
+      // Read before the delete: the conversations' messages and files go with the account.
+      const files = await this.prisma.messageAttachment.findMany({
+        where: { message: { conversation: { OR: [{ userAId: userId }, { userBId: userId }] } } },
+        select: { storageKey: true },
+      });
       const { count } = await this.prisma.user.deleteMany({
         where: { id: userId, status: UserStatus.DEACTIVATED },
       });
       if (count === 0) continue;
       erased += 1;
       if (user.photoKey) await this.storage.deletePublicObjectSafely(user.photoKey);
+      for (const file of files) await this.storage.deletePrivateObjectSafely(file.storageKey);
       await this.audit.recordSafely({
         action: ACCOUNT_ERASED_AUDIT,
         outcome: AuditOutcome.SUCCESS,

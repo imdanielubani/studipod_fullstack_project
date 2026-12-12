@@ -1,7 +1,7 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { ConfigType } from '@nestjs/config';
 import type { storageConfig } from '../../config/storage.config';
-import { isStorageConfigured, ObjectStorage } from './object-storage';
+import { inlineDisposition, isStorageConfigured, ObjectStorage } from './object-storage';
 
 type Settings = ConfigType<typeof storageConfig>;
 
@@ -94,5 +94,50 @@ describe('ObjectStorage', () => {
       }),
     ).rejects.toThrow('Object storage is not configured');
     await expect(storage.deletePublicObjectSafely('k')).resolves.toBeUndefined();
+  });
+
+  it('keeps private files in the private bucket, never cached', async () => {
+    const send = jest.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never);
+    const storage = new ObjectStorage(CONFIGURED);
+    expect(storage.isPrivateConfigured()).toBe(true);
+    await storage.putPrivateObject({
+      key: 'messages/c/1.pdf',
+      body: Buffer.from('%PDF-'),
+      contentType: 'application/pdf',
+    });
+    expect((send.mock.calls[0]?.[0] as PutObjectCommand).input).toMatchObject({
+      Bucket: 'private',
+      Key: 'messages/c/1.pdf',
+      CacheControl: 'private, max-age=0, no-store',
+    });
+    await storage.deletePrivateObjectSafely('messages/c/1.pdf');
+    expect((send.mock.calls[1]?.[0] as DeleteObjectCommand).input).toEqual({
+      Bucket: 'private',
+      Key: 'messages/c/1.pdf',
+    });
+    expect(new ObjectStorage({ ...CONFIGURED, privateBucket: '' }).isPrivateConfigured()).toBe(
+      false,
+    );
+  });
+
+  it('signs the same private link for a whole window, valid for at least one more', async () => {
+    const storage = new ObjectStorage(CONFIGURED);
+    const file = { fileName: 'notes.pdf', contentType: 'application/pdf' };
+    const early = await storage.signedPrivateUrl('messages/c/1.pdf', file, new Date(1_000_000));
+    const late = await storage.signedPrivateUrl('messages/c/1.pdf', file, new Date(1_199_000));
+    expect(late.url).toBe(early.url);
+    expect(early.expiresAt.toISOString()).toBe(new Date(1_500_000).toISOString());
+    const url = new URL(early.url);
+    expect(url.pathname).toBe('/private/messages/c/1.pdf');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('600');
+    expect(url.searchParams.get('response-content-disposition')).toBe(
+      inlineDisposition('notes.pdf'),
+    );
+  });
+
+  it('names files safely for every browser', () => {
+    expect(inlineDisposition('Résumé "final".pdf')).toBe(
+      `inline; filename="R_sum_ _final_.pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%22final%22.pdf`,
+    );
   });
 });

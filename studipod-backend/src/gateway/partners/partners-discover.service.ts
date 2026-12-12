@@ -3,6 +3,8 @@ import { PrismaService } from '../../database/prisma.service';
 import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
 import { scoreContext } from '../../modules/matching/match-reasons';
 import { scoreMatch, type MatchResult } from '../../modules/matching/match-score';
+import { conversationPair } from '../../modules/conversations/conversation-pair';
+import { acceptsRequests } from '../../modules/messaging/message-policy';
 import {
   MatchingPoolService,
   type CandidateAnswers,
@@ -169,7 +171,30 @@ export class PartnersDiscoverService {
     const { answers } = await this.context.viewer(userId);
     const found = await this.reachable(userId, answers, otherId, ctx);
     await this.prisma.matchingEvent.create({ data: { userId, kind: 'PROFILE_VIEWED' } });
-    return profileView(found.member, found.result, found.relation.relation, found.relation, ctx);
+    const canMessage =
+      found.relation.relation === 'connected' || (await this.canRequest(userId, otherId));
+    return {
+      ...profileView(found.member, found.result, found.relation.relation, found.relation, ctx),
+      canMessage,
+    };
+  }
+
+  /**
+   * Whether the viewer can open a conversation with someone who isn't their partner: a
+   * message request or an accepted one already joins them, or the other person's "Who can
+   * message you" allows a new request. Blocks were ruled out before.
+   */
+  private async canRequest(userId: string, otherId: string): Promise<boolean> {
+    const [userAId, userBId] = conversationPair(userId, otherId);
+    const [conversation, other] = await Promise.all([
+      this.prisma.conversation.findUnique({
+        where: { userAId_userBId: { userAId, userBId } },
+        select: { requesterId: true, acceptedAt: true },
+      }),
+      this.prisma.user.findUnique({ where: { id: otherId }, select: { whoCanMessage: true } }),
+    ]);
+    if (conversation?.acceptedAt || conversation?.requesterId) return true;
+    return other !== null && acceptsRequests(other.whoCanMessage);
   }
 
   /**

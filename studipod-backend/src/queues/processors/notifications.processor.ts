@@ -103,6 +103,37 @@ export class NotificationsProcessor {
     }
   }
 
+  /** A message request this person deleted, or a conversation with someone blocked either way. */
+  private async isUnwanted(userId: string, conversationId: string): Promise<boolean> {
+    const row = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: {
+        userAId: true,
+        userBId: true,
+        requesterId: true,
+        declinedAt: true,
+        acceptedAt: true,
+      },
+    });
+    if (!row) return true;
+    const declined =
+      row.requesterId !== null &&
+      row.requesterId !== userId &&
+      row.declinedAt !== null &&
+      row.acceptedAt === null;
+    if (declined) return true;
+    const otherId = row.userAId === userId ? row.userBId : row.userAId;
+    const blocks = await this.prisma.userBlock.count({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: otherId },
+          { blockerId: otherId, blockedId: userId },
+        ],
+      },
+    });
+    return blocks > 0;
+  }
+
   /** 15 minutes after a message: an email only when it is still unread. */
   async messageEmail(job: ProcessedJob<MessageEmailJob>): Promise<unknown> {
     const { userId, conversationId } = job.data;
@@ -111,6 +142,7 @@ export class NotificationsProcessor {
       select: { lastReadAt: true, mutedAt: true },
     });
     if (!member || member.mutedAt) return { status: 'skipped' };
+    if (await this.isUnwanted(userId, conversationId)) return { status: 'skipped' };
     const unread = await this.prisma.message.findMany({
       where: {
         conversationId,

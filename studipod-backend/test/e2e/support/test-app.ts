@@ -13,7 +13,9 @@ import { GoogleSignInVerifier } from '../../../src/integrations/google/google-si
 import type { SignInVerification } from '../../../src/integrations/sign-in-identity';
 import {
   ObjectStorage,
+  type PrivateObject,
   type PublicObject,
+  type SignedLink,
 } from '../../../src/integrations/cloudflare-r2/object-storage';
 import { SUPER_ADMIN_ROLE } from '../../../src/modules/admin/permissions/permission-catalogue';
 import {
@@ -71,10 +73,14 @@ export class CapturingEmailService {
 
 export const TEST_MEDIA_URL = 'https://media.test';
 
-/** Keeps public objects in memory instead of Cloudflare R2. */
+export const TEST_PRIVATE_URL = 'https://private.test';
+
+/** Keeps public and private objects in memory instead of Cloudflare R2. */
 export class MemoryObjectStorage {
   readonly objects = new Map<string, PublicObject>();
+  readonly privateObjects = new Map<string, PrivateObject>();
   configured = true;
+  privateConfigured = true;
 
   isConfigured(): boolean {
     return this.configured;
@@ -96,6 +102,30 @@ export class MemoryObjectStorage {
 
   publicUrlOrNull(key: string | null): string | null {
     return key ? this.publicUrl(key) : null;
+  }
+
+  isPrivateConfigured(): boolean {
+    return this.privateConfigured;
+  }
+
+  putPrivateObject(object: PrivateObject): Promise<void> {
+    this.privateObjects.set(object.key, object);
+    return Promise.resolve();
+  }
+
+  deletePrivateObjectSafely(key: string): Promise<void> {
+    this.privateObjects.delete(key);
+    return Promise.resolve();
+  }
+
+  /** Signed in 5 minute windows and valid for two, like the real one. */
+  signedPrivateUrl(key: string, _file: unknown, now: Date = new Date()): Promise<SignedLink> {
+    const windowMs = 300_000;
+    const start = Math.floor(now.getTime() / windowMs) * windowMs;
+    return Promise.resolve({
+      url: `${TEST_PRIVATE_URL}/${key}?signed=${start}`,
+      expiresAt: new Date(start + 2 * windowMs),
+    });
   }
 }
 
@@ -253,6 +283,8 @@ export async function resetState({
   email.sent.length = 0;
   storage.objects.clear();
   storage.configured = true;
+  storage.privateObjects.clear();
+  storage.privateConfigured = true;
   firebase.tokens.clear();
   firebase.configured = true;
   google.codes.clear();

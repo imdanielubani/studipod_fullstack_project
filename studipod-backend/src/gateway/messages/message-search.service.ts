@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../database/prisma/generated/client';
 import { PrismaService } from '../../database/prisma.service';
+import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { MESSAGING_RULES as RULES } from '../../modules/messaging/messaging.constants';
 import type { SearchMessagesQueryDto } from './dto/messages.dto';
 import { messageNotFound } from './messages.errors';
@@ -36,13 +37,17 @@ export function likePattern(words: string): string {
 }
 
 /**
- * Search in Messages: the candidate's own conversations, newest match first. Messages they
- * deleted for themselves, messages deleted for everyone and messages StudiPod removed are
- * never found. Edited messages match their current text.
+ * Search in Messages: the candidate's own conversations, newest match first, by text or file
+ * name. Messages they deleted for themselves, messages deleted for everyone, messages StudiPod
+ * removed and message requests they deleted are never found. Edited messages match their
+ * current text.
  */
 @Injectable()
 export class MessageSearchService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: ObjectStorage,
+  ) {}
 
   async search(userId: string, query: SearchMessagesQueryDto): Promise<SearchPageView> {
     const limit = RULES.searchPageSize;
@@ -59,6 +64,7 @@ export class MessageSearchService {
       cursor = Prisma.sql`AND (m.created_at < ${before.createdAt}
         OR (m.created_at = ${before.createdAt} AND m.id < ${before.id}::uuid))`;
     }
+    const pattern = likePattern(query.q);
     const rows = await this.prisma.$queryRaw<MatchRow[]>`
       SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at,
              m.delivered_at, m.seen_at, m.removed_at, m.edited_at, m.deleted_at, m.reply_to_id
@@ -67,7 +73,22 @@ export class MessageSearchService {
       WHERE (c.user_a_id = ${userId}::uuid OR c.user_b_id = ${userId}::uuid)
         AND m.removed_at IS NULL
         AND m.deleted_at IS NULL
-        AND m.body ILIKE ${likePattern(query.q)}
+        AND (
+          m.body ILIKE ${pattern}
+          OR EXISTS (
+            SELECT 1 FROM message_attachments a
+            WHERE a.message_id = m.id AND a.file_name ILIKE ${pattern}
+          )
+        )
+        AND NOT (
+          c.declined_at IS NOT NULL
+          AND c.accepted_at IS NULL
+          AND c.requester_id <> ${userId}::uuid
+          AND NOT EXISTS (
+            SELECT 1 FROM partnerships p
+            WHERE p.user_a_id = c.user_a_id AND p.user_b_id = c.user_b_id AND p.ended_at IS NULL
+          )
+        )
         AND NOT EXISTS (
           SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = ${userId}::uuid
         )
@@ -75,7 +96,7 @@ export class MessageSearchService {
       ORDER BY m.created_at DESC, m.id DESC
       LIMIT ${limit + 1}`;
     const shown = rows.slice(0, limit);
-    const views = await messageViews(this.prisma, shown.map(toMessageRow), userId);
+    const views = await messageViews(this.prisma, this.storage, shown.map(toMessageRow), userId);
     return {
       items: shown.flatMap((row, index) => {
         const message = views[index];

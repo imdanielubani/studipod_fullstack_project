@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { otherMember } from '../../modules/conversations/conversation-pair';
 import { MESSAGING_RULES as RULES } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
@@ -12,9 +13,10 @@ import {
   notEditable,
   restricted,
 } from './messages.errors';
-import { MessagesService } from './messages.service';
+import { MessagesService, type ConversationRow } from './messages.service';
 
 interface Target {
+  readonly conversation: ConversationRow;
   readonly message: MessageRow;
   readonly partnerId: string;
 }
@@ -31,6 +33,7 @@ export class MessageChangesService {
     private readonly messages: MessagesService,
     private readonly cases: ModerationCasesService,
     private readonly events: NotificationEvents,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async edit(
@@ -39,10 +42,17 @@ export class MessageChangesService {
     messageId: string,
     text: string,
   ): Promise<MessageView> {
-    const { message, partnerId } = await this.target(userId, conversationId, messageId);
+    const { conversation, message, partnerId } = await this.target(
+      userId,
+      conversationId,
+      messageId,
+    );
     const now = new Date();
     this.ownChange(message, userId, now, RULES.editWindowMs, 'edit');
-    await this.canWrite(userId, partnerId, now);
+    // A file's caption can change; a file sent without one has no words to edit.
+    if (message.body === '') throw notEditable('Only a message’s words can be edited.');
+    // The sender may still correct their one message while a request waits.
+    await this.canWrite(userId, conversation, now, { allowOwnRequest: true });
     const body = text.trim();
     if (body.length === 0 || body.length > RULES.textMax) {
       throw invalidField('text', 'length', 'Write a message of up to 2000 characters.');
@@ -87,11 +97,15 @@ export class MessageChangesService {
     messageId: string,
     emoji: string,
   ): Promise<MessageView> {
-    const { message, partnerId } = await this.target(userId, conversationId, messageId);
+    const { conversation, message, partnerId } = await this.target(
+      userId,
+      conversationId,
+      messageId,
+    );
     if (message.removedAt || message.deletedAt) {
       throw notEditable('You can’t react to this message.');
     }
-    await this.canWrite(userId, partnerId, new Date());
+    await this.canWrite(userId, conversation, new Date());
     await this.prisma.messageReaction.upsert({
       where: { messageId_userId: { messageId: message.id, userId } },
       create: { messageId: message.id, userId, emoji },
@@ -118,7 +132,7 @@ export class MessageChangesService {
       where: { id: messageId, conversationId },
     });
     if (!message) throw messageNotFound();
-    return { message, partnerId: otherMember(conversation, userId) };
+    return { conversation, message, partnerId: otherMember(conversation, userId) };
   }
 
   /** Only the sender, only while the message shows, only within the window. */
@@ -148,11 +162,23 @@ export class MessageChangesService {
     }
   }
 
-  /** The same rules as sending: not restricted, still partners, no block, an active account. */
-  private async canWrite(userId: string, partnerId: string, now: Date): Promise<void> {
+  /**
+   * The same rules as sending: not restricted, still partners (or an accepted request), no
+   * block, an active account. `allowOwnRequest`: the request this person sent may wait.
+   */
+  private async canWrite(
+    userId: string,
+    conversation: ConversationRow,
+    now: Date,
+    options: { readonly allowOwnRequest?: boolean } = {},
+  ): Promise<void> {
     const restriction = await this.cases.activeRestriction(userId, now);
     if (restriction) throw restricted(restriction.until);
-    if (await this.messages.writeCheck(userId, partnerId, now)) throw notAllowed();
+    const reason = await this.messages.writeCheck(userId, conversation, now);
+    if (!reason) return;
+    const isOwnRequest = conversation.requesterId === userId && reason === 'requestPending';
+    if (options.allowOwnRequest && isOwnRequest) return;
+    throw notAllowed();
   }
 
   private async reload(messageId: string, userId: string): Promise<MessageView> {
@@ -162,7 +188,7 @@ export class MessageChangesService {
   }
 
   private async view(row: MessageRow, userId: string): Promise<MessageView> {
-    const [view] = await messageViews(this.prisma, [row], userId);
+    const [view] = await messageViews(this.prisma, this.storage, [row], userId);
     if (!view) throw messageNotFound();
     return view;
   }

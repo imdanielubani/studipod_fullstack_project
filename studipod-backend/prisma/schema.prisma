@@ -317,38 +317,40 @@ enum UserStatus {
 
 /// A candidate account (the webapp's user).
 model User {
-  id                    String     @id @default(uuid(7)) @db.Uuid
+  id                    String        @id @default(uuid(7)) @db.Uuid
   /// Case-insensitive (citext).
-  email                 String     @unique @db.Citext
-  firstName             String     @map("first_name") @db.VarChar(100)
-  lastName              String     @map("last_name") @db.VarChar(100)
+  email                 String        @unique @db.Citext
+  firstName             String        @map("first_name") @db.VarChar(100)
+  lastName              String        @map("last_name") @db.VarChar(100)
   /// Argon2id hash. Null for accounts that only sign in with Google or Apple.
-  passwordHash          String?    @map("password_hash")
-  status                UserStatus @default(ACTIVE)
-  emailVerifiedAt       DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  passwordHash          String?       @map("password_hash")
+  status                UserStatus    @default(ACTIVE)
+  emailVerifiedAt       DateTime?     @map("email_verified_at") @db.Timestamptz(3)
   /// When the candidate accepted the Terms and Privacy Policy at sign-up.
-  termsAcceptedAt       DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
-  passwordChangedAt     DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  termsAcceptedAt       DateTime?     @map("terms_accepted_at") @db.Timestamptz(3)
+  passwordChangedAt     DateTime?     @map("password_changed_at") @db.Timestamptz(3)
   /// Object key of the profile photo in the public storage bucket; a new key on every change.
-  photoKey              String?    @map("photo_key") @db.VarChar(255)
+  photoKey              String?       @map("photo_key") @db.VarChar(255)
   /// Profile set-up finished; until then the webapp sends the candidate to onboarding.
-  onboardingCompletedAt DateTime?  @map("onboarding_completed_at") @db.Timestamptz(3)
+  onboardingCompletedAt DateTime?     @map("onboarding_completed_at") @db.Timestamptz(3)
   /// The Home welcome and tour were seen (skipped or finished); shown once per account.
-  homeIntroSeenAt       DateTime?  @map("home_intro_seen_at") @db.Timestamptz(3)
-  lastActiveAt          DateTime?  @map("last_active_at") @db.Timestamptz(3)
+  homeIntroSeenAt       DateTime?     @map("home_intro_seen_at") @db.Timestamptz(3)
+  lastActiveAt          DateTime?     @map("last_active_at") @db.Timestamptz(3)
   /// Messages: others may see when this person is online and when they were last seen.
   /// Off also hides everyone else's online status from them.
-  showOnlineStatus      Boolean    @default(true) @map("show_online_status")
+  showOnlineStatus      Boolean       @default(true) @map("show_online_status")
+  /// Messages: who may send this person a message request (Settings › Privacy).
+  whoCanMessage         MessagePolicy @default(EVERYONE) @map("who_can_message")
   /// Messages: when their last app connection opened or closed (the "Last seen" time).
-  lastSeenAt            DateTime?  @map("last_seen_at") @db.Timestamptz(3)
+  lastSeenAt            DateTime?     @map("last_seen_at") @db.Timestamptz(3)
   /// When the status last changed to SUSPENDED or BLOCKED; null while ACTIVE.
-  restrictedAt          DateTime?  @map("restricted_at") @db.Timestamptz(3)
+  restrictedAt          DateTime?     @map("restricted_at") @db.Timestamptz(3)
   /// Why: a block reason key (see admin-users.constants.ts) or the suspension trigger.
-  restrictionReason     String?    @map("restriction_reason") @db.VarChar(40)
+  restrictionReason     String?       @map("restriction_reason") @db.VarChar(40)
   /// The administrator's details for a block. Never shown to the candidate.
-  restrictionDetails    String?    @map("restriction_details") @db.VarChar(1000)
-  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  restrictionDetails    String?       @map("restriction_details") @db.VarChar(1000)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions            UserSession[]
   emailVerification   UserEmailVerification?
@@ -1346,6 +1348,14 @@ model Conversation {
   userBId       String    @map("user_b_id") @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
+  /// A message request: the member (user A or B) who wrote first without being partners.
+  requesterId   String?   @map("requester_id") @db.Uuid
+  /// When the request's one message was sent (counts towards the daily limit).
+  requestedAt   DateTime? @map("requested_at") @db.Timestamptz(3)
+  /// The other member accepted the request: both can write from then on.
+  acceptedAt    DateTime? @map("accepted_at") @db.Timestamptz(3)
+  /// The other member deleted the request: it is gone for them; the requester isn't told.
+  declinedAt    DateTime? @map("declined_at") @db.Timestamptz(3)
 
   userA    User                 @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
   userB    User                 @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
@@ -1355,6 +1365,7 @@ model Conversation {
   @@unique([userAId, userBId])
   @@index([userBId])
   @@index([lastMessageAt])
+  @@index([requesterId, requestedAt])
   @@map("conversations")
 }
 
@@ -1405,6 +1416,7 @@ model Message {
   reports      UserReportMessage[]
   edits        MessageEdit[]
   reactions    MessageReaction[]
+  attachment   MessageAttachment?
 
   @@index([conversationId, createdAt])
   @@index([senderId, createdAt])
@@ -1439,6 +1451,38 @@ model MessageReaction {
   @@id([messageId, userId])
   @@index([userId])
   @@map("message_reactions")
+}
+
+/// Who may send someone a message request (people who aren't their partners).
+enum MessagePolicy {
+  /// Any candidate on StudiPod.
+  EVERYONE
+  /// Partners and members of a study group they share (partners only until groups exist).
+  PARTNERS_GROUPS
+  /// Partners only: nobody else can start a conversation.
+  PARTNERS
+}
+
+/// The one file a message carries: an image (re-saved without metadata) or a PDF, kept in
+/// the private bucket and only ever shown through short-lived signed links.
+model MessageAttachment {
+  messageId   String   @id @map("message_id") @db.Uuid
+  /// Object key in the private bucket.
+  storageKey  String   @map("storage_key") @db.VarChar(255)
+  /// "image" or "pdf".
+  kind        String   @db.VarChar(8)
+  contentType String   @map("content_type") @db.VarChar(64)
+  /// The name shown and used when it is opened (cleaned of paths and control characters).
+  fileName    String   @map("file_name") @db.VarChar(120)
+  sizeBytes   Int      @map("size_bytes")
+  /// Images only, after rotation.
+  width       Int?
+  height      Int?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("message_attachments")
 }
 
 /// "Delete for me": the message is hidden for this person only.

@@ -27,9 +27,9 @@ Events are delivery hints: payloads carry ids only and the clients re-sync over 
 | `/admin`         | `admin:<adminId>`, `admin:broadcast`, `admin:moderation`, `admin:notifications` | `moderation:summary {open}` (to `admin:moderation`), `notifications:failed {deliveryId}` (to `admin:notifications`)                                                                           |
 
 - `admin:moderation` holds admins with `moderation.manage` or `moderation.messages`; `admin:notifications` holds admins with `notifications.view` (a subset of `admin:broadcast`).
-- `message:created` goes to both people; `message:updated` to the sender when the recipient's app received or read it, to the person who deleted a message for themselves, and to both people when a message is edited, deleted for everyone or reacted to; `conversation:updated` for mute, archive, mark unread, read, blocks and messaging restrictions.
+- `message:created` goes to both people; `message:updated` to the sender when the recipient's app received or read it, to the person who deleted a message for themselves, and to both people when a message is edited, deleted for everyone or reacted to; `conversation:updated` for mute, archive, mark unread, read, blocks, messaging restrictions, and a message request accepted (both people) or deleted (only the person who deleted it). A message request's message isn't marked delivered when the recipient is online.
 
-- `presence:updated` goes to everyone the person has a conversation with when their first `/chat` socket opens or their last one closes, and to them and those people when they change "show online status" (`PATCH /v1/messages/presence`). Clients reload the conversation list, which carries `partner.presence`.
+- `presence:updated` goes to everyone the person has a conversation with (not across a message request that hasn't been accepted) when their first `/chat` socket opens or their last one closes, and to them and those people when they change "show online status" (`PATCH /v1/messages/presence`). Clients reload the conversation list, which carries `partner.presence`.
 
 ## Writes go through REST
 
@@ -43,7 +43,7 @@ Messages shows it as "Online", else "Last seen …" from `users.last_seen_at` (s
 
 ## Typing
 
-A client sends `typing {conversationId}` on `/chat` while its composer changes (at most every 2 seconds). The gateway drops anything sooner than 2 seconds after the last one for that conversation, checks the sender is in the conversation and that neither person blocked the other (cached per socket for a minute), and emits `typing {conversationId}` to the other person's room only. Clients show "… is typing" for 4 quiet seconds, or until the message arrives. Nothing is stored.
+A client sends `typing {conversationId}` on `/chat` while its composer changes (at most every 2 seconds). The gateway drops anything sooner than 2 seconds after the last one for that conversation, checks the sender is in the conversation, that they are partners or accepted a message request, and that neither person blocked the other (cached per socket for a minute), and emits `typing {conversationId}` to the other person's room only. Clients show "… is typing" for 4 quiet seconds, or until the message arrives. Nothing is stored.
 
 ## Scaling
 

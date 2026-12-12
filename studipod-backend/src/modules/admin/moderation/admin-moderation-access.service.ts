@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestContext } from '../../../common/utils/request-context';
 import { PrismaService } from '../../../database/prisma.service';
+import { ObjectStorage } from '../../../integrations/cloudflare-r2/object-storage';
+import {
+  attachmentView,
+  ATTACHMENT_SELECT,
+  signedLinks,
+  type AttachmentView,
+} from '../../messaging/message-attachment-views';
 import type {
   ModerationCase,
   ModerationChallenge,
@@ -38,6 +45,8 @@ export interface ReportedMessagesView {
     readonly deletedBySenderAt: string | null;
     /** Its text before each edit, oldest first, with when it was replaced. */
     readonly earlierVersions: { readonly text: string; readonly replacedAt: string }[];
+    /** Its file, with a short-lived link, even when deleted for everyone. Null when removed. */
+    readonly attachment: AttachmentView | null;
   }[];
 }
 
@@ -53,6 +62,7 @@ export class AdminModerationAccessService {
     private readonly audit: AuditLogService,
     private readonly challenges: AdminModerationChallengesService,
     private readonly emails: ModerationEmails,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async request(
@@ -177,9 +187,12 @@ export class AdminModerationAccessService {
       include: {
         sender: { select: { id: true, firstName: true, lastName: true } },
         edits: { orderBy: { editedAt: 'asc' }, select: { body: true, editedAt: true } },
+        attachment: { select: ATTACHMENT_SELECT },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
+    const files = rows.flatMap((row) => (row.attachment && !row.removedAt ? [row.attachment] : []));
+    const links = await signedLinks(this.storage, files, now);
     return {
       expiresAt: grant.expiresAt.toISOString(),
       messages: rows.map((row) => ({
@@ -193,6 +206,10 @@ export class AdminModerationAccessService {
         earlierVersions: row.removedAt
           ? []
           : row.edits.map((edit) => ({ text: edit.body, replacedAt: edit.editedAt.toISOString() })),
+        attachment:
+          row.attachment && !row.removedAt
+            ? attachmentView(row.attachment, links.get(row.id) ?? null)
+            : null,
       })),
     };
   }

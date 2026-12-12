@@ -77,7 +77,13 @@ export class MessagePresenceService {
   /** Everyone `userId` has a conversation with: they hear when this person's status changes. */
   async audience(userId: string): Promise<string[]> {
     const rows = await this.prisma.conversation.findMany({
-      where: { OR: [{ userAId: userId }, { userBId: userId }] },
+      // Not across a message request that hasn't been accepted.
+      where: {
+        AND: [
+          { OR: [{ userAId: userId }, { userBId: userId }] },
+          { OR: [{ requesterId: null }, { acceptedAt: { not: null } }] },
+        ],
+      },
       select: { userAId: true, userBId: true },
     });
     return [...new Set(rows.map((row) => otherMember(row, userId)))];
@@ -85,12 +91,13 @@ export class MessagePresenceService {
 
   /**
    * Who hears that `userId` is typing in `conversationId`: the other person, when both are in
-   * it, they are still partners and neither blocked the other. Null otherwise.
+   * it, they are still partners (or accepted a message request) and neither blocked the
+   * other. Null otherwise, so a request waiting for an answer shows no typing.
    */
   async typingRecipient(userId: string, conversationId: string): Promise<string | null> {
     const row = await this.prisma.conversation.findFirst({
       where: { id: conversationId, OR: [{ userAId: userId }, { userBId: userId }] },
-      select: { userAId: true, userBId: true },
+      select: { userAId: true, userBId: true, acceptedAt: true },
     });
     if (!row) return null;
     const otherId = otherMember(row, userId);
@@ -108,6 +115,6 @@ export class MessagePresenceService {
         },
       }),
     ]);
-    return partnership && blocks === 0 ? otherId : null;
+    return (partnership || row.acceptedAt) && blocks === 0 ? otherId : null;
   }
 }

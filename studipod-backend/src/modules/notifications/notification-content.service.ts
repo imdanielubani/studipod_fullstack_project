@@ -32,6 +32,7 @@ interface MessageFacts {
   readonly body: string;
   readonly removedAt: Date | null;
   readonly deletedAt: Date | null;
+  readonly attachment: { readonly kind: string; readonly fileName: string } | null;
 }
 
 /** Everything the items of one page (or one delivery) refer to, loaded together. */
@@ -120,7 +121,13 @@ export class NotificationContentService {
         ? Promise.resolve([])
         : this.prisma.message.findMany({
             where: { id: { in: [...messages] } },
-            select: { id: true, body: true, removedAt: true, deletedAt: true },
+            select: {
+              id: true,
+              body: true,
+              removedAt: true,
+              deletedAt: true,
+              attachment: { select: { kind: true, fileName: true } },
+            },
           }),
       this.prisma.candidateOnboarding.findMany({
         where: { userId: { in: readers } },
@@ -168,7 +175,7 @@ export class NotificationContentService {
       data.messagePreview =
         message.removedAt || message.deletedAt
           ? ''
-          : messagePreview(message.body, NOTIFICATION_RULES.messagePreviewMax);
+          : messagePreview(previewText(message), NOTIFICATION_RULES.messagePreviewMax);
     }
     const count = item.data.count;
     if (typeof count === 'number' || typeof count === 'string') data.count = String(count);
@@ -183,6 +190,14 @@ export class NotificationContentService {
     });
     return row ? timeZoneOf(row.answers) : null;
   }
+}
+
+/** A file's caption, else "Sent a photo" or "Sent a PDF: notes.pdf". */
+export function previewText(message: Pick<MessageFacts, 'body' | 'attachment'>): string {
+  if (message.body.trim() || !message.attachment) return message.body;
+  return message.attachment.kind === 'image'
+    ? 'Sent a photo'
+    : `Sent a PDF: ${message.attachment.fileName}`;
 }
 
 export function timeZoneOf(answers: unknown): string | null {

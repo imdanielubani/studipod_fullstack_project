@@ -1,4 +1,11 @@
-import { cantMessageReason, cleanText, deliveryStatus, unreadCount } from './message-rules';
+import {
+  cantMessageReason,
+  cleanText,
+  deliveryStatus,
+  policyAllowsRequest,
+  requestState,
+  unreadCount,
+} from './message-rules';
 
 const AT = new Date('2026-12-12T10:00:00.000Z');
 const later = (minutes: number) => new Date(AT.getTime() + minutes * 60_000);
@@ -44,5 +51,63 @@ describe('text', () => {
     expect(cleanText('  hello ', 10)).toBe('hello');
     expect(cleanText('   ', 10)).toBeNull();
     expect(cleanText('x'.repeat(11), 10)).toBeNull();
+  });
+});
+
+describe('message requests', () => {
+  const stranger = {
+    restricted: false,
+    blockedEitherWay: false,
+    partnerActive: true,
+    connected: false,
+  };
+  const request = { fromMe: true, isSent: false, isAllowed: true };
+
+  it('allows the one message, then both wait for the answer', () => {
+    expect(cantMessageReason({ ...stranger, request })).toBeNull();
+    expect(cantMessageReason({ ...stranger, request: { ...request, isSent: true } })).toBe(
+      'requestPending',
+    );
+    expect(cantMessageReason({ ...stranger, request: { ...request, fromMe: false } })).toBe(
+      'requestPending',
+    );
+  });
+
+  it('refuses the first message when their setting no longer allows it', () => {
+    expect(cantMessageReason({ ...stranger, request: { ...request, isAllowed: false } })).toBe(
+      'notConnected',
+    );
+  });
+
+  it('still puts a restriction and a block before the request', () => {
+    expect(cantMessageReason({ ...stranger, restricted: true, request })).toBe('restricted');
+    expect(cantMessageReason({ ...stranger, blockedEitherWay: true, request })).toBe('unavailable');
+  });
+
+  it('shows the requester a deleted request as still sent', () => {
+    const declined = { requesterId: 'a', requestedAt: AT, acceptedAt: null, declinedAt: AT };
+    expect(requestState(declined, 'a', false)).toBe('sent');
+    expect(requestState(declined, 'b', false)).toBe('declined');
+    expect(requestState({ ...declined, declinedAt: null }, 'b', false)).toBe('received');
+  });
+
+  it('ends once accepted, once they are partners, or when nobody asked', () => {
+    const asked = { requesterId: 'a', requestedAt: AT, acceptedAt: null, declinedAt: null };
+    expect(requestState({ ...asked, acceptedAt: AT }, 'b', false)).toBeNull();
+    expect(requestState(asked, 'b', true)).toBeNull();
+    expect(requestState({ ...asked, requesterId: null }, 'b', false)).toBeNull();
+  });
+
+  it('shows the other person nothing until the message is sent', () => {
+    const opened = { requesterId: 'a', requestedAt: null, acceptedAt: null, declinedAt: null };
+    expect(requestState(opened, 'a', false)).toBe('sent');
+    expect(requestState(opened, 'b', false)).toBeNull();
+  });
+
+  it('follows "Who can message you"', () => {
+    expect(policyAllowsRequest('everyone', { studyGroup: false })).toBe(true);
+    expect(policyAllowsRequest('partnersGroups', { studyGroup: false })).toBe(false);
+    expect(policyAllowsRequest('partnersGroups', { studyGroup: true })).toBe(true);
+    expect(policyAllowsRequest('partners', { studyGroup: true })).toBe(false);
   });
 });

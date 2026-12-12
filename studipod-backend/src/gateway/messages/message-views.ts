@@ -1,15 +1,37 @@
 import type { PrismaService } from '../../database/prisma.service';
+import type { ObjectStorage, SignedLink } from '../../integrations/cloudflare-r2/object-storage';
+import {
+  ATTACHMENT_SELECT,
+  attachmentView,
+  fileSummary,
+  signedLinks,
+  type AttachmentRow,
+  type AttachmentView,
+  type FileSummaryView,
+} from '../../modules/messaging/message-attachment-views';
 import { deliveryStatus } from '../../modules/messaging/message-rules';
 import {
   MESSAGING_RULES as RULES,
   type DeliveryStatus,
 } from '../../modules/messaging/messaging.constants';
 
+export {
+  ATTACHMENT_SELECT,
+  attachmentView,
+  fileSummary,
+  signedLinks,
+  type AttachmentRow,
+  type AttachmentView,
+  type FileSummaryView,
+};
+
 /** The message a reply quotes. Its text is null when it was removed or deleted for everyone. */
 export interface ReplyView {
   readonly id: string;
   readonly fromMe: boolean;
   readonly text: string | null;
+  /** The file it carried; null when it had none or is gone. */
+  readonly attachment: FileSummaryView | null;
   readonly isRemoved: boolean;
   readonly isDeleted: boolean;
 }
@@ -24,8 +46,13 @@ export interface ReactionView {
 export interface MessageView {
   readonly id: string;
   readonly fromMe: boolean;
-  /** Null when StudiPod removed it or the sender deleted it for everyone. */
+  /**
+   * Null when StudiPod removed it or the sender deleted it for everyone. Empty when it is a
+   * file without a caption.
+   */
   readonly text: string | null;
+  /** Its file; null when it has none, or it was removed or deleted. */
+  readonly attachment: AttachmentView | null;
   readonly at: string;
   readonly status: DeliveryStatus | null;
   /** Removed by StudiPod. */
@@ -60,13 +87,22 @@ interface QuotedRow {
   readonly deletedAt: Date | null;
 }
 
-/** Replies and reactions for a set of messages, loaded together. */
+/** Replies, reactions and files for a set of messages, loaded together. */
 export interface MessageDetails {
   readonly quoted: ReadonlyMap<string, QuotedRow>;
   readonly reactions: ReadonlyMap<string, readonly { userId: string; emoji: string }[]>;
+  /** The files of the messages and of the messages they quote. */
+  readonly attachments: ReadonlyMap<string, AttachmentRow>;
+  /** Signed links for the files of the messages themselves. */
+  readonly links: ReadonlyMap<string, SignedLink>;
 }
 
-const NO_DETAILS: MessageDetails = { quoted: new Map(), reactions: new Map() };
+const NO_DETAILS: MessageDetails = {
+  quoted: new Map(),
+  reactions: new Map(),
+  attachments: new Map(),
+  links: new Map(),
+};
 
 /** Longest quoted text in a reply; the rest is cut with "…". */
 export const REPLY_PREVIEW_MAX = 200;
@@ -105,10 +141,13 @@ export function messageView(
   const fromMe = row.senderId === userId;
   const gone = isGone(row);
   const quoted = row.replyToId ? details.quoted.get(row.replyToId) : undefined;
+  const file = gone ? undefined : details.attachments.get(row.id);
+  const quotedFile = quoted && !isGone(quoted) ? details.attachments.get(quoted.id) : undefined;
   return {
     id: row.id,
     fromMe,
     text: gone ? null : row.body,
+    attachment: file ? attachmentView(file, details.links.get(row.id) ?? null) : null,
     at: row.createdAt.toISOString(),
     status: fromMe ? deliveryStatus(row) : null,
     isRemoved: row.removedAt !== null,
@@ -119,6 +158,7 @@ export function messageView(
           id: quoted.id,
           fromMe: quoted.senderId === userId,
           text: isGone(quoted) ? null : preview(quoted.body),
+          attachment: quotedFile ? fileSummary(quotedFile) : null,
           isRemoved: quoted.removedAt !== null,
           isDeleted: quoted.removedAt === null && quoted.deletedAt !== null,
         }
@@ -127,15 +167,16 @@ export function messageView(
   };
 }
 
-/** The quoted messages and reactions of these messages. */
+/** The quoted messages, reactions and files of these messages. */
 export async function loadDetails(
   prisma: PrismaService,
+  storage: ObjectStorage,
   rows: readonly MessageRow[],
 ): Promise<MessageDetails> {
   if (rows.length === 0) return NO_DETAILS;
   const replyIds = [...new Set(rows.flatMap((row) => (row.replyToId ? [row.replyToId] : [])))];
   const shownIds = rows.filter((row) => !isGone(row)).map((row) => row.id);
-  const [quoted, reactions] = await Promise.all([
+  const [quoted, reactions, attachments] = await Promise.all([
     replyIds.length === 0
       ? Promise.resolve([])
       : prisma.message.findMany({
@@ -149,20 +190,37 @@ export async function loadDetails(
           orderBy: { createdAt: 'asc' },
           select: { messageId: true, userId: true, emoji: true },
         }),
+    shownIds.length + replyIds.length === 0
+      ? Promise.resolve([])
+      : prisma.messageAttachment.findMany({
+          where: { messageId: { in: [...new Set([...shownIds, ...replyIds])] } },
+          select: ATTACHMENT_SELECT,
+        }),
   ]);
   const byMessage = new Map<string, { userId: string; emoji: string }[]>();
   for (const reaction of reactions) {
     byMessage.set(reaction.messageId, [...(byMessage.get(reaction.messageId) ?? []), reaction]);
   }
-  return { quoted: new Map(quoted.map((row) => [row.id, row])), reactions: byMessage };
+  const shown = new Set(shownIds);
+  const links = await signedLinks(
+    storage,
+    attachments.filter((row) => shown.has(row.messageId)),
+  );
+  return {
+    quoted: new Map(quoted.map((row) => [row.id, row])),
+    reactions: byMessage,
+    attachments: new Map(attachments.map((row) => [row.messageId, row])),
+    links,
+  };
 }
 
-/** Message views with their replies and reactions. */
+/** Message views with their replies, reactions and files. */
 export async function messageViews(
   prisma: PrismaService,
+  storage: ObjectStorage,
   rows: readonly MessageRow[],
   userId: string,
 ): Promise<MessageView[]> {
-  const details = await loadDetails(prisma, rows);
+  const details = await loadDetails(prisma, storage, rows);
   return rows.map((row) => messageView(row, userId, details));
 }

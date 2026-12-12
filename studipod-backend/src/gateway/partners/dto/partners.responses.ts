@@ -147,6 +147,12 @@ export class CandidateProfileDoc extends CandidateCardDoc {
   @ApiProperty({ example: 0 }) sessionsTogether!: number;
   @ApiProperty({ type: String, nullable: true, description: 'The pending request between them.' })
   requestId!: string | null;
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether POST /v1/messages/conversations will open a conversation: they are partners, a message request already joins them, or their "Who can message you" allows one.',
+  })
+  canMessage!: boolean;
 }
 
 export class ReceivedRequestDoc {

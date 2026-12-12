@@ -1,7 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  ATTACHMENT_KINDS,
   CANT_MESSAGE_REASONS,
   DELIVERY_STATUSES,
+  MESSAGE_POLICIES,
   MESSAGING_RULES,
 } from '../../../modules/messaging/messaging.constants';
 
@@ -39,6 +41,28 @@ export class MessagePersonDoc {
   presence!: PresenceDoc | null;
 }
 
+export class FileSummaryDoc {
+  @ApiProperty({ enum: ATTACHMENT_KINDS, example: 'pdf' }) kind!: string;
+  @ApiProperty({ example: 'Pharmacology notes.pdf' }) name!: string;
+}
+
+export class AttachmentDoc extends FileSummaryDoc {
+  @ApiProperty({ example: 'application/pdf' }) contentType!: string;
+  @ApiProperty({ example: 482133 }) sizeBytes!: number;
+  @ApiProperty({ type: Number, nullable: true, example: null, description: 'Images only.' })
+  width!: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: null, description: 'Images only.' })
+  height!: number | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'A short-lived signed link that shows the file in the browser. Null when file storage isn’t set up. Load the message again for a new link after `urlExpiresAt`.',
+  })
+  url!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: AT }) urlExpiresAt!: string | null;
+}
+
 class LastMessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({
@@ -58,6 +82,21 @@ class LastMessageDoc {
   status!: string | null;
   @ApiProperty({ example: false, description: 'Deleted for everyone by the sender: text is null.' })
   isDeleted!: boolean;
+  @ApiProperty({
+    type: FileSummaryDoc,
+    nullable: true,
+    description: 'Its file (the text is empty when sent without a caption).',
+  })
+  attachment!: FileSummaryDoc | null;
+}
+
+class RequestDoc {
+  @ApiProperty({
+    example: false,
+    description:
+      'The candidate sent it. It stays waiting for them even if the other person deleted it.',
+  })
+  fromMe!: boolean;
 }
 
 export class ConversationDoc {
@@ -75,9 +114,16 @@ export class ConversationDoc {
     enum: CANT_MESSAGE_REASONS,
     nullable: true,
     description:
-      '"unavailable" covers a block either way and an account that isn’t active; the blocked person is never told.',
+      '"unavailable" covers a block either way and an account that isn’t active; the blocked person is never told. "requestPending": a message request waits for an answer.',
   })
   cantMessageReason!: string | null;
+  @ApiProperty({
+    type: RequestDoc,
+    nullable: true,
+    description:
+      'A message request waiting for an answer. Null for partners and accepted requests.',
+  })
+  request!: RequestDoc | null;
   @ApiProperty({ example: AT, description: 'Last message time, else when they became partners.' })
   updatedAt!: string;
 }
@@ -90,9 +136,12 @@ export class ConversationListDoc {
   @ApiProperty({ type: [ConversationDoc] }) items!: ConversationDoc[];
   @ApiProperty({
     example: 3,
-    description: 'Conversations with unread messages or marked unread, not archived.',
+    description:
+      'Conversations with unread messages or marked unread, not archived. Message requests don’t count.',
   })
   unreadTotal!: number;
+  @ApiProperty({ example: 1, description: 'Message requests waiting for the candidate’s answer.' })
+  requestsCount!: number;
   @ApiProperty({ type: RestrictionDoc, nullable: true }) restriction!: RestrictionDoc | null;
 }
 
@@ -110,6 +159,8 @@ class ReplyDoc {
     description: 'At most 200 characters. Null when it was removed or deleted for everyone.',
   })
   text!: string | null;
+  @ApiProperty({ type: FileSummaryDoc, nullable: true, description: 'The file it carried.' })
+  attachment!: FileSummaryDoc | null;
   @ApiProperty({ example: false }) isRemoved!: boolean;
   @ApiProperty({ example: false }) isDeleted!: boolean;
 }
@@ -127,14 +178,22 @@ export class MessageDoc {
     type: String,
     nullable: true,
     example: 'See you at 7',
-    description: 'Null when StudiPod removed it or the sender deleted it for everyone.',
+    description:
+      'Null when StudiPod removed it or the sender deleted it for everyone. Empty for a file sent without a caption.',
   })
   text!: string | null;
+  @ApiProperty({
+    type: AttachmentDoc,
+    nullable: true,
+    description: 'Its file: a JPG, PNG or WebP image, or a PDF. Null when removed or deleted.',
+  })
+  attachment!: AttachmentDoc | null;
   @ApiProperty({ example: AT }) at!: string;
   @ApiProperty({
     enum: DELIVERY_STATUSES,
     nullable: true,
-    description: 'Only on the candidate’s own messages.',
+    description:
+      'Only on the candidate’s own messages. A message request stays "sent" until it is accepted.',
   })
   status!: string | null;
   @ApiProperty({ example: false, description: 'Removed by StudiPod: the text is null.' })
@@ -174,4 +233,10 @@ export class SearchPageDoc {
 
 export class PresenceSettingsDoc {
   @ApiProperty({ example: true }) showOnline!: boolean;
+  @ApiProperty({
+    enum: MESSAGE_POLICIES,
+    example: 'everyone',
+    description: 'Who can send the candidate a message request. `everyone` by default.',
+  })
+  whoCanMessage!: string;
 }

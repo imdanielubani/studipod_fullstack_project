@@ -1,20 +1,31 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { MessagePolicy } from '../../database/prisma/generated/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
-import { CatalogueStore } from '../../modules/catalogue/catalogue-store.service';
 import { conversationPair, otherMember } from '../../modules/conversations/conversation-pair';
-import { MatchingPoolService, fullName } from '../../modules/matching/matching-pool.service';
+import { MatchingPoolService } from '../../modules/matching/matching-pool.service';
+import { MessagePresenceService } from '../../modules/messaging/message-presence.service';
 import {
-  MessagePresenceService,
-  type PresenceView,
-} from '../../modules/messaging/message-presence.service';
-import { cantMessageReason, deliveryStatus } from '../../modules/messaging/message-rules';
+  cantMessageReason,
+  requestState,
+  type RequestState,
+} from '../../modules/messaging/message-rules';
 import {
   MESSAGING_RULES as RULES,
   type CantMessageReason,
   type ConversationFilter,
-  type DeliveryStatus,
+  type MessagePolicyValue,
 } from '../../modules/messaging/messaging.constants';
+import {
+  cleanFileName,
+  type ProcessedAttachment,
+} from '../../modules/file-storage/message-attachment';
+import {
+  acceptsRequests,
+  POLICY_FROM_API,
+  POLICY_TO_API,
+} from '../../modules/messaging/message-policy';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import { RealtimePublisher } from '../../websocket/realtime-publisher';
@@ -22,8 +33,12 @@ import {
   MESSAGE_REPORT_REASONS,
   type ReportReason,
 } from '../../modules/moderation/moderation.constants';
+import {
+  ConversationViewsService,
+  type ConversationRow,
+  type ConversationView,
+} from './conversation-views.service';
 import { blockIn } from '../partners/partner-connections.service';
-import { cityOf, initialsOf, professionOf } from '../partners/partner-views';
 import type {
   MessagesQueryDto,
   ReportMessagesDto,
@@ -32,81 +47,51 @@ import type {
 import { messageViews, type MessageView } from './message-views';
 import {
   conversationNotFound,
+  fileNotAllowed,
+  filesUnavailable,
   invalidField,
   messageNotFound,
+  noRequest,
   notAllowed,
+  requestLimited,
   restricted,
   sendRateLimited,
 } from './messages.errors';
 
-export interface MessagePersonView {
-  readonly id: string;
-  readonly fullName: string;
-  readonly firstName: string;
-  readonly initials: string;
-  readonly avatarUrl: string | null;
-  readonly profession: string | null;
-  readonly city: string | null;
-  /** Null when either person hides their online status, or one blocked the other. */
-  readonly presence: PresenceView | null;
-}
-
-export interface ConversationView {
-  readonly id: string;
-  readonly partner: MessagePersonView;
-  readonly lastMessage: {
-    readonly id: string;
-    readonly text: string | null;
-    readonly at: string;
-    readonly fromMe: boolean;
-    readonly status: DeliveryStatus | null;
-    /** Deleted for everyone by the sender (the text is null). */
-    readonly isDeleted: boolean;
-  } | null;
-  readonly unreadCount: number;
-  readonly isMarkedUnread: boolean;
-  readonly isMuted: boolean;
-  readonly isArchived: boolean;
-  readonly isNewPartner: boolean;
-  readonly canMessage: boolean;
-  readonly cantMessageReason: CantMessageReason | null;
-  readonly updatedAt: string;
-}
-
 export interface ConversationListView {
   readonly items: ConversationView[];
+  /** Conversations with unread messages, not archived; message requests never count. */
   readonly unreadTotal: number;
+  /** Message requests waiting for this person's answer. */
+  readonly requestsCount: number;
   readonly restriction: { readonly until: string } | null;
 }
 
+/** Settings › Privacy: online status and who can message you. */
+export interface MessagingSettingsView {
+  readonly showOnline: boolean;
+  readonly whoCanMessage: MessagePolicyValue;
+}
+
+/** A file ready to send: checked, cleaned and named. */
+export interface OutgoingFile {
+  readonly file: ProcessedAttachment;
+  readonly fileName: string | undefined;
+}
+
+export { acceptsRequests } from '../../modules/messaging/message-policy';
+
 export type { MessageView } from './message-views';
+export type {
+  ConversationRow,
+  ConversationView,
+  MessagePersonView,
+} from './conversation-views.service';
 
-export interface ConversationRow {
-  readonly id: string;
-  readonly userAId: string;
-  readonly userBId: string;
-  readonly createdAt: Date;
-  readonly lastMessageAt: Date | null;
-}
-
-interface MemberRow {
-  readonly conversationId: string;
-  readonly lastReadAt: Date | null;
-  readonly markedUnread: boolean;
-  readonly mutedAt: Date | null;
-  readonly archivedAt: Date | null;
-}
-
-interface LastMessageRow {
-  readonly id: string;
-  readonly conversationId: string;
-  readonly senderId: string;
-  readonly body: string;
-  readonly createdAt: Date;
-  readonly deliveredAt: Date | null;
-  readonly seenAt: Date | null;
-  readonly removedAt: Date | null;
-  readonly deletedAt: Date | null;
+/** Why someone can't write, and the request between them as they see it. */
+interface WriteState {
+  readonly reason: CantMessageReason | null;
+  readonly request: RequestState;
 }
 
 const CONVERSATION_FIELDS = {
@@ -115,35 +100,62 @@ const CONVERSATION_FIELDS = {
   userBId: true,
   createdAt: true,
   lastMessageAt: true,
+  requesterId: true,
+  requestedAt: true,
+  acceptedAt: true,
+  declinedAt: true,
 } as const;
 
 /**
- * Webapp Messages: one-to-one conversations between partners. Former partners stay readable;
- * only connected, unblocked partners with active accounts can write.
+ * Webapp Messages: one-to-one conversations between partners, and message requests from
+ * people who aren't partners (one message, then the other person accepts or deletes it).
+ * Former partners stay readable; only connected (or accepted), unblocked people with active
+ * accounts can write.
  */
 @Injectable()
 export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pool: MatchingPoolService,
-    private readonly catalogue: CatalogueStore,
     private readonly storage: ObjectStorage,
     private readonly cases: ModerationCasesService,
     private readonly events: NotificationEvents,
     private readonly presence: MessagePresenceService,
     private readonly realtime: RealtimePublisher,
+    private readonly conversationViews: ConversationViewsService,
   ) {}
 
-  async presenceSettings(userId: string): Promise<{ showOnline: boolean }> {
-    return { showOnline: await this.presence.showsOnline(userId) };
+  async settings(userId: string): Promise<MessagingSettingsView> {
+    const [showOnline, user] = await Promise.all([
+      this.presence.showsOnline(userId),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { whoCanMessage: true } }),
+    ]);
+    return {
+      showOnline,
+      whoCanMessage: POLICY_TO_API[user?.whoCanMessage ?? MessagePolicy.EVERYONE],
+    };
   }
 
-  /** Shows or hides this person's online status; everyone they talk to reloads theirs. */
-  async setPresenceSettings(userId: string, showOnline: boolean): Promise<{ showOnline: boolean }> {
-    await this.presence.setShowsOnline(userId, showOnline);
-    const audience = await this.presence.audience(userId);
-    this.realtime.presenceUpdated([userId, ...audience], userId);
-    return { showOnline };
+  /**
+   * Online status (everyone they talk to reloads theirs) and who can message them (requests
+   * already sent stay; new ones follow the setting).
+   */
+  async updateSettings(
+    userId: string,
+    changes: { readonly showOnline?: boolean; readonly whoCanMessage?: MessagePolicyValue },
+  ): Promise<MessagingSettingsView> {
+    if (changes.whoCanMessage !== undefined) {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { whoCanMessage: POLICY_FROM_API[changes.whoCanMessage] },
+      });
+    }
+    if (changes.showOnline !== undefined) {
+      await this.presence.setShowsOnline(userId, changes.showOnline);
+      const audience = await this.presence.audience(userId);
+      this.realtime.presenceUpdated([userId, ...audience], userId);
+    }
+    return this.settings(userId);
   }
 
   async list(userId: string, filter: ConversationFilter = 'all'): Promise<ConversationListView> {
@@ -153,18 +165,28 @@ export class MessagesService {
       where: {
         OR: [{ userAId: userId }, { userBId: userId }],
         AND: {
-          OR: [{ lastMessageAt: { not: null } }, { id: { in: partnerConversations } }],
+          OR: [
+            { lastMessageAt: { not: null } },
+            { id: { in: partnerConversations } },
+            { acceptedAt: { not: null } },
+            // A request this person opened and hasn't sent yet: they are writing it.
+            { requesterId: userId, requestedAt: null, acceptedAt: null },
+          ],
         },
       },
       select: CONVERSATION_FIELDS,
     });
+    const views = await this.conversationViews.views(userId, rows, now);
+    // A request's messages aren't marked delivered: its sender gets no ticks.
     await this.markDelivered(
       userId,
-      rows.map((row) => row.id),
+      views.filter((view) => !isReceivedRequest(view)).map((view) => view.id),
       now,
     );
-    const views = await this.views(userId, rows, now);
-    const unreadTotal = views.filter((view) => !view.isArchived && isUnread(view)).length;
+    const unreadTotal = views.filter(
+      (view) => !view.isArchived && !isReceivedRequest(view) && isUnread(view),
+    ).length;
+    const requestsCount = views.filter(isReceivedRequest).length;
     const items = views
       .filter((view) => matchesFilter(view, filter))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -172,17 +194,32 @@ export class MessagesService {
     return {
       items,
       unreadTotal,
+      requestsCount,
       restriction: restriction ? { until: restriction.until.toISOString() } : null,
     };
   }
 
-  /** The shell badge: conversations with unread messages or marked unread, not archived. */
+  /**
+   * The shell badge: conversations with unread messages or marked unread, not archived.
+   * Message requests sent to this person don't count (they show under Requests).
+   */
   async unread(userId: string): Promise<{ count: number }> {
     const rows = await this.prisma.$queryRaw<{ count: bigint }[]>`
       SELECT count(*) AS count
       FROM conversation_members cm
+      JOIN conversations c ON c.id = cm.conversation_id
       WHERE cm.user_id = ${userId}::uuid
         AND cm.archived_at IS NULL
+        AND NOT (
+          c.requester_id IS NOT NULL
+          AND c.requester_id <> ${userId}::uuid
+          AND c.requested_at IS NOT NULL
+          AND c.accepted_at IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM partnerships p
+            WHERE p.user_a_id = c.user_a_id AND p.user_b_id = c.user_b_id AND p.ended_at IS NULL
+          )
+        )
         AND (
           cm.marked_unread
           OR EXISTS (
@@ -198,26 +235,85 @@ export class MessagesService {
     return { count: Number(rows[0]?.count ?? 0) };
   }
 
-  /** Gets or opens the conversation with a connected partner. */
-  async start(userId: string, partnerId: string): Promise<ConversationView> {
-    if (partnerId === userId) {
+  /**
+   * Gets or opens the conversation with someone. With a partner it is a normal conversation;
+   * with anyone else it is a message request, if their "Who can message you" allows it (one
+   * message, sent next, then they accept or delete it). Up to 10 requests in 24 hours.
+   */
+  async start(userId: string, otherId: string): Promise<ConversationView> {
+    if (otherId === userId) {
       throw invalidField('partnerId', 'self', 'You can’t message yourself.');
     }
-    const [partnership, blocked] = await Promise.all([
-      this.pool.activePartnership(userId, partnerId),
-      this.pool.blockedEitherWay(userId, partnerId),
+    const now = new Date();
+    const [partnership, blocked, other] = await Promise.all([
+      this.pool.activePartnership(userId, otherId),
+      this.pool.blockedEitherWay(userId, otherId),
+      this.prisma.user.findUnique({
+        where: { id: otherId },
+        select: { status: true, whoCanMessage: true },
+      }),
     ]);
-    if (!partnership || blocked) throw notAllowed('You can only message your partners.');
-    const id = await this.openConversation(userId, partnerId);
-    return this.one(userId, id);
+    if (!other || other.status !== 'ACTIVE' || blocked) throw notAllowed();
+    if (partnership) return this.one(userId, await this.openConversation(userId, otherId));
+    const [userAId, userBId] = conversationPair(userId, otherId);
+    const existing = await this.prisma.conversation.findUnique({
+      where: { userAId_userBId: { userAId, userBId } },
+      select: CONVERSATION_FIELDS,
+    });
+    if (existing) {
+      return this.one(userId, await this.reopen(userId, existing, other.whoCanMessage, now));
+    }
+    if (!acceptsRequests(other.whoCanMessage)) throw notAllowed(PARTNERS_ONLY);
+    await this.checkRequestLimit(userId, now);
+    return this.one(userId, await this.openConversation(userId, otherId, userId));
+  }
+
+  /** Request: accept. They become able to write to each other (without becoming partners). */
+  async acceptRequest(userId: string, conversationId: string): Promise<ConversationView> {
+    const row = await this.member(userId, conversationId);
+    const requesterId = await this.receivedRequestFrom(userId, row);
+    const { count } = await this.prisma.conversation.updateMany({
+      where: { id: row.id, acceptedAt: null },
+      data: { acceptedAt: new Date(), declinedAt: null },
+    });
+    if (count === 0) throw noRequest();
+    this.events.conversationChanged(userId, row.id);
+    this.events.conversationChanged(requesterId, row.id);
+    return this.one(userId, row.id);
+  }
+
+  /**
+   * Request: delete (and optionally block). It disappears for this person; the person who
+   * sent it isn't told and still sees it waiting.
+   */
+  async declineRequest(userId: string, conversationId: string, alsoBlock: boolean): Promise<void> {
+    const row = await this.member(userId, conversationId);
+    const requesterId = await this.receivedRequestFrom(userId, row);
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.conversation.updateMany({
+        where: { id: row.id, acceptedAt: null, declinedAt: null },
+        data: { declinedAt: now },
+      });
+      // Accepted meanwhile (another tab): nothing to delete, and no block.
+      if (count === 0) throw noRequest();
+      // Read, so no "unread message" email follows.
+      await tx.conversationMember.updateMany({
+        where: { conversationId: row.id, userId },
+        data: { lastReadAt: now, markedUnread: false },
+      });
+      if (alsoBlock) await blockIn(tx, userId, requesterId, 'messages');
+    });
+    await this.events.readWithoutReceipt(userId, row.id);
+    if (alsoBlock) await this.events.blockChanged(userId, requesterId);
   }
 
   async one(userId: string, conversationId: string): Promise<ConversationView> {
     const row = await this.member(userId, conversationId);
     const now = new Date();
-    await this.markDelivered(userId, [row.id], now);
-    const [view] = await this.views(userId, [row], now);
+    const [view] = await this.conversationViews.views(userId, [row], now);
     if (!view) throw conversationNotFound();
+    if (!isReceivedRequest(view)) await this.markDelivered(userId, [row.id], now);
     return view;
   }
 
@@ -226,7 +322,7 @@ export class MessagesService {
     conversationId: string,
     query: MessagesQueryDto,
   ): Promise<{ items: MessageView[]; hasMore: boolean }> {
-    await this.member(userId, conversationId);
+    const row = await this.member(userId, conversationId);
     const limit = query.limit ?? RULES.defaultPageSize;
     let cursor: { createdAt: Date; id: string } | null = null;
     if (query.before) {
@@ -236,7 +332,9 @@ export class MessagesService {
       });
       if (!cursor) throw messageNotFound();
     }
-    await this.markDelivered(userId, [conversationId], new Date());
+    if (!(await this.receivesRequest(userId, row))) {
+      await this.markDelivered(userId, [conversationId], new Date());
+    }
     const rows = await this.prisma.message.findMany({
       where: {
         conversationId,
@@ -254,16 +352,25 @@ export class MessagesService {
       take: limit + 1,
     });
     const hasMore = rows.length > limit;
-    const items = await messageViews(this.prisma, rows.slice(0, limit).reverse(), userId);
+    const items = await messageViews(
+      this.prisma,
+      this.storage,
+      rows.slice(0, limit).reverse(),
+      userId,
+    );
     return { items, hasMore };
   }
 
-  /** `replyToId`: a message in this conversation that wasn't removed or deleted. */
+  /**
+   * Sends text, or a file with an optional caption. `replyToId`: a message in this
+   * conversation that wasn't removed or deleted. A message request's one message is text only.
+   */
   async send(
     userId: string,
     conversationId: string,
     text: string,
     replyToId?: string,
+    outgoing?: OutgoingFile,
   ): Promise<MessageView> {
     const row = await this.member(userId, conversationId);
     const now = new Date();
@@ -281,11 +388,23 @@ export class MessagesService {
       throw sendRateLimited(new Date(oldest.getTime() + RULES.minuteMs));
     }
     const partnerId = otherMember(row, userId);
-    const reason = await this.writeCheck(userId, partnerId, now);
-    if (reason) throw notAllowed();
+    const { reason, request } = await this.writeState(userId, row, now);
+    if (reason) throw notAllowed(notAllowedMessage(reason, request));
+    // Allowed with a request waiting: this is the request's one message.
+    const isRequest = request === 'sent';
+    if (isRequest) {
+      if (outgoing) throw fileNotAllowed();
+      await this.checkRequestLimit(userId, now);
+    }
     const body = text.trim();
-    if (body.length === 0 || body.length > RULES.textMax) {
-      throw invalidField('text', 'length', 'Write a message of up to 2000 characters.');
+    if (body.length > RULES.textMax || (body.length === 0 && !outgoing)) {
+      throw invalidField(
+        'text',
+        'length',
+        outgoing
+          ? 'Write a caption of up to 2000 characters.'
+          : 'Write a message of up to 2000 characters.',
+      );
     }
     if (replyToId) {
       const quoted = await this.prisma.message.findFirst({
@@ -296,39 +415,77 @@ export class MessagesService {
         throw invalidField('replyToId', 'unavailable', 'You can’t reply to this message.');
       }
     }
-    const message = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.message.create({
-        data: {
-          conversationId,
-          senderId: userId,
-          body,
-          createdAt: now,
-          replyToId: replyToId ?? null,
-        },
+    const stored = outgoing ? await this.storeFile(conversationId, outgoing) : null;
+    let message;
+    try {
+      message = await this.prisma.$transaction(async (tx) => {
+        if (isRequest) {
+          // One request at a time per sender, so parallel sends can't pass the daily limit.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`message-requests:${userId}`}))`;
+          await this.checkRequestLimit(userId, now, tx);
+          // Only once: a second request message (two tabs at once) is refused here.
+          const { count } = await tx.conversation.updateMany({
+            where: { id: conversationId, requesterId: userId, requestedAt: null, acceptedAt: null },
+            data: { requestedAt: now, lastMessageAt: now },
+          });
+          if (count === 0) throw notAllowed(notAllowedMessage('requestPending', 'sent'));
+        } else {
+          await tx.conversation.update({
+            where: { id: conversationId },
+            data: { lastMessageAt: now },
+          });
+        }
+        const created = await tx.message.create({
+          data: {
+            conversationId,
+            senderId: userId,
+            body,
+            createdAt: now,
+            replyToId: replyToId ?? null,
+          },
+        });
+        if (stored) {
+          await tx.messageAttachment.create({ data: { messageId: created.id, ...stored } });
+        }
+        // Archived chats stay archived; the sender has read everything up to their own message.
+        await tx.conversationMember.update({
+          where: { conversationId_userId: { conversationId, userId } },
+          data: { lastReadAt: now },
+        });
+        return created;
       });
-      await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } });
-      // Archived chats stay archived; the sender has read everything up to their own message.
-      await tx.conversationMember.update({
-        where: { conversationId_userId: { conversationId, userId } },
-        data: { lastReadAt: now },
-      });
-      return created;
-    });
+    } catch (error: unknown) {
+      // Nothing points at the file: remove it rather than keep it.
+      if (stored) await this.storage.deletePrivateObjectSafely(stored.storageKey);
+      throw error;
+    }
     await this.events.messageSent({
       conversationId,
       messageId: message.id,
       senderId: userId,
       recipientId: partnerId,
+      isRequest,
     });
-    const [view] = await messageViews(this.prisma, [message], userId);
+    const [view] = await messageViews(this.prisma, this.storage, [message], userId);
     if (!view) throw messageNotFound();
     return view;
   }
 
-  /** Marks the other person's messages seen and clears "marked unread". */
+  /**
+   * Marks the other person's messages seen and clears "marked unread". A message request is
+   * only marked read for this person: its sender gets no ticks.
+   */
   async read(userId: string, conversationId: string): Promise<void> {
     const row = await this.member(userId, conversationId);
     const now = new Date();
+    if (await this.receivesRequest(userId, row)) {
+      await this.prisma.conversationMember.update({
+        where: { conversationId_userId: { conversationId, userId } },
+        data: { lastReadAt: now, markedUnread: false },
+      });
+      await this.events.readWithoutReceipt(userId, conversationId);
+      return;
+    }
     await this.prisma.$transaction([
       this.prisma.message.updateMany({
         where: { conversationId, senderId: { not: userId }, deliveredAt: null },
@@ -446,6 +603,16 @@ export class MessagesService {
       select: CONVERSATION_FIELDS,
     });
     if (!row) throw conversationNotFound();
+    // The other person sees nothing of a request until its message is sent, and a request
+    // they deleted is gone for them (unless they became partners since).
+    const isHidden =
+      row.requesterId !== null &&
+      row.requesterId !== userId &&
+      row.acceptedAt === null &&
+      (row.requestedAt === null || row.declinedAt !== null);
+    if (isHidden && !(await this.pool.activePartnership(userId, otherMember(row, userId)))) {
+      throw conversationNotFound();
+    }
     await this.prisma.conversationMember.createMany({
       data: [{ conversationId: row.id, userId }],
       skipDuplicates: true,
@@ -453,11 +620,16 @@ export class MessagesService {
     return row;
   }
 
-  private async openConversation(userId: string, partnerId: string): Promise<string> {
-    const [userAId, userBId] = conversationPair(userId, partnerId);
+  /** `requesterId`: set when it starts as a message request. */
+  private async openConversation(
+    userId: string,
+    otherId: string,
+    requesterId: string | null = null,
+  ): Promise<string> {
+    const [userAId, userBId] = conversationPair(userId, otherId);
     const conversation = await this.prisma.conversation.upsert({
       where: { userAId_userBId: { userAId, userBId } },
-      create: { userAId, userBId },
+      create: { userAId, userBId, requesterId },
       update: {},
       select: { id: true },
     });
@@ -499,6 +671,97 @@ export class MessagesService {
     return conversations.map((c) => c.id);
   }
 
+  /**
+   * An earlier conversation with someone who isn't a partner now: a request waiting either
+   * way stays as it is; writing to someone whose request you deleted accepts it after all;
+   * former partners start a new request in the same conversation.
+   */
+  private async reopen(
+    userId: string,
+    row: ConversationRow,
+    policy: MessagePolicy,
+    now: Date,
+  ): Promise<string> {
+    if (row.acceptedAt) return row.id;
+    // They opened a request to this person but haven't sent it: both want to talk.
+    if (row.requesterId && row.requesterId !== userId && row.requestedAt === null) {
+      await this.prisma.conversation.updateMany({
+        where: { id: row.id, requesterId: row.requesterId, requestedAt: null, acceptedAt: null },
+        data: { acceptedAt: now },
+      });
+      this.events.conversationChanged(row.requesterId, row.id);
+      return row.id;
+    }
+    const state = requestState(row, userId, false);
+    if (state === 'sent' || state === 'received') return row.id;
+    if (state === 'declined') {
+      await this.prisma.conversation.update({
+        where: { id: row.id },
+        data: { acceptedAt: now, declinedAt: null },
+      });
+      this.events.conversationChanged(userId, row.id);
+      this.events.conversationChanged(otherMember(row, userId), row.id);
+      return row.id;
+    }
+    if (!acceptsRequests(policy)) throw notAllowed(PARTNERS_ONLY);
+    await this.checkRequestLimit(userId, now);
+    await this.prisma.conversation.updateMany({
+      where: { id: row.id, acceptedAt: null, OR: [{ requesterId: null }, { requesterId: userId }] },
+      data: { requesterId: userId, requestedAt: null, declinedAt: null },
+    });
+    return row.id;
+  }
+
+  /** 10 message requests in any 24 hours; `meta.retryAt` says when the next is allowed. */
+  private async checkRequestLimit(
+    userId: string,
+    now: Date,
+    db: Pick<PrismaService, 'conversation'> = this.prisma,
+  ): Promise<void> {
+    const recent = await db.conversation.findMany({
+      where: { requesterId: userId, requestedAt: { gt: new Date(now.getTime() - RULES.dayMs) } },
+      orderBy: { requestedAt: 'asc' },
+      select: { requestedAt: true },
+      take: RULES.requestsPerDay,
+    });
+    if (recent.length < RULES.requestsPerDay) return;
+    const oldest = recent[0]?.requestedAt ?? now;
+    throw requestLimited(new Date(oldest.getTime() + RULES.dayMs));
+  }
+
+  /** Whether this conversation is a request waiting for this person's answer. */
+  private async receivesRequest(userId: string, row: ConversationRow): Promise<boolean> {
+    if (requestState(row, userId, false) !== 'received') return false;
+    return !(await this.pool.activePartnership(userId, otherMember(row, userId)));
+  }
+
+  /** The person whose request waits for this person's answer (409 when none does). */
+  private async receivedRequestFrom(userId: string, row: ConversationRow): Promise<string> {
+    if (!(await this.receivesRequest(userId, row)) || !row.requesterId) throw noRequest();
+    return row.requesterId;
+  }
+
+  /** Puts the file in the private bucket; returns what its attachment row records. */
+  private async storeFile(conversationId: string, outgoing: OutgoingFile) {
+    if (!this.storage.isPrivateConfigured()) throw filesUnavailable();
+    const { file } = outgoing;
+    const storageKey = `messages/${conversationId}/${randomUUID()}.${file.extension}`;
+    await this.storage.putPrivateObject({
+      key: storageKey,
+      body: file.body,
+      contentType: file.contentType,
+    });
+    return {
+      storageKey,
+      kind: file.kind,
+      contentType: file.contentType,
+      fileName: cleanFileName(outgoing.fileName, file),
+      sizeBytes: file.body.length,
+      width: file.width,
+      height: file.height,
+    };
+  }
+
   /** The other person's messages reach "delivered" when this person's app loads them. */
   private async markDelivered(userId: string, ids: readonly string[], now: Date): Promise<void> {
     if (ids.length === 0) return;
@@ -515,201 +778,81 @@ export class MessagesService {
     await this.events.messagesDelivered(waiting);
   }
 
-  /** Why this person can't write to the other now; null when they can. */
+  /** Before a file is read: a member who can write here now, and not a request's one message. */
+  async checkCanSendFile(userId: string, conversationId: string): Promise<void> {
+    const row = await this.member(userId, conversationId);
+    const now = new Date();
+    const restriction = await this.cases.activeRestriction(userId, now);
+    if (restriction) throw restricted(restriction.until);
+    const { reason, request } = await this.writeState(userId, row, now);
+    if (reason) throw notAllowed(notAllowedMessage(reason, request));
+    if (request === 'sent') throw fileNotAllowed();
+  }
+
+  /** Why this person can't write in this conversation now; null when they can. */
   async writeCheck(
     userId: string,
-    partnerId: string,
+    row: ConversationRow,
     now: Date,
   ): Promise<CantMessageReason | null> {
-    const [partnership, blocked, partner, restriction] = await Promise.all([
-      this.pool.activePartnership(userId, partnerId),
-      this.pool.blockedEitherWay(userId, partnerId),
-      this.prisma.user.findUnique({ where: { id: partnerId }, select: { status: true } }),
+    return (await this.writeState(userId, row, now)).reason;
+  }
+
+  private async writeState(userId: string, row: ConversationRow, now: Date): Promise<WriteState> {
+    const otherId = otherMember(row, userId);
+    const [partnership, blocked, other, restriction] = await Promise.all([
+      this.pool.activePartnership(userId, otherId),
+      this.pool.blockedEitherWay(userId, otherId),
+      this.prisma.user.findUnique({
+        where: { id: otherId },
+        select: { status: true, whoCanMessage: true },
+      }),
       this.cases.activeRestriction(userId, now),
     ]);
-    return cantMessageReason({
+    const isPartner = partnership !== null;
+    const request = requestState(row, userId, isPartner);
+    const reason = cantMessageReason({
       restricted: restriction !== null,
       blockedEitherWay: blocked,
-      partnerActive: partner?.status === 'ACTIVE',
-      connected: partnership !== null,
+      partnerActive: other?.status === 'ACTIVE',
+      connected: isPartner || row.acceptedAt !== null,
+      request:
+        request === null
+          ? null
+          : {
+              fromMe: request === 'sent',
+              isSent: row.requestedAt !== null,
+              isAllowed: other ? acceptsRequests(other.whoCanMessage) : false,
+            },
     });
-  }
-
-  private async views(
-    userId: string,
-    rows: readonly ConversationRow[],
-    now: Date,
-  ): Promise<ConversationView[]> {
-    if (rows.length === 0) return [];
-    const ids = rows.map((row) => row.id);
-    const others = [...new Set(rows.map((row) => otherMember(row, userId)))];
-    const [catalogue, members, people, myMembers, partnerships, blocks, restriction] =
-      await Promise.all([
-        this.catalogue.snapshot(),
-        this.pool.members(others),
-        this.prisma.user.findMany({
-          where: { id: { in: others } },
-          select: { id: true, status: true, showOnlineStatus: true, lastSeenAt: true },
-        }),
-        this.prisma.conversationMember.findMany({
-          where: { conversationId: { in: ids }, userId },
-          select: {
-            conversationId: true,
-            lastReadAt: true,
-            markedUnread: true,
-            mutedAt: true,
-            archivedAt: true,
-          },
-        }),
-        this.prisma.partnership.findMany({
-          where: { endedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
-          select: { userAId: true, userBId: true, createdAt: true },
-        }),
-        this.prisma.userBlock.findMany({
-          where: {
-            OR: [
-              { blockerId: userId, blockedId: { in: others } },
-              { blockedId: userId, blockerId: { in: others } },
-            ],
-          },
-          select: { blockerId: true, blockedId: true },
-        }),
-        this.cases.activeRestriction(userId, now),
-      ]);
-    const memberOf = new Map(members.map((m) => [m.user.id, m]));
-    const statusOf = new Map(people.map((p) => [p.id, p.status]));
-    const mine = new Map<string, MemberRow>(myMembers.map((m) => [m.conversationId, m]));
-    const partnerSince = new Map(
-      partnerships.map((p) => [p.userAId === userId ? p.userBId : p.userAId, p.createdAt]),
-    );
-    const blockedWith = new Set(
-      blocks.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)),
-    );
-    const [lastMessages, unread, presence] = await Promise.all([
-      this.lastMessages(userId, ids),
-      this.unreadCounts(userId, ids),
-      this.presence.viewsFor(userId, people, blockedWith),
-    ]);
-
-    return rows.flatMap((row) => {
-      const partnerId = otherMember(row, userId);
-      const member = memberOf.get(partnerId);
-      if (!member) return [];
-      const state = mine.get(row.id);
-      const last = lastMessages.get(row.id) ?? null;
-      const since = partnerSince.get(partnerId);
-      const reason = cantMessageReason({
-        restricted: restriction !== null,
-        blockedEitherWay: blockedWith.has(partnerId),
-        partnerActive: statusOf.get(partnerId) === 'ACTIVE',
-        connected: since !== undefined,
-      });
-      const { user, answers } = member;
-      const updatedAt = row.lastMessageAt ?? since ?? row.createdAt;
-      return [
-        {
-          id: row.id,
-          partner: {
-            id: user.id,
-            fullName: fullName(user),
-            firstName: user.firstName.trim(),
-            initials: initialsOf(user),
-            avatarUrl: this.storage.publicUrlOrNull(user.photoKey),
-            profession: professionOf(answers, catalogue) || null,
-            city: cityOf(answers, catalogue) || null,
-            presence: presence.get(partnerId) ?? null,
-          },
-          lastMessage: last
-            ? {
-                id: last.id,
-                text: last.removedAt || last.deletedAt ? null : last.body,
-                at: last.createdAt.toISOString(),
-                fromMe: last.senderId === userId,
-                status: last.senderId === userId ? deliveryStatus(last) : null,
-                isDeleted: last.removedAt === null && last.deletedAt !== null,
-              }
-            : null,
-          unreadCount: unread.get(row.id) ?? 0,
-          isMarkedUnread: state?.markedUnread ?? false,
-          isMuted: Boolean(state?.mutedAt),
-          isArchived: Boolean(state?.archivedAt),
-          isNewPartner: since !== undefined && row.lastMessageAt === null,
-          canMessage: reason === null,
-          cantMessageReason: reason,
-          updatedAt: updatedAt.toISOString(),
-        },
-      ];
-    });
-  }
-
-  /** The newest message each conversation shows this person (their hidden ones skipped). */
-  private async lastMessages(
-    userId: string,
-    ids: readonly string[],
-  ): Promise<Map<string, LastMessageRow>> {
-    const rows = await this.prisma.$queryRaw<
-      {
-        id: string;
-        conversation_id: string;
-        sender_id: string;
-        body: string;
-        created_at: Date;
-        delivered_at: Date | null;
-        seen_at: Date | null;
-        removed_at: Date | null;
-        deleted_at: Date | null;
-      }[]
-    >`
-      SELECT DISTINCT ON (m.conversation_id)
-        m.id, m.conversation_id, m.sender_id, m.body, m.created_at, m.delivered_at, m.seen_at,
-        m.removed_at, m.deleted_at
-      FROM messages m
-      WHERE m.conversation_id = ANY(${[...ids]}::uuid[])
-        AND NOT EXISTS (
-          SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = ${userId}::uuid
-        )
-      ORDER BY m.conversation_id, m.created_at DESC, m.id DESC`;
-    return new Map(
-      rows.map((row) => [
-        row.conversation_id,
-        {
-          id: row.id,
-          conversationId: row.conversation_id,
-          senderId: row.sender_id,
-          body: row.body,
-          createdAt: row.created_at,
-          deliveredAt: row.delivered_at,
-          seenAt: row.seen_at,
-          removedAt: row.removed_at,
-          deletedAt: row.deleted_at,
-        },
-      ]),
-    );
-  }
-
-  private async unreadCounts(userId: string, ids: readonly string[]): Promise<Map<string, number>> {
-    const rows = await this.prisma.$queryRaw<{ conversation_id: string; count: bigint }[]>`
-      SELECT m.conversation_id, count(*) AS count
-      FROM messages m
-      JOIN conversation_members cm
-        ON cm.conversation_id = m.conversation_id AND cm.user_id = ${userId}::uuid
-      WHERE m.conversation_id = ANY(${[...ids]}::uuid[])
-        AND m.sender_id <> ${userId}::uuid
-        AND (cm.last_read_at IS NULL OR m.created_at > cm.last_read_at)
-        AND NOT EXISTS (
-          SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = ${userId}::uuid
-        )
-      GROUP BY m.conversation_id`;
-    return new Map(rows.map((row) => [row.conversation_id, Number(row.count)]));
+    return { reason, request };
   }
 }
+
+const PARTNERS_ONLY = 'This person only takes messages from their partners.';
 
 function isUnread(view: ConversationView): boolean {
   return view.unreadCount > 0 || view.isMarkedUnread;
 }
 
+/** A message request waiting for this person's answer. */
+function isReceivedRequest(view: ConversationView): boolean {
+  return view.request !== null && !view.request.fromMe;
+}
+
+/** Requests sent to this person show only under Requests. */
 function matchesFilter(view: ConversationView, filter: ConversationFilter): boolean {
+  if (filter === 'requests') return isReceivedRequest(view);
+  if (isReceivedRequest(view)) return false;
   if (filter === 'archived') return view.isArchived;
   if (filter === 'unread') return isUnread(view);
   return !view.isArchived;
+}
+
+/** What a refused message says, for a request waiting either way. */
+function notAllowedMessage(reason: CantMessageReason, request: RequestState): string | undefined {
+  if (reason !== 'requestPending') return undefined;
+  return request === 'sent'
+    ? 'You can send more once they accept your message request.'
+    : 'Accept the message request to reply.';
 }

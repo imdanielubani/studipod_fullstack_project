@@ -1,8 +1,16 @@
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { LightMyRequestResponse } from 'fastify';
+import sharp from 'sharp';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { AccountErasureService } from '../../src/modules/users/account-erasure.service';
 import { RealtimePublisher } from '../../src/websocket/realtime-publisher';
-import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
+import {
+  createTestApp,
+  resetState,
+  TEST_PRIVATE_URL,
+  WEBAPP_ORIGIN,
+  type TestApp,
+} from './support/test-app';
 
 const API = '/api/v1';
 const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
@@ -55,6 +63,7 @@ interface Conversation {
     fromMe: boolean;
     status: string | null;
     isDeleted: boolean;
+    attachment: { kind: string; name: string } | null;
   } | null;
   unreadCount: number;
   isMarkedUnread: boolean;
@@ -63,12 +72,14 @@ interface Conversation {
   isNewPartner: boolean;
   canMessage: boolean;
   cantMessageReason: string | null;
+  request: { fromMe: boolean } | null;
   updatedAt: string;
 }
 
 interface ConversationList {
   items: Conversation[];
   unreadTotal: number;
+  requestsCount: number;
   restriction: { until: string } | null;
 }
 
@@ -80,10 +91,21 @@ interface Message {
   isRemoved: boolean;
   isDeleted: boolean;
   editedAt: string | null;
+  attachment: {
+    kind: string;
+    name: string;
+    contentType: string;
+    sizeBytes: number;
+    width: number | null;
+    height: number | null;
+    url: string | null;
+    urlExpiresAt: string | null;
+  } | null;
   replyTo: {
     id: string;
     fromMe: boolean;
     text: string | null;
+    attachment: { kind: string; name: string } | null;
     isRemoved: boolean;
     isDeleted: boolean;
   } | null;
@@ -134,6 +156,61 @@ async function send(from: Person, conversationId: string, text: string): Promise
   expect(response.statusCode).toBe(201);
   return data<Message>(response);
 }
+
+/** A multipart body with one file and optional text fields. */
+function multipart(
+  file: { data: Buffer; name: string; type: string } | null,
+  fields: Record<string, string> = {},
+): { payload: Buffer; contentType: string } {
+  const boundary = `----studipod${Math.random().toString(16).slice(2)}`;
+  const parts: Buffer[] = [];
+  for (const [name, value] of Object.entries(fields)) {
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`,
+      ),
+    );
+  }
+  if (file) {
+    parts.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${file.name}"\r\nContent-Type: ${file.type}\r\n\r\n`,
+      ),
+      file.data,
+      Buffer.from('\r\n'),
+    );
+  }
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
+  return {
+    payload: Buffer.concat(parts),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
+}
+
+function sendFile(
+  from: Person,
+  conversationId: string,
+  file: { data: Buffer; name: string; type: string } | null,
+  fields: Record<string, string> = {},
+): Promise<LightMyRequestResponse> {
+  const { payload, contentType } = multipart(file, fields);
+  return t.app.inject({
+    method: 'POST',
+    url: `${API}/messages/conversations/${conversationId}/messages/file`,
+    headers: {
+      origin: WEBAPP_ORIGIN,
+      authorization: `Bearer ${from.token}`,
+      'content-type': contentType,
+    },
+    payload,
+  });
+}
+
+const photo = (width = 64, height = 48) =>
+  sharp({ create: { width, height, channels: 3, background: { r: 20, g: 120, b: 200 } } })
+    .png()
+    .toBuffer();
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n');
 
 const thread = async (person: Person, conversationId: string, query = '') =>
   data<{ items: Message[]; hasMore: boolean }>(
@@ -262,6 +339,7 @@ describe('Messages', () => {
     const chidi = await candidate('Chidi', 'Obi');
     const bola = await candidate('Bola', 'Ade');
     await partners(amara, chidi);
+    await t.prisma.user.update({ where: { id: bola.id }, data: { whoCanMessage: 'PARTNERS' } });
 
     const stranger = await call('POST', '/messages/conversations', amara.token, {
       partnerId: bola.id,
@@ -537,11 +615,12 @@ describe('Messages', () => {
     });
     expect(data(await call('GET', '/messages/presence', daniel.token))).toEqual({
       showOnline: true,
+      whoCanMessage: 'everyone',
     });
 
     // Daniel hides his: he no longer sees hers, and she no longer sees his.
     const hidden = await call('PATCH', '/messages/presence', daniel.token, { showOnline: false });
-    expect(data(hidden)).toEqual({ showOnline: false });
+    expect(data(hidden)).toEqual({ showOnline: false, whoCanMessage: 'everyone' });
     expect(await presenceOf(daniel)).toBeNull();
     expect(await presenceOf(chiamaka)).toBeNull();
     await call('PATCH', '/messages/presence', daniel.token, { showOnline: true });
@@ -725,6 +804,7 @@ describe('Messages', () => {
       id: question.id,
       fromMe: false,
       text: 'Shall we do Physiology next?',
+      attachment: null,
       isRemoved: false,
       isDeleted: false,
     });
@@ -749,6 +829,7 @@ describe('Messages', () => {
       id: question.id,
       fromMe: false,
       text: null,
+      attachment: null,
       isRemoved: false,
       isDeleted: true,
     });
@@ -759,6 +840,327 @@ describe('Messages', () => {
     expect(errorOf(toDeleted).details).toEqual([{ field: 'replyToId', issue: 'unavailable' }]);
   });
 
+  it('lets anyone send one message request, which waits under Requests without ticks', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+
+    const id = await open(amara, chidi);
+    expect((await list(amara)).items[0]).toMatchObject({
+      id,
+      canMessage: true,
+      request: { fromMe: true },
+    });
+    // Nothing reaches Chidi until the message is sent.
+    expect((await list(chidi)).items).toHaveLength(0);
+    expect((await call('GET', `/messages/conversations/${id}`, chidi.token)).statusCode).toBe(404);
+
+    const noFile = await sendFile(amara, id, {
+      data: await photo(),
+      name: 'a.png',
+      type: 'image/png',
+    });
+    expect(noFile.statusCode).toBe(403);
+    expect(errorOf(noFile).code).toBe('messages.file_not_allowed');
+
+    const first = await send(amara, id, 'Hi, I saw you are sitting PLAB 1 too');
+    const again = await call('POST', `/messages/conversations/${id}/messages`, amara.token, {
+      text: 'Hello?',
+    });
+    expect(again.statusCode).toBe(403);
+    expect(errorOf(again).code).toBe('messages.not_allowed');
+    expect((await list(amara)).items[0]).toMatchObject({
+      canMessage: false,
+      cantMessageReason: 'requestPending',
+      request: { fromMe: true },
+      // Strangers don't see each other's online status.
+      partner: { presence: null },
+    });
+
+    const all = await list(chidi);
+    expect(all.items).toHaveLength(0);
+    expect(all).toMatchObject({ unreadTotal: 0, requestsCount: 1 });
+    expect(await unread(chidi)).toBe(0);
+    const requests = await list(chidi, 'requests');
+    expect(requests.items[0]).toMatchObject({
+      id,
+      canMessage: false,
+      cantMessageReason: 'requestPending',
+      request: { fromMe: false },
+      unreadCount: 1,
+    });
+    const reply = await call('POST', `/messages/conversations/${id}/messages`, chidi.token, {
+      text: 'Hey',
+    });
+    expect(reply.statusCode).toBe(403);
+
+    // Reading a request sends no receipt.
+    expect((await thread(chidi, id)).items.map((m) => m.text)).toEqual([first.text]);
+    expect((await call('POST', `/messages/conversations/${id}/read`, chidi.token)).statusCode).toBe(
+      204,
+    );
+    expect((await thread(amara, id)).items[0]?.status).toBe('sent');
+    expect((await list(chidi, 'requests')).items[0]?.unreadCount).toBe(0);
+
+    const accepted = await call('POST', `/messages/conversations/${id}/accept`, chidi.token);
+    expect(accepted.statusCode).toBe(200);
+    expect(data<Conversation>(accepted)).toMatchObject({ canMessage: true, request: null });
+    expect((await list(chidi, 'requests')).requestsCount).toBe(0);
+    expect((await list(chidi)).items.map((c) => c.id)).toEqual([id]);
+    expect(
+      (await call('POST', `/messages/conversations/${id}/accept`, chidi.token)).statusCode,
+    ).toBe(409);
+    await send(chidi, id, 'Hey! Yes, September');
+    await send(amara, id, 'Great');
+    const both = (await list(amara)).items[0];
+    expect(both).toMatchObject({ canMessage: true, request: null });
+    expect(both?.partner).toHaveProperty('presence', expect.objectContaining({ isOnline: false }));
+  });
+
+  it('deletes a request without telling the sender, and blocks if asked', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const id = await open(amara, chidi);
+    await send(amara, id, 'Hi');
+
+    const notMine = await call('POST', `/messages/conversations/${id}/decline`, amara.token, {});
+    expect(notMine.statusCode).toBe(409);
+    expect(errorOf(notMine).code).toBe('messages.no_request');
+    expect(
+      (await call('POST', `/messages/conversations/${id}/decline`, chidi.token, {})).statusCode,
+    ).toBe(204);
+    // Read, so no "unread message" email follows.
+    const member = await t.prisma.conversationMember.findUnique({
+      where: { conversationId_userId: { conversationId: id, userId: chidi.id } },
+    });
+    expect(member?.lastReadAt).not.toBeNull();
+    expect((await list(chidi, 'requests')).items).toHaveLength(0);
+    expect((await call('GET', `/messages/conversations/${id}`, chidi.token)).statusCode).toBe(404);
+    expect(
+      (await call('GET', '/messages/search?q=Hi', chidi.token)).json<{ data: { items: [] } }>().data
+        .items,
+    ).toHaveLength(0);
+    // Amara still sees it waiting.
+    expect((await list(amara)).items[0]).toMatchObject({
+      id,
+      cantMessageReason: 'requestPending',
+      request: { fromMe: true },
+    });
+    expect(await open(amara, chidi)).toBe(id);
+
+    // Writing to Amara later accepts her request after all.
+    expect(await open(chidi, amara)).toBe(id);
+    expect((await list(amara)).items[0]).toMatchObject({ canMessage: true, request: null });
+    await send(chidi, id, 'Sorry, missed this');
+
+    const bola = await candidate('Bola', 'Ade');
+    const second = await open(bola, chidi);
+    await send(bola, second, 'Hello');
+    expect(
+      (
+        await call('POST', `/messages/conversations/${second}/decline`, chidi.token, {
+          alsoBlock: true,
+        })
+      ).statusCode,
+    ).toBe(204);
+    const block = await t.prisma.userBlock.findFirst({
+      where: { blockerId: chidi.id, blockedId: bola.id },
+    });
+    expect(block).not.toBeNull();
+    expect((await list(bola)).items[0]).toMatchObject({ cantMessageReason: 'unavailable' });
+  });
+
+  it('accepts at once when both opened a conversation, and refuses a late delete', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const draft = await open(amara, chidi);
+    // Chidi writes first to the person whose unsent draft waits: both want to talk.
+    expect(await open(chidi, amara)).toBe(draft);
+    expect((await list(amara)).items[0]).toMatchObject({ canMessage: true, request: null });
+    await send(chidi, draft, 'Hi Amara');
+    await send(amara, draft, 'Hi Chidi');
+
+    const bola = await candidate('Bola', 'Ade');
+    const id = await open(bola, chidi);
+    await send(bola, id, 'Hello');
+    expect(
+      (await call('POST', `/messages/conversations/${id}/accept`, chidi.token)).statusCode,
+    ).toBe(200);
+    const late = await call('POST', `/messages/conversations/${id}/decline`, chidi.token, {
+      alsoBlock: true,
+    });
+    expect(late.statusCode).toBe(409);
+    expect(await t.prisma.userBlock.count()).toBe(0);
+  });
+
+  it('keeps "Who can message you" and limits requests to 10 a day', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+
+    expect(data(await call('GET', '/messages/presence', chidi.token))).toEqual({
+      showOnline: true,
+      whoCanMessage: 'everyone',
+    });
+    const empty = await call('PATCH', '/messages/presence', chidi.token, {});
+    expect(empty.statusCode).toBe(400);
+    const wrong = await call('PATCH', '/messages/presence', chidi.token, { whoCanMessage: 'all' });
+    expect(wrong.statusCode).toBe(400);
+    for (const policy of ['partners', 'partnersGroups']) {
+      const saved = await call('PATCH', '/messages/presence', chidi.token, {
+        whoCanMessage: policy,
+      });
+      expect(data(saved)).toEqual({ showOnline: true, whoCanMessage: policy });
+      // No study groups yet: "partners and groups" admits partners only.
+      const refused = await call('POST', '/messages/conversations', amara.token, {
+        partnerId: chidi.id,
+      });
+      expect(refused.statusCode).toBe(403);
+      expect(errorOf(refused).code).toBe('messages.not_allowed');
+    }
+    await partners(amara, chidi);
+    await open(amara, chidi);
+
+    const people = await Promise.all(
+      Array.from({ length: 11 }, (_, i) => candidate(`Person${i}`, 'Test')),
+    );
+    for (const person of people.slice(0, 10)) await send(amara, await open(amara, person), 'Hi');
+    const limited = await call('POST', '/messages/conversations', amara.token, {
+      partnerId: people[10]?.id,
+    });
+    expect(limited.statusCode).toBe(429);
+    expect(errorOf(limited)).toMatchObject({
+      code: 'messages.request_limited',
+      meta: { limit: 10 },
+    });
+    expect(errorOf(limited).meta?.retryAt).toEqual(expect.any(String));
+  });
+
+  it('sends a photo or PDF privately, with signed links, and checks the file', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const id = await open(amara, chidi);
+    const question = await send(chidi, id, 'Send me the notes?');
+
+    const sentPhoto = await sendFile(
+      amara,
+      id,
+      { data: await photo(64, 48), name: '../IMG_0042.png', type: 'image/png' },
+      { text: 'The ECG', replyToId: question.id },
+    );
+    expect(sentPhoto.statusCode).toBe(201);
+    const image = data<Message>(sentPhoto);
+    expect(image).toMatchObject({
+      text: 'The ECG',
+      attachment: {
+        kind: 'image',
+        name: 'IMG_0042.png',
+        contentType: 'image/png',
+        width: 64,
+        height: 48,
+      },
+      replyTo: { id: question.id },
+    });
+    expect(image.attachment?.url).toMatch(new RegExp(`^${TEST_PRIVATE_URL}/messages/${id}/`));
+    expect(image.attachment?.urlExpiresAt).toEqual(expect.any(String));
+    expect(t.storage.privateObjects.size).toBe(1);
+
+    const sentPdf = await sendFile(amara, id, {
+      data: PDF,
+      name: 'Pharmacology notes',
+      type: 'application/pdf',
+    });
+    expect(sentPdf.statusCode).toBe(201);
+    const pdf = data<Message>(sentPdf);
+    expect(pdf).toMatchObject({
+      text: '',
+      attachment: { kind: 'pdf', name: 'Pharmacology notes.pdf', width: null, height: null },
+    });
+    expect((await list(chidi)).items[0]?.lastMessage).toMatchObject({
+      text: '',
+      attachment: { kind: 'pdf', name: 'Pharmacology notes.pdf' },
+    });
+    const seen = (await thread(chidi, id)).items;
+    expect(seen.map((m) => m.attachment?.kind ?? null)).toEqual([null, 'image', 'pdf']);
+    const found = data<{ items: { message: Message }[] }>(
+      await call('GET', '/messages/search?q=pharmacology', chidi.token),
+    );
+    expect(found.items.map((m) => m.message.id)).toEqual([pdf.id]);
+
+    // A caption can be edited; a file without one can't.
+    const captionless = await call(
+      'PATCH',
+      `/messages/conversations/${id}/messages/${pdf.id}`,
+      amara.token,
+      { text: 'Notes' },
+    );
+    expect(captionless.statusCode).toBe(403);
+    expect(errorOf(captionless).code).toBe('messages.not_editable');
+
+    const fake = await sendFile(amara, id, {
+      data: Buffer.from('MZ not a photo'),
+      name: 'x.png',
+      type: 'image/png',
+    });
+    expect(fake.statusCode).toBe(415);
+    expect(errorOf(fake).code).toBe('messages.file_unsupported');
+    const huge = await sendFile(amara, id, {
+      data: Buffer.alloc(10 * 1024 * 1024 + 1, 1),
+      name: 'big.pdf',
+      type: 'application/pdf',
+    });
+    expect(huge.statusCode).toBe(413);
+    expect(errorOf(huge).code).toBe('messages.file_too_large');
+    const missing = await sendFile(amara, id, null, { text: 'Where is it?' });
+    expect(missing.statusCode).toBe(400);
+    expect(t.storage.privateObjects.size).toBe(2);
+
+    // Deleted for everyone: hidden from both, kept for Moderation.
+    expect(
+      (
+        await call(
+          'DELETE',
+          `/messages/conversations/${id}/messages/${image.id}/everyone`,
+          amara.token,
+        )
+      ).statusCode,
+    ).toBe(204);
+    const after = (await thread(chidi, id)).items.find((m) => m.id === image.id);
+    expect(after).toMatchObject({ isDeleted: true, attachment: null });
+    expect(t.storage.privateObjects.size).toBe(2);
+
+    t.storage.privateConfigured = false;
+    const off = await sendFile(amara, id, { data: PDF, name: 'a.pdf', type: 'application/pdf' });
+    expect(off.statusCode).toBe(503);
+    expect(errorOf(off).code).toBe('messages.files_unavailable');
+  });
+
+  it('erases the files of an erased account’s conversations', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const id = await open(amara, chidi);
+    expect(
+      (await sendFile(chidi, id, { data: PDF, name: 'n.pdf', type: 'application/pdf' })).statusCode,
+    ).toBe(201);
+    expect(t.storage.privateObjects.size).toBe(1);
+
+    const now = new Date();
+    await t.prisma.user.update({ where: { id: amara.id }, data: { status: 'DEACTIVATED' } });
+    await t.prisma.userDeactivationRequest.create({
+      data: {
+        userId: amara.id,
+        reason: 'other',
+        status: 'APPROVED',
+        requestedAt: new Date(now.getTime() - 31 * DAY),
+        dueAt: now,
+        eraseAt: new Date(now.getTime() - 1000),
+      },
+    });
+    expect(await t.app.get(AccountErasureService).eraseDueAccounts(now)).toBe(1);
+    expect(t.storage.privateObjects.size).toBe(0);
+    expect(await t.prisma.messageAttachment.count()).toBe(0);
+  });
+
   it('documents every endpoint under the Messages tag', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const expected: Record<string, string[]> = {
@@ -766,6 +1168,9 @@ describe('Messages', () => {
       '/api/v1/messages/unread': ['get'],
       '/api/v1/messages/conversations/{id}': ['get', 'patch'],
       '/api/v1/messages/conversations/{id}/messages': ['get', 'post'],
+      '/api/v1/messages/conversations/{id}/messages/file': ['post'],
+      '/api/v1/messages/conversations/{id}/accept': ['post'],
+      '/api/v1/messages/conversations/{id}/decline': ['post'],
       '/api/v1/messages/conversations/{id}/read': ['post'],
       '/api/v1/messages/conversations/{id}/messages/{messageId}': ['patch', 'delete'],
       '/api/v1/messages/conversations/{id}/messages/{messageId}/everyone': ['delete'],

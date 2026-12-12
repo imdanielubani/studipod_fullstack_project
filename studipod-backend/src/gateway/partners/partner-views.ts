@@ -47,7 +47,7 @@ export interface CandidateCardView extends PersonSummary {
   readonly relation: Relation;
 }
 
-export interface CandidateProfileView extends CandidateCardView {
+export interface ProfileDetailsView extends CandidateCardView {
   readonly specialty: string;
   readonly educationLevel: string | null;
   readonly languages: readonly string[];
@@ -63,6 +63,12 @@ export interface CandidateProfileView extends CandidateCardView {
   readonly connectedSince: string | null;
   readonly sessionsTogether: number;
   readonly requestId: string | null;
+}
+
+/** The profile popup, with whether its Message button works. */
+export interface CandidateProfileView extends ProfileDetailsView {
+  /** A partner, a message request either way, or their setting allows one. */
+  readonly canMessage: boolean;
 }
 
 export interface PartnerView {
@@ -161,7 +167,7 @@ export function profileView(
   relation: Relation,
   extras: ProfileExtras,
   ctx: ViewContext,
-): CandidateProfileView {
+): ProfileDetailsView {
   const { user, answers } = member;
   const { catalogue } = ctx;
   const visibility = answers.visibility;

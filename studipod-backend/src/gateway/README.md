@@ -19,10 +19,11 @@ and stored in `candidate_onboarding.answers`; Finish sets `users.onboarding_comp
 The catalogue lives in code (`onboarding/catalogue/catalogue.data.ts`, same IDs as the
 webapp) until the admin catalogue screens exist.
 
-Messages (`messages/`): `/api/v1/messages/conversations` (list, open with a partner, one
-conversation, its messages, send (with replies), read, mute, archive or mark unread, edit,
-delete for me and its undo, delete for everyone, reactions), `GET /api/v1/messages/unread` for the badge, `GET /api/v1/messages/search`,
-`GET`/`PATCH /api/v1/messages/presence` (show online status) and `POST /api/v1/messages/reports`. Rules:
+Messages (`messages/`): `/api/v1/messages/conversations` (list, open with a partner or as a
+message request, accept or delete a request, one conversation, its messages, send text or a
+file (with replies), read, mute, archive or mark unread, edit, delete for me and its undo,
+delete for everyone, reactions), `GET /api/v1/messages/unread` for the badge, `GET /api/v1/messages/search`,
+`GET`/`PATCH /api/v1/messages/presence` (show online status, who can message you) and `POST /api/v1/messages/reports`. Rules:
 `src/modules/messaging/README.md`.
 
 Account standing (`moderation/`): `GET /api/v1/moderation/me`, `POST …/notices/{id}/seen`,

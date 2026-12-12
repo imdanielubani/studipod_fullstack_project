@@ -227,6 +227,26 @@ class EarlierVersionDoc {
   @ApiProperty({ example: AT, description: 'When an edit replaced it.' }) replacedAt!: string;
 }
 
+class ReportedFileDoc {
+  @ApiProperty({ enum: ['image', 'pdf'], example: 'image' }) kind!: string;
+  @ApiProperty({ example: 'photo.jpg' }) name!: string;
+  @ApiProperty({ example: 'image/jpeg' }) contentType!: string;
+  @ApiProperty({ example: 182133 }) sizeBytes!: number;
+  @ApiProperty({ type: Number, nullable: true, example: 1280, description: 'Images only.' })
+  width!: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 960, description: 'Images only.' })
+  height!: number | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'A short-lived signed link that shows the file. Null when file storage isn’t set up. Load the messages again for a new link after `urlExpiresAt`.',
+  })
+  url!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-12T10:10:00.000Z' })
+  urlExpiresAt!: string | null;
+}
+
 class ReportedMessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ type: ModAdminRefDoc, description: 'The candidate who sent it.' })
@@ -255,6 +275,13 @@ class ReportedMessageDoc {
     description: 'The text before each edit, oldest first. Empty when removed.',
   })
   earlierVersions!: EarlierVersionDoc[];
+  @ApiProperty({
+    type: ReportedFileDoc,
+    nullable: true,
+    description:
+      'Its file (a photo or PDF), even when the sender deleted it for everyone. Null when it has none or StudiPod removed it.',
+  })
+  attachment!: ReportedFileDoc | null;
 }
 
 export class ReportedMessagesDoc {

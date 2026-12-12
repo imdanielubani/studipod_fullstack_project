@@ -16,8 +16,10 @@ import {
 } from 'class-validator';
 import {
   CONVERSATION_FILTERS,
+  MESSAGE_POLICIES,
   MESSAGING_RULES,
   type ConversationFilter,
+  type MessagePolicyValue,
   type MessageReactionEmoji,
 } from '../../../modules/messaging/messaging.constants';
 import {
@@ -36,14 +38,23 @@ const emptyToUndefined = ({ value }: TransformFnParams): unknown => {
 };
 
 export class ConversationsQueryDto {
-  @ApiPropertyOptional({ enum: CONVERSATION_FILTERS, default: 'all' })
+  @ApiPropertyOptional({
+    enum: CONVERSATION_FILTERS,
+    default: 'all',
+    description:
+      '`requests`: message requests waiting for the candidate’s answer (they show nowhere else).',
+  })
   @IsOptional()
   @IsIn(CONVERSATION_FILTERS)
   filter?: ConversationFilter;
 }
 
 export class StartConversationDto {
-  @ApiProperty({ example: ID, description: 'A connected partner.' })
+  @ApiProperty({
+    example: ID,
+    description:
+      'The other candidate: a partner, or anyone whose "Who can message you" allows a message request.',
+  })
   @IsUUID()
   partnerId!: string;
 }
@@ -187,12 +198,35 @@ export class SearchMessagesQueryDto {
   before?: string;
 }
 
+/** Send one or both. */
 export class PresenceSettingsDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: true,
     description:
       'Let the people you talk to see when you’re online and when you were last seen. Off also hides theirs from you.',
   })
+  @IsOptional()
   @IsBoolean()
-  showOnline!: boolean;
+  showOnline?: boolean;
+
+  @ApiPropertyOptional({
+    enum: MESSAGE_POLICIES,
+    example: 'everyone',
+    description:
+      'Who can send the candidate a message request: `everyone` (any candidate), `partnersGroups` (partners and study group members; partners only until groups exist) or `partners` (partners only). Requests already sent stay.',
+  })
+  @IsOptional()
+  @IsIn(MESSAGE_POLICIES)
+  whoCanMessage?: MessagePolicyValue;
+}
+
+export class DeclineRequestDto {
+  @ApiPropertyOptional({
+    example: false,
+    default: false,
+    description: 'Also block the person who sent it (source "messages").',
+  })
+  @IsOptional()
+  @IsBoolean()
+  alsoBlock?: boolean;
 }

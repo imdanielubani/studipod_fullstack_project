@@ -11,21 +11,26 @@ import {
   Post,
   Put,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiNoContentResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
 import { StrictRateLimit } from '../../common/decorators/strict-rate-limit.decorator';
 import { ApiDataResponse, ApiErrorResponses } from '../../common/swagger/api-docs';
 import { CandidateAuthGuard, CurrentCandidate } from '../candidate-auth/candidate-auth.guard';
 import type { AuthenticatedCandidate } from '../candidate-auth/candidate-session.service';
 import {
   ConversationsQueryDto,
+  DeclineRequestDto,
   EditMessageDto,
   MessagesQueryDto,
   ReactionDto,
@@ -46,13 +51,16 @@ import {
   UnreadDoc,
 } from './dto/messages.responses';
 import { MessageChangesService } from './message-changes.service';
+import { MessageFilesService } from './message-files.service';
 import { MessageSearchService, type SearchPageView } from './message-search.service';
 import { MESSAGES_DOC_ERRORS as E } from './messages.docs';
+import { invalidField } from './messages.errors';
 import {
   MessagesService,
   type ConversationListView,
   type ConversationView,
   type MessageView,
+  type MessagingSettingsView,
 } from './messages.service';
 
 type Candidate = AuthenticatedCandidate;
@@ -61,10 +69,11 @@ const CONVERSATION_ID = ApiParam({ name: 'id', example: EXAMPLE_ID });
 const UUID = new ParseUUIDPipe();
 
 /**
- * Webapp Messages: one-to-one conversations between partners, delivery ticks, read, mute,
- * archive, replies, edit, delete for me (with undo) and for everyone, reactions, search,
- * online status, and reporting from chat. Blocking from chat uses POST /v1/partners/blocks
- * with source "messages". Every route needs the candidate access token.
+ * Webapp Messages: one-to-one conversations between partners, message requests from anyone
+ * else, delivery ticks, read, mute, archive, files, replies, edit, delete for me (with undo)
+ * and for everyone, reactions, search, online status and who can message you, and reporting
+ * from chat. Blocking from chat uses POST /v1/partners/blocks with source "messages". Every
+ * route needs the candidate access token.
  */
 @ApiTags('Messages')
 @ApiBearerAuth('candidateAccessToken')
@@ -75,13 +84,14 @@ export class MessagesController {
     private readonly messages: MessagesService,
     private readonly searcher: MessageSearchService,
     private readonly changes: MessageChangesService,
+    private readonly files: MessageFilesService,
   ) {}
 
   @Get('conversations')
   @ApiOperation({
     summary: 'My conversations',
     description:
-      'Every current partner (new partners included) and every conversation with messages, newest first. `all` hides archived chats, `unread` shows chats with unread messages or marked unread (archived included), `archived` only archived ones. Loading the list marks the other people’s messages delivered.',
+      'Every current partner (new partners included), every conversation with messages, and message requests the candidate opened but hasn’t sent yet, newest first. `all` hides archived chats, `unread` shows chats with unread messages or marked unread (archived included), `archived` only archived ones, `requests` only message requests waiting for the candidate’s answer (they show in no other list, and `requestsCount` counts them). Loading the list marks the other people’s messages delivered, except in message requests.',
   })
   @ApiDataResponse(HttpStatus.OK, ConversationListDoc, 'The conversations.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -96,7 +106,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Unread conversations',
     description:
-      'How many conversations have unread messages or are marked unread, archived ones left out. Drives the Messages badge.',
+      'How many conversations have unread messages or are marked unread, archived ones and message requests left out. Drives the Messages badge.',
   })
   @ApiDataResponse(HttpStatus.OK, UnreadDoc, 'The count.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
@@ -108,7 +118,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Search messages',
     description:
-      'Finds `q` (2 to 100 characters, any case) in the text of every conversation the candidate is in, archived ones included. Newest first, 20 at a time; pass the last match’s message id as `before` for more. Messages they deleted for themselves and messages StudiPod removed are never found.',
+      'Finds `q` (2 to 100 characters, any case) in the text or file name of every conversation the candidate is in, archived ones included. Newest first, 20 at a time; pass the last match’s message id as `before` for more. Messages they deleted for themselves, messages deleted for everyone, messages StudiPod removed and message requests they deleted are never found.',
   })
   @ApiDataResponse(HttpStatus.OK, SearchPageDoc, 'The matches.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)
@@ -121,29 +131,32 @@ export class MessagesController {
 
   @Get('presence')
   @ApiOperation({
-    summary: 'Online status setting',
+    summary: 'Messages privacy settings',
     description:
-      'Settings › Privacy & visibility › "When you’re online or last seen". On by default.',
+      'Settings › Privacy & visibility: "When you’re online or last seen" (on by default) and "Who can message you" (`everyone` by default).',
   })
-  @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The setting.')
+  @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The settings.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
-  presence(@CurrentCandidate() candidate: Candidate): Promise<{ showOnline: boolean }> {
-    return this.messages.presenceSettings(candidate.id);
+  presence(@CurrentCandidate() candidate: Candidate): Promise<MessagingSettingsView> {
+    return this.messages.settings(candidate.id);
   }
 
   @Patch('presence')
   @ApiOperation({
-    summary: 'Show or hide online status',
+    summary: 'Change online status or who can message you',
     description:
-      'Off: nobody sees when this candidate is online or was last seen, and they no longer see anyone else’s. The people they talk to are told over Socket.IO (`presence:updated` on /chat).',
+      'Send one or both. `showOnline` off: nobody sees when this candidate is online or was last seen, and they no longer see anyone else’s; the people they talk to are told over Socket.IO (`presence:updated` on /chat). `whoCanMessage`: who may send them a message request from now on (requests already sent stay).',
   })
-  @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The setting.')
+  @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The settings.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
   setPresence(
     @CurrentCandidate() candidate: Candidate,
     @Body() body: PresenceSettingsDto,
-  ): Promise<{ showOnline: boolean }> {
-    return this.messages.setPresenceSettings(candidate.id, body.showOnline);
+  ): Promise<MessagingSettingsView> {
+    if (body.showOnline === undefined && body.whoCanMessage === undefined) {
+      throw invalidField('showOnline', 'isRequired', 'Send showOnline, whoCanMessage or both.');
+    }
+    return this.messages.updateSettings(candidate.id, body);
   }
 
   @Post('conversations')
@@ -151,15 +164,50 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Open a conversation',
     description:
-      'Gets or opens the conversation with a connected partner. Neither of them may have blocked the other.',
+      'Gets or opens the conversation with another candidate. With a partner it is a normal conversation. With anyone else it is a message request, if their "Who can message you" allows it: the candidate may send one text message, then the other person accepts or deletes it. Neither may have blocked the other. At most 10 message requests in 24 hours. Opening a conversation with someone whose request you deleted accepts it.',
   })
   @ApiDataResponse(HttpStatus.OK, ConversationDoc, 'The conversation.')
-  @ApiErrorResponses(E.validation, E.unauthenticated, E.notAllowed, E.rateLimited)
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.notAllowed, E.requestLimited, E.rateLimited)
   start(
     @CurrentCandidate() candidate: Candidate,
     @Body() body: StartConversationDto,
   ): Promise<ConversationView> {
     return this.messages.start(candidate.id, body.partnerId);
+  }
+
+  @Post('conversations/:id/accept')
+  @HttpCode(HttpStatus.OK)
+  @CONVERSATION_ID
+  @ApiOperation({
+    summary: 'Accept a message request',
+    description:
+      'Both can write from now on (they don’t become partners), and the request moves to the candidate’s conversations. The sender is told over Socket.IO (`conversation:updated` on /chat).',
+  })
+  @ApiDataResponse(HttpStatus.OK, ConversationDoc, 'The conversation.')
+  @ApiErrorResponses(E.unauthenticated, E.notFound, E.noRequest, E.rateLimited)
+  accept(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+  ): Promise<ConversationView> {
+    return this.messages.acceptRequest(candidate.id, id);
+  }
+
+  @Post('conversations/:id/decline')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @CONVERSATION_ID
+  @ApiOperation({
+    summary: 'Delete a message request',
+    description:
+      'It disappears for the candidate. The sender isn’t told and still sees it waiting; they can’t write again. `alsoBlock` blocks them too (source "messages").',
+  })
+  @ApiNoContentResponse({ description: 'Deleted.' })
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.noRequest, E.rateLimited)
+  async decline(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Body() body: DeclineRequestDto,
+  ): Promise<void> {
+    await this.messages.declineRequest(candidate.id, id, body.alsoBlock ?? false);
   }
 
   @Get('conversations/:id')
@@ -179,7 +227,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Messages in a conversation',
     description:
-      'Oldest first, at most `limit` (50 by default) before `before`. Messages the candidate deleted for themselves are left out. Loading them marks the other person’s messages delivered.',
+      'Oldest first, at most `limit` (50 by default) before `before`. Messages the candidate deleted for themselves are left out. Loading them marks the other person’s messages delivered (not in a message request).',
   })
   @ApiDataResponse(HttpStatus.OK, MessagePageDoc, 'The page.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)
@@ -196,7 +244,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Send a message',
     description:
-      'Text of 1 to 2000 characters, at most 30 messages a minute. Archived chats stay archived. `replyToId` quotes an earlier message of this conversation.',
+      'Text of 1 to 2000 characters, at most 30 messages a minute. Archived chats stay archived. `replyToId` quotes an earlier message of this conversation. In a message request the candidate opened, this is its one message (at most 10 requests in 24 hours).',
   })
   @ApiDataResponse(HttpStatus.CREATED, MessageDoc, 'The message, status "sent".')
   @ApiErrorResponses(
@@ -206,6 +254,7 @@ export class MessagesController {
     E.notAllowed,
     E.restricted,
     E.sendRateLimited,
+    E.requestLimited,
   )
   send(
     @CurrentCandidate() candidate: Candidate,
@@ -215,13 +264,61 @@ export class MessagesController {
     return this.messages.send(candidate.id, id, body.text, body.replyToId);
   }
 
+  @Post('conversations/:id/messages/file')
+  @CONVERSATION_ID
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'One JPG, PNG or WebP photo, or a PDF, up to 10 MB.',
+        },
+        text: { type: 'string', maxLength: 2000, description: 'Optional caption.' },
+        replyToId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'Optional: replies to this message in the same conversation.',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Send a file',
+    description:
+      'One file per message, with an optional caption, with the same rules as sending text (it counts towards 30 a minute). The type is read from the contents, not the name; photos are turned upright, fitted inside 2560 px and saved again without camera details or location; PDFs are kept as sent. The file is stored privately: both people open it through short-lived signed links. Not in a message request’s one message.',
+  })
+  @ApiDataResponse(HttpStatus.CREATED, MessageDoc, 'The message, with its file.')
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.notFound,
+    E.notAllowed,
+    E.fileNotAllowed,
+    E.restricted,
+    E.fileTooLarge,
+    E.fileUnsupported,
+    E.sendRateLimited,
+    E.filesUnavailable,
+  )
+  sendFile(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Req() request: FastifyRequest,
+  ): Promise<MessageView> {
+    return this.files.send(candidate.id, id, request);
+  }
+
   @Patch('conversations/:id/messages/:messageId')
   @CONVERSATION_ID
   @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
   @ApiOperation({
     summary: 'Edit a message',
     description:
-      'Changes the text of the candidate’s own message, for 15 minutes after sending, with the same rules as sending. Both people see "Edited". The earlier text is kept for Moderation only.',
+      'Changes the text of the candidate’s own message (a file’s caption), for 15 minutes after sending, with the same rules as sending. A file sent without a caption can’t be edited. Both people see "Edited". The earlier text is kept for Moderation only.',
   })
   @ApiDataResponse(HttpStatus.OK, MessageDoc, 'The message as edited.')
   @ApiErrorResponses(
@@ -249,7 +346,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Delete for everyone',
     description:
-      'The candidate’s own message, for 24 hours after sending: both people see "This message was deleted" and its reactions go. Can’t be undone. The text is kept for Moderation only. Doing it again changes nothing.',
+      'The candidate’s own message, for 24 hours after sending: both people see "This message was deleted" and its reactions go; its file is no longer shown. Can’t be undone. The text and file are kept for Moderation only. Doing it again changes nothing.',
   })
   @ApiNoContentResponse({ description: 'Deleted for everyone.' })
   @ApiErrorResponses(E.unauthenticated, E.notFound, E.notEditable, E.rateLimited)
@@ -311,7 +408,8 @@ export class MessagesController {
   @CONVERSATION_ID
   @ApiOperation({
     summary: 'Mark read',
-    description: 'Marks the other person’s messages seen and clears "marked unread".',
+    description:
+      'Marks the other person’s messages seen and clears "marked unread". In a message request only the candidate’s own unread state changes: its sender gets no ticks.',
   })
   @ApiNoContentResponse({ description: 'Read.' })
   @ApiErrorResponses(E.unauthenticated, E.notFound, E.rateLimited)

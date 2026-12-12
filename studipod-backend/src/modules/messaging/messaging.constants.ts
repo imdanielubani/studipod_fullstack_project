@@ -1,13 +1,33 @@
-// Webapp Messages: one-to-one conversations between partners.
+// Webapp Messages: one-to-one conversations between partners, and message requests.
 
-export const CONVERSATION_FILTERS = ['all', 'unread', 'archived'] as const;
+/** `requests`: message requests others sent you (they never show in the other lists). */
+export const CONVERSATION_FILTERS = ['all', 'unread', 'archived', 'requests'] as const;
 export type ConversationFilter = (typeof CONVERSATION_FILTERS)[number];
 
 export const DELIVERY_STATUSES = ['sent', 'delivered', 'seen'] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 
-export const CANT_MESSAGE_REASONS = ['notConnected', 'unavailable', 'restricted'] as const;
+/**
+ * `requestPending`: a message request is waiting for an answer. The person who sent it can't
+ * write again until it is accepted; the person who received it answers first.
+ */
+export const CANT_MESSAGE_REASONS = [
+  'notConnected',
+  'unavailable',
+  'restricted',
+  'requestPending',
+] as const;
 export type CantMessageReason = (typeof CANT_MESSAGE_REASONS)[number];
+
+/**
+ * Settings › Privacy › Who can message you. `partnersGroups` also admits members of a study
+ * group you share; until groups exist it admits partners only.
+ */
+export const MESSAGE_POLICIES = ['everyone', 'partnersGroups', 'partners'] as const;
+export type MessagePolicyValue = (typeof MESSAGE_POLICIES)[number];
+
+export const ATTACHMENT_KINDS = ['image', 'pdf'] as const;
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
 export const MESSAGING_RULES = {
   textMax: 2000,
@@ -26,6 +46,21 @@ export const MESSAGING_RULES = {
   deleteForEveryoneWindowMs: 24 * 60 * 60_000,
   /** Reactions on offer: one per person per message. */
   reactions: ['👍', '❤️', '😂', '😮', '😢', '🙏'],
+  /** New message requests one person may send in any 24 hours. */
+  requestsPerDay: 10,
+  dayMs: 24 * 60 * 60_000,
+  attachments: {
+    /** One file per message, up to 10 MB. */
+    maxBytes: 10 * 1024 * 1024,
+    /** Image formats accepted, read from the contents (never the name or type). */
+    imageFormats: ['jpeg', 'png', 'webp'],
+    /** Refuses decompression bombs before decoding (a 40 MP photo still fits). */
+    maxInputPixels: 40_000_000,
+    /** Images are re-saved to fit inside this many pixels a side, without metadata. */
+    maxImageSide: 2560,
+    imageQuality: 85,
+    fileNameMax: 120,
+  },
 } as const;
 
 export type MessageReactionEmoji = (typeof MESSAGING_RULES.reactions)[number];
@@ -37,4 +72,15 @@ export const MESSAGES_ERROR_CODES = {
   rateLimited: 'messages.rate_limited',
   /** Not the sender's own message, removed or deleted, or the time to change it has passed. */
   notEditable: 'messages.not_editable',
+  /** 10 message requests sent in the last 24 hours. */
+  requestLimited: 'messages.request_limited',
+  /** Accept or delete: there's no message request waiting for this person. */
+  noRequest: 'messages.no_request',
+  fileTooLarge: 'messages.file_too_large',
+  /** Not a JPG, PNG or WebP image or a PDF (checked from the contents). */
+  fileUnsupported: 'messages.file_unsupported',
+  /** Files can't be sent in a message request. */
+  fileNotAllowed: 'messages.file_not_allowed',
+  /** File storage isn't set up on this server. */
+  filesUnavailable: 'messages.files_unavailable',
 } as const;

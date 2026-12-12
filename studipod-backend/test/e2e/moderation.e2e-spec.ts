@@ -352,7 +352,7 @@ describe('Admin moderation', () => {
     );
   });
 
-  it('shows moderators earlier versions and messages the sender deleted for everyone', async () => {
+  it('shows moderators earlier versions and messages (and files) the sender deleted for everyone', async () => {
     const amara = await candidate('Amara', 'Okafor');
     const chidi = await candidate('Chidi', 'Obi');
     const caseId = await messagesCase(amara, chidi);
@@ -362,6 +362,18 @@ describe('Admin moderation', () => {
       orderBy: { createdAt: 'asc' },
     });
     const conversationId = first?.conversationId ?? '';
+    await t.prisma.messageAttachment.create({
+      data: {
+        messageId: second?.id ?? '',
+        storageKey: `messages/${conversationId}/a.jpg`,
+        kind: 'image',
+        contentType: 'image/jpeg',
+        fileName: 'photo.jpg',
+        sizeBytes: 1200,
+        width: 40,
+        height: 30,
+      },
+    });
     // After the report, Chidi softens one message and deletes the other for everyone.
     const edited = await web(
       'PATCH',
@@ -391,6 +403,7 @@ describe('Admin moderation', () => {
         editedAt: string | null;
         deletedBySenderAt: string | null;
         earlierVersions: { text: string; replacedAt: string }[];
+        attachment: { kind: string; name: string; url: string | null } | null;
       }[];
     }>(await call('GET', `/admin/moderation/cases/${caseId}/messages`, token));
     expect(read.messages).toMatchObject([
@@ -399,12 +412,18 @@ describe('Admin moderation', () => {
         editedAt: expect.any(String) as string,
         deletedBySenderAt: null,
         earlierVersions: [{ text: 'You are useless', replacedAt: expect.any(String) as string }],
+        attachment: null,
       },
       {
         text: 'Nobody wants to study with you',
         editedAt: null,
         deletedBySenderAt: expect.any(String) as string,
         earlierVersions: [],
+        attachment: {
+          kind: 'image',
+          name: 'photo.jpg',
+          url: expect.stringContaining(`messages/${conversationId}/a.jpg`) as string,
+        },
       },
     ]);
   });

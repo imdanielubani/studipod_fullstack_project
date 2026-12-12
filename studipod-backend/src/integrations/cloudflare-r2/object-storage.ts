@@ -1,4 +1,10 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { storageConfig } from '../../config/storage.config';
@@ -11,6 +17,27 @@ export interface PublicObject {
   readonly contentType: string;
   /** Objects are written under a new key when they change, so they can be cached for good. */
   readonly cacheControl: string;
+}
+
+export interface PrivateObject {
+  readonly key: string;
+  readonly body: Buffer;
+  readonly contentType: string;
+}
+
+/** A short-lived link to a private object. */
+export interface SignedLink {
+  readonly url: string;
+  readonly expiresAt: Date;
+}
+
+/**
+ * `Content-Disposition` for a private file opened in the browser: shown in place (images and
+ * PDFs), saved under its own name. The plain-ASCII name is for old browsers.
+ */
+export function inlineDisposition(fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
 /** True for an absolute http(s) URL, so links built from it are valid in browsers. */
@@ -66,6 +93,64 @@ export class ObjectStorage implements OnModuleDestroy {
 
   isConfigured(): boolean {
     return this.client !== null;
+  }
+
+  /** Private files (message attachments) need the private bucket as well. */
+  isPrivateConfigured(): boolean {
+    return this.client !== null && Boolean(this.settings.privateBucket);
+  }
+
+  async putPrivateObject(object: PrivateObject): Promise<void> {
+    await this.requireClient().send(
+      new PutObjectCommand({
+        Bucket: this.settings.privateBucket,
+        Key: object.key,
+        Body: object.body,
+        ContentType: object.contentType,
+        CacheControl: 'private, max-age=0, no-store',
+      }),
+    );
+  }
+
+  /** Deletes without failing the caller, like deletePublicObjectSafely. */
+  async deletePrivateObjectSafely(key: string): Promise<void> {
+    if (!this.client || !this.settings.privateBucket) return;
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({ Bucket: this.settings.privateBucket, Key: key }),
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Could not delete private object ${key}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /**
+   * A signed GET link to a private object. Links are signed at the start of a fixed window
+   * (STORAGE_SIGNED_URL_TTL_SECONDS long) and last two windows, so the same file has the same
+   * link for the whole window (browsers can cache it) and every link given out still works
+   * for at least one window.
+   */
+  async signedPrivateUrl(
+    key: string,
+    file: { readonly fileName: string; readonly contentType: string },
+    now: Date = new Date(),
+  ): Promise<SignedLink> {
+    const windowMs = this.settings.signedUrlTtlSeconds * 1000;
+    const signingDate = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+    const expiresIn = this.settings.signedUrlTtlSeconds * 2;
+    const url = await getSignedUrl(
+      this.requireClient(),
+      new GetObjectCommand({
+        Bucket: this.settings.privateBucket,
+        Key: key,
+        ResponseContentType: file.contentType,
+        ResponseContentDisposition: inlineDisposition(file.fileName),
+      }),
+      { expiresIn, signingDate },
+    );
+    return { url, expiresAt: new Date(signingDate.getTime() + expiresIn * 1000) };
   }
 
   async putPublicObject(object: PublicObject): Promise<void> {

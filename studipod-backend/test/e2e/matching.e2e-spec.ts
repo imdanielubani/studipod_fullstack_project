@@ -218,11 +218,23 @@ describe('Find partners', () => {
     const wrongExam = await call('GET', '/partners/discover?examId=gb-primary-frca', amara.token);
     expect(wrongExam.statusCode).toBe(400);
 
-    const profile = data<{ factors: unknown[]; exam: { name: string; date: string } }>(
+    type Profile = {
+      factors: unknown[];
+      exam: { name: string; date: string };
+      canMessage: boolean;
+    };
+    const profile = data<Profile>(
       await call('GET', `/partners/candidates/${chidi.id}`, amara.token),
     );
     expect(profile.factors).toHaveLength(6);
     expect(profile.exam).toEqual({ id: EXAM, name: 'Final FRCA', date: 'Sep 2027' });
+    // Anyone may send Chidi a message request until Chidi allows partners only.
+    expect(profile.canMessage).toBe(true);
+    await t.prisma.user.update({ where: { id: chidi.id }, data: { whoCanMessage: 'PARTNERS' } });
+    expect(
+      data<Profile>(await call('GET', `/partners/candidates/${chidi.id}`, amara.token)).canMessage,
+    ).toBe(false);
+    await t.prisma.user.update({ where: { id: chidi.id }, data: { whoCanMessage: 'EVERYONE' } });
     const hidden = await t.prisma.user.findFirstOrThrow({ where: { firstName: 'Hidden' } });
     expect((await call('GET', `/partners/candidates/${hidden.id}`, amara.token)).statusCode).toBe(
       404,

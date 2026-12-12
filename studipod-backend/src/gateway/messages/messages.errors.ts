@@ -45,3 +45,55 @@ export const invalidField = (field: string, issue: string, message: string): Api
     message,
     details: [{ field, issue }],
   });
+
+export const requestLimited = (retryAt: Date): ApiException =>
+  new ApiException({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.requestLimited,
+    message: 'You’ve sent 10 message requests today. Try again later.',
+    meta: { retryAt: retryAt.toISOString(), limit: 10 },
+  });
+
+export const noRequest = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.noRequest,
+    message: 'There’s no message request to answer here.',
+  });
+
+export const fileMissing = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.BAD_REQUEST,
+    code: COMMON_ERROR_CODES.validationFailed,
+    message: 'Send one file in the "file" field of a multipart/form-data request.',
+    details: [{ field: 'file', issue: 'isRequired' }],
+  });
+
+export const fileTooLarge = (maxBytes: number): ApiException =>
+  new ApiException({
+    status: HttpStatus.PAYLOAD_TOO_LARGE,
+    code: CODES.fileTooLarge,
+    message: 'That file is too large. Choose one of 10 MB or less.',
+    meta: { maxBytes },
+  });
+
+export const fileUnsupported = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+    code: CODES.fileUnsupported,
+    message: 'Send a JPG, PNG or WebP photo, or a PDF.',
+  });
+
+export const fileNotAllowed = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.FORBIDDEN,
+    code: CODES.fileNotAllowed,
+    message: 'Files can be sent once they accept your message request.',
+  });
+
+export const filesUnavailable = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    code: CODES.filesUnavailable,
+    message: 'Sending files isn’t available right now.',
+  });
