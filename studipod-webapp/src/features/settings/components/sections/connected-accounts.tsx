@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 
+import { CALENDAR_ROUTES } from '@/features/calendar/lib/sample-calendar';
+import { useCalendarStore, type SyncStatus } from '@/features/calendar/lib/calendar-store';
+
 import { useSettingsStore } from '../../lib/settings-store';
 import { ConfirmPopup, useLastValue } from '../dialogs/popup';
 import {
@@ -55,6 +58,7 @@ export function ConnectedAccounts() {
   const calendarsTitleId = useId();
   const email = useSettingsStore((state) => state.personal.email);
   const connected = useSettingsStore((state) => state.connected);
+  const googleSync = useCalendarStore((state) => state.sync);
   const update = useSettingsStore((state) => state.update);
   const { isBusy, run } = useSampleRequest();
   const [connecting, setConnecting] = useState<Provider | null>(null);
@@ -141,24 +145,8 @@ export function ConnectedAccounts() {
         titleId={calendarsTitleId}
       >
         <Rows labelledBy={calendarsTitleId}>
-          {[t('googleCalendar'), t('outlook')].map((name) => (
-            <Row key={name}>
-              <SettingRow
-                leading={<Badge icon="calendar" />}
-                title={name}
-                description={t('notConnected')}
-                action={
-                  <Link
-                    href={SHELL_ROUTES.calendar}
-                    aria-label={t('connectLabel', { provider: name })}
-                    className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-                  >
-                    {t('connect')}
-                  </Link>
-                }
-              />
-            </Row>
-          ))}
+          <CalendarRow name={t('googleCalendar')} status={googleSync} />
+          <CalendarRow name={t('outlook')} status="off" />
         </Rows>
         <Hint className="border-t border-line pt-3">{t('footer')}</Hint>
       </SettingsCard>
@@ -184,5 +172,53 @@ export function ConnectedAccounts() {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * A calendar under Calendars. Calendars are set up in Calendar, so the row shows the
+ * connection made there: Connect, Manage once it syncs, or Reconnect when sync stopped.
+ */
+function CalendarRow({ name, status }: { name: string; status: SyncStatus }) {
+  const t = useTranslations('Settings.Connected');
+  const link = {
+    off: {
+      href: SHELL_ROUTES.calendar,
+      text: t('connect'),
+      label: t('connectLabel', { provider: name }),
+    },
+    connected: {
+      href: CALENDAR_ROUTES.sync,
+      text: t('manage'),
+      label: t('manageLabel', { provider: name }),
+    },
+    stopped: {
+      href: CALENDAR_ROUTES.sync,
+      text: t('reconnect'),
+      label: t('reconnectLabel', { provider: name }),
+    },
+  }[status];
+  const description = {
+    off: t('notConnected'),
+    connected: t('calendarConnected'),
+    stopped: <span className="text-danger-fg">{t('calendarStopped')}</span>,
+  }[status];
+  return (
+    <Row>
+      <SettingRow
+        leading={<Badge icon="calendar" />}
+        title={name}
+        description={description}
+        action={
+          <Link
+            href={link.href}
+            aria-label={link.label}
+            className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            {link.text}
+          </Link>
+        }
+      />
+    </Row>
   );
 }

@@ -2,7 +2,8 @@ import type { Route } from 'next';
 
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 
-import { isIsoDate, TODAY, type IsoDate } from './calendar-dates';
+import { fromSample, today } from './calendar-clock';
+import { isIsoDate, type IsoDate } from './calendar-dates';
 
 /**
  * Calendar sample data and settings. UI only: nothing here talks to Google or the backend.
@@ -71,11 +72,16 @@ export const EXAM_DAYS: readonly ExamDay[] = [
 /** Busy times read from Google (busy or free only, never the event itself). */
 export type BusyBlock = { id: string; date: IsoDate; start: string; end: string };
 
-export const GOOGLE_BUSY: readonly BusyBlock[] = [
+const SAMPLE_GOOGLE_BUSY: readonly BusyBlock[] = [
   { id: 'busy-tue', date: '2026-11-24', start: '13:00', end: '14:00' },
   { id: 'busy-wed', date: '2026-11-25', start: '08:00', end: '17:30' },
   { id: 'busy-fri', date: '2026-11-27', start: '07:00', end: '17:00' },
 ];
+
+/** Google's busy times, on this week like the sample sessions. */
+export function googleBusy(): BusyBlock[] {
+  return SAMPLE_GOOGLE_BUSY.map((block) => ({ ...block, date: fromSample(block.date) }));
+}
 
 /** The view in the address, or null to use the screen's default. */
 export function parseCalendarView(value: string | string[] | undefined): CalendarView | null {
@@ -99,5 +105,5 @@ export function parseCalendarDate(value: string | string[] | undefined): IsoDate
 /** Where the page opens: the date asked for, the empty preview's week, or today. */
 export function initialDateFor(preview: CalendarPreview, date: IsoDate | null): IsoDate {
   if (date) return date;
-  return preview === 'empty' ? EMPTY_WEEK_DATE : TODAY;
+  return preview === 'empty' ? fromSample(EMPTY_WEEK_DATE) : today();
 }

@@ -12,7 +12,8 @@ import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { isSameMonth, monthLabel, TODAY, weekOf, type IsoDate } from '../lib/calendar-dates';
+import { SAMPLE_TODAY, today } from '../lib/calendar-clock';
+import { isSameMonth, monthLabel, weekOf, type IsoDate } from '../lib/calendar-dates';
 import {
   buildEvents,
   comingUpAndRecent,
@@ -27,7 +28,8 @@ import {
   DEFAULT_VIEW,
   EXAM_DAYS,
   EXAM_NAME,
-  GOOGLE_BUSY,
+  googleBusy,
+  initialDateFor,
   type CalendarPreview,
   type CalendarView,
 } from '../lib/sample-calendar';
@@ -44,12 +46,14 @@ import { MonthGrid } from './month-grid';
 import { PhoneCalendar } from './phone-calendar';
 import { ComingUpCard, ExamDaysCard, SyncCard, TimezoneCard } from './side-cards';
 import { useSyncFlow } from './sync-dialogs';
+import { useClock } from './use-clock';
+import { CALENDAR_SHORTCUTS, useCalendarShortcuts } from './use-calendar-shortcuts';
 import { DAY_LAYOUT, TimeGrid, WEEK_LAYOUT } from './time-grid';
 
 /** How long the sample "loading" lasts after Try again. */
 const RETRY_LOADING_MS = 900;
 
-const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? TODAY;
+const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? SAMPLE_TODAY;
 /** Phones open on the month with its agenda, as designed. */
 const PHONE_DEFAULT_VIEW: CalendarView = 'month';
 
@@ -59,7 +63,8 @@ type CalendarPageProps = {
   preview: CalendarPreview;
   /** Null when the address doesn't say: Week on tablet and desktop, Month on phones. */
   initialView: CalendarView | null;
-  initialDate: IsoDate;
+  /** Null when the address doesn't say: today (or the empty preview's week). */
+  initialDate: IsoDate | null;
 };
 
 /**
@@ -74,13 +79,21 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
   const isWide = useMediaQuery(TABLET_UP);
   const [chosenView, setView] = useState<CalendarView | null>(initialView);
   const view = chosenView ?? (isWide ? DEFAULT_VIEW : PHONE_DEFAULT_VIEW);
-  const [date, setDate] = useState<IsoDate>(initialDate);
+  // Today follows the device's clock; the page re-renders as the minute changes.
+  const clock = useClock();
+  const [chosenDate, setDate] = useState<IsoDate | null>(initialDate);
+  const date = chosenDate ?? initialDateFor(preview, null);
   const [loadState, setLoadState] = useState<LoadState>(() => initialLoadState(preview));
   const [open, setOpen] = useState<OpenEvent | null>(null);
   const applyPreview = useCalendarStore((state) => state.applyPreview);
   const upcoming = useSessionsStore((state) => state.upcoming);
   const history = useSessionsStore((state) => state.history);
-  const events = useMemo(() => buildEvents(upcoming, history), [upcoming, history]);
+  const events = useMemo(
+    () => buildEvents(upcoming, history),
+    // The sample sessions move with the date (see calendar-clock).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [upcoming, history, clock.today],
+  );
   const sync = useSyncFlow();
   const { onAction, dialogs } = useSessionActions();
 
@@ -101,7 +114,7 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
       // Keep the view and date in the address so Back and a reload return to them.
       const query = new URLSearchParams();
       query.set('view', nextView);
-      if (nextDate !== TODAY) query.set('date', nextDate);
+      if (nextDate !== today()) query.set('date', nextDate);
       const search = query.toString();
       router.replace(`${pathname}${search ? `?${search}` : ''}` as typeof pathname, {
         scroll: false,
@@ -109,6 +122,8 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
     },
     [pathname, router],
   );
+
+  useCalendarShortcuts(view, date, go);
 
   const select = useCallback((event: CalendarEvent, anchor: HTMLElement | null) => {
     setOpen((current) => (current?.event.id === event.id ? null : { event, anchor }));
@@ -225,7 +240,7 @@ function WideCalendar({
               <ExamDaysCard
                 isShowingExamMonth={isExamMonth}
                 onShowExamMonth={() => go('month', FIRST_EXAM_DAY)}
-                onBack={() => go('month', TODAY)}
+                onBack={() => go('month', today())}
               />
             </div>
             <div className="xl:order-4">
@@ -260,16 +275,22 @@ function CalendarHeader({
         <NavButton
           icon="chev-left"
           label={t(`nav.previous.${view}`)}
+          hint={t('nav.hint', { action: t(`nav.previous.${view}`), key: '←' })}
+          shortcut={CALENDAR_SHORTCUTS.previous}
           onClick={() => go(view, stepDate(view, date, -1))}
         />
         <NavButton
           icon="chev-right"
           label={t(`nav.next.${view}`)}
+          hint={t('nav.hint', { action: t(`nav.next.${view}`), key: '→' })}
+          shortcut={CALENDAR_SHORTCUTS.next}
           onClick={() => go(view, stepDate(view, date, 1))}
         />
         <button
           type="button"
-          onClick={() => go(view, TODAY)}
+          title={t('nav.hint', { action: t('nav.today'), key: CALENDAR_SHORTCUTS.today })}
+          aria-keyshortcuts={CALENDAR_SHORTCUTS.today}
+          onClick={() => go(view, today())}
           className="h-9 cursor-pointer rounded-md border border-line-strong bg-surface px-3 text-body-md font-medium text-fg transition-[background-color,transform] duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97]"
         >
           {t('nav.today')}
@@ -305,10 +326,15 @@ function CalendarHeader({
 function NavButton({
   icon,
   label,
+  hint,
+  shortcut,
   onClick,
 }: {
   icon: 'chev-left' | 'chev-right';
   label: string;
+  /** The tooltip, with the key: "Next week (→)". */
+  hint: string;
+  shortcut: string;
   onClick: () => void;
 }) {
   return (
@@ -316,6 +342,8 @@ function NavButton({
       type="button"
       onClick={onClick}
       aria-label={label}
+      title={hint}
+      aria-keyshortcuts={shortcut}
       className="grid size-9 cursor-pointer place-items-center rounded-md border border-line-strong bg-surface text-icon-strong transition-[background-color,transform] duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none active:scale-95"
     >
       <ShellIcon name={icon} size={16} />
@@ -345,7 +373,7 @@ function CalendarBody({
   const showSecondTimezone = useCalendarStore((state) => state.showSecondTimezone);
   const syncStatus = useCalendarStore((state) => state.sync);
   const blocksBusy = useCalendarStore((state) => state.settings.blockBusy);
-  const busy = syncStatus === 'connected' && blocksBusy ? GOOGLE_BUSY : [];
+  const busy = syncStatus === 'connected' && blocksBusy ? googleBusy() : [];
 
   if (loadState === 'loading') return <CalendarLoadingBody />;
   if (loadState === 'error') return <CalendarError onRetry={onRetry} />;

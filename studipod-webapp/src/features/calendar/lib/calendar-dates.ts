@@ -1,13 +1,8 @@
 /**
  * Calendar dates as plain "YYYY-MM-DD" strings, worked out in UTC so a day never shifts with
- * the viewer's timezone. UI only: "today" is Thursday 26 November 2026 at 16:45,
- * Europe/London, as in the rest of the sample data.
+ * the viewer's timezone. Today and the time now come from calendar-clock.
  */
 export type IsoDate = string;
-
-export const TODAY: IsoDate = '2026-11-26';
-/** Minutes after midnight: 16:45. */
-export const NOW_MINUTES = 16 * 60 + 45;
 
 export const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const WEEKDAYS_LONG = [

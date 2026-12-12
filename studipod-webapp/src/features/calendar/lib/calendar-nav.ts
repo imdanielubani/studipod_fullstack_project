@@ -1,3 +1,4 @@
+import { today } from './calendar-clock';
 import {
   addDays,
   addMonths,
@@ -5,7 +6,6 @@ import {
   longDateWithYear,
   monthLabel,
   shortDateWithYear,
-  TODAY,
   weekRangeLabel,
   type IsoDate,
 } from './calendar-dates';
@@ -16,7 +16,7 @@ export function stepDate(view: CalendarView, date: IsoDate, direction: 1 | -1): 
   if (view === 'day') return addDays(date, direction);
   if (view === 'week') return addDays(date, direction * 7);
   const next = addMonths(date, direction);
-  return isSameMonth(next, TODAY) ? TODAY : next;
+  return isSameMonth(next, today()) ? today() : next;
 }
 
 /** The header's label: long on wide screens, short on tablets and phones. */

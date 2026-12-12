@@ -13,16 +13,15 @@ import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
 
+import { nowMinutes, SAMPLE_TODAY, today } from '../lib/calendar-clock';
 import {
   dayOfMonth,
   isSameMonth,
   longDate,
   monthLabel,
-  NOW_MINUTES,
   shortDate,
   shortDateWithYear,
   shortWeekday,
-  TODAY,
   weekOf,
   type IsoDate,
 } from '../lib/calendar-dates';
@@ -33,7 +32,7 @@ import {
   CALENDAR_VIEWS,
   EXAM_DAYS,
   EXAM_NAME,
-  GOOGLE_BUSY,
+  googleBusy,
   type ExamDay,
 } from '../lib/sample-calendar';
 import {
@@ -55,7 +54,7 @@ import {
 import { MiniMonth } from './mini-month';
 import { TimeGrid, type TimeGridLayout } from './time-grid';
 
-const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? TODAY;
+const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? SAMPLE_TODAY;
 
 /** Phones: 07:00 to 23:00, 64px an hour (room for a session's three lines), in a card that scrolls. */
 const PHONE_DAY_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 64 };
@@ -89,7 +88,7 @@ export function PhoneCalendar({
       <PhoneMenu
         isSecondTimezoneOn={showSecondTimezone}
         onSelect={(action) => {
-          if (action === 'today') go(view, TODAY);
+          if (action === 'today') go(view, today());
           if (action === 'timezone') setShowSecondTimezone(!showSecondTimezone);
         }}
       />
@@ -199,7 +198,7 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
           events={events}
           isWeekBanded={false}
           onSelectDate={(day) => go('month', day)}
-          onMonthChange={(first) => go('month', isSameMonth(first, TODAY) ? TODAY : first)}
+          onMonthChange={(first) => go('month', isSameMonth(first, today()) ? today() : first)}
         />
       </div>
 
@@ -211,8 +210,8 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
             ))}
           </PhoneSection>
           <p className="text-caption text-fg-secondary">{t('examMonthFootnote')}</p>
-          <PhoneLinkButton icon="refresh" onClick={() => go('month', TODAY)}>
-            {t('backTo', { month: monthLabel(TODAY) })}
+          <PhoneLinkButton icon="refresh" onClick={() => go('month', today())}>
+            {t('backTo', { month: monthLabel(today()) })}
           </PhoneLinkButton>
         </>
       ) : (
@@ -257,7 +256,7 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
                 key={event.id}
                 event={event}
                 line={t('eventLine', {
-                  date: event.date === TODAY ? t('today') : shortDate(event.date),
+                  date: event.date === today() ? t('today') : shortDate(event.date),
                   time: event.start,
                   name: personOf(event.partnerId).name,
                 })}
@@ -310,7 +309,7 @@ function PhoneWeek({ date, events, go, onSelect }: PhoneViewProps) {
         const onDay = eventsOn(events, day);
         const examDay = EXAM_DAYS.find((entry) => entry.date === day);
         return (
-          <PhoneSection key={day} heading={longDate(day)} isToday={day === TODAY}>
+          <PhoneSection key={day} heading={longDate(day)} isToday={day === today()}>
             {examDay ? <ExamDayCard day={examDay} /> : null}
             {onDay.map((event) => (
               <EventCard
@@ -345,7 +344,7 @@ function PhoneDay({
   const scrollRef = useRef<HTMLDivElement>(null);
   const syncStatus = useCalendarStore((state) => state.sync);
   const blocksBusy = useCalendarStore((state) => state.settings.blockBusy);
-  const busy = syncStatus === 'connected' && blocksBusy ? GOOGLE_BUSY : [];
+  const busy = syncStatus === 'connected' && blocksBusy ? googleBusy() : [];
   const onDay = eventsOn(events, date);
 
   // Open on the part of the day that matters: now for today, else the first session.
@@ -353,7 +352,7 @@ function PhoneDay({
     const box = scrollRef.current;
     if (!box) return;
     const first = onDay[0]?.startMinutes ?? 9 * 60;
-    const focus = date === TODAY ? NOW_MINUTES : first;
+    const focus = date === today() ? nowMinutes() : first;
     const top =
       ((focus - PHONE_DAY_LAYOUT.startHour * 60) / 60 - 0.75) * PHONE_DAY_LAYOUT.hourHeight;
     box.scrollTop = Math.max(0, top);
@@ -373,7 +372,7 @@ function PhoneDay({
               onClick={() => go('day', day)}
               aria-pressed={isSelected}
               aria-label={longDate(day)}
-              aria-current={day === TODAY ? 'date' : undefined}
+              aria-current={day === today() ? 'date' : undefined}
               className={cn(
                 'flex h-14 cursor-pointer flex-col items-center justify-center rounded-xl border text-body-lg font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:scale-95',
                 isSelected

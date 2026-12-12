@@ -24,7 +24,8 @@ import { personOf, type UpcomingSession } from '@/features/sessions/lib/sample-s
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { NOW_MINUTES, shortDate, toMinutes, TODAY } from '../lib/calendar-dates';
+import { nowMinutes, today } from '../lib/calendar-clock';
+import { shortDate, toMinutes } from '../lib/calendar-dates';
 import { isUpcoming, type CalendarEvent } from '../lib/calendar-events';
 import { CALENDAR_ROUTES } from '../lib/sample-calendar';
 import { EventStatusBadge } from './calendar-bits';
@@ -174,16 +175,20 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
   const session = event.session;
   const date = shortDate(event.date);
   const when = t('when', {
-    date: event.date === TODAY ? t('today', { date }) : date,
+    date: event.date === today() ? t('today', { date }) : date,
     start: event.start,
     end: event.end,
   });
   const joinOpens = session?.joinOpensAt ?? event.start;
-  const canJoin = event.date === TODAY && NOW_MINUTES >= toMinutes(joinOpens);
+  const hasEnded =
+    event.date < today() || (event.date === today() && nowMinutes() >= event.endMinutes);
+  const canJoin = !hasEnded && event.date === today() && nowMinutes() >= toMinutes(joinOpens);
   let joinLabel = t('join');
-  if (!canJoin) {
+  if (hasEnded) {
+    joinLabel = t('joinEnded');
+  } else if (!canJoin) {
     joinLabel =
-      event.date === TODAY
+      event.date === today()
         ? t('joinOpens', { time: joinOpens })
         : t('joinOpensOn', { date, time: joinOpens });
   }

@@ -8,12 +8,12 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
 
+import { SAMPLE_TODAY, today } from '../lib/calendar-clock';
 import {
   daysBetween,
   monthLabel,
   shortDate,
   shortDateWithYear,
-  TODAY,
   type IsoDate,
 } from '../lib/calendar-dates';
 import type { CalendarEvent } from '../lib/calendar-events';
@@ -25,7 +25,7 @@ const SIDE_CARD = cn(CALENDAR_CARD, 'flex flex-col gap-3 p-4');
 const LINK_BUTTON =
   '-mx-1 cursor-pointer self-start rounded-sm px-1 text-left text-body-md font-medium text-link transition-colors duration-150 hover:underline focus-visible:shadow-focus focus-visible:outline-none';
 
-const FIRST_EXAM = EXAM_DAYS[0]?.date ?? TODAY;
+const FIRST_EXAM = EXAM_DAYS[0]?.date ?? SAMPLE_TODAY;
 
 /** "Your exam days": both Final FRCA days, and a way to the exam month and back. */
 export function ExamDaysCard({
@@ -64,8 +64,8 @@ export function ExamDaysCard({
         className={LINK_BUTTON}
       >
         {isShowingExamMonth
-          ? t('back', { month: monthLabel(TODAY) })
-          : t('see', { month: monthLabel(FIRST_EXAM), days: daysBetween(TODAY, FIRST_EXAM) })}
+          ? t('back', { month: monthLabel(today()) })
+          : t('see', { month: monthLabel(FIRST_EXAM), days: daysBetween(today(), FIRST_EXAM) })}
       </button>
     </section>
   );
@@ -123,7 +123,7 @@ export function ComingUpCard({
 type ComingUpTranslate = ReturnType<typeof useTranslations<'Calendar.comingUp'>>;
 
 function whenOf(date: IsoDate, time: string, t: ComingUpTranslate): string {
-  return date === TODAY ? t('today', { time }) : t('when', { date: shortDate(date), time });
+  return date === today() ? t('today', { time }) : t('when', { date: shortDate(date), time });
 }
 
 /**

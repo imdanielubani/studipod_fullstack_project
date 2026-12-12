@@ -22,6 +22,7 @@ import {
   NEW_SESSION_STEPS,
   type NewSessionDraft,
   type NewSessionStep,
+  type StartingTime,
 } from './new-session-data';
 import { namesOf, SessionSummary, StepActions, Stepper } from './new-session-parts';
 import { ReviewStep } from './review-step';
@@ -30,6 +31,8 @@ import { whoWhenProblems, WhoWhenStep } from './who-when-step';
 type NewSessionFlowProps = {
   /** A partner to invite already (from "Invite to a session" on their profile): `?with=`. */
   inviteeId?: string | null;
+  /** A day and start already chosen (from a free slot in Calendar): `?date=&start=`. */
+  startingTime?: StartingTime;
 };
 
 function isStepValid(step: NewSessionStep, draft: NewSessionDraft): boolean {
@@ -46,13 +49,13 @@ function isStepValid(step: NewSessionStep, draft: NewSessionDraft): boolean {
  * session" summary that fills in as choices are made. UI only: sending adds the invitation
  * to Upcoming as Proposed for this visit, confirms with a toast and returns to Sessions.
  */
-export function NewSessionFlow({ inviteeId = null }: NewSessionFlowProps) {
+export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlowProps) {
   const t = useTranslations('Sessions.newSession');
   const router = useRouter();
   const isWide = useMediaQuery(TABLET_UP);
   const upcoming = useSessionsStore((state) => state.upcoming);
   const addProposedSession = useSessionsStore((state) => state.addProposedSession);
-  const [draft, setDraft] = useState(() => initialDraft(inviteeId));
+  const [draft, setDraft] = useState(() => initialDraft(inviteeId, startingTime));
   const [step, setStep] = useState<NewSessionStep>('details');
   const [showErrors, setShowErrors] = useState(false);
   const [isSending, setIsSending] = useState(false);

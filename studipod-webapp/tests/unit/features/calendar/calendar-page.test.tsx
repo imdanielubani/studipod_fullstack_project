@@ -1,12 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalendarPage } from '@/features/calendar/components/calendar-page';
 import { monthGrid, parseShortDate, weekRangeLabel } from '@/features/calendar/lib/calendar-dates';
 import { buildEvents, comingUpAndRecent } from '@/features/calendar/lib/calendar-events';
 import { stepDate } from '@/features/calendar/lib/calendar-nav';
-import { useCalendarStore } from '@/features/calendar/lib/calendar-store';
+import { DEFAULT_SYNC_SETTINGS, useCalendarStore } from '@/features/calendar/lib/calendar-store';
 import {
   initialDateFor,
   parseCalendarDate,
@@ -17,6 +17,11 @@ import {
 import { SAMPLE_HISTORY } from '@/features/sessions/lib/sample-history';
 import { UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
+import { ConnectedAccounts } from '@/features/settings/components/sections/connected-accounts';
+import {
+  initialDraft,
+  startingTimeOf,
+} from '@/features/sessions/components/new-session/new-session-data';
 import { messages } from '@/i18n/messages';
 
 type Toast = { title: string; description: string };
@@ -44,11 +49,7 @@ function renderCalendar(
 ) {
   return render(
     <NextIntlClientProvider locale="en-GB" messages={messages}>
-      <CalendarPage
-        preview={preview}
-        initialView={view}
-        initialDate={initialDateFor(preview, date)}
-      />
+      <CalendarPage preview={preview} initialView={view} initialDate={date} />
     </NextIntlClientProvider>,
   );
 }
@@ -57,7 +58,12 @@ const lastToast = (mock = notifySuccess) => mock.mock.calls.at(-1)?.[0] as Toast
 const pharmacology = () =>
   screen.getByRole('button', { name: /^Pharmacology practice with Sarah Kelly/ });
 
+/** The device clock at the sample time: Thursday 26 November 2026, 16:45 (local). */
+const SAMPLE_NOW = new Date(2026, 10, 26, 16, 45);
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
   useCalendarStore.getState().reset();
   notifySuccess.mockClear();
@@ -65,6 +71,10 @@ beforeEach(() => {
   push.mockClear();
   replace.mockClear();
   globalThis.__mediaMatches = undefined;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('calendar dates', () => {
@@ -321,5 +331,156 @@ describe('Calendar on phones', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
     expect(screen.getByText('23–29 Nov 2026')).toBeTruthy();
     expect(screen.getAllByText('Nothing booked').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Calendar follows the device clock', () => {
+  it('opens on the real week, with the sample sessions moved onto it', () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 10, 0));
+    renderCalendar();
+    expect(screen.getByText('7 – 13 December 2026')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /^Pharmacology practice with Sarah Kelly, Sat 12 Dec/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Now, 10:00' })).toBeTruthy();
+  });
+
+  it('moves the now-line as time passes', () => {
+    renderCalendar();
+    expect(screen.getByRole('img', { name: 'Now, 16:45' })).toBeTruthy();
+    act(() => {
+      vi.setSystemTime(new Date(2026, 10, 26, 17, 30));
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByRole('img', { name: 'Now, 17:30' })).toBeTruthy();
+  });
+
+  it('says when a session’s time has passed instead of offering Join', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 20, 30));
+    renderCalendar();
+    fireEvent.click(pharmacology());
+    const details = screen.getByRole('dialog', { name: 'Pharmacology practice' });
+    const join = within(details).getByRole('button', { name: /The session time has passed/ });
+    expect(join.matches(':disabled')).toBe(true);
+  });
+});
+
+describe('Settings shows the Calendar’s Google connection', () => {
+  function renderSettings() {
+    return render(
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <ConnectedAccounts />
+      </NextIntlClientProvider>,
+    );
+  }
+
+  it('offers Connect until Google Calendar is connected', () => {
+    renderSettings();
+    expect(screen.getByRole('link', { name: 'Connect Google Calendar' }).getAttribute('href')).toBe(
+      '/calendar',
+    );
+  });
+
+  it('shows Connected with Manage once Calendar has connected it', () => {
+    useCalendarStore.getState().connect(DEFAULT_SYNC_SETTINGS);
+    renderSettings();
+    expect(screen.getByText('Connected · syncing your sessions')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Manage Google Calendar' }).getAttribute('href')).toBe(
+      '/calendar/sync',
+    );
+    expect(screen.getByRole('link', { name: 'Connect Microsoft Outlook' })).toBeTruthy();
+  });
+
+  it('asks to reconnect when sync has stopped', () => {
+    useCalendarStore.getState().applyPreview('sync-stopped');
+    renderSettings();
+    expect(screen.getByText('Sync stopped. Reconnect to keep syncing.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Reconnect Google Calendar' })).toBeTruthy();
+  });
+});
+
+describe('Free slots open New session', () => {
+  /** Week view starts at 07:00 with 60px an hour, so 19:00 is 720px down a day. */
+  const NINETEEN = (19 - 7) * 60 + 5;
+
+  it('opens New session on the day and half hour clicked', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByTestId('day-2026-11-27'), { clientY: NINETEEN });
+    expect(push).toHaveBeenLastCalledWith('/sessions/new?date=2026-11-27&start=19%3A00');
+  });
+
+  it('shows where the session would go while hovering', () => {
+    renderCalendar();
+    fireEvent.mouseMove(screen.getByTestId('day-2026-11-28'), { clientY: NINETEEN + 30 });
+    expect(screen.getByText('+ 19:30')).toBeTruthy();
+  });
+
+  it('leaves today and past days alone', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByTestId('day-2026-11-26'), { clientY: NINETEEN });
+    fireEvent.click(screen.getByTestId('day-2026-11-24'), { clientY: NINETEEN });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('keeps a session’s own click for its details', () => {
+    renderCalendar();
+    fireEvent.click(pharmacology());
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Pharmacology practice' })).toBeTruthy();
+  });
+
+  it('starts New session on that day and time when the form offers them', () => {
+    expect(startingTimeOf('2026-12-14', '19:00')).toEqual({ date: 'Mon 14 Dec', start: '19:00' });
+    expect(startingTimeOf('2026-11-26', '19:15')).toEqual({ date: null, start: null });
+    expect(startingTimeOf('2027-06-01', '07:00')).toEqual({ date: null, start: '07:00' });
+    expect(startingTimeOf('2026-02-30', null)).toEqual({ date: null, start: null });
+    const draft = initialDraft(null, { date: 'Mon 14 Dec', start: '19:00' });
+    expect(draft).toEqual(
+      expect.objectContaining({ slotId: null, customDate: 'Mon 14 Dec', customStart: '19:00' }),
+    );
+  });
+});
+
+describe('Keyboard shortcuts', () => {
+  const press = (key: string, options: KeyboardEventInit = {}) =>
+    fireEvent.keyDown(document.body, { key, ...options });
+
+  it('moves with the arrows and returns with T', () => {
+    renderCalendar();
+    press('ArrowRight');
+    expect(screen.getByText('30 November – 6 December 2026')).toBeTruthy();
+    press('k');
+    press('k');
+    expect(screen.getByText('16 – 22 November 2026')).toBeTruthy();
+    press('t');
+    expect(screen.getByText('23 – 29 November 2026')).toBeTruthy();
+  });
+
+  it('switches views with D, W and M', () => {
+    renderCalendar();
+    press('d');
+    expect(screen.getByText('Thursday 26 November 2026')).toBeTruthy();
+    press('M');
+    expect(screen.getByRole('radio', { name: 'Month' }).matches(':checked')).toBe(true);
+    press('w');
+    expect(screen.getByText('23 – 29 November 2026')).toBeTruthy();
+  });
+
+  it('stays out of the way with a modifier key or a popup open', () => {
+    renderCalendar();
+    press('ArrowRight', { ctrlKey: true });
+    fireEvent.click(pharmacology());
+    press('ArrowRight');
+    expect(screen.getByText('23 – 29 November 2026')).toBeTruthy();
+  });
+
+  it('names the keys on the buttons', () => {
+    renderCalendar();
+    const next = screen.getByRole('button', { name: 'Next week' });
+    expect(next.getAttribute('aria-keyshortcuts')).toBe('ArrowRight');
+    expect(next.getAttribute('title')).toBe('Next week (→)');
+    expect(screen.getByRole('button', { name: 'Today' }).getAttribute('aria-keyshortcuts')).toBe(
+      'T',
+    );
   });
 });

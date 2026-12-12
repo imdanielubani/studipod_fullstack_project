@@ -1,23 +1,34 @@
 'use client';
 
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { CSSProperties, ReactNode } from 'react';
+import {
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
 
+import { nowMinutes, today } from '../lib/calendar-clock';
 import {
   dayOfMonth,
-  NOW_MINUTES,
   shortDate,
   shortWeekday,
   toClock,
   toMinutes,
-  TODAY,
   type IsoDate,
 } from '../lib/calendar-dates';
 import { eventsOn, isUpcoming, type CalendarEvent } from '../lib/calendar-events';
-import { EXAM_DAYS, SECOND_TIMEZONE, type BusyBlock } from '../lib/sample-calendar';
+import {
+  CALENDAR_ROUTES,
+  EXAM_DAYS,
+  SECOND_TIMEZONE,
+  type BusyBlock,
+} from '../lib/sample-calendar';
 import { eventBlockClass, EventTitle, useEventLabel } from './calendar-bits';
 
 export type TimeGridLayout = {
@@ -145,7 +156,7 @@ function GutterHeading({ isVisible, className }: { isVisible: boolean; className
 
 function DayHeading({ date }: { date: IsoDate }) {
   const t = useTranslations('Calendar.grid');
-  const isToday = date === TODAY;
+  const isToday = date === today();
   const examDay = EXAM_DAYS.find((day) => day.date === date);
   return (
     <div
@@ -220,20 +231,25 @@ function lanesOf(events: readonly CalendarEvent[]): Map<string, { lane: number; 
 
 function DayColumn({ date, events, busy, layout, variant, selectedId, onSelect }: DayColumnProps) {
   const t = useTranslations('Calendar');
-  const isToday = date === TODAY;
+  const isToday = date === today();
   const isDay = variant === 'day';
   const lanes = lanesOf(events);
   const showsNow =
-    isToday && NOW_MINUTES >= layout.startHour * 60 && NOW_MINUTES <= layout.endHour * 60;
+    isToday && nowMinutes() >= layout.startHour * 60 && nowMinutes() <= layout.endHour * 60;
+  const slots = useSlotPicker(date, layout);
 
   return (
     <div
+      {...slots.handlers}
+      data-testid={`day-${date}`}
       className={cn(
         'relative min-w-0 flex-1',
         !isDay && 'border-l border-line',
         !isDay && isToday && 'bg-subtle/70',
+        slots.isEnabled && 'cursor-pointer',
       )}
     >
+      {slots.ghost}
       {busy.map((block) => (
         <div
           key={block.id}
@@ -396,13 +412,62 @@ function EventBlock({
   );
 }
 
+/** New session offers half-hour starts from 07:00 to 22:00. */
+const FIRST_START = 7 * 60;
+const LAST_START = 22 * 60;
+const SLOT_MINUTES = 30;
+
+/**
+ * Empty space on a day from tomorrow on is a free slot: hovering shows "+ 19:00" at the half
+ * hour under the pointer and a click opens New session on that day and time. Sessions and
+ * busy blocks keep their own clicks. (Keyboard users have New session in Sessions.)
+ */
+function useSlotPicker(date: IsoDate, layout: TimeGridLayout) {
+  const t = useTranslations('Calendar.grid');
+  const router = useRouter();
+  const [hovered, setHovered] = useState<number | null>(null);
+  const isEnabled = date > today();
+
+  const slotAt = (event: ReactMouseEvent<HTMLDivElement>): number | null => {
+    if (event.target !== event.currentTarget) return null;
+    const offset = event.clientY - event.currentTarget.getBoundingClientRect().top;
+    const minutes = layout.startHour * 60 + (offset / layout.hourHeight) * 60;
+    const start = Math.floor(minutes / SLOT_MINUTES) * SLOT_MINUTES;
+    return start >= FIRST_START && start <= LAST_START ? start : null;
+  };
+
+  if (!isEnabled) return { isEnabled, handlers: {}, ghost: null };
+
+  const handlers = {
+    onMouseMove: (event: ReactMouseEvent<HTMLDivElement>) => setHovered(slotAt(event)),
+    onMouseLeave: () => setHovered(null),
+    onClick: (event: ReactMouseEvent<HTMLDivElement>) => {
+      const start = slotAt(event);
+      if (start === null) return;
+      const query = new URLSearchParams({ date, start: toClock(start) });
+      router.push(`${CALENDAR_ROUTES.newSession}?${query.toString()}` as Route);
+    },
+  };
+  const ghost =
+    hovered === null ? null : (
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-1 z-0 flex animate-fade-in items-start gap-1 rounded-md border border-dashed border-action-primary bg-brand-soft px-1.5 py-0.5 text-caption font-medium text-link"
+        style={positionOf(hovered, hovered + SLOT_MINUTES, layout)}
+      >
+        {t('newAt', { time: toClock(hovered) })}
+      </div>
+    );
+  return { isEnabled, handlers, ghost };
+}
+
 function NowLine({ layout, hasLabel }: { layout: TimeGridLayout; hasLabel: boolean }) {
   const t = useTranslations('Calendar.grid');
-  const top = ((NOW_MINUTES - layout.startHour * 60) / 60) * layout.hourHeight;
+  const top = ((nowMinutes() - layout.startHour * 60) / 60) * layout.hourHeight;
   return (
     <div
       role="img"
-      aria-label={t('now', { time: toClock(NOW_MINUTES) })}
+      aria-label={t('now', { time: toClock(nowMinutes()) })}
       className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
       style={{ top: top - 1 }}
     >
@@ -410,7 +475,7 @@ function NowLine({ layout, hasLabel }: { layout: TimeGridLayout; hasLabel: boole
       <span className="h-0.5 flex-1 bg-danger" />
       {hasLabel ? (
         <span className="rounded-full bg-danger px-1.5 text-caption font-medium text-on-brand">
-          {toClock(NOW_MINUTES)}
+          {toClock(nowMinutes())}
         </span>
       ) : null}
     </div>

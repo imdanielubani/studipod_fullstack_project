@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
+import { today } from '../lib/calendar-clock';
 import {
   addMonths,
   dayOfMonth,
@@ -15,7 +16,6 @@ import {
   monthLabel,
   startOfMonth,
   startOfWeek,
-  TODAY,
   type IsoDate,
 } from '../lib/calendar-dates';
 import { dotFor, type CalendarEvent } from '../lib/calendar-events';
@@ -138,7 +138,7 @@ type Translate = ReturnType<typeof useTranslations<'Calendar.miniMonth'>>;
 
 function marksOf(day: IsoDate, dot: 'upcoming' | 'past' | null, t: Translate): string {
   const marks = [
-    day === TODAY ? t('today') : null,
+    day === today() ? t('today') : null,
     EXAM_DAYS.some((exam) => exam.date === day) ? t('examDay') : null,
     dot === 'upcoming' ? t('booked') : null,
     dot === 'past' ? t('past') : null,
@@ -171,7 +171,7 @@ function DayButton({
         onClick={() => onSelect(day)}
         aria-label={label}
         aria-pressed={isSelected}
-        aria-current={day === TODAY ? 'date' : undefined}
+        aria-current={day === today() ? 'date' : undefined}
         className={cn(
           'relative flex cursor-pointer flex-col items-center justify-center rounded-md transition-[background-color,color,transform] duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:scale-95',
           isLarge ? 'h-11 w-full max-w-12 text-body-lg' : 'size-8 text-body-sm',

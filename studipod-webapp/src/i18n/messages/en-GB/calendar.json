@@ -10,6 +10,7 @@
       "week": "Week",
       "month": "Month",
       "today": "Today",
+      "hint": "{action} ({key})",
       "previous": {
         "day": "Previous day",
         "week": "Previous week",
@@ -52,6 +53,7 @@
       "timedPill": "{time} {title}",
       "missedPill": "Missed · {name}",
       "more": "+{count} more",
+      "newAt": "+ {time}",
       "footnote": "Times in Europe/London (GMT+0). Your partners see sessions in their own time.",
       "footnoteSecond": "Left column: New York (GMT−5). Right column: your time, Europe/London (GMT+0).",
       "monthFootnote": "Past sessions are grey; cancelled ones are struck through. Exam days show in red. Select a day to open it in Day view.",
@@ -143,6 +145,7 @@
       "join": "Join",
       "joinOpens": "Join · opens at {time}",
       "joinOpensOn": "Join · opens {date}, {time}",
+      "joinEnded": "The session time has passed",
       "reschedule": "Reschedule",
       "cancel": "Cancel",
       "openInSessions": "Open in Sessions"

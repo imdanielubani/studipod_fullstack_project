@@ -1,16 +1,10 @@
 import type { PastSession, UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 
-import {
-  NOW_MINUTES,
-  parseShortDate,
-  toClock,
-  toMinutes,
-  TODAY,
-  type IsoDate,
-} from './calendar-dates';
+import { fromSample, nowMinutes, today } from './calendar-clock';
+import { parseShortDate, toClock, toMinutes, type IsoDate } from './calendar-dates';
 
 /**
- * What the calendar shows, built from Sessions: booked sessions (Confirmed, or Rescheduled
+ * What the calendar shows, built from Sessions (moved onto this week, see calendar-clock): booked sessions (Confirmed, or Rescheduled
  * while the new time waits for an answer) and past ones (Completed, Cancelled, Missed).
  * Requests and invitations nobody has accepted yet stay in Sessions, and declined requests
  * never happened, so neither is on the calendar.
@@ -45,7 +39,7 @@ function fromUpcoming(session: UpcomingSession): CalendarEvent | null {
   if (!date) return null;
   return {
     id: session.id,
-    date,
+    date: fromSample(date),
     start: session.start,
     end: session.end,
     startMinutes: toMinutes(session.start),
@@ -73,7 +67,7 @@ function fromPast(past: PastSession): CalendarEvent | null {
   const endMinutes = startMinutes + (past.minutes ?? DEFAULT_MINUTES);
   return {
     id: past.id,
-    date,
+    date: fromSample(date),
     start: past.start,
     end: toClock(endMinutes),
     startMinutes,
@@ -108,8 +102,8 @@ export function hasEventsIn(events: readonly CalendarEvent[], dates: readonly Is
 
 /** Whether an event is over: before today, or earlier today. */
 export function isPast(event: CalendarEvent): boolean {
-  if (event.date !== TODAY) return event.date < TODAY;
-  return event.endMinutes <= NOW_MINUTES;
+  if (event.date !== today()) return event.date < today();
+  return event.endMinutes <= nowMinutes();
 }
 
 const COMING_UP = 2;

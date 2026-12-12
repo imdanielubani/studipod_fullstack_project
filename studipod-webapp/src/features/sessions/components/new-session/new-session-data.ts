@@ -136,7 +136,38 @@ export type NewSessionDraft = {
   addToCalendar: boolean;
 };
 
-export function initialDraft(inviteeId: string | null): NewSessionDraft {
+/** A day and start chosen before the form opens (from a free slot in Calendar). */
+export type StartingTime = { date: string | null; start: string | null };
+
+/** "Mon 14 Dec 2026" for a "YYYY-MM-DD" date, or null if it isn't one. */
+function longLabelOf(iso: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (date.getUTCDate() !== Number(match[3])) return null;
+  const weekday = WEEKDAYS[date.getUTCDay()] ?? '';
+  const month = MONTHS[date.getUTCMonth()] ?? '';
+  return `${weekday} ${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
+}
+
+/**
+ * A "YYYY-MM-DD" date and "HH:MM" start from the address, kept only when the form offers
+ * them: a day in "Or choose another time" and a half-hour start between 07:00 and 22:00.
+ */
+export function startingTimeOf(date: string | null, start: string | null): StartingTime {
+  const longLabel = date ? longLabelOf(date) : null;
+  const offered = CALENDAR_DAYS.find((day) => day.longLabel === longLabel);
+  return {
+    date: offered?.label ?? null,
+    start: start && START_TIMES.includes(start) ? start : null,
+  };
+}
+
+export function initialDraft(
+  inviteeId: string | null,
+  startingTime: StartingTime = { date: null, start: null },
+): NewSessionDraft {
+  const isChosen = Boolean(startingTime.date || startingTime.start);
   return {
     type: 'scheduled',
     exam: EXAM,
@@ -145,9 +176,9 @@ export function initialDraft(inviteeId: string | null): NewSessionDraft {
     visibility: 'private',
     invitees: inviteeId && PEOPLE[inviteeId] ? [inviteeId] : [],
     nowPartnerId: null,
-    slotId: SHARED_FREE_TIMES[0]?.id ?? null,
-    customDate: null,
-    customStart: null,
+    slotId: isChosen ? null : (SHARED_FREE_TIMES[0]?.id ?? null),
+    customDate: startingTime.date,
+    customStart: startingTime.start,
     message: '',
     addToCalendar: true,
   };

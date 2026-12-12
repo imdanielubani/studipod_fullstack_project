@@ -4,7 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import { PageTransition } from '@/components/motion/page-transition';
 import { CalendarPage } from '@/features/calendar/components/calendar-page';
 import {
-  initialDateFor,
   parseCalendarDate,
   parseCalendarPreview,
   parseCalendarView,
@@ -33,7 +32,7 @@ export default async function CalendarRoute({ searchParams }: CalendarRouteProps
         key={state}
         preview={state}
         initialView={parseCalendarView(view)}
-        initialDate={initialDateFor(state, parseCalendarDate(date))}
+        initialDate={parseCalendarDate(date)}
       />
     </PageTransition>
   );

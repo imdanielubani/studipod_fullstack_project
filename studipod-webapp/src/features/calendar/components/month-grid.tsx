@@ -5,13 +5,13 @@ import { useTranslations } from 'next-intl';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
 
+import { today } from '../lib/calendar-clock';
 import {
   dayOfMonth,
   isSameMonth,
   longDate,
   monthGrid,
   shortDate,
-  TODAY,
   WEEKDAYS_SHORT,
   type IsoDate,
 } from '../lib/calendar-dates';
@@ -56,7 +56,7 @@ export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: Mon
         <div className="grid enter-stagger grid-cols-7 gap-px overflow-hidden rounded-md border border-line bg-line">
           {days.map((day) => {
             const inMonth = isSameMonth(day, date);
-            const isToday = day === TODAY;
+            const isToday = day === today();
             const examDay = EXAM_DAYS.find((entry) => entry.date === day);
             const onDay = eventsOn(events, day);
             const hidden = onDay.length - MAX_PILLS;
