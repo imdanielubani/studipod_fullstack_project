@@ -210,6 +210,15 @@ export class PresenceSettingsDto {
   showOnline?: boolean;
 
   @ApiPropertyOptional({
+    example: true,
+    description:
+      'Read receipts: the people you talk to see "Seen" on what they sent you. Off also hides "Seen" on what you send (receipts show only when both people have them on).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  readReceipts?: boolean;
+
+  @ApiPropertyOptional({
     enum: MESSAGE_POLICIES,
     example: 'everyone',
     description:

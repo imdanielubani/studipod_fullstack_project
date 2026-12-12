@@ -234,6 +234,11 @@ export class SearchPageDoc {
 export class PresenceSettingsDoc {
   @ApiProperty({ example: true }) showOnline!: boolean;
   @ApiProperty({
+    example: true,
+    description: 'Read receipts. On by default; "Seen" shows only when both people have them on.',
+  })
+  readReceipts!: boolean;
+  @ApiProperty({
     enum: MESSAGE_POLICIES,
     example: 'everyone',
     description: 'Who can send the candidate a message request. `everyone` by default.',

@@ -24,6 +24,7 @@ import type {
 } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import { cityOf, initialsOf, professionOf } from '../partners/partner-views';
+import { receiptsOffIn } from './message-views';
 
 export interface MessagePersonView {
   readonly id: string;
@@ -125,7 +126,7 @@ export class ConversationViewsService {
     if (rows.length === 0) return [];
     const ids = rows.map((row) => row.id);
     const others = [...new Set(rows.map((row) => otherMember(row, userId)))];
-    const [catalogue, members, people, myMembers, partnerships, blocks, restriction] =
+    const [catalogue, members, people, myMembers, partnerships, blocks, restriction, receiptsOff] =
       await Promise.all([
         this.catalogue.snapshot(),
         this.pool.members(others),
@@ -163,6 +164,7 @@ export class ConversationViewsService {
           select: { blockerId: true, blockedId: true },
         }),
         this.cases.activeRestriction(userId, now),
+        receiptsOffIn(this.prisma, ids),
       ]);
     const memberOf = new Map(members.map((m) => [m.user.id, m]));
     const statusOf = new Map(people.map((p) => [p.id, p.status]));
@@ -227,7 +229,10 @@ export class ConversationViewsService {
                 text: last.removedAt || last.deletedAt ? null : last.body,
                 at: last.createdAt.toISOString(),
                 fromMe: last.senderId === userId,
-                status: last.senderId === userId ? deliveryStatus(last) : null,
+                status:
+                  last.senderId === userId
+                    ? deliveryStatus(receiptsOff.has(row.id) ? { ...last, seenAt: null } : last)
+                    : null,
                 isDeleted: last.removedAt === null && last.deletedAt !== null,
                 attachment:
                   last.removedAt || last.deletedAt || !last.attachmentKind

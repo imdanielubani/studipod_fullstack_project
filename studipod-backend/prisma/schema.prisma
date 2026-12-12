@@ -339,6 +339,9 @@ model User {
   /// Messages: others may see when this person is online and when they were last seen.
   /// Off also hides everyone else's online status from them.
   showOnlineStatus      Boolean       @default(true) @map("show_online_status")
+  /// Messages: others see "Seen" on what they sent this person. Off also hides "Seen" on
+  /// what this person sends (receipts show only when both people have them on).
+  showReadReceipts      Boolean       @default(true) @map("show_read_receipts")
   /// Messages: who may send this person a message request (Settings › Privacy).
   whoCanMessage         MessagePolicy @default(EVERYONE) @map("who_can_message")
   /// Messages: when their last app connection opened or closed (the "Last seen" time).

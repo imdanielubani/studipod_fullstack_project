@@ -133,7 +133,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Messages privacy settings',
     description:
-      'Settings › Privacy & visibility: "When you’re online or last seen" (on by default) and "Who can message you" (`everyone` by default).',
+      'Settings › Privacy & visibility: "When you’re online or last seen" and "Read receipts" (both on by default) and "Who can message you" (`everyone` by default).',
   })
   @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The settings.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
@@ -143,9 +143,9 @@ export class MessagesController {
 
   @Patch('presence')
   @ApiOperation({
-    summary: 'Change online status or who can message you',
+    summary: 'Change online status, read receipts or who can message you',
     description:
-      'Send one or both. `showOnline` off: nobody sees when this candidate is online or was last seen, and they no longer see anyone else’s; the people they talk to are told over Socket.IO (`presence:updated` on /chat). `whoCanMessage`: who may send them a message request from now on (requests already sent stay).',
+      'Send one or both. `showOnline` off: nobody sees when this candidate is online or was last seen, and they no longer see anyone else’s; the people they talk to are told over Socket.IO (`presence:updated` on /chat). `readReceipts` off: nobody sees "Seen" on what they sent this candidate, and the candidate no longer sees "Seen" either; the people they talk to reload their conversations the same way. `whoCanMessage`: who may send them a message request from now on (requests already sent stay).',
   })
   @ApiDataResponse(HttpStatus.OK, PresenceSettingsDoc, 'The settings.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -153,8 +153,16 @@ export class MessagesController {
     @CurrentCandidate() candidate: Candidate,
     @Body() body: PresenceSettingsDto,
   ): Promise<MessagingSettingsView> {
-    if (body.showOnline === undefined && body.whoCanMessage === undefined) {
-      throw invalidField('showOnline', 'isRequired', 'Send showOnline, whoCanMessage or both.');
+    if (
+      body.showOnline === undefined &&
+      body.readReceipts === undefined &&
+      body.whoCanMessage === undefined
+    ) {
+      throw invalidField(
+        'showOnline',
+        'isRequired',
+        'Send at least one of showOnline, readReceipts and whoCanMessage.',
+      );
     }
     return this.messages.updateSettings(candidate.id, body);
   }

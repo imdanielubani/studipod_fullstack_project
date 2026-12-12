@@ -110,6 +110,7 @@ export class MessageSearchService {
 function toMessageRow(row: MatchRow): MessageRow {
   return {
     id: row.id,
+    conversationId: row.conversation_id,
     senderId: row.sender_id,
     body: row.body,
     createdAt: row.created_at,

@@ -275,6 +275,34 @@ describe('Messages', () => {
     expect((await list(amara)).items[0]?.lastMessage?.status).toBe('seen');
   });
 
+  it('shows "Seen" only while both people have read receipts on', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const id = await open(amara, chidi);
+    await send(amara, id, 'Pharmacology tonight?');
+    await list(chidi);
+
+    // Chidi turns read receipts off and reads it: Amara still sees Delivered.
+    const off = await call('PATCH', '/messages/presence', chidi.token, { readReceipts: false });
+    expect(data(off)).toMatchObject({ readReceipts: false, showOnline: true });
+    await call('POST', `/messages/conversations/${id}/read`, chidi.token);
+    expect((await thread(amara, id)).items[0]?.status).toBe('delivered');
+    expect((await list(amara)).items[0]?.lastMessage?.status).toBe('delivered');
+
+    // It works both ways: Chidi doesn't see "Seen" on their own messages either.
+    await send(chidi, id, 'Yes, 7pm');
+    await call('POST', `/messages/conversations/${id}/read`, amara.token);
+    expect((await thread(chidi, id)).items.at(-1)?.status).toBe('delivered');
+
+    // Back on: both see what was read.
+    await call('PATCH', '/messages/presence', chidi.token, { readReceipts: true });
+    expect((await thread(amara, id)).items[0]?.status).toBe('seen');
+    expect((await thread(chidi, id)).items.at(-1)?.status).toBe('seen');
+    const wrong = await call('PATCH', '/messages/presence', chidi.token, { readReceipts: 'no' });
+    expect(wrong.statusCode).toBe(400);
+  });
+
   it('mutes, marks unread and keeps archived chats archived on a new message', async () => {
     const amara = await candidate('Amara', 'Okafor');
     const chidi = await candidate('Chidi', 'Obi');
@@ -615,12 +643,17 @@ describe('Messages', () => {
     });
     expect(data(await call('GET', '/messages/presence', daniel.token))).toEqual({
       showOnline: true,
+      readReceipts: true,
       whoCanMessage: 'everyone',
     });
 
-    // Daniel hides his: he no longer sees hers, and she no longer sees his.
+    // Daniel hides theirs: Daniel no longer sees Chiamaka's, and Chiamaka no longer sees Daniel's.
     const hidden = await call('PATCH', '/messages/presence', daniel.token, { showOnline: false });
-    expect(data(hidden)).toEqual({ showOnline: false, whoCanMessage: 'everyone' });
+    expect(data(hidden)).toEqual({
+      showOnline: false,
+      readReceipts: true,
+      whoCanMessage: 'everyone',
+    });
     expect(await presenceOf(daniel)).toBeNull();
     expect(await presenceOf(chiamaka)).toBeNull();
     await call('PATCH', '/messages/presence', daniel.token, { showOnline: true });
@@ -998,6 +1031,7 @@ describe('Messages', () => {
 
     expect(data(await call('GET', '/messages/presence', chidi.token))).toEqual({
       showOnline: true,
+      readReceipts: true,
       whoCanMessage: 'everyone',
     });
     const empty = await call('PATCH', '/messages/presence', chidi.token, {});
@@ -1008,7 +1042,7 @@ describe('Messages', () => {
       const saved = await call('PATCH', '/messages/presence', chidi.token, {
         whoCanMessage: policy,
       });
-      expect(data(saved)).toEqual({ showOnline: true, whoCanMessage: policy });
+      expect(data(saved)).toEqual({ showOnline: true, readReceipts: true, whoCanMessage: policy });
       // No study groups yet: "partners and groups" admits partners only.
       const refused = await call('POST', '/messages/conversations', amara.token, {
         partnerId: chidi.id,

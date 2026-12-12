@@ -44,7 +44,7 @@ import type {
   ReportMessagesDto,
   UpdateConversationDto,
 } from './dto/messages.dto';
-import { messageViews, type MessageView } from './message-views';
+import { messageViews, receiptsOffIn, type MessageView } from './message-views';
 import {
   conversationNotFound,
   fileNotAllowed,
@@ -70,6 +70,7 @@ export interface ConversationListView {
 /** Settings › Privacy: online status and who can message you. */
 export interface MessagingSettingsView {
   readonly showOnline: boolean;
+  readonly readReceipts: boolean;
   readonly whoCanMessage: MessagePolicyValue;
 }
 
@@ -128,30 +129,45 @@ export class MessagesService {
   async settings(userId: string): Promise<MessagingSettingsView> {
     const [showOnline, user] = await Promise.all([
       this.presence.showsOnline(userId),
-      this.prisma.user.findUnique({ where: { id: userId }, select: { whoCanMessage: true } }),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { whoCanMessage: true, showReadReceipts: true },
+      }),
     ]);
     return {
       showOnline,
+      readReceipts: user?.showReadReceipts ?? true,
       whoCanMessage: POLICY_TO_API[user?.whoCanMessage ?? MessagePolicy.EVERYONE],
     };
   }
 
   /**
-   * Online status (everyone they talk to reloads theirs) and who can message them (requests
-   * already sent stay; new ones follow the setting).
+   * Online status and read receipts (everyone they talk to reloads their conversations) and
+   * who can message them (requests already sent stay; new ones follow the setting).
    */
   async updateSettings(
     userId: string,
-    changes: { readonly showOnline?: boolean; readonly whoCanMessage?: MessagePolicyValue },
+    changes: {
+      readonly showOnline?: boolean;
+      readonly readReceipts?: boolean;
+      readonly whoCanMessage?: MessagePolicyValue;
+    },
   ): Promise<MessagingSettingsView> {
-    if (changes.whoCanMessage !== undefined) {
+    if (changes.whoCanMessage !== undefined || changes.readReceipts !== undefined) {
       await this.prisma.user.update({
         where: { id: userId },
-        data: { whoCanMessage: POLICY_FROM_API[changes.whoCanMessage] },
+        data: {
+          ...(changes.whoCanMessage !== undefined
+            ? { whoCanMessage: POLICY_FROM_API[changes.whoCanMessage] }
+            : {}),
+          ...(changes.readReceipts !== undefined ? { showReadReceipts: changes.readReceipts } : {}),
+        },
       });
     }
     if (changes.showOnline !== undefined) {
       await this.presence.setShowsOnline(userId, changes.showOnline);
+    }
+    if (changes.showOnline !== undefined || changes.readReceipts !== undefined) {
       const audience = await this.presence.audience(userId);
       this.realtime.presenceUpdated([userId, ...audience], userId);
     }
@@ -500,7 +516,13 @@ export class MessagesService {
         data: { lastReadAt: now, markedUnread: false },
       }),
     ]);
-    await this.events.conversationRead(userId, conversationId, otherMember(row, userId));
+    // With read receipts off (either person), the sender isn't told it was read.
+    const receiptsOff = await receiptsOffIn(this.prisma, [conversationId]);
+    if (receiptsOff.has(conversationId)) {
+      await this.events.readWithoutReceipt(userId, conversationId);
+    } else {
+      await this.events.conversationRead(userId, conversationId, otherMember(row, userId));
+    }
   }
 
   async update(

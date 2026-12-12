@@ -68,6 +68,7 @@ export interface MessageView {
 /** The columns a message view is drawn from. */
 export interface MessageRow {
   readonly id: string;
+  readonly conversationId: string;
   readonly senderId: string;
   readonly body: string;
   readonly createdAt: Date;
@@ -95,6 +96,8 @@ export interface MessageDetails {
   readonly attachments: ReadonlyMap<string, AttachmentRow>;
   /** Signed links for the files of the messages themselves. */
   readonly links: ReadonlyMap<string, SignedLink>;
+  /** Conversations where "Seen" isn't shown: either person turned read receipts off. */
+  readonly receiptsOff: ReadonlySet<string>;
 }
 
 const NO_DETAILS: MessageDetails = {
@@ -102,6 +105,7 @@ const NO_DETAILS: MessageDetails = {
   reactions: new Map(),
   attachments: new Map(),
   links: new Map(),
+  receiptsOff: new Set(),
 };
 
 /** Longest quoted text in a reply; the rest is cut with "…". */
@@ -149,7 +153,9 @@ export function messageView(
     text: gone ? null : row.body,
     attachment: file ? attachmentView(file, details.links.get(row.id) ?? null) : null,
     at: row.createdAt.toISOString(),
-    status: fromMe ? deliveryStatus(row) : null,
+    status: fromMe
+      ? deliveryStatus(details.receiptsOff.has(row.conversationId) ? { ...row, seenAt: null } : row)
+      : null,
     isRemoved: row.removedAt !== null,
     isDeleted: row.removedAt === null && row.deletedAt !== null,
     editedAt: gone || !row.editedAt ? null : row.editedAt.toISOString(),
@@ -211,6 +217,7 @@ export async function loadDetails(
     reactions: byMessage,
     attachments: new Map(attachments.map((row) => [row.messageId, row])),
     links,
+    receiptsOff: NO_DETAILS.receiptsOff,
   };
 }
 
@@ -221,6 +228,29 @@ export async function messageViews(
   rows: readonly MessageRow[],
   userId: string,
 ): Promise<MessageView[]> {
-  const details = await loadDetails(prisma, storage, rows);
-  return rows.map((row) => messageView(row, userId, details));
+  const [details, receiptsOff] = await Promise.all([
+    loadDetails(prisma, storage, rows),
+    receiptsOffIn(
+      prisma,
+      rows.map((row) => row.conversationId),
+    ),
+  ]);
+  return rows.map((row) => messageView(row, userId, { ...details, receiptsOff }));
+}
+
+/**
+ * The conversations (of those given) where "Seen" is hidden: read receipts show only when
+ * both people have them on, so turning them off also hides other people's from you.
+ */
+export async function receiptsOffIn(
+  prisma: PrismaService,
+  conversationIds: readonly string[],
+): Promise<Set<string>> {
+  const ids = [...new Set(conversationIds)];
+  if (ids.length === 0) return new Set();
+  const members = await prisma.conversationMember.findMany({
+    where: { conversationId: { in: ids }, user: { showReadReceipts: false } },
+    select: { conversationId: true },
+  });
+  return new Set(members.map((member) => member.conversationId));
 }
