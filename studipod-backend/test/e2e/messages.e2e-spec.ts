@@ -1104,7 +1104,7 @@ describe('Messages', () => {
     expect(fake.statusCode).toBe(415);
     expect(errorOf(fake).code).toBe('messages.file_unsupported');
     const huge = await sendFile(amara, id, {
-      data: Buffer.alloc(10 * 1024 * 1024 + 1, 1),
+      data: Buffer.alloc(50 * 1024 * 1024 + 1, 1),
       name: 'big.pdf',
       type: 'application/pdf',
     });

@@ -73,7 +73,7 @@ export const fileTooLarge = (maxBytes: number): ApiException =>
   new ApiException({
     status: HttpStatus.PAYLOAD_TOO_LARGE,
     code: CODES.fileTooLarge,
-    message: 'That file is too large. Choose one of 10 MB or less.',
+    message: 'That file is too large. Choose one of 50 MB or less.',
     meta: { maxBytes },
   });
 

@@ -275,7 +275,7 @@ export class MessagesController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'One JPG, PNG or WebP photo, or a PDF, up to 10 MB.',
+          description: 'One JPG, PNG or WebP photo, or a PDF, up to 50 MB.',
         },
         text: { type: 'string', maxLength: 2000, description: 'Optional caption.' },
         replyToId: {

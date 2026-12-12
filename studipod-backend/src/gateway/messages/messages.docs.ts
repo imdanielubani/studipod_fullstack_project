@@ -42,9 +42,9 @@ export const MESSAGES_DOC_ERRORS = {
   fileTooLarge: {
     status: HttpStatus.PAYLOAD_TOO_LARGE,
     code: CODES.fileTooLarge,
-    message: 'That file is too large. Choose one of 10 MB or less.',
-    when: 'Over 10 MB.',
-    meta: { maxBytes: 10485760 },
+    message: 'That file is too large. Choose one of 50 MB or less.',
+    when: 'Over 50 MB.',
+    meta: { maxBytes: 52428800 },
   },
   fileUnsupported: {
     status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,

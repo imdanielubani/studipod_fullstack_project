@@ -16,7 +16,7 @@ import {
 import { MessagesService } from './messages.service';
 
 /**
- * Sending a file in Messages: one JPG, PNG or WebP photo or PDF of up to 10 MB, with an
+ * Sending a file in Messages: one JPG, PNG or WebP photo or PDF of up to 50 MB, with an
  * optional caption and reply. The type is read from the contents; photos are re-saved
  * upright without camera details or location. Stored in the private bucket; both people
  * open it through short-lived signed links.

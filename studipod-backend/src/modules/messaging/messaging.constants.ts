@@ -50,8 +50,8 @@ export const MESSAGING_RULES = {
   requestsPerDay: 10,
   dayMs: 24 * 60 * 60_000,
   attachments: {
-    /** One file per message, up to 10 MB. */
-    maxBytes: 10 * 1024 * 1024,
+    /** One file per message, up to 50 MB. */
+    maxBytes: 50 * 1024 * 1024,
     /** Image formats accepted, read from the contents (never the name or type). */
     imageFormats: ['jpeg', 'png', 'webp'],
     /** Refuses decompression bombs before decoding (a 40 MP photo still fits). */
