@@ -33,7 +33,9 @@ export type TemplateGroup =
   | 'Sign-in and security'
   | 'Alerts for Super Admins'
   | 'Changes to candidate accounts'
-  | 'Safety and moderation';
+  | 'Safety and moderation'
+  | 'Messages and sessions'
+  | 'Reminders';
 
 /** The finished words of one email: the subject plus what the layout shows. */
 export interface ComposedCopy extends EmailDocument {

@@ -15,6 +15,7 @@ import {
 import { BookingsStoreService, type SessionRecord } from '../../bookings/bookings-store.service';
 import { adminCancelIn } from '../../bookings/session-cancellation';
 import { CatalogueStore } from '../../catalogue/catalogue-store.service';
+import { NotificationEvents } from '../../notifications/notification-events.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import {
   ADMIN_BOOKINGS_AUDIT as AUDIT,
@@ -58,6 +59,7 @@ export class AdminBookingSessionsService {
     private readonly catalogue: CatalogueStore,
     private readonly storage: ObjectStorage,
     private readonly audit: AuditLogService,
+    private readonly events: NotificationEvents,
   ) {}
 
   async context(now: Date): Promise<AdminViewContext> {
@@ -114,6 +116,14 @@ export class AdminBookingSessionsService {
       }
     });
     await this.record(AUDIT.sessionCancelled, admin, context, { sessionId: session.id, note });
+    await this.events.sessionChanged(session.id, {
+      key: 'session.cancelled',
+      actorId: null,
+      recipients: session.participants
+        .filter((seat) => seat.response !== 'DECLINED' && !seat.leftAt)
+        .map((seat) => seat.userId),
+      reminders: 'cancel',
+    });
     return this.detail(session.id, now);
   }
 

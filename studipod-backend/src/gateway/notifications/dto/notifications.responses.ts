@@ -1,0 +1,71 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { NOTIFICATION_KEYS } from '../../../modules/notifications/notification-catalogue';
+import { NOTIFICATION_GROUPS } from '../../../modules/notifications/notifications.constants';
+
+// Swagger shapes of the webapp Notifications responses.
+
+const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
+const AT = '2026-12-12T10:00:00.000Z';
+
+class NotificationActorDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'Daniel Ubani' }) name!: string;
+  @ApiProperty({ example: 'DU' }) initials!: string;
+  @ApiProperty({ type: String, nullable: true, example: null }) avatarUrl!: string | null;
+}
+
+export class NotificationDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ enum: NOTIFICATION_KEYS, example: 'message.received' }) type!: string;
+  @ApiProperty({ example: 'Daniel Ubani sent you a message' }) title!: string;
+  @ApiProperty({ example: 'Shall we go through receptor theory tonight?' }) body!: string;
+  @ApiProperty({
+    example: `/messages/${ID}`,
+    description:
+      'A webapp path: /messages/<conversationId>, /sessions?tab=requests, /sessions or /settings/account-standing.',
+  })
+  href!: string;
+  @ApiProperty({ example: true }) isUnread!: boolean;
+  @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({ type: NotificationActorDoc, nullable: true, description: 'Null for StudiPod.' })
+  actor!: NotificationActorDoc | null;
+}
+
+export class NotificationPageDoc {
+  @ApiProperty({ type: [NotificationDoc] }) items!: NotificationDoc[];
+  @ApiProperty({ type: String, nullable: true, example: ID }) nextCursor!: string | null;
+  @ApiProperty({ example: 3 }) unreadCount!: number;
+}
+
+export class UnreadCountDoc {
+  @ApiProperty({ example: 3 }) count!: number;
+}
+
+class GroupPreferenceDoc {
+  @ApiProperty({ enum: NOTIFICATION_GROUPS }) group!: string;
+  @ApiProperty({ example: true }) email!: boolean;
+  @ApiProperty({ example: true }) push!: boolean;
+  @ApiProperty({ example: true, description: 'False for account and safety notices.' })
+  canChange!: boolean;
+}
+
+class QuietHoursDoc {
+  @ApiProperty({ example: '22:00' }) start!: string;
+  @ApiProperty({ example: '07:00' }) end!: string;
+}
+
+class PushAvailabilityDoc {
+  @ApiProperty({ example: false, description: 'False until the VAPID keys are set.' })
+  isAvailable!: boolean;
+  @ApiProperty({ type: String, nullable: true, example: null }) publicKey!: string | null;
+}
+
+export class PreferencesDoc {
+  @ApiProperty({ type: [GroupPreferenceDoc] }) groups!: GroupPreferenceDoc[];
+  @ApiProperty({ type: QuietHoursDoc, nullable: true }) quietHours!: QuietHoursDoc | null;
+  @ApiProperty({ type: PushAvailabilityDoc }) push!: PushAvailabilityDoc;
+}
+
+export class PushSubscriptionCreatedDoc {
+  @ApiProperty({ example: ID }) id!: string;
+}

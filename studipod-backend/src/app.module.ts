@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, type ConfigType } from '@nestjs/config';
+import type { ConfigType } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
@@ -8,7 +8,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
 import { createValidationPipe } from './common/pipes/create-validation-pipe';
 import { appConfig } from './config/app.config';
-import { configurations } from './config/configuration';
+import { RootConfigModule } from './config/root-config.module';
 import { DatabaseModule } from './database/database.module';
 import { GatewayModule } from './gateway/gateway.module';
 import { AdminModule } from './modules/admin/admin.module';
@@ -17,29 +17,27 @@ import { AdminDashboardModule } from './modules/admin/dashboard/admin-dashboard.
 import { AdminEmailsModule } from './modules/admin/emails/admin-emails.module';
 import { AdminBookingsModule } from './modules/admin/bookings/admin-bookings.module';
 import { AdminModerationModule } from './modules/admin/moderation/admin-moderation.module';
+import { AdminNotificationsModule } from './modules/admin/notifications/admin-notifications.module';
 import { AdminMatchingModule } from './modules/admin/matching/admin-matching.module';
 import { AdminUsersModule } from './modules/admin/users/admin-users.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
 import { UsersModule } from './modules/users/users.module';
+import { QueuesModule } from './queues/producers/notifications.producer';
 import { REDIS_CLIENT, RedisModule } from './shared/redis/redis.module';
 import { RedisThrottlerStorage } from './shared/redis/redis-throttler.storage';
-
-const usesContainerEnvironment = ['staging', 'production'].includes(process.env.APP_ENV ?? '');
+import { RealtimeModule } from './websocket/realtime-publisher';
 const MS_PER_SECOND = 1000;
 
 // Root module. Feature modules from src/modules are registered here as they are implemented.
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      cache: true,
-      load: configurations,
-      // In staging and production, configuration comes only from the container environment.
-      ignoreEnvFile: usesContainerEnvironment,
-    }),
+    RootConfigModule,
     DatabaseModule,
     RedisModule,
+    // Live updates go out through Valkey to the WebSocket gateway; jobs go to the worker.
+    RealtimeModule,
+    QueuesModule,
     ThrottlerModule.forRootAsync({
       inject: [appConfig.KEY, REDIS_CLIENT],
       useFactory: (app: ConfigType<typeof appConfig>, redis: Redis) => ({
@@ -62,6 +60,7 @@ const MS_PER_SECOND = 1000;
     AdminMatchingModule,
     AdminBookingsModule,
     AdminModerationModule,
+    AdminNotificationsModule,
     AuthenticationModule,
     GatewayModule,
     HealthModule,

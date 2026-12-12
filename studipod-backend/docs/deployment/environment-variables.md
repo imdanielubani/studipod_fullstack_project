@@ -21,7 +21,7 @@ Legend: **S** = secret (unique per environment, never logged).
 | `NODE_ENV`                                                          | `development`           | Node/library behaviour (`production` in deployed images) |
 | `APP_ENV`                                                           | `development`           | `development`, `test`, `staging` or `production`         |
 | `HOST` / `PORT`                                                     | `0.0.0.0` / `3000`      | API listen address                                       |
-| `WS_PORT`                                                           | `3001`                  | WebSocket gateway port                                   |
+| `WS_PORT`                                                           | `3001`                  | Socket.IO gateway port (`dist/websocket.main.js`)        |
 | `API_PREFIX` / `API_VERSION`                                        | `api` / `1`             | Routes are served under `/api/v1`                        |
 | `APP_PUBLIC_URL`                                                    | `http://localhost:3000` | Public API URL (links in emails, webhooks)               |
 | `WEBAPP_URL` / `ADMIN_DASHBOARD_URL`                                | local ports             | Client URLs used in emails and redirects                 |
@@ -50,6 +50,8 @@ Legend: **S** = secret (unique per environment, never logged).
 | `REDIS_URL` **S**      | `redis://:<password>@studipod-valkey:6379/0` |
 | `REDIS_KEY_PREFIX`     | Cache key prefix (`studipod:`)               |
 | `BULLMQ_PREFIX`        | Queue key prefix (`studipod:queue`)          |
+
+The API, the WebSocket gateway and the worker share `REDIS_URL` and `REDIS_KEY_PREFIX`: live events go through the Socket.IO Valkey adapter on channels starting with the prefix, online presence uses `<prefix>ws:online:<userId>`, and the `notifications` queue uses `BULLMQ_PREFIX`.
 
 ### JWT and cookies (`jwt`)
 
@@ -103,7 +105,7 @@ When `EMAIL_PROVIDER` is empty, SMTP is used if `SMTP_HOST` is set, otherwise Re
 | `LIVEKIT_URL` | `video` | `wss://<project>.livekit.cloud` |
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` **S** | `video` | Token signing credentials |
 | `LIVEKIT_TOKEN_TTL_SECONDS` | `video` | Participant token lifetime (default 3600) |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` **S** / `VAPID_SUBJECT` | `push` | Web Push keys |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` **S** / `VAPID_SUBJECT` | `push` | Web Push keys (`VAPID_SUBJECT` is a `mailto:` or `https:` contact). All three are needed; without them push is not set up: `GET /notifications/preferences` says `push.isAvailable: false`, subscribing answers 409 `notifications.push_unavailable`, and push deliveries are logged as skipped with reason `not-set-up`. Needed by the API (public key) and the worker (sending) |
 | `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` **S** | `push` | Firebase service account: verifies Apple sign-in tokens (`POST /auth/oauth/firebase`) and sends FCM push. Without them, Apple sign-in answers `SSO_UNAVAILABLE` (Google sign-in does not use Firebase) |
 
 ### Deployment only (Dokploy compose)

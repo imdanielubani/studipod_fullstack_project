@@ -1,0 +1,42 @@
+import { Module } from '@nestjs/common';
+import { CloudflareR2Module } from '../../integrations/cloudflare-r2/cloudflare-r2.module';
+import { ChatPresence } from '../../websocket/presence';
+import { EmailModule } from '../email/email.module';
+import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
+import { NotificationContentService } from './notification-content.service';
+import { NotificationDeliveryLog } from './notification-delivery-log';
+import { NotificationDispatcher } from './notification-dispatcher.service';
+import { NotificationEvents } from './notification-events.service';
+import { NotificationPreferencesService } from './notification-preferences.service';
+import { NotificationSettingsStore } from './notification-settings.store';
+import { NotificationsService } from './notifications.service';
+
+/**
+ * Notifications: in-app records, preferences, the delivery log, the catalogue and the
+ * events the rest of the API raises. Needs RealtimeModule and QueuesModule (both global).
+ * See README.md.
+ */
+@Module({
+  imports: [CloudflareR2Module, EmailModule, PushNotificationsModule],
+  providers: [
+    ChatPresence,
+    NotificationSettingsStore,
+    NotificationContentService,
+    NotificationDeliveryLog,
+    NotificationsService,
+    NotificationPreferencesService,
+    NotificationEvents,
+    NotificationDispatcher,
+  ],
+  exports: [
+    NotificationSettingsStore,
+    NotificationContentService,
+    NotificationDeliveryLog,
+    NotificationsService,
+    NotificationPreferencesService,
+    NotificationEvents,
+    NotificationDispatcher,
+    PushNotificationsModule,
+  ],
+})
+export class NotificationsModule {}

@@ -34,6 +34,7 @@ import {
   MatchingPoolService,
   type CandidateAnswers,
 } from '../../modules/matching/matching-pool.service';
+import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import { SLOT_WINDOWS } from '../onboarding/onboarding.constants';
 import type { CreateSessionDto, FreeTimesQueryDto } from './dto/sessions.dto';
 import {
@@ -70,6 +71,7 @@ export class SessionsService {
     private readonly catalogue: CatalogueStore,
     private readonly pool: MatchingPoolService,
     private readonly storage: ObjectStorage,
+    private readonly events: NotificationEvents,
   ) {}
 
   async list(userId: string, now = new Date()): Promise<SessionsListView> {
@@ -189,6 +191,11 @@ export class SessionsService {
         },
         events: { create: { kind: 'PROPOSED', actorUserId: userId } },
       },
+    });
+    await this.events.sessionChanged(created.id, {
+      key: 'session.requested',
+      actorId: userId,
+      recipients: invitees,
     });
     return this.viewOne(userId, created.id, now);
   }

@@ -86,6 +86,9 @@ model Administrator {
   appealsAnswered       ModerationAppeal[]
   moderationChallenges  ModerationChallenge[]
   messageAccessGrants   MessageAccessGrant[]
+  notificationTemplates NotificationTemplate[]     @relation("NotificationTemplateEditor")
+  notificationSwitches  NotificationSwitch[]       @relation("NotificationSwitchEditor")
+  reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
 
   @@map("administrators")
 }
@@ -377,6 +380,11 @@ model User {
   moderationCases     ModerationCase[]           @relation("CaseSubject")
   moderationDecisions ModerationDecision[]
   moderationAppeals   ModerationAppeal[]
+  notifications       Notification[]
+  notificationPrefs   NotificationPreference[]
+  notificationSetting NotificationSettings?
+  pushSubscriptions   PushSubscription[]
+  deliveries          NotificationDelivery[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -1628,4 +1636,156 @@ model MessageAccessGrant {
   @@index([caseId, administratorId])
   @@index([administratorId])
   @@map("message_access_grants")
+}
+
+// -----------------------------------------------------------------------------
+// Notifications: the in-app bell, Web Push and notification emails, candidates'
+// preferences, and the admin Notifications module (templates, delivery log,
+// reminder rules). The catalogue of messages is code:
+// src/modules/notifications/notification-catalogue.ts.
+// -----------------------------------------------------------------------------
+
+/// One in-app notification. Holds ids only; the words are rendered when it is read, from
+/// the current in-app template. Kept 90 days.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// A catalogue key, for example "message.received".
+  type      String    @db.VarChar(60)
+  /// Ids that explain it, for example { conversationId, messageId, count } or { sessionId }.
+  data      Json
+  /// Message notifications: the conversation id. One unread row per conversation.
+  threadKey String?   @map("thread_key") @db.VarChar(80)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@index([userId, threadKey])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+/// A candidate's email and push choice for one group. No row = both on.
+model NotificationPreference {
+  userId    String   @map("user_id") @db.Uuid
+  /// messages | sessions | reminders | account
+  group     String   @db.VarChar(20)
+  email     Boolean  @default(true)
+  push      Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, group])
+  @@map("notification_preferences")
+}
+
+/// Per-candidate notification settings: quiet hours ("HH:mm", in the profile's time zone).
+model NotificationSettings {
+  userId     String   @id @map("user_id") @db.Uuid
+  quietStart String?  @map("quiet_start") @db.VarChar(5)
+  quietEnd   String?  @map("quiet_end") @db.VarChar(5)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
+/// A browser's Web Push subscription. Removed when the push service answers 404 or 410.
+model PushSubscription {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  endpoint   String   @unique @db.VarChar(1000)
+  p256dh     String   @db.VarChar(200)
+  auth       String   @db.VarChar(100)
+  userAgent  String?  @map("user_agent") @db.VarChar(512)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// Push or in-app words an administrator published, or a message they turned off. No row
+/// = the defaults in the catalogue, turned on.
+model NotificationTemplate {
+  key         String   @db.VarChar(60)
+  /// push | inApp
+  channel     String   @db.VarChar(10)
+  title       String   @db.VarChar(60)
+  body        String   @db.VarChar(140)
+  isEnabled   Boolean  @default(true) @map("is_enabled")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("NotificationTemplateEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@id([key, channel])
+  @@index([updatedById])
+  @@map("notification_templates")
+}
+
+/// The on/off switch of an email that isn't always on (its words stay in Email templates).
+model NotificationSwitch {
+  /// email
+  channel     String   @db.VarChar(10)
+  /// An email template key, for example "candidate.session-booked".
+  key         String   @db.VarChar(80)
+  isEnabled   Boolean  @default(true) @map("is_enabled")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("NotificationSwitchEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@id([channel, key])
+  @@index([updatedById])
+  @@map("notification_switches")
+}
+
+/// The delivery log: one row per message and channel. Never holds the content. Kept 30 days.
+model NotificationDelivery {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  /// A catalogue key or an email template key.
+  key         String    @db.VarChar(80)
+  /// email | push | inApp
+  channel     String    @db.VarChar(10)
+  userId      String?   @map("user_id") @db.Uuid
+  /// sending | delivered | skipped | failed
+  status      String    @db.VarChar(12)
+  reason      String?   @db.VarChar(40)
+  attempts    Int       @default(0) @db.SmallInt
+  lastTriedAt DateTime? @map("last_tried_at") @db.Timestamptz(3)
+  /// Ids that explain why it was sent, for example { sessionId }.
+  ref         Json      @default("{}")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@index([key, channel, createdAt])
+  @@index([userId])
+  @@map("notification_deliveries")
+}
+
+/// Reminder rules (admin Notifications › Reminder rules). No row = the defaults in code.
+model ReminderRule {
+  /// session | inactivity | billing
+  key         String   @id @db.VarChar(20)
+  settings    Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("ReminderRuleEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("reminder_rules")
 }

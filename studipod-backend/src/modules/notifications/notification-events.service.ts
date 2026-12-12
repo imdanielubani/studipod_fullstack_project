@@ -1,0 +1,317 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { NotificationsProducer } from '../../queues/producers/notifications.producer';
+import { ChatPresence } from '../../websocket/presence';
+import { RealtimePublisher } from '../../websocket/realtime-publisher';
+import type { NotificationKey } from './notification-catalogue';
+import { NotificationSettingsStore } from './notification-settings.store';
+import { NOTIFICATION_RULES as RULES } from './notifications.constants';
+import { NotificationsService } from './notifications.service';
+import { reminderTimes } from './reminder-rules';
+
+export interface SentMessage {
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly senderId: string;
+  readonly recipientId: string;
+}
+
+export type SessionNoticeKey = Extract<
+  NotificationKey,
+  | 'session.requested'
+  | 'session.accepted'
+  | 'session.declined'
+  | 'session.moved'
+  | 'session.cancelled'
+>;
+
+export interface SessionChange {
+  /** The notice for `recipients`, or null when only the live update is needed. */
+  readonly key: SessionNoticeKey | null;
+  /** Who did it; null when StudiPod did. */
+  readonly actorId: string | null;
+  readonly recipients: readonly string[];
+  /** Plan the reminders again (booked or moved), or take them back (cancelled). */
+  readonly reminders?: 'schedule' | 'cancel';
+  /** Take back only these people's reminders (they left a group session). */
+  readonly cancelRemindersFor?: readonly string[];
+}
+
+const OPEN_CASE_STATUSES = ['SUBMITTED', 'UNDER_REVIEW', 'ESCALATED', 'DECIDED'] as const;
+const MAX_CONVERSATIONS_TOUCHED = 200;
+
+/**
+ * What the rest of the API calls when something happens that people should hear about:
+ * live updates over the sockets, in-app notifications, and push and email through the
+ * worker. Every method catches and logs its own problems, so a notification can never make
+ * the person's request fail.
+ */
+@Injectable()
+export class NotificationEvents {
+  private readonly logger = new Logger(NotificationEvents.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimePublisher,
+    private readonly producer: NotificationsProducer,
+    private readonly presence: ChatPresence,
+    private readonly settings: NotificationSettingsStore,
+  ) {}
+
+  // Messages
+
+  async messageSent(message: SentMessage): Promise<void> {
+    await this.safely('message sent', async () => {
+      const { conversationId, messageId, senderId, recipientId } = message;
+      this.realtime.messageCreated([senderId, recipientId], { conversationId, messageId });
+      if (await this.presence.isOnline(recipientId)) {
+        const { count } = await this.prisma.message.updateMany({
+          where: { id: messageId, deliveredAt: null },
+          data: { deliveredAt: new Date() },
+        });
+        if (count > 0) this.realtime.messageUpdated(senderId, { conversationId, messageId });
+      }
+      const member = await this.prisma.conversationMember.findUnique({
+        where: { conversationId_userId: { conversationId, userId: recipientId } },
+        select: { mutedAt: true },
+      });
+      const notice = await this.notifications.messageReceived(recipientId, {
+        conversationId,
+        messageId,
+        actorId: senderId,
+      });
+      // Muted conversations: the in-app notice only.
+      if (member?.mutedAt) return;
+      await this.producer.deliver({
+        notificationKey: 'message.received',
+        userId: recipientId,
+        ref: { conversationId, messageId, actorId: senderId },
+        channels: ['push'],
+      });
+      if (notice?.emailPlanned) return;
+      const planned = await this.producer.messageEmail(
+        { userId: recipientId, conversationId },
+        RULES.messageEmailDelayMs,
+      );
+      if (planned && notice) await this.notifications.markEmailPlanned(notice.id);
+    });
+  }
+
+  /** The other person's app loaded these messages: their senders see the delivered tick. */
+  async messagesDelivered(
+    rows: readonly { id: string; conversationId: string; senderId: string }[],
+  ): Promise<void> {
+    await this.safely('messages delivered', () => {
+      const latest = new Map<string, { id: string; senderId: string }>();
+      for (const row of rows) latest.set(row.conversationId, row);
+      for (const [conversationId, row] of latest) {
+        this.realtime.messageUpdated(row.senderId, { conversationId, messageId: row.id });
+      }
+      return Promise.resolve();
+    });
+  }
+
+  /** Read: the reader's other tabs update, the notice is read, the sender sees "seen". */
+  async conversationRead(userId: string, conversationId: string, otherId: string): Promise<void> {
+    await this.safely('conversation read', async () => {
+      await this.notifications.readConversation(userId, conversationId);
+      this.realtime.conversationUpdated(userId, { conversationId });
+      const latest = await this.prisma.message.findFirst({
+        where: { conversationId, senderId: otherId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true },
+      });
+      if (latest) this.realtime.messageUpdated(otherId, { conversationId, messageId: latest.id });
+    });
+  }
+
+  /** Muted, archived or marked unread: only this person's other tabs and devices. */
+  conversationChanged(userId: string, conversationId: string): void {
+    this.realtime.conversationUpdated(userId, { conversationId });
+  }
+
+  /** Deleted for me: only this person. */
+  messageHidden(userId: string, conversationId: string, messageId: string): void {
+    this.realtime.messageUpdated(userId, { conversationId, messageId });
+  }
+
+  /** A block or unblock between two people changes whether they can write. */
+  async blockChanged(userId: string, otherId: string): Promise<void> {
+    await this.safely('block changed', async () => {
+      const [userAId, userBId] = userId < otherId ? [userId, otherId] : [otherId, userId];
+      const conversation = await this.prisma.conversation.findUnique({
+        where: { userAId_userBId: { userAId, userBId } },
+        select: { id: true },
+      });
+      if (!conversation) return;
+      this.realtime.conversationUpdated(userId, { conversationId: conversation.id });
+      this.realtime.conversationUpdated(otherId, { conversationId: conversation.id });
+    });
+  }
+
+  // Sessions
+
+  async sessionChanged(sessionId: string, change: SessionChange): Promise<void> {
+    await this.safely(`session ${change.key ?? 'updated'}`, async () => {
+      const participants = await this.prisma.studySessionParticipant.findMany({
+        where: { sessionId },
+        select: { userId: true },
+      });
+      this.realtime.sessionUpdated(
+        participants.map((p) => p.userId),
+        sessionId,
+      );
+      if (change.reminders === 'schedule') await this.scheduleReminders(sessionId);
+      if (change.reminders === 'cancel') {
+        await this.producer.cancelReminders(
+          sessionId,
+          participants.map((p) => p.userId),
+        );
+      }
+      if (change.cancelRemindersFor?.length) {
+        await this.producer.cancelReminders(sessionId, change.cancelRemindersFor);
+      }
+      if (!change.key) return;
+      const ref = {
+        sessionId,
+        ...(change.actorId ? { actorId: change.actorId } : {}),
+      };
+      for (const userId of new Set(change.recipients)) {
+        if (userId === change.actorId) continue;
+        await this.notifications.create(userId, change.key, ref);
+        await this.producer.deliver({ notificationKey: change.key, userId, ref });
+      }
+    });
+  }
+
+  /** Someone was marked as not joining: they get the missed-session email if the rule is on. */
+  async sessionMissed(sessionId: string, userId: string, actorId: string): Promise<void> {
+    await this.safely('session missed', async () => {
+      const rules = await this.settings.rules();
+      if (!rules.session.missedSession) return;
+      await this.producer.deliver({
+        notificationKey: 'session.missed',
+        userId,
+        ref: { sessionId, actorId },
+      });
+    });
+  }
+
+  /** Reminders and "room is open" for everyone booked in, from the session rule. */
+  async scheduleReminders(sessionId: string): Promise<void> {
+    const session = await this.prisma.studySession.findUnique({
+      where: { id: sessionId },
+      select: {
+        status: true,
+        startsAt: true,
+        participants: { select: { userId: true, response: true, leftAt: true } },
+      },
+    });
+    if (!session) return;
+    await this.producer.cancelReminders(
+      sessionId,
+      session.participants.map((p) => p.userId),
+    );
+    if (session.status !== 'CONFIRMED') return;
+    const rule = (await this.settings.rules()).session;
+    const times = reminderTimes(session.startsAt, rule, RULES.roomOpenBeforeMs);
+    const now = new Date();
+    const startsAt = session.startsAt.toISOString();
+    const present = session.participants.filter((p) => p.response === 'ACCEPTED' && !p.leftAt);
+    for (const { userId } of present) {
+      if (times.first > now) {
+        await this.producer.sessionReminder(
+          { sessionId, userId, which: 'first', startsAt },
+          times.first,
+          now,
+        );
+      }
+      if (times.second && times.second > now) {
+        await this.producer.sessionReminder(
+          { sessionId, userId, which: 'second', startsAt },
+          times.second,
+          now,
+        );
+      }
+      if (times.roomOpen && times.roomOpen > now) {
+        await this.producer.roomOpen({ sessionId, userId, startsAt }, times.roomOpen, now);
+      }
+    }
+  }
+
+  // Moderation
+
+  /** A decision about this person: the in-app notice and their Account standing page. */
+  async decisionMade(userId: string, decisionId: string, kind: string): Promise<void> {
+    await this.safely('moderation decision', async () => {
+      if (kind !== 'dismiss') {
+        await this.notifications.create(userId, 'moderation.notice', { decisionId });
+      }
+      this.realtime.standingUpdated(userId);
+      if (kind === 'restrict') await this.everyConversationUpdated(userId);
+    });
+  }
+
+  /** The case was closed: everyone who reported it hears that it was reviewed. */
+  async reportsReviewed(caseId: string): Promise<void> {
+    await this.safely('reports reviewed', async () => {
+      const reports = await this.prisma.userReport.findMany({
+        where: { caseId, reporterId: { not: null }, reporter: { status: 'ACTIVE' } },
+        select: { reporterId: true },
+      });
+      const reporters = new Set(
+        reports.map((r) => r.reporterId).filter((id): id is string => id !== null),
+      );
+      for (const userId of reporters) {
+        await this.notifications.create(userId, 'moderation.report-reviewed', { caseId });
+        this.realtime.standingUpdated(userId);
+      }
+    });
+  }
+
+  async appealAnswered(
+    userId: string,
+    appeal: { appealId: string; decisionId: string; changedRestriction: boolean },
+  ): Promise<void> {
+    await this.safely('appeal answered', async () => {
+      await this.notifications.create(userId, 'moderation.appeal-answered', {
+        appealId: appeal.appealId,
+        decisionId: appeal.decisionId,
+      });
+      this.realtime.standingUpdated(userId);
+      if (appeal.changedRestriction) await this.everyConversationUpdated(userId);
+    });
+  }
+
+  /** A report was created or a case changed: the Moderation badge of every moderator. */
+  async moderationChanged(): Promise<void> {
+    await this.safely('moderation summary', async () => {
+      const open = await this.prisma.moderationCase.count({
+        where: { status: { in: [...OPEN_CASE_STATUSES] } },
+      });
+      this.realtime.moderationSummary(open);
+    });
+  }
+
+  private async everyConversationUpdated(userId: string): Promise<void> {
+    const rows = await this.prisma.conversationMember.findMany({
+      where: { userId },
+      select: { conversationId: true },
+      take: MAX_CONVERSATIONS_TOUCHED,
+    });
+    for (const row of rows) {
+      this.realtime.conversationUpdated(userId, { conversationId: row.conversationId });
+    }
+  }
+
+  private async safely(label: string, work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error: unknown) {
+      this.logger.error(
+        `Notifying "${label}" failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+}

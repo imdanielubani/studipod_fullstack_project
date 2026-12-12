@@ -3,6 +3,7 @@ import { CloudflareR2Module } from '../../../integrations/cloudflare-r2/cloudfla
 import { AuthenticationModule } from '../../authentication/authentication.module';
 import { EmailModule } from '../../email/email.module';
 import { ModerationModule } from '../../moderation/moderation.module';
+import { NotificationsModule } from '../../notifications/notifications.module';
 import { AdminModule } from '../admin.module';
 import { AdminModerationAccessService } from './admin-moderation-access.service';
 import { AdminModerationActionsService } from './admin-moderation-actions.service';
@@ -15,7 +16,14 @@ import { AdminModerationQueueService } from './admin-moderation-queue.service';
 
 /** Sidebar › Moderation in the admin dashboard, and the Moderation tab on a user’s profile. */
 @Module({
-  imports: [AuthenticationModule, AdminModule, EmailModule, ModerationModule, CloudflareR2Module],
+  imports: [
+    AuthenticationModule,
+    AdminModule,
+    EmailModule,
+    ModerationModule,
+    CloudflareR2Module,
+    NotificationsModule,
+  ],
   controllers: [AdminModerationController],
   providers: [
     AdminModerationQueueService,

@@ -1,40 +1,43 @@
-# WebSocket architecture plan
+# WebSocket architecture
 
-> **Status:** plan only. `socket.io`, `@nestjs/websockets`, `@nestjs/platform-socket.io` and `@socket.io/redis-adapter` are installed. No gateway or event exists yet.
+> **Status:** built. The gateway is `src/websocket.main.ts` (`dist/websocket.main.js`, service `websocket`, port `WS_PORT` 3001). Code lives in [`src/websocket/`](../../src/websocket/README.md).
 
 ## Process and routing
 
-- Real-time traffic runs in the **WebSocket gateway** process (`websocket` service, port 3001, `ws.<domain>`), separate from the REST API, so thousands of idle sockets do not consume API capacity.
+- Real-time traffic runs in the **WebSocket gateway** process (`websocket` service, port 3001, `ws.<domain>`), separate from the REST API, so idle sockets do not consume API capacity.
+- The gateway is a Nest application context (no HTTP API) with a plain Node HTTP server that serves Socket.IO and `GET /health`.
 - Cloudflare proxies WebSockets; Traefik routes `ws.<domain>` to the gateway with sticky cookies so the long-polling fallback works across replicas.
-- Clients connect with the Socket.IO client using `transports: ['websocket', 'polling']`.
+- Clients connect with `io(`${WS_URL}/<namespace>`, { auth: { token }, transports: ['websocket', 'polling'] })`. CORS allows the same origins as the API (`CORS_ALLOWED_ORIGINS`).
 
 ## Authentication
 
-1. The client connects with its access token in the handshake `auth` payload (not the query string, which ends up in logs).
-2. A connection middleware verifies the JWT (same secrets and audience rules as REST). Invalid tokens are rejected before the connection is established.
-3. The socket joins `user:<userId>`. Joining any other room (conversation, group) requires a server-side membership check.
-4. When an access token expires, the client refreshes over REST and re-authenticates the socket; the server disconnects sockets whose token expired more than a grace period ago.
+1. The client sends its access token in the handshake `auth.token` (never the query string, which ends up in logs).
+2. Namespace middleware verifies it exactly like REST: the candidate token (`CandidateSessionService.authenticate`) for `/chat` and `/notifications`, the admin token (`AdminSessionService.authenticate`) for `/admin`. A missing, bad, revoked or idle token gets `connect_error` with `message: 'unauthorized'` and no reason.
+3. The socket joins its rooms on connection. Clients never join rooms themselves; there are no client-to-server events.
+4. A socket is disconnected 60 seconds after its access token expires. The client refreshes over REST and reconnects with the new token.
 
-## Namespaces and rooms
+## Namespaces, rooms and events
 
-| Namespace        | Rooms                             | Used for                                           |
-| ---------------- | --------------------------------- | -------------------------------------------------- |
-| `/chat`          | `conversation:<id>`, `group:<id>` | Message delivery, typing indicators, read receipts |
-| `/notifications` | `user:<id>`                       | In-app notifications, booking updates              |
-| `/presence`      | `user:<id>`                       | Online/offline state for study partners            |
-| `/admin`         | `admin:<id>`, `admin:broadcast`   | Live dashboard counters (admin token required)     |
+Events are delivery hints: payloads carry ids only and the clients re-sync over REST. Types live in `src/websocket/events/realtime-events.ts`.
 
-## Event contracts
+| Namespace        | Rooms                                                                 | Events                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/chat`          | `user:<userId>`                                                       | `message:created {conversationId, messageId}`, `message:updated {conversationId, messageId}`, `conversation:updated {conversationId}` |
+| `/notifications` | `user:<userId>`                                                       | `notification:created {id, unreadCount}`, `notification:read {unreadCount}`, `session:updated {sessionId}`, `standing:updated {}` |
+| `/admin`         | `admin:<adminId>`, `admin:broadcast`, `admin:moderation`, `admin:notifications` | `moderation:summary {open}` (to `admin:moderation`), `notifications:failed {deliveryId}` (to `admin:notifications`) |
 
-- Event names are `domain:action` (`message:created`, `booking:updated`, `typing:started`).
-- Payload types live in `src/websocket/events/` and are exported for the clients, so both sides share one definition.
-- Client-to-server events are validated with the same DTO rules as REST and acknowledged with `{ ok: true }` or the standard error envelope.
-- **Writes go through REST**, which persists to PostgreSQL and then publishes the event. The socket is a delivery channel, not the source of truth, so a lost socket message never loses data: clients re-sync via REST on reconnect.
+- `admin:moderation` holds admins with `moderation.manage` or `moderation.messages`; `admin:notifications` holds admins with `notifications.view` (a subset of `admin:broadcast`).
+- `message:created` goes to both people; `message:updated` to the sender when the recipient's app received or read it, and to the person who deleted a message for themselves; `conversation:updated` for mute, archive, mark unread, read, blocks and messaging restrictions.
+
+## Writes go through REST
+
+The API persists to PostgreSQL, then publishes through `RealtimePublisher` (`src/websocket/realtime-publisher.ts`): a Socket.IO server that never listens, attached to the same Valkey adapter. The worker uses the same publisher. Publishing never fails a request: while Valkey is down events are dropped and logged, and the apps fall back to polling.
+
+## Presence
+
+While a candidate has a `/chat` socket, the gateway keeps the Valkey set `<REDIS_KEY_PREFIX>ws:online:<userId>` (socket ids, 90 second TTL refreshed every 30 seconds). The API reads it when a message is stored: if the recipient is connected, the message is marked delivered at once and the sender gets `message:updated`. Presence is never shown to anyone.
 
 ## Scaling
 
-- `@socket.io/redis-adapter` on Valkey broadcasts events across all gateway replicas.
-- The API and worker publish events through the adapter's emitter (or Redis pub/sub), so they can notify users without holding sockets.
-- Presence uses Valkey keys with TTL heartbeats, not in-process memory.
-- Per-connection rate limits on client events (for example typing at most 2 per second) protect the gateway.
-- Capacity target per gateway replica is set by load testing (Artillery Socket.IO engine), not assumed.
+- `@socket.io/redis-adapter` on Valkey (key `<REDIS_KEY_PREFIX>socket.io`) broadcasts events across gateway replicas and environments sharing a Valkey never see each other's events.
+- Capacity per replica is set by load testing (Artillery Socket.IO engine), not assumed.

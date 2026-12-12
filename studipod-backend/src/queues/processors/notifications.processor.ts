@@ -1,0 +1,250 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import {
+  NotificationDispatcher,
+  RetryableDeliveryError,
+  deliveryChannels,
+} from '../../modules/notifications/notification-dispatcher.service';
+import { findEntry } from '../../modules/notifications/notification-catalogue';
+import { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
+import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notifications.constants';
+import { NotificationsService } from '../../modules/notifications/notifications.service';
+import {
+  NOTIFICATION_JOBS,
+  type DeliverJob,
+  type JobRef,
+  type MessageEmailJob,
+  type RoomOpenJob,
+  type SessionReminderJob,
+} from '../jobs/notification-jobs';
+import { NotificationsProducer } from '../producers/notifications.producer';
+
+/** What a processor needs from a BullMQ job (a plain object in unit tests). */
+export interface ProcessedJob<T = unknown> {
+  readonly name: string;
+  readonly data: T;
+  readonly attemptsMade: number;
+  readonly opts: { readonly attempts?: number };
+  updateData(data: T): Promise<void>;
+}
+
+const DAY_MS = 86_400_000;
+const BATCH_SIZE = 500;
+
+/**
+ * Runs the jobs of the "notifications" queue in the worker: deliveries (push and email),
+ * the unread-message email, session reminders, "room is open", the daily come-back and
+ * exam-day messages, and the daily purge.
+ */
+@Injectable()
+export class NotificationsProcessor {
+  private readonly logger = new Logger(NotificationsProcessor.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dispatcher: NotificationDispatcher,
+    private readonly notifications: NotificationsService,
+    private readonly settings: NotificationSettingsStore,
+    private readonly producer: NotificationsProducer,
+  ) {}
+
+  async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
+    switch (job.name) {
+      case NOTIFICATION_JOBS.deliver:
+        return this.deliver(job as ProcessedJob<DeliverJob>);
+      case NOTIFICATION_JOBS.messageEmail:
+        return this.messageEmail(job as ProcessedJob<MessageEmailJob>);
+      case NOTIFICATION_JOBS.sessionReminder:
+        return this.sessionReminder(job.data as SessionReminderJob);
+      case NOTIFICATION_JOBS.roomOpen:
+        return this.roomOpen(job.data as RoomOpenJob);
+      case NOTIFICATION_JOBS.purge:
+        return this.purge(now);
+      case NOTIFICATION_JOBS.comeBack:
+        return this.comeBack(now);
+      case NOTIFICATION_JOBS.examDay:
+        return this.examDay(now);
+      default:
+        this.logger.warn(`Unknown job "${job.name}" ignored`);
+        return null;
+    }
+  }
+
+  /** One channel per job, so a retry never sends a channel twice. */
+  async deliver(job: ProcessedJob<DeliverJob>): Promise<unknown> {
+    const channels = deliveryChannels(job.data);
+    if (channels.length === 0) return { status: 'ignored' };
+    if (channels.length > 1) {
+      for (const channel of channels) {
+        const queued = await this.producer.deliver({ ...job.data, channels: [channel] });
+        if (!queued) throw new Error(`Could not queue the ${channel} delivery`);
+      }
+      return { fannedOut: channels };
+    }
+    const [channel] = channels as [(typeof channels)[number]];
+    const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+    try {
+      return await this.dispatcher.deliver(
+        {
+          key: job.data.notificationKey,
+          userId: job.data.userId,
+          ref: job.data.ref,
+          channel,
+          ...(job.data.deliveryId ? { deliveryId: job.data.deliveryId } : {}),
+        },
+        isLastAttempt,
+      );
+    } catch (error: unknown) {
+      // Keep the delivery row, so the retry updates it instead of writing another.
+      if (error instanceof RetryableDeliveryError && error.deliveryId && !job.data.deliveryId) {
+        await job.updateData({ ...job.data, deliveryId: error.deliveryId });
+      }
+      throw error;
+    }
+  }
+
+  /** 15 minutes after a message: an email only when it is still unread. */
+  async messageEmail(job: ProcessedJob<MessageEmailJob>): Promise<unknown> {
+    const { userId, conversationId } = job.data;
+    const member = await this.prisma.conversationMember.findUnique({
+      where: { conversationId_userId: { conversationId, userId } },
+      select: { lastReadAt: true, mutedAt: true },
+    });
+    if (!member || member.mutedAt) return { status: 'skipped' };
+    const unread = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        senderId: { not: userId },
+        removedAt: null,
+        hides: { none: { userId } },
+        ...(member.lastReadAt ? { createdAt: { gt: member.lastReadAt } } : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, senderId: true },
+      take: 100,
+    });
+    const latest = unread[0];
+    if (!latest) return { status: 'read' };
+    const ref: JobRef = {
+      conversationId,
+      messageId: latest.id,
+      actorId: latest.senderId,
+      count: String(unread.length),
+    };
+    const queued = await this.producer.deliver({
+      notificationKey: 'message.received',
+      userId,
+      ref,
+      channels: ['email'],
+    });
+    if (!queued) throw new Error('Could not queue the message email');
+    return { status: 'queued' };
+  }
+
+  async sessionReminder(job: SessionReminderJob): Promise<unknown> {
+    const rule = (await this.settings.rules()).session;
+    if (job.which === 'second' && !rule.secondBefore) return { status: 'skipped' };
+    if (!(await this.stillBooked(job.sessionId, job.userId, job.startsAt))) {
+      return { status: 'skipped' };
+    }
+    await this.notify(job.userId, 'session.reminder', { sessionId: job.sessionId });
+    return { status: 'queued' };
+  }
+
+  async roomOpen(job: RoomOpenJob): Promise<unknown> {
+    const rule = (await this.settings.rules()).session;
+    if (!rule.roomOpen) return { status: 'skipped' };
+    if (!(await this.stillBooked(job.sessionId, job.userId, job.startsAt))) {
+      return { status: 'skipped' };
+    }
+    await this.notify(job.userId, 'session.room-open', { sessionId: job.sessionId });
+    return { status: 'queued' };
+  }
+
+  /** Deliveries older than 30 days and notifications older than 90 days. */
+  async purge(now: Date): Promise<{ deliveries: number; notifications: number }> {
+    const [deliveries, notifications] = await Promise.all([
+      this.prisma.notificationDelivery.deleteMany({
+        where: {
+          createdAt: { lt: new Date(now.getTime() - RULES.deliveryRetentionDays * DAY_MS) },
+        },
+      }),
+      this.prisma.notification.deleteMany({
+        where: {
+          createdAt: { lt: new Date(now.getTime() - RULES.notificationRetentionDays * DAY_MS) },
+        },
+      }),
+    ]);
+    return { deliveries: deliveries.count, notifications: notifications.count };
+  }
+
+  /** People who stopped using StudiPod exactly N days ago get one come-back email. */
+  async comeBack(now: Date): Promise<{ sent: number }> {
+    const rule = (await this.settings.rules()).inactivity;
+    if (!rule.comeBack) return { sent: 0 };
+    const until = new Date(now.getTime() - rule.comeBackAfterDays * DAY_MS);
+    const from = new Date(until.getTime() - DAY_MS);
+    let sent = 0;
+    let cursor: string | undefined;
+    for (;;) {
+      const people = await this.prisma.user.findMany({
+        where: { status: 'ACTIVE', lastActiveAt: { gte: from, lt: until } },
+        orderBy: { id: 'asc' },
+        take: BATCH_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: { id: true },
+      });
+      for (const person of people) {
+        await this.notify(person.id, 'account.come-back', {});
+        sent += 1;
+      }
+      if (people.length < BATCH_SIZE) return { sent };
+      cursor = people.at(-1)?.id;
+    }
+  }
+
+  /** On a day someone sits their exam (from onboarding), a good-luck message. */
+  async examDay(now: Date): Promise<{ sent: number }> {
+    const rule = (await this.settings.rules()).inactivity;
+    if (!rule.examDays) return { sent: 0 };
+    const today = now.toISOString().slice(0, 10);
+    const rows = await this.prisma.$queryRaw<{ user_id: string }[]>`
+      SELECT o.user_id FROM candidate_onboarding o
+      JOIN users u ON u.id = o.user_id
+      WHERE u.status = 'ACTIVE'
+        AND o.answers -> 'exam-days' -> 'days' @> ${JSON.stringify([{ date: today }])}::jsonb`;
+    for (const row of rows) await this.notify(row.user_id, 'account.exam-day', {});
+    return { sent: rows.length };
+  }
+
+  /** The in-app notice (when the message has one) and every other channel through deliver. */
+  private async notify(userId: string, key: string, ref: JobRef): Promise<void> {
+    const entry = findEntry(key);
+    if (!entry) return;
+    if (entry.channels.includes('inApp')) {
+      await this.notifications.create(userId, entry.key, { ...ref });
+    }
+    if (entry.channels.some((channel) => channel !== 'inApp')) {
+      await this.producer.deliver({ notificationKey: entry.key, userId, ref });
+    }
+  }
+
+  /** The session still starts when planned and this person is still in it. */
+  private async stillBooked(sessionId: string, userId: string, startsAt: string): Promise<boolean> {
+    const session = await this.prisma.studySession.findUnique({
+      where: { id: sessionId },
+      select: {
+        status: true,
+        startsAt: true,
+        participants: { where: { userId }, select: { response: true, leftAt: true } },
+      },
+    });
+    const seat = session?.participants[0];
+    return (
+      session?.status === 'CONFIRMED' &&
+      session.startsAt.toISOString() === startsAt &&
+      seat?.response === 'ACCEPTED' &&
+      !seat.leftAt
+    );
+  }
+}

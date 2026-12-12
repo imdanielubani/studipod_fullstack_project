@@ -1,0 +1,142 @@
+import type { PrismaService } from '../../database/prisma.service';
+import {
+  RetryableDeliveryError,
+  type NotificationDispatcher,
+} from '../../modules/notifications/notification-dispatcher.service';
+import type { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
+import type { NotificationsService } from '../../modules/notifications/notifications.service';
+import { REMINDER_RULE_DEFAULTS } from '../../modules/notifications/reminder-rules';
+import type { DeliverJob } from '../jobs/notification-jobs';
+import type { NotificationsProducer } from '../producers/notifications.producer';
+import { NotificationsProcessor, type ProcessedJob } from './notifications.processor';
+
+const STARTS_AT = '2026-12-20T18:00:00.000Z';
+
+function setup(session: unknown = null) {
+  const dispatcher = {
+    deliver: jest.fn(() => Promise.resolve({ status: 'delivered', deliveryId: 'd1' })),
+  };
+  const notifications = { create: jest.fn(() => Promise.resolve(null)) };
+  const producer = { deliver: jest.fn(() => Promise.resolve(true)) };
+  const prisma = {
+    studySession: { findUnique: jest.fn(() => Promise.resolve(session)) },
+    notificationDelivery: { deleteMany: jest.fn(() => Promise.resolve({ count: 3 })) },
+    notification: { deleteMany: jest.fn(() => Promise.resolve({ count: 2 })) },
+  };
+  const processor = new NotificationsProcessor(
+    prisma as unknown as PrismaService,
+    dispatcher as unknown as NotificationDispatcher,
+    notifications as unknown as NotificationsService,
+    {
+      rules: () => Promise.resolve(REMINDER_RULE_DEFAULTS),
+    } as unknown as NotificationSettingsStore,
+    producer as unknown as NotificationsProducer,
+  );
+  return { processor, dispatcher, notifications, producer, prisma };
+}
+
+function job(
+  data: DeliverJob,
+  attemptsMade = 0,
+): ProcessedJob<DeliverJob> & { updateData: jest.Mock } {
+  return { name: 'deliver', data, attemptsMade, opts: { attempts: 5 }, updateData: jest.fn() };
+}
+
+describe('NotificationsProcessor', () => {
+  it('splits a delivery into one job per channel', async () => {
+    const { processor, producer, dispatcher } = setup();
+    await processor.process(job({ notificationKey: 'session.accepted', userId: 'u1', ref: {} }));
+    expect(producer.deliver).toHaveBeenCalledTimes(2);
+    expect(producer.deliver).toHaveBeenCalledWith(expect.objectContaining({ channels: ['push'] }));
+    expect(producer.deliver).toHaveBeenCalledWith(expect.objectContaining({ channels: ['email'] }));
+    expect(dispatcher.deliver).not.toHaveBeenCalled();
+  });
+
+  it('delivers a single channel and tells the dispatcher about the last attempt', async () => {
+    const { processor, dispatcher } = setup();
+    const data: DeliverJob = {
+      notificationKey: 'session.accepted',
+      userId: 'u1',
+      ref: {},
+      channels: ['push'],
+    };
+    await processor.process(job(data, 4));
+    expect(dispatcher.deliver).toHaveBeenCalledWith(
+      { key: 'session.accepted', userId: 'u1', ref: {}, channel: 'push' },
+      true,
+    );
+  });
+
+  it('keeps the delivery row for the retry', async () => {
+    const { processor, dispatcher } = setup();
+    dispatcher.deliver.mockRejectedValueOnce(new RetryableDeliveryError('boom', 'd9'));
+    const current = job({
+      notificationKey: 'session.accepted',
+      userId: 'u1',
+      ref: {},
+      channels: ['push'],
+    });
+    await expect(processor.process(current)).rejects.toBeInstanceOf(RetryableDeliveryError);
+    const [saved] = (current.updateData as jest.Mock).mock.calls[0] as [{ deliveryId: string }];
+    expect(saved.deliveryId).toBe('d9');
+  });
+
+  it('sends a session reminder (in-app now, push and email queued) while still booked', async () => {
+    const { processor, notifications, producer } = setup({
+      status: 'CONFIRMED',
+      startsAt: new Date(STARTS_AT),
+      participants: [{ response: 'ACCEPTED', leftAt: null }],
+    });
+    await processor.process({
+      name: 'session-reminder',
+      data: { sessionId: 's1', userId: 'u1', which: 'first', startsAt: STARTS_AT },
+      attemptsMade: 0,
+      opts: {},
+      updateData: jest.fn(),
+    });
+    expect(notifications.create).toHaveBeenCalledWith('u1', 'session.reminder', {
+      sessionId: 's1',
+    });
+    expect(producer.deliver).toHaveBeenCalledWith({
+      notificationKey: 'session.reminder',
+      userId: 'u1',
+      ref: { sessionId: 's1' },
+    });
+  });
+
+  it('skips a reminder for a session that moved or was cancelled', async () => {
+    const moved = setup({
+      status: 'CONFIRMED',
+      startsAt: new Date('2026-12-21T18:00:00.000Z'),
+      participants: [{ response: 'ACCEPTED', leftAt: null }],
+    });
+    await expect(
+      moved.processor.process({
+        name: 'room-open',
+        data: { sessionId: 's1', userId: 'u1', startsAt: STARTS_AT },
+        attemptsMade: 0,
+        opts: {},
+        updateData: jest.fn(),
+      }),
+    ).resolves.toEqual({ status: 'skipped' });
+    expect(moved.notifications.create).not.toHaveBeenCalled();
+  });
+
+  it('purges old deliveries and notifications', async () => {
+    const { processor, prisma } = setup();
+    const now = new Date('2026-12-12T03:00:00Z');
+    await expect(processor.purge(now)).resolves.toEqual({ deliveries: 3, notifications: 2 });
+    expect(prisma.notificationDelivery.deleteMany).toHaveBeenCalledWith({
+      where: { createdAt: { lt: new Date('2026-11-12T03:00:00Z') } },
+    });
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: { createdAt: { lt: new Date('2026-09-13T03:00:00Z') } },
+    });
+  });
+
+  it('sends no come-back messages while the rule is off', async () => {
+    const { processor, producer } = setup();
+    await expect(processor.comeBack(new Date())).resolves.toEqual({ sent: 0 });
+    expect(producer.deliver).not.toHaveBeenCalled();
+  });
+});

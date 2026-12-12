@@ -54,7 +54,7 @@ export async function removeFromOpenSessionsIn(
   administratorId: string,
   note: string,
   now: Date,
-): Promise<{ cancelled: number; left: number }> {
+): Promise<{ cancelled: number; left: number; cancelledIds: string[]; leftIds: string[] }> {
   const sessions = await tx.studySession.findMany({
     where: {
       status: { in: [...OPEN_STATUSES] },
@@ -67,8 +67,8 @@ export async function removeFromOpenSessionsIn(
       participants: { select: { userId: true, role: true, response: true, leftAt: true } },
     },
   });
-  let cancelled = 0;
-  let left = 0;
+  const cancelledIds: string[] = [];
+  const leftIds: string[] = [];
   for (const session of sessions) {
     const seat = session.participants.find((item) => item.userId === userId);
     if (!seat) continue;
@@ -76,7 +76,9 @@ export async function removeFromOpenSessionsIn(
       (item) => item.userId !== userId && !item.leftAt && item.response !== 'DECLINED',
     );
     if (seat.role === 'ORGANISER' || others.length < 2) {
-      if (await adminCancelIn(tx, session, administratorId, note, now)) cancelled += 1;
+      if (await adminCancelIn(tx, session, administratorId, note, now)) {
+        cancelledIds.push(session.id);
+      }
       continue;
     }
     await tx.studySessionParticipant.update({
@@ -92,7 +94,7 @@ export async function removeFromOpenSessionsIn(
         data: { left: true, userId },
       },
     });
-    left += 1;
+    leftIds.push(session.id);
   }
-  return { cancelled, left };
+  return { cancelled: cancelledIds.length, left: leftIds.length, cancelledIds, leftIds };
 }

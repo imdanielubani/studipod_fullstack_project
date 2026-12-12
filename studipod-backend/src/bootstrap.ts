@@ -169,6 +169,14 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Sidebar › Moderation: the Queue (severity and due times), the Case page (reports without who sent them, evidence, escalation, decision and history), reading reported private messages (moderation.messages, a reason and an emailed code, 30 minutes, other Super Admins emailed), Blocks, History and appeals (answered by a different administrator), and the Moderation tab of a user’s profile. Reading needs moderation.view; changes need moderation.manage; restrict, suspend and block need an emailed code. Everything is audited.',
         )
         .addTag(
+          'Notifications',
+          'Webapp notifications: the bell and the Notifications page (newest first, a cursor, the unread count), marking read, Settings › Notifications (email and push for messages, sessions and reminders; account notices are always on; quiet hours) and this browser’s push subscription. Live updates arrive over Socket.IO on the /notifications namespace. Needs the candidate access token.',
+        )
+        .addTag(
+          'Admin notifications',
+          'Sidebar › Settings › Notifications: push and in-app wording with fields and length limits, turning a message off or on (safety notices are always on), test emails, the Delivery log (30 days, sending again after a failure) and the Reminder rules. Reading needs notifications.view; changes need notifications.manage and are audited with a reason.',
+        )
+        .addTag(
           'Catalogue',
           'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
         )

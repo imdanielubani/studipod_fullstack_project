@@ -15,6 +15,7 @@ import {
   noShowOpensAt,
   noShowWindow,
 } from '../../modules/bookings/session-rules';
+import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { CancelSessionDto, DisputeDto } from './dto/sessions.dto';
 import {
   alreadyDisputed,
@@ -46,6 +47,7 @@ export class SessionActionsService {
     private readonly store: BookingsStoreService,
     private readonly settings: BookingSettingsService,
     private readonly sessions: SessionsService,
+    private readonly events: NotificationEvents,
   ) {}
 
   /** Accept the invitation, or the new time someone else suggested. */
@@ -54,8 +56,20 @@ export class SessionActionsService {
     if (!isOpen(session) || seat.leftAt || seat.response === 'DECLINED') throw invalidState();
     if (session.pendingStartsAt && session.pendingProposedById !== userId) {
       await this.acceptNewTime(session, userId, now);
+      await this.events.sessionChanged(session.id, {
+        key: 'session.moved',
+        actorId: userId,
+        recipients: stillIn(session).map((other) => other.userId),
+        reminders: 'schedule',
+      });
     } else if (seat.response === 'PENDING' && !session.pendingProposedById) {
       await this.acceptInvitation(session, userId, now);
+      await this.events.sessionChanged(session.id, {
+        key: 'session.accepted',
+        actorId: userId,
+        recipients: [session.organiserId],
+        reminders: 'schedule',
+      });
     } else {
       throw invalidState();
     }
@@ -78,8 +92,19 @@ export class SessionActionsService {
           },
         });
       });
+      await this.events.sessionChanged(session.id, {
+        key: 'session.declined',
+        actorId: userId,
+        recipients: session.pendingProposedById ? [session.pendingProposedById] : [],
+      });
     } else if (seat.response === 'PENDING' && seat.role === 'INVITEE') {
       await this.declineInvitation(session, userId, now);
+      await this.events.sessionChanged(session.id, {
+        key: 'session.declined',
+        actorId: userId,
+        recipients: [session.organiserId],
+        cancelRemindersFor: [userId],
+      });
     } else {
       throw invalidState();
     }
@@ -126,6 +151,11 @@ export class SessionActionsService {
         },
       });
     });
+    await this.events.sessionChanged(session.id, {
+      key: 'session.moved',
+      actorId: userId,
+      recipients: stillIn(session).map((other) => other.userId),
+    });
     return this.sessions.viewOne(userId, sessionId, now);
   }
 
@@ -142,6 +172,12 @@ export class SessionActionsService {
       await tx.studySessionEvent.create({
         data: { sessionId: session.id, kind: 'WITHDRAWN', actorUserId: userId },
       });
+    });
+    await this.events.sessionChanged(session.id, {
+      key: null,
+      actorId: userId,
+      recipients: [],
+      reminders: 'cancel',
     });
   }
 
@@ -195,6 +231,17 @@ export class SessionActionsService {
         },
       });
     });
+    await this.events.sessionChanged(
+      session.id,
+      endsForEveryone
+        ? {
+            key: 'session.cancelled',
+            actorId: userId,
+            recipients: stillIn(session).map((other) => other.userId),
+            reminders: 'cancel',
+          }
+        : { key: null, actorId: userId, recipients: [], cancelRemindersFor: [userId] },
+    );
     return this.sessions.viewOne(userId, sessionId, now);
   }
 
@@ -242,6 +289,13 @@ export class SessionActionsService {
         },
       });
     });
+    await this.events.sessionChanged(session.id, {
+      key: null,
+      actorId: userId,
+      recipients: [],
+      ...(present.length < 2 ? { reminders: 'cancel' as const } : {}),
+    });
+    await this.events.sessionMissed(session.id, targetId, userId);
     return this.sessions.viewOne(userId, sessionId, now);
   }
 
@@ -274,6 +328,7 @@ export class SessionActionsService {
       }
       throw error;
     }
+    await this.events.sessionChanged(session.id, { key: null, actorId: userId, recipients: [] });
     return this.sessions.viewOne(userId, sessionId, now);
   }
 
@@ -397,6 +452,11 @@ export class SessionActionsService {
       await change(tx);
     });
   }
+}
+
+/** Everyone still in the session: not declined and not left. */
+function stillIn(session: SessionRecord): SeatRecord[] {
+  return session.participants.filter((seat) => seat.response !== 'DECLINED' && !seat.leftAt);
 }
 
 function clearedPending() {

@@ -1,4 +1,5 @@
 import { CANDIDATE_TEMPLATES } from './candidate-templates';
+import { NOTIFICATION_EMAIL_TEMPLATES } from './notification-email-templates';
 import { STAFF_TEMPLATES } from './staff-templates';
 import {
   FIELD_LIMITS,
@@ -10,6 +11,7 @@ import {
 /** Every editable email, candidates first, in the order the dashboard lists them. */
 export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...CANDIDATE_TEMPLATES,
+  ...NOTIFICATION_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -35,6 +37,16 @@ export type EmailTemplateKey =
   | 'candidate.moderation-blocked'
   | 'candidate.report-reviewed'
   | 'candidate.appeal-answered'
+  | 'candidate.new-message'
+  | 'candidate.session-request'
+  | 'candidate.session-booked'
+  | 'candidate.session-moved'
+  | 'candidate.session-cancelled'
+  | 'candidate.session-declined'
+  | 'candidate.session-reminder'
+  | 'candidate.session-missed'
+  | 'candidate.come-back'
+  | 'candidate.exam-day'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

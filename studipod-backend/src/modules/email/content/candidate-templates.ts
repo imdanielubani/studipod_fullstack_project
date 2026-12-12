@@ -156,7 +156,7 @@ const passwordChanged: TemplateDefinition = {
 };
 
 /** Account emails: a heading, a message, maybe a quote or button, and the closing line. */
-function accountEmail(definition: {
+export function accountEmail(definition: {
   key: string;
   name: string;
   description: string;
@@ -169,6 +169,7 @@ function accountEmail(definition: {
   sample?: Record<string, string>;
   group?: TemplateDefinition['group'];
   eyebrow?: string;
+  reason?: string;
 }): TemplateDefinition {
   const fields = [
     common.subject(definition.subject),
@@ -179,7 +180,7 @@ function accountEmail(definition: {
     text('body', 'Message', definition.body, { required: true }),
     ...(definition.buttonLabel ? [line('buttonLabel', 'Button', definition.buttonLabel)] : []),
     closing(),
-    common.reason(REASON),
+    common.reason(definition.reason ?? REASON),
   ];
   return {
     key: definition.key,

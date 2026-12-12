@@ -51,7 +51,15 @@ export const PERMISSION_CATALOGUE = [
   { key: 'tickets.view', description: 'See support tickets' },
   { key: 'tickets.assign', description: 'Assign support tickets' },
   { key: 'helpcentre.manage', description: 'Edit help centre articles' },
-  { key: 'notifications.view', description: 'See notification campaigns and delivery' },
+  {
+    key: 'notifications.view',
+    description: 'See notification wording, the delivery log and reminder rules',
+  },
+  {
+    key: 'notifications.manage',
+    description:
+      'Change notification wording and reminder rules, turn messages off or on and send again',
+  },
   { key: 'billing.view', description: 'See subscriptions and payments' },
   { key: 'plans.manage', description: 'Change plans and prices' },
   { key: 'admins.view', description: 'See administrator accounts and roles' },
@@ -97,4 +105,5 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'bookings.manage',
   'moderation.manage',
   'moderation.messages',
+  'notifications.manage',
 ]);

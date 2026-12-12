@@ -15,6 +15,7 @@ import {
   toDbEnum,
   type AppealStatus,
 } from '../../moderation/moderation.constants';
+import { NotificationEvents } from '../../notifications/notification-events.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { caseNotFound, invalidState, notAllowed } from './admin-moderation.errors';
 import { AdminModerationEffectsService } from './admin-moderation-effects.service';
@@ -98,6 +99,7 @@ export class AdminModerationHistoryService {
     private readonly effects: AdminModerationEffectsService,
     private readonly emails: ModerationEmails,
     private readonly cases: ModerationCasesService,
+    private readonly events: NotificationEvents,
   ) {}
 
   async summary(): Promise<HistorySummary> {
@@ -250,6 +252,11 @@ export class AdminModerationHistoryService {
       },
     });
     this.emails.appealAnswered(appeal.user, changed);
+    await this.events.appealAnswered(appeal.userId, {
+      appealId: appeal.id,
+      decisionId: appeal.decision.id,
+      changedRestriction: changed,
+    });
     const updated = await this.prisma.moderationAppeal.findUniqueOrThrow({
       where: { id: appeal.id },
       include: APPEAL_INCLUDE,

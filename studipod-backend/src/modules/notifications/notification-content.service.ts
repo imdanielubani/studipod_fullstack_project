@@ -1,0 +1,189 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { appConfig } from '../../config/app.config';
+import { PrismaService } from '../../database/prisma.service';
+import { hrefFor, messagePreview, type NotificationData } from './notification-catalogue';
+import { NOTIFICATION_RULES } from './notifications.constants';
+
+/** One notification to put into words: its key, who gets it and the ids it carries. */
+export interface ContentItem {
+  readonly key: string;
+  readonly userId: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+export interface Person {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly email: string;
+  readonly photoKey: string | null;
+  readonly status: string;
+}
+
+interface SessionFacts {
+  readonly title: string;
+  readonly startsAt: Date;
+  readonly pendingStartsAt: Date | null;
+  readonly minutes: number;
+}
+
+interface MessageFacts {
+  readonly body: string;
+  readonly removedAt: Date | null;
+}
+
+/** Everything the items of one page (or one delivery) refer to, loaded together. */
+export interface ContentLookups {
+  readonly people: ReadonlyMap<string, Person>;
+  readonly sessions: ReadonlyMap<string, SessionFacts>;
+  readonly messages: ReadonlyMap<string, MessageFacts>;
+  readonly timeZones: ReadonlyMap<string, string | null>;
+}
+
+const PERSON_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  photoKey: true,
+  status: true,
+} as const;
+
+export const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+export function fullNameOf(person: { firstName: string; lastName: string }): string {
+  return [person.firstName.trim(), person.lastName.trim()].filter(Boolean).join(' ');
+}
+
+/** "Tue 14 Sep, 18:00" in the person's time zone (UTC when unknown). */
+export function formatSessionTime(at: Date, timeZone: string | null): string {
+  const format = (zone: string) =>
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .format(at)
+      .replace(/,? at /, ', ');
+  try {
+    return format(timeZone ?? 'UTC');
+  } catch {
+    return format('UTC');
+  }
+}
+
+/**
+ * Turns the ids a notification carries into the words its template needs: the person's
+ * first name, the partner's full name, the session title and time (in the reader's time
+ * zone), a message preview (never for a removed message), the count and the link.
+ */
+@Injectable()
+export class NotificationContentService {
+  private readonly webappUrl: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(appConfig.KEY) app: ConfigType<typeof appConfig>,
+  ) {
+    this.webappUrl = app.webappUrl.replace(/\/+$/, '');
+  }
+
+  async load(items: readonly ContentItem[]): Promise<ContentLookups> {
+    const people = new Set<string>();
+    const sessions = new Set<string>();
+    const messages = new Set<string>();
+    for (const item of items) {
+      people.add(item.userId);
+      const actorId = str(item.data.actorId);
+      if (actorId) people.add(actorId);
+      const sessionId = str(item.data.sessionId);
+      if (sessionId) sessions.add(sessionId);
+      const messageId = str(item.data.messageId);
+      if (messageId) messages.add(messageId);
+    }
+    const readers = [...new Set(items.map((item) => item.userId))];
+    const [personRows, sessionRows, messageRows, onboarding] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: [...people] } }, select: PERSON_SELECT }),
+      sessions.size === 0
+        ? Promise.resolve([])
+        : this.prisma.studySession.findMany({
+            where: { id: { in: [...sessions] } },
+            select: { id: true, title: true, startsAt: true, pendingStartsAt: true, minutes: true },
+          }),
+      messages.size === 0
+        ? Promise.resolve([])
+        : this.prisma.message.findMany({
+            where: { id: { in: [...messages] } },
+            select: { id: true, body: true, removedAt: true },
+          }),
+      this.prisma.candidateOnboarding.findMany({
+        where: { userId: { in: readers } },
+        select: { userId: true, answers: true },
+      }),
+    ]);
+    return {
+      people: new Map(personRows.map((row) => [row.id, row])),
+      sessions: new Map(sessionRows.map((row) => [row.id, row])),
+      messages: new Map(messageRows.map((row) => [row.id, row])),
+      timeZones: new Map(onboarding.map((row) => [row.userId, timeZoneOf(row.answers)])),
+    };
+  }
+
+  /** The template fields for one item, and who it is about (null for StudiPod). */
+  fields(
+    item: ContentItem,
+    lookups: ContentLookups,
+  ): { data: NotificationData; actor: Person | null } {
+    const reader = lookups.people.get(item.userId);
+    const actorId = str(item.data.actorId);
+    const actor = actorId ? (lookups.people.get(actorId) ?? null) : null;
+    const timeZone = lookups.timeZones.get(item.userId) ?? null;
+    const data: Record<string, string> = {
+      firstName: reader?.firstName.trim() ?? '',
+      partnerName: actor ? fullNameOf(actor) : 'StudiPod',
+      link: `${this.webappUrl}${hrefFor(item.key, item.data)}`,
+    };
+    const sessionId = str(item.data.sessionId);
+    const session = sessionId ? lookups.sessions.get(sessionId) : undefined;
+    if (session) {
+      data.sessionTitle = session.title;
+      data.sessionTime = formatSessionTime(
+        item.key === 'session.moved' && session.pendingStartsAt
+          ? session.pendingStartsAt
+          : session.startsAt,
+        timeZone,
+      );
+      data.sessionLength = `${session.minutes} minutes`;
+    }
+    const messageId = str(item.data.messageId);
+    const message = messageId ? lookups.messages.get(messageId) : undefined;
+    if (message) {
+      data.messagePreview = message.removedAt
+        ? ''
+        : messagePreview(message.body, NOTIFICATION_RULES.messagePreviewMax);
+    }
+    const count = item.data.count;
+    if (typeof count === 'number' || typeof count === 'string') data.count = String(count);
+    return { data, actor };
+  }
+
+  /** The person's time zone from their profile, or null. */
+  async timeZone(userId: string): Promise<string | null> {
+    const row = await this.prisma.candidateOnboarding.findUnique({
+      where: { userId },
+      select: { answers: true },
+    });
+    return row ? timeZoneOf(row.answers) : null;
+  }
+}
+
+export function timeZoneOf(answers: unknown): string | null {
+  if (!answers || typeof answers !== 'object') return null;
+  const location = (answers as { location?: { timezone?: unknown } }).location;
+  return typeof location?.timezone === 'string' && location.timezone ? location.timezone : null;
+}

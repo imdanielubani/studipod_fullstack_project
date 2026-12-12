@@ -1,0 +1,87 @@
+import type { JobsOptions } from 'bullmq';
+import type { NotificationChannel } from '../../modules/notifications/notifications.constants';
+
+// The "notifications" queue: job names, payloads (ids only, never content) and options.
+
+export const NOTIFICATIONS_QUEUE = 'notifications';
+
+export const NOTIFICATION_JOBS = {
+  deliver: 'deliver',
+  messageEmail: 'message-email',
+  sessionReminder: 'session-reminder',
+  roomOpen: 'room-open',
+  purge: 'purge',
+  comeBack: 'come-back',
+  examDay: 'exam-day',
+} as const;
+export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
+
+/** Ids that explain why a message is sent, for example { sessionId, actorId }. */
+export type JobRef = Readonly<Record<string, string>>;
+
+export interface DeliverJob {
+  readonly notificationKey: string;
+  readonly userId: string;
+  readonly ref: JobRef;
+  /** Only these channels (default: every channel of the message except in-app). */
+  readonly channels?: readonly NotificationChannel[];
+  /** The delivery row to update (send again, or a push held back by quiet hours). */
+  readonly deliveryId?: string;
+}
+
+export interface MessageEmailJob {
+  readonly userId: string;
+  readonly conversationId: string;
+}
+
+export interface SessionReminderJob {
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly which: 'first' | 'second';
+  /** The start time the reminder was planned for; a moved session skips it. */
+  readonly startsAt: string;
+}
+
+export interface RoomOpenJob {
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly startsAt: string;
+}
+
+export type EmptyJob = Record<string, never>;
+
+/** The kinds of reminder scheduled per session and person; job id = `<kind>:<sessionId>:<userId>`. */
+export const REMINDER_KINDS = ['session-reminder', 'session-reminder-second', 'room-open'] as const;
+export type ReminderKind = (typeof REMINDER_KINDS)[number];
+
+export const reminderJobId = (kind: ReminderKind, sessionId: string, userId: string): string =>
+  `${kind}:${sessionId}:${userId}`;
+
+export const messageEmailJobId = (conversationId: string, userId: string): string =>
+  `${NOTIFICATION_JOBS.messageEmail}:${conversationId}:${userId}`;
+
+const SECOND_MS = 1000;
+const DAY_SECONDS = 86_400;
+
+/** Retries with exponential backoff from 10 seconds; finished jobs are trimmed. */
+export const DEFAULT_JOB_OPTIONS: JobsOptions = {
+  attempts: 5,
+  backoff: { type: 'exponential', delay: 10 * SECOND_MS },
+  removeOnComplete: { count: 1000 },
+  removeOnFail: { age: 7 * DAY_SECONDS },
+};
+
+/** Jobs with a fixed id are removed when done, so the same id can be planned again. */
+export const ONE_OFF_JOB_OPTIONS: JobsOptions = {
+  ...DEFAULT_JOB_OPTIONS,
+  removeOnComplete: true,
+};
+
+/** Repeatable housekeeping (UTC). */
+export const SCHEDULES = {
+  purge: '0 3 * * *',
+  comeBack: '0 9 * * *',
+  examDay: '0 6 * * *',
+} as const;
+
+export const WORKER_CONCURRENCY = 10;

@@ -1,0 +1,82 @@
+// Socket.IO namespaces, rooms and event payloads shared by the gateway, the API and the
+// worker (and copied by the webapp and the admin dashboard). Events are delivery hints:
+// payloads carry ids only and clients re-sync over REST.
+
+export const NAMESPACES = {
+  chat: '/chat',
+  notifications: '/notifications',
+  admin: '/admin',
+} as const;
+export type Namespace = (typeof NAMESPACES)[keyof typeof NAMESPACES];
+
+export const ROOMS = {
+  user: (userId: string) => `user:${userId}`,
+  admin: (adminId: string) => `admin:${adminId}`,
+  adminBroadcast: 'admin:broadcast',
+  /** Admins holding moderation.manage or moderation.messages. */
+  adminModeration: 'admin:moderation',
+  /** Admins holding notifications.view (a subset of admin:broadcast). */
+  adminNotifications: 'admin:notifications',
+} as const;
+
+export interface MessageEventPayload {
+  readonly conversationId: string;
+  readonly messageId: string;
+}
+
+export interface ConversationEventPayload {
+  readonly conversationId: string;
+}
+
+export interface NotificationCreatedPayload {
+  readonly id: string;
+  readonly unreadCount: number;
+}
+
+export interface NotificationReadPayload {
+  readonly unreadCount: number;
+}
+
+export interface SessionEventPayload {
+  readonly sessionId: string;
+}
+
+export type StandingEventPayload = Record<string, never>;
+
+export interface ModerationSummaryPayload {
+  readonly open: number;
+}
+
+export interface NotificationFailedPayload {
+  readonly deliveryId: string;
+}
+
+/** Every server-to-client event, by namespace. */
+export interface ChatEvents {
+  'message:created': MessageEventPayload;
+  'message:updated': MessageEventPayload;
+  'conversation:updated': ConversationEventPayload;
+}
+
+export interface NotificationEvents {
+  'notification:created': NotificationCreatedPayload;
+  'notification:read': NotificationReadPayload;
+  'session:updated': SessionEventPayload;
+  'standing:updated': StandingEventPayload;
+}
+
+export interface AdminEvents {
+  'moderation:summary': ModerationSummaryPayload;
+  'notifications:failed': NotificationFailedPayload;
+}
+
+/** The message a bad or expired token gets as connect_error. */
+export const UNAUTHORIZED = 'unauthorized';
+
+/** Valkey set of a candidate's connected /chat sockets (used only for delivery ticks). */
+export const onlineKey = (userId: string): string => `ws:online:${userId}`;
+/** The online set expires unless the gateway refreshes it. */
+export const ONLINE_TTL_SECONDS = 90;
+export const ONLINE_HEARTBEAT_MS = 30_000;
+/** A socket is disconnected this long after its access token expires. */
+export const TOKEN_GRACE_MS = 60_000;

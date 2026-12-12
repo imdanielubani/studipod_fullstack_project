@@ -16,6 +16,7 @@ import {
   type ReportReason,
 } from '../../moderation/moderation.constants';
 import { appealBy, restrictionEnd } from '../../moderation/moderation-rules';
+import { NotificationEvents } from '../../notifications/notification-events.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { alreadyDecided, invalidState } from './admin-moderation.errors';
 
@@ -49,6 +50,11 @@ const DB_KIND = (kind: DecisionKind) =>
  * What a Moderation decision does: the notice and its emails, a messaging restriction,
  * suspending or blocking the account, and undoing it when an appeal changes the decision.
  */
+interface SessionsRemoved {
+  readonly cancelledIds: string[];
+  readonly leftIds: string[];
+}
+
 @Injectable()
 export class AdminModerationEffectsService {
   constructor(
@@ -56,6 +62,7 @@ export class AdminModerationEffectsService {
     private readonly audit: AuditLogService,
     private readonly emails: ModerationEmails,
     private readonly tokens: AppealTokens,
+    private readonly events: NotificationEvents,
   ) {}
 
   /** The account can take this decision now (suspend and block depend on its status). */
@@ -85,6 +92,8 @@ export class AdminModerationEffectsService {
     const token = input.kind === 'suspend' || input.kind === 'block' ? this.tokens.issue() : null;
     const endsAt = input.kind === 'restrict' && input.days ? restrictionEnd(now, input.days) : null;
     const closes = input.kind === 'dismiss';
+    let decisionId = '';
+    let sessions: SessionsRemoved = { cancelledIds: [], leftIds: [] };
     try {
       await this.prisma.$transaction(async (tx) => {
         const { count } = await tx.moderationCase.updateMany({
@@ -96,7 +105,8 @@ export class AdminModerationEffectsService {
           },
         });
         if (count === 0) throw alreadyDecided();
-        await tx.moderationDecision.create({
+        const decision = await tx.moderationDecision.create({
+          select: { id: true },
           data: {
             caseId: record.id,
             userId: record.subjectId,
@@ -111,6 +121,7 @@ export class AdminModerationEffectsService {
             appealTokenDigest: token?.digest ?? null,
           },
         });
+        decisionId = decision.id;
         await tx.moderationCaseEvent.createMany({
           data: [
             {
@@ -136,7 +147,7 @@ export class AdminModerationEffectsService {
           where: { caseId: record.id },
           data: { status: closes ? 'DISMISSED' : 'REVIEWED' },
         });
-        await this.applyToAccount(tx, admin, record, input, now);
+        sessions = await this.applyToAccount(tx, admin, record, input, now);
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -172,6 +183,23 @@ export class AdminModerationEffectsService {
       });
     }
     if (closes) await this.tellReporters(record.id, false);
+    await this.events.decisionMade(record.subjectId, decisionId, input.kind);
+    for (const sessionId of sessions.cancelledIds) {
+      await this.events.sessionChanged(sessionId, {
+        key: 'session.cancelled',
+        actorId: null,
+        recipients: await this.stillIn(sessionId, record.subjectId),
+        reminders: 'cancel',
+      });
+    }
+    for (const sessionId of sessions.leftIds) {
+      await this.events.sessionChanged(sessionId, {
+        key: null,
+        actorId: null,
+        recipients: [],
+        cancelRemindersFor: [record.subjectId],
+      });
+    }
   }
 
   /** Emails everyone who reported the case that it was reviewed. */
@@ -186,6 +214,7 @@ export class AdminModerationEffectsService {
       seen.add(reporter.email);
       this.emails.reportReviewed(reporter, actionTaken);
     }
+    await this.events.reportsReviewed(caseId);
   }
 
   /** An appeal changed the decision: lift what it did. */
@@ -228,8 +257,9 @@ export class AdminModerationEffectsService {
     record: ModerationCase,
     input: DecisionInput,
     now: Date,
-  ): Promise<void> {
-    if (input.kind !== 'suspend' && input.kind !== 'block') return;
+  ): Promise<SessionsRemoved> {
+    if (input.kind !== 'suspend' && input.kind !== 'block')
+      return { cancelledIds: [], leftIds: [] };
     const allowed = DECISION_ALLOWED_FROM[input.kind] ?? [];
     const { count } = await tx.user.updateMany({
       where: { id: record.subjectId, status: { in: [...allowed] } },
@@ -256,7 +286,7 @@ export class AdminModerationEffectsService {
       },
     });
     // Their upcoming sessions end too; partners see them cancelled by StudiPod.
-    await removeFromOpenSessionsIn(
+    const removed = await removeFromOpenSessionsIn(
       tx,
       record.subjectId,
       admin.id,
@@ -268,6 +298,16 @@ export class AdminModerationEffectsService {
         where: { userId: record.subjectId, status: 'PENDING' },
       });
     }
+    return { cancelledIds: removed.cancelledIds, leftIds: removed.leftIds };
+  }
+
+  /** The people still in a session, other than this person. */
+  private async stillIn(sessionId: string, exceptId: string): Promise<string[]> {
+    const seats = await this.prisma.studySessionParticipant.findMany({
+      where: { sessionId, leftAt: null, response: { not: 'DECLINED' }, userId: { not: exceptId } },
+      select: { userId: true },
+    });
+    return seats.map((seat) => seat.userId);
   }
 
   private person(userId: string) {

@@ -1,38 +1,38 @@
-# Background job architecture plan
+# Background jobs
 
-> **Status:** plan only. `bullmq`, `@nestjs/bullmq`, `@nestjs/schedule` and `ioredis` are installed. No queue, producer or processor exists yet.
+> **Status:** built for notifications. The worker is `src/worker.main.ts` (`dist/worker.main.js`, service `worker`, no HTTP). Code lives in [`src/queues/`](../../src/queues/README.md).
 
 ## Components
 
-| Component         | Location                         | Role                                                                                              |
-| ----------------- | -------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Queue definitions | `src/queues/jobs/`               | Queue names, job names and typed payload contracts                                                |
-| Producers         | `src/queues/producers/`          | Thin services used by feature modules to enqueue jobs                                             |
-| Processors        | `src/queues/processors/`         | BullMQ workers; run only in the **worker** process                                                |
-| Scheduler         | `@nestjs/schedule` in the worker | Repeating housekeeping tasks (BullMQ repeatable jobs preferred where retry and visibility matter) |
+| Component         | Location                 | Role                                                                     |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------ |
+| Queue definitions | `src/queues/jobs/`       | Queue names, job names, typed payloads (ids only) and job options        |
+| Producers         | `src/queues/producers/`  | `NotificationsProducer`, used by the API and the worker to enqueue jobs  |
+| Processors        | `src/queues/processors/` | `NotificationsProcessor` and the BullMQ `Worker`; run only in the worker |
+| Schedules         | BullMQ job schedulers    | Daily repeatable jobs, registered when the worker starts (UTC)           |
 
-The API and gateway only **produce** jobs. Only the worker process **consumes** them. This keeps slow work off request threads and lets workers scale on queue depth.
+The API only **produces** jobs. Only the worker **consumes** them. Enqueueing never fails a request: it times out after 3 seconds and is logged.
 
-## Planned queues
+## The `notifications` queue
 
-| Queue           | Example jobs                                                    | Concurrency | Notes                                               |
-| --------------- | --------------------------------------------------------------- | ----------- | --------------------------------------------------- |
-| `email`         | verification, password reset, booking confirmation, digests     | 10          | Rate limited to the Resend plan                     |
-| `push`          | Web Push and FCM delivery                                       | 20          | Remove dead subscriptions on 404/410                |
-| `notifications` | fan-out of one domain event to in-app, email and push           | 10          |                                                     |
-| `reminders`     | session reminders (24 h and 15 min before)                      | 10          | Delayed jobs; cancelled when a booking is cancelled |
-| `matching`      | recompute match scores after preference or availability changes | 2           | Debounced per candidate (job ID = candidate ID)     |
-| `media`         | Sharp image resizing, upload scanning, R2 cleanup               | 2           | CPU heavy; isolate if it grows                      |
-| `payments`      | Stripe webhook event processing                                 | 5           | Idempotent on Stripe event ID                       |
-| `analytics`     | nightly aggregates for the admin dashboard                      | 1           | Repeatable job                                      |
-| `maintenance`   | expire tokens, purge soft-deleted data past retention           | 1           | Repeatable job                                      |
+| Job                | Payload                                         | When                                                                                         | Options                                                    |
+| ------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `deliver`          | `{notificationKey, userId, ref, channels?, deliveryId?}` | Any notification with push or email                                                 | 5 attempts, exponential backoff from 10 s                  |
+| `message-email`    | `{userId, conversationId}`                      | 15 minutes after a message; emails only if still unread (once per unread stretch)            | job id `message-email:<conversationId>:<userId>`           |
+| `session-reminder` | `{sessionId, userId, which, startsAt}`          | `firstBefore` and `secondBefore` from the session rule, planned when a session is booked or moved | job id `session-reminder[-second]:<sessionId>:<userId>`, removed on cancel or move |
+| `room-open`        | `{sessionId, userId, startsAt}`                 | 10 minutes before the session when `roomOpen` is on                                          | job id `room-open:<sessionId>:<userId>`                    |
+| `purge`            | `{}`                                            | Daily 03:00 UTC: deliveries older than 30 days, notifications older than 90 days             | scheduler `notifications-purge`                            |
+| `come-back`        | `{}`                                            | Daily 09:00 UTC, only when the inactivity rule's `comeBack` is on                            | scheduler `notifications-come-back`                        |
+| `exam-day`         | `{}`                                            | Daily 06:00 UTC, only when `examDays` is on                                                  | scheduler `notifications-exam-day`                         |
+
+A `deliver` job for several channels is split into one job per channel, so a retry never sends a channel twice. Each channel writes one `NotificationDelivery` row (the Delivery log) and updates it on every attempt; the last failed attempt marks it `failed` and sends `notifications:failed` to admins. Reminders re-check the session (still confirmed, same start, person still in it) before sending. In-app notifications are written by the API synchronously (reminders by the worker), so the bell works even when the worker is down.
 
 ## Reliability rules
 
 1. **Idempotent processors.** Every job can run more than once safely (BullMQ guarantees at-least-once delivery).
-2. **Retries with exponential backoff:** default 5 attempts, starting at 10 seconds. Permanent failures (validation errors) fail immediately.
-3. **Failed jobs are kept** (bounded with `removeOnFail: { age: 7 days }`) and visible to administrators; completed jobs are trimmed (`removeOnComplete: { count: 1000 }`).
-4. **Small payloads.** Jobs carry IDs, not full records or personal data; processors load current state from PostgreSQL.
-5. **Transactional enqueueing.** When a job must follow a database write, enqueue after commit (or use an outbox table for critical paths such as payments).
-6. **Graceful shutdown.** Workers finish or release active jobs on `SIGTERM` before the container stops.
+2. **Retries with exponential backoff:** 5 attempts from 10 seconds. Push 404/410 removes the subscription instead of retrying.
+3. **Failed jobs are kept** for 7 days; completed jobs are trimmed (`removeOnComplete: { count: 1000 }`, or removed at once for jobs with a fixed id so they can be planned again).
+4. **Small payloads.** Jobs carry ids, never content or personal data; processors load current state from PostgreSQL.
+5. **Enqueue after commit.** Hooks run after the transaction that made the change.
+6. **Graceful shutdown.** The worker closes on `SIGTERM` (Nest shutdown hooks) and finishes active jobs first.
 7. **Valkey must not evict.** `maxmemory-policy noeviction` is set in `valkey.conf`; queue keys use the `BULLMQ_PREFIX` prefix.

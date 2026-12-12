@@ -14,9 +14,12 @@
 #   egress          plain bridge giving the worker outbound internet access without
 #                   attaching it to the Traefik network.
 #
-# Profiles: "realtime" (WebSocket gateway) and "workers" (BullMQ worker) stay off
-# until their entrypoints (dist/websocket.main.js, dist/worker.main.js) exist.
-# Remove the profiles line for a service to enable it.
+# Profiles: "realtime" (WebSocket gateway, dist/websocket.main.js) and "workers" (BullMQ
+# worker, dist/worker.main.js). Both entrypoints are built into the image. Without the
+# worker no push, email notification, reminder or daily job is sent (in-app notifications
+# still are); without the gateway the apps fall back to polling. Enable both by removing
+# their profiles line (or start them with --profile realtime --profile workers). Set
+# WS_DOMAIN, NEXT_PUBLIC_WS_URL in the apps, and the VAPID_* keys for push.
 
 name: studipod
 

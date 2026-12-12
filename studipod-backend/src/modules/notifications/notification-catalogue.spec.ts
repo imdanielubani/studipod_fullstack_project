@@ -1,0 +1,118 @@
+import {
+  NOTIFICATION_CATALOGUE,
+  NOTIFICATION_KEYS,
+  checkTemplate,
+  deliveryKeyForEmail,
+  getEntry,
+  hrefFor,
+  messagePreview,
+  normalisePlaceholders,
+  renderCopy,
+  renderText,
+} from './notification-catalogue';
+import { TEMPLATE_LIMITS } from './notifications.constants';
+
+describe('notification catalogue', () => {
+  it('has the 14 contract keys, each once', () => {
+    expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(14);
+  });
+
+  it('keeps every default within the channel limits and uses only known fields', () => {
+    for (const entry of NOTIFICATION_CATALOGUE) {
+      for (const channel of ['push', 'inApp'] as const) {
+        const copy = entry.defaults[channel];
+        if (!copy) continue;
+        expect({ key: entry.key, channel, problem: checkTemplate(channel, copy) }).toEqual({
+          key: entry.key,
+          channel,
+          problem: null,
+        });
+      }
+    }
+  });
+
+  it('never uses a long dash in copy', () => {
+    const text = JSON.stringify(NOTIFICATION_CATALOGUE);
+    expect(text).not.toContain('—');
+  });
+
+  it('marks moderation notices as always on and in-app', () => {
+    for (const key of [
+      'moderation.notice',
+      'moderation.report-reviewed',
+      'moderation.appeal-answered',
+    ] as const) {
+      const entry = getEntry(key);
+      expect(entry.isAlwaysOn).toBe(true);
+      expect(entry.channels).toContain('inApp');
+    }
+  });
+
+  it('renders fields and falls back when the body comes out empty', () => {
+    const entry = getEntry('message.received');
+    const copy = { title: '{{partnerName}} sent you a message', body: '{{messagePreview}}' };
+    expect(
+      renderCopy(entry, copy, { partnerName: 'Daniel Ubani', messagePreview: 'Hello' }),
+    ).toEqual({
+      title: 'Daniel Ubani sent you a message',
+      body: 'Hello',
+    });
+    expect(renderCopy(entry, copy, { partnerName: 'Daniel Ubani' }).body).toBe(entry.fallbackBody);
+  });
+
+  it('turns missing values into empty text without leaving double spaces', () => {
+    expect(
+      renderText('Study {{sessionTitle}} with {{partnerName}}', { partnerName: 'Ada Obi' }),
+    ).toBe('Study with Ada Obi');
+  });
+
+  it('accepts placeholders written as labels in single braces', () => {
+    expect(normalisePlaceholders('Hi {first name}, {partner name} wrote')).toBe(
+      'Hi {{firstName}}, {{partnerName}} wrote',
+    );
+    expect(normalisePlaceholders('Keep {{count}}')).toBe('Keep {{count}}');
+  });
+
+  it('reports unknown fields and lengths over the limit', () => {
+    expect(checkTemplate('push', { title: 'Hi {{seatNumber}}', body: 'x' })).toEqual({
+      field: 'title',
+      problem: 'unknown_field',
+      name: 'seatNumber',
+    });
+    expect(checkTemplate('push', { title: 'ok', body: 'Room {seat number}' })).toMatchObject({
+      field: 'body',
+      problem: 'unknown_field',
+    });
+    expect(checkTemplate('push', { title: 'x'.repeat(51), body: 'ok' })).toEqual({
+      field: 'title',
+      problem: 'too_long',
+      max: TEMPLATE_LIMITS.push.title,
+    });
+    expect(checkTemplate('inApp', { title: 'x'.repeat(60), body: 'y'.repeat(141) })).toEqual({
+      field: 'body',
+      problem: 'too_long',
+      max: 140,
+    });
+  });
+
+  it('cuts message previews to 80 characters on one line', () => {
+    const preview = messagePreview(`first line\n${'a'.repeat(100)}`);
+    expect(preview.length).toBe(80);
+    expect(preview).not.toContain('\n');
+    expect(preview.endsWith('…')).toBe(true);
+    expect(messagePreview('  short  ')).toBe('short');
+  });
+
+  it('links each kind to its webapp page', () => {
+    expect(hrefFor('message.received', { conversationId: 'c1' })).toBe('/messages/c1');
+    expect(hrefFor('session.requested', {})).toBe('/sessions?tab=requests');
+    expect(hrefFor('session.moved', {})).toBe('/sessions');
+    expect(hrefFor('moderation.notice', {})).toBe('/settings/account-standing');
+  });
+
+  it('logs notification emails under the notification key and others under the email key', () => {
+    expect(deliveryKeyForEmail('candidate.session-booked')).toBe('session.accepted');
+    expect(deliveryKeyForEmail('candidate.verify-email')).toBe('candidate.verify-email');
+  });
+});

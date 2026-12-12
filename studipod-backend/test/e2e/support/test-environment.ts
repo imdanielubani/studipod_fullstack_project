@@ -49,6 +49,12 @@ export function applyTestEnvironment(): void {
     DATABASE_POOL_MAX: '5',
     REDIS_URL: redisUrl,
     REDIS_KEY_PREFIX: 'studipod-e2e:',
+    // Queue keys share the e2e prefix, so resetState clears them too.
+    BULLMQ_PREFIX: 'studipod-e2e:queue',
+    // Push is "not set up" in tests, even when .env has VAPID keys.
+    VAPID_PUBLIC_KEY: '',
+    VAPID_PRIVATE_KEY: '',
+    VAPID_SUBJECT: '',
     CORS_ALLOWED_ORIGINS: 'http://admin.test,http://webapp.test',
     ADMIN_DASHBOARD_URL: 'http://admin.test',
     ADMIN_EMAIL_DOMAIN: 'studipod.com',

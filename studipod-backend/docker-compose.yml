@@ -114,6 +114,59 @@ services:
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'
 
+  # Socket.IO gateway (/chat, /notifications, /admin). Same image and settings as the API;
+  # the image health check probes PORT, so it is set to the gateway's port.
+  websocket:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    command: ['node', 'dist/websocket.main.js']
+    env_file: .env
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@valkey:6379/0
+      R2_ENDPOINT: http://storage:9090
+      WS_PORT: 3001
+      PORT: 3001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      storage:
+        condition: service_started
+    ports:
+      - '127.0.0.1:${WS_PORT:-3001}:3001'
+
+  # BullMQ worker: push, email, reminders and the daily jobs. Serves no HTTP.
+  worker:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    command: ['node', 'dist/worker.main.js']
+    env_file: .env
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@valkey:6379/0
+      R2_ENDPOINT: http://storage:9090
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      storage:
+        condition: service_started
+
 volumes:
   postgres-data:
   valkey-data:

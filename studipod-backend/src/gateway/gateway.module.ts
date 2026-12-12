@@ -10,6 +10,7 @@ import { CatalogueModule } from '../modules/catalogue/catalogue.module';
 import { BookingsModule } from '../modules/bookings/bookings.module';
 import { MatchingModule } from '../modules/matching/matching.module';
 import { ModerationModule } from '../modules/moderation/moderation.module';
+import { NotificationsModule } from '../modules/notifications/notifications.module';
 import { UsersModule } from '../modules/users/users.module';
 import { AccountDeactivationController } from './account-deactivation/account-deactivation.controller';
 import { AccountDeactivationService } from './account-deactivation/account-deactivation.service';
@@ -30,6 +31,7 @@ import { MessagesController } from './messages/messages.controller';
 import { MessagesService } from './messages/messages.service';
 import { ModerationController } from './moderation/moderation.controller';
 import { ModerationService } from './moderation/moderation.service';
+import { NotificationsController } from './notifications/notifications.controller';
 import { CatalogueController } from './onboarding/catalogue/catalogue.controller';
 import { OnboardingMatchingService } from './onboarding/onboarding-matching.service';
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
@@ -68,6 +70,7 @@ import { SupportController } from './support/support.controller';
     MatchingModule,
     BookingsModule,
     ModerationModule,
+    NotificationsModule,
   ],
   controllers: [
     CandidateAuthController,
@@ -82,6 +85,7 @@ import { SupportController } from './support/support.controller';
     SessionsController,
     MessagesController,
     ModerationController,
+    NotificationsController,
   ],
   providers: [
     CandidateSessionService,

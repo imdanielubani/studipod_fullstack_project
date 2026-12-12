@@ -1,0 +1,410 @@
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { LightMyRequestResponse } from 'fastify';
+import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
+
+const API = '/api/v1';
+const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
+const ENDPOINT = 'https://push.example.com/send/abc123';
+
+jest.setTimeout(120_000);
+
+let t: TestApp;
+let candidateSessions: CandidateSessionService;
+let notifications: NotificationsService;
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+function call(
+  method: Method,
+  path: string,
+  token?: string,
+  body?: object,
+): Promise<LightMyRequestResponse> {
+  return t.app.inject({
+    method,
+    url: `${API}${path}`,
+    headers: {
+      origin: WEBAPP_ORIGIN,
+      'x-request-id': `e2e-${Math.random().toString(36).slice(2, 10)}`,
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
+  });
+}
+const data = <T>(response: LightMyRequestResponse): T => response.json<{ data: T }>().data;
+const errorOf = (response: LightMyRequestResponse) =>
+  response.json<{
+    error: { code: string; meta?: Record<string, unknown>; details?: { field: string }[] };
+  }>().error;
+
+interface Person {
+  id: string;
+  token: string;
+}
+
+interface NotificationView {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  href: string;
+  isUnread: boolean;
+  createdAt: string;
+  actor: { id: string; name: string; initials: string; avatarUrl: string | null } | null;
+}
+
+interface Page {
+  items: NotificationView[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+interface Preferences {
+  groups: { group: string; email: boolean; push: boolean; canChange: boolean }[];
+  quietHours: { start: string; end: string } | null;
+  push: { isAvailable: boolean; publicKey: string | null };
+}
+
+async function candidate(firstName: string, lastName: string): Promise<Person> {
+  const user = await t.prisma.user.create({
+    data: {
+      email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`,
+      firstName,
+      lastName,
+      emailVerifiedAt: new Date(),
+    },
+  });
+  const token = (await candidateSessions.start(user, CONTEXT, { persistent: true })).view
+    .accessToken;
+  return { id: user.id, token };
+}
+
+async function partners(first: Person, second: Person): Promise<void> {
+  const [userAId, userBId] = first.id < second.id ? [first.id, second.id] : [second.id, first.id];
+  await t.prisma.partnership.create({ data: { userAId, userBId } });
+}
+
+async function conversation(from: Person, to: Person): Promise<string> {
+  const response = await call('POST', '/messages/conversations', from.token, { partnerId: to.id });
+  expect(response.statusCode).toBe(200);
+  return data<{ id: string }>(response).id;
+}
+
+async function send(from: Person, conversationId: string, text: string): Promise<string> {
+  const response = await call(
+    'POST',
+    `/messages/conversations/${conversationId}/messages`,
+    from.token,
+    { text },
+  );
+  expect(response.statusCode).toBe(201);
+  return data<{ id: string }>(response).id;
+}
+
+const page = async (person: Person, query = '') =>
+  data<Page>(await call('GET', `/notifications${query}`, person.token));
+const unreadCount = async (person: Person) =>
+  data<{ count: number }>(await call('GET', '/notifications/unread-count', person.token)).count;
+
+beforeAll(async () => {
+  t = await createTestApp();
+  candidateSessions = t.app.get(CandidateSessionService);
+  notifications = t.app.get(NotificationsService, { strict: false });
+}, 60_000);
+afterAll(async () => {
+  await t.app.close();
+});
+beforeEach(async () => {
+  await resetState(t);
+});
+
+describe('Notifications', () => {
+  it('needs a candidate access token', async () => {
+    for (const [method, path] of [
+      ['GET', '/notifications'],
+      ['GET', '/notifications/unread-count'],
+      ['POST', '/notifications/read'],
+      ['GET', '/notifications/preferences'],
+      ['PATCH', '/notifications/preferences'],
+      ['POST', '/notifications/push-subscriptions'],
+      ['DELETE', '/notifications/push-subscriptions'],
+    ] as const) {
+      expect((await call(method, path, undefined, {})).statusCode).toBe(401);
+    }
+  });
+
+  it('starts empty', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    expect(await page(chiamaka)).toEqual({ items: [], nextCursor: null, unreadCount: 0 });
+    expect(await unreadCount(chiamaka)).toBe(0);
+  });
+
+  it('turns new messages into one unread notification per conversation', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    await partners(daniel, chiamaka);
+    const id = await conversation(daniel, chiamaka);
+    await send(daniel, id, 'Shall we go through receptor theory tonight?');
+
+    const first = await page(chiamaka);
+    expect(first.unreadCount).toBe(1);
+    expect(first.items).toHaveLength(1);
+    expect(first.items[0]).toMatchObject({
+      type: 'message.received',
+      title: 'Daniel Ubani sent you a message',
+      body: 'Shall we go through receptor theory tonight?',
+      href: `/messages/${id}`,
+      isUnread: true,
+      actor: { id: daniel.id, name: 'Daniel Ubani', initials: 'DU', avatarUrl: null },
+    });
+    // The sender isn't notified of their own message.
+    expect((await page(daniel)).items).toHaveLength(0);
+
+    await send(daniel, id, 'Or tomorrow morning?');
+    const second = await page(chiamaka);
+    expect(second.items).toHaveLength(1);
+    expect(second.unreadCount).toBe(1);
+    expect(second.items[0]?.body).toBe('Or tomorrow morning?');
+
+    // The in-app row is in the delivery log, without its content.
+    const logged = await t.prisma.notificationDelivery.findMany({
+      where: { userId: chiamaka.id, channel: 'inApp' },
+    });
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({ key: 'message.received', status: 'delivered' });
+    expect(JSON.stringify(logged[0]?.ref)).not.toContain('receptor');
+  });
+
+  it('reads the notification when the conversation is read', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    await partners(daniel, chiamaka);
+    const id = await conversation(daniel, chiamaka);
+    await send(daniel, id, 'Hello');
+    expect(await unreadCount(chiamaka)).toBe(1);
+    expect(
+      (await call('POST', `/messages/conversations/${id}/read`, chiamaka.token)).statusCode,
+    ).toBe(204);
+    expect(await unreadCount(chiamaka)).toBe(0);
+    // A new message after reading starts a new notification.
+    await send(daniel, id, 'Are you there?');
+    const after = await page(chiamaka);
+    expect(after.items).toHaveLength(2);
+    expect(after.unreadCount).toBe(1);
+  });
+
+  it('marks some or all notifications read', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const created = [];
+    for (const key of [
+      'moderation.notice',
+      'moderation.report-reviewed',
+      'session.cancelled',
+    ] as const) {
+      created.push(await notifications.create(chiamaka.id, key, {}));
+    }
+    expect(await unreadCount(chiamaka)).toBe(3);
+    const firstId = created[0]?.id ?? '';
+
+    const one = await call('POST', '/notifications/read', chiamaka.token, { ids: [firstId] });
+    expect(one.statusCode).toBe(204);
+    expect(await unreadCount(chiamaka)).toBe(2);
+    const listed = await page(chiamaka);
+    expect(listed.items.find((item) => item.id === firstId)?.isUnread).toBe(false);
+
+    const all = await call('POST', '/notifications/read', chiamaka.token, {});
+    expect(all.statusCode).toBe(204);
+    expect(await unreadCount(chiamaka)).toBe(0);
+
+    const bad = await call('POST', '/notifications/read', chiamaka.token, { ids: ['nope'] });
+    expect(bad.statusCode).toBe(400);
+    expect(errorOf(bad).code).toBe('VALIDATION_FAILED');
+  });
+
+  it('renders StudiPod notices with their page and no actor', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    await notifications.create(chiamaka.id, 'moderation.notice', {});
+    const [notice] = (await page(chiamaka)).items;
+    expect(notice).toMatchObject({
+      type: 'moderation.notice',
+      href: '/settings/account-standing',
+      actor: null,
+    });
+    expect(notice?.title.length).toBeGreaterThan(0);
+    expect(`${notice?.title} ${notice?.body}`).not.toContain('—');
+  });
+
+  it('pages newest first with a cursor', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    for (let index = 0; index < 5; index += 1) {
+      await notifications.create(chiamaka.id, 'session.cancelled', {});
+    }
+    const first = await page(chiamaka, '?limit=2');
+    expect(first.items).toHaveLength(2);
+    expect(first.nextCursor).toBe(first.items[1]?.id);
+    expect(first.unreadCount).toBe(5);
+    const second = await page(chiamaka, `?limit=2&cursor=${first.nextCursor}`);
+    const third = await page(chiamaka, `?limit=2&cursor=${second.nextCursor}`);
+    expect(third.items).toHaveLength(1);
+    expect(third.nextCursor).toBeNull();
+    const ids = [...first.items, ...second.items, ...third.items].map((item) => item.id);
+    expect(new Set(ids).size).toBe(5);
+    const times = [...first.items, ...second.items, ...third.items].map((item) => item.createdAt);
+    expect([...times].sort().reverse()).toEqual(times);
+
+    for (const query of ['?limit=51', '?limit=0', '?cursor=abc']) {
+      const response = await call('GET', `/notifications${query}`, chiamaka.token);
+      expect(response.statusCode).toBe(400);
+      expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+    }
+  });
+
+  it('only shows a person their own notifications', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const daniel = await candidate('Daniel', 'Ubani');
+    const notice = await notifications.create(chiamaka.id, 'moderation.notice', {});
+    expect((await page(daniel)).items).toHaveLength(0);
+    await call('POST', '/notifications/read', daniel.token, { ids: [notice?.id] });
+    expect(await unreadCount(chiamaka)).toBe(1);
+  });
+});
+
+describe('Notification preferences', () => {
+  it('starts with everything on, account locked, no quiet hours and push not set up', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const response = await call('GET', '/notifications/preferences', chiamaka.token);
+    expect(response.statusCode).toBe(200);
+    expect(data<Preferences>(response)).toEqual({
+      groups: [
+        { group: 'messages', email: true, push: true, canChange: true },
+        { group: 'sessions', email: true, push: true, canChange: true },
+        { group: 'reminders', email: true, push: true, canChange: true },
+        { group: 'account', email: true, push: true, canChange: false },
+      ],
+      quietHours: null,
+      push: { isAvailable: false, publicKey: null },
+    });
+  });
+
+  it('changes groups and quiet hours, and keeps account notices on', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const changed = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      groups: [
+        { group: 'messages', email: false },
+        { group: 'reminders', push: false },
+      ],
+      quietHours: { start: '22:00', end: '07:00' },
+    });
+    expect(changed.statusCode).toBe(200);
+    const view = data<Preferences>(changed);
+    expect(view.groups[0]).toEqual({
+      group: 'messages',
+      email: false,
+      push: true,
+      canChange: true,
+    });
+    expect(view.groups[2]).toEqual({
+      group: 'reminders',
+      email: true,
+      push: false,
+      canChange: true,
+    });
+    expect(view.quietHours).toEqual({ start: '22:00', end: '07:00' });
+
+    // Only what is sent changes.
+    const again = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      groups: [{ group: 'messages', push: false }],
+    });
+    expect(data<Preferences>(again).groups[0]).toEqual({
+      group: 'messages',
+      email: false,
+      push: false,
+      canChange: true,
+    });
+    expect(data<Preferences>(again).quietHours).toEqual({ start: '22:00', end: '07:00' });
+
+    const off = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      quietHours: null,
+    });
+    expect(data<Preferences>(off).quietHours).toBeNull();
+
+    for (const body of [
+      { groups: [{ group: 'account', email: false }] },
+      { groups: [{ group: 'billing', email: false }] },
+      { quietHours: { start: '25:00', end: '07:00' } },
+      { quietHours: { start: '07:00', end: '07:00' } },
+      { quietHours: { start: '22:00' } },
+      { colour: 'blue' },
+    ]) {
+      const response = await call('PATCH', '/notifications/preferences', chiamaka.token, body);
+      expect(response.statusCode).toBe(400);
+      expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+    }
+  });
+
+  it('refuses push subscriptions while push is not set up, and forgets them anyway', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const subscribe = await call('POST', '/notifications/push-subscriptions', chiamaka.token, {
+      endpoint: ENDPOINT,
+      keys: {
+        p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUb',
+        auth: 'tBHItJI5svbpez7KI4CCXg',
+      },
+    });
+    expect(subscribe.statusCode).toBe(409);
+    expect(errorOf(subscribe).code).toBe('notifications.push_unavailable');
+
+    const invalid = await call('POST', '/notifications/push-subscriptions', chiamaka.token, {
+      endpoint: 'http://insecure.example.com',
+      keys: {},
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(errorOf(invalid).code).toBe('VALIDATION_FAILED');
+
+    await t.prisma.pushSubscription.create({
+      data: { userId: chiamaka.id, endpoint: ENDPOINT, p256dh: 'p', auth: 'a' },
+    });
+    const removed = await call('DELETE', '/notifications/push-subscriptions', chiamaka.token, {
+      endpoint: ENDPOINT,
+    });
+    expect(removed.statusCode).toBe(204);
+    expect(await t.prisma.pushSubscription.count()).toBe(0);
+    const again = await call('DELETE', '/notifications/push-subscriptions', chiamaka.token, {
+      endpoint: ENDPOINT,
+    });
+    expect(again.statusCode).toBe(204);
+  });
+});
+
+describe('Notifications in the OpenAPI document', () => {
+  it('documents every endpoint under its tag, with its errors', () => {
+    const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
+    const expected: Record<string, string[]> = {
+      '/api/v1/notifications': ['get'],
+      '/api/v1/notifications/unread-count': ['get'],
+      '/api/v1/notifications/read': ['post'],
+      '/api/v1/notifications/preferences': ['get', 'patch'],
+      '/api/v1/notifications/push-subscriptions': ['post', 'delete'],
+    };
+    for (const [path, methods] of Object.entries(expected)) {
+      for (const method of methods) {
+        const operation = (
+          document.paths[path] as Record<
+            string,
+            { tags?: string[]; responses: Record<string, unknown> }
+          >
+        )[method];
+        expect(operation?.tags).toEqual(['Notifications']);
+        expect(operation?.responses['401']).toBeDefined();
+      }
+    }
+    const subscribe = (
+      document.paths['/api/v1/notifications/push-subscriptions'] as Record<
+        string,
+        { responses: Record<string, unknown> }
+      >
+    ).post;
+    expect(subscribe?.responses['409']).toBeDefined();
+  });
+});

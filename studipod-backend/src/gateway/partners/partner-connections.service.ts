@@ -10,6 +10,7 @@ import {
 } from '../../modules/matching/matching-pool.service';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import type { ReportReason as ModerationReason } from '../../modules/moderation/moderation.constants';
+import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { BlockDto, ReportDto } from './dto/partners.dto';
 import type { BlockSource, ReportReason } from './partners.constants';
 import { invalidField, partnerNotFound } from './partners.errors';
@@ -70,6 +71,7 @@ export class PartnerConnectionsService {
     private readonly context: PartnersContextService,
     private readonly storage: ObjectStorage,
     private readonly cases: ModerationCasesService,
+    private readonly events: NotificationEvents,
   ) {}
 
   async partners(userId: string): Promise<{ items: PartnerView[] }> {
@@ -119,10 +121,12 @@ export class PartnerConnectionsService {
   async block(userId: string, body: BlockDto): Promise<void> {
     await this.existingOther(userId, body.userId);
     await this.prisma.$transaction((tx) => blockIn(tx, userId, body.userId, body.source));
+    await this.events.blockChanged(userId, body.userId);
   }
 
   async unblock(userId: string, otherId: string): Promise<void> {
     await this.prisma.userBlock.deleteMany({ where: { blockerId: userId, blockedId: otherId } });
+    await this.events.blockChanged(userId, otherId);
   }
 
   /**
@@ -142,6 +146,8 @@ export class PartnerConnectionsService {
       });
       if (body.alsoBlock) await blockIn(tx, userId, body.userId, 'partners');
     });
+    await this.events.moderationChanged();
+    if (body.alsoBlock) await this.events.blockChanged(userId, body.userId);
   }
 
   private async existingOther(userId: string, otherId: string): Promise<void> {

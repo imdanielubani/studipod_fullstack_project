@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
@@ -10,12 +11,24 @@ import { createTransport, type Transporter } from 'nodemailer';
 import { Resend } from 'resend';
 import { appConfig } from '../../config/app.config';
 import { emailConfig } from '../../config/email.config';
+import { EmailDeliveryRecorder } from './email-delivery-recorder';
+
+/** What the delivery log needs to know about a candidate email (never its content). */
+export interface EmailTracking {
+  readonly templateKey: string;
+  readonly userId?: string | null;
+  readonly ref?: Readonly<Record<string, string>>;
+  /** Set by the worker, which keeps its own delivery row up to date. */
+  readonly deliveryId?: string;
+}
 
 export interface EmailMessage {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
   readonly html: string;
+  /** Candidate emails carry this so they appear in the delivery log. */
+  readonly tracking?: EmailTracking;
 }
 
 type EmailSettings = ConfigType<typeof emailConfig>;
@@ -56,6 +69,7 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(emailConfig.KEY) private readonly email: EmailSettings,
     @Inject(appConfig.KEY) app: ConfigType<typeof appConfig>,
+    @Optional() private readonly recorder: EmailDeliveryRecorder | null = null,
   ) {
     const problems = findEmailConfigProblems(email, app.environment);
     if (problems.length > 0) {
@@ -97,6 +111,17 @@ export class EmailService implements OnModuleInit, OnModuleDestroy {
   }
 
   async send(message: EmailMessage): Promise<void> {
+    const deliveryId = this.recorder ? await this.recorder.start(message) : null;
+    try {
+      await this.deliver(message);
+    } catch (error: unknown) {
+      await this.recorder?.finish(deliveryId, error);
+      throw error;
+    }
+    await this.recorder?.finish(deliveryId);
+  }
+
+  private async deliver(message: EmailMessage): Promise<void> {
     if (this.smtp) {
       await this.smtp.sendMail({
         from: this.email.from,

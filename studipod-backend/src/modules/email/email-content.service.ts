@@ -133,7 +133,14 @@ export class EmailContentService {
     ]);
     const brand = this.brand(template.audience, row);
     const rendered = await renderTemplate(template, resolveCopy(template, saved), brand, data);
-    return { to, subject: rendered.subject, html: rendered.html, text: rendered.text };
+    return {
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+      // Candidate emails are written to the delivery log (never their content).
+      ...(template.audience === 'candidate' ? { tracking: { templateKey: key } } : {}),
+    };
   }
 
   /**

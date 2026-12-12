@@ -26,6 +26,7 @@ import type { AuthenticatedAdministrator } from '../../../src/modules/authentica
 import { AuthenticationModule } from '../../../src/modules/authentication/authentication.module';
 import { PasswordHasher } from '../../../src/modules/authentication/password/password-hasher.service';
 import { EmailService, type EmailMessage } from '../../../src/modules/email/email.service';
+import { NotificationSettingsStore } from '../../../src/modules/notifications/notification-settings.store';
 import { REDIS_CLIENT } from '../../../src/shared/redis/redis.module';
 
 export const DASHBOARD_ORIGIN = 'http://admin.test';
@@ -242,6 +243,7 @@ export async function resetState({
   );
   for (const statement of catalogueSeed()) await prisma.$executeRawUnsafe(statement);
   app.get(CatalogueStore).invalidate();
+  app.get(NotificationSettingsStore, { strict: false }).invalidate();
   const prefix = redis.options.keyPrefix ?? '';
   const keys = await redis.keys(`${prefix}*`);
   if (keys.length > 0) {

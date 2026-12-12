@@ -12,6 +12,7 @@ import {
   type DeliveryStatus,
 } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
+import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import {
   MESSAGE_REPORT_REASONS,
   type ReportReason,
@@ -124,6 +125,7 @@ export class MessagesService {
     private readonly catalogue: CatalogueStore,
     private readonly storage: ObjectStorage,
     private readonly cases: ModerationCasesService,
+    private readonly events: NotificationEvents,
   ) {}
 
   async list(userId: string, filter: ConversationFilter = 'all'): Promise<ConversationListView> {
@@ -276,12 +278,18 @@ export class MessagesService {
       });
       return created;
     });
+    await this.events.messageSent({
+      conversationId,
+      messageId: message.id,
+      senderId: userId,
+      recipientId: partnerId,
+    });
     return messageView(message, userId);
   }
 
   /** Marks the other person's messages seen and clears "marked unread". */
   async read(userId: string, conversationId: string): Promise<void> {
-    await this.member(userId, conversationId);
+    const row = await this.member(userId, conversationId);
     const now = new Date();
     await this.prisma.$transaction([
       this.prisma.message.updateMany({
@@ -297,6 +305,7 @@ export class MessagesService {
         data: { lastReadAt: now, markedUnread: false },
       }),
     ]);
+    await this.events.conversationRead(userId, conversationId, otherMember(row, userId));
   }
 
   async update(
@@ -314,6 +323,7 @@ export class MessagesService {
         ...(body.isMarkedUnread === undefined ? {} : { markedUnread: body.isMarkedUnread }),
       },
     });
+    this.events.conversationChanged(userId, conversationId);
     return this.one(userId, conversationId);
   }
 
@@ -330,6 +340,7 @@ export class MessagesService {
       create: { messageId, userId },
       update: {},
     });
+    this.events.messageHidden(userId, conversationId, messageId);
   }
 
   /** Confidential: opens or joins a Moderation case; the person never learns who reported. */
@@ -369,6 +380,8 @@ export class MessagesService {
       });
       if (body.alsoBlock) await blockIn(tx, userId, partnerId, 'messages');
     });
+    await this.events.moderationChanged();
+    if (body.alsoBlock) await this.events.blockChanged(userId, partnerId);
   }
 
   // Helpers
@@ -438,10 +451,17 @@ export class MessagesService {
   /** The other person's messages reach "delivered" when this person's app loads them. */
   private async markDelivered(userId: string, ids: readonly string[], now: Date): Promise<void> {
     if (ids.length === 0) return;
-    await this.prisma.message.updateMany({
+    const waiting = await this.prisma.message.findMany({
       where: { conversationId: { in: [...ids] }, senderId: { not: userId }, deliveredAt: null },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, conversationId: true, senderId: true },
+    });
+    if (waiting.length === 0) return;
+    await this.prisma.message.updateMany({
+      where: { id: { in: waiting.map((message) => message.id) }, deliveredAt: null },
       data: { deliveredAt: now },
     });
+    await this.events.messagesDelivered(waiting);
   }
 
   private async writeCheck(

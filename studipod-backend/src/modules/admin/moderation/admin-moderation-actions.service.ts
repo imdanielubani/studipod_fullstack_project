@@ -11,6 +11,7 @@ import {
   type CaseStatus,
 } from '../../moderation/moderation.constants';
 import { needsCode } from '../../moderation/moderation-rules';
+import { NotificationEvents } from '../../notifications/notification-events.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { fullName } from '../users/admin-users-present';
 import {
@@ -46,6 +47,7 @@ export class AdminModerationActionsService {
     private readonly effects: AdminModerationEffectsService,
     private readonly challenges: AdminModerationChallengesService,
     private readonly access: AdminModerationAccessService,
+    private readonly events: NotificationEvents,
   ) {}
 
   /** The emailed code: carries out the decision, or opens the private messages. */
@@ -70,6 +72,7 @@ export class AdminModerationActionsService {
       days: input.days ?? undefined,
     });
     await this.effects.apply(admin, record, input, context);
+    await this.events.moderationChanged();
     return { case: await this.queue.detail(admin, record.id) };
   }
 
@@ -117,6 +120,7 @@ export class AdminModerationActionsService {
       },
     });
     await this.record(admin, AUDIT.assigned, record, context, { assigneeId: target.id });
+    await this.events.moderationChanged();
     return this.queue.detail(admin, record.id);
   }
 
@@ -148,6 +152,7 @@ export class AdminModerationActionsService {
       },
     });
     await this.record(admin, AUDIT.escalated, record, context, { reason });
+    await this.events.moderationChanged();
     return this.queue.detail(admin, record.id);
   }
 
@@ -175,6 +180,7 @@ export class AdminModerationActionsService {
       },
     });
     await this.record(admin, AUDIT.sentBack, record, context, { advice });
+    await this.events.moderationChanged();
     return this.queue.detail(admin, record.id);
   }
 
@@ -210,6 +216,7 @@ export class AdminModerationActionsService {
       return { challenge };
     }
     await this.effects.apply(admin, record, input, context);
+    await this.events.moderationChanged();
     return this.queue.detail(admin, record.id);
   }
 
@@ -235,6 +242,7 @@ export class AdminModerationActionsService {
       select: { kind: true },
     });
     await this.effects.tellReporters(record.id, Boolean(decision && decision.kind !== 'DISMISS'));
+    await this.events.moderationChanged();
     return this.queue.detail(admin, record.id);
   }
 
