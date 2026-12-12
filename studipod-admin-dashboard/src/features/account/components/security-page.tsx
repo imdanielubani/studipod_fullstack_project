@@ -40,7 +40,7 @@ import { describePasswordAge, formatLastActive, formatMoment, otherSessions } fr
 import { AccountColumns, AccountPage, AccountTabs } from './account-layout';
 import { AccountLoadError } from './account-load-error';
 import { ChangePasswordDialog } from './change-password-dialog';
-import { ProfileSummary, ProfileSummarySkeleton } from './profile-summary';
+import { IdentityCard, IdentityCardSkeleton } from './profile-summary';
 
 const AUDIT_LOG_PAGE = '/audit-logs';
 const NO_PERMISSIONS: ReadonlyArray<string> = [];
@@ -73,8 +73,8 @@ export function SecurityPage() {
       {profile.isPending ? (
         <AccountColumns
           tabs={<AccountTabs active="security" />}
-          summary={<ProfileSummarySkeleton showAccess={false} />}
-          summaryPlacement="end"
+          identity={<IdentityCardSkeleton />}
+          identityPlacement="end"
         >
           <CardSkeleton rows={1} />
           <CardSkeleton rows={3} />
@@ -101,8 +101,8 @@ export function SecurityPage() {
       ) : (
         <AccountColumns
           tabs={<AccountTabs active="security" />}
-          summary={<ProfileSummary profile={profile.data} />}
-          summaryPlacement="end"
+          identity={<IdentityCard profile={profile.data} />}
+          identityPlacement="end"
         >
           <SecurityCards profile={profile.data} />
         </AccountColumns>

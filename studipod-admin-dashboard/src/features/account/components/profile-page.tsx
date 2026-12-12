@@ -1,12 +1,11 @@
 'use client';
 
-import { cn } from '@/lib/utils';
-import { FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useForm, type FieldErrors } from 'react-hook-form';
 
+import { FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -15,6 +14,7 @@ import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
 import { notifyRequestFailure } from '@/features/authentication/lib/feedback';
 import { useSessionStore } from '@/features/authentication/session/session-store';
+import { cn } from '@/lib/utils';
 import { isApiError } from '@/services/http/api-error';
 
 import { ACCOUNT_ERROR_CODES, type AccountProfile } from '../api/contract';
@@ -28,7 +28,12 @@ import {
 } from '../schemas/profile-schema';
 import { AccountColumns, AccountPage, AccountTabs } from './account-layout';
 import { AccountLoadError } from './account-load-error';
-import { ProfileSummary, ProfileSummarySkeleton } from './profile-summary';
+import {
+  AccessCard,
+  AccessCardSkeleton,
+  IdentityCard,
+  IdentityCardSkeleton,
+} from './profile-summary';
 
 const FORM_FIELDS: ReadonlyArray<keyof ProfileFormValues> = [
   'firstName',
@@ -38,7 +43,10 @@ const FORM_FIELDS: ReadonlyArray<keyof ProfileFormValues> = [
   'phone',
 ];
 
-/** My profile: identity summary and the personal details form. */
+/**
+ * My profile: the identity card (photo, roles, key facts), the personal details form,
+ * and what you have access to.
+ */
 export function ProfilePage() {
   const profile = useAccountProfile();
 
@@ -47,7 +55,8 @@ export function ProfilePage() {
       {profile.isPending ? (
         <AccountColumns
           tabs={<AccountTabs active="profile" />}
-          summary={<ProfileSummarySkeleton />}
+          identity={<IdentityCardSkeleton />}
+          aside={<AccessCardSkeleton />}
         >
           <PersonalDetailsSkeleton />
           <p role="status" className="text-caption text-fg-tertiary">
@@ -74,7 +83,8 @@ export function ProfilePage() {
       ) : (
         <AccountColumns
           tabs={<AccountTabs active="profile" />}
-          summary={<ProfileSummary profile={profile.data} />}
+          identity={<IdentityCard profile={profile.data} />}
+          aside={<AccessCard profile={profile.data} />}
         >
           <PersonalDetailsForm profile={profile.data} />
         </AccountColumns>
@@ -85,6 +95,7 @@ export function ProfilePage() {
 
 function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
   const updateProfile = useUpdateProfile();
+  const contactHeadingId = useId();
   const [problemCount, setProblemCount] = useState<number | null>(null);
   const [isJustSaved, setIsJustSaved] = useState(false);
   const {
@@ -178,12 +189,13 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
         </Alert>
       ) : null}
 
-      <Card className="gap-5">
+      <Card className="gap-6">
         <CardHeader
           icon={UserRound}
           title="Personal details"
           subtitle="Shown to other admins in assignments and audit logs"
         />
+
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-5">
           <TextField
             label="First name"
@@ -217,46 +229,69 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
             error={errors.jobTitle?.message}
             {...field('jobTitle')}
           />
-          <TextField
-            label="Work email"
-            type="email"
-            value={profile.email}
-            readOnly
-            disabled
-            helper={
-              <span className="text-fg-disabled">
-                Managed by Super Admins. Contact security to change it.
-              </span>
-            }
-          />
-          <TextField
-            label="Phone (for security alerts)"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="+234 …"
-            helper="Only used for critical security alerts."
-            disabled={isSubmitting}
-            error={errors.phone?.message}
-            {...field('phone')}
-            onFocus={(event) => {
-              // The saved number is masked: typing replaces it rather than editing the dots.
-              if (profile.phoneMasked && event.currentTarget.value === profile.phoneMasked) {
-                event.currentTarget.select();
+        </div>
+
+        <div
+          role="group"
+          aria-labelledby={contactHeadingId}
+          className="flex min-w-0 flex-col gap-4 border-t border-line pt-6"
+        >
+          <h3 id={contactHeadingId} className="text-body-md font-semibold text-fg">
+            Contact
+          </h3>
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-5">
+            <TextField
+              label="Work email"
+              type="email"
+              value={profile.email}
+              readOnly
+              disabled
+              helper={
+                <span className="text-fg-disabled">
+                  Managed by Super Admins. Contact security to change it.
+                </span>
               }
-            }}
-          />
+            />
+            <TextField
+              label="Phone (for security alerts)"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="+234 …"
+              helper="Only used for critical security alerts."
+              disabled={isSubmitting}
+              error={errors.phone?.message}
+              {...field('phone')}
+              onFocus={(event) => {
+                // The saved number is masked: typing replaces it rather than editing the dots.
+                if (profile.phoneMasked && event.currentTarget.value === profile.phoneMasked) {
+                  event.currentTarget.select();
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
+          <Button
+            variant="secondary"
+            onClick={cancel}
+            disabled={!isDirty || isSubmitting}
+            className="w-full sm:w-auto"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={!isDirty}
+            isLoading={isSubmitting}
+            loadingLabel="Saving…"
+            className="w-full sm:w-auto"
+          >
+            {saveLabel}
+          </Button>
         </div>
       </Card>
-
-      <div className="flex justify-end gap-3">
-        <Button variant="secondary" onClick={cancel} disabled={!isDirty || isSubmitting}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!isDirty} isLoading={isSubmitting} loadingLabel="Saving…">
-          {saveLabel}
-        </Button>
-      </div>
     </form>
   );
 }

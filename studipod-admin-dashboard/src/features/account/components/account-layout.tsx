@@ -74,39 +74,52 @@ export function AccountTabs({ active }: { active: AccountTab }) {
 
 type AccountColumnsProps = {
   tabs: ReactNode;
-  summary: ReactNode;
+  /** The identity card: photo, name, roles and key facts. */
+  identity: ReactNode;
   /**
-   * Where the summary sits in the single column (phones and tablets): after the
-   * tabs on My profile, at the end on Security, as in the design.
+   * Where the identity card sits on phones and tablets: before the main column on
+   * My profile (it holds the photo), after it on Security, so the security
+   * controls come first.
    */
-  summaryPlacement?: 'start' | 'end';
+  identityPlacement?: 'start' | 'end';
+  /** Extra cards under the identity on desktop, after everything else below 1280px. */
+  aside?: ReactNode;
   children: ReactNode;
 };
 
 /**
- * Desktop (≥1280px, expanded sidebar): summary column (320px) on the left; tabs
- * and the main column on the right. Phones and tablets, including 1024px
- * landscape tablets with the collapsed sidebar: one column with the tabs first.
+ * Account page layout. The tabs span the full width so both columns start on the
+ * same line. Desktop (≥1280px): a 320px column with the identity card and any
+ * extra cards on the left, the main column on the right. Phones and tablets: one
+ * column (tabs, then identity and main in the page's order, then the extra cards).
  */
 export function AccountColumns({
   tabs,
-  summary,
-  summaryPlacement = 'start',
+  identity,
+  identityPlacement = 'start',
+  aside,
   children,
 }: AccountColumnsProps) {
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
-      <div className="xl:col-start-2 xl:row-start-1">{tabs}</div>
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
+      <div className="xl:col-span-2">{tabs}</div>
       <aside
         aria-label="Your account"
         className={cn(
-          'flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-span-2 xl:row-start-1',
-          summaryPlacement === 'end' && 'order-last xl:order-none',
+          'flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-2',
+          identityPlacement === 'end' && 'order-last xl:order-none',
         )}
       >
-        {summary}
+        {identity}
       </aside>
-      <div className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-start-2">{children}</div>
+      <div className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-span-2 xl:row-start-2">
+        {children}
+      </div>
+      {aside ? (
+        <div className="order-last flex min-w-0 flex-col gap-6 xl:order-none xl:col-start-1 xl:row-start-3">
+          {aside}
+        </div>
+      ) : null}
     </div>
   );
 }

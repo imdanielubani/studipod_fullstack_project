@@ -45,10 +45,17 @@ describe('ProfilePage', () => {
     expect(within(summary).getByText('Daniel Ubani')).toBeInTheDocument();
     expect(within(summary).getByText('West Africa Time (UTC+1)')).toBeInTheDocument();
     expect(within(summary).getByText('adm_01HV3QK9')).toBeInTheDocument();
-    expect(within(summary).getByText('52')).toBeInTheDocument();
-    expect(within(summary).getByRole('link', { name: 'View permission list' })).toHaveAttribute(
+    // Roles show once, on the identity card; the access card has the counts and the link.
+    expect(within(summary).getByText('Super Admin')).toBeInTheDocument();
+    expect(screen.getAllByText('Super Admin')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Your access' })).toBeInTheDocument();
+    expect(screen.getByText('52')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View permission list' })).toHaveAttribute(
       'href',
       '/roles-permissions',
+    );
+    expect(screen.getByRole('group', { name: 'Contact' })).toContainElement(
+      screen.getByLabelText('Work email'),
     );
     expect(screen.getByLabelText('Display name')).toHaveValue('Daniel Ubani');
     expect(screen.getByLabelText('Work email')).toBeDisabled();
@@ -63,7 +70,10 @@ describe('ProfilePage', () => {
     renderWithQueries(<ProfilePage />);
 
     expect(await screen.findByText('Finish setting up your profile')).toBeInTheDocument();
-    expect(screen.getByLabelText('Display name')).toHaveAttribute('placeholder', 'e.g. Daniel Ubani');
+    expect(screen.getByLabelText('Display name')).toHaveAttribute(
+      'placeholder',
+      'e.g. Daniel Ubani',
+    );
   });
 
   it('highlights invalid fields and saves nothing', async () => {

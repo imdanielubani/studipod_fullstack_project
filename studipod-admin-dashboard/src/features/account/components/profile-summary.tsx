@@ -20,51 +20,47 @@ import { ProfilePhoto } from './profile-photo';
 const PERMISSIONS_PAGE = '/roles-permissions';
 const NO_PERMISSIONS: ReadonlyArray<string> = [];
 
-/** Left column on the account pages: identity, status, key facts and access summary. */
-export function ProfileSummary({ profile }: { profile: AccountProfile }) {
-  return (
-    <>
-      <IdentityCard profile={profile} />
-      <AccessCard profile={profile} />
-    </>
-  );
-}
-
-function IdentityCard({ profile }: { profile: AccountProfile }) {
+/**
+ * Who you are: photo, name, email, roles, status and key facts. Stacked and centred
+ * on phones and in the desktop side column; photo beside the details on tablets.
+ */
+export function IdentityCard({ profile }: { profile: AccountProfile }) {
   const fullName = `${profile.firstName} ${profile.lastName}`.trim();
   const lastSignIn = profile.lastSignIn
     ? [formatMoment(profile.lastSignIn.at), profile.lastSignIn.location].filter(Boolean).join(' · ')
     : 'Not yet';
 
   return (
-    <Card className="items-center gap-5">
-      <ProfilePhoto profile={profile} />
-
-      <div className="flex max-w-full flex-col items-center gap-1 text-center">
-        <p className="text-h3 font-semibold break-words text-fg">{fullName}</p>
-        <p className="max-w-full truncate text-body-sm text-fg-secondary">{profile.email}</p>
-      </div>
-
-      <div className="flex flex-wrap justify-center gap-2">
-        {profile.roles.map((role) => (
-          <Badge key={role} tone="brand">
-            {formatRoleLabel(role)}
-          </Badge>
-        ))}
-        {profile.status === 'ACTIVE' ? (
-          <Badge tone="success" showDot>
-            Active
-          </Badge>
-        ) : (
-          <Badge tone="neutral" showDot>
-            Disabled
-          </Badge>
-        )}
+    <Card className="gap-5">
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6 xl:flex-col xl:gap-5">
+        <ProfilePhoto profile={profile} />
+        <div className="flex max-w-full min-w-0 flex-col items-center gap-3 sm:items-start xl:items-center">
+          <div className="flex max-w-full min-w-0 flex-col items-center gap-1 text-center sm:items-start sm:text-left xl:items-center xl:text-center">
+            <p className="text-h3 font-semibold break-words text-fg">{fullName}</p>
+            <p className="max-w-full truncate text-body-sm text-fg-secondary">{profile.email}</p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 sm:justify-start xl:justify-center">
+            {profile.roles.map((role) => (
+              <Badge key={role} tone="brand">
+                {formatRoleLabel(role)}
+              </Badge>
+            ))}
+            {profile.status === 'ACTIVE' ? (
+              <Badge tone="success" showDot>
+                Active
+              </Badge>
+            ) : (
+              <Badge tone="neutral" showDot>
+                Disabled
+              </Badge>
+            )}
+          </div>
+        </div>
       </div>
 
       <div aria-hidden className="h-px w-full bg-line" />
 
-      <dl className="flex w-full flex-col gap-3">
+      <dl className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-1">
         <Fact label="Member since">{formatDay(profile.memberSince)}</Fact>
         <Fact label="Last sign-in">{lastSignIn}</Fact>
         <Fact label="Time zone">{formatTimeZone(profile.timeZone)}</Fact>
@@ -101,7 +97,8 @@ function Fact({
   );
 }
 
-function AccessCard({ profile }: { profile: AccountProfile }) {
+/** Your access: permission counts and where to see them. Roles are on the identity card. */
+export function AccessCard({ profile }: { profile: AccountProfile }) {
   const permissions = useDisplayedSession().administrator?.permissions ?? NO_PERMISSIONS;
   const permissionsPage = findNavPageByHref(PERMISSIONS_PAGE);
   const canViewPermissions = permissionsPage
@@ -116,15 +113,6 @@ function AccessCard({ profile }: { profile: AccountProfile }) {
         title="Your access"
         subtitle={isSuperAdmin ? 'Granted by another Super Admin' : 'Granted by a Super Admin'}
       />
-      {profile.roles.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {profile.roles.map((role) => (
-            <Badge key={role} tone="brand">
-              {formatRoleLabel(role)}
-            </Badge>
-          ))}
-        </div>
-      ) : null}
       <dl className="flex gap-4">
         <Count value={profile.permissionCount} label="permissions" />
         <Count value={profile.sensitivePermissionCount} label="sensitive" />
@@ -154,44 +142,48 @@ function Count({ value, label }: { value: number; label: string }) {
   );
 }
 
-/** Placeholder for the summary column while the profile loads. */
-export function ProfileSummarySkeleton({ showAccess = true }: { showAccess?: boolean }) {
+/** Placeholder for the identity card while the profile loads. */
+export function IdentityCardSkeleton() {
   return (
-    <>
-      <Card className="items-center gap-5">
-        <Skeleton className="size-24 rounded-full" />
-        <div className="flex flex-col items-center gap-2">
+    <Card className="gap-5">
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-6 xl:flex-col xl:gap-5">
+        <Skeleton className="size-24 shrink-0 rounded-full" />
+        <div className="flex flex-col items-center gap-2 sm:items-start xl:items-center">
           <Skeleton className="h-4 w-36" />
           <Skeleton className="h-3 w-44" />
-        </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-5 w-20 rounded-full" />
-          <Skeleton className="h-5 w-14 rounded-full" />
-        </div>
-        <div className="flex w-full flex-col gap-4 pt-1">
-          {[0, 1, 2, 3].map((row) => (
-            <div key={row} className="flex justify-between">
-              <Skeleton className="h-2.5 w-20" />
-              <Skeleton className="h-2.5 w-28" />
-            </div>
-          ))}
-        </div>
-      </Card>
-      {showAccess ? (
-        <Card className="gap-4">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-9 rounded-full" />
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-3 w-28" />
-              <Skeleton className="h-2.5 w-36" />
-            </div>
+          <div className="flex gap-2 pt-1">
+            <Skeleton className="h-5 w-20 rounded-full" />
+            <Skeleton className="h-5 w-14 rounded-full" />
           </div>
-          <div className="flex gap-4">
-            <Skeleton className="h-16 flex-1 rounded-lg" />
-            <Skeleton className="h-16 flex-1 rounded-lg" />
+        </div>
+      </div>
+      <div className="grid w-full grid-cols-1 gap-4 pt-1 sm:grid-cols-2 sm:gap-x-8 xl:grid-cols-1">
+        {[0, 1, 2, 3].map((row) => (
+          <div key={row} className="flex justify-between">
+            <Skeleton className="h-2.5 w-20" />
+            <Skeleton className="h-2.5 w-28" />
           </div>
-        </Card>
-      ) : null}
-    </>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/** Placeholder for the access card while the profile loads. */
+export function AccessCardSkeleton() {
+  return (
+    <Card className="gap-4">
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-9 rounded-full" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-2.5 w-36" />
+        </div>
+      </div>
+      <div className="flex gap-4">
+        <Skeleton className="h-16 flex-1 rounded-lg" />
+        <Skeleton className="h-16 flex-1 rounded-lg" />
+      </div>
+    </Card>
   );
 }

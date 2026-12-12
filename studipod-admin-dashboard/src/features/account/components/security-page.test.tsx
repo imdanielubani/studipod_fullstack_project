@@ -65,6 +65,11 @@ describe('SecurityPage', () => {
       'href',
       '/audit-logs',
     );
+    // Access and permissions live on My profile, not here.
+    expect(screen.getByRole('complementary', { name: 'Your account' })).toHaveTextContent(
+      'Daniel Ubani',
+    );
+    expect(screen.queryByRole('heading', { name: 'Your access' })).not.toBeInTheDocument();
   });
 
   it('signs out one device and the other sessions', async () => {
