@@ -7,18 +7,15 @@ import { scoreContext } from '../../matching/match-reasons';
 import { ratingFor, scoreMatch } from '../../matching/match-score';
 import { MatchingPoolService } from '../../matching/matching-pool.service';
 import { MatchingSettingsService } from '../../matching/matching-settings.service';
-import {
-  ADMIN_MATCHING_RULES as RULES,
-  PERIOD_DAYS,
-  type ActivityPeriod,
-} from './admin-matching.constants';
-
-const DAY_MS = 86_400_000;
+import { ADMIN_MATCHING_RULES as RULES, type ActivityPeriod } from './admin-matching.constants';
+import { resolveActivityRange, type ActivityBucket, type ActivityRange } from './activity-range';
 
 export interface MatchingActivityView {
   readonly period: ActivityPeriod;
   readonly from: string;
   readonly to: string;
+  /** What each `daily` entry covers: an hour (dates are ISO times) or a day (YYYY-MM-DD). */
+  readonly bucket: ActivityBucket;
   readonly totals: {
     readonly sent: number;
     readonly accepted: number;
@@ -45,7 +42,7 @@ export interface MatchingActivityView {
   }[];
 }
 
-type Range = { from: Date; to: Date };
+type Range = Pick<ActivityRange, 'from' | 'to'>;
 
 const ratio = (part: number, whole: number): number =>
   whole === 0 ? 0 : Math.round((part / whole) * 1000) / 1000;
@@ -60,21 +57,26 @@ export class AdminMatchingActivityService {
     private readonly store: CatalogueStore,
   ) {}
 
-  async activity(period: ActivityPeriod, now = new Date()): Promise<MatchingActivityView> {
-    const range = { from: new Date(now.getTime() - PERIOD_DAYS[period] * DAY_MS), to: now };
+  async activity(
+    period: ActivityPeriod,
+    custom: { from?: string; to?: string } = {},
+    now = new Date(),
+  ): Promise<MatchingActivityView> {
+    const range = resolveActivityRange(period, custom, now);
     await this.expireStale(now);
     const settings = await this.settings.current();
     const [totals, funnel, daily, scoreBands, exams] = await Promise.all([
       this.totals(range),
       this.funnel(range),
-      this.daily(range, PERIOD_DAYS[period]),
+      this.series(range),
       this.scoreBands(range, settings),
       this.supply(settings, now),
     ]);
     return {
       period,
       from: range.from.toISOString(),
-      to: now.toISOString(),
+      to: range.to.toISOString(),
+      bucket: range.bucket,
       totals,
       funnel,
       daily,
@@ -157,23 +159,29 @@ export class AdminMatchingActivityService {
     ];
   }
 
-  private async daily(range: Range, days: number): Promise<MatchingActivityView['daily']> {
-    const rows = await this.prisma.$queryRaw<{ day: string; sent: bigint; accepted: bigint }[]>`
-      SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-        (SELECT COUNT(*) FROM connection_requests r
-          WHERE r.created_at >= d.day AND r.created_at < d.day + interval '1 day') AS sent,
-        (SELECT COUNT(*) FROM connection_requests r
-          WHERE r.status = 'ACCEPTED' AND r.responded_at >= d.day AND r.responded_at < d.day + interval '1 day') AS accepted
-      FROM generate_series(
-        date_trunc('day', ${range.to}::timestamptz AT TIME ZONE 'UTC') - make_interval(days => ${days - 1}),
-        date_trunc('day', ${range.to}::timestamptz AT TIME ZONE 'UTC'),
-        interval '1 day'
-      ) AS d(day)
-      ORDER BY d.day`;
-    return rows.map((row) => ({
-      date: row.day,
-      sent: Number(row.sent),
-      accepted: Number(row.accepted),
+  /** Requests sent and accepted in each hour or day of the range, empty buckets included. */
+  private async series(range: ActivityRange): Promise<MatchingActivityView['daily']> {
+    const unit: ActivityBucket = range.bucket;
+    const [sent, accepted] = await Promise.all([
+      this.prisma.$queryRaw<{ bucket: Date; count: bigint }[]>`
+        SELECT date_trunc(${unit}::text, created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS bucket, COUNT(*) AS count
+        FROM connection_requests
+        WHERE created_at >= ${range.from} AND created_at < ${range.to}
+        GROUP BY 1`,
+      this.prisma.$queryRaw<{ bucket: Date; count: bigint }[]>`
+        SELECT date_trunc(${unit}::text, responded_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS bucket, COUNT(*) AS count
+        FROM connection_requests
+        WHERE status = 'ACCEPTED' AND responded_at >= ${range.from} AND responded_at < ${range.to}
+        GROUP BY 1`,
+    ]);
+    const byTime = (rows: { bucket: Date; count: bigint }[]) =>
+      new Map(rows.map((row) => [new Date(row.bucket).getTime(), Number(row.count)]));
+    const sentAt = byTime(sent);
+    const acceptedAt = byTime(accepted);
+    return range.starts.map((start) => ({
+      date: range.bucket === 'hour' ? start.toISOString() : start.toISOString().slice(0, 10),
+      sent: sentAt.get(start.getTime()) ?? 0,
+      accepted: acceptedAt.get(start.getTime()) ?? 0,
     }));
   }
 

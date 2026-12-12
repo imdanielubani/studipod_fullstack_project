@@ -583,6 +583,33 @@ describe('Admin matching', () => {
     ]);
     expect((await call('GET', '/admin/matching/activity?period=1y', token)).statusCode).toBe(400);
 
+    const today = data<Activity & { bucket: string }>(
+      await call('GET', '/admin/matching/activity?period=today', token),
+    );
+    expect(today.bucket).toBe('hour');
+    expect(today.totals.sent).toBe(1);
+    expect(today.daily.reduce((sum, hour) => sum + hour.sent, 0)).toBe(1);
+
+    const day = new Date().toISOString().slice(0, 10);
+    const custom = data<Activity & { bucket: string }>(
+      await call('GET', `/admin/matching/activity?period=custom&from=2026-01-01&to=${day}`, token),
+    );
+    expect(custom.bucket).toBe('day');
+    expect(custom.totals.sent).toBe(1);
+    const reversed = await call(
+      'GET',
+      `/admin/matching/activity?period=custom&from=${day}&to=2026-01-01`,
+      token,
+    );
+    expect(reversed.statusCode).toBe(400);
+    expect(errorOf(reversed)).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: [{ field: 'from', issue: 'after_to' }],
+    });
+    expect((await call('GET', '/admin/matching/activity?period=custom', token)).statusCode).toBe(
+      400,
+    );
+
     const log = data<{ items: Record<string, unknown>[]; total: number }>(
       await call('GET', '/admin/matching/requests?status=accepted&q=chidi', token),
     );

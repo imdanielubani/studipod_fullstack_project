@@ -110,6 +110,12 @@ export class MatchingActivityDoc {
   @ApiProperty({ enum: ACTIVITY_PERIODS }) period!: string;
   @ApiProperty({ format: 'date-time' }) from!: string;
   @ApiProperty({ format: 'date-time' }) to!: string;
+  @ApiProperty({
+    enum: ['hour', 'day'],
+    description:
+      'What each daily entry covers: an hour (ISO time) for one day, otherwise a day (YYYY-MM-DD).',
+  })
+  bucket!: string;
   @ApiProperty({ type: TotalsDoc }) totals!: TotalsDoc;
   @ApiProperty({ type: [FunnelDoc] }) funnel!: FunnelDoc[];
   @ApiProperty({ type: [DailyDoc] }) daily!: DailyDoc[];

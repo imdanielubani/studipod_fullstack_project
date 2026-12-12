@@ -3,9 +3,10 @@ export const ADMIN_MATCHING_AUDIT = {
   settingsUpdated: 'admin.matching.settings_updated',
 } as const;
 
-export const ACTIVITY_PERIODS = ['7d', '30d', '90d'] as const;
+export const ACTIVITY_PERIODS = ['today', '7d', '30d', '90d', 'custom'] as const;
 export type ActivityPeriod = (typeof ACTIVITY_PERIODS)[number];
-export const PERIOD_DAYS: Record<ActivityPeriod, number> = { '7d': 7, '30d': 30, '90d': 90 };
+export type RollingPeriod = Exclude<ActivityPeriod, 'today' | 'custom'>;
+export const ROLLING_PERIOD_DAYS: Record<RollingPeriod, number> = { '7d': 7, '30d': 30, '90d': 90 };
 
 export const REQUEST_STATUSES = [
   'pending',
@@ -25,6 +26,8 @@ export const ADMIN_MATCHING_RULES = {
   supplyExams: 20,
   /** Candidates per exam read for supply (people without matches). */
   supplyPool: 200,
+  /** Longest custom Activity range, in days (both ends included). */
+  maxCustomRangeDays: 366,
   /** Latest requests on a user’s Matching tab. */
   userRequests: 20,
 } as const;

@@ -128,10 +128,33 @@ export class MatchCheckDto {
 }
 
 export class ActivityQueryDto {
-  @ApiPropertyOptional({ enum: ACTIVITY_PERIODS, default: '30d' })
+  @ApiPropertyOptional({
+    enum: ACTIVITY_PERIODS,
+    default: '30d',
+    description:
+      'today: midnight UTC to now, by hour. 7d, 30d and 90d: whole UTC days ending today. custom: from and to, both included.',
+  })
   @IsOptional()
   @IsIn(ACTIVITY_PERIODS)
   period?: ActivityPeriod;
+
+  @ApiPropertyOptional({
+    example: '2026-11-01',
+    description: 'First day (UTC) when period is custom.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  from?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-11-30',
+    description: 'Last day (UTC) when period is custom; today at the latest. Up to 366 days.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  to?: string;
 }
 
 export class RequestsExportQueryDto {

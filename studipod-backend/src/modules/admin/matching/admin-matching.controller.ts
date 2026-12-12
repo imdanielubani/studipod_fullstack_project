@@ -129,12 +129,12 @@ export class AdminMatchingController {
   @Get('matching/activity')
   @view(
     'Matching activity',
-    'Requests sent in the period and what became of them, the funnel from Discover to an accepted request, a daily series, acceptance by score band and supply per exam.',
+    'Requests sent in the period and what became of them, the funnel from Discover to an accepted request, a series by hour (one day) or by day, acceptance by score band and supply per exam. A custom period needs from and to (YYYY-MM-DD).',
     E.validation,
   )
   @ApiDataResponse(HttpStatus.OK, MatchingActivityDoc, 'The activity.')
   activity(@Query() query: ActivityQueryDto): Promise<MatchingActivityView> {
-    return this.activityService.activity(query.period ?? '30d');
+    return this.activityService.activity(query.period ?? '30d', { from: query.from, to: query.to });
   }
 
   @Get('matching/requests')
