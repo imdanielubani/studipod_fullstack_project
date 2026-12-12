@@ -1,10 +1,12 @@
 import type { PastSession, UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 
-import { fromSample, nowMinutes, today } from './calendar-clock';
-import { parseShortDate, toClock, toMinutes, type IsoDate } from './calendar-dates';
+import { isoOfLabel } from '@/features/sessions/lib/session-dates';
+
+import { nowMinutes, today } from './calendar-clock';
+import { toClock, toMinutes, type IsoDate } from './calendar-dates';
 
 /**
- * What the calendar shows, built from Sessions (moved onto this week, see calendar-clock): booked sessions (Confirmed, or Rescheduled
+ * What the calendar shows, built from Sessions (already on today's dates): booked sessions (Confirmed, or Rescheduled
  * while the new time waits for an answer) and past ones (Completed, Cancelled, Missed).
  * Requests and invitations nobody has accepted yet stay in Sessions, and declined requests
  * never happened, so neither is on the calendar.
@@ -35,11 +37,11 @@ export function isUpcoming(event: CalendarEvent): boolean {
 
 function fromUpcoming(session: UpcomingSession): CalendarEvent | null {
   if (session.status === 'proposed') return null;
-  const date = parseShortDate(session.date);
+  const date = isoOfLabel(session.date, today());
   if (!date) return null;
   return {
     id: session.id,
-    date: fromSample(date),
+    date,
     start: session.start,
     end: session.end,
     startMinutes: toMinutes(session.start),
@@ -61,13 +63,13 @@ const PAST_STATUS: Readonly<Record<PastSession['outcome'], EventStatus | null>> 
 
 function fromPast(past: PastSession): CalendarEvent | null {
   const status = PAST_STATUS[past.outcome];
-  const date = parseShortDate(past.date);
+  const date = isoOfLabel(past.date, today());
   if (!status || !date) return null;
   const startMinutes = toMinutes(past.start);
   const endMinutes = startMinutes + (past.minutes ?? DEFAULT_MINUTES);
   return {
     id: past.id,
-    date: fromSample(date),
+    date,
     start: past.start,
     end: toClock(endMinutes),
     startMinutes,

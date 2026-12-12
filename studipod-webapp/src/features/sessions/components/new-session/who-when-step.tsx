@@ -15,13 +15,14 @@ import {
   maxInviteesFor,
   personOf,
   SESSION_MAX_PEOPLE,
-  SHARED_FREE_TIMES,
   type UpcomingSession,
 } from '../../lib/sample-sessions';
+import { useSessionsStore } from '../../lib/sessions-store';
 import {
   addMinutes,
-  CALENDAR_DAYS,
+  calendarDays,
   inviteesOf,
+  offeredDate,
   onlinePartners,
   START_TIMES,
   type NewSessionDraft,
@@ -51,7 +52,7 @@ export function whoWhenProblems(draft: NewSessionDraft): { who: WhoProblem; when
   let when: WhenProblem = null;
   if (!draft.slotId) {
     if (!draft.customDate && !draft.customStart) when = 'required';
-    else if (!draft.customDate) when = 'dateRequired';
+    else if (!offeredDate(draft.customDate)) when = 'dateRequired';
     else if (!draft.customStart) when = 'startRequired';
   }
   return { who, when };
@@ -76,6 +77,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
   const tDetails = useTranslations('Sessions.newSession.details');
   const ids = useId();
   const isWide = useMediaQuery(TABLET_UP);
+  const freeTimes = useSessionsStore((state) => state.freeTimes);
   const [isAnotherOpen, setIsAnotherOpen] = useState(
     Boolean(draft.customDate || draft.customStart),
   );
@@ -126,7 +128,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
         <legend className={cn(LABEL, 'mb-3')}>
           {isWide ? tWhen('label') : tWhen('labelShort')}
         </legend>
-        {SHARED_FREE_TIMES.slice(0, 3).map((slot) => (
+        {freeTimes.slice(0, 3).map((slot) => (
           <RadioCard
             key={slot.id}
             name={`${ids}-slot`}
@@ -160,8 +162,8 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
               placeholder={tWhen('datePlaceholder')}
               sheetTitle={tWhen('date')}
               closeLabel={tDetails('close')}
-              options={CALENDAR_DAYS.map((day) => ({ value: day.label, label: day.longLabel }))}
-              value={draft.customDate}
+              options={calendarDays().map((day) => ({ value: day.label, label: day.longLabel }))}
+              value={offeredDate(draft.customDate)}
               onChange={(customDate) => chooseCustom({ customDate })}
               isInvalid={isCustomInvalid && (Boolean(clash) || problems.when === 'dateRequired')}
               error={

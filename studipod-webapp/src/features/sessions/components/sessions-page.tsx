@@ -17,6 +17,7 @@ import { RequestsView } from './requests/requests-view';
 import { SessionsTabs } from './sessions-tabs';
 import { SessionsEmpty, SessionsError, SessionsLoading } from './sessions-states';
 import { UpcomingView } from './upcoming-view';
+import { useSessionsToday } from './use-sessions-today';
 
 /** How long the sample "loading" lasts after Try again. */
 const RETRY_LOADING_MS = 900;
@@ -29,6 +30,7 @@ type SessionsPageProps = { preview: SessionsPreview; initialTab: SessionsTab };
  * session" button above the tab bar instead of the header buttons.
  */
 export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
+  useSessionsToday();
   const t = useTranslations('Sessions');
   const router = useRouter();
   const pathname = usePathname();

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   filterHistory,
@@ -35,7 +35,16 @@ function chooseAction(menuLabel: string, action: string) {
   fireEvent.click(screen.getByRole('menuitem', { name: action }));
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const SAMPLE_NOW = new Date(2026, 10, 26, 16, 45);
+
 beforeEach(() => {
+  // The sample is written for Thursday 26 November at 16:45; Sessions follows the device clock.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
   notifySuccess.mockClear();
 });

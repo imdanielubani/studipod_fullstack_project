@@ -9,13 +9,8 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  longWeekday,
-  personOf,
-  SHARED_FREE_TIMES,
-  type TimeSlot,
-  type UpcomingSession,
-} from '../lib/sample-sessions';
+import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
+import { useSessionsStore } from '../lib/sessions-store';
 import { ChoiceChips } from './choice-chips';
 
 /** Keeps showing the last session while a popup animates closed. */
@@ -156,9 +151,10 @@ export function RescheduleDialog({
   const slotsId = useId();
   const messageId = useId();
   const shown = useShown(session);
-  const [slotId, setSlotId] = useState<string>(SHARED_FREE_TIMES[0]?.id ?? '');
+  const freeTimes = useSessionsStore((state) => state.freeTimes);
+  const [slotId, setSlotId] = useState<string>(freeTimes[0]?.id ?? '');
   const partner = shown ? personOf(shown.partnerId) : null;
-  const slot = SHARED_FREE_TIMES.find((entry) => entry.id === slotId);
+  const slot = freeTimes.find((entry) => entry.id === slotId);
 
   return (
     <Dialog
@@ -193,7 +189,7 @@ export function RescheduleDialog({
               labelledBy={slotsId}
               value={slotId}
               onChange={setSlotId}
-              options={SHARED_FREE_TIMES.map((entry) => ({
+              options={freeTimes.map((entry) => ({
                 value: entry.id,
                 label: t('slot', { date: entry.date, start: entry.start }),
               }))}

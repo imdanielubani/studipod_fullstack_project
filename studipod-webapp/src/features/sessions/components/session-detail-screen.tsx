@@ -17,6 +17,7 @@ import { useSessionsStore } from '../lib/sessions-store';
 import { useSessionMenuItems } from './session-card';
 import { SessionDetails } from './session-details';
 import { useSessionActions } from './use-session-actions';
+import { useSessionsToday } from './use-sessions-today';
 
 /**
  * A session on its own page (design "Session detail", phones and tablets): a breadcrumb back
@@ -24,6 +25,7 @@ import { useSessionActions } from './use-session-actions';
  * the bottom of the screen.
  */
 export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
+  useSessionsToday();
   const t = useTranslations('Sessions');
   const router = useRouter();
   const session = useSessionsStore((state) =>

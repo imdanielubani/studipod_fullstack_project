@@ -9,12 +9,8 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  personOf,
-  SHARED_FREE_TIMES,
-  type IncomingRequest,
-  type TimeSlot,
-} from '../../lib/sample-sessions';
+import { personOf, type IncomingRequest, type TimeSlot } from '../../lib/sample-sessions';
+import { useSessionsStore } from '../../lib/sessions-store';
 import { InfoNote, useShown } from './request-dialogs';
 
 type SuggestTimeDialogProps = {
@@ -64,7 +60,8 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
   const partner = personOf(request.partnerId);
   const slotsLabelId = useId();
   const messageId = useId();
-  const [slotId, setSlotId] = useState(SHARED_FREE_TIMES[0]?.id ?? '');
+  const freeTimes = useSessionsStore((state) => state.freeTimes);
+  const [slotId, setSlotId] = useState(freeTimes[0]?.id ?? '');
   const [message, setMessage] = useState(() =>
     t('messageDefault', {
       firstName: partner.firstName,
@@ -79,7 +76,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
       className="flex flex-col gap-4 md:gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        const slot = SHARED_FREE_TIMES.find((entry) => entry.id === slotId);
+        const slot = freeTimes.find((entry) => entry.id === slotId);
         if (slot) onSend(request, slot, message.trim());
       }}
     >
@@ -120,15 +117,15 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
             if (!keys.includes(event.key)) return;
             event.preventDefault();
             const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-            const index = SHARED_FREE_TIMES.findIndex((entry) => entry.id === slotId);
-            const count = SHARED_FREE_TIMES.length;
-            const next = SHARED_FREE_TIMES[(index + step + count) % count];
+            const index = freeTimes.findIndex((entry) => entry.id === slotId);
+            const count = freeTimes.length;
+            const next = freeTimes[(index + step + count) % count];
             if (!next) return;
             setSlotId(next.id);
             event.currentTarget.querySelector<HTMLElement>(`[data-slot="${next.id}"]`)?.focus();
           }}
         >
-          {SHARED_FREE_TIMES.map((slot) => {
+          {freeTimes.map((slot) => {
             const isChosen = slot.id === slotId;
             return (
               <button

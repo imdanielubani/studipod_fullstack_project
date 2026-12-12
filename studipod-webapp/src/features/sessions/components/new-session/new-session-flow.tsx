@@ -27,6 +27,7 @@ import {
 import { namesOf, SessionSummary, StepActions, Stepper } from './new-session-parts';
 import { ReviewStep } from './review-step';
 import { whoWhenProblems, WhoWhenStep } from './who-when-step';
+import { useSessionsToday } from '../use-sessions-today';
 
 type NewSessionFlowProps = {
   /** A partner to invite already (from "Invite to a session" on their profile): `?with=`. */
@@ -50,6 +51,7 @@ function isStepValid(step: NewSessionStep, draft: NewSessionDraft): boolean {
  * to Upcoming as Proposed for this visit, confirms with a toast and returns to Sessions.
  */
 export function NewSessionFlow({ inviteeId = null, startingTime }: NewSessionFlowProps) {
+  useSessionsToday();
   const t = useTranslations('Sessions.newSession');
   const router = useRouter();
   const isWide = useMediaQuery(TABLET_UP);

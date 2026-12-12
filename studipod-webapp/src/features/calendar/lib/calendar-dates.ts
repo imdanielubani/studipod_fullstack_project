@@ -174,17 +174,6 @@ export function weekRangeLabel(iso: IsoDate, isShort = false): string {
   return `${first.day}${gap}${last.day} ${lastMonth} ${last.year}`;
 }
 
-/** "Thu 26 Nov" (as sessions keep their dates) to a date: September to December is 2026. */
-export function parseShortDate(value: string): IsoDate | null {
-  const [, dayText, monthText] = value.trim().split(/\s+/);
-  const monthIndex = MONTHS_SHORT.findIndex((name) => name === monthText);
-  const day = Number(dayText);
-  if (monthIndex < 0 || !Number.isInteger(day)) return null;
-  const year = monthIndex >= 8 ? 2026 : 2027;
-  const iso = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  return isIsoDate(iso) ? iso : null;
-}
-
 /** "19:00" to minutes after midnight. */
 export function toMinutes(clock: string): number {
   const [hours = 0, minutes = 0] = clock.split(':').map(Number);

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactN
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { useSessionActions } from '@/features/sessions/components/use-session-actions';
+import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
@@ -46,7 +47,6 @@ import { MonthGrid } from './month-grid';
 import { PhoneCalendar } from './phone-calendar';
 import { ComingUpCard, ExamDaysCard, SyncCard, TimezoneCard } from './side-cards';
 import { useSyncFlow } from './sync-dialogs';
-import { useClock } from './use-clock';
 import { CALENDAR_SHORTCUTS, useCalendarShortcuts } from './use-calendar-shortcuts';
 import { DAY_LAYOUT, TimeGrid, WEEK_LAYOUT } from './time-grid';
 
@@ -80,7 +80,7 @@ export function CalendarPage({ preview, initialView, initialDate }: CalendarPage
   const [chosenView, setView] = useState<CalendarView | null>(initialView);
   const view = chosenView ?? (isWide ? DEFAULT_VIEW : PHONE_DEFAULT_VIEW);
   // Today follows the device's clock; the page re-renders as the minute changes.
-  const clock = useClock();
+  const clock = useSessionsToday();
   const [chosenDate, setDate] = useState<IsoDate | null>(initialDate);
   const date = chosenDate ?? initialDateFor(preview, null);
   const [loadState, setLoadState] = useState<LoadState>(() => initialLoadState(preview));

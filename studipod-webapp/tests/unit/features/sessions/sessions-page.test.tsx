@@ -53,7 +53,12 @@ function chooseAction(title: string, action: string) {
   fireEvent.click(screen.getByRole('menuitem', { name: action }));
 }
 
+const SAMPLE_NOW = new Date(2026, 10, 26, 16, 45);
+
 beforeEach(() => {
+  // The sample is written for Thursday 26 November at 16:45; Sessions follows the device clock.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
   notifySuccess.mockClear();
   notifyInfo.mockClear();
@@ -91,6 +96,34 @@ describe('Sessions: Upcoming', () => {
     for (const group of ['Today', 'This week', 'Next week']) {
       expect(screen.getByRole('heading', { name: group })).toBeTruthy();
     }
+  });
+
+  it('follows the device’s date: the sample moves onto today, like the Calendar', () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 10, 0));
+    renderPage();
+    const panel = screen.getByRole('complementary', { name: 'Session details' });
+    expect(within(panel).getByText(/Today, Sat 12 Dec/)).toBeTruthy();
+    const [first] = useSessionsStore.getState().upcoming;
+    expect(first).toEqual(
+      expect.objectContaining({
+        date: 'Sat 12 Dec',
+        weekday: 'Sat',
+        isToday: true,
+        group: 'today',
+      }),
+    );
+    expect(useSessionsStore.getState().freeTimes[0]?.date).toBe('Sat 19 Dec');
+  });
+
+  it('says when today’s session time has passed instead of offering Join', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 20, 30));
+    renderPage();
+    const panel = screen.getByRole('complementary', { name: 'Session details' });
+    expect(
+      within(panel)
+        .getByRole('button', { name: /The session time has passed/ })
+        .matches(':disabled'),
+    ).toBe(true);
   });
 
   it('uses full names and no long dashes', () => {
@@ -237,6 +270,7 @@ describe('Sessions: the details page', () => {
 describe('Sessions: previews and states', () => {
   it('loads, errors and recovers', () => {
     vi.useFakeTimers();
+    vi.setSystemTime(SAMPLE_NOW);
     renderPage('error');
     expect(screen.getByText('We couldn’t load your sessions')).toBeTruthy();
     expect(screen.getByText('Error reference: 8SB4-17')).toBeTruthy();
@@ -269,6 +303,7 @@ describe('Sessions: previews and states', () => {
 describe('Sessions: Practise now', () => {
   it('waits with a countdown, then the partner accepts', () => {
     vi.useFakeTimers();
+    vi.setSystemTime(SAMPLE_NOW);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Practise now' }));
     expect(screen.getByText('Waiting for Tom Walker to accept…')).toBeTruthy();

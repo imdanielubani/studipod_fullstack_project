@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalendarPage } from '@/features/calendar/components/calendar-page';
-import { monthGrid, parseShortDate, weekRangeLabel } from '@/features/calendar/lib/calendar-dates';
+import { monthGrid, weekRangeLabel } from '@/features/calendar/lib/calendar-dates';
+import { groupFor, isoOfLabel, shiftLabels } from '@/features/sessions/lib/session-dates';
 import { buildEvents, comingUpAndRecent } from '@/features/calendar/lib/calendar-events';
 import { stepDate } from '@/features/calendar/lib/calendar-nav';
 import { DEFAULT_SYNC_SETTINGS, useCalendarStore } from '@/features/calendar/lib/calendar-store';
@@ -20,6 +21,7 @@ import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { ConnectedAccounts } from '@/features/settings/components/sections/connected-accounts';
 import {
   initialDraft,
+  offeredDate,
   startingTimeOf,
 } from '@/features/sessions/components/new-session/new-session-data';
 import { messages } from '@/i18n/messages';
@@ -92,11 +94,25 @@ describe('calendar dates', () => {
     expect(days.at(-1)).toBe('2026-12-06');
   });
 
-  it('reads session dates, September to December being 2026', () => {
-    expect(parseShortDate('Thu 26 Nov')).toBe('2026-11-26');
-    expect(parseShortDate('Tue 1 Dec')).toBe('2026-12-01');
-    expect(parseShortDate('Fri 8 Jan')).toBe('2027-01-08');
-    expect(parseShortDate('nonsense')).toBeNull();
+  it('reads session dates as the nearest such day to today', () => {
+    expect(isoOfLabel('Thu 26 Nov', '2026-11-26')).toBe('2026-11-26');
+    expect(isoOfLabel('Fri 8 Jan', '2026-11-26')).toBe('2027-01-08');
+    expect(isoOfLabel('Thu 24 Sep', '2026-11-26')).toBe('2026-09-24');
+    expect(isoOfLabel('nonsense', '2026-11-26')).toBeNull();
+  });
+
+  it('moves the date labels in a piece of text', () => {
+    expect(shiftLabels('Due Wed 2 Dec, sent Tue 24 Nov', '2026-11-26', 16)).toBe(
+      'Due Fri 18 Dec, sent Thu 10 Dec',
+    );
+    expect(shiftLabels('today at 19:00', '2026-11-26', 16)).toBe('today at 19:00');
+  });
+
+  it('groups by today, the rest of this week, next week and later', () => {
+    expect(groupFor('2026-12-12', '2026-12-12')).toBe('today');
+    expect(groupFor('2026-12-13', '2026-12-12')).toBe('thisWeek');
+    expect(groupFor('2026-12-14', '2026-12-12')).toBe('nextWeek');
+    expect(groupFor('2026-12-21', '2026-12-12')).toBe('later');
   });
 
   it('steps a day, a week or a month, landing on today in this month', () => {
@@ -431,9 +447,15 @@ describe('Free slots open New session', () => {
 
   it('starts New session on that day and time when the form offers them', () => {
     expect(startingTimeOf('2026-12-14', '19:00')).toEqual({ date: 'Mon 14 Dec', start: '19:00' });
-    expect(startingTimeOf('2026-11-26', '19:15')).toEqual({ date: null, start: null });
-    expect(startingTimeOf('2027-06-01', '07:00')).toEqual({ date: null, start: '07:00' });
+    expect(startingTimeOf('2026-11-26', '19:15')).toEqual({ date: 'Thu 26 Nov', start: null });
     expect(startingTimeOf('2026-02-30', null)).toEqual({ date: null, start: null });
+    // The browser checks the date against today: tomorrow to four weeks ahead.
+    expect(offeredDate('Mon 14 Dec')).toBe('Mon 14 Dec');
+    expect(offeredDate('Thu 26 Nov')).toBeNull();
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 0));
+    act(() => vi.advanceTimersByTime(30_000));
+    renderCalendar();
+    expect(offeredDate('Tue 5 Jan')).toBe('Tue 5 Jan');
     const draft = initialDraft(null, { date: 'Mon 14 Dec', start: '19:00' });
     expect(draft).toEqual(
       expect.objectContaining({ slotId: null, customDate: 'Mon 14 Dec', customStart: '19:00' }),

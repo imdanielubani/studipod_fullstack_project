@@ -13,6 +13,7 @@ import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { cn } from '@/lib/utilities/cn';
 
 import { personOf, type TimelineStep, type UpcomingSession } from '../lib/sample-sessions';
+import { hasEnded } from '../lib/session-dates';
 import { MORE_BUTTON, OVERLINE } from './session-bits';
 import { useSessionMenuItems, type SessionAction } from './session-card';
 import { SessionStatusBadge } from './session-status';
@@ -74,11 +75,13 @@ export function SessionDetails({
 
   const joinLabel = isWaiting
     ? t('noShow.backToRoom')
-    : session.status !== 'confirmed'
-      ? t('detail.joinAfterAnswer', { name: partner.firstName })
-      : session.isToday
-        ? t('detail.joinOpensToday', { time: session.joinOpensAt })
-        : t('detail.joinOpensOn', { day: session.weekday, time: session.joinOpensAt });
+    : hasEnded(session)
+      ? t('detail.joinEnded')
+      : session.status !== 'confirmed'
+        ? t('detail.joinAfterAnswer', { name: partner.firstName })
+        : session.isToday
+          ? t('detail.joinOpensToday', { time: session.joinOpensAt })
+          : t('detail.joinOpensOn', { day: session.weekday, time: session.joinOpensAt });
 
   return (
     <section

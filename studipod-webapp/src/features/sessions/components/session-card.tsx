@@ -8,6 +8,7 @@ import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components
 import { cn } from '@/lib/utilities/cn';
 
 import { personOf, SESSIONS_ROUTES, type UpcomingSession } from '../lib/sample-sessions';
+import { hasEnded } from '../lib/session-dates';
 import { DateTile, MORE_BUTTON } from './session-bits';
 import { SessionStatusBadge } from './session-status';
 
@@ -55,7 +56,9 @@ export function SessionCard({
       ? t('card.expires', { date: session.expires })
       : session.status === 'rescheduled'
         ? t('status.rescheduledShort')
-        : t('card.joinOpens', { time: session.joinOpensAt });
+        : hasEnded(session)
+          ? t('card.ended')
+          : t('card.joinOpens', { time: session.joinOpensAt });
 
   // Phones and tablets have no selection: today's session is the one picked out.
   const isPickedOut = opensInPanel ? isSelected : session.isToday;
@@ -149,6 +152,7 @@ function captionOf(
   if (session.status === 'proposed' && session.expires) {
     return t('card.youProposed', { date: session.expires });
   }
+  if (hasEnded(session)) return t('card.ended');
   return t('card.joinOpens', { time: session.joinOpensAt });
 }
 

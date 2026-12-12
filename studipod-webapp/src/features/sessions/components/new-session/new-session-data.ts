@@ -1,3 +1,13 @@
+import { nowMinutes, today } from '@/features/calendar/lib/calendar-clock';
+import {
+  addDays,
+  dayOfMonth,
+  isIsoDate,
+  shortDate,
+  shortDateWithYear,
+  shortWeekday,
+} from '@/features/calendar/lib/calendar-dates';
+
 import {
   CUSTOM_LENGTH_MAX,
   CUSTOM_LENGTH_MIN,
@@ -5,17 +15,18 @@ import {
   PRACTISE_NOW_EXPIRY_MS,
   REQUEST_EXPIRY_DAYS,
   SESSION_LENGTHS,
-  SHARED_FREE_TIMES,
   type Person,
   type TimeSlot,
   type UpcomingGroup,
   type UpcomingSession,
   type Visibility,
 } from '../../lib/sample-sessions';
+import { groupFor } from '../../lib/session-dates';
+import { useSessionsStore } from '../../lib/sessions-store';
 
 /**
- * Choices and helpers for New session. UI only: "today" is Thursday 26 November 2026 at
- * 16:50, Europe/London, as in the rest of the Sessions sample data.
+ * Choices and helpers for New session. UI only: "today" and "now" are the device's date and
+ * time (see calendar-clock), as in Calendar and the rest of Sessions.
  */
 
 export type SessionType = 'scheduled' | 'now';
@@ -43,11 +54,7 @@ export const START_TIMES: readonly string[] = Array.from({ length: 31 }, (_, ind
   toClock(7 * 60 + index * 30),
 );
 
-const TODAY = { year: 2026, monthIndex: 10, day: 26 } as const;
-const NOW_CLOCK = '16:50';
 const DAYS_OFFERED = 28;
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export type CalendarDay = {
   /** "Tue 1 Dec": the form sessions keep. */
@@ -61,29 +68,37 @@ export type CalendarDay = {
 };
 
 function calendarDay(offset: number): CalendarDay {
-  const date = new Date(Date.UTC(TODAY.year, TODAY.monthIndex, TODAY.day + offset));
-  const weekday = WEEKDAYS[date.getUTCDay()] ?? '';
-  const month = MONTHS[date.getUTCMonth()] ?? '';
-  const label = `${weekday} ${date.getUTCDate()} ${month}`;
+  const date = addDays(today(), offset);
   return {
-    label,
-    longLabel: `${label} ${date.getUTCFullYear()}`,
-    weekday,
-    dayOfMonth: date.getUTCDate(),
+    label: shortDate(date),
+    longLabel: shortDateWithYear(date),
+    weekday: shortWeekday(date),
+    dayOfMonth: dayOfMonth(date),
     offset,
   };
 }
 
-export const TODAY_DAY = calendarDay(0);
+export function todayDay(): CalendarDay {
+  return calendarDay(0);
+}
 
 /** Dates for "Or choose another time": tomorrow and the four weeks after. */
-export const CALENDAR_DAYS: readonly CalendarDay[] = Array.from({ length: DAYS_OFFERED }, (_, i) =>
-  calendarDay(i + 1),
-);
+export function calendarDays(): CalendarDay[] {
+  return Array.from({ length: DAYS_OFFERED }, (_, i) => calendarDay(i + 1));
+}
 
 export function dayOf(label: string): CalendarDay | null {
-  if (label === TODAY_DAY.label) return TODAY_DAY;
-  return CALENDAR_DAYS.find((day) => day.label === label) ?? null;
+  return [todayDay(), ...calendarDays()].find((day) => day.label === label) ?? null;
+}
+
+/** The time now, "17:05": when a Practise now session starts. */
+function nowClock(): string {
+  return toClock(nowMinutes());
+}
+
+/** Free times shared with partners, on today's dates. */
+function freeTimes(): readonly TimeSlot[] {
+  return useSessionsStore.getState().freeTimes;
 }
 
 function toMinutes(clock: string): number {
@@ -139,28 +154,22 @@ export type NewSessionDraft = {
 /** A day and start chosen before the form opens (from a free slot in Calendar). */
 export type StartingTime = { date: string | null; start: string | null };
 
-/** "Mon 14 Dec 2026" for a "YYYY-MM-DD" date, or null if it isn't one. */
-function longLabelOf(iso: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!match) return null;
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  if (date.getUTCDate() !== Number(match[3])) return null;
-  const weekday = WEEKDAYS[date.getUTCDay()] ?? '';
-  const month = MONTHS[date.getUTCMonth()] ?? '';
-  return `${weekday} ${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
-}
-
 /**
- * A "YYYY-MM-DD" date and "HH:MM" start from the address, kept only when the form offers
- * them: a day in "Or choose another time" and a half-hour start between 07:00 and 22:00.
+ * A "YYYY-MM-DD" date and "HH:MM" start from the address (a free slot in Calendar). The date
+ * becomes a label ("Mon 14 Dec") if it is a real date; whether the form offers it is checked
+ * in the browser, which knows today's date (see offeredDate). The start is kept only if it
+ * is a half hour between 07:00 and 22:00.
  */
 export function startingTimeOf(date: string | null, start: string | null): StartingTime {
-  const longLabel = date ? longLabelOf(date) : null;
-  const offered = CALENDAR_DAYS.find((day) => day.longLabel === longLabel);
   return {
-    date: offered?.label ?? null,
+    date: date && isIsoDate(date) ? shortDate(date) : null,
     start: start && START_TIMES.includes(start) ? start : null,
   };
+}
+
+/** The label back if "Or choose another time" offers that date today, otherwise null. */
+export function offeredDate(label: string | null): string | null {
+  return label && calendarDays().some((day) => day.label === label) ? label : null;
 }
 
 export function initialDraft(
@@ -176,7 +185,7 @@ export function initialDraft(
     visibility: 'private',
     invitees: inviteeId && PEOPLE[inviteeId] ? [inviteeId] : [],
     nowPartnerId: null,
-    slotId: isChosen ? null : (SHARED_FREE_TIMES[0]?.id ?? null),
+    slotId: isChosen ? null : (freeTimes()[0]?.id ?? null),
     customDate: startingTime.date,
     customStart: startingTime.start,
     message: '',
@@ -195,15 +204,17 @@ export type ChosenTime = { date: string; start: string; end: string };
 /** The time chosen in Who & when: a shared free slot, or another date and start. */
 export function chosenTime(draft: NewSessionDraft): ChosenTime | null {
   if (draft.type === 'now') {
-    return { date: TODAY_DAY.label, start: NOW_CLOCK, end: addMinutes(NOW_CLOCK, draft.minutes) };
+    const start = nowClock();
+    return { date: todayDay().label, start, end: addMinutes(start, draft.minutes) };
   }
-  const slot: TimeSlot | undefined = SHARED_FREE_TIMES.find((entry) => entry.id === draft.slotId);
+  const slot: TimeSlot | undefined = freeTimes().find((entry) => entry.id === draft.slotId);
   if (slot) {
     return { date: slot.date, start: slot.start, end: addMinutes(slot.start, draft.minutes) };
   }
-  if (draft.customDate && draft.customStart) {
+  const customDate = offeredDate(draft.customDate);
+  if (customDate && draft.customStart) {
     return {
-      date: draft.customDate,
+      date: customDate,
       start: draft.customStart,
       end: addMinutes(draft.customStart, draft.minutes),
     };
@@ -221,11 +232,7 @@ export function findClash(
 }
 
 function groupOf(offset: number): UpcomingGroup {
-  if (offset === 0) return 'today';
-  // Today is a Thursday: this week runs to Sunday, next week to the Sunday after.
-  if (offset <= 3) return 'thisWeek';
-  if (offset <= 10) return 'nextWeek';
-  return 'later';
+  return groupFor(addDays(today(), offset), today());
 }
 
 let sentCount = 0;
@@ -238,7 +245,7 @@ export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[]
   const offset = day?.offset ?? DAYS_OFFERED;
   const isNow = draft.type === 'now';
   const expires = isNow
-    ? `today at ${addMinutes(NOW_CLOCK, PRACTISE_NOW_EXPIRY_MS / 60_000)}`
+    ? `today at ${addMinutes(nowClock(), PRACTISE_NOW_EXPIRY_MS / 60_000)}`
     : calendarDay(REQUEST_EXPIRY_DAYS).label;
   sentCount += 1;
   return inviteesOf(draft).map((person) => ({

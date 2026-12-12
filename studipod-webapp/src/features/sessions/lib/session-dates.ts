@@ -1,0 +1,80 @@
+import {
+  addDays,
+  daysBetween,
+  isIsoDate,
+  shortDate,
+  startOfWeek,
+  toMinutes,
+  type IsoDate,
+} from '@/features/calendar/lib/calendar-dates';
+
+import { nowMinutes } from '@/features/calendar/lib/calendar-clock';
+
+import type { UpcomingGroup, UpcomingSession } from './sample-sessions';
+
+/**
+ * Sessions keep dates as short labels ("Sat 12 Dec"). These helpers read them back as dates
+ * and move them, so the sample sessions can follow the real date like the Calendar does.
+ */
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LABEL =
+  /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g;
+
+/** "Sat 12 Dec" for a date. */
+export function labelOf(date: IsoDate): string {
+  return shortDate(date);
+}
+
+/** The date a label means: the one with that day and month nearest to `near`. */
+export function isoOfLabel(label: string, near: IsoDate): IsoDate | null {
+  const [, dayText, monthText] = label.trim().split(/\s+/);
+  const month = MONTHS.indexOf(monthText ?? '') + 1;
+  const day = Number(dayText);
+  if (month === 0 || !Number.isInteger(day)) return null;
+  const year = Number(near.slice(0, 4));
+  const candidates = [year - 1, year, year + 1]
+    .map((y) => `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`)
+    .filter(isIsoDate);
+  let best: IsoDate | null = null;
+  for (const candidate of candidates) {
+    if (!best || Math.abs(daysBetween(near, candidate)) < Math.abs(daysBetween(near, best))) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/** Moves every date label inside a piece of text by `days` ("Due Wed 2 Dec" → "Due Fri 18 Dec"). */
+export function shiftLabels(text: string, near: IsoDate, days: number): string {
+  if (days === 0) return text;
+  return text.replace(LABEL, (label) => {
+    const date = isoOfLabel(label, near);
+    return date ? labelOf(addDays(date, days)) : label;
+  });
+}
+
+/** Moves every date label in a sample record (dates, due dates, timeline steps). */
+export function shiftRecord<T>(value: T, near: IsoDate, days: number): T {
+  if (typeof value === 'string') return shiftLabels(value, near, days) as T;
+  if (Array.isArray(value)) return value.map((entry) => shiftRecord(entry, near, days)) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, shiftRecord(entry, near, days)]),
+    ) as T;
+  }
+  return value;
+}
+
+/** Where a session on `date` sits in Upcoming: today, later this week (to Sunday), next week, later. */
+export function groupFor(date: IsoDate, today: IsoDate): UpcomingGroup {
+  if (date === today) return 'today';
+  const weeks = daysBetween(startOfWeek(today), startOfWeek(date)) / 7;
+  if (weeks <= 0) return 'thisWeek';
+  return weeks === 1 ? 'nextWeek' : 'later';
+}
+
+/** A session today whose end time has passed: there is nothing left to join. */
+export function hasEnded(session: Pick<UpcomingSession, 'isToday' | 'end'>): boolean {
+  return session.isToday && nowMinutes() >= toMinutes(session.end);
+}

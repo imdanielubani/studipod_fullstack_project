@@ -47,7 +47,12 @@ function completeDetails() {
   next();
 }
 
+const SAMPLE_NOW = new Date(2026, 10, 26, 16, 45);
+
 beforeEach(() => {
+  // The sample is written for Thursday 26 November at 16:45; Sessions follows the device clock.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
   notifySuccess.mockClear();
   push.mockClear();
@@ -55,6 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   globalThis.__mediaMatches = undefined;
 });
 
