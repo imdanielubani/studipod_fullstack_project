@@ -8,7 +8,8 @@ import { RadioCard } from '@/components/ui/radio-card';
 import { SelectField } from '@/components/ui/select-field';
 import { Switch } from '@/components/ui/switch';
 import { notify } from '@/components/ui/toast';
-import { usePresenceSetting } from '@/features/messaging/hooks/use-presence-setting';
+import type { MessagePolicy as ApiMessagePolicy } from '@/features/messaging/api';
+import { useMessagingSettings } from '@/features/messaging/hooks/use-messaging-settings';
 
 import {
   CATEGORIES,
@@ -28,12 +29,25 @@ import {
 import { Pill, SettingsCard, useSettingsToast } from '../settings-ui';
 
 const VISIBILITIES: readonly Visibility[] = ['same-exam', 'everyone', 'invite-only'];
-const MESSAGE_POLICIES: readonly MessagePolicy[] = ['partners-groups', 'partners', 'everyone'];
+const MESSAGE_POLICIES: readonly MessagePolicy[] = ['everyone', 'partners-groups', 'partners'];
+
+/** The Messages API's names for "Who can message you". */
+const POLICY_TO_API: Record<MessagePolicy, ApiMessagePolicy> = {
+  everyone: 'everyone',
+  'partners-groups': 'partnersGroups',
+  partners: 'partners',
+};
+const POLICY_FROM_API: Record<ApiMessagePolicy, MessagePolicy> = {
+  everyone: 'everyone',
+  partnersGroups: 'partners-groups',
+  partners: 'partners',
+};
 
 /**
  * Privacy & visibility (design "Settings — privacy & visibility"): who can find you, what your
  * card shows, and messages and data. Each change applies straight away. Hiding your online
  * status hides everyone else's from you too; Analytics cookies are shared with Cookie settings.
+ * Online status and "Who can message you" are kept by Messages.
  */
 export function PrivacySettings() {
   const t = useTranslations('Settings.Privacy');
@@ -46,9 +60,12 @@ export function PrivacySettings() {
   const profile = useSettingsStore((state) => state.profile);
   const analytics = useSettingsStore((state) => state.cookies.analytics);
   const update = useSettingsStore((state) => state.update);
-  // Online status is kept by Messages; the store holds it with the sample (and until it loads).
-  const presence = usePresenceSetting();
-  const showOnline = presence.showOnline ?? privacy.showOnline;
+  // Kept by Messages; the store holds them with the sample (and until they load).
+  const messaging = useMessagingSettings();
+  const showOnline = messaging.showOnline ?? privacy.showOnline;
+  const whoCanMessage = messaging.whoCanMessage
+    ? POLICY_FROM_API[messaging.whoCanMessage]
+    : privacy.whoCanMessage;
 
   const change = (patch: Partial<Privacy>) => {
     update('privacy', patch);
@@ -118,7 +135,7 @@ export function PrivacySettings() {
                 next ? t('onlineShownTitle') : t('onlineHiddenTitle'),
                 next ? t('onlineShownBody') : t('onlineHiddenBody'),
               );
-              void presence.save(next).then((isSaved) => {
+              void messaging.save({ showOnline: next }).then((isSaved) => {
                 if (isSaved) return;
                 update('privacy', { showOnline: !next });
                 notify.error({
@@ -144,11 +161,25 @@ export function PrivacySettings() {
             value: policy,
             label: t(`messagePolicies.${policy}`),
           }))}
-          value={privacy.whoCanMessage}
-          onChange={(policy) => change({ whoCanMessage: policy as MessagePolicy })}
+          value={whoCanMessage}
+          onChange={(value) => {
+            const policy = value as MessagePolicy;
+            const before = whoCanMessage;
+            change({ whoCanMessage: policy });
+            void messaging.save({ whoCanMessage: POLICY_TO_API[policy] }).then((isSaved) => {
+              if (isSaved) return;
+              update('privacy', { whoCanMessage: before });
+              notify.error({
+                id: 'settings-saved',
+                title: t('messagePolicyFailedTitle'),
+                description: t('messagePolicyFailedBody'),
+                dismissLabel: tc('dismiss'),
+              });
+            });
+          }}
         />
-        <p className="-mt-2 text-caption text-fg-secondary">
-          {t(`messagePolicyHint.${privacy.whoCanMessage}`)}
+        <p key={whoCanMessage} className="-mt-2 animate-fade-in text-caption text-fg-secondary">
+          {t(`messagePolicyHint.${whoCanMessage}`)}
         </p>
         <div className="flex flex-col divide-y divide-line border-t border-line [&>*]:py-3 [&>*:last-child]:pb-0">
           <Switch

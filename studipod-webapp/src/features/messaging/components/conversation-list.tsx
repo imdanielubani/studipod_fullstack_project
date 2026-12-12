@@ -3,7 +3,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import { useMediaQuery } from '@/hooks/use-media-query';
 
@@ -16,6 +16,7 @@ import {
   avatarOf,
   CONVERSATION_FILTERS,
   filterConversations,
+  isReceivedRequest,
   isUnread,
   previewOf,
   titleOf,
@@ -73,6 +74,14 @@ export function ConversationList({
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isReady = state === 'ready';
   const isSearching = isReady && query.trim().length > 0;
+  // Message requests open as their own list. Until you choose, it follows the open
+  // conversation: a request opened from a link or a notification shows its list.
+  const [requestsChoice, setIsRequestsOpen] = useState<boolean | null>(null);
+  const isRequestsOpen =
+    requestsChoice ??
+    conversations.some((entry) => entry.id === selectedId && isReceivedRequest(entry));
+  const requestsCount = conversations.filter(isReceivedRequest).length;
+  const showsRequests = isRequestsOpen && !isSearching;
 
   return (
     <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
@@ -143,7 +152,7 @@ export function ConversationList({
           ) : null}
         </div>
 
-        {isSearching ? null : (
+        {isSearching || showsRequests ? null : (
           <FilterTabs
             conversations={conversations}
             value={filter}
@@ -182,8 +191,21 @@ export function ConversationList({
             )}
           />
         ) : null}
-        {isReady && !isSearching ? (
+        {isReady && showsRequests ? (
+          <RequestRows
+            conversations={conversations}
+            selectedId={selectedId}
+            onBack={() => setIsRequestsOpen(false)}
+            onOpen={() => onOpenMatch(null)}
+          />
+        ) : null}
+        {isReady && !isSearching && !showsRequests ? (
           <ConversationRows
+            header={
+              filter === 'all' && requestsCount > 0 ? (
+                <RequestsEntry count={requestsCount} onOpen={() => setIsRequestsOpen(true)} />
+              ) : null
+            }
             conversations={conversations}
             filter={filter}
             selectedId={selectedId}
@@ -266,9 +288,96 @@ type RowsProps = {
   filter: ConversationFilter;
   selectedId: string | null;
   onOpen: () => void;
+  /** Above the rows: the way into Message requests. */
+  header?: ReactNode;
 };
 
-function ConversationRows({ conversations, filter, selectedId, onOpen }: RowsProps) {
+/** "Message requests · 2 people want to message you", at the top of All. */
+function RequestsEntry({ count, onOpen }: { count: number; onOpen: () => void }) {
+  const t = useTranslations('Messages.list');
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        'flex w-full animate-fade-in cursor-pointer items-center gap-3 px-4 py-3 text-left',
+        'transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none',
+        'max-md:border-b max-md:border-line',
+      )}
+    >
+      <span
+        aria-hidden
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-icon-brand md:size-10"
+      >
+        <ShellIcon name="mail" size={20} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body-md font-semibold text-fg">{t('requestsRow')}</span>
+        <span className="truncate text-body-sm text-fg-secondary">
+          {t('requestsRowHint', { count })}
+        </span>
+      </span>
+      <span className="grid h-5 min-w-5 shrink-0 animate-pop place-items-center rounded-full bg-action-primary px-1.5 text-caption font-semibold text-on-brand">
+        {count}
+      </span>
+      <ShellIcon name="chev-right" size={16} className="shrink-0 text-fg-tertiary" />
+    </button>
+  );
+}
+
+type RequestRowsProps = {
+  conversations: readonly Conversation[];
+  selectedId: string | null;
+  onBack: () => void;
+  onOpen: () => void;
+};
+
+/** Message requests: Back, what a request is, then each one, newest first. */
+function RequestRows({ conversations, selectedId, onBack, onOpen }: RequestRowsProps) {
+  const t = useTranslations('Messages.list');
+  const shown = filterConversations(conversations, 'requests');
+  return (
+    <div className="flex animate-enter flex-col">
+      <div className="flex items-center gap-2 px-2 pt-2 md:pt-0">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={t('requestsBack')}
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none md:size-8 md:rounded-lg"
+        >
+          <ShellIcon name="chev-left" size={18} />
+        </button>
+        <h2 className="text-body-md font-semibold text-fg">{t('requestsTitle')}</h2>
+      </div>
+      <p className="mx-4 mt-2 mb-1 flex gap-2 rounded-lg bg-subtle px-3 py-2 text-caption text-fg-secondary">
+        <ShellIcon name="info" size={14} className="mt-px shrink-0 text-fg-tertiary" />
+        {t('requestsNote')}
+      </p>
+      {shown.length === 0 ? (
+        <p role="status" className="px-4 py-10 text-center text-body-sm text-fg-secondary">
+          {t('requestsEmpty')}
+        </p>
+      ) : (
+        <ul
+          aria-label={t('requestsTitle')}
+          className="flex enter-stagger flex-col max-md:divide-y max-md:divide-line"
+        >
+          {shown.map((conversation) => (
+            <li key={conversation.id}>
+              <ConversationRow
+                conversation={conversation}
+                isSelected={conversation.id === selectedId}
+                onOpen={onOpen}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ConversationRows({ conversations, filter, selectedId, onOpen, header }: RowsProps) {
   const t = useTranslations('Messages.list');
   const shown = filterConversations(conversations, filter);
   const emptyKey =
@@ -276,6 +385,7 @@ function ConversationRows({ conversations, filter, selectedId, onOpen }: RowsPro
 
   return (
     <>
+      {header}
       {filter === 'archived' ? (
         <p className="mx-4 mt-3 mb-1 flex animate-fade-in gap-2 rounded-lg bg-subtle px-3 py-2 text-caption text-fg-secondary md:mt-0">
           <ShellIcon name="info" size={14} className="mt-px shrink-0 text-fg-tertiary" />
@@ -332,6 +442,13 @@ function usePreviewText() {
         return t('declined', { short: preview.short });
       case 'blocked':
         return t('blocked', { name: preview.name });
+      case 'file': {
+        const words =
+          preview.file.kind === 'image' ? t('photo') : t('pdf', { name: preview.file.name });
+        return preview.by === 'me' ? t('you', { text: words }) : words;
+      }
+      case 'requestDraft':
+        return t('requestDraft');
       case 'removed':
         return t('removed');
       case 'deleted':

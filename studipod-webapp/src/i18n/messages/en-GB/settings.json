@@ -326,8 +326,10 @@
       "messagePolicyHint": {
         "partners-groups": "People you’ve connected with and your group members",
         "partners": "Only people you’ve connected with",
-        "everyone": "Any candidate on StudiPod"
+        "everyone": "Any candidate on StudiPod can send you one message request. You choose whether to accept it."
       },
+      "messagePolicyFailedTitle": "Couldn’t save who can message you",
+      "messagePolicyFailedBody": "Check your connection and try again.",
       "readReceipts": "Read receipts",
       "readReceiptsHint": "Let others see when you’ve read their messages",
       "activity": "Use my activity to improve matching",

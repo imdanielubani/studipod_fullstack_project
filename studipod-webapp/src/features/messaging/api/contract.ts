@@ -1,10 +1,11 @@
 /**
  * Messages API (studipod-backend `/v1/messages`): one-to-one conversations between connected
- * partners, their messages, read and delivery state, and reports from a conversation.
- * Every time is an ISO 8601 UTC string.
+ * partners, message requests from anyone else, their messages and files, read and delivery
+ * state, and reports from a conversation. Every time is an ISO 8601 UTC string.
  */
 
-export const CONVERSATION_LIST_FILTERS = ['all', 'unread', 'archived'] as const;
+/** `requests`: message requests waiting for your answer (they show in no other list). */
+export const CONVERSATION_LIST_FILTERS = ['all', 'unread', 'archived', 'requests'] as const;
 export type ConversationListFilter = (typeof CONVERSATION_LIST_FILTERS)[number];
 
 export const MESSAGE_STATUSES = ['sent', 'delivered', 'seen'] as const;
@@ -14,7 +15,12 @@ export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
  * Why a conversation can't take new messages. "unavailable" covers a block either way and an
  * account that isn't active, so a blocked person is never told they were blocked.
  */
-export const CANT_MESSAGE_REASONS = ['notConnected', 'unavailable', 'restricted'] as const;
+export const CANT_MESSAGE_REASONS = [
+  'notConnected',
+  'unavailable',
+  'restricted',
+  'requestPending',
+] as const;
 export type CantMessageReason = (typeof CANT_MESSAGE_REASONS)[number];
 
 /** Reasons for reporting messages. */
@@ -46,6 +52,40 @@ export type MessagesPerson = {
   presence: Presence | null;
 };
 
+/** "Who can message you": who may send you a message request. */
+export const MESSAGE_POLICIES = ['everyone', 'partnersGroups', 'partners'] as const;
+export type MessagePolicy = (typeof MESSAGE_POLICIES)[number];
+
+export type MessagingSettings = { showOnline: boolean; whoCanMessage: MessagePolicy };
+
+export const ATTACHMENT_KINDS = ['image', 'pdf'] as const;
+export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+
+/** What a quote or a list preview says about a file. */
+export type FileSummary = { kind: AttachmentKind; name: string };
+
+/**
+ * A message's file. `url` is a short-lived signed link (null when files are off); load the
+ * message again for a new one after `urlExpiresAt`.
+ */
+export type Attachment = FileSummary & {
+  contentType: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  url: string | null;
+  urlExpiresAt: string | null;
+};
+
+/** Photos (JPG, PNG, WebP) and PDFs, one per message, up to 10 MB. */
+export const ATTACHMENT_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
 export type LastMessage = {
   id: string;
   /** Null when StudiPod removed the message or the sender deleted it for everyone. */
@@ -56,7 +96,12 @@ export type LastMessage = {
   status: MessageStatus | null;
   /** Deleted for everyone by the sender. */
   isDeleted: boolean;
+  /** Its file (the text is empty when sent without a caption). */
+  attachment: FileSummary | null;
 };
+
+/** A message request waiting for an answer; `fromMe` when you sent it. */
+export type MessageRequest = { fromMe: boolean };
 
 export type ConversationView = {
   id: string;
@@ -70,6 +115,8 @@ export type ConversationView = {
   isNewPartner: boolean;
   canMessage: boolean;
   cantMessageReason: CantMessageReason | null;
+  /** Null for partners and accepted requests. */
+  request: MessageRequest | null;
   /** The last message's time, else when you became partners. */
   updatedAt: string;
 };
@@ -88,6 +135,7 @@ export type QuotedMessage = {
   id: string;
   fromMe: boolean;
   text: string | null;
+  attachment: FileSummary | null;
   isRemoved: boolean;
   isDeleted: boolean;
 };
@@ -98,8 +146,10 @@ export type ReactionCount = { emoji: string; count: number; isMine: boolean };
 export type MessageView = {
   id: string;
   fromMe: boolean;
-  /** Null when StudiPod removed it or the sender deleted it for everyone. */
+  /** Null when StudiPod removed it or the sender deleted it for everyone; empty for a file without a caption. */
   text: string | null;
+  /** Its file; null when removed or deleted. */
+  attachment: Attachment | null;
   at: string;
   /** Only on your own messages. */
   status: MessageStatus | null;
@@ -119,6 +169,8 @@ export type MessagingRestriction = { until: string };
 export type ConversationsPage = {
   items: ConversationView[];
   unreadTotal: number;
+  /** Message requests waiting for your answer. */
+  requestsCount: number;
   restriction: MessagingRestriction | null;
 };
 
@@ -157,12 +209,22 @@ export type MessagesReport =
 export interface MessagesApi {
   conversations(filter?: ConversationListFilter): Promise<ConversationsPage>;
   unread(): Promise<number>;
-  /** Gets or starts the conversation with a connected partner. */
+  /** Gets or starts the conversation with a partner, or a message request with anyone else. */
   start(partnerId: string): Promise<ConversationView>;
+  /** Both of you can write from now on. */
+  accept(id: string): Promise<ConversationView>;
+  /** The request is gone for you; its sender isn't told. */
+  decline(id: string, options?: { alsoBlock?: boolean }): Promise<void>;
   conversation(id: string): Promise<ConversationView>;
   messages(id: string, options?: { before?: string; limit?: number }): Promise<MessagesPage>;
   /** `replyToId`: quotes an earlier message of this conversation. */
   send(id: string, text: string, options?: { replyToId?: string }): Promise<MessageView>;
+  /** One photo or PDF with an optional caption (`text`). */
+  sendFile(
+    id: string,
+    file: File,
+    options?: { text?: string; replyToId?: string },
+  ): Promise<MessageView>;
   /** Your own message, for 15 minutes after sending. */
   edit(id: string, messageId: string, text: string): Promise<MessageView>;
   /** Your own message, for 24 hours after sending; both of you see it was deleted. */
@@ -178,9 +240,9 @@ export interface MessagesApi {
   restore(id: string, messageId: string): Promise<void>;
   /** Every conversation's messages, newest match first; `before` pages further back. */
   search(query: string, options?: { before?: string }): Promise<SearchPage>;
-  /** Whether people see when you're online (off also hides theirs from you). */
-  presenceSettings(): Promise<{ showOnline: boolean }>;
-  setPresenceSettings(showOnline: boolean): Promise<{ showOnline: boolean }>;
+  /** Whether people see when you're online (off also hides theirs from you), and who can message you. */
+  presenceSettings(): Promise<MessagingSettings>;
+  setPresenceSettings(change: Partial<MessagingSettings>): Promise<MessagingSettings>;
   report(report: MessagesReport): Promise<void>;
 }
 
@@ -192,6 +254,14 @@ export const MESSAGES_ERROR_CODES = {
   unavailable: 'messages.unavailable',
   /** Not your message, removed or deleted, or the time to change it has passed. */
   notEditable: 'messages.not_editable',
+  /** 10 message requests in 24 hours; `meta.retryAt`. */
+  requestLimited: 'messages.request_limited',
+  noRequest: 'messages.no_request',
+  fileTooLarge: 'messages.file_too_large',
+  fileUnsupported: 'messages.file_unsupported',
+  /** A message request's one message can't be a file. */
+  fileNotAllowed: 'messages.file_not_allowed',
+  filesUnavailable: 'messages.files_unavailable',
 } as const;
 
 /** The longest message (characters). */

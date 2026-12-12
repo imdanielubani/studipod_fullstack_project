@@ -37,6 +37,7 @@ describe('messages contract', () => {
       items: [conversationView()],
       unreadTotal: 1,
       restriction: { until: '2026-12-19T10:00:00.000Z' },
+      requestsCount: 0,
     });
     expect(parsed.items[0]?.partner.fullName).toBe('Sarah Kingsley');
     expect(parsed.restriction?.until).toBe('2026-12-19T10:00:00.000Z');
@@ -66,6 +67,7 @@ describe('messages contract', () => {
       items: [{ ...conversationView(), cantMessageReason: 'busy' }],
       unreadTotal: 0,
       restriction: null,
+      requestsCount: 0,
     };
     expect(conversationsPageSchema.safeParse(bad).success).toBe(false);
   });

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { ConversationsPage, MessagesPage, MessageView } from '../api';
+import type { Attachment, ConversationsPage, MessagesPage, MessageView } from '../api';
 
 import {
   clockTime,
@@ -73,7 +73,14 @@ type MessagesActions = {
   /** Live: the API stored a message written here; it takes the API's id and status. */
   confirmSent: (id: string, localId: string, message: MessageView) => void;
   open: (id: string) => void;
-  send: (id: string, text: string, options: { isOffline: boolean; replyTo?: QuotedItem }) => string;
+  /** `file`: a photo or PDF, shown from this device while it uploads. */
+  send: (
+    id: string,
+    text: string,
+    options: { isOffline: boolean; replyTo?: QuotedItem; file?: File },
+  ) => string;
+  /** Live: you accepted a message request; both of you can write. */
+  acceptRequest: (id: string) => void;
   /** Your message's new text ("Edited" shows by it). */
   editMessage: (id: string, messageId: string, text: string) => void;
   /** Your message, deleted for both of you: a note shows instead. */
@@ -104,6 +111,21 @@ type MessagesActions = {
   /** Leaving a group: it is no longer listed. */
   remove: (id: string) => void;
 };
+
+/** A photo or PDF being sent, shown from this device until the API has it. */
+function localAttachment(file: File): Attachment {
+  const kind = file.type === 'application/pdf' ? 'pdf' : 'image';
+  return {
+    kind,
+    name: file.name || (kind === 'pdf' ? 'document.pdf' : 'photo'),
+    contentType: file.type,
+    sizeBytes: file.size,
+    width: null,
+    height: null,
+    url: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null,
+    urlExpiresAt: null,
+  };
+}
 
 /** How long "… is typing" stays after the last typing event (they arrive every 2 s at most). */
 export const TYPING_SHOWN_MS = 4_000;
@@ -324,18 +346,35 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     confirmSent: (id, localId, message) =>
       update(id, (conversation) => ({
         ...conversation,
-        summary: { text: message.text, fromMe: true },
-        items: conversation.items.map((item) =>
-          item.id === localId && item.kind === 'text'
-            ? {
-                ...item,
-                id: message.id,
-                isPending: false,
-                status: message.status ?? 'sent',
-                at: Date.parse(message.at),
-              }
-            : item,
-        ),
+        summary: {
+          text: message.text,
+          fromMe: true,
+          ...(message.attachment
+            ? { attachment: { kind: message.attachment.kind, name: message.attachment.name } }
+            : {}),
+        },
+        items: conversation.items.map((item) => {
+          if (item.id !== localId || item.kind !== 'text') return item;
+          // The API's signed link replaces the preview made on this device.
+          if (item.attachment?.url?.startsWith('blob:')) URL.revokeObjectURL(item.attachment.url);
+          const { file: _sent, ...rest } = item;
+          return {
+            ...rest,
+            id: message.id,
+            isPending: false,
+            status: message.status ?? 'sent',
+            at: Date.parse(message.at),
+            ...(message.attachment ? { attachment: message.attachment } : {}),
+          };
+        }),
+      })),
+
+    acceptRequest: (id) =>
+      update(id, (conversation) => ({
+        ...conversation,
+        request: null,
+        cantMessage:
+          conversation.cantMessage === 'requestPending' ? null : conversation.cantMessage,
       })),
 
     open: (id) =>
@@ -345,8 +384,9 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
           : { ...conversation, unread: 0, isMarkedUnread: false, hasOpened: true },
       ),
 
-    send: (id, text, { isOffline, replyTo }) => {
+    send: (id, text, { isOffline, replyTo, file }) => {
       const messageId = newId('m');
+      const attachment = file ? localAttachment(file) : null;
       const clock = get().clock + 1;
       set({ clock });
       update(id, (conversation) => ({
@@ -366,10 +406,21 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             status: isOffline ? 'failed' : 'sent',
             at: Date.now(),
             ...(replyTo ? { replyTo } : {}),
+            ...(attachment && file ? { attachment, file } : {}),
             ...(get().mode === 'live' ? { isPending: !isOffline } : {}),
           },
         ],
-        ...(get().mode === 'live' ? { summary: { text, fromMe: true } } : {}),
+        ...(get().mode === 'live'
+          ? {
+              summary: {
+                text,
+                fromMe: true,
+                ...(attachment
+                  ? { attachment: { kind: attachment.kind, name: attachment.name } }
+                  : {}),
+              },
+            }
+          : {}),
       }));
       return messageId;
     },

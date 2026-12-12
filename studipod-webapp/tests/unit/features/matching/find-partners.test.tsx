@@ -33,6 +33,12 @@ vi.mock('@/features/matching/api', async (importOriginal) => {
   return { ...actual, loadPartnersApi: () => Promise.resolve(partnersApi.current) };
 });
 
+const messagesApi = { start: vi.fn() };
+vi.mock('@/features/messaging/api', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadMessagesApi: () => Promise.resolve(messagesApi),
+}));
+
 const notifySuccess = vi.fn();
 const notifyInfo = vi.fn();
 const notifyError = vi.fn();
@@ -216,18 +222,33 @@ describe('Discover', () => {
     ).toBeTruthy();
   });
 
-  it('opens the profile with compatibility and locks Message until connected', async () => {
+  it('opens the profile with compatibility and Message, which starts a message request', async () => {
+    messagesApi.start.mockReset().mockResolvedValue({ id: 'c-ifeoma' });
+    push.mockClear();
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
     expect(within(dialog).getAllByText('93% compatibility').length).toBeGreaterThan(0);
     expect(within(dialog).getAllByText('Excellent match').length).toBeGreaterThan(0);
-    expect(within(dialog).getByText('You can message Ifeoma once you’re connected.')).toBeTruthy();
+    expect(within(dialog).queryByText('You can message Ifeoma once you’re connected.')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Message' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/messages/c-ifeoma'));
+    expect(messagesApi.start).toHaveBeenCalledWith(expect.any(String));
+  });
+
+  it('leaves Message out for someone who only takes messages from partners', async () => {
+    renderPage();
+    const sample = partnersApi.current;
+    partnersApi.current = {
+      ...sample,
+      profile: async (id) => ({ ...(await sample.profile(id)), canMessage: false }),
+    };
+    fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
     expect(
-      within(dialog)
-        .getByRole('button', { name: /Message/ })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
+      await within(dialog).findByText('You can message Ifeoma once you’re connected.'),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Message' })).toBeNull();
   });
 
   it('shows the request limit instead of the connect popup once the week’s requests are used', async () => {

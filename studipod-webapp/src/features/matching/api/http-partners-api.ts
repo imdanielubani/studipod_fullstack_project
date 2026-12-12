@@ -87,6 +87,8 @@ const profileSchema = cardSchema.extend({
   connectedSince: isoDate.nullable(),
   sessionsTogether: z.number().int().nonnegative(),
   requestId: z.string().nullable(),
+  // Older APIs leave it out: only partners can be messaged there.
+  canMessage: z.boolean().default(false),
 }) satisfies z.ZodType<CandidateProfile>;
 
 const requestPersonSchema = cardSchema.pick({

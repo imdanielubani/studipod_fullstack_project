@@ -219,6 +219,8 @@ export function sampleProfile(
     connectedSince: link.connectedSince ?? null,
     sessionsTogether: link.sessionsTogether ?? 0,
     requestId: link.requestId ?? null,
+    // The sample people take message requests, as everyone does by default.
+    canMessage: true,
   };
 }
 

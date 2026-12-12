@@ -22,6 +22,7 @@ export function conversationView(parts: Partial<ConversationView> = {}): Convers
       fromMe: false,
       status: null,
       isDeleted: false,
+      attachment: null,
     },
     unreadCount: 1,
     isMarkedUnread: false,
@@ -30,6 +31,7 @@ export function conversationView(parts: Partial<ConversationView> = {}): Convers
     isNewPartner: false,
     canMessage: true,
     cantMessageReason: null,
+    request: null,
     updatedAt: '2026-12-12T14:00:00.000Z',
     ...parts,
   };
@@ -40,6 +42,7 @@ export function messageView(parts: Partial<MessageView> = {}): MessageView {
     id: 'm-1',
     fromMe: true,
     text: 'Shall we practise tonight?',
+    attachment: null,
     at: '2026-12-12T13:00:00.000Z',
     status: 'seen',
     isRemoved: false,

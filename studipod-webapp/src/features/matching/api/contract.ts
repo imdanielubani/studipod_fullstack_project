@@ -126,6 +126,8 @@ export type CandidateProfile = CandidateCard & {
   sessionsTogether: number;
   /** The pending request between the two of you, either way. */
   requestId: string | null;
+  /** You can write to them: partners, or they take message requests (one message first). */
+  canMessage: boolean;
 };
 
 export type RequestPerson = Pick<

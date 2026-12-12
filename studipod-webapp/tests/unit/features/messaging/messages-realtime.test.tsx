@@ -25,6 +25,9 @@ const api = {
   conversation: vi.fn<MessagesApi['conversation']>(),
   messages: vi.fn<MessagesApi['messages']>(),
   send: vi.fn<MessagesApi['send']>(),
+  sendFile: vi.fn<MessagesApi['sendFile']>(),
+  accept: vi.fn<MessagesApi['accept']>(),
+  decline: vi.fn<MessagesApi['decline']>(),
   read: vi.fn<MessagesApi['read']>(),
   update: vi.fn<MessagesApi['update']>(),
   deleteForMe: vi.fn<MessagesApi['deleteForMe']>(),
@@ -73,6 +76,7 @@ beforeEach(() => {
     items: [conversationView()],
     unreadTotal: 0,
     restriction: null,
+    requestsCount: 0,
   });
   api.unread.mockResolvedValue(0);
   api.messages.mockResolvedValue({ items: [messageView()], hasMore: false });

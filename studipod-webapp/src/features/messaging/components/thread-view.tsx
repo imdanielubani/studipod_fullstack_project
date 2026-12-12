@@ -2,6 +2,7 @@
 
 import { useNow, useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
@@ -21,7 +22,7 @@ import { useLiveMessages } from '../hooks/use-live-messages';
 import { useTypingSignal } from '../hooks/use-typing-signal';
 import { LoadOlder } from './load-older';
 import type { MessagesProblem } from '../hooks/use-messages';
-import { buildThread, clockOf, invitesWith } from '../lib/message-mapper';
+import { buildThread, invitesWith } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
 import {
   avatarOf,
@@ -36,10 +37,14 @@ import {
   type ThreadItem,
 } from '../lib/sample-messages';
 import { ActionMenu } from './action-menu';
+import { AttachmentView } from './attachment-views';
 import { Composer, type ComposerContext } from './composer';
+import { releaseFile, type PickedFile } from './composer-file';
 import { textOf, useConversationActions } from './conversation-actions';
 import { GroupAvatars } from './group-info-dialog';
 import { InviteCard } from './invite-card';
+import { RequestBar, RequestDraftIntro } from './request-parts';
+import { useProblemText } from './send-problems';
 import { NewPartnerIntro, ThreadBanner, ThreadHeader } from './thread-parts';
 import {
   BubbleRow,
@@ -103,6 +108,21 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const isGroupThread = stored.kind === 'group';
   const canWrite =
     !stored.isBlocked && (!isLive || (!stored.cantMessage && !restriction && !isGroupThread));
+  // A message request's one message is words only; files come once it's accepted.
+  const canAttach = canWrite && !isGroupThread && !stored.request;
+  const receivedRequest = isLive && stored.request?.fromMe === false;
+  const router = useRouter();
+  const problemTextOf = useProblemText();
+  const [isAnswering, setIsAnswering] = useState(false);
+  const [file, setFileState] = useState<PickedFile | null>(null);
+  const fileRef = useRef<PickedFile | null>(null);
+  /** The chosen file; its preview is let go when it changes, is sent, or the thread closes. */
+  const setFile = useCallback((next: PickedFile | null) => {
+    releaseFile(fileRef.current);
+    fileRef.current = next;
+    setFileState(next);
+  }, []);
+  useEffect(() => () => releaseFile(fileRef.current), []);
   const [replyTo, setReplyTo] = useState<QuotedItem | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   /** What was being written before an edit started: it comes back afterwards. */
@@ -113,7 +133,14 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     now,
     onReply: (item) => {
       if (editing) stopEditing();
-      setReplyTo({ id: item.id, from: item.from, text: textOf(item) });
+      setReplyTo({
+        id: item.id,
+        from: item.from,
+        text: textOf(item),
+        ...(item.kind === 'text' && item.attachment
+          ? { attachment: { kind: item.attachment.kind, name: item.attachment.name } }
+          : {}),
+      });
       composerRef.current?.focus();
     },
     onEdit: (item) => {
@@ -260,16 +287,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const explain = (problem: MessagesProblem | null) => {
     if (!problem) return;
     const name = person?.name ?? title;
-    const body =
-      problem.kind === 'restricted'
-        ? null
-        : problem.kind === 'rateLimited'
-          ? problem.retryAt
-            ? t('toasts.rateLimitedUntil', { time: clockOfIso(problem.retryAt) })
-            : t('toasts.rateLimitedBody')
-          : problem.kind === 'notAllowed'
-            ? t('toasts.notAllowedBody', { name })
-            : t('toasts.sendFailedBody');
+    const body = problem.kind === 'restricted' ? null : problemTextOf(problem, name);
     notify.error({
       id: 'messages-send',
       title:
@@ -301,18 +319,21 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       return;
     }
     const quoted = activeReply ?? undefined;
+    const sentFile = canAttach && file ? file.file : undefined;
     setReplyTo(null);
+    setFile(null);
     setDraft('');
     composerRef.current?.focus();
     if (isLive) {
       // Writing in an archived conversation brings it back to All, as the banner says.
       if (stored.isArchived) void live.update(conversation.id, { isArchived: false });
-      void live.send(conversation.id, text, !isOnline, quoted).then(explain);
+      void live.send(conversation.id, text, !isOnline, quoted, sentFile).then(explain);
       return;
     }
     const messageId = useMessagesStore.getState().send(conversation.id, text, {
       isOffline: !isOnline,
       ...(quoted ? { replyTo: quoted } : {}),
+      ...(sentFile ? { file: sentFile } : {}),
     });
     if (isOnline) deliver(messageId);
   };
@@ -333,13 +354,70 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           title: t('composer.replyingTo', {
             name: activeReply.from === ME ? t('reply.you') : nameOf(activeReply.from),
           }),
-          text: activeReply.text ?? '',
+          text:
+            activeReply.text ||
+            (activeReply.attachment?.kind === 'image'
+              ? t('reply.photo')
+              : activeReply.attachment
+                ? t('reply.pdf', { name: activeReply.attachment.name })
+                : ''),
           onCancel: () => {
             setReplyTo(null);
             composerRef.current?.focus();
           },
         }
       : null;
+
+  /** Accept or delete a message request you received; deleting goes back to the list. */
+  const acceptRequest = async () => {
+    setIsAnswering(true);
+    const problem = await live.accept(conversation.id);
+    setIsAnswering(false);
+    const name = person?.name ?? title;
+    if (problem) {
+      notify.error({
+        id: 'messages-request',
+        title: t('toasts.actionFailedTitle'),
+        description:
+          problem.kind === 'noRequest' ? t('toasts.requestGoneBody') : t('toasts.actionFailedBody'),
+        dismissLabel: t('toastDismiss'),
+      });
+      return;
+    }
+    notify.success({
+      id: 'messages-request',
+      title: t('toasts.requestAcceptedTitle'),
+      description: t('toasts.requestAcceptedBody', { name }),
+      dismissLabel: t('toastDismiss'),
+    });
+    composerRef.current?.focus();
+  };
+  const deleteRequest = async (alsoBlock: boolean) => {
+    setIsAnswering(true);
+    const problem = await live.decline(conversation.id, alsoBlock);
+    setIsAnswering(false);
+    const name = person?.name ?? title;
+    if (problem && problem.kind !== 'noRequest') {
+      notify.error({
+        id: 'messages-request',
+        title: t('toasts.actionFailedTitle'),
+        description: t('toasts.actionFailedBody'),
+        dismissLabel: t('toastDismiss'),
+      });
+      return;
+    }
+    notify.success({
+      id: 'messages-request',
+      title: problem ? t('toasts.actionFailedTitle') : t('toasts.requestDeletedTitle'),
+      description: problem
+        ? t('toasts.requestGoneBody')
+        : alsoBlock
+          ? t('toasts.requestBlockedBody', { name })
+          : t('toasts.requestDeletedBody', { name }),
+      dismissLabel: t('toastDismiss'),
+    });
+    if (!problem) router.push(SHELL_ROUTES.messages);
+  };
 
   const retry = (messageId: string) => {
     if (!isOnline) return;
@@ -433,6 +511,16 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           isMine={isMine}
           isFailed={item.status === 'failed'}
           isRemoved={isGone}
+          isPhoto={item.attachment?.kind === 'image'}
+          file={
+            item.attachment ? (
+              <AttachmentView
+                attachment={item.attachment}
+                isOnBrand={isMine && item.status !== 'failed'}
+                isPending={item.isPending === true}
+              />
+            ) : undefined
+          }
           quote={
             replyTo ? (
               <ReplyQuote
@@ -512,7 +600,9 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
         ? t('cantMessage.notConnected', { name: person.name })
         : stored.cantMessage === 'unavailable'
           ? t('cantMessage.unavailable', { name: person.name })
-          : null
+          : stored.cantMessage === 'requestPending' && stored.request?.fromMe
+            ? t('cantMessage.requestSent', { firstName: person.firstName })
+            : null
       : null;
 
   return (
@@ -543,6 +633,8 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           <p role="status" className="m-auto animate-fade-in text-body-sm text-fg-tertiary">
             {t('thread.loadingMessages')}
           </p>
+        ) : isEmpty && person && stored.request?.fromMe ? (
+          <RequestDraftIntro person={person} />
         ) : isEmpty && person ? (
           <NewPartnerIntro
             conversation={conversation}
@@ -594,6 +686,20 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           onAction={actions.unblock}
           isFinal
         />
+      ) : receivedRequest && person && !restriction ? (
+        <>
+          {/* Phones: room for the pinned request bar. */}
+          <div
+            aria-hidden
+            className="h-[calc(132px+env(safe-area-inset-bottom))] shrink-0 md:hidden"
+          />
+          <RequestBar
+            person={person}
+            isBusy={isAnswering}
+            onAccept={() => void acceptRequest()}
+            onDelete={(alsoBlock) => void deleteRequest(alsoBlock)}
+          />
+        </>
       ) : closedNote ? (
         <>
           {/* Phones: room for the pinned note. */}
@@ -630,9 +736,12 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             value={draft}
             onChange={editing ? setDraftState : setDraft}
             onSend={send}
-            canInvite
+            canInvite={!stored.request}
             inputRef={composerRef}
             context={composerContext}
+            file={canAttach ? file : null}
+            onFileChange={setFile}
+            canAttach={canAttach}
           />
         </>
       )}
@@ -676,9 +785,4 @@ function RestrictionNote({ until }: { until: string | null }) {
       </Link>
     </div>
   );
-}
-
-/** "16:33" for an API time. */
-function clockOfIso(iso: string): string {
-  return clockOf(Date.parse(iso));
 }

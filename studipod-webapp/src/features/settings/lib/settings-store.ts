@@ -93,7 +93,7 @@ export const INITIAL_SETTINGS: SettingsState = {
     showExam: true,
     showAvailability: true,
     showOnline: true,
-    whoCanMessage: 'partners-groups',
+    whoCanMessage: 'everyone',
     readReceipts: false,
     useActivity: true,
   },

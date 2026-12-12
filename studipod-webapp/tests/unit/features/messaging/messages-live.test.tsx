@@ -41,6 +41,9 @@ const api = {
   conversation: vi.fn<MessagesApi['conversation']>(),
   messages: vi.fn<MessagesApi['messages']>(),
   send: vi.fn<MessagesApi['send']>(),
+  sendFile: vi.fn<MessagesApi['sendFile']>(),
+  accept: vi.fn<MessagesApi['accept']>(),
+  decline: vi.fn<MessagesApi['decline']>(),
   read: vi.fn<MessagesApi['read']>(),
   update: vi.fn<MessagesApi['update']>(),
   deleteForMe: vi.fn<MessagesApi['deleteForMe']>(),
@@ -102,6 +105,7 @@ beforeEach(() => {
       items: filter === 'archived' ? [] : [conversationView()],
       unreadTotal: 1,
       restriction: null,
+      requestsCount: 0,
     }),
   );
   api.messages.mockResolvedValue({
@@ -248,6 +252,7 @@ describe('Messages with the API', () => {
       items: [conversationView({ canMessage: false, cantMessageReason: 'restricted' })],
       unreadTotal: 0,
       restriction: { until: '2026-12-19T10:00:00.000Z' },
+      requestsCount: 0,
     });
     renderMessages({ conversationId: 'c-1' });
     expect(await screen.findByText('Sending messages is paused')).toBeTruthy();
@@ -263,6 +268,7 @@ describe('Messages with the API', () => {
       items: [conversationView({ canMessage: false, cantMessageReason: 'notConnected' })],
       unreadTotal: 0,
       restriction: null,
+      requestsCount: 0,
     });
     renderMessages({ conversationId: 'c-1' });
     expect(
@@ -357,6 +363,7 @@ describe('Messages with the API', () => {
               ],
         unreadTotal: 1,
         restriction: null,
+        requestsCount: 0,
       }),
     );
     renderMessages({ conversationId: 'c-1' });
@@ -581,6 +588,7 @@ describe('Messages › edit, delete for everyone, reactions and replies', () => 
           text: 'See you at seven',
           isRemoved: false,
           isDeleted: false,
+          attachment: null,
         },
       }),
     );
@@ -620,7 +628,14 @@ describe('Messages › edit, delete for everyone, reactions and replies', () => 
           text: 'Never mind',
           status: null,
           at: justNow(),
-          replyTo: { id: 'm-2', fromMe: false, text: null, isRemoved: false, isDeleted: true },
+          replyTo: {
+            id: 'm-2',
+            fromMe: false,
+            text: null,
+            isRemoved: false,
+            isDeleted: true,
+            attachment: null,
+          },
         }),
       ],
       hasMore: false,

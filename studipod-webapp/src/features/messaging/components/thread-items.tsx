@@ -274,13 +274,15 @@ function DeliveryMark({ status }: { status: 'sent' | 'delivered' | 'seen' }) {
   );
 }
 
-/** The words of a text message, in a bubble that points to whoever wrote it. */
+/** The words of a text message (and its file), in a bubble that points to whoever wrote it. */
 export function TextBubble({
   text,
   isMine,
   isFailed,
   isRemoved = false,
   quote,
+  file,
+  isPhoto = false,
 }: {
   text: string;
   isMine: boolean;
@@ -289,11 +291,17 @@ export function TextBubble({
   isRemoved?: boolean;
   /** The message it replies to, above the text. */
   quote?: ReactNode;
+  /** Its photo or PDF, above the caption. */
+  file?: ReactNode;
+  /** The file is a photo: it fills the bubble with a thin edge. */
+  isPhoto?: boolean;
 }) {
+  const fillsBubble = Boolean(file) && isPhoto && !isRemoved;
   return (
     <div
       className={cn(
-        'flex flex-col gap-1.5 px-4 py-2 text-body-md',
+        'flex flex-col gap-1.5 text-body-md',
+        fillsBubble ? 'p-1' : 'px-4 py-2',
         isRemoved
           ? 'rounded-2xl border border-dashed border-line bg-subtle text-fg-tertiary italic'
           : isMine
@@ -301,13 +309,27 @@ export function TextBubble({
               ? 'rounded-2xl rounded-br-sm border border-danger-fg/40 bg-danger-bg text-fg'
               : 'rounded-2xl rounded-br-sm bg-action-primary text-on-brand'
             : 'rounded-2xl rounded-bl-sm border border-line bg-surface text-fg',
-        quote ? 'pt-2.5' : null,
+        quote && !fillsBubble ? 'pt-2.5' : null,
       )}
     >
-      {quote}
-      <p className="break-words whitespace-pre-wrap">{text}</p>
+      {quote ? <div className={cn(fillsBubble && 'px-1.5 pt-1')}>{quote}</div> : null}
+      {isRemoved ? null : file}
+      {text ? (
+        <p className={cn('break-words whitespace-pre-wrap', fillsBubble && 'px-2.5 pb-1')}>
+          {text}
+        </p>
+      ) : null}
     </div>
   );
+}
+
+/** "Photo" or "PDF: notes.pdf" for a quoted file without a caption. */
+function fileWords(
+  quote: QuotedItem,
+  t: ReturnType<typeof useTranslations<'Messages.reply'>>,
+): string {
+  if (!quote.attachment) return '';
+  return quote.attachment.kind === 'image' ? t('photo') : t('pdf', { name: quote.attachment.name });
 }
 
 /**
@@ -330,7 +352,7 @@ export function ReplyQuote({
     ? t('removed')
     : quote.isDeleted
       ? t('deleted')
-      : (quote.text ?? '');
+      : quote.text || fileWords(quote, t);
   const isGone = quote.isRemoved === true || quote.isDeleted === true;
   const content = (
     <>

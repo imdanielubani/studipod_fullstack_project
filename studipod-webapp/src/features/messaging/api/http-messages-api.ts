@@ -4,8 +4,12 @@ import { withAccessToken } from '@/features/authentication/api/session-request';
 import { apiRequest } from '@/lib/api/http-client';
 
 import {
+  ATTACHMENT_KINDS,
   CANT_MESSAGE_REASONS,
+  MESSAGE_POLICIES,
   MESSAGE_STATUSES,
+  type Attachment,
+  type FileSummary,
   type QuotedMessage,
   type ConversationListFilter,
   type ConversationsPage,
@@ -26,6 +30,9 @@ export const MESSAGES_ENDPOINTS = {
   conversation: (id: string) => `/messages/conversations/${encodeURIComponent(id)}`,
   messages: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/messages`,
   read: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/read`,
+  file: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/messages/file`,
+  accept: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/accept`,
+  decline: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/decline`,
   message: (id: string, messageId: string) =>
     `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`,
   restore: (id: string, messageId: string) =>
@@ -38,6 +45,20 @@ export const MESSAGES_ENDPOINTS = {
 
 const isoDate = z.iso.datetime({ offset: true });
 const status = z.enum(MESSAGE_STATUSES).nullable();
+
+const fileSummarySchema = z.object({
+  kind: z.enum(ATTACHMENT_KINDS),
+  name: z.string(),
+}) satisfies z.ZodType<FileSummary>;
+
+const attachmentSchema = fileSummarySchema.extend({
+  contentType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+  url: z.string().nullable(),
+  urlExpiresAt: isoDate.nullable(),
+}) satisfies z.ZodType<Attachment>;
 
 const personSchema = z.object({
   id: z.string().min(1),
@@ -61,6 +82,7 @@ export const conversationSchema = z.object({
       fromMe: z.boolean(),
       status,
       isDeleted: z.boolean().default(false),
+      attachment: fileSummarySchema.nullable().default(null),
     })
     .nullable(),
   unreadCount: z.number().int().nonnegative(),
@@ -70,6 +92,7 @@ export const conversationSchema = z.object({
   isNewPartner: z.boolean(),
   canMessage: z.boolean(),
   cantMessageReason: z.enum(CANT_MESSAGE_REASONS).nullable(),
+  request: z.object({ fromMe: z.boolean() }).nullable().default(null),
   updatedAt: isoDate,
 }) satisfies z.ZodType<ConversationView>;
 
@@ -77,6 +100,7 @@ const quotedSchema = z.object({
   id: z.string().min(1),
   fromMe: z.boolean(),
   text: z.string().nullable(),
+  attachment: fileSummarySchema.nullable().default(null),
   isRemoved: z.boolean(),
   isDeleted: z.boolean(),
 }) satisfies z.ZodType<QuotedMessage>;
@@ -86,6 +110,7 @@ export const messageSchema = z.object({
   id: z.string().min(1),
   fromMe: z.boolean(),
   text: z.string().nullable(),
+  attachment: attachmentSchema.nullable().default(null),
   at: isoDate,
   status,
   isRemoved: z.boolean(),
@@ -106,6 +131,7 @@ export const messageSchema = z.object({
 export const conversationsPageSchema = z.object({
   items: z.array(conversationSchema),
   unreadTotal: z.number().int().nonnegative(),
+  requestsCount: z.number().int().nonnegative().default(0),
   restriction: z.object({ until: isoDate }).nullable(),
 }) satisfies z.ZodType<ConversationsPage>;
 
@@ -119,7 +145,10 @@ export const searchPageSchema = z.object({
   hasMore: z.boolean(),
 }) satisfies z.ZodType<SearchPage>;
 
-const presenceSettingsSchema = z.object({ showOnline: z.boolean() });
+const presenceSettingsSchema = z.object({
+  showOnline: z.boolean(),
+  whoCanMessage: z.enum(MESSAGE_POLICIES).default('everyone'),
+});
 
 const unreadSchema = z.object({ count: z.number().int().nonnegative() });
 
@@ -151,6 +180,13 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
         method: 'POST',
         body: { partnerId },
       }),
+    accept: (id) => call(MESSAGES_ENDPOINTS.accept(id), conversationSchema, { method: 'POST' }),
+    decline: async (id, options = {}) => {
+      await call(MESSAGES_ENDPOINTS.decline(id), null, {
+        method: 'POST',
+        body: { alsoBlock: options.alsoBlock ?? false },
+      });
+    },
     conversation: (id) => call(MESSAGES_ENDPOINTS.conversation(id), conversationSchema),
     messages: (id, options) =>
       call(`${MESSAGES_ENDPOINTS.messages(id)}${messagesSearch(options)}`, messagesPageSchema),
@@ -159,6 +195,13 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
         method: 'POST',
         body: options.replyToId ? { text, replyToId: options.replyToId } : { text },
       }),
+    sendFile: (id, file, options = {}) => {
+      const form = new FormData();
+      if (options.text) form.append('text', options.text);
+      if (options.replyToId) form.append('replyToId', options.replyToId);
+      form.append('file', file, file.name);
+      return call(MESSAGES_ENDPOINTS.file(id), messageSchema, { method: 'POST', body: form });
+    },
     edit: (id, messageId, text) =>
       call(MESSAGES_ENDPOINTS.message(id, messageId), messageSchema, {
         method: 'PATCH',
@@ -195,10 +238,10 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
       return call(`${MESSAGES_ENDPOINTS.search}?${params.toString()}`, searchPageSchema);
     },
     presenceSettings: () => call(MESSAGES_ENDPOINTS.presence, presenceSettingsSchema),
-    setPresenceSettings: (showOnline) =>
+    setPresenceSettings: (change) =>
       call(MESSAGES_ENDPOINTS.presence, presenceSettingsSchema, {
         method: 'PATCH',
-        body: { showOnline },
+        body: change,
       }),
     report: async (report) => {
       await call(MESSAGES_ENDPOINTS.reports, null, { method: 'POST', body: report });

@@ -127,9 +127,11 @@ export function mapConversations(
             text: view.lastMessage.text,
             fromMe: view.lastMessage.fromMe,
             ...(view.lastMessage.isDeleted ? { isDeleted: true } : {}),
+            ...(view.lastMessage.attachment ? { attachment: view.lastMessage.attachment } : {}),
           }
         : null,
       cantMessage: view.cantMessageReason,
+      request: view.request,
     };
   });
 }
@@ -156,12 +158,14 @@ export function mapMessages(
       ...(view.isRemoved ? { isRemoved: true } : {}),
       ...(view.isDeleted ? { isDeleted: true } : {}),
       ...(view.editedAt ? { isEdited: true } : {}),
+      ...(view.attachment ? { attachment: view.attachment } : {}),
       ...(view.replyTo
         ? {
             replyTo: {
               id: view.replyTo.id,
               from: view.replyTo.fromMe ? ME : partnerId,
               text: view.replyTo.text,
+              ...(view.replyTo.attachment ? { attachment: view.replyTo.attachment } : {}),
               ...(view.replyTo.isRemoved ? { isRemoved: true } : {}),
               ...(view.replyTo.isDeleted ? { isDeleted: true } : {}),
             },

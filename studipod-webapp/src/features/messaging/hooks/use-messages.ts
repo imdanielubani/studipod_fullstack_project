@@ -64,6 +64,18 @@ export function useArchivedQuery({ enabled = true }: { enabled?: boolean } = {})
   });
 }
 
+/** Message requests waiting for your answer: they show only under Requests. */
+export function useRequestsQuery({ enabled = true }: { enabled?: boolean } = {}) {
+  const pollMs = useMessagesPollMs();
+  return useQuery({
+    queryKey: [...messagesKeys.conversations, 'requests'] as const,
+    queryFn: async () => (await messagesApi()).conversations('requests'),
+    refetchInterval: pollMs.list,
+    retry: 1,
+    enabled,
+  });
+}
+
 export { MESSAGES_PAGE_SIZE };
 
 /**
@@ -143,7 +155,19 @@ export type MessagesProblem =
   | { kind: 'notAllowed' }
   | { kind: 'notEditable' }
   | { kind: 'rateLimited'; retryAt: string | null }
+  /** 10 message requests in 24 hours. */
+  | { kind: 'requestLimited'; retryAt: string | null }
+  /** The request was answered meanwhile. */
+  | { kind: 'noRequest' }
+  | { kind: 'fileTooLarge' }
+  | { kind: 'fileUnsupported' }
+  /** A message request's one message can't be a file. */
+  | { kind: 'fileNotAllowed' }
+  | { kind: 'filesUnavailable' }
   | { kind: 'other' };
+
+const retryAtOf = (meta: Record<string, unknown>): string | null =>
+  typeof meta.retryAt === 'string' ? meta.retryAt : null;
 
 export function messagesProblemOf(error: unknown): MessagesProblem {
   if (!isApiError(error)) return { kind: 'other' };
@@ -156,10 +180,20 @@ export function messagesProblemOf(error: unknown): MessagesProblem {
       return { kind: 'notAllowed' };
     case MESSAGES_ERROR_CODES.notEditable:
       return { kind: 'notEditable' };
-    case MESSAGES_ERROR_CODES.rateLimited: {
-      const retryAt = error.meta.retryAt;
-      return { kind: 'rateLimited', retryAt: typeof retryAt === 'string' ? retryAt : null };
-    }
+    case MESSAGES_ERROR_CODES.rateLimited:
+      return { kind: 'rateLimited', retryAt: retryAtOf(error.meta) };
+    case MESSAGES_ERROR_CODES.requestLimited:
+      return { kind: 'requestLimited', retryAt: retryAtOf(error.meta) };
+    case MESSAGES_ERROR_CODES.noRequest:
+      return { kind: 'noRequest' };
+    case MESSAGES_ERROR_CODES.fileTooLarge:
+      return { kind: 'fileTooLarge' };
+    case MESSAGES_ERROR_CODES.fileUnsupported:
+      return { kind: 'fileUnsupported' };
+    case MESSAGES_ERROR_CODES.fileNotAllowed:
+      return { kind: 'fileNotAllowed' };
+    case MESSAGES_ERROR_CODES.filesUnavailable:
+      return { kind: 'filesUnavailable' };
     default:
       return { kind: 'other' };
   }

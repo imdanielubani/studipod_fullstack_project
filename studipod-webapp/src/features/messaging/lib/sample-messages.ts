@@ -1,5 +1,7 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
 
+import type { Attachment, CantMessageReason, FileSummary, MessageRequest } from '../api/contract';
+
 /** Design states reachable with `?preview=` (UI only, on sample data). */
 export const MESSAGES_PREVIEWS = [
   'default',
@@ -197,6 +199,8 @@ export type QuotedItem = {
   id: string;
   from: Sender;
   text: string | null;
+  /** The file it carried. */
+  attachment?: FileSummary;
   isRemoved?: boolean;
   isDeleted?: boolean;
 };
@@ -226,6 +230,12 @@ export type ThreadItem =
       /** The message this one replies to. */
       replyTo?: QuotedItem;
       reactions?: readonly Reaction[];
+      /**
+       * Live: its photo or PDF. While it uploads, `url` is a preview made on this device;
+       * `file` is kept so a failed upload can be sent again.
+       */
+      attachment?: Attachment;
+      file?: File;
       /** Live: written here and not yet confirmed by the API. */
       isPending?: boolean;
     }
@@ -300,9 +310,16 @@ export type Conversation = {
   /** What the new partner is preparing for (the empty thread's note). */
   starterNote?: string;
   /** Live: the list's last message (the thread may not be loaded yet). */
-  summary?: { text: string | null; fromMe: boolean; isDeleted?: boolean } | null;
+  summary?: {
+    text: string | null;
+    fromMe: boolean;
+    isDeleted?: boolean;
+    attachment?: FileSummary;
+  } | null;
   /** Live: why new messages can't be sent; null when they can. */
-  cantMessage?: 'notConnected' | 'unavailable' | 'restricted' | null;
+  cantMessage?: CantMessageReason | null;
+  /** Live: a message request waiting for an answer (`fromMe`: you sent it). */
+  request?: MessageRequest | null;
   /** Live: the messages have been loaded at least once. */
   isLoaded?: boolean;
   /** Live: older messages than the thread shows can be loaded. */
@@ -706,6 +723,9 @@ export function avatarOf(conversation: Conversation): {
 export type Preview =
   | { kind: 'new' }
   | { kind: 'text'; by: 'me' | 'other' | 'member'; firstName?: string; text: string }
+  | { kind: 'file'; by: 'me' | 'other'; file: FileSummary }
+  /** A message request you opened and haven't sent yet. */
+  | { kind: 'requestDraft' }
   | { kind: 'invite'; byMe: boolean; short: string }
   | { kind: 'accepted'; short: string }
   | { kind: 'declined'; short: string }
@@ -746,17 +766,29 @@ export function previewOf(conversation: Conversation): Preview {
 /** Live conversations: the newest message the list knows about. */
 function livePreviewOf(conversation: Conversation): Preview {
   const summary = conversation.summary;
-  if (!summary) return conversation.isNewPartner ? { kind: 'new' } : { kind: 'none' };
+  if (!summary) {
+    if (conversation.request?.fromMe) return { kind: 'requestDraft' };
+    return conversation.isNewPartner ? { kind: 'new' } : { kind: 'none' };
+  }
   if (summary.isDeleted) return { kind: 'deleted', byMe: summary.fromMe };
   if (summary.text === null) return { kind: 'removed' };
-  return { kind: 'text', by: summary.fromMe ? 'me' : 'other', text: summary.text };
+  const by = summary.fromMe ? 'me' : 'other';
+  if (!summary.text && summary.attachment) return { kind: 'file', by, file: summary.attachment };
+  return { kind: 'text', by, text: summary.text };
+}
+
+/** A message request waiting for your answer: listed only under Message requests. */
+export function isReceivedRequest(conversation: Conversation): boolean {
+  return conversation.request?.fromMe === false;
 }
 
 export function filterConversations(
   conversations: readonly Conversation[],
-  filter: ConversationFilter,
+  filter: ConversationFilter | 'requests',
 ): Conversation[] {
-  const sorted = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt);
+  const all = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt);
+  if (filter === 'requests') return all.filter(isReceivedRequest);
+  const sorted = all.filter((conversation) => !isReceivedRequest(conversation));
   switch (filter) {
     case 'archived':
       return sorted.filter((conversation) => conversation.isArchived);

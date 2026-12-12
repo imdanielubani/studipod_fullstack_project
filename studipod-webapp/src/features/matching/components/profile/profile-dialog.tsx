@@ -1,14 +1,18 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { notify } from '@/components/ui/toast';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { cn } from '@/lib/utilities/cn';
 
 import type { CandidateProfile } from '../../api/contract';
@@ -36,7 +40,8 @@ type ProfileDialogProps = {
  * tablet and desktop, a tall centred card on phones (scrolling inside). Header with the
  * online and exam pills, their stats, about, subjects, weak areas and their exam days on
  * the left; compatibility and why you match on the right. Only what they share is shown.
- * Not connected: Message is locked and Connect is the action. Connected (design "profile,
+ * Not connected: Connect is the action, with Message beside it when they take message
+ * requests (one message, then they choose). Connected (design "profile,
  * connected partner"): Message and Book a session.
  */
 export function ProfileDialog({
@@ -357,22 +362,15 @@ function ProfileActions({ profile, onConnect, onRespond, isInConversation }: Pro
   const t = useTranslations('Partners.profile');
   const relation = profile.relation;
   const isConnected = relation === 'connected';
-  const noteId = useId();
+  const canMessage = isConnected || profile.canMessage;
+  const messageButton = isInConversation ? null : <MessageButton personId={profile.id} />;
 
   return (
     <footer className="sticky bottom-0 -mx-5 flex flex-col gap-2 border-t border-line bg-surface px-5 pt-3 pb-5 md:-mx-6 md:px-6 md:pb-6">
       <div className="flex gap-3 md:justify-end">
         {isConnected ? (
           <>
-            {isInConversation ? null : (
-              <Link
-                href={SHELL_ROUTES.messages}
-                className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1 md:flex-none')}
-              >
-                <ShellIcon name="message" size={18} />
-                {t('message')}
-              </Link>
-            )}
+            {messageButton}
             <Link
               href={SHELL_ROUTES.sessions}
               className={cn(
@@ -386,18 +384,7 @@ function ProfileActions({ profile, onConnect, onRespond, isInConversation }: Pro
           </>
         ) : (
           <>
-            <button
-              type="button"
-              aria-disabled
-              aria-describedby={noteId}
-              className={cn(
-                buttonVariants({ variant: 'secondary' }),
-                'flex-1 cursor-not-allowed border-0 bg-action-disabled text-fg-disabled hover:bg-action-disabled md:flex-none',
-              )}
-            >
-              <ShellIcon name="message" size={18} />
-              {t('message')}
-            </button>
+            {canMessage ? messageButton : null}
             {relation === 'received' && onRespond ? (
               <button
                 type="button"
@@ -434,11 +421,50 @@ function ProfileActions({ profile, onConnect, onRespond, isInConversation }: Pro
           </>
         )}
       </div>
-      {isConnected ? null : (
-        <p id={noteId} className="text-center text-caption text-fg-tertiary md:text-left">
+      {canMessage ? null : (
+        <p className="text-center text-caption text-fg-tertiary md:text-left">
           {t('messageLocked', { firstName: profile.firstName })}
         </p>
       )}
     </footer>
+  );
+}
+
+/**
+ * Message: opens your conversation with them, starting it if there's none (a message request
+ * when you aren't partners). Waits while the conversation is found.
+ */
+function MessageButton({ personId }: { personId: string }) {
+  const t = useTranslations('Partners.profile');
+  const tm = useTranslations('Messages');
+  const live = useLiveMessages();
+  const router = useRouter();
+  const [isOpening, setIsOpening] = useState(false);
+  const open = async () => {
+    setIsOpening(true);
+    try {
+      const conversationId = await live.start(personId);
+      router.push(`${SHELL_ROUTES.messages}/${conversationId}` as Route);
+    } catch {
+      setIsOpening(false);
+      notify.error({
+        id: 'profile-message',
+        title: tm('toasts.startFailedTitle'),
+        description: tm('toasts.startFailedBody'),
+        dismissLabel: tm('toastDismiss'),
+      });
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void open()}
+      disabled={isOpening}
+      aria-busy={isOpening}
+      className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1 md:flex-none')}
+    >
+      <ShellIcon name="message" size={18} className={cn(isOpening && 'animate-pulse')} />
+      {t('message')}
+    </button>
   );
 }

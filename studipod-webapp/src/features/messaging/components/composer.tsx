@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId, useLayoutEffect, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { FieldMessage } from '@/components/ui/field-message';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
@@ -11,6 +11,14 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import { MESSAGE_MAX } from '../lib/sample-messages';
+import {
+  ATTACHMENT_ACCEPT,
+  ComposerFile,
+  fileProblemOf,
+  pickFile,
+  type FileProblem,
+  type PickedFile,
+} from './composer-file';
 
 /** What the composer is doing besides writing a new message. */
 export type ComposerContext = {
@@ -34,6 +42,11 @@ type ComposerProps = {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Replying to or editing a message: a bar above the box with Cancel. */
   context?: ComposerContext | null;
+  /** A photo or PDF to send with the message (its caption); null when none. */
+  file?: PickedFile | null;
+  onFileChange?: (file: PickedFile | null) => void;
+  /** Files can be sent (not in a message request's one message). */
+  canAttach?: boolean;
 };
 
 /** Tallest the message box grows before it scrolls (five lines). */
@@ -43,7 +56,8 @@ const MAX_HEIGHT = 120;
  * Writing a message (design "Composer"). Tablet and desktop: Invite to a session, the message
  * box, Send and the keyboard hint. Phones: pinned to the bottom of the screen with a rounded
  * box and a round Send. Enter sends, Shift + Enter starts a new line; the box grows with
- * what's written up to five lines.
+ * what's written up to five lines. The paperclip adds one photo or PDF (up to 10 MB); what's
+ * written becomes its caption.
  */
 export function Composer({
   recipient,
@@ -53,14 +67,26 @@ export function Composer({
   canInvite,
   inputRef,
   context = null,
+  file = null,
+  onFileChange,
+  canAttach = false,
 }: ComposerProps) {
   const t = useTranslations('Messages.composer');
   const hintId = useId();
   const isWide = useMediaQuery(TABLET_UP);
   const errorId = useId();
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const [fileProblem, setFileProblem] = useState<FileProblem | null>(null);
   const isTooLong = value.length > MESSAGE_MAX;
-  const canSend = value.trim().length > 0 && !isTooLong;
   const isEditing = context?.kind === 'edit';
+  const hasFile = file !== null && !isEditing;
+  const canSend = (value.trim().length > 0 || hasFile) && !isTooLong;
+  const showsAttach = canAttach && !isEditing && onFileChange !== undefined;
+  const problem = isTooLong
+    ? t('tooLong', { max: MESSAGE_MAX })
+    : fileProblem
+      ? t(fileProblem)
+      : null;
   const sendLabel = isEditing ? t('save') : t('send');
 
   useLayoutEffect(() => {
@@ -72,6 +98,7 @@ export function Composer({
 
   const send = () => {
     if (!canSend) return;
+    setFileProblem(null);
     onSend(value.trim());
   };
 
@@ -87,6 +114,16 @@ export function Composer({
         'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:pb-[calc(8px+env(safe-area-inset-bottom))]',
       )}
     >
+      {hasFile && file && onFileChange ? (
+        <ComposerFile
+          key={`${file.file.name}-${file.file.size}-${file.file.lastModified}`}
+          picked={file}
+          onRemove={() => {
+            onFileChange(null);
+            inputRef.current?.focus();
+          }}
+        />
+      ) : null}
       {context ? (
         <div
           key={`${context.kind}-${context.title}-${context.text}`}
@@ -126,6 +163,41 @@ export function Composer({
             <ShellIcon name="calendar" size={20} />
           </Link>
         ) : null}
+        {showsAttach ? (
+          <>
+            <button
+              type="button"
+              onClick={() => pickerRef.current?.click()}
+              aria-label={t('attach')}
+              title={t('attach')}
+              className={cn(
+                'grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-line-strong bg-surface text-icon-strong max-md:size-11 max-md:rounded-full max-md:border-0',
+                'transition-[background-color,transform] duration-150 ease-out hover:bg-subtle active:scale-95',
+                'focus-visible:shadow-focus focus-visible:outline-none',
+              )}
+            >
+              <ShellIcon name="paperclip" size={20} />
+            </button>
+            <input
+              ref={pickerRef}
+              type="file"
+              accept={ATTACHMENT_ACCEPT}
+              tabIndex={-1}
+              aria-hidden
+              className="sr-only"
+              onChange={(event) => {
+                const chosen = event.target.files?.[0] ?? null;
+                event.target.value = '';
+                if (!chosen) return;
+                const found = fileProblemOf(chosen);
+                setFileProblem(found);
+                if (found) return;
+                onFileChange?.(pickFile(chosen));
+                inputRef.current?.focus();
+              }}
+            />
+          </>
+        ) : null}
         <label className="sr-only" htmlFor={`${hintId}-box`}>
           {t('label', { name: recipient })}
         </label>
@@ -145,8 +217,10 @@ export function Composer({
             event.preventDefault();
             send();
           }}
-          placeholder={isWide ? t('placeholder') : t('placeholderShort')}
-          aria-describedby={isTooLong ? errorId : hintId}
+          placeholder={
+            hasFile ? t('placeholderCaption') : isWide ? t('placeholder') : t('placeholderShort')
+          }
+          aria-describedby={problem ? errorId : hintId}
           aria-invalid={isTooLong || undefined}
           enterKeyHint={isEditing ? 'done' : 'send'}
           className={cn(
@@ -172,8 +246,8 @@ export function Composer({
           <span className="max-md:sr-only">{sendLabel}</span>
         </button>
       </div>
-      {isTooLong ? (
-        <FieldMessage id={errorId}>{t('tooLong', { max: MESSAGE_MAX })}</FieldMessage>
+      {problem ? (
+        <FieldMessage id={errorId}>{problem}</FieldMessage>
       ) : (
         <p id={hintId} className="text-caption text-fg-tertiary max-md:sr-only">
           {context ? t(isEditing ? 'hintEdit' : 'hintReply') : t('hint')}

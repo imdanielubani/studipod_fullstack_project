@@ -292,12 +292,16 @@ export function useConversationActions(
       return [{ id: 'delete', label: t('messageActions.delete'), icon: 'x' }];
     }
     const isSent = item.kind !== 'text' || (item.isPending !== true && item.status !== 'failed');
+    // A file sent without a caption has no words to copy or edit.
+    const hasWords = textOf(item).length > 0;
     return [
       ...(canChange(item) && canWrite && isSent
         ? [{ id: 'reply' as const, label: t('messageActions.reply'), icon: 'reply' as const }]
         : []),
-      { id: 'copy', label: t('messageActions.copy'), icon: 'card' },
-      ...(canChange(item) && canWrite && isOwnWithin(item, now, MESSAGE_EDIT_WINDOW_MS)
+      ...(hasWords
+        ? [{ id: 'copy' as const, label: t('messageActions.copy'), icon: 'card' as const }]
+        : []),
+      ...(canChange(item) && canWrite && hasWords && isOwnWithin(item, now, MESSAGE_EDIT_WINDOW_MS)
         ? [{ id: 'edit' as const, label: t('messageActions.edit'), icon: 'pencil' as const }]
         : []),
       ...(item.from === ME

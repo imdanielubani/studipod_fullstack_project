@@ -52,7 +52,17 @@
       "groupsEmpty": "You haven’t joined any groups yet",
       "removed": "Message removed by StudiPod",
       "deleted": "This message was deleted",
-      "deletedMine": "You deleted a message"
+      "deletedMine": "You deleted a message",
+      "photo": "Photo",
+      "pdf": "PDF: {name}",
+      "requestSent": "Message request sent",
+      "requestDraft": "Message request, say hello",
+      "requestsRow": "Message requests",
+      "requestsRowHint": "{count, plural, one {# person wants to message you} other {# people want to message you}}",
+      "requestsTitle": "Message requests",
+      "requestsBack": "Back to conversations",
+      "requestsNote": "People who aren’t your partners can send you one message. They won’t know you’ve seen it until you accept.",
+      "requestsEmpty": "No message requests"
     },
     "empty": {
       "title": "No conversations yet",
@@ -129,7 +139,14 @@
       "hintReply": "Enter to send · Esc to cancel the reply",
       "hintEdit": "Enter to save · Esc to cancel",
       "editing": "Editing message",
-      "replyingTo": "Replying to {name}"
+      "replyingTo": "Replying to {name}",
+      "placeholderCaption": "Add a caption (optional)",
+      "attach": "Add a photo or PDF",
+      "removeFile": "Remove {name}",
+      "filePhoto": "Photo",
+      "filePdf": "PDF",
+      "fileTooLarge": "That file is too large. Choose one of 10 MB or less.",
+      "fileUnsupported": "Choose a JPG, PNG or WebP photo, or a PDF."
     },
     "archivedBanner": {
       "body": "This conversation is archived. Sending a message moves it back to All.",
@@ -232,7 +249,23 @@
       "changeClosedBody": "It can’t be changed any more. You can edit a message for 15 minutes and delete it for everyone for 24 hours.",
       "changeNotAllowedBody": "You can’t message this person right now.",
       "deletedEveryoneTitle": "Deleted for everyone",
-      "deletedEveryoneBody": "No one in this conversation can see it any more."
+      "deletedEveryoneBody": "No one in this conversation can see it any more.",
+      "requestAcceptedTitle": "Request accepted",
+      "requestAcceptedBody": "You and {name} can message each other now.",
+      "requestDeletedTitle": "Request deleted",
+      "requestDeletedBody": "{name} won’t be told.",
+      "requestBlockedBody": "{name} is blocked and can’t message you.",
+      "requestGoneBody": "This request was already answered.",
+      "requestLimitedTitle": "Daily limit reached",
+      "requestLimitedBody": "You can send up to 10 message requests a day. Try again later.",
+      "requestLimitedUntil": "You can send up to 10 message requests a day. Try again after {time}.",
+      "fileNotAllowedBody": "Files can be sent once {name} accepts your message request.",
+      "fileTooLargeBody": "That file is too large. Choose one of 10 MB or less.",
+      "fileUnsupportedBody": "Send a JPG, PNG or WebP photo, or a PDF.",
+      "filesUnavailableBody": "Sending files isn’t available right now. Try again later.",
+      "startFailedTitle": "Couldn’t open the conversation",
+      "startFailedBody": "Check your connection and try again.",
+      "startNotAllowedBody": "{name} only takes messages from partners."
     },
     "report": {
       "title": "Report this message",
@@ -276,7 +309,9 @@
     },
     "cantMessage": {
       "notConnected": "You’re no longer partners with {name}, so you can’t send new messages.",
-      "unavailable": "You can’t message {name} right now."
+      "unavailable": "You can’t message {name} right now.",
+      "requestSent": "Message request sent. You can write again once {firstName} accepts it.",
+      "requestReceived": "Accept {firstName}’s message request to reply."
     },
     "restriction": {
       "title": "Sending messages is paused",
@@ -291,7 +326,9 @@
       "you": "You",
       "removed": "This message was removed by StudiPod.",
       "deleted": "This message was deleted.",
-      "open": "Show the message from {name} this replies to"
+      "open": "Show the message from {name} this replies to",
+      "photo": "Photo",
+      "pdf": "PDF: {name}"
     },
     "reactions": {
       "label": "Reactions",
@@ -305,6 +342,31 @@
       "group": "The group",
       "cancel": "Cancel",
       "confirm": "Delete for everyone"
+    },
+    "request": {
+      "title": "{name} wants to message you",
+      "body": "You aren’t partners. Accept to reply and see their messages as normal. Deleting it won’t tell {firstName}.",
+      "accept": "Accept",
+      "delete": "Delete",
+      "block": "Block",
+      "draftTitle": "Message request to {name}",
+      "draftBody": "You aren’t partners yet. You can send {firstName} one message, then wait for them to accept. Files can be sent once they accept.",
+      "deleteTitle": "Delete this message request?",
+      "deleteBody": "It will disappear for you. {firstName} won’t be told.",
+      "blockTitle": "Delete and block {name}?",
+      "blockBody": "The request disappears and {firstName} can’t message you or find you again. You can unblock them in Settings → Blocked users.",
+      "deleteConfirm": "Delete request",
+      "blockConfirm": "Delete and block"
+    },
+    "file": {
+      "open": "Open {name}",
+      "openPhoto": "Open photo {name}",
+      "photo": "Photo",
+      "pdf": "PDF · {size}",
+      "unavailable": "This file can’t be opened right now.",
+      "sending": "Sending…",
+      "close": "Close photo",
+      "download": "Open in a new tab"
     }
   }
 }

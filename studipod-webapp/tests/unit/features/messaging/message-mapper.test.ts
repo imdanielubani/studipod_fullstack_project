@@ -77,6 +77,7 @@ describe('mapConversations', () => {
             fromMe: false,
             status: null,
             isDeleted: false,
+            attachment: null,
           },
         }),
         conversationView({ id: 'c-3', lastMessage: null, isNewPartner: true, unreadCount: 0 }),

@@ -49,17 +49,17 @@ beforeEach(() => {
 
 describe('Privacy › online status with the API', () => {
   it('shows the saved setting and saves a change', async () => {
-    api.presenceSettings.mockResolvedValue({ showOnline: false });
-    api.setPresenceSettings.mockResolvedValue({ showOnline: true });
+    api.presenceSettings.mockResolvedValue({ showOnline: false, whoCanMessage: 'everyone' });
+    api.setPresenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'everyone' });
     renderPrivacy();
     await waitFor(() => expect(onlineSwitch().getAttribute('aria-checked')).toBe('false'));
     fireEvent.click(onlineSwitch());
-    await waitFor(() => expect(api.setPresenceSettings).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(api.setPresenceSettings).toHaveBeenCalledWith({ showOnline: true }));
     expect(onlineSwitch().getAttribute('aria-checked')).toBe('true');
   });
 
   it('switches back and says so when it could not be saved', async () => {
-    api.presenceSettings.mockResolvedValue({ showOnline: true });
+    api.presenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'everyone' });
     api.setPresenceSettings.mockRejectedValue(new Error('offline'));
     renderPrivacy();
     await waitFor(() => expect(api.presenceSettings).toHaveBeenCalled());
@@ -70,6 +70,48 @@ describe('Privacy › online status with the API', () => {
       ),
     );
     expect(onlineSwitch().getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+const policyButton = () => screen.getByRole('button', { name: /Who can message you/ });
+
+describe('Privacy › who can message you with the API', () => {
+  it('shows the saved choice and saves each of the three options', async () => {
+    api.presenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'partners' });
+    api.setPresenceSettings.mockImplementation((change) =>
+      Promise.resolve({ showOnline: true, whoCanMessage: change.whoCanMessage ?? 'partners' }),
+    );
+    renderPrivacy();
+    await waitFor(() => expect(policyButton().textContent).toContain('Partners only'));
+
+    fireEvent.click(policyButton());
+    fireEvent.click(await screen.findByRole('option', { name: 'Anyone on StudiPod' }));
+    await waitFor(() =>
+      expect(api.setPresenceSettings).toHaveBeenCalledWith({ whoCanMessage: 'everyone' }),
+    );
+    expect(screen.getByText(/can send you one message request/)).toBeTruthy();
+
+    fireEvent.click(policyButton());
+    fireEvent.click(await screen.findByRole('option', { name: 'Partners and groups' }));
+    await waitFor(() =>
+      expect(api.setPresenceSettings).toHaveBeenCalledWith({ whoCanMessage: 'partnersGroups' }),
+    );
+    expect(policyButton().textContent).toContain('Partners and groups');
+  });
+
+  it('puts the old choice back and says so when it could not be saved', async () => {
+    api.presenceSettings.mockResolvedValue({ showOnline: true, whoCanMessage: 'everyone' });
+    api.setPresenceSettings.mockRejectedValue(new Error('offline'));
+    renderPrivacy();
+    await waitFor(() => expect(api.presenceSettings).toHaveBeenCalled());
+    fireEvent.click(policyButton());
+    fireEvent.click(await screen.findByRole('option', { name: 'Partners only' }));
+    await waitFor(() =>
+      expect(notifyError).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Couldn’t save who can message you' }),
+      ),
+    );
+    expect(policyButton().textContent).toContain('Anyone on StudiPod');
   });
 });
 

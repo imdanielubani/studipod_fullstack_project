@@ -32,18 +32,24 @@ export function useLiveMessages() {
     /** Delete for me requests still on their way, so an Undo waits for its delete. */
     const deletes = new Map<string, Promise<boolean>>();
 
-    /** Sends one message already shown in the thread (new, or Retry). */
+    /** Sends one message already shown in the thread (new, or Retry), with its file if any. */
     const deliver = async (
       conversationId: string,
       localId: string,
       text: string,
       replyToId?: string,
+      file?: File,
     ): Promise<MessagesProblem | null> => {
       try {
         const api = await messagesApi();
-        const message = replyToId
-          ? await api.send(conversationId, text, { replyToId })
-          : await api.send(conversationId, text);
+        const message = file
+          ? await api.sendFile(conversationId, file, {
+              ...(replyToId ? { replyToId } : {}),
+              ...(text ? { text } : {}),
+            })
+          : replyToId
+            ? await api.send(conversationId, text, { replyToId })
+            : await api.send(conversationId, text);
         store().confirmSent(conversationId, localId, message);
         void refresh();
         return null;
@@ -123,13 +129,59 @@ export function useLiveMessages() {
         }
       },
 
-      send: (conversationId: string, text: string, isOffline: boolean, replyTo?: QuotedItem) => {
+      /** Text, or a photo or PDF with an optional caption (`text`). */
+      send: (
+        conversationId: string,
+        text: string,
+        isOffline: boolean,
+        replyTo?: QuotedItem,
+        file?: File,
+      ) => {
         const localId = store().send(conversationId, text, {
           isOffline,
           ...(replyTo ? { replyTo } : {}),
+          ...(file ? { file } : {}),
         });
         if (isOffline) return Promise.resolve<MessagesProblem | null>({ kind: 'other' });
-        return deliver(conversationId, localId, text, replyTo?.id);
+        return deliver(conversationId, localId, text, replyTo?.id, file);
+      },
+
+      /** Accept a message request: shows at once; a refusal loads the lists again. */
+      accept: async (conversationId: string): Promise<MessagesProblem | null> => {
+        store().acceptRequest(conversationId);
+        try {
+          await (await messagesApi()).accept(conversationId);
+          return null;
+        } catch (error) {
+          return messagesProblemOf(error);
+        } finally {
+          void refresh();
+        }
+      },
+
+      /** Delete a message request (and block its sender if asked); its sender isn't told. */
+      decline: async (
+        conversationId: string,
+        alsoBlock: boolean,
+      ): Promise<MessagesProblem | null> => {
+        try {
+          await (await messagesApi()).decline(conversationId, { alsoBlock });
+          store().remove(conversationId);
+          return null;
+        } catch (error) {
+          return messagesProblemOf(error);
+        } finally {
+          void refresh();
+          if (alsoBlock) void queryClient.invalidateQueries({ queryKey: partnersKeys.all });
+        }
+      },
+
+      /** Opens (or starts) the conversation with someone; resolves its id. */
+      start: async (personId: string): Promise<string> => {
+        const conversation = await (await messagesApi()).start(personId);
+        // The lists (All, Archived, Requests) know about it before Messages opens it.
+        await queryClient.refetchQueries({ queryKey: messagesKeys.conversations, type: 'all' });
+        return conversation.id;
       },
 
       /** Your message's new text: shows at once; a refusal puts the API's copy back. */
@@ -166,7 +218,7 @@ export function useLiveMessages() {
         const item = conversation?.items.find((entry) => entry.id === messageId);
         if (item?.kind !== 'text') return Promise.resolve<MessagesProblem | null>(null);
         store().setStatus(conversationId, messageId, 'sent');
-        return deliver(conversationId, messageId, item.text, item.replyTo?.id);
+        return deliver(conversationId, messageId, item.text, item.replyTo?.id, item.file);
       },
 
       /** Opening reads it: the partner sees "Seen" and the badge drops. */
