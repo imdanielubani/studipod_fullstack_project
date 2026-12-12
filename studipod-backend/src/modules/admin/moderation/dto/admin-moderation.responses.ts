@@ -222,13 +222,39 @@ export class ConfirmResultDoc {
   access?: AccessDoc;
 }
 
+class EarlierVersionDoc {
+  @ApiProperty({ example: 'You are so useless.' }) text!: string;
+  @ApiProperty({ example: AT, description: 'When an edit replaced it.' }) replacedAt!: string;
+}
+
 class ReportedMessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ type: ModAdminRefDoc, description: 'The candidate who sent it.' })
   from!: ModAdminRefDoc;
-  @ApiProperty({ type: String, nullable: true, example: 'You are useless.' }) text!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'You are useless.',
+    description:
+      'The current text, kept even when the sender deleted it for everyone. Null when StudiPod removed it.',
+  })
+  text!: string | null;
   @ApiProperty({ example: AT }) at!: string;
   @ApiProperty({ example: ID }) conversationId!: string;
+  @ApiProperty({ type: String, nullable: true, example: null, description: 'Last edited.' })
+  editedAt!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'When the sender deleted it for everyone.',
+  })
+  deletedBySenderAt!: string | null;
+  @ApiProperty({
+    type: [EarlierVersionDoc],
+    description: 'The text before each edit, oldest first. Empty when removed.',
+  })
+  earlierVersions!: EarlierVersionDoc[];
 }
 
 export class ReportedMessagesDoc {

@@ -4,7 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { MESSAGING_RULES as RULES } from '../../modules/messaging/messaging.constants';
 import type { SearchMessagesQueryDto } from './dto/messages.dto';
 import { messageNotFound } from './messages.errors';
-import { messageView, type MessageView } from './messages.service';
+import { messageViews, type MessageRow, type MessageView } from './message-views';
 
 export interface SearchMatchView {
   readonly conversationId: string;
@@ -25,6 +25,9 @@ interface MatchRow {
   delivered_at: Date | null;
   seen_at: Date | null;
   removed_at: Date | null;
+  edited_at: Date | null;
+  deleted_at: Date | null;
+  reply_to_id: string | null;
 }
 
 /** `%`, `_` and `\` match themselves, so the words are searched as typed. */
@@ -34,7 +37,8 @@ export function likePattern(words: string): string {
 
 /**
  * Search in Messages: the candidate's own conversations, newest match first. Messages they
- * deleted for themselves and messages StudiPod removed are never found.
+ * deleted for themselves, messages deleted for everyone and messages StudiPod removed are
+ * never found. Edited messages match their current text.
  */
 @Injectable()
 export class MessageSearchService {
@@ -57,11 +61,12 @@ export class MessageSearchService {
     }
     const rows = await this.prisma.$queryRaw<MatchRow[]>`
       SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at,
-             m.delivered_at, m.seen_at, m.removed_at
+             m.delivered_at, m.seen_at, m.removed_at, m.edited_at, m.deleted_at, m.reply_to_id
       FROM messages m
       JOIN conversations c ON c.id = m.conversation_id
       WHERE (c.user_a_id = ${userId}::uuid OR c.user_b_id = ${userId}::uuid)
         AND m.removed_at IS NULL
+        AND m.deleted_at IS NULL
         AND m.body ILIKE ${likePattern(query.q)}
         AND NOT EXISTS (
           SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = ${userId}::uuid
@@ -69,23 +74,29 @@ export class MessageSearchService {
         ${cursor}
       ORDER BY m.created_at DESC, m.id DESC
       LIMIT ${limit + 1}`;
+    const shown = rows.slice(0, limit);
+    const views = await messageViews(this.prisma, shown.map(toMessageRow), userId);
     return {
-      items: rows.slice(0, limit).map((row) => ({
-        conversationId: row.conversation_id,
-        message: messageView(
-          {
-            id: row.id,
-            senderId: row.sender_id,
-            body: row.body,
-            createdAt: row.created_at,
-            deliveredAt: row.delivered_at,
-            seenAt: row.seen_at,
-            removedAt: row.removed_at,
-          },
-          userId,
-        ),
-      })),
+      items: shown.flatMap((row, index) => {
+        const message = views[index];
+        return message ? [{ conversationId: row.conversation_id, message }] : [];
+      }),
       hasMore: rows.length > limit,
     };
   }
+}
+
+function toMessageRow(row: MatchRow): MessageRow {
+  return {
+    id: row.id,
+    senderId: row.sender_id,
+    body: row.body,
+    createdAt: row.created_at,
+    deliveredAt: row.delivered_at,
+    seenAt: row.seen_at,
+    removedAt: row.removed_at,
+    editedAt: row.edited_at,
+    deletedAt: row.deleted_at,
+    replyToId: row.reply_to_id,
+  };
 }

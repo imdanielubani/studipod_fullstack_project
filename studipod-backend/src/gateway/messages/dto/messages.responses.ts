@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   CANT_MESSAGE_REASONS,
   DELIVERY_STATUSES,
+  MESSAGING_RULES,
 } from '../../../modules/messaging/messaging.constants';
 
 // Swagger shapes of the webapp Messages responses.
@@ -44,7 +45,7 @@ class LastMessageDoc {
     type: String,
     nullable: true,
     example: 'See you at 7',
-    description: 'Null when StudiPod removed the message.',
+    description: 'Null when StudiPod removed the message or the sender deleted it for everyone.',
   })
   text!: string | null;
   @ApiProperty({ example: AT }) at!: string;
@@ -55,6 +56,8 @@ class LastMessageDoc {
     description: 'Only on the candidate’s own messages.',
   })
   status!: string | null;
+  @ApiProperty({ example: false, description: 'Deleted for everyone by the sender: text is null.' })
+  isDeleted!: boolean;
 }
 
 export class ConversationDoc {
@@ -97,10 +100,36 @@ export class UnreadDoc {
   @ApiProperty({ example: 3 }) count!: number;
 }
 
+class ReplyDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: false }) fromMe!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Shall we do Physiology next?',
+    description: 'At most 200 characters. Null when it was removed or deleted for everyone.',
+  })
+  text!: string | null;
+  @ApiProperty({ example: false }) isRemoved!: boolean;
+  @ApiProperty({ example: false }) isDeleted!: boolean;
+}
+
+class ReactionDoc {
+  @ApiProperty({ enum: MESSAGING_RULES.reactions, example: '👍' }) emoji!: string;
+  @ApiProperty({ example: 1 }) count!: number;
+  @ApiProperty({ example: true, description: 'This candidate chose it.' }) isMine!: boolean;
+}
+
 export class MessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: true }) fromMe!: boolean;
-  @ApiProperty({ type: String, nullable: true, example: 'See you at 7' }) text!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'See you at 7',
+    description: 'Null when StudiPod removed it or the sender deleted it for everyone.',
+  })
+  text!: string | null;
   @ApiProperty({ example: AT }) at!: string;
   @ApiProperty({
     enum: DELIVERY_STATUSES,
@@ -110,6 +139,22 @@ export class MessageDoc {
   status!: string | null;
   @ApiProperty({ example: false, description: 'Removed by StudiPod: the text is null.' })
   isRemoved!: boolean;
+  @ApiProperty({ example: false, description: 'Deleted for everyone by the sender.' })
+  isDeleted!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'When the sender last edited it; null if never.',
+  })
+  editedAt!: string | null;
+  @ApiProperty({ type: ReplyDoc, nullable: true, description: 'The message this one replies to.' })
+  replyTo!: ReplyDoc | null;
+  @ApiProperty({
+    type: [ReactionDoc],
+    description: 'Emojis on it, in the order they are offered. Empty when removed or deleted.',
+  })
+  reactions!: ReactionDoc[];
 }
 
 export class MessagePageDoc {

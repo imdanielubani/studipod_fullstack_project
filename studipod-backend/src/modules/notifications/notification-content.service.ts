@@ -31,6 +31,7 @@ interface SessionFacts {
 interface MessageFacts {
   readonly body: string;
   readonly removedAt: Date | null;
+  readonly deletedAt: Date | null;
 }
 
 /** Everything the items of one page (or one delivery) refer to, loaded together. */
@@ -119,7 +120,7 @@ export class NotificationContentService {
         ? Promise.resolve([])
         : this.prisma.message.findMany({
             where: { id: { in: [...messages] } },
-            select: { id: true, body: true, removedAt: true },
+            select: { id: true, body: true, removedAt: true, deletedAt: true },
           }),
       this.prisma.candidateOnboarding.findMany({
         where: { userId: { in: readers } },
@@ -163,9 +164,11 @@ export class NotificationContentService {
     const messageId = str(item.data.messageId);
     const message = messageId ? lookups.messages.get(messageId) : undefined;
     if (message) {
-      data.messagePreview = message.removedAt
-        ? ''
-        : messagePreview(message.body, NOTIFICATION_RULES.messagePreviewMax);
+      // Removed by StudiPod or deleted for everyone: the words aren't repeated anywhere.
+      data.messagePreview =
+        message.removedAt || message.deletedAt
+          ? ''
+          : messagePreview(message.body, NOTIFICATION_RULES.messagePreviewMax);
     }
     const count = item.data.count;
     if (typeof count === 'number' || typeof count === 'string') data.count = String(count);

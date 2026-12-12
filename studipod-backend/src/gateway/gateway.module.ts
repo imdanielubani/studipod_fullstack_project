@@ -29,6 +29,7 @@ import { ExamsController } from './exams/exams.controller';
 import { MyExamsController } from './exams/my-exams.controller';
 import { MessagePresenceService } from '../modules/messaging/message-presence.service';
 import { ChatPresence } from '../websocket/presence';
+import { MessageChangesService } from './messages/message-changes.service';
 import { MessageSearchService } from './messages/message-search.service';
 import { MessagesController } from './messages/messages.controller';
 import { MessagesService } from './messages/messages.service';
@@ -110,6 +111,7 @@ import { SupportController } from './support/support.controller';
     SessionActionsService,
     MessagesService,
     MessageSearchService,
+    MessageChangesService,
     MessagePresenceService,
     ChatPresence,
     ModerationService,

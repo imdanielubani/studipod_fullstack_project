@@ -27,7 +27,7 @@ Events are delivery hints: payloads carry ids only and the clients re-sync over 
 | `/admin`         | `admin:<adminId>`, `admin:broadcast`, `admin:moderation`, `admin:notifications` | `moderation:summary {open}` (to `admin:moderation`), `notifications:failed {deliveryId}` (to `admin:notifications`)                                                                           |
 
 - `admin:moderation` holds admins with `moderation.manage` or `moderation.messages`; `admin:notifications` holds admins with `notifications.view` (a subset of `admin:broadcast`).
-- `message:created` goes to both people; `message:updated` to the sender when the recipient's app received or read it, and to the person who deleted a message for themselves; `conversation:updated` for mute, archive, mark unread, read, blocks and messaging restrictions.
+- `message:created` goes to both people; `message:updated` to the sender when the recipient's app received or read it, to the person who deleted a message for themselves, and to both people when a message is edited, deleted for everyone or reacted to; `conversation:updated` for mute, archive, mark unread, read, blocks and messaging restrictions.
 
 - `presence:updated` goes to everyone the person has a conversation with when their first `/chat` socket opens or their last one closes, and to them and those people when they change "show online status" (`PATCH /v1/messages/presence`). Clients reload the conversation list, which carries `partner.presence`.
 

@@ -19,6 +19,9 @@ export const messageNotFound = (): ApiException =>
 export const notAllowed = (message = 'You can’t message this person.'): ApiException =>
   new ApiException({ status: HttpStatus.FORBIDDEN, code: CODES.notAllowed, message });
 
+export const notEditable = (message: string): ApiException =>
+  new ApiException({ status: HttpStatus.FORBIDDEN, code: CODES.notEditable, message });
+
 export const restricted = (until: Date): ApiException =>
   new ApiException({
     status: HttpStatus.FORBIDDEN,

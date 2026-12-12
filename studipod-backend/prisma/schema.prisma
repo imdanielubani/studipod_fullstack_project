@@ -382,6 +382,7 @@ model User {
   conversationMembers ConversationMember[]
   messagesSent        Message[]
   messageHides        MessageHide[]
+  messageReactions    MessageReaction[]
   moderationCases     ModerationCase[]           @relation("CaseSubject")
   moderationDecisions ModerationDecision[]
   moderationAppeals   ModerationAppeal[]
@@ -1389,15 +1390,55 @@ model Message {
   seenAt         DateTime? @map("seen_at") @db.Timestamptz(3)
   /// Removed by StudiPod: the text is no longer shown to anyone.
   removedAt      DateTime? @map("removed_at") @db.Timestamptz(3)
+  /// When the sender last changed the text (earlier versions in message_edits).
+  editedAt       DateTime? @map("edited_at") @db.Timestamptz(3)
+  /// Deleted for everyone by the sender: neither person sees the text. Kept for Moderation.
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// The message this one replies to, in the same conversation.
+  replyToId      String?   @map("reply_to_id") @db.Uuid
 
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo      Message?            @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]           @relation("MessageReplies")
   hides        MessageHide[]
   reports      UserReportMessage[]
+  edits        MessageEdit[]
+  reactions    MessageReaction[]
 
   @@index([conversationId, createdAt])
   @@index([senderId, createdAt])
   @@map("messages")
+}
+
+/// The text a message had before an edit, so Moderation sees what was reported.
+model MessageEdit {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  /// The text until this edit.
+  body      String   @db.VarChar(2000)
+  /// When it was replaced.
+  editedAt  DateTime @default(now()) @map("edited_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, editedAt])
+  @@map("message_edits")
+}
+
+/// One reaction per person per message (an emoji from MESSAGING_RULES.reactions).
+model MessageReaction {
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  emoji     String   @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_reactions")
 }
 
 /// "Delete for me": the message is hidden for this person only.

@@ -352,6 +352,63 @@ describe('Admin moderation', () => {
     );
   });
 
+  it('shows moderators earlier versions and messages the sender deleted for everyone', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const caseId = await messagesCase(amara, chidi);
+    const { id: adminId, token } = await admin(SUPER, 'Grace', 'Hopper');
+    const [first, second] = await t.prisma.message.findMany({
+      where: { senderId: chidi.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    const conversationId = first?.conversationId ?? '';
+    // After the report, Chidi softens one message and deletes the other for everyone.
+    const edited = await web(
+      'PATCH',
+      `/messages/conversations/${conversationId}/messages/${first?.id}`,
+      chidi.token,
+      { text: 'You are trying' },
+    );
+    expect(edited.statusCode).toBe(200);
+    const deleted = await web(
+      'DELETE',
+      `/messages/conversations/${conversationId}/messages/${second?.id}/everyone`,
+      chidi.token,
+    );
+    expect(deleted.statusCode).toBe(204);
+    await t.prisma.messageAccessGrant.create({
+      data: {
+        caseId,
+        administratorId: adminId,
+        reason: 'Checking the report',
+        expiresAt: new Date(Date.now() + 30 * 60_000),
+      },
+    });
+
+    const read = data<{
+      messages: {
+        text: string | null;
+        editedAt: string | null;
+        deletedBySenderAt: string | null;
+        earlierVersions: { text: string; replacedAt: string }[];
+      }[];
+    }>(await call('GET', `/admin/moderation/cases/${caseId}/messages`, token));
+    expect(read.messages).toMatchObject([
+      {
+        text: 'You are trying',
+        editedAt: expect.any(String) as string,
+        deletedBySenderAt: null,
+        earlierVersions: [{ text: 'You are useless', replacedAt: expect.any(String) as string }],
+      },
+      {
+        text: 'Nobody wants to study with you',
+        editedAt: null,
+        deletedBySenderAt: expect.any(String) as string,
+        earlierVersions: [],
+      },
+    ]);
+  });
+
   it('opens reported messages only with a reason and a code, for 30 minutes, and tells other Super Admins', async () => {
     const amara = await candidate('Amara', 'Okafor');
     const chidi = await candidate('Chidi', 'Obi');

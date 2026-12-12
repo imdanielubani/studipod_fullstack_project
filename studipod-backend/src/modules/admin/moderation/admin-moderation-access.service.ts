@@ -28,9 +28,16 @@ export interface ReportedMessagesView {
   readonly messages: {
     readonly id: string;
     readonly from: AdminRef;
+    /** The current text, even when the sender deleted it for everyone. Null when removed. */
     readonly text: string | null;
     readonly at: string;
     readonly conversationId: string;
+    /** When the sender last edited it; null if never. */
+    readonly editedAt: string | null;
+    /** When the sender deleted it for everyone; null if they didn't. */
+    readonly deletedBySenderAt: string | null;
+    /** Its text before each edit, oldest first, with when it was replaced. */
+    readonly earlierVersions: { readonly text: string; readonly replacedAt: string }[];
   }[];
 }
 
@@ -167,7 +174,10 @@ export class AdminModerationAccessService {
     if (!grant) throw accessRequired();
     const rows = await this.prisma.message.findMany({
       where: { reports: { some: { report: { caseId: record.id } } } },
-      include: { sender: { select: { id: true, firstName: true, lastName: true } } },
+      include: {
+        sender: { select: { id: true, firstName: true, lastName: true } },
+        edits: { orderBy: { editedAt: 'asc' }, select: { body: true, editedAt: true } },
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return {
@@ -178,6 +188,11 @@ export class AdminModerationAccessService {
         text: row.removedAt ? null : row.body,
         at: row.createdAt.toISOString(),
         conversationId: row.conversationId,
+        editedAt: row.editedAt?.toISOString() ?? null,
+        deletedBySenderAt: row.deletedAt?.toISOString() ?? null,
+        earlierVersions: row.removedAt
+          ? []
+          : row.edits.map((edit) => ({ text: edit.body, replacedAt: edit.editedAt.toISOString() })),
       })),
     };
   }

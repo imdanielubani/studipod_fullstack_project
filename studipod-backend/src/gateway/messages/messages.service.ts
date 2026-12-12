@@ -29,6 +29,7 @@ import type {
   ReportMessagesDto,
   UpdateConversationDto,
 } from './dto/messages.dto';
+import { messageViews, type MessageView } from './message-views';
 import {
   conversationNotFound,
   invalidField,
@@ -59,6 +60,8 @@ export interface ConversationView {
     readonly at: string;
     readonly fromMe: boolean;
     readonly status: DeliveryStatus | null;
+    /** Deleted for everyone by the sender (the text is null). */
+    readonly isDeleted: boolean;
   } | null;
   readonly unreadCount: number;
   readonly isMarkedUnread: boolean;
@@ -76,16 +79,9 @@ export interface ConversationListView {
   readonly restriction: { readonly until: string } | null;
 }
 
-export interface MessageView {
-  readonly id: string;
-  readonly fromMe: boolean;
-  readonly text: string | null;
-  readonly at: string;
-  readonly status: DeliveryStatus | null;
-  readonly isRemoved: boolean;
-}
+export type { MessageView } from './message-views';
 
-interface ConversationRow {
+export interface ConversationRow {
   readonly id: string;
   readonly userAId: string;
   readonly userBId: string;
@@ -110,6 +106,7 @@ interface LastMessageRow {
   readonly deliveredAt: Date | null;
   readonly seenAt: Date | null;
   readonly removedAt: Date | null;
+  readonly deletedAt: Date | null;
 }
 
 const CONVERSATION_FIELDS = {
@@ -257,14 +254,17 @@ export class MessagesService {
       take: limit + 1,
     });
     const hasMore = rows.length > limit;
-    const items = rows
-      .slice(0, limit)
-      .reverse()
-      .map((row) => messageView(row, userId));
+    const items = await messageViews(this.prisma, rows.slice(0, limit).reverse(), userId);
     return { items, hasMore };
   }
 
-  async send(userId: string, conversationId: string, text: string): Promise<MessageView> {
+  /** `replyToId`: a message in this conversation that wasn't removed or deleted. */
+  async send(
+    userId: string,
+    conversationId: string,
+    text: string,
+    replyToId?: string,
+  ): Promise<MessageView> {
     const row = await this.member(userId, conversationId);
     const now = new Date();
     const restriction = await this.cases.activeRestriction(userId, now);
@@ -287,9 +287,24 @@ export class MessagesService {
     if (body.length === 0 || body.length > RULES.textMax) {
       throw invalidField('text', 'length', 'Write a message of up to 2000 characters.');
     }
+    if (replyToId) {
+      const quoted = await this.prisma.message.findFirst({
+        where: { id: replyToId, conversationId, removedAt: null, deletedAt: null },
+        select: { id: true },
+      });
+      if (!quoted) {
+        throw invalidField('replyToId', 'unavailable', 'You can’t reply to this message.');
+      }
+    }
     const message = await this.prisma.$transaction(async (tx) => {
       const created = await tx.message.create({
-        data: { conversationId, senderId: userId, body, createdAt: now },
+        data: {
+          conversationId,
+          senderId: userId,
+          body,
+          createdAt: now,
+          replyToId: replyToId ?? null,
+        },
       });
       await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } });
       // Archived chats stay archived; the sender has read everything up to their own message.
@@ -305,7 +320,9 @@ export class MessagesService {
       senderId: userId,
       recipientId: partnerId,
     });
-    return messageView(message, userId);
+    const [view] = await messageViews(this.prisma, [message], userId);
+    if (!view) throw messageNotFound();
+    return view;
   }
 
   /** Marks the other person's messages seen and clears "marked unread". */
@@ -419,7 +436,8 @@ export class MessagesService {
 
   // Helpers
 
-  private async member(userId: string, conversationId: string): Promise<ConversationRow> {
+  /** The conversation, when this person is in it (404 otherwise). */
+  async member(userId: string, conversationId: string): Promise<ConversationRow> {
     const row = await this.prisma.conversation.findFirst({
       where: {
         id: conversationId,
@@ -497,7 +515,8 @@ export class MessagesService {
     await this.events.messagesDelivered(waiting);
   }
 
-  private async writeCheck(
+  /** Why this person can't write to the other now; null when they can. */
+  async writeCheck(
     userId: string,
     partnerId: string,
     now: Date,
@@ -603,10 +622,11 @@ export class MessagesService {
           lastMessage: last
             ? {
                 id: last.id,
-                text: last.removedAt ? null : last.body,
+                text: last.removedAt || last.deletedAt ? null : last.body,
                 at: last.createdAt.toISOString(),
                 fromMe: last.senderId === userId,
                 status: last.senderId === userId ? deliveryStatus(last) : null,
+                isDeleted: last.removedAt === null && last.deletedAt !== null,
               }
             : null,
           unreadCount: unread.get(row.id) ?? 0,
@@ -637,10 +657,12 @@ export class MessagesService {
         delivered_at: Date | null;
         seen_at: Date | null;
         removed_at: Date | null;
+        deleted_at: Date | null;
       }[]
     >`
       SELECT DISTINCT ON (m.conversation_id)
-        m.id, m.conversation_id, m.sender_id, m.body, m.created_at, m.delivered_at, m.seen_at, m.removed_at
+        m.id, m.conversation_id, m.sender_id, m.body, m.created_at, m.delivered_at, m.seen_at,
+        m.removed_at, m.deleted_at
       FROM messages m
       WHERE m.conversation_id = ANY(${[...ids]}::uuid[])
         AND NOT EXISTS (
@@ -659,6 +681,7 @@ export class MessagesService {
           deliveredAt: row.delivered_at,
           seenAt: row.seen_at,
           removedAt: row.removed_at,
+          deletedAt: row.deleted_at,
         },
       ]),
     );
@@ -689,27 +712,4 @@ function matchesFilter(view: ConversationView, filter: ConversationFilter): bool
   if (filter === 'archived') return view.isArchived;
   if (filter === 'unread') return isUnread(view);
   return !view.isArchived;
-}
-
-export function messageView(
-  row: {
-    id: string;
-    senderId: string;
-    body: string;
-    createdAt: Date;
-    deliveredAt: Date | null;
-    seenAt: Date | null;
-    removedAt: Date | null;
-  },
-  userId: string,
-): MessageView {
-  const fromMe = row.senderId === userId;
-  return {
-    id: row.id,
-    fromMe,
-    text: row.removedAt ? null : row.body,
-    at: row.createdAt.toISOString(),
-    status: fromMe ? deliveryStatus(row) : null,
-    isRemoved: row.removedAt !== null,
-  };
 }

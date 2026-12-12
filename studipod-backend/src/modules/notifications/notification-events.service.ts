@@ -131,6 +131,13 @@ export class NotificationEvents {
     this.realtime.conversationUpdated(userId, { conversationId });
   }
 
+  /** Edited, deleted for everyone or reacted to: both people's apps load it again. */
+  messageChanged(userIds: readonly string[], conversationId: string, messageId: string): void {
+    for (const userId of new Set(userIds)) {
+      this.realtime.messageUpdated(userId, { conversationId, messageId });
+    }
+  }
+
   /** Deleted for me: only this person. */
   messageHidden(userId: string, conversationId: string, messageId: string): void {
     this.realtime.messageUpdated(userId, { conversationId, messageId });

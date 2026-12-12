@@ -10,7 +10,7 @@ export const MESSAGES_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: 'VALIDATION_FAILED',
     message: 'Some fields are missing or invalid.',
-    when: 'A field is missing or not allowed: empty or too long text, a reason not offered for this kind of report, details missing for "other", or a message that isn’t the other person’s in this conversation. `details[]` names the field.',
+    when: 'A field is missing or not allowed: empty or too long text, a reply to a message that was removed or deleted, an emoji not offered, a reason not offered for this kind of report, details missing for "other", or a message that isn’t the other person’s in this conversation. `details[]` names the field.',
   },
   unauthenticated: ONBOARDING_DOC_ERRORS.unauthenticated,
   rateLimited: ONBOARDING_DOC_ERRORS.rateLimited,
@@ -32,6 +32,12 @@ export const MESSAGES_DOC_ERRORS = {
     message: 'You can’t send messages for now.',
     when: 'Moderation paused messaging for this candidate. `meta.until` says when it ends.',
     meta: { until: '2026-12-19T10:00:00.000Z' },
+  },
+  notEditable: {
+    status: HttpStatus.FORBIDDEN,
+    code: CODES.notEditable,
+    message: 'Messages can be edited for 15 minutes after sending.',
+    when: 'It isn’t the candidate’s own message (edit, delete for everyone), it was removed or deleted for everyone, or the time to change it has passed (15 minutes to edit, 24 hours to delete for everyone).',
   },
   sendRateLimited: {
     status: HttpStatus.TOO_MANY_REQUESTS,

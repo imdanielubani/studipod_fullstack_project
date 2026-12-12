@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -25,7 +26,9 @@ import { CandidateAuthGuard, CurrentCandidate } from '../candidate-auth/candidat
 import type { AuthenticatedCandidate } from '../candidate-auth/candidate-session.service';
 import {
   ConversationsQueryDto,
+  EditMessageDto,
   MessagesQueryDto,
+  ReactionDto,
   PresenceSettingsDto,
   SearchMessagesQueryDto,
   ReportMessagesDto,
@@ -42,6 +45,7 @@ import {
   SearchPageDoc,
   UnreadDoc,
 } from './dto/messages.responses';
+import { MessageChangesService } from './message-changes.service';
 import { MessageSearchService, type SearchPageView } from './message-search.service';
 import { MESSAGES_DOC_ERRORS as E } from './messages.docs';
 import {
@@ -58,8 +62,9 @@ const UUID = new ParseUUIDPipe();
 
 /**
  * Webapp Messages: one-to-one conversations between partners, delivery ticks, read, mute,
- * archive, delete for me (with undo), search, online status, and reporting from chat. Blocking from chat uses
- * POST /v1/partners/blocks with source "messages". Every route needs the candidate access token.
+ * archive, replies, edit, delete for me (with undo) and for everyone, reactions, search,
+ * online status, and reporting from chat. Blocking from chat uses POST /v1/partners/blocks
+ * with source "messages". Every route needs the candidate access token.
  */
 @ApiTags('Messages')
 @ApiBearerAuth('candidateAccessToken')
@@ -69,6 +74,7 @@ export class MessagesController {
   constructor(
     private readonly messages: MessagesService,
     private readonly searcher: MessageSearchService,
+    private readonly changes: MessageChangesService,
   ) {}
 
   @Get('conversations')
@@ -190,7 +196,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Send a message',
     description:
-      'Text of 1 to 2000 characters, at most 30 messages a minute. Archived chats stay archived.',
+      'Text of 1 to 2000 characters, at most 30 messages a minute. Archived chats stay archived. `replyToId` quotes an earlier message of this conversation.',
   })
   @ApiDataResponse(HttpStatus.CREATED, MessageDoc, 'The message, status "sent".')
   @ApiErrorResponses(
@@ -206,7 +212,98 @@ export class MessagesController {
     @Param('id', UUID) id: string,
     @Body() body: SendMessageDto,
   ): Promise<MessageView> {
-    return this.messages.send(candidate.id, id, body.text);
+    return this.messages.send(candidate.id, id, body.text, body.replyToId);
+  }
+
+  @Patch('conversations/:id/messages/:messageId')
+  @CONVERSATION_ID
+  @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
+  @ApiOperation({
+    summary: 'Edit a message',
+    description:
+      'Changes the text of the candidate’s own message, for 15 minutes after sending, with the same rules as sending. Both people see "Edited". The earlier text is kept for Moderation only.',
+  })
+  @ApiDataResponse(HttpStatus.OK, MessageDoc, 'The message as edited.')
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.notFound,
+    E.notEditable,
+    E.notAllowed,
+    E.restricted,
+    E.rateLimited,
+  )
+  edit(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Param('messageId', UUID) messageId: string,
+    @Body() body: EditMessageDto,
+  ): Promise<MessageView> {
+    return this.changes.edit(candidate.id, id, messageId, body.text);
+  }
+
+  @Delete('conversations/:id/messages/:messageId/everyone')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @CONVERSATION_ID
+  @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
+  @ApiOperation({
+    summary: 'Delete for everyone',
+    description:
+      'The candidate’s own message, for 24 hours after sending: both people see "This message was deleted" and its reactions go. Can’t be undone. The text is kept for Moderation only. Doing it again changes nothing.',
+  })
+  @ApiNoContentResponse({ description: 'Deleted for everyone.' })
+  @ApiErrorResponses(E.unauthenticated, E.notFound, E.notEditable, E.rateLimited)
+  async deleteForEveryone(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Param('messageId', UUID) messageId: string,
+  ): Promise<void> {
+    await this.changes.deleteForEveryone(candidate.id, id, messageId);
+  }
+
+  @Put('conversations/:id/messages/:messageId/reaction')
+  @CONVERSATION_ID
+  @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
+  @ApiOperation({
+    summary: 'React to a message',
+    description:
+      'One emoji per person per message (👍 ❤️ 😂 😮 😢 🙏); a new one replaces the candidate’s earlier one. Not on removed or deleted messages, and only while the candidate can still write to this person.',
+  })
+  @ApiDataResponse(HttpStatus.OK, MessageDoc, 'The message with its reactions.')
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.notFound,
+    E.notEditable,
+    E.notAllowed,
+    E.restricted,
+    E.rateLimited,
+  )
+  react(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Param('messageId', UUID) messageId: string,
+    @Body() body: ReactionDto,
+  ): Promise<MessageView> {
+    return this.changes.react(candidate.id, id, messageId, body.emoji);
+  }
+
+  @Delete('conversations/:id/messages/:messageId/reaction')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @CONVERSATION_ID
+  @ApiParam({ name: 'messageId', example: EXAMPLE_ID })
+  @ApiOperation({
+    summary: 'Remove my reaction',
+    description: 'Takes the candidate’s reaction away. Nothing changes if there was none.',
+  })
+  @ApiNoContentResponse({ description: 'Removed.' })
+  @ApiErrorResponses(E.unauthenticated, E.notFound, E.rateLimited)
+  async unreact(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Param('messageId', UUID) messageId: string,
+  ): Promise<void> {
+    await this.changes.unreact(candidate.id, id, messageId);
   }
 
   @Post('conversations/:id/read')

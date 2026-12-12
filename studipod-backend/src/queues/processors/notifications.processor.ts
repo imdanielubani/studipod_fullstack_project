@@ -116,6 +116,7 @@ export class NotificationsProcessor {
         conversationId,
         senderId: { not: userId },
         removedAt: null,
+        deletedAt: null,
         hides: { none: { userId } },
         ...(member.lastReadAt ? { createdAt: { gt: member.lastReadAt } } : {}),
       },

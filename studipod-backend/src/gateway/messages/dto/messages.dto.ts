@@ -18,6 +18,7 @@ import {
   CONVERSATION_FILTERS,
   MESSAGING_RULES,
   type ConversationFilter,
+  type MessageReactionEmoji,
 } from '../../../modules/messaging/messaging.constants';
 import {
   MODERATION_RULES,
@@ -73,6 +74,39 @@ export class SendMessageDto {
   @MinLength(1)
   @MaxLength(MESSAGING_RULES.textMax)
   text!: string;
+
+  @ApiPropertyOptional({
+    example: ID,
+    description:
+      'Replies to this message in the same conversation (not one removed or deleted for everyone).',
+  })
+  @IsOptional()
+  @IsUUID()
+  replyToId?: string;
+}
+
+export class EditMessageDto {
+  @ApiProperty({
+    example: 'Are we still on for 8pm?',
+    minLength: 1,
+    maxLength: MESSAGING_RULES.textMax,
+    description: 'The new text. Allowed for 15 minutes after sending, on your own messages.',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(MESSAGING_RULES.textMax)
+  text!: string;
+}
+
+export class ReactionDto {
+  @ApiProperty({
+    enum: MESSAGING_RULES.reactions,
+    example: '👍',
+    description: 'One reaction per person per message; a new one replaces yours.',
+  })
+  @IsIn(MESSAGING_RULES.reactions)
+  emoji!: MessageReactionEmoji;
 }
 
 export class UpdateConversationDto {

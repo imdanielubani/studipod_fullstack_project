@@ -1,6 +1,7 @@
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { LightMyRequestResponse } from 'fastify';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { RealtimePublisher } from '../../src/websocket/realtime-publisher';
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
 
 const API = '/api/v1';
@@ -12,7 +13,7 @@ jest.setTimeout(120_000);
 let t: TestApp;
 let candidateSessions: CandidateSessionService;
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 function call(
   method: Method,
   path: string,
@@ -48,7 +49,13 @@ interface Person {
 interface Conversation {
   id: string;
   partner: { id: string; fullName: string; firstName: string; initials: string };
-  lastMessage: { id: string; text: string | null; fromMe: boolean; status: string | null } | null;
+  lastMessage: {
+    id: string;
+    text: string | null;
+    fromMe: boolean;
+    status: string | null;
+    isDeleted: boolean;
+  } | null;
   unreadCount: number;
   isMarkedUnread: boolean;
   isMuted: boolean;
@@ -71,6 +78,16 @@ interface Message {
   text: string | null;
   status: string | null;
   isRemoved: boolean;
+  isDeleted: boolean;
+  editedAt: string | null;
+  replyTo: {
+    id: string;
+    fromMe: boolean;
+    text: string | null;
+    isRemoved: boolean;
+    isDeleted: boolean;
+  } | null;
+  reactions: { emoji: string; count: number; isMine: boolean }[];
 }
 
 async function candidate(firstName: string, lastName: string): Promise<Person> {
@@ -540,6 +557,208 @@ describe('Messages', () => {
     expect(invalid.statusCode).toBe(400);
   });
 
+  it('lets the sender edit for 15 minutes, keeping the earlier text for Moderation only', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const id = await open(amara, chidi);
+    const message = await send(amara, id, 'See you at 7');
+    const updated = jest.spyOn(t.app.get(RealtimePublisher), 'messageUpdated');
+    const path = `/messages/conversations/${id}/messages/${message.id}`;
+
+    const edited = await call('PATCH', path, amara.token, { text: '  See you at 8  ' });
+    expect(edited.statusCode).toBe(200);
+    expect(data<Message>(edited)).toMatchObject({
+      id: message.id,
+      text: 'See you at 8',
+      editedAt: expect.any(String) as string,
+    });
+    expect(updated.mock.calls.map(([userId]) => userId).sort()).toEqual(
+      [amara.id, chidi.id].sort(),
+    );
+    updated.mockRestore();
+    expect((await thread(chidi, id)).items[0]).toMatchObject({
+      text: 'See you at 8',
+      editedAt: expect.any(String) as string,
+    });
+    expect((await list(chidi)).items[0]?.lastMessage?.text).toBe('See you at 8');
+    expect(await t.prisma.messageEdit.findMany({ select: { body: true } })).toEqual([
+      { body: 'See you at 7' },
+    ]);
+    // Search finds the words it has now, not the earlier ones.
+    const found = async (q: string) =>
+      data<{ items: unknown[] }>(
+        await call('GET', `/messages/search?q=${encodeURIComponent(q)}`, chidi.token),
+      ).items.length;
+    expect(await found('at 8')).toBe(1);
+    expect(await found('at 7')).toBe(0);
+
+    const theirs = await call('PATCH', path, chidi.token, { text: 'Mine now' });
+    expect(theirs.statusCode).toBe(403);
+    expect(errorOf(theirs).code).toBe('messages.not_editable');
+    expect((await call('PATCH', path, amara.token, { text: '   ' })).statusCode).toBe(400);
+    await t.prisma.message.update({
+      where: { id: message.id },
+      data: { createdAt: new Date(Date.now() - 16 * 60_000) },
+    });
+    const late = await call('PATCH', path, amara.token, { text: 'Too late' });
+    expect(late.statusCode).toBe(403);
+    expect(errorOf(late).code).toBe('messages.not_editable');
+    // Only while they can still write to each other.
+    const fresh = await send(amara, id, 'Another one');
+    await t.prisma.userBlock.create({
+      data: { blockerId: chidi.id, blockedId: amara.id, source: 'MESSAGES' },
+    });
+    const blocked = await call(
+      'PATCH',
+      `/messages/conversations/${id}/messages/${fresh.id}`,
+      amara.token,
+      { text: 'Changed' },
+    );
+    expect(errorOf(blocked).code).toBe('messages.not_allowed');
+  });
+
+  it('deletes for everyone within 24 hours, for both people, and leaves it out of search', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const id = await open(amara, chidi);
+    const message = await send(amara, id, 'Wrong chat, sorry');
+    const path = `/messages/conversations/${id}/messages/${message.id}`;
+    await call('PUT', `${path}/reaction`, chidi.token, { emoji: '😂' });
+
+    const theirs = await call('DELETE', `${path}/everyone`, chidi.token);
+    expect(theirs.statusCode).toBe(403);
+    expect(errorOf(theirs).code).toBe('messages.not_editable');
+    expect((await call('DELETE', `${path}/everyone`, amara.token)).statusCode).toBe(204);
+    expect((await call('DELETE', `${path}/everyone`, amara.token)).statusCode).toBe(204);
+
+    for (const person of [amara, chidi]) {
+      expect((await thread(person, id)).items[0]).toMatchObject({
+        id: message.id,
+        text: null,
+        isDeleted: true,
+        isRemoved: false,
+        editedAt: null,
+        reactions: [],
+      });
+      expect((await list(person)).items[0]?.lastMessage).toMatchObject({
+        text: null,
+        isDeleted: true,
+      });
+    }
+    // Kept for Moderation; nobody else sees the words.
+    expect(await t.prisma.message.findUniqueOrThrow({ where: { id: message.id } })).toMatchObject({
+      body: 'Wrong chat, sorry',
+      deletedAt: expect.any(Date) as Date,
+    });
+    expect(await t.prisma.messageReaction.count()).toBe(0);
+    expect(
+      data<{ items: unknown[] }>(await call('GET', '/messages/search?q=wrong', chidi.token)).items,
+    ).toEqual([]);
+    expect((await call('PATCH', path, amara.token, { text: 'Back' })).statusCode).toBe(403);
+
+    const old = await send(amara, id, 'From yesterday');
+    await t.prisma.message.update({
+      where: { id: old.id },
+      data: { createdAt: new Date(Date.now() - DAY - 60_000) },
+    });
+    const late = await call(
+      'DELETE',
+      `/messages/conversations/${id}/messages/${old.id}/everyone`,
+      amara.token,
+    );
+    expect(late.statusCode).toBe(403);
+    expect(errorOf(late).code).toBe('messages.not_editable');
+  });
+
+  it('keeps one reaction per person, which either can change or take back', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const id = await open(amara, chidi);
+    const message = await send(amara, id, 'Passed my viva!');
+    const path = `/messages/conversations/${id}/messages/${message.id}/reaction`;
+
+    const reacted = await call('PUT', path, chidi.token, { emoji: '👍' });
+    expect(reacted.statusCode).toBe(200);
+    expect(data<Message>(reacted).reactions).toEqual([{ emoji: '👍', count: 1, isMine: true }]);
+    await call('PUT', path, chidi.token, { emoji: '❤️' });
+    await call('PUT', path, amara.token, { emoji: '❤️' });
+    expect((await thread(amara, id)).items[0]?.reactions).toEqual([
+      { emoji: '❤️', count: 2, isMine: true },
+    ]);
+    expect((await call('PUT', path, amara.token, { emoji: '🍕' })).statusCode).toBe(400);
+
+    expect((await call('DELETE', path, amara.token)).statusCode).toBe(204);
+    expect((await call('DELETE', path, amara.token)).statusCode).toBe(204);
+    expect((await thread(amara, id)).items[0]?.reactions).toEqual([
+      { emoji: '❤️', count: 1, isMine: false },
+    ]);
+    const stranger = await candidate('Ben', 'Turner');
+    expect((await call('PUT', path, stranger.token, { emoji: '👍' })).statusCode).toBe(404);
+    await t.prisma.userBlock.create({
+      data: { blockerId: amara.id, blockedId: chidi.id, source: 'MESSAGES' },
+    });
+    const blocked = await call('PUT', path, chidi.token, { emoji: '😮' });
+    expect(errorOf(blocked).code).toBe('messages.not_allowed');
+  });
+
+  it('replies to a message of the same conversation and shows what it quotes', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const ben = await candidate('Ben', 'Turner');
+    await partners(amara, chidi);
+    await partners(amara, ben);
+    const id = await open(amara, chidi);
+    const other = await open(amara, ben);
+    const question = await send(chidi, id, 'Shall we do Physiology next?');
+    const elsewhere = await send(ben, other, 'Hello');
+
+    const replied = await call('POST', `/messages/conversations/${id}/messages`, amara.token, {
+      text: 'Yes, Thursday?',
+      replyToId: question.id,
+    });
+    expect(replied.statusCode).toBe(201);
+    const reply = data<Message>(replied);
+    expect(reply.replyTo).toEqual({
+      id: question.id,
+      fromMe: false,
+      text: 'Shall we do Physiology next?',
+      isRemoved: false,
+      isDeleted: false,
+    });
+    expect((await thread(chidi, id)).items.at(-1)?.replyTo).toMatchObject({
+      id: question.id,
+      fromMe: true,
+    });
+
+    const wrong = await call('POST', `/messages/conversations/${id}/messages`, amara.token, {
+      text: 'Hm',
+      replyToId: elsewhere.id,
+    });
+    expect(wrong.statusCode).toBe(400);
+    expect(errorOf(wrong).details).toEqual([{ field: 'replyToId', issue: 'unavailable' }]);
+
+    await call(
+      'DELETE',
+      `/messages/conversations/${id}/messages/${question.id}/everyone`,
+      chidi.token,
+    );
+    expect((await thread(amara, id)).items.at(-1)?.replyTo).toEqual({
+      id: question.id,
+      fromMe: false,
+      text: null,
+      isRemoved: false,
+      isDeleted: true,
+    });
+    const toDeleted = await call('POST', `/messages/conversations/${id}/messages`, amara.token, {
+      text: 'Hm',
+      replyToId: question.id,
+    });
+    expect(errorOf(toDeleted).details).toEqual([{ field: 'replyToId', issue: 'unavailable' }]);
+  });
+
   it('documents every endpoint under the Messages tag', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const expected: Record<string, string[]> = {
@@ -548,7 +767,9 @@ describe('Messages', () => {
       '/api/v1/messages/conversations/{id}': ['get', 'patch'],
       '/api/v1/messages/conversations/{id}/messages': ['get', 'post'],
       '/api/v1/messages/conversations/{id}/read': ['post'],
-      '/api/v1/messages/conversations/{id}/messages/{messageId}': ['delete'],
+      '/api/v1/messages/conversations/{id}/messages/{messageId}': ['patch', 'delete'],
+      '/api/v1/messages/conversations/{id}/messages/{messageId}/everyone': ['delete'],
+      '/api/v1/messages/conversations/{id}/messages/{messageId}/reaction': ['put', 'delete'],
       '/api/v1/messages/reports': ['post'],
       '/api/v1/messages/search': ['get'],
       '/api/v1/messages/presence': ['get', 'patch'],
