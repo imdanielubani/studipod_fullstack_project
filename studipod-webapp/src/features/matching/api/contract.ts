@@ -1,0 +1,238 @@
+/**
+ * Find partners (studipod-backend `GET/POST /partners…`, Swagger tag "Find partners").
+ * Names are full names; fields a candidate chose to hide arrive empty or null.
+ */
+
+export const FACTOR_KEYS = [
+  'exam',
+  'availability',
+  'subjects',
+  'weakAreas',
+  'profession',
+  'timezone',
+] as const;
+export type FactorKey = (typeof FACTOR_KEYS)[number];
+
+export const SORT_OPTIONS = ['best', 'online', 'sessions', 'newest'] as const;
+export type SortOption = (typeof SORT_OPTIONS)[number];
+
+export const TIMEZONE_RANGES = ['any', 'near', 'same'] as const;
+export type TimezoneRange = (typeof TIMEZONE_RANGES)[number];
+
+export const RATINGS = ['excellent', 'veryGood', 'good', 'fair'] as const;
+export type Rating = (typeof RATINGS)[number];
+
+export const RELATIONS = ['none', 'requested', 'received', 'connected'] as const;
+/** How the signed-in candidate and this person are linked. */
+export type Relation = (typeof RELATIONS)[number];
+
+/** Where a block was made; Settings › Blocked users says it back. */
+export const BLOCK_SOURCES = ['partners', 'discover', 'profile', 'messages', 'requests'] as const;
+export type BlockSource = (typeof BLOCK_SOURCES)[number];
+
+export const REPORT_REASONS = [
+  'offensive',
+  'harassment',
+  'no-show',
+  'fake',
+  'spam',
+  'other',
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+export type Option = { id: string; label: string };
+export type CodeOption = { code: string; label: string };
+
+export type DiscoverDefaults = {
+  matchSchedule: boolean;
+  timezone: TimezoneRange;
+  onlyMyCountry: boolean;
+};
+
+/** The rules set on the admin dashboard (Matching › Configuration) that the page follows. */
+export type PartnersRules = {
+  pageSize: number;
+  sortOptions: SortOption[];
+  discoverDefaults: DiscoverDefaults;
+  /** "± N hours" for the near timezone range. */
+  nearTimezoneHours: number;
+  noteMaxLength: number;
+  requestExpiryDays: number;
+};
+
+/** Connection requests and invitations allowed this week. */
+export type Allowance = { limit: number; used: number; resetsAt: string };
+
+export type PartnersOverview = {
+  emailVerified: boolean;
+  /** ISO 3166 alpha-2. */
+  homeCountry: string;
+  myExams: { id: string; name: string }[];
+  options: {
+    educationLevels: Option[];
+    languages: CodeOption[];
+    countries: CodeOption[];
+  };
+  rules: PartnersRules;
+  allowance: Allowance;
+  counts: { partners: number; received: number };
+};
+
+export type Reason = { kind: 'check' | 'time'; text: string };
+
+export type CandidateCard = {
+  id: string;
+  name: string;
+  firstName: string;
+  initials: string;
+  photoUrl: string | null;
+  profession: string;
+  city: string;
+  countryCode: string;
+  countryLabel: string;
+  /** Whole hours from GMT, right now. */
+  gmtOffset: number;
+  /** Their local time, "HH:mm". */
+  localTime: string;
+  match: number;
+  rating: Rating;
+  isOnline: boolean;
+  sessions: number;
+  joinedAt: string;
+  examId: string;
+  reasons: Reason[];
+  relation: Relation;
+};
+
+export type MatchFactor = { key: FactorKey; score: number; detail: string };
+
+export type CandidateProfile = CandidateCard & {
+  specialty: string;
+  educationLevel: string | null;
+  /** Language names. */
+  languages: string[];
+  memberSince: string;
+  /** `date` is "Sep 2027", or null when they hide it. */
+  exam: { id: string; name: string; date: string | null };
+  about: string | null;
+  subjects: string[];
+  weakAreas: string[];
+  factors: MatchFactor[];
+  /** ISO dates. */
+  examDays: string[];
+  attendance: { attended: number; booked: number } | null;
+  replyTime: string | null;
+  connectedSince: string | null;
+  sessionsTogether: number;
+  /** The pending request between the two of you, either way. */
+  requestId: string | null;
+};
+
+export type RequestPerson = Pick<
+  CandidateCard,
+  | 'id'
+  | 'name'
+  | 'firstName'
+  | 'initials'
+  | 'photoUrl'
+  | 'profession'
+  | 'city'
+  | 'gmtOffset'
+  | 'match'
+>;
+
+export type ReceivedRequest = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  note: string | null;
+  candidate: RequestPerson;
+};
+
+export type SentRequest = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  candidate: RequestPerson;
+};
+
+export type PartnerRequests = { received: ReceivedRequest[]; sent: SentRequest[] };
+
+export type Partner = {
+  /** The other candidate's user id. */
+  id: string;
+  name: string;
+  firstName: string;
+  initials: string;
+  photoUrl: string | null;
+  profession: string;
+  city: string;
+  examName: string | null;
+  since: string;
+  sessions: number;
+};
+
+export type BlockedUser = {
+  userId: string;
+  name: string;
+  initials: string;
+  photoUrl: string | null;
+  blockedAt: string;
+  source: BlockSource;
+};
+
+export type DiscoverQuery = {
+  examId: string;
+  matchSchedule: boolean;
+  timezone: TimezoneRange;
+  education: string[];
+  /** Language code, or null for any. */
+  language: string | null;
+  /** Country code, or null for every country. */
+  country: string | null;
+  onlyMyCountry: boolean;
+  q: string;
+  sort: SortOption;
+  offset: number;
+  limit: number;
+};
+
+export type DiscoverPage = { total: number; items: CandidateCard[] };
+
+export type NewRequest = { recipientId: string; examId: string; note?: string };
+
+export type NewReport = {
+  userId: string;
+  reason: ReportReason;
+  details?: string;
+  alsoBlock: boolean;
+};
+
+export const PARTNERS_ERROR_CODES = {
+  unavailable: 'PARTNERS_UNAVAILABLE',
+  emailNotVerified: 'EMAIL_NOT_VERIFIED',
+  limitReached: 'REQUEST_LIMIT_REACHED',
+  alreadyConnected: 'ALREADY_CONNECTED',
+  alreadyRequested: 'ALREADY_REQUESTED',
+  cooldown: 'REQUEST_COOLDOWN',
+  notFound: 'PARTNER_NOT_FOUND',
+  requestNotFound: 'REQUEST_NOT_FOUND',
+  requestNotPending: 'REQUEST_NOT_PENDING',
+} as const;
+
+export interface PartnersApi {
+  overview(): Promise<PartnersOverview>;
+  discover(query: DiscoverQuery): Promise<DiscoverPage>;
+  profile(id: string): Promise<CandidateProfile>;
+  sendRequest(input: NewRequest): Promise<SentRequest>;
+  listRequests(): Promise<PartnerRequests>;
+  acceptRequest(id: string): Promise<Partner>;
+  declineRequest(id: string): Promise<void>;
+  withdrawRequest(id: string): Promise<void>;
+  listPartners(): Promise<Partner[]>;
+  removePartner(userId: string): Promise<void>;
+  listBlocks(): Promise<BlockedUser[]>;
+  block(userId: string, source: BlockSource): Promise<void>;
+  unblock(userId: string): Promise<void>;
+  report(input: NewReport): Promise<void>;
+}

@@ -1,24 +1,29 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { gmtLabel, type Candidate, type PartnerRequest } from '../../lib/sample-partners';
+import type { ReceivedRequest, SentRequest } from '../../api/contract';
+import { gmtLabel, toneFor } from '../../lib/discover-filters';
 import { CARD, PersonAvatar, Pill } from '../partner-bits';
 
 type RequestsViewProps = {
-  received: readonly PartnerRequest[];
+  received: readonly ReceivedRequest[];
   /** Requests this candidate sent from Discover, still waiting for an answer. */
-  sent: readonly Candidate[];
-  onAccept: (request: PartnerRequest) => void;
-  onDecline: (request: PartnerRequest) => void;
+  sent: readonly SentRequest[];
+  /** How long requests stay open (set on the admin dashboard). */
+  expiryDays: number;
+  onAccept: (request: ReceivedRequest) => void;
+  onDecline: (request: ReceivedRequest) => void;
   onViewProfile: (id: string) => void;
-  onWithdraw: (candidate: Candidate) => void;
+  onWithdraw: (request: SentRequest) => void;
 };
+
+const DAY_MS = 86_400_000;
 
 function Panel({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   const titleId = useId();
@@ -59,12 +64,18 @@ function EmptyLine({ title, body }: { title: string; body: string }) {
 export function RequestsView({
   received,
   sent,
+  expiryDays,
   onAccept,
   onDecline,
   onViewProfile,
   onWithdraw,
 }: RequestsViewProps) {
   const t = useTranslations('Partners.requests');
+  const format = useFormatter();
+  const now = useNow({ updateInterval: 60_000 });
+  const ago = (iso: string) => format.relativeTime(new Date(iso), now);
+  const daysLeft = (iso: string) =>
+    Math.max(1, Math.ceil((Date.parse(iso) - now.getTime()) / DAY_MS));
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
@@ -80,26 +91,38 @@ export function RequestsView({
                 className="flex flex-col gap-3 py-4 first:pt-0 md:flex-row md:items-start md:gap-4"
               >
                 <div className="flex min-w-0 flex-1 gap-3">
-                  <PersonAvatar initials={request.initials} tone={request.tone} size={44} />
+                  <PersonAvatar
+                    initials={request.candidate.initials}
+                    tone={toneFor(request.candidate.id)}
+                    photoUrl={request.candidate.photoUrl}
+                    size={44}
+                  />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-body-md font-medium text-fg">{request.name}</span>
-                      <Pill tone="success">{t('meta', { percent: request.match })}</Pill>
-                      <span className="text-caption text-fg-tertiary">{request.sentAgo}</span>
+                      <span className="text-body-md font-medium text-fg">
+                        {request.candidate.name}
+                      </span>
+                      <Pill tone="success">{t('meta', { percent: request.candidate.match })}</Pill>
+                      <span className="text-caption text-fg-tertiary">
+                        {ago(request.createdAt)}
+                      </span>
                     </p>
                     <p className="text-caption text-fg-secondary">
                       {t('details', {
-                        profession: request.profession,
-                        city: request.city,
-                        gmt: gmtLabel(request.gmtOffset),
+                        profession: request.candidate.profession,
+                        city: request.candidate.city,
+                        gmt: gmtLabel(request.candidate.gmtOffset),
                       })}
                     </p>
-                    <blockquote className="mt-1 rounded-lg bg-canvas px-3 py-2 text-body-sm text-fg-secondary">
-                      “{request.message}”
-                    </blockquote>
+                    {request.note ? (
+                      <blockquote className="mt-1 rounded-lg bg-canvas px-3 py-2 text-body-sm break-words text-fg-secondary">
+                        “{request.note}”
+                      </blockquote>
+                    ) : null}
                     <button
                       type="button"
-                      onClick={() => onViewProfile(request.id)}
+                      onClick={() => onViewProfile(request.candidate.id)}
+                      data-request-profile={request.candidate.id}
                       className="h-9 cursor-pointer self-start rounded-md text-body-sm font-medium text-link underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none md:h-7"
                     >
                       {t('viewProfile')}
@@ -111,7 +134,7 @@ export function RequestsView({
                     variant="secondary"
                     size="sm"
                     onClick={() => onDecline(request)}
-                    aria-label={t('declineLabel', { name: request.name })}
+                    aria-label={t('declineLabel', { name: request.candidate.name })}
                     className="h-11 flex-1 md:h-9 md:flex-none"
                   >
                     {t('decline')}
@@ -119,7 +142,7 @@ export function RequestsView({
                   <Button
                     size="sm"
                     onClick={() => onAccept(request)}
-                    aria-label={t('acceptLabel', { name: request.name })}
+                    aria-label={t('acceptLabel', { name: request.candidate.name })}
                     className="h-11 flex-1 md:h-9 md:flex-none"
                   >
                     <ShellIcon name="check" size={16} />
@@ -130,7 +153,7 @@ export function RequestsView({
             ))}
           </ul>
         )}
-        <p className="text-caption text-fg-tertiary">{t('note')}</p>
+        <p className="text-caption text-fg-tertiary">{t('note', { days: expiryDays })}</p>
       </Panel>
 
       <Panel title={t('sent')} count={sent.length}>
@@ -138,21 +161,29 @@ export function RequestsView({
           <EmptyLine title={t('sentEmpty')} body={t('sentEmptyBody')} />
         ) : (
           <ul className="flex flex-col divide-y divide-line">
-            {sent.map((candidate) => (
+            {sent.map((request) => (
               <li
-                key={candidate.id}
+                key={request.id}
+                data-request={request.id}
                 className="flex animate-fade-in items-center gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <PersonAvatar initials={candidate.initials} tone={candidate.tone} size={40} />
+                <PersonAvatar
+                  initials={request.candidate.initials}
+                  tone={toneFor(request.candidate.id)}
+                  photoUrl={request.candidate.photoUrl}
+                  size={40}
+                />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <p className="text-body-md font-medium text-fg">{candidate.name}</p>
-                  <p className="text-caption text-fg-tertiary">{t('sentWaiting')}</p>
+                  <p className="text-body-md font-medium text-fg">{request.candidate.name}</p>
+                  <p className="text-caption text-fg-tertiary">
+                    {t('sentWaiting', { days: daysLeft(request.expiresAt) })}
+                  </p>
                 </div>
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => onWithdraw(candidate)}
-                  aria-label={t('withdrawLabel', { name: candidate.name })}
+                  onClick={() => onWithdraw(request)}
+                  aria-label={t('withdrawLabel', { name: request.candidate.name })}
                   className="h-11 md:h-9"
                 >
                   {t('withdraw')}

@@ -16,12 +16,13 @@ type PartnersPageProps = {
 
 export default async function PartnersPage({ searchParams }: PartnersPageProps) {
   const { preview, tab } = await searchParams;
+  // `?preview=` picks a design state in development mock mode (see mock-partners-api.ts).
   const state = parsePreview(preview);
   const initialTab = parseTab(tab);
   return (
     <PageTransition>
       {/* Keyed so a navigation to another ?preview= or ?tab= starts afresh. */}
-      <FindPartners key={`${state}-${initialTab}`} preview={state} initialTab={initialTab} />
+      <FindPartners key={`${state}-${initialTab}`} initialTab={initialTab} />
     </PageTransition>
   );
 }

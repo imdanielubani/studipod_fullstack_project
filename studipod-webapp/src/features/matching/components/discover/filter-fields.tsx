@@ -8,22 +8,18 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
 import { cn } from '@/lib/utilities/cn';
 
-import {
-  EDUCATION_LEVELS,
-  FILTER_COUNTRIES,
-  LANGUAGES,
-  MY_EXAMS,
-  TIMEZONE_RANGES,
-  type CountryFilter,
-  type DiscoverFilters,
-  type Language,
-  type MyExamId,
-} from '../../lib/sample-partners';
+import { TIMEZONE_RANGES, type PartnersOverview } from '../../api/contract';
+import type { DiscoverFilters } from '../../lib/discover-filters';
 
 type FilterFieldsProps = {
   filters: DiscoverFilters;
   onChange: (patch: Partial<DiscoverFilters>) => void;
+  /** My exams, the filter options and the rules, from the backend. */
+  overview: PartnersOverview;
 };
+
+/** "Any" in the language and country menus. */
+const ANY = 'any';
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -43,14 +39,17 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
  * and the tablet and phone panel. The exam comes first: until one is chosen, the other
  * filters are greyed out and can't be changed.
  */
-export function FilterFields({ filters, onChange }: FilterFieldsProps) {
+export function FilterFields({ filters, onChange, overview }: FilterFieldsProps) {
   const t = useTranslations('Partners.filters');
   const common = useTranslations('Partners');
   const timezoneLabelId = useId();
   const examHintId = useId();
   const hasExam = filters.exam !== null;
+  const { myExams, options, rules, homeCountry } = overview;
+  const homeLabel =
+    options.countries.find((entry) => entry.code === homeCountry)?.label ?? homeCountry;
 
-  const toggleEducation = (level: DiscoverFilters['education'][number]) =>
+  const toggleEducation = (level: string) =>
     onChange({
       education: filters.education.includes(level)
         ? filters.education.filter((entry) => entry !== level)
@@ -66,9 +65,9 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
           sheetTitle={t('examSheet')}
           closeLabel={common('close')}
           isCentredOnPhone
-          options={MY_EXAMS.map((exam) => ({ value: exam.id, label: exam.name }))}
+          options={myExams.map((exam) => ({ value: exam.id, label: exam.name }))}
           value={filters.exam}
-          onChange={(value) => onChange({ exam: value as MyExamId })}
+          onChange={(value) => onChange({ exam: value })}
         />
         <p
           id={examHintId}
@@ -103,19 +102,22 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
           </p>
           <SegmentedControl
             labelledBy={timezoneLabelId}
-            options={TIMEZONE_RANGES.map((value) => ({ value, label: t(`timezones.${value}`) }))}
+            options={TIMEZONE_RANGES.map((value) => ({
+              value,
+              label: t(`timezones.${value}`, { hours: rules.nearTimezoneHours }),
+            }))}
             value={filters.timezone}
             onChange={(value) => onChange({ timezone: value })}
           />
         </div>
 
         <Group title={t('education')}>
-          {EDUCATION_LEVELS.map((level) => (
+          {options.educationLevels.map((level) => (
             <Checkbox
-              key={level}
-              label={t(`educationLevels.${level}`)}
-              checked={filters.education.includes(level)}
-              onChange={() => toggleEducation(level)}
+              key={level.id}
+              label={level.label}
+              checked={filters.education.includes(level.id)}
+              onChange={() => toggleEducation(level.id)}
             />
           ))}
         </Group>
@@ -126,9 +128,12 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
           sheetTitle={t('languageSheet')}
           closeLabel={common('close')}
           isCentredOnPhone
-          options={LANGUAGES.map((value) => ({ value, label: t(`languages.${value}`) }))}
-          value={filters.language}
-          onChange={(value) => onChange({ language: value as Language })}
+          options={[
+            { value: ANY, label: t('languages.any') },
+            ...options.languages.map((entry) => ({ value: entry.code, label: entry.label })),
+          ]}
+          value={filters.language ?? ANY}
+          onChange={(value) => onChange({ language: value === ANY ? null : value })}
         />
 
         <div className="flex flex-col gap-3">
@@ -138,12 +143,15 @@ export function FilterFields({ filters, onChange }: FilterFieldsProps) {
             sheetTitle={t('countrySheet')}
             closeLabel={common('close')}
             isCentredOnPhone
-            options={FILTER_COUNTRIES.map((value) => ({ value, label: t(`countries.${value}`) }))}
-            value={filters.country}
-            onChange={(value) => onChange({ country: value as CountryFilter })}
+            options={[
+              { value: ANY, label: t('countries.all') },
+              ...options.countries.map((entry) => ({ value: entry.code, label: entry.label })),
+            ]}
+            value={filters.country ?? ANY}
+            onChange={(value) => onChange({ country: value === ANY ? null : value })}
           />
           <Checkbox
-            label={t('onlyMyCountry', { country: 'UK' })}
+            label={t('onlyMyCountry', { country: homeLabel })}
             checked={filters.onlyMyCountry}
             onChange={(event) => onChange({ onlyMyCountry: event.target.checked })}
           />

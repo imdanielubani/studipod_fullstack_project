@@ -1,70 +1,146 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode } from 'react';
 
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { gmtLabel, MY_EXAMS, type Candidate } from '../../lib/sample-partners';
+import type { CandidateProfile } from '../../api/contract';
+import { gmtLabel, toneFor } from '../../lib/discover-filters';
 import { PersonAvatar, Pill } from '../partner-bits';
 import { CompatibilityPanel } from './compatibility-panel';
 import { ExamDaysCalendar } from './exam-days-calendar';
 
-export type ProfileRelation =
-  { kind: 'none' } | { kind: 'requested' } | { kind: 'connected'; since: string; sessions: number };
-
 type ProfileDialogProps = {
-  profile: Candidate | null;
-  relation: ProfileRelation;
+  open: boolean;
+  /** The profile once loaded; the last one stays while the popup closes. */
+  profile: CandidateProfile | undefined;
+  status: 'loading' | 'error' | 'ready';
+  onRetry?: () => void;
   onClose: () => void;
-  onConnect: (profile: Candidate) => void;
+  onConnect: (profile: CandidateProfile) => void;
+  /** They asked you first: the action opens Requests. */
+  onRespond?: () => void;
   /** Opened from their conversation: Message is left out, Book a session stays. */
   isInConversation?: boolean;
 };
 
 /**
  * A candidate's profile (design "profile preview (popup)"): a centred 880px popup on
- * tablet and desktop, a tall centred card on phones (scrolling inside). Header with the online and exam pills, three
- * stats, about, subjects, weak areas and their exam days on the left; compatibility and
- * why you match on the right. Not connected: Message is locked and Connect is the action.
- * Connected (design "profile, connected partner"): Message and Book a session.
+ * tablet and desktop, a tall centred card on phones (scrolling inside). Header with the
+ * online and exam pills, their stats, about, subjects, weak areas and their exam days on
+ * the left; compatibility and why you match on the right. Only what they share is shown.
+ * Not connected: Message is locked and Connect is the action. Connected (design "profile,
+ * connected partner"): Message and Book a session.
  */
 export function ProfileDialog({
+  open,
   profile,
-  relation,
+  status,
+  onRetry,
   onClose,
   onConnect,
+  onRespond,
   isInConversation = false,
 }: ProfileDialogProps) {
   const titleId = useId();
   // Keep the last profile while the closing animation plays.
   const [shown, setShown] = useState(profile);
   if (profile && profile !== shown) setShown(profile);
+  const body = open ? (status === 'ready' ? profile : undefined) : shown;
 
   return (
     <Dialog
-      open={profile !== null}
+      open={open}
       labelledBy={titleId}
       onDismiss={onClose}
       className="md:max-h-[calc(100dvh-48px)] md:w-[min(880px,calc(100vw-48px))] md:overflow-y-auto"
       contentClassName="gap-5 pb-0 md:gap-6 md:pb-0"
     >
-      {shown ? (
+      {body ? (
         <ProfileBody
-          profile={shown}
-          relation={relation}
+          profile={body}
           titleId={titleId}
           onClose={onClose}
-          onConnect={() => onConnect(shown)}
+          onConnect={() => onConnect(body)}
+          onRespond={onRespond}
           isInConversation={isInConversation}
         />
+      ) : open && status === 'error' ? (
+        <ProfileError titleId={titleId} onRetry={onRetry} onClose={onClose} />
+      ) : open ? (
+        <ProfileLoading titleId={titleId} />
       ) : null}
     </Dialog>
+  );
+}
+
+function ProfileLoading({ titleId }: { titleId: string }) {
+  const t = useTranslations('Partners.profile');
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-5 pb-6">
+      <h2 id={titleId} className="sr-only">
+        {t('loading')}
+      </h2>
+      <div className="flex flex-col items-center gap-3 md:flex-row md:items-start md:gap-4">
+        <Bone className="size-18 rounded-full" />
+        <div className="flex flex-col items-center gap-2 md:items-start">
+          <Bone className="h-6 w-48" />
+          <Bone className="h-3.5 w-72 max-w-full" />
+          <Bone className="h-5 w-32 rounded-full" />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <Bone className="h-16 rounded-xl" />
+        <Bone className="h-16 rounded-xl" />
+        <Bone className="h-16 rounded-xl" />
+      </div>
+      <Bone className="h-3.5 w-full" />
+      <Bone className="h-3.5 w-4/5" />
+    </div>
+  );
+}
+
+function ProfileError({
+  titleId,
+  onRetry,
+  onClose,
+}: {
+  titleId: string;
+  onRetry?: () => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations('Partners');
+  return (
+    <div role="alert" className="flex animate-pop flex-col items-center gap-3 pb-6 text-center">
+      <span
+        aria-hidden
+        className="grid size-[52px] place-items-center rounded-full bg-danger-bg text-icon-danger"
+      >
+        <ShellIcon name="alert" size={22} />
+      </span>
+      <h2 id={titleId} className="text-h3 font-semibold text-fg">
+        {t('profile.errorTitle')}
+      </h2>
+      <p className="max-w-[360px] text-body-md text-fg-secondary">{t('profile.errorBody')}</p>
+      <div className="flex gap-3">
+        <Button variant="secondary" size="md" onClick={onClose}>
+          {t('close')}
+        </Button>
+        {onRetry ? (
+          <Button size="md" onClick={onRetry}>
+            <ShellIcon name="refresh" size={16} />
+            {t('error.retry')}
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -78,41 +154,66 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 type ProfileBodyProps = {
-  profile: Candidate;
-  relation: ProfileRelation;
+  profile: CandidateProfile;
   titleId: string;
   onClose: () => void;
   onConnect: () => void;
+  onRespond?: () => void;
   isInConversation: boolean;
 };
 
 function ProfileBody({
   profile,
-  relation,
   titleId,
   onClose,
   onConnect,
+  onRespond,
   isInConversation,
 }: ProfileBodyProps) {
   const t = useTranslations('Partners');
-  const examName = MY_EXAMS.find((exam) => exam.id === profile.exam)?.name ?? '';
-  const isConnected = relation.kind === 'connected';
+  const format = useFormatter();
+  const isConnected = profile.relation === 'connected';
+  const monthYear = (iso: string, month: 'short' | 'long') =>
+    format.dateTime(new Date(iso), { month, year: 'numeric' });
 
   const stats = [
     { value: String(profile.sessions), label: t('profile.sessions') },
-    {
-      value: `${Math.round((profile.attendance.attended / profile.attendance.booked) * 100)}%`,
-      label: t('profile.attendance', profile.attendance),
-    },
-    { value: profile.replyTime, label: t('profile.reply') },
-  ];
+    profile.attendance && profile.attendance.booked > 0
+      ? {
+          value: `${Math.round((profile.attendance.attended / profile.attendance.booked) * 100)}%`,
+          label: t('profile.attendance', profile.attendance),
+        }
+      : null,
+    profile.replyTime ? { value: profile.replyTime, label: t('profile.reply') } : null,
+  ].filter((stat): stat is { value: string; label: string } => stat !== null);
+
+  const local = t('profile.localTime', {
+    time: profile.localTime,
+    gmt: gmtLabel(profile.gmtOffset),
+  });
+  const place = [profile.city, profile.countryLabel].filter(Boolean).join(', ');
+  const headline = [profile.profession, profile.specialty, place, local].filter(Boolean);
+  const headlineShort = [
+    profile.profession,
+    profile.specialty,
+    profile.city,
+    t('profile.localTimeShort', { time: profile.localTime }),
+  ].filter(Boolean);
+  const meta = [
+    profile.educationLevel,
+    profile.languages.length > 0
+      ? t('profile.languages', { languages: profile.languages.join(', ') })
+      : null,
+    t('profile.memberSince', { since: monthYear(profile.memberSince, 'long') }),
+  ].filter(Boolean);
 
   return (
     <>
       <header className="flex flex-col items-center gap-3 text-center md:flex-row md:items-start md:gap-4 md:text-left">
         <PersonAvatar
           initials={profile.initials}
-          tone={profile.tone}
+          tone={toneFor(profile.id)}
+          photoUrl={profile.photoUrl}
           size={72}
           isOnline={profile.isOnline}
           className="[&>span:last-child]:size-4"
@@ -122,24 +223,8 @@ function ProfileBody({
             {profile.name}
           </h2>
           <p className="text-body-sm text-fg-secondary">
-            <span className="md:hidden">
-              {t('profile.headlineShort', {
-                profession: profile.profession,
-                specialty: profile.specialty,
-                city: profile.city,
-                time: profile.localTime,
-              })}
-            </span>
-            <span className="hidden md:inline">
-              {t('profile.headline', {
-                profession: profile.profession,
-                specialty: profile.specialty,
-                city: profile.city,
-                country: profile.countryLabel,
-                time: profile.localTime,
-                gmt: gmtLabel(profile.gmtOffset),
-              })}
-            </span>
+            <span className="md:hidden">{headlineShort.join(' · ')}</span>
+            <span className="hidden md:inline">{headline.join(' · ')}</span>
           </p>
           <div className="flex flex-wrap justify-center gap-2 md:justify-start">
             <Pill tone="success" className="md:hidden">
@@ -147,15 +232,17 @@ function ProfileBody({
             </Pill>
             {profile.isOnline ? <Pill tone="success">{t('card.online')}</Pill> : null}
             <Pill tone="neutral">
-              {t('profile.examBadge', { exam: examName, date: profile.examDate })}
+              {profile.exam.date
+                ? t('profile.examBadge', { exam: profile.exam.name, date: profile.exam.date })
+                : profile.exam.name}
             </Pill>
           </div>
-          {isConnected ? (
+          {isConnected && profile.connectedSince ? (
             <p className="flex items-center gap-1.5 text-caption font-medium text-success-fg">
               <ShellIcon name="check" size={14} />
               {t('profile.connectedSince', {
-                since: relation.since,
-                count: relation.sessions,
+                since: monthYear(profile.connectedSince, 'short'),
+                count: profile.sessionsTogether,
               })}
             </p>
           ) : null}
@@ -172,7 +259,16 @@ function ProfileBody({
 
       <div className="flex flex-col gap-5 md:flex-row md:items-start md:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <dl className="grid grid-cols-3 gap-2 md:gap-3">
+          <dl
+            className={cn(
+              'grid gap-2 md:gap-3',
+              stats.length === 3
+                ? 'grid-cols-3'
+                : stats.length === 2
+                  ? 'grid-cols-2'
+                  : 'grid-cols-1',
+            )}
+          >
             {stats.map((stat) => (
               <div
                 key={stat.label}
@@ -188,44 +284,50 @@ function ProfileBody({
             <CompatibilityPanel profile={profile} />
           </div>
 
-          <Section title={t('profile.about')}>
-            <p className="text-body-md text-fg-secondary">{profile.about}</p>
-          </Section>
+          {profile.about ? (
+            <Section title={t('profile.about')}>
+              <p className="text-body-md text-fg-secondary">{profile.about}</p>
+            </Section>
+          ) : null}
 
-          <Section title={t('profile.subjects')}>
-            <ul className="flex flex-wrap gap-2">
-              {profile.subjects.map((subject) => (
-                <li key={subject}>
-                  <Pill tone="neutral" className="text-fg">
-                    {subject}
-                  </Pill>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {profile.subjects.length > 0 ? (
+            <Section title={t('profile.subjects')}>
+              <ul className="flex flex-wrap gap-2">
+                {profile.subjects.map((subject) => (
+                  <li key={subject}>
+                    <Pill tone="neutral" className="text-fg">
+                      {subject}
+                    </Pill>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
 
-          <Section title={t('profile.weakAreas')}>
-            <ul className="flex flex-wrap gap-2">
-              {profile.weakAreas.map((area) => (
-                <li key={area}>
-                  <span className="inline-flex rounded-full border border-danger bg-danger-bg px-2 py-0.5 text-caption font-medium text-danger-fg">
-                    {area}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          {profile.weakAreas.length > 0 ? (
+            <Section title={t('profile.weakAreas')}>
+              <ul className="flex flex-wrap gap-2">
+                {profile.weakAreas.map((area) => (
+                  <li key={area}>
+                    <span className="inline-flex rounded-full border border-danger bg-danger-bg px-2 py-0.5 text-caption font-medium text-danger-fg">
+                      {area}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
 
-          <Section title={t('profile.examDays')}>
-            <ExamDaysCalendar days={profile.examDays} firstName={profile.firstName} />
-            <p className="text-caption text-fg-tertiary">
-              {t('profile.examDaysNote', { firstName: profile.firstName })}
-            </p>
-          </Section>
+          {profile.examDays.length > 0 ? (
+            <Section title={t('profile.examDays')}>
+              <ExamDaysCalendar days={profile.examDays} firstName={profile.firstName} />
+              <p className="text-caption text-fg-tertiary">
+                {t('profile.examDaysNote', { firstName: profile.firstName })}
+              </p>
+            </Section>
+          ) : null}
 
-          <p className="text-caption text-fg-tertiary">
-            {t('profile.meta', { languages: profile.languageLabels, since: profile.memberSince })}
-          </p>
+          <p className="text-caption text-fg-tertiary">{meta.join(' · ')}</p>
         </div>
 
         <div className="hidden w-[280px] shrink-0 md:block">
@@ -235,8 +337,8 @@ function ProfileBody({
 
       <ProfileActions
         profile={profile}
-        relation={relation}
         onConnect={onConnect}
+        onRespond={onRespond}
         isInConversation={isInConversation}
       />
     </>
@@ -244,16 +346,17 @@ function ProfileBody({
 }
 
 type ProfileActionsProps = {
-  profile: Candidate;
-  relation: ProfileRelation;
+  profile: CandidateProfile;
   onConnect: () => void;
+  onRespond?: () => void;
   isInConversation: boolean;
 };
 
 /** Sticky footer: stays in reach while the profile scrolls. */
-function ProfileActions({ profile, relation, onConnect, isInConversation }: ProfileActionsProps) {
+function ProfileActions({ profile, onConnect, onRespond, isInConversation }: ProfileActionsProps) {
   const t = useTranslations('Partners.profile');
-  const isConnected = relation.kind === 'connected';
+  const relation = profile.relation;
+  const isConnected = relation === 'connected';
   const noteId = useId();
 
   return (
@@ -295,7 +398,17 @@ function ProfileActions({ profile, relation, onConnect, isInConversation }: Prof
               <ShellIcon name="message" size={18} />
               {t('message')}
             </button>
-            {relation.kind === 'requested' ? (
+            {relation === 'received' && onRespond ? (
+              <button
+                type="button"
+                onClick={onRespond}
+                data-autofocus
+                className={cn(buttonVariants({ variant: 'secondary' }), 'flex-1 md:flex-none')}
+              >
+                <ShellIcon name="message" size={18} />
+                {t('respond')}
+              </button>
+            ) : relation === 'requested' ? (
               <button
                 type="button"
                 aria-disabled

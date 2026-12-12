@@ -1,13 +1,14 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { MY_EXAMS, type Partner, type PartnerStatus } from '../../lib/sample-partners';
+import type { Partner } from '../../api/contract';
+import { toneFor } from '../../lib/discover-filters';
 import { CARD, PersonAvatar, Pill } from '../partner-bits';
 import { PartnerActionsMenu, type PartnerAction } from './partner-actions-menu';
 
@@ -17,26 +18,7 @@ type MyPartnersViewProps = {
   onDiscover: () => void;
 };
 
-const STATUS_TONE: Record<PartnerStatus['kind'], 'success' | 'brand' | 'neutral'> = {
-  next: 'success',
-  proposed: 'brand',
-  last: 'neutral',
-  new: 'brand',
-};
-
-function StatusPill({ status }: { status: PartnerStatus }) {
-  const t = useTranslations('Partners.myPartners.status');
-  if (status.kind === 'new') return <Pill tone="brand">{t('new')}</Pill>;
-  if (status.kind === 'last') {
-    return (
-      <Pill tone="neutral">
-        <span className="md:hidden">{t('lastShort', { label: status.label })}</span>
-        <span className="hidden md:inline">{t('last', { label: status.label })}</span>
-      </Pill>
-    );
-  }
-  return <Pill tone={STATUS_TONE[status.kind]}>{t(status.kind, { label: status.label })}</Pill>;
-}
+const isSameDay = (iso: string, now: Date) => new Date(iso).toDateString() === now.toDateString();
 
 /**
  * My partners (design "Partners — my partners"): a search, the count, and one row per
@@ -47,7 +29,6 @@ export function MyPartnersView({ partners, onAction, onDiscover }: MyPartnersVie
   const t = useTranslations('Partners.myPartners');
   const searchId = useId();
   const [query, setQuery] = useState('');
-  const examName = MY_EXAMS[0].name;
 
   if (partners.length === 0) {
     return (
@@ -129,7 +110,6 @@ export function MyPartnersView({ partners, onAction, onDiscover }: MyPartnersVie
             <PartnerRow
               key={partner.id}
               partner={partner}
-              examName={examName}
               onAction={(action) => onAction(partner, action)}
             />
           ))}
@@ -141,13 +121,16 @@ export function MyPartnersView({ partners, onAction, onDiscover }: MyPartnersVie
 
 type PartnerRowProps = {
   partner: Partner;
-  examName: string;
   onAction: (action: PartnerAction) => void;
 };
 
-function PartnerRow({ partner, examName, onAction }: PartnerRowProps) {
+function PartnerRow({ partner, onAction }: PartnerRowProps) {
   const t = useTranslations('Partners.myPartners');
-  const isNew = partner.status.kind === 'new';
+  const format = useFormatter();
+  const isNew = isSameDay(partner.since, new Date());
+  const since = format.dateTime(new Date(partner.since), { month: 'short', year: 'numeric' });
+  const details = [partner.profession, partner.city, partner.examName].filter(Boolean).join(' · ');
+  const status = partner.sessions === 0 ? <Pill tone="brand">{t('status.new')}</Pill> : null;
   return (
     <li
       data-partner={partner.id}
@@ -156,31 +139,28 @@ function PartnerRow({ partner, examName, onAction }: PartnerRowProps) {
         isNew && 'animate-pop bg-brand-soft/40',
       )}
     >
-      <PersonAvatar initials={partner.initials} tone={partner.tone} size={44} />
+      <PersonAvatar
+        initials={partner.initials}
+        tone={toneFor(partner.id)}
+        photoUrl={partner.photoUrl}
+        size={44}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-body-md font-medium text-fg">{partner.name}</p>
-        <p className="text-body-sm text-fg-secondary md:text-caption">
-          {t('details', { profession: partner.profession, city: partner.city, exam: examName })}
-        </p>
+        {details ? (
+          <p className="text-body-sm text-fg-secondary md:text-caption">{details}</p>
+        ) : null}
         <p className="text-caption text-fg-tertiary">
           <span className="md:hidden">
-            {isNew
-              ? t('sinceTodayShort')
-              : t('sinceShort', { since: partner.since, count: partner.sessions })}
+            {isNew ? t('sinceTodayShort') : t('sinceShort', { since, count: partner.sessions })}
           </span>
           <span className="hidden md:inline">
-            {isNew
-              ? t('sinceToday')
-              : t('since', { since: partner.since, count: partner.sessions })}
+            {isNew ? t('sinceToday') : t('since', { since, count: partner.sessions })}
           </span>
         </p>
-        <div className="mt-1 md:hidden">
-          <StatusPill status={partner.status} />
-        </div>
+        {status ? <div className="mt-1 md:hidden">{status}</div> : null}
       </div>
-      <div className="hidden shrink-0 md:block">
-        <StatusPill status={partner.status} />
-      </div>
+      {status ? <div className="hidden shrink-0 md:block">{status}</div> : null}
       <PartnerActionsMenu name={partner.name} onAction={onAction} />
     </li>
   );

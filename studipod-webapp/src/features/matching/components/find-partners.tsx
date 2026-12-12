@@ -6,74 +6,96 @@ import { useId, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
 import {
-  DEFAULT_FILTERS,
-  findCandidate,
-  findProfile,
-  partnerFromRequest,
-  SAMPLE_PARTNERS,
-  SAMPLE_REQUESTS,
-  WEEKLY_REQUEST_LIMIT,
-  type Candidate,
-  type DiscoverFilters,
+  PARTNERS_ERROR_CODES,
+  type CandidateProfile,
   type Partner,
-  type PartnerRequest,
-  type PartnersPreview,
-  type PartnersTab,
-} from '../lib/sample-partners';
-import { type ConnectState } from './discover/candidate-card';
-import { ConnectDialog } from './discover/connect-dialog';
+  type ReceivedRequest,
+  type SentRequest,
+} from '../api/contract';
+import {
+  useAcceptRequest,
+  useBlockUser,
+  useCandidateProfile,
+  useDeclineRequest,
+  usePartnerRequests,
+  usePartnersList,
+  usePartnersOverview,
+  useRemovePartner,
+  useReportUser,
+  useSendRequest,
+  useWithdrawRequest,
+} from '../hooks/use-partners';
+import type { PartnersTab } from '../lib/sample-partners';
+import { ConnectDialog, type ConnectTarget } from './discover/connect-dialog';
+import { DiscoverError, PartnersSkeleton } from './discover/discover-states';
 import { DiscoverView } from './discover/discover-view';
 import { RequestLimitDialog } from './discover/request-limit-dialog';
-import { SCROLL_AREA } from './partner-bits';
 import type { PartnerAction } from './my-partners/partner-actions-menu';
 import {
   BlockPartnerDialog,
   RemovePartnerDialog,
   ReportPartnerDialog,
+  type PartnerTarget,
 } from './my-partners/partner-dialogs';
 import { MyPartnersView } from './my-partners/my-partners-view';
+import { SCROLL_AREA } from './partner-bits';
+import { PartnerListSkeleton, PartnersPanelError } from './partner-states';
 import { PartnersTabs } from './partners-tabs';
-import { ProfileDialog, type ProfileRelation } from './profile/profile-dialog';
+import { ProfileDialog } from './profile/profile-dialog';
 import { RequestsView } from './requests/requests-view';
 
 type FindPartnersProps = {
-  preview: PartnersPreview;
   initialTab: PartnersTab;
 };
 
-/** The "no results" preview: a level no Final FRCA candidate in the UK has. */
-const EMPTY_PREVIEW_FILTERS: DiscoverFilters = { ...DEFAULT_FILTERS, education: ['doctorate'] };
+type PartnerDialog = { kind: 'remove' | 'block' | 'report'; partner: PartnerTarget } | null;
 
-type PartnerDialog = { kind: 'remove' | 'block' | 'report'; partner: Partner } | null;
+type RequestProblem = 'alreadyRequested' | 'alreadyConnected' | 'cooldown' | 'gone' | 'unverified';
+
+/** Request errors that are explained rather than called a failure. */
+const REQUEST_PROBLEMS: Record<string, RequestProblem> = {
+  [PARTNERS_ERROR_CODES.alreadyRequested]: 'alreadyRequested',
+  [PARTNERS_ERROR_CODES.alreadyConnected]: 'alreadyConnected',
+  [PARTNERS_ERROR_CODES.cooldown]: 'cooldown',
+  [PARTNERS_ERROR_CODES.notFound]: 'gone',
+  [PARTNERS_ERROR_CODES.emailNotVerified]: 'unverified',
+};
 
 /**
  * Find partners (design 4 "Find Partners & Matching"): Discover, My partners and Requests
  * in tabs (the tab lives in the URL). Connecting, the profile and the partner actions are
- * centred popups on every screen, each confirmed with a toast.
- * UI only, on sample data: nothing is sent anywhere.
+ * centred popups on every screen, each confirmed with a toast. Lists change at once and
+ * are put back if the server says no.
  */
-export function FindPartners({ preview, initialTab }: FindPartnersProps) {
+export function FindPartners({ initialTab }: FindPartnersProps) {
   const t = useTranslations('Partners');
   const router = useRouter();
   const baseId = useId();
-  const hasNoPartners = preview === 'no-partners';
+
+  const overview = usePartnersOverview();
+  const partnersQuery = usePartnersList();
+  const requestsQuery = usePartnerRequests();
+  const sendRequest = useSendRequest();
+  const acceptRequest = useAcceptRequest();
+  const declineRequest = useDeclineRequest();
+  const withdrawRequest = useWithdrawRequest();
+  const removePartner = useRemovePartner();
+  const blockUser = useBlockUser();
+  const reportUser = useReportUser();
 
   const [tab, setTab] = useState(initialTab);
-  const [partners, setPartners] = useState<readonly Partner[]>(
-    hasNoPartners ? [] : SAMPLE_PARTNERS,
-  );
-  const [received, setReceived] = useState<readonly PartnerRequest[]>(
-    hasNoPartners ? [] : SAMPLE_REQUESTS,
-  );
-  const [sentIds, setSentIds] = useState<readonly string[]>([]);
-  const [requestsUsed, setRequestsUsed] = useState(preview === 'limit' ? WEEKLY_REQUEST_LIMIT : 0);
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [connecting, setConnecting] = useState<Candidate | null>(null);
+  const [connecting, setConnecting] = useState<{
+    target: ConnectTarget;
+    examName: string;
+  } | null>(null);
   const [isLimitOpen, setIsLimitOpen] = useState(false);
   const [dialog, setDialog] = useState<PartnerDialog>(null);
+  const profile = useCandidateProfile(profileId);
   // The card or row a popup was opened from; its button may be replaced or gone by close.
   const returnToRef = useRef<string | null>(null);
 
@@ -85,6 +107,17 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
   const toast = (id: string, title: string, description: string) =>
     notify.success({ id, title, description, dismissLabel: t('toastDismiss') });
 
+  /** Something went wrong after a list changed: it is back as it was; say so. */
+  const failed = (id: string, error: unknown) => {
+    const isOffline = isApiError(error) && error.isNetworkError;
+    notify.error({
+      id,
+      title: t('failed.title'),
+      description: isOffline ? t('failed.offline') : t('failed.body'),
+      dismissLabel: t('toastDismiss'),
+    });
+  };
+
   const changeTab = (next: PartnersTab) => {
     setTab(next);
     const search = next === 'discover' ? '' : `?tab=${next}`;
@@ -94,78 +127,106 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
   const focusTab = (value: PartnersTab) =>
     requestAnimationFrame(() => document.getElementById(idFor(value).tab)?.focus());
 
-  const partnerByProfile = (id: string) => partners.find((entry) => entry.profileId === id);
-
-  const connectStateOf = (id: string): ConnectState => {
-    if (partnerByProfile(id)) return 'connected';
-    return sentIds.includes(id) ? 'requested' : 'none';
-  };
-
-  const relationOf = (id: string): ProfileRelation => {
-    const partner = partnerByProfile(id);
-    if (partner) {
-      return { kind: 'connected', since: partner.since, sessions: partner.sessions };
-    }
-    return sentIds.includes(id) ? { kind: 'requested' } : { kind: 'none' };
-  };
-
-  const startConnect = (candidate: Candidate) => {
+  const openRequests = () => {
     setProfileId(null);
-    if (requestsUsed >= WEEKLY_REQUEST_LIMIT) {
+    changeTab('requests');
+    focusTab('requests');
+  };
+
+  const allowance = overview.data?.allowance;
+
+  const startConnect = (target: ConnectTarget, examName: string) => {
+    setProfileId(null);
+    if (allowance && allowance.used >= allowance.limit) {
       setIsLimitOpen(true);
       return;
     }
-    returnToRef.current = candidate.id;
-    setConnecting(candidate);
+    returnToRef.current = target.id;
+    setConnecting({ target, examName });
   };
 
-  const sendRequest = (candidate: Candidate) => {
-    setConnecting(null);
-    setSentIds((ids) => [...ids, candidate.id]);
-    setRequestsUsed((used) => used + 1);
-    toast(
-      'partners-request',
-      t('connect.sentTitle'),
-      t('connect.sentBody', { name: candidate.name }),
+  const requestProblem = (target: ConnectTarget, error: unknown) => {
+    const code = isApiError(error) ? error.code : '';
+    if (code === PARTNERS_ERROR_CODES.limitReached) {
+      setIsLimitOpen(true);
+      return;
+    }
+    const problem = REQUEST_PROBLEMS[code];
+    if (!problem) {
+      failed('partners-request', error);
+      return;
+    }
+    notify.info({
+      id: 'partners-request',
+      title: t(`connect.${problem}Title`, { name: target.name }),
+      description: t(`connect.${problem}Body`, { firstName: target.firstName }),
+      dismissLabel: t('toastDismiss'),
+    });
+  };
+
+  const send = (target: ConnectTarget, note: string) => {
+    sendRequest.mutate(
+      { recipientId: target.id, examId: target.examId, ...(note ? { note } : {}) },
+      {
+        onSuccess: () => {
+          setConnecting(null);
+          toast(
+            'partners-request',
+            t('connect.sentTitle'),
+            t('connect.sentBody', { name: target.name }),
+          );
+        },
+        onError: (error) => {
+          setConnecting(null);
+          requestProblem(target, error);
+        },
+      },
     );
   };
 
-  const withdraw = (candidate: Candidate) => {
-    setSentIds((ids) => ids.filter((id) => id !== candidate.id));
-    setRequestsUsed((used) => Math.max(0, used - 1));
-    toast(
-      'partners-withdrawn',
-      t('requests.withdrawnTitle'),
-      t('requests.withdrawnBody', { name: candidate.name }),
+  const withdraw = (request: SentRequest) => {
+    withdrawRequest.mutate(
+      { id: request.id, candidateId: request.candidate.id },
+      {
+        onSuccess: () =>
+          toast(
+            'partners-withdrawn',
+            t('requests.withdrawnTitle'),
+            t('requests.withdrawnBody', { name: request.candidate.name }),
+          ),
+        onError: (error) => failed('partners-withdrawn', error),
+      },
     );
   };
 
-  const accept = (request: PartnerRequest) => {
-    setReceived((list) => list.filter((entry) => entry.id !== request.id));
-    setPartners((list) => [partnerFromRequest(request), ...list]);
-    toast(
-      'partners-accepted',
-      t('requests.acceptedTitle', { name: request.name }),
-      t('requests.acceptedBody'),
-    );
+  const accept = (request: ReceivedRequest) => {
+    acceptRequest.mutate(request.id, {
+      onSuccess: () =>
+        toast(
+          'partners-accepted',
+          t('requests.acceptedTitle', { name: request.candidate.name }),
+          t('requests.acceptedBody'),
+        ),
+      onError: (error) => failed('partners-accepted', error),
+    });
     focusTab('requests');
   };
 
-  const decline = (request: PartnerRequest) => {
-    setReceived((list) => list.filter((entry) => entry.id !== request.id));
-    toast(
-      'partners-declined',
-      t('requests.declinedTitle'),
-      t('requests.declinedBody', { name: request.name }),
-    );
+  const decline = (request: ReceivedRequest) => {
+    declineRequest.mutate(request.id, {
+      onSuccess: () =>
+        toast(
+          'partners-declined',
+          t('requests.declinedTitle'),
+          t('requests.declinedBody', { name: request.candidate.name }),
+        ),
+      onError: (error) => failed('partners-declined', error),
+    });
     focusTab('requests');
   };
-
-  const dropPartner = (partner: Partner) =>
-    setPartners((list) => list.filter((entry) => entry.id !== partner.id));
 
   const onPartnerAction = (partner: Partner, action: PartnerAction) => {
-    if (action === 'viewProfile') setProfileId(partner.profileId);
+    if (action === 'viewProfile') setProfileId(partner.id);
     if (action === 'schedule') router.push(SHELL_ROUTES.sessions);
     if (action === 'message') router.push(SHELL_ROUTES.messages);
     if (action === 'remove' || action === 'block' || action === 'report') {
@@ -188,14 +249,42 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
   const dialogPartner = (kind: NonNullable<PartnerDialog>['kind']) =>
     dialog?.kind === kind ? dialog.partner : null;
 
-  const sentCandidates = sentIds
-    .map((id) => findCandidate(id))
-    .filter((entry): entry is Candidate => entry !== undefined);
+  if (overview.isPending) return <PartnersSkeleton />;
+  if (overview.isError) {
+    const reference = isApiError(overview.error) ? (overview.error.requestId ?? '') : '';
+    return (
+      <div data-fill-height className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:gap-6">
+        <h1 className="text-h1 font-bold text-fg max-md:sr-only">{t('title')}</h1>
+        <DiscoverError
+          onRetry={() => void overview.refetch()}
+          isRetrying={overview.isFetching}
+          reference={reference.slice(0, 8).toUpperCase()}
+        />
+      </div>
+    );
+  }
 
-  const profile = profileId ? (findProfile(profileId) ?? null) : null;
+  const { rules } = overview.data;
+  const partners = partnersQuery.data;
+  const requests = requestsQuery.data;
+  const counts = {
+    partners: partners?.length ?? overview.data.counts.partners,
+    requests: requests?.received.length ?? overview.data.counts.received,
+  };
+  const examNameOf = (examId: string) =>
+    overview.data.myExams.find((exam) => exam.id === examId)?.name ?? '';
 
   const panel = (() => {
     if (tab === 'partners') {
+      if (partnersQuery.isError) {
+        return (
+          <PartnersPanelError
+            onRetry={() => void partnersQuery.refetch()}
+            isRetrying={partnersQuery.isFetching}
+          />
+        );
+      }
+      if (!partners) return <PartnerListSkeleton />;
       return (
         <MyPartnersView
           partners={partners}
@@ -208,10 +297,20 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
       );
     }
     if (tab === 'requests') {
+      if (requestsQuery.isError) {
+        return (
+          <PartnersPanelError
+            onRetry={() => void requestsQuery.refetch()}
+            isRetrying={requestsQuery.isFetching}
+          />
+        );
+      }
+      if (!requests) return <PartnerListSkeleton />;
       return (
         <RequestsView
-          received={received}
-          sent={sentCandidates}
+          received={requests.received}
+          sent={requests.sent}
+          expiryDays={rules.requestExpiryDays}
           onAccept={accept}
           onDecline={decline}
           onViewProfile={setProfileId}
@@ -221,15 +320,15 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
     }
     return (
       <DiscoverView
-        initialStatus={preview === 'loading' || preview === 'error' ? preview : 'ready'}
-        initialFilters={preview === 'empty' ? EMPTY_PREVIEW_FILTERS : DEFAULT_FILTERS}
-        isEmailVerified={preview !== 'unverified'}
-        connectStateOf={connectStateOf}
+        overview={overview.data}
         onOpenProfile={(candidate) => setProfileId(candidate.id)}
         onConnect={startConnect}
+        onRespond={openRequests}
       />
     );
   })();
+
+  const profileStatus = profile.isError ? 'error' : profile.data ? 'ready' : 'loading';
 
   return (
     // Tablet and desktop: fills the page area, which then never scrolls. The title, tabs,
@@ -246,12 +345,7 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
         list scrolls.
       */}
       <div className="sticky top-14 z-20 -mx-4 -mt-4 -mb-3 bg-canvas px-4 pt-4 pb-3 md:static md:m-0 md:shrink-0 md:bg-transparent md:p-0">
-        <PartnersTabs
-          value={tab}
-          counts={{ partners: partners.length, requests: received.length }}
-          onChange={changeTab}
-          idFor={idFor}
-        />
+        <PartnersTabs value={tab} counts={counts} onChange={changeTab} idFor={idFor} />
       </div>
 
       <div
@@ -269,36 +363,48 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
       </div>
 
       <ProfileDialog
-        profile={profile}
-        relation={profile ? relationOf(profile.id) : { kind: 'none' }}
+        open={profileId !== null}
+        profile={profile.data}
+        status={profileStatus}
+        onRetry={() => void profile.refetch()}
         onClose={() => setProfileId(null)}
-        onConnect={startConnect}
+        onConnect={(shown: CandidateProfile) => startConnect(shown, shown.exam.name)}
+        onRespond={openRequests}
       />
       <ConnectDialog
-        candidate={connecting}
+        candidate={connecting?.target ?? null}
+        examName={connecting ? connecting.examName || examNameOf(connecting.target.examId) : ''}
+        noteMaxLength={rules.noteMaxLength}
+        expiryDays={rules.requestExpiryDays}
+        isSending={sendRequest.isPending}
         onCancel={() => setConnecting(null)}
-        onSend={sendRequest}
+        onSend={send}
         onClosed={() => {
           const id = returnToRef.current;
           if (id) document.querySelector<HTMLElement>(`[data-candidate-connect="${id}"]`)?.focus();
         }}
       />
-      <RequestLimitDialog
-        open={isLimitOpen}
-        used={requestsUsed}
-        onClose={() => setIsLimitOpen(false)}
-      />
+      {allowance ? (
+        <RequestLimitDialog
+          open={isLimitOpen}
+          allowance={allowance}
+          onClose={() => setIsLimitOpen(false)}
+        />
+      ) : null}
       <RemovePartnerDialog
         partner={dialogPartner('remove')}
         onCancel={closeDialog}
         onConfirm={(partner) => {
           closeDialog();
-          dropPartner(partner);
-          toast(
-            'partners-removed',
-            t('remove.doneTitle', { name: partner.name }),
-            t('remove.doneBody'),
-          );
+          removePartner.mutate(partner.id, {
+            onSuccess: () =>
+              toast(
+                'partners-removed',
+                t('remove.doneTitle', { name: partner.name }),
+                t('remove.doneBody'),
+              ),
+            onError: (error) => failed('partners-removed', error),
+          });
         }}
         onClosed={restorePartnerFocus}
       />
@@ -307,11 +413,17 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
         onCancel={closeDialog}
         onConfirm={(partner) => {
           closeDialog();
-          dropPartner(partner);
-          toast(
-            'partners-blocked',
-            t('block.doneTitle', { name: partner.name }),
-            t('block.doneBody'),
+          blockUser.mutate(
+            { userId: partner.id, source: 'partners' },
+            {
+              onSuccess: () =>
+                toast(
+                  'partners-blocked',
+                  t('block.doneTitle', { name: partner.name }),
+                  t('block.doneBody'),
+                ),
+              onError: (error) => failed('partners-blocked', error),
+            },
           );
         }}
         onClosed={restorePartnerFocus}
@@ -321,11 +433,22 @@ export function FindPartners({ preview, initialTab }: FindPartnersProps) {
         onCancel={closeDialog}
         onSend={(partner, report) => {
           closeDialog();
-          if (report.alsoBlock) dropPartner(partner);
-          toast(
-            'partners-reported',
-            t('report.doneTitle'),
-            t('report.doneBody', { name: partner.name }),
+          reportUser.mutate(
+            {
+              userId: partner.id,
+              reason: report.reason,
+              ...(report.details ? { details: report.details } : {}),
+              alsoBlock: report.alsoBlock,
+            },
+            {
+              onSuccess: () =>
+                toast(
+                  'partners-reported',
+                  t('report.doneTitle'),
+                  t('report.doneBody', { name: partner.name }),
+                ),
+              onError: (error) => failed('partners-reported', error),
+            },
           );
         }}
         onClosed={restorePartnerFocus}

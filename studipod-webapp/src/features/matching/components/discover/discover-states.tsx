@@ -95,7 +95,14 @@ export function DiscoverChooseExam() {
   );
 }
 
-export function DiscoverError({ onRetry, reference }: { onRetry: () => void; reference: string }) {
+type DiscoverErrorProps = {
+  onRetry: () => void;
+  isRetrying?: boolean;
+  /** Shown for support; left out when the request never reached the server. */
+  reference: string;
+};
+
+export function DiscoverError({ onRetry, isRetrying = false, reference }: DiscoverErrorProps) {
   const t = useTranslations('Partners.error');
   const titleId = useId();
   return (
@@ -114,11 +121,19 @@ export function DiscoverError({ onRetry, reference }: { onRetry: () => void; ref
         {t('title')}
       </h2>
       <p className="max-w-[420px] text-body-md text-fg-secondary">{t('body')}</p>
-      <Button size="md" onClick={onRetry} className="h-11 md:h-10">
+      <Button
+        size="md"
+        onClick={onRetry}
+        isLoading={isRetrying}
+        loadingLabel={t('retrying')}
+        className="h-11 md:h-10"
+      >
         <ShellIcon name="refresh" size={16} />
         {t('retry')}
       </Button>
-      <p className="text-caption text-fg-tertiary">{t('reference', { reference })}</p>
+      {reference ? (
+        <p className="text-caption text-fg-tertiary">{t('reference', { reference })}</p>
+      ) : null}
     </section>
   );
 }

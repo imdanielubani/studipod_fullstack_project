@@ -210,8 +210,8 @@ describe('settings store', () => {
   });
 
   it('resets to the sample', () => {
-    useSettingsStore.getState().update('blocked', []);
+    useSettingsStore.getState().update('connected', { google: true });
     useSettingsStore.getState().reset();
-    expect(useSettingsStore.getState().blocked).toEqual(INITIAL_SETTINGS.blocked);
+    expect(useSettingsStore.getState().connected).toEqual(INITIAL_SETTINGS.connected);
   });
 });

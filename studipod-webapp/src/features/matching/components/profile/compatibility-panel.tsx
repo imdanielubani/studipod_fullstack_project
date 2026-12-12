@@ -4,27 +4,23 @@ import { useTranslations } from 'next-intl';
 import type { CSSProperties } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { cn } from '@/lib/utilities/cn';
 
-import type { Candidate } from '../../lib/sample-partners';
+import type { CandidateProfile } from '../../api/contract';
 
 const RING_SIZE = 64;
 const STROKE = 6;
 const RADIUS = (RING_SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** Score bands for the words under "Compatibility". */
-function ratingKey(percent: number): 'excellent' | 'veryGood' | 'good' | 'fair' {
-  if (percent >= 95) return 'excellent';
-  if (percent >= 90) return 'veryGood';
-  if (percent >= 80) return 'good';
-  return 'fair';
-}
+/** A factor at or above this score counts as a reason you match (green tick). */
+const STRONG_FACTOR = 50;
 
 /**
  * Compatibility (design "Compatibility" card): the score in a green ring that draws itself
  * in, its rating, and why you match, one ticked line per score input.
  */
-export function CompatibilityPanel({ profile }: { profile: Candidate }) {
+export function CompatibilityPanel({ profile }: { profile: CandidateProfile }) {
   const t = useTranslations('Partners.profile');
   const offset = CIRCUMFERENCE * (1 - profile.match / 100);
 
@@ -68,7 +64,7 @@ export function CompatibilityPanel({ profile }: { profile: Candidate }) {
         <div className="flex flex-col">
           <h3 className="text-h4 font-semibold text-fg">{t('compatibility')}</h3>
           <p className="text-caption font-medium text-success-fg">
-            {t(`rating.${ratingKey(profile.match)}`)}
+            {t(`rating.${profile.rating}`)}
           </p>
         </div>
       </div>
@@ -81,9 +77,12 @@ export function CompatibilityPanel({ profile }: { profile: Candidate }) {
           {profile.factors.map((factor) => (
             <li key={factor.key} className="flex items-start gap-2.5">
               <ShellIcon
-                name="check-circle"
+                name={factor.score >= STRONG_FACTOR ? 'check-circle' : 'info'}
                 size={18}
-                className="mt-px shrink-0 text-icon-success"
+                className={cn(
+                  'mt-px shrink-0',
+                  factor.score >= STRONG_FACTOR ? 'text-icon-success' : 'text-icon',
+                )}
               />
               <div className="flex flex-col">
                 <span className="text-body-sm font-medium text-fg">

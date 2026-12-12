@@ -6,29 +6,31 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { loadAuthApi } from '@/features/authentication/api';
 import {
   FilterMenu,
   type FilterOption,
 } from '@/features/examinations/components/directory/filter-menu';
+import { useDebouncedValue } from '@/features/onboarding/components/profession/use-debounced-value';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
+import type {
+  CandidateCard as CandidateCardData,
+  PartnersOverview,
+  SortOption,
+} from '../../api/contract';
+import { useDiscover, useDiscoverCounts } from '../../hooks/use-partners';
 import {
   activeFilterCount,
-  CANDIDATES,
-  DEFAULT_FILTERS,
-  RESET_FILTERS,
-  discoverCandidates,
-  MY_EXAMS,
-  PAGE_SIZE,
-  SAMPLE_ERROR_REFERENCE,
-  SORT_OPTIONS,
-  type Candidate,
+  defaultFilters,
+  discoverQuery,
+  resetFilters,
   type DiscoverFilters,
-  type SortOption,
-} from '../../lib/sample-partners';
+} from '../../lib/discover-filters';
 import { CARD, SCROLL_AREA } from '../partner-bits';
-import { CandidateCard, type ConnectState } from './candidate-card';
+import { CandidateCard } from './candidate-card';
 import {
   CandidateGridSkeleton,
   DiscoverChooseExam,
@@ -42,66 +44,67 @@ import { SortDialog } from './sort-dialog';
 
 /** How long typing must pause before the new count is read out. */
 const ANNOUNCE_DELAY_MS = 600;
+/** How long typing must pause before searching. */
+const SEARCH_DELAY_MS = 300;
 const MAX_QUERY_LENGTH = 80;
 
 const GRID =
   'grid grid-cols-1 gap-4 @min-[560px]/results:grid-cols-2 @min-[760px]/results:grid-cols-3 md:gap-5';
 
 type DiscoverViewProps = {
-  initialStatus: 'ready' | 'loading' | 'error';
-  initialFilters: DiscoverFilters;
-  isEmailVerified: boolean;
-  connectStateOf: (candidateId: string) => ConnectState;
-  onOpenProfile: (candidate: Candidate) => void;
-  onConnect: (candidate: Candidate) => void;
+  overview: PartnersOverview;
+  onOpenProfile: (candidate: CandidateCardData) => void;
+  onConnect: (candidate: CandidateCardData, examName: string) => void;
+  /** Someone who already asked you: go to Requests. */
+  onRespond: () => void;
 };
+
+type Loosening = { id: string; label: string; next: DiscoverFilters; nextQuery: string };
 
 /**
  * Discover (design "Partners — discover"): candidates for the selected exam, best match
  * first. Desktop keeps the filters in a left column; tablet and phones open them in a
  * panel from a "Filters · 3" button, and phones also show the applied filters as chips.
+ * The search waits for a pause in typing; "Show more" loads the next page.
  */
-export function DiscoverView({
-  initialStatus,
-  initialFilters,
-  isEmailVerified,
-  connectStateOf,
-  onOpenProfile,
-  onConnect,
-}: DiscoverViewProps) {
+export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: DiscoverViewProps) {
   const t = useTranslations('Partners');
   const isWide = useMediaQuery(TABLET_UP);
   const searchId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [status, setStatus] = useState(initialStatus);
-  const [filters, setFilters] = useState(initialFilters);
+  const { rules } = overview;
+  const isEmailVerified = overview.emailVerified;
+  const [defaults] = useState(() => defaultFilters(overview));
+  const [filters, setFilters] = useState(defaults);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<SortOption>('best');
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [sort, setSort] = useState<SortOption>(() =>
+    rules.sortOptions.includes('best') ? 'best' : (rules.sortOptions[0] ?? 'best'),
+  );
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isBannerShown, setIsBannerShown] = useState(!isEmailVerified);
+  const [isResending, setIsResending] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
-  const results = discoverCandidates(CANDIDATES, filters, query, sort);
-  const shown = results.slice(0, visibleCount);
-  const search = query.trim();
+  const typed = useDebouncedValue(query, SEARCH_DELAY_MS);
+  const search = typed.trim();
+  const listQuery = discoverQuery(filters, search, sort, rules.pageSize);
+  const discover = useDiscover(listQuery);
+  const pages = discover.data?.pages ?? [];
+  const results = pages.flatMap((page) => page.items);
+  const total = pages.at(-1)?.total ?? 0;
   const filterCount = activeFilterCount(filters);
+  const isLoading = listQuery !== null && discover.isPending;
+  const hasFailed = discover.isError && results.length === 0;
 
-  const applyFilters = (next: DiscoverFilters) => {
-    setFilters(next);
-    setVisibleCount(PAGE_SIZE);
-  };
+  const applyFilters = (next: DiscoverFilters) => setFilters(next);
   const patchFilters = (patch: Partial<DiscoverFilters>) => applyFilters({ ...filters, ...patch });
   const clearAll = () => {
-    applyFilters(DEFAULT_FILTERS);
+    applyFilters(defaults);
     setQuery('');
   };
 
-  const countFor = (next: DiscoverFilters) =>
-    discoverCandidates(CANDIDATES, next, query, sort).length;
-
   // Each suggestion loosens one thing and says how many candidates that brings back.
-  const loosenings: { id: string; label: string; next: DiscoverFilters; nextQuery: string }[] = [];
+  const loosenings: Loosening[] = [];
   if (search) {
     loosenings.push({ id: 'search', label: t('empty.clearSearch'), next: filters, nextQuery: '' });
   }
@@ -110,15 +113,15 @@ export function DiscoverView({
       id: 'education',
       label: t('empty.allowAnyEducation'),
       next: { ...filters, education: [] },
-      nextQuery: query,
+      nextQuery: search,
     });
   }
-  if (filters.onlyMyCountry || filters.country !== 'all') {
+  if (filters.onlyMyCountry || filters.country !== null) {
     loosenings.push({
       id: 'country',
       label: t('empty.allowAnyCountry'),
-      next: { ...filters, onlyMyCountry: false, country: 'all' },
-      nextQuery: query,
+      next: { ...filters, onlyMyCountry: false, country: null },
+      nextQuery: search,
     });
   }
   if (filters.timezone !== 'any') {
@@ -126,14 +129,29 @@ export function DiscoverView({
       id: 'timezone',
       label: t('empty.allowAnyTimezone'),
       next: { ...filters, timezone: 'any' },
-      nextQuery: query,
+      nextQuery: search,
     });
   }
+  if (filters.matchSchedule) {
+    loosenings.push({
+      id: 'schedule',
+      label: t('empty.allowAnySchedule'),
+      next: { ...filters, matchSchedule: false },
+      nextQuery: search,
+    });
+  }
+  const isEmpty = listQuery !== null && discover.isSuccess && results.length === 0;
+  const counts = useDiscoverCounts(
+    loosenings.map((entry) => ({
+      id: entry.id,
+      query: isEmpty ? discoverQuery(entry.next, entry.nextQuery, sort, 1) : null,
+    })),
+  );
   const suggestions: WideningSuggestion[] = loosenings
-    .map((entry) => ({
+    .map((entry, index) => ({
       id: entry.id,
       label: entry.label,
-      count: discoverCandidates(CANDIDATES, entry.next, entry.nextQuery, sort).length,
+      count: counts[index]?.data ?? 0,
       apply: () => {
         applyFilters(entry.next);
         setQuery(entry.nextQuery);
@@ -142,12 +160,12 @@ export function DiscoverView({
     .filter((entry) => entry.count > 0);
 
   const summary = (() => {
-    if (status === 'loading') return t('discover.loading');
+    if (isLoading) return t('discover.loading');
     if (filters.exam === null) return t('chooseExam.summary');
-    if (search) return t('discover.resultsBody', { count: results.length, query: search });
+    if (search) return t('discover.resultsBody', { count: total, query: search });
     return t(isWide ? 'discover.showing' : 'discover.showingShort', {
-      shown: shown.length,
-      total: results.length,
+      shown: results.length,
+      total,
     });
   })();
 
@@ -157,57 +175,107 @@ export function DiscoverView({
   }, [summary]);
 
   const retry = () => {
-    setStatus('ready');
+    void discover.refetch();
     requestAnimationFrame(() => headingRef.current?.focus());
   };
 
-  const resendEmail = () =>
-    notify.success({
-      id: 'partners-verify',
-      title: t('discover.verifySentTitle'),
-      description: t('discover.verifySentBody'),
-      dismissLabel: t('toastDismiss'),
-    });
+  const showMore = async () => {
+    const next = await discover.fetchNextPage();
+    if (next.isError) {
+      notify.error({
+        id: 'partners-more',
+        title: t('error.title'),
+        description: t('error.body'),
+        dismissLabel: t('toastDismiss'),
+      });
+    }
+  };
 
-  const sortOptions: FilterOption<SortOption>[] = SORT_OPTIONS.map((value) => ({
+  const resendEmail = async () => {
+    setIsResending(true);
+    try {
+      await (await loadAuthApi()).resendVerification();
+      notify.success({
+        id: 'partners-verify',
+        title: t('discover.verifySentTitle'),
+        description: t('discover.verifySentBody'),
+        dismissLabel: t('toastDismiss'),
+      });
+    } catch {
+      notify.error({
+        id: 'partners-verify',
+        title: t('discover.verifyFailedTitle'),
+        description: t('discover.verifyFailedBody'),
+        dismissLabel: t('toastDismiss'),
+      });
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  const sortOptions: FilterOption<SortOption>[] = rules.sortOptions.map((value) => ({
     value,
     label: t(`sort.${value}`),
   }));
-  const examName = MY_EXAMS.find((exam) => exam.id === filters.exam)?.name ?? '';
+  const examName = overview.myExams.find((exam) => exam.id === filters.exam)?.name ?? '';
+  const labelOf = (list: readonly { code: string; label: string }[], code: string | null) =>
+    list.find((entry) => entry.code === code)?.label ?? null;
   const chips = [
     examName,
     filters.matchSchedule ? t('filters.overlapping') : null,
-    filters.timezone !== 'any' ? t(`filters.timezones.${filters.timezone}`) : null,
-    ...filters.education.map((level) => t(`filters.educationLevels.${level}`)),
-    filters.country !== 'all' ? t(`filters.countries.${filters.country}`) : null,
+    filters.timezone !== 'any'
+      ? t(`filters.timezones.${filters.timezone}`, { hours: rules.nearTimezoneHours })
+      : null,
+    ...filters.education.map(
+      (id) => overview.options.educationLevels.find((level) => level.id === id)?.label ?? null,
+    ),
+    labelOf(overview.options.languages, filters.language),
+    labelOf(overview.options.countries, filters.country),
   ].filter((chip): chip is string => Boolean(chip));
 
   const resultsContent = (() => {
-    if (status === 'error') {
-      return <DiscoverError onRetry={retry} reference={SAMPLE_ERROR_REFERENCE} />;
-    }
-    if (status === 'loading') return <CandidateGridSkeleton className={GRID} />;
     if (filters.exam === null) return <DiscoverChooseExam />;
+    if (hasFailed) {
+      const reference = isApiError(discover.error) ? (discover.error.requestId ?? '') : '';
+      return (
+        <DiscoverError
+          onRetry={retry}
+          isRetrying={discover.isFetching}
+          reference={reference.slice(0, 8).toUpperCase()}
+        />
+      );
+    }
+    if (isLoading) return <CandidateGridSkeleton className={GRID} />;
     if (results.length === 0) return <DiscoverEmpty suggestions={suggestions} onClear={clearAll} />;
     return (
       <>
-        <ul aria-label={t('discover.listLabel')} className={cn(GRID, 'enter-stagger')}>
-          {shown.map((candidate) => (
+        <ul
+          aria-label={t('discover.listLabel')}
+          aria-busy={discover.isPlaceholderData || undefined}
+          className={cn(
+            GRID,
+            'enter-stagger transition-opacity duration-150 ease-out',
+            discover.isPlaceholderData && 'opacity-60',
+          )}
+        >
+          {results.map((candidate) => (
             <CandidateCard
               key={candidate.id}
               candidate={candidate}
-              connectState={connectStateOf(candidate.id)}
               isConnectDisabled={!isEmailVerified}
               onOpenProfile={() => onOpenProfile(candidate)}
-              onConnect={() => onConnect(candidate)}
+              onConnect={() => onConnect(candidate, examName)}
+              onRespond={onRespond}
             />
           ))}
         </ul>
-        {results.length > shown.length ? (
+        {discover.hasNextPage ? (
           <Button
             variant="secondary"
             size="md"
-            onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+            onClick={() => void showMore()}
+            isLoading={discover.isFetchingNextPage}
+            loadingLabel={t('discover.loadingMore')}
             className="h-11 w-full self-center md:h-10 md:w-auto"
           >
             {t('discover.showMore')}
@@ -218,7 +286,7 @@ export function DiscoverView({
   })();
 
   const heading = (() => {
-    if (status !== 'ready' || filters.exam === null) return t('discover.heading');
+    if (isLoading || hasFailed || filters.exam === null) return t('discover.heading');
     if (results.length === 0)
       return search ? t('empty.searchTitle', { query: search }) : t('empty.title');
     return search ? t('discover.resultsHeading', { query: search }) : t('discover.heading');
@@ -239,13 +307,13 @@ export function DiscoverView({
           <h2 className="text-h4 font-semibold text-fg">{t('filters.title')}</h2>
           <button
             type="button"
-            onClick={() => applyFilters(RESET_FILTERS)}
+            onClick={() => applyFilters(resetFilters(defaults))}
             className="h-8 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
           >
             {t('filters.reset')}
           </button>
         </div>
-        <FilterFields filters={filters} onChange={patchFilters} />
+        <FilterFields overview={overview} filters={filters} onChange={patchFilters} />
       </aside>
 
       <div className="@container/results flex min-w-0 flex-1 flex-col gap-4 md:min-h-0 md:gap-5">
@@ -262,7 +330,9 @@ export function DiscoverView({
               </p>
               <button
                 type="button"
-                onClick={resendEmail}
+                onClick={() => void resendEmail()}
+                disabled={isResending}
+                aria-busy={isResending || undefined}
                 className="-mx-1 min-h-8 shrink-0 cursor-pointer rounded-md px-1 text-body-sm font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
               >
                 {t('discover.verifyResend')}
@@ -296,10 +366,7 @@ export function DiscoverView({
                 type="search"
                 value={query}
                 maxLength={MAX_QUERY_LENGTH}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setVisibleCount(PAGE_SIZE);
-                }}
+                onChange={(event) => setQuery(event.target.value)}
                 placeholder={isWide ? t('search.placeholder') : t('search.placeholderShort')}
                 autoComplete="off"
                 className={cn(
@@ -375,11 +442,16 @@ export function DiscoverView({
               >
                 {heading}
               </h2>
-              {status === 'ready' && results.length > 0 ? (
+              {!isLoading && !hasFailed && results.length > 0 ? (
                 <p className="text-caption text-fg-secondary md:text-body-sm">{summary}</p>
               ) : null}
             </div>
-            <SortDialog value={sort} onChange={setSort} className="shrink-0 md:hidden" />
+            <SortDialog
+              value={sort}
+              options={rules.sortOptions}
+              onChange={setSort}
+              className="shrink-0 md:hidden"
+            />
           </div>
 
           {resultsContent}
@@ -393,7 +465,10 @@ export function DiscoverView({
       <FiltersDrawer
         open={isDrawerOpen}
         filters={filters}
-        countFor={countFor}
+        defaults={defaults}
+        overview={overview}
+        search={search}
+        sort={sort}
         onApply={(next) => {
           applyFilters(next);
           setIsDrawerOpen(false);

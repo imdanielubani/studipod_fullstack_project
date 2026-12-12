@@ -333,17 +333,29 @@
       "emptyTitle": "You haven’t blocked anyone",
       "emptyBody": "You can block someone from their profile, a message or a session.",
       "blockedOn": "Blocked {date} · {source}",
-      "sources": { "report": "after you reported a message", "messages": "from Messages" },
+      "sources": {
+        "partners": "from Find partners",
+        "discover": "from Discover",
+        "profile": "from their profile",
+        "messages": "from Messages",
+        "requests": "from Requests"
+      },
       "unblock": "Unblock",
       "unblockLabel": "Unblock {name}",
       "Unblock": {
         "title": "Unblock {name}?",
         "body": "{first} will be able to find you, message you and send requests again. {first} won’t be told you unblocked them.",
-        "reportKept": "Your report stays with our team.",
+        "reportKept": "Any report you sent stays with our team.",
         "submit": "Unblock",
         "doneTitle": "{name} unblocked",
-        "doneBody": "You can block {first} again from their profile."
-      }
+        "doneBody": "You can block {first} again from their profile.",
+        "failedTitle": "We couldn’t unblock {name}",
+        "failedBody": "Nothing was changed. Try again in a moment."
+      },
+      "loading": "Loading blocked users",
+      "errorTitle": "We couldn’t load blocked users",
+      "errorBody": "Check your connection and try again.",
+      "retrying": "Trying again…"
     },
     "Data": {
       "title": "Download your data",

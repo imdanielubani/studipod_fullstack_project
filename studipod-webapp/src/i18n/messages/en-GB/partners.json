@@ -32,38 +32,24 @@
       "timezone": "Timezone",
       "timezones": {
         "any": "Any",
-        "near": "± 2 hours",
+        "near": "± {hours, plural, one {# hour} other {# hours}}",
         "same": "Same"
       },
       "education": "Educational level",
-      "educationLevels": {
-        "secondary": "Secondary school",
-        "diploma": "Diploma or certificate",
-        "bachelor": "Bachelor’s degree",
-        "postgraduate": "Postgraduate degree",
-        "doctorate": "Doctorate",
-        "professional": "Professional qualification"
-      },
       "language": "Language",
       "languageSheet": "Choose a language",
       "languages": {
-        "en": "English",
-        "fr": "French",
-        "ig": "Igbo",
-        "yo": "Yoruba",
-        "ar": "Arabic"
+        "any": "Any language"
       },
       "country": "Country",
       "countrySheet": "Choose a country",
       "countries": {
-        "all": "All countries",
-        "GB": "United Kingdom",
-        "NG": "Nigeria",
-        "IE": "Ireland"
+        "all": "All countries"
       },
       "onlyMyCountry": "Only my country ({country})",
       "chips": "Applied filters",
-      "overlapping": "Overlapping times"
+      "overlapping": "Overlapping times",
+      "showResults": "Show candidates"
     },
     "search": {
       "label": "Search candidates",
@@ -88,11 +74,14 @@
       "loading": "Loading candidates…",
       "listLabel": "Candidates",
       "showMore": "Show more",
-      "verify": "Verify your email to connect with partners and send invitations. We sent you a link.",
-      "verifyResend": "Resend email",
+      "verify": "Verify your email to connect with partners and send invitations. We sent you a code.",
+      "verifyResend": "Resend code",
       "verifySentTitle": "Email sent",
-      "verifySentBody": "Check your inbox for the new link.",
-      "verifyDismiss": "Hide this message"
+      "verifySentBody": "Check your inbox for the new code.",
+      "verifyDismiss": "Hide this message",
+      "verifyFailedTitle": "We couldn’t send the email",
+      "verifyFailedBody": "Try again in a minute.",
+      "loadingMore": "Loading more…"
     },
     "card": {
       "details": "{profession} · {city} · {gmt}",
@@ -103,7 +92,9 @@
       "connectLabel": "Connect with {name}",
       "requested": "Requested",
       "connected": "Connected",
-      "profileLabel": "View {name}’s profile"
+      "profileLabel": "View {name}’s profile",
+      "respond": "Reply to request",
+      "respondLabel": "Reply to {name}’s request"
     },
     "empty": {
       "title": "No candidates match these filters",
@@ -126,11 +117,10 @@
       "title": "We couldn’t load partners",
       "body": "Check your connection and try again. Your filters are kept.",
       "retry": "Try again",
-      "reference": "Error reference: {reference}"
+      "reference": "Error reference: {reference}",
+      "retrying": "Trying again…"
     },
     "profile": {
-      "headline": "{profession} · {specialty} · {city}, {country} · {time} local time ({gmt})",
-      "headlineShort": "{profession} · {specialty} · {city} · {time} local",
       "examBadge": "{exam} · {date}",
       "sessions": "sessions completed",
       "attendance": "attendance ({attended} of {booked})",
@@ -144,7 +134,6 @@
       "previousMonth": "Previous month",
       "nextMonth": "Next month",
       "examDayLabel": "{date}, exam day",
-      "meta": "Languages: {languages} · Member since {since}",
       "compatibility": "Compatibility",
       "compatibilityLabel": "{percent}% compatibility",
       "whyMatch": "Why you match",
@@ -168,7 +157,15 @@
       "requested": "Request sent",
       "book": "Book a session",
       "messageLocked": "You can message {firstName} once you’re connected.",
-      "connectedSince": "Connected since {since} · {count, plural, =0 {no sessions yet} one {# session together} other {# sessions together}}"
+      "connectedSince": "Connected since {since} · {count, plural, =0 {no sessions yet} one {# session together} other {# sessions together}}",
+      "localTime": "{time} local time ({gmt})",
+      "localTimeShort": "{time} local",
+      "languages": "Languages: {languages}",
+      "memberSince": "Member since {since}",
+      "respond": "Reply to request",
+      "loading": "Loading profile…",
+      "errorTitle": "We couldn’t load this profile",
+      "errorBody": "Check your connection and try again."
     },
     "connect": {
       "title": "Connect with {name}",
@@ -178,15 +175,25 @@
       "messageOptional": "Message (optional)",
       "optional": "Optional",
       "defaultMessage": "Hi {firstName}, I’m preparing for the {exam} in September. Would you like to practise together?",
-      "note": "{firstName} can accept or decline. Requests expire after 7 days. You can message each other once you’re connected.",
+      "note": "{firstName} can accept or decline. Requests expire after {days, plural, one {# day} other {# days}}. You can message each other once you’re connected.",
       "send": "Send request",
       "sentTitle": "Connection request sent",
-      "sentBody": "We’ll let you know when {name} replies."
+      "sentBody": "We’ll let you know when {name} replies.",
+      "sending": "Sending…",
+      "alreadyRequestedTitle": "A request is already waiting",
+      "alreadyRequestedBody": "You or {firstName} already asked. Check Requests.",
+      "alreadyConnectedTitle": "You’re already connected with {name}",
+      "alreadyConnectedBody": "Find {firstName} in My partners.",
+      "cooldownTitle": "You can’t ask {name} again yet",
+      "cooldownBody": "{firstName} declined recently. Try again later.",
+      "goneTitle": "{name} isn’t available",
+      "goneBody": "{firstName} may have changed who can find them.",
+      "unverifiedTitle": "Verify your email first",
+      "unverifiedBody": "Enter the code we emailed you, then connect."
     },
     "limit": {
       "title": "You’ve reached this week’s request limit",
       "body": "Free accounts can send {limit} connection requests or invitations a week. Your limit resets on {resetDay}.",
-      "resetDay": "Monday 7 Dec",
       "meter": "Requests this week",
       "meterValue": "{used} of {limit}",
       "still": "You can still accept requests, message partners and book sessions with them.",
@@ -205,10 +212,6 @@
       "sinceToday": "Connected today · no sessions yet",
       "sinceTodayShort": "Since today · no sessions yet",
       "status": {
-        "next": "Next: {label}",
-        "proposed": "Proposed: {label}",
-        "last": "Last session: {label}",
-        "lastShort": "Last: {label}",
         "new": "New partner"
       },
       "actions": "Actions for {name}",
@@ -247,7 +250,7 @@
       "reasons": {
         "offensive": "Inappropriate or offensive behaviour",
         "harassment": "Harassment or unwanted contact",
-        "noShow": "Repeatedly didn’t turn up",
+        "no-show": "Repeatedly didn’t turn up",
         "fake": "Fake profile or not preparing for an exam",
         "spam": "Spam or advertising",
         "other": "Something else"
@@ -271,12 +274,12 @@
       "accept": "Accept",
       "acceptLabel": "Accept {name}’s request",
       "declineLabel": "Decline {name}’s request",
-      "note": "Requests expire after 7 days. Declining is private, and the sender isn’t told why.",
+      "note": "Requests expire after {days, plural, one {# day} other {# days}}. Declining is private, and the sender isn’t told why.",
       "receivedEmpty": "No requests right now",
       "receivedEmptyBody": "When someone asks to practise with you, it shows up here.",
       "sentEmpty": "No pending requests",
       "sentEmptyBody": "Requests you send from Discover appear here until they’re answered.",
-      "sentWaiting": "Waiting for a reply · expires in 7 days",
+      "sentWaiting": "Waiting for a reply · expires in {days, plural, one {# day} other {# days}}",
       "withdraw": "Withdraw",
       "withdrawLabel": "Withdraw your request to {name}",
       "withdrawnTitle": "Request withdrawn",
@@ -285,6 +288,16 @@
       "acceptedBody": "You can now message each other and book sessions.",
       "declinedTitle": "Request declined",
       "declinedBody": "{name} won’t be told why."
+    },
+    "loadingList": "Loading…",
+    "failed": {
+      "title": "That didn’t go through",
+      "body": "Nothing was changed. Try again in a moment.",
+      "offline": "You seem to be offline. Nothing was changed."
+    },
+    "listError": {
+      "title": "We couldn’t load this list",
+      "body": "Check your connection and try again."
     }
   }
 }

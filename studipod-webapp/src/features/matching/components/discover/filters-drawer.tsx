@@ -7,14 +7,25 @@ import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { RESET_FILTERS, type DiscoverFilters } from '../../lib/sample-partners';
+import { useDebouncedValue } from '@/features/onboarding/components/profession/use-debounced-value';
+
+import type { PartnersOverview, SortOption } from '../../api/contract';
+import { useDiscoverCount } from '../../hooks/use-partners';
+import { discoverQuery, resetFilters, type DiscoverFilters } from '../../lib/discover-filters';
 import { FilterFields } from './filter-fields';
+
+/** Waits for a pause in ticking boxes before counting again. */
+const COUNT_DELAY_MS = 250;
 
 type FiltersDrawerProps = {
   open: boolean;
   filters: DiscoverFilters;
-  /** How many candidates a set of filters would show, for "Show 24 candidates". */
-  countFor: (filters: DiscoverFilters) => number;
+  /** What Reset goes back to (with the exam cleared). */
+  defaults: DiscoverFilters;
+  overview: PartnersOverview;
+  /** The search and order in use: the count matches what Show will list. */
+  search: string;
+  sort: SortOption;
   onApply: (filters: DiscoverFilters) => void;
   onClose: () => void;
 };
@@ -31,7 +42,16 @@ const ICON_BUTTON =
  * Motion: the panel slides in from the right (phones: from the bottom) over 260ms on the
  * drawer curve and leaves faster; reduced motion only fades.
  */
-export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: FiltersDrawerProps) {
+export function FiltersDrawer({
+  open,
+  filters,
+  defaults,
+  overview,
+  search,
+  sort,
+  onApply,
+  onClose,
+}: FiltersDrawerProps) {
   const t = useTranslations('Partners');
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -65,7 +85,10 @@ export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: Fil
     };
   }, [open]);
 
-  const count = countFor(draft);
+  const counted = useDebouncedValue(draft, COUNT_DELAY_MS);
+  const countQuery = useDiscoverCount(open ? discoverQuery(counted, search, sort, 1) : null);
+  const count = countQuery.data;
+  const isCounting = count === undefined || countQuery.isFetching || counted !== draft;
 
   return (
     <dialog
@@ -105,7 +128,7 @@ export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: Fil
             </h2>
             <button
               type="button"
-              onClick={() => setDraft(RESET_FILTERS)}
+              onClick={() => setDraft(resetFilters(defaults))}
               className="ml-4 hidden h-9 cursor-pointer rounded-md px-1 text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none md:inline"
             >
               {t('filters.reset')}
@@ -122,21 +145,26 @@ export function FiltersDrawer({ open, filters, countFor, onApply, onClose }: Fil
 
           <div className="flex-1 overflow-y-auto px-4 py-5 md:px-5">
             <FilterFields
+              overview={overview}
               filters={draft}
               onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
             />
           </div>
 
           <footer className="flex shrink-0 gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-3">
-            <Button variant="secondary" onClick={() => setDraft(RESET_FILTERS)}>
+            <Button variant="secondary" onClick={() => setDraft(resetFilters(defaults))}>
               {t('filters.reset')}
             </Button>
             <Button
               className="flex-1"
               onClick={() => onApply(draft)}
-              disabled={draft.exam === null || count === 0}
+              disabled={draft.exam === null || (!isCounting && count === 0)}
             >
-              {draft.exam === null ? t('filters.chooseExamFirst') : t('filters.show', { count })}
+              {draft.exam === null
+                ? t('filters.chooseExamFirst')
+                : isCounting
+                  ? t('filters.showResults')
+                  : t('filters.show', { count })}
             </Button>
           </footer>
         </div>

@@ -7,18 +7,18 @@ import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { gmtLabel, type Candidate } from '../../lib/sample-partners';
+import type { CandidateCard as CandidateCardData } from '../../api/contract';
+import { gmtLabel, toneFor } from '../../lib/discover-filters';
 import { CARD, PersonAvatar, Pill } from '../partner-bits';
 
-export type ConnectState = 'none' | 'requested' | 'connected';
-
 type CandidateCardProps = {
-  candidate: Candidate;
-  connectState: ConnectState;
+  candidate: CandidateCardData;
   /** Unverified email: Connect shows but can't be used (design "email not verified"). */
   isConnectDisabled: boolean;
   onOpenProfile: () => void;
   onConnect: () => void;
+  /** They already asked you: the button opens Requests instead. */
+  onRespond: () => void;
 };
 
 /**
@@ -28,14 +28,15 @@ type CandidateCardProps = {
  */
 export function CandidateCard({
   candidate,
-  connectState,
   isConnectDisabled,
   onOpenProfile,
   onConnect,
+  onRespond,
 }: CandidateCardProps) {
   const t = useTranslations('Partners.card');
   const nameId = useId();
-  const isDone = connectState !== 'none';
+  const relation = candidate.relation;
+  const isDone = relation === 'requested' || relation === 'connected';
 
   return (
     <li
@@ -50,7 +51,8 @@ export function CandidateCard({
       <div className="flex items-start gap-3">
         <PersonAvatar
           initials={candidate.initials}
-          tone={candidate.tone}
+          tone={toneFor(candidate.id)}
+          photoUrl={candidate.photoUrl}
           size={44}
           isOnline={candidate.isOnline}
         />
@@ -117,7 +119,18 @@ export function CandidateCard({
           )}
         >
           <ShellIcon name="check" size={16} />
-          {connectState === 'connected' ? t('connected') : t('requested')}
+          {relation === 'connected' ? t('connected') : t('requested')}
+        </button>
+      ) : relation === 'received' ? (
+        <button
+          type="button"
+          onClick={onRespond}
+          aria-label={t('respondLabel', { name: candidate.name })}
+          data-candidate-connect={candidate.id}
+          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'h-10 md:h-9')}
+        >
+          <ShellIcon name="message" size={16} />
+          {t('respond')}
         </button>
       ) : (
         <button

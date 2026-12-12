@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -10,11 +10,11 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { WEEKLY_REQUEST_LIMIT } from '../../lib/sample-partners';
+import type { Allowance } from '../../api/contract';
 
 type RequestLimitDialogProps = {
   open: boolean;
-  used: number;
+  allowance: Allowance;
   onClose: () => void;
 };
 
@@ -22,12 +22,19 @@ type RequestLimitDialogProps = {
  * Weekly request limit reached (design "request limit reached (popup)"): what the free plan
  * allows, a full meter, what still works, and the way to Plus.
  */
-export function RequestLimitDialog({ open, used, onClose }: RequestLimitDialogProps) {
+export function RequestLimitDialog({ open, allowance, onClose }: RequestLimitDialogProps) {
   const t = useTranslations('Partners.limit');
+  const format = useFormatter();
+  const { limit, used } = allowance;
+  const resetDay = format.dateTime(new Date(allowance.resetsAt), {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  });
   const titleId = useId();
   const bodyId = useId();
   const meterId = useId();
-  const percent = Math.min(100, Math.round((used / WEEKLY_REQUEST_LIMIT) * 100));
+  const percent = Math.min(100, limit > 0 ? Math.round((used / limit) * 100) : 100);
 
   return (
     <Dialog
@@ -48,7 +55,7 @@ export function RequestLimitDialog({ open, used, onClose }: RequestLimitDialogPr
           {t('title')}
         </h2>
         <p id={bodyId} className="text-body-md text-fg-secondary">
-          {t('body', { limit: WEEKLY_REQUEST_LIMIT, resetDay: t('resetDay') })}
+          {t('body', { limit, resetDay })}
         </p>
       </div>
       <div className="flex flex-col gap-2">
@@ -56,15 +63,13 @@ export function RequestLimitDialog({ open, used, onClose }: RequestLimitDialogPr
           <span id={meterId} className="text-fg-secondary">
             {t('meter')}
           </span>
-          <span className="font-medium text-fg">
-            {t('meterValue', { used, limit: WEEKLY_REQUEST_LIMIT })}
-          </span>
+          <span className="font-medium text-fg">{t('meterValue', { used, limit })}</span>
         </div>
         <div
           role="meter"
           aria-labelledby={meterId}
           aria-valuemin={0}
-          aria-valuemax={WEEKLY_REQUEST_LIMIT}
+          aria-valuemax={limit}
           aria-valuenow={used}
           className="h-2 overflow-hidden rounded-full bg-subtle"
         >

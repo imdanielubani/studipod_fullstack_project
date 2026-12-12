@@ -1,10 +1,8 @@
 import { create } from 'zustand';
 
 import {
-  BLOCKED_USERS,
   DEVICES,
   SAMPLE_PASSWORD_CHANGED,
-  type BlockedUser,
   type Device,
   type PartnerLevel,
 } from './sample-settings';
@@ -62,7 +60,6 @@ export type SettingsState = {
   cookies: { analytics: boolean; preferences: boolean };
   security: { passwordChangedOn: string; isTwoStepOn: boolean; devices: readonly Device[] };
   connected: { apple: boolean; google: boolean };
-  blocked: readonly BlockedUser[];
   dataExport: { status: 'idle' | 'preparing'; requestedAt: string | null };
 };
 
@@ -103,7 +100,6 @@ export const INITIAL_SETTINGS: SettingsState = {
   cookies: { analytics: false, preferences: true },
   security: { passwordChangedOn: SAMPLE_PASSWORD_CHANGED, isTwoStepOn: false, devices: DEVICES },
   connected: { apple: false, google: false },
-  blocked: BLOCKED_USERS,
   dataExport: { status: 'idle', requestedAt: null },
 };
 

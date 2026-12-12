@@ -10,20 +10,26 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { REPORT_DETAILS_MAX, type Partner } from '../../lib/sample-partners';
+import { REPORT_REASONS, type ReportReason } from '../../api/contract';
+
+/** Who a remove, block or report popup is about. */
+export type PartnerTarget = { id: string; name: string; firstName: string };
+
+/** The backend keeps up to this many characters of a report's details. */
+export const REPORT_DETAILS_MAX = 500;
 import { TEXTAREA } from '../partner-bits';
 
 /** Keeps the last partner on screen while a popup plays its closing animation. */
-function useShownPartner(partner: Partner | null): Partner | null {
+function useShownPartner(partner: PartnerTarget | null): PartnerTarget | null {
   const [shown, setShown] = useState(partner);
   if (partner && partner !== shown) setShown(partner);
   return shown;
 }
 
 type ConfirmProps = {
-  partner: Partner | null;
+  partner: PartnerTarget | null;
   onCancel: () => void;
-  onConfirm: (partner: Partner) => void;
+  onConfirm: (partner: PartnerTarget) => void;
   /** Where focus goes once the popup has closed (the row may be gone). */
   onClosed?: () => void;
 };
@@ -154,22 +160,14 @@ export function BlockPartnerDialog({
   );
 }
 
-export const REPORT_REASONS = [
-  'offensive',
-  'harassment',
-  'noShow',
-  'fake',
-  'spam',
-  'other',
-] as const;
-export type ReportReason = (typeof REPORT_REASONS)[number];
+export { REPORT_REASONS, type ReportReason };
 
 export type PartnerReport = { reason: ReportReason; details: string; alsoBlock: boolean };
 
 type ReportDialogProps = {
-  partner: Partner | null;
+  partner: PartnerTarget | null;
   onCancel: () => void;
-  onSend: (partner: Partner, report: PartnerReport) => void;
+  onSend: (partner: PartnerTarget, report: PartnerReport) => void;
   onClosed?: () => void;
 };
 
@@ -199,7 +197,7 @@ export function ReportPartnerDialog({ partner, onCancel, onSend, onClosed }: Rep
 }
 
 type ReportFormProps = Omit<ReportDialogProps, 'partner' | 'onClosed'> & {
-  partner: Partner;
+  partner: PartnerTarget;
   titleId: string;
 };
 

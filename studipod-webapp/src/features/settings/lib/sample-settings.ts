@@ -1,5 +1,3 @@
-import type { AvatarTone } from '@/features/app-shell/components/avatar';
-
 /**
  * Settings & Help run on sample data until their services exist (UI only): nothing here is
  * sent anywhere. Values follow the design (Daniel Ubani, Final FRCA, London).
@@ -305,35 +303,6 @@ export const DEVICES: readonly Device[] = [
 ];
 
 // People ----------------------------------------------------------------------------------
-
-export type BlockedUser = {
-  id: string;
-  name: string;
-  initials: string;
-  tone: AvatarTone;
-  blockedOn: string;
-  /** Where the block came from; a report stays with the safety team after unblocking. */
-  source: 'report' | 'messages';
-};
-
-export const BLOCKED_USERS: readonly BlockedUser[] = [
-  {
-    id: 'ben-turner',
-    name: 'Ben Turner',
-    initials: 'BT',
-    tone: 'amber',
-    blockedOn: '2026-11-26',
-    source: 'report',
-  },
-  {
-    id: 'sarah-kelly',
-    name: 'Sarah Kelly',
-    initials: 'SK',
-    tone: 'brand',
-    blockedOn: '2026-12-04',
-    source: 'messages',
-  },
-];
 
 export const firstNameOf = (name: string) => name.split(' ')[0] ?? name;
 

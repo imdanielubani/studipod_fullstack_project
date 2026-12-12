@@ -1,0 +1,189 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createHttpPartnersApi, discoverSearch } from '@/features/matching/api/http-partners-api';
+import { createUnavailablePartnersApi } from '@/features/matching/api';
+import { isApiError } from '@/lib/api/api-error';
+
+const BASE = 'http://api.test/api/v1';
+
+const PERSON = {
+  id: '01937a1e-0000-7000-8000-000000000001',
+  name: 'Ifeoma Nwosu',
+  firstName: 'Ifeoma',
+  initials: 'IN',
+  photoUrl: null,
+  profession: 'Medical doctor',
+  city: 'Birmingham',
+  gmtOffset: 0,
+  match: 93,
+};
+
+const CARD = {
+  ...PERSON,
+  countryCode: 'GB',
+  countryLabel: 'United Kingdom',
+  localTime: '16:45',
+  rating: 'excellent',
+  isOnline: true,
+  sessions: 0,
+  joinedAt: '2026-03-01T00:00:00.000Z',
+  examId: 'final-frca',
+  reasons: [{ kind: 'check', text: 'Same exam: Final FRCA' }],
+  relation: 'none',
+};
+
+const QUERY = {
+  examId: 'final-frca',
+  matchSchedule: true,
+  timezone: 'near',
+  education: ['postgraduate', 'doctorate'],
+  language: null,
+  country: null,
+  onlyMyCountry: true,
+  q: '  Leeds ',
+  sort: 'best',
+  offset: 6,
+  limit: 6,
+} as const;
+
+function serve(status: number, body: unknown) {
+  const fetch = vi.fn(() =>
+    Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status })),
+  );
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+const call = (fetch: ReturnType<typeof serve>, index = 0) =>
+  fetch.mock.calls[index] as unknown as [string, RequestInit];
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('discoverSearch', () => {
+  it('sends only the filters in use, lists comma-separated and the search trimmed', () => {
+    const params = new URLSearchParams(
+      discoverSearch({ ...QUERY, education: [...QUERY.education] }),
+    );
+    expect(params.get('education')).toBe('postgraduate,doctorate');
+    expect(params.get('q')).toBe('Leeds');
+    expect(params.get('offset')).toBe('6');
+    expect(params.has('language')).toBe(false);
+    expect(params.has('country')).toBe(false);
+  });
+});
+
+describe('createHttpPartnersApi', () => {
+  it('reads a page of Discover', async () => {
+    const fetch = serve(200, { data: { total: 7, items: [CARD] } });
+    const page = await createHttpPartnersApi(BASE).discover({
+      ...QUERY,
+      education: [...QUERY.education],
+    });
+    expect(page.total).toBe(7);
+    expect(page.items[0]?.name).toBe('Ifeoma Nwosu');
+    expect(call(fetch)[0]).toMatch(`${BASE}/partners/discover?examId=final-frca`);
+  });
+
+  it('sends a connection request as JSON', async () => {
+    const fetch = serve(201, {
+      data: {
+        id: 'request-1',
+        createdAt: '2026-12-12T10:00:00.000Z',
+        expiresAt: '2026-12-19T10:00:00.000Z',
+        candidate: PERSON,
+      },
+    });
+    const sent = await createHttpPartnersApi(BASE).sendRequest({
+      recipientId: PERSON.id,
+      examId: 'final-frca',
+      note: 'Hello',
+    });
+    expect(sent.id).toBe('request-1');
+    const [url, init] = call(fetch);
+    expect(url).toBe(`${BASE}/partners/requests`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({
+      recipientId: PERSON.id,
+      examId: 'final-frca',
+      note: 'Hello',
+    });
+  });
+
+  it('turns the weekly limit into its error code with the allowance', async () => {
+    serve(429, {
+      error: {
+        code: 'REQUEST_LIMIT_REACHED',
+        message: 'Weekly limit reached.',
+        meta: { allowance: { limit: 5, used: 5, resetsAt: '2026-12-14T00:00:00.000Z' } },
+      },
+    });
+    const error = await createHttpPartnersApi(BASE)
+      .sendRequest({ recipientId: PERSON.id, examId: 'final-frca' })
+      .catch((caught: unknown) => caught);
+    expect(isApiError(error) && error.code).toBe('REQUEST_LIMIT_REACHED');
+    expect(isApiError(error) && error.meta).toHaveProperty('allowance');
+  });
+
+  it('accepts, declines and withdraws on the request’s own routes', async () => {
+    const fetch = serve(204, undefined);
+    const api = createHttpPartnersApi(BASE);
+    await api.declineRequest('request-1');
+    await api.withdrawRequest('request-2');
+    expect(call(fetch, 0)[0]).toBe(`${BASE}/partners/requests/request-1/decline`);
+    expect(call(fetch, 0)[1].method).toBe('POST');
+    expect(call(fetch, 1)[0]).toBe(`${BASE}/partners/requests/request-2`);
+    expect(call(fetch, 1)[1].method).toBe('DELETE');
+  });
+
+  it('reads blocked people and accepts upper-case sources', async () => {
+    serve(200, {
+      data: {
+        items: [
+          {
+            userId: PERSON.id,
+            name: PERSON.name,
+            initials: 'IN',
+            photoUrl: null,
+            blockedAt: '2026-12-01T10:00:00.000Z',
+            source: 'MESSAGES',
+          },
+        ],
+      },
+    });
+    const blocks = await createHttpPartnersApi(BASE).listBlocks();
+    expect(blocks[0]?.source).toBe('messages');
+  });
+
+  it('sends a report with its reason and whether to block too', async () => {
+    const fetch = serve(204, undefined);
+    await createHttpPartnersApi(BASE).report({
+      userId: PERSON.id,
+      reason: 'no-show',
+      alsoBlock: true,
+    });
+    const [url, init] = call(fetch);
+    expect(url).toBe(`${BASE}/partners/reports`);
+    expect(JSON.parse(String(init.body))).toEqual({
+      userId: PERSON.id,
+      reason: 'no-show',
+      alsoBlock: true,
+    });
+  });
+
+  it('refuses a response that doesn’t match the contract', async () => {
+    serve(200, { data: { total: 'many', items: [] } });
+    const error = await createHttpPartnersApi(BASE)
+      .discover({ ...QUERY, education: [] })
+      .catch((caught: unknown) => caught);
+    expect(isApiError(error) && error.code).toBe('INVALID_RESPONSE');
+  });
+});
+
+describe('without an API URL', () => {
+  it('says Find partners is unavailable', async () => {
+    const error = await createUnavailablePartnersApi()
+      .overview()
+      .catch((caught: unknown) => caught);
+    expect(isApiError(error) && error.code).toBe('PARTNERS_UNAVAILABLE');
+  });
+});

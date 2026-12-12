@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
@@ -10,13 +10,10 @@ import {
   BlockPartnerDialog,
   ReportPartnerDialog,
   type PartnerReport,
+  type PartnerTarget,
 } from '@/features/matching/components/my-partners/partner-dialogs';
 import { ProfileDialog } from '@/features/matching/components/profile/profile-dialog';
-import {
-  findProfile,
-  SAMPLE_PARTNERS,
-  type Partner,
-} from '@/features/matching/lib/sample-partners';
+import { findProfile } from '@/features/matching/lib/sample-partners';
 
 import { useMessagesStore } from '../lib/messages-store';
 import {
@@ -43,20 +40,8 @@ export type ConversationAction =
 export type MessageAction = 'copy' | 'report' | 'delete';
 
 /** The person as Find partners' block and report popups expect them. */
-function asPartner(person: Person): Partner {
-  return {
-    id: person.id,
-    name: person.name,
-    firstName: person.firstName,
-    profession: person.profession,
-    initials: person.initials,
-    tone: person.tone,
-    city: person.city,
-    since: 'today',
-    sessions: 0,
-    status: { kind: 'new' },
-    profileId: person.profileId,
-  };
+function asPartner(person: Person): PartnerTarget {
+  return { id: person.id, name: person.name, firstName: person.firstName };
 }
 
 /** Text a message shows, for Copy and Report. */
@@ -80,8 +65,8 @@ export function useConversationActions(conversation: Conversation) {
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isGroupInfoOpen, setIsGroupInfoOpen] = useState(false);
-  const [blockTarget, setBlockTarget] = useState<Partner | null>(null);
-  const [reportTarget, setReportTarget] = useState<Partner | null>(null);
+  const [blockTarget, setBlockTarget] = useState<PartnerTarget | null>(null);
+  const [reportTarget, setReportTarget] = useState<PartnerTarget | null>(null);
   const [reportedMessage, setReportedMessage] = useState<ReportedMessage | null>(null);
 
   const toast = (
@@ -267,7 +252,7 @@ export function useConversationActions(conversation: Conversation) {
     toast('report', t('toasts.reportedTitle'), t('toasts.reportedMessageBody'));
   };
 
-  const sendUserReport = (_partner: Partner, report: PartnerReport) => {
+  const sendUserReport = (_partner: PartnerTarget, report: PartnerReport) => {
     setReportTarget(null);
     if (report.alsoBlock) {
       block(t('notes.blocked', { name, time: clockTime() }));
@@ -277,18 +262,19 @@ export function useConversationActions(conversation: Conversation) {
     toast('report', t('toasts.reportedTitle'), t('toasts.reportedUserBody', { name }));
   };
 
-  const partnerEntry = SAMPLE_PARTNERS.find((entry) => entry.profileId === person?.profileId);
-  const profile = person && isProfileOpen ? (findProfile(person.profileId) ?? null) : null;
+  const profileId = person && isProfileOpen ? person.profileId : null;
+  // You can only message people you're connected with.
+  const profile = useMemo(() => {
+    const found = profileId ? findProfile(profileId) : undefined;
+    return found ? { ...found, relation: 'connected' as const } : undefined;
+  }, [profileId]);
 
   const dialogs: ReactNode = (
     <>
       <ProfileDialog
+        open={profile !== undefined}
         profile={profile}
-        relation={{
-          kind: 'connected',
-          since: partnerEntry?.since ?? 'today',
-          sessions: partnerEntry?.sessions ?? 0,
-        }}
+        status="ready"
         onClose={() => setIsProfileOpen(false)}
         onConnect={() => setIsProfileOpen(false)}
         isInConversation

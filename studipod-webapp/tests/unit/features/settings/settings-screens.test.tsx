@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as PartnersApiModule from '@/features/matching/api';
 import { BlockedUsers } from '@/features/settings/components/sections/blocked-users';
 import { DeleteAccount } from '@/features/settings/components/sections/delete-account';
 import { DownloadData } from '@/features/settings/components/sections/download-data';
@@ -20,6 +21,14 @@ const notifySuccess = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
   notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
 }));
+
+// Blocked users reads and changes blocks through Find partners' API: the dev mock, at once.
+vi.mock('@/features/matching/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof PartnersApiModule>();
+  const { createMockPartnersApi } = await import('@/features/matching/api/mock-partners-api');
+  const api = createMockPartnersApi({ latencyMs: 0, preview: () => 'default' });
+  return { ...actual, loadPartnersApi: () => Promise.resolve(api) };
+});
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -177,15 +186,22 @@ describe('Privacy & visibility', () => {
 });
 
 describe('Blocked users', () => {
-  it('unblocks someone and keeps their report', async () => {
+  it('lists blocked people from the server with where they were blocked', async () => {
     renderWithIntl(<BlockedUsers preview="default" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Unblock Ben Turner' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Unblock Ben Turner?' });
-    expect(within(dialog).getByText(/Your report stays with our team\./)).toBeTruthy();
+    expect(await screen.findByText('Lucas Moreau')).toBeTruthy();
+    expect(screen.getByText(/from Find partners/)).toBeTruthy();
+    expect(screen.getByText(/from Messages/)).toBeTruthy();
+  });
+
+  it('unblocks someone and says any report is kept', async () => {
+    renderWithIntl(<BlockedUsers preview="default" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unblock Lucas Moreau' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Unblock Lucas Moreau?' });
+    expect(within(dialog).getByText(/Any report you sent stays with our team\./)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unblock' }));
-    await waitFor(() => expect(lastToast()?.title).toBe('Ben Turner unblocked'));
-    expect(screen.queryByText('Ben Turner')).toBeNull();
-    expect(screen.getByText('Sarah Kelly')).toBeTruthy();
+    await waitFor(() => expect(lastToast()?.title).toBe('Lucas Moreau unblocked'));
+    expect(screen.queryByText('Lucas Moreau')).toBeNull();
+    expect(screen.getByText('Olivia Grant')).toBeTruthy();
   });
 
   it('shows the empty state', () => {

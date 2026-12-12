@@ -8,10 +8,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { SORT_OPTIONS, type SortOption } from '../../lib/sample-partners';
+import type { SortOption } from '../../api/contract';
 
 type SortDialogProps = {
   value: SortOption;
+  /** The orders offered (set on the admin dashboard). */
+  options: readonly SortOption[];
   onChange: (value: SortOption) => void;
   className?: string;
 };
@@ -21,7 +23,7 @@ type SortDialogProps = {
  * centred "Sort by" popup with one row per order and a tick on the chosen one. Choosing a
  * row applies it and closes the popup; focus returns to the button.
  */
-export function SortDialog({ value, onChange, className }: SortDialogProps) {
+export function SortDialog({ value, options, onChange, className }: SortDialogProps) {
   const t = useTranslations('Partners');
   const titleId = useId();
   const [isOpen, setIsOpen] = useState(false);
@@ -78,7 +80,7 @@ export function SortDialog({ value, onChange, className }: SortDialogProps) {
           </button>
         </div>
         <div role="radiogroup" aria-labelledby={titleId} className="flex flex-col">
-          {SORT_OPTIONS.map((option) => {
+          {options.map((option) => {
             const isChecked = option === value;
             return (
               <button

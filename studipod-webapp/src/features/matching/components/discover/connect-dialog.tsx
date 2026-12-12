@@ -6,13 +6,26 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 
-import { CONNECT_MESSAGE_MAX, MY_EXAMS, type Candidate } from '../../lib/sample-partners';
+import type { CandidateCard } from '../../api/contract';
+import { toneFor } from '../../lib/discover-filters';
 import { PersonAvatar, TEXTAREA } from '../partner-bits';
 
+/** Who a request goes to: a Discover card or an opened profile. */
+export type ConnectTarget = Pick<
+  CandidateCard,
+  'id' | 'name' | 'firstName' | 'initials' | 'photoUrl' | 'profession' | 'city' | 'match' | 'examId'
+>;
+
 type ConnectDialogProps = {
-  candidate: Candidate | null;
+  candidate: ConnectTarget | null;
+  /** The exam the request is about (the one chosen in Discover). */
+  examName: string;
+  /** From the admin dashboard's rules. */
+  noteMaxLength: number;
+  expiryDays: number;
+  isSending: boolean;
   onCancel: () => void;
-  onSend: (candidate: Candidate, message: string) => void;
+  onSend: (candidate: ConnectTarget, message: string) => void;
   /** After the closing animation: where focus goes (the card's button has changed). */
   onClosed?: () => void;
 };
@@ -22,7 +35,7 @@ type ConnectDialogProps = {
  * desktop, a centred card on phones. Who the request goes to, an optional note already
  * written for them, and what happens next.
  */
-export function ConnectDialog({ candidate, onCancel, onSend, onClosed }: ConnectDialogProps) {
+export function ConnectDialog({ candidate, onClosed, ...formProps }: ConnectDialogProps) {
   const titleId = useId();
   const noteId = useId();
   const [shown, setShown] = useState(candidate);
@@ -33,7 +46,7 @@ export function ConnectDialog({ candidate, onCancel, onSend, onClosed }: Connect
       open={candidate !== null}
       labelledBy={titleId}
       describedBy={noteId}
-      onDismiss={onCancel}
+      onDismiss={formProps.isSending ? () => undefined : formProps.onCancel}
       onClosed={onClosed}
       className="md:w-[480px]"
     >
@@ -43,8 +56,7 @@ export function ConnectDialog({ candidate, onCancel, onSend, onClosed }: Connect
           candidate={shown}
           titleId={titleId}
           noteId={noteId}
-          onCancel={onCancel}
-          onSend={onSend}
+          {...formProps}
         />
       ) : null}
     </Dialog>
@@ -52,17 +64,29 @@ export function ConnectDialog({ candidate, onCancel, onSend, onClosed }: Connect
 }
 
 type ConnectFormProps = Omit<ConnectDialogProps, 'candidate' | 'onClosed'> & {
-  candidate: Candidate;
+  candidate: ConnectTarget;
   titleId: string;
   noteId: string;
 };
 
-function ConnectForm({ candidate, titleId, noteId, onCancel, onSend }: ConnectFormProps) {
+function ConnectForm({
+  candidate,
+  titleId,
+  noteId,
+  examName,
+  noteMaxLength,
+  expiryDays,
+  isSending,
+  onCancel,
+  onSend,
+}: ConnectFormProps) {
   const t = useTranslations('Partners');
   const messageId = useId();
-  const examName = MY_EXAMS.find((exam) => exam.id === candidate.exam)?.name ?? '';
   const [message, setMessage] = useState(() =>
-    t('connect.defaultMessage', { firstName: candidate.firstName, exam: examName }),
+    t('connect.defaultMessage', { firstName: candidate.firstName, exam: examName }).slice(
+      0,
+      noteMaxLength,
+    ),
   );
 
   return (
@@ -70,7 +94,7 @@ function ConnectForm({ candidate, titleId, noteId, onCancel, onSend }: ConnectFo
       className="flex flex-col gap-4 md:gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(candidate, message.trim());
+        if (!isSending) onSend(candidate, message.trim());
       }}
     >
       <h2 id={titleId} className="text-h3 font-semibold text-fg">
@@ -78,7 +102,12 @@ function ConnectForm({ candidate, titleId, noteId, onCancel, onSend }: ConnectFo
       </h2>
 
       <div className="flex items-center gap-3 rounded-lg bg-canvas p-3">
-        <PersonAvatar initials={candidate.initials} tone={candidate.tone} size={44} />
+        <PersonAvatar
+          initials={candidate.initials}
+          tone={toneFor(candidate.id)}
+          photoUrl={candidate.photoUrl}
+          size={44}
+        />
         <div className="flex min-w-0 flex-col">
           <p className="text-body-md font-medium text-fg">
             {t('connect.summary', { name: candidate.name, percent: candidate.match })}
@@ -107,14 +136,14 @@ function ConnectForm({ candidate, titleId, noteId, onCancel, onSend }: ConnectFo
           id={messageId}
           data-autofocus
           value={message}
-          maxLength={CONNECT_MESSAGE_MAX}
+          maxLength={noteMaxLength}
           onChange={(event) => setMessage(event.target.value)}
           className={`${TEXTAREA} h-[88px] md:h-24`}
         />
       </div>
 
       <p id={noteId} className="text-caption text-fg-tertiary">
-        {t('connect.note', { firstName: candidate.firstName })}
+        {t('connect.note', { firstName: candidate.firstName, days: expiryDays })}
       </p>
 
       <DialogActions>
@@ -123,11 +152,18 @@ function ConnectForm({ candidate, titleId, noteId, onCancel, onSend }: ConnectFo
           variant="secondary"
           size="md"
           onClick={onCancel}
+          disabled={isSending}
           className="max-md:h-12"
         >
           {t('cancel')}
         </Button>
-        <Button type="submit" size="md" className="max-md:h-12">
+        <Button
+          type="submit"
+          size="md"
+          isLoading={isSending}
+          loadingLabel={t('connect.sending')}
+          className="max-md:h-12"
+        >
           {t('connect.send')}
         </Button>
       </DialogActions>

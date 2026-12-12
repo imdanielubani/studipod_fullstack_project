@@ -1,6 +1,24 @@
-import type { AvatarTone } from '@/features/app-shell/components/avatar';
+import type {
+  CandidateCard,
+  CandidateProfile,
+  CodeOption,
+  FactorKey,
+  MatchFactor,
+  Option,
+  Partner,
+  PartnersRules,
+  Rating,
+  Reason,
+  Relation,
+  RequestPerson,
+} from '../api/contract';
 
-/** Design states reachable with `?preview=` (UI only, on sample data). */
+/**
+ * Sample people for the development mock (NEXT_PUBLIC_AUTH_MOCK=true) and for Messages,
+ * which still runs on sample conversations. Shaped like the backend's answers.
+ */
+
+/** Design states reachable with `?preview=` in mock mode. */
 export const PARTNERS_PREVIEWS = [
   'default',
   'loading',
@@ -15,572 +33,7 @@ export type PartnersPreview = (typeof PARTNERS_PREVIEWS)[number];
 export const PARTNERS_TABS = ['discover', 'partners', 'requests'] as const;
 export type PartnersTab = (typeof PARTNERS_TABS)[number];
 
-export const SORT_OPTIONS = ['best', 'online', 'sessions', 'newest'] as const;
-export type SortOption = (typeof SORT_OPTIONS)[number];
-
-export const TIMEZONE_RANGES = ['any', 'near', 'same'] as const;
-export type TimezoneRange = (typeof TIMEZONE_RANGES)[number];
-
-export const EDUCATION_LEVELS = [
-  'secondary',
-  'diploma',
-  'bachelor',
-  'postgraduate',
-  'doctorate',
-  'professional',
-] as const;
-export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
-
-export const LANGUAGES = ['en', 'fr', 'ig', 'yo', 'ar'] as const;
-export type Language = (typeof LANGUAGES)[number];
-
-export const FILTER_COUNTRIES = ['all', 'GB', 'NG', 'IE'] as const;
-export type CountryFilter = (typeof FILTER_COUNTRIES)[number];
-
-/** Exams from the candidate's My exams list: the only ones Discover can search. */
-export const MY_EXAMS = [
-  { id: 'final-frca', name: 'Final FRCA' },
-  { id: 'primary-frca', name: 'Primary FRCA' },
-] as const;
-export type MyExamId = (typeof MY_EXAMS)[number]['id'];
-
-export const HOME_COUNTRY = 'GB';
-
-/** Free plan's weekly request allowance. An example number until pricing is confirmed. */
-export const WEEKLY_REQUEST_LIMIT = 5;
-
-/** How many cards Discover shows before "Show more". */
-export const PAGE_SIZE = 6;
-
-/** A connection request's note; longer conversations belong in Messages. */
-export const CONNECT_MESSAGE_MAX = 300;
-export const REPORT_DETAILS_MAX = 500;
-
-export type DiscoverFilters = {
-  /** Chosen first: nothing is listed, and no other filter can be set, until there is one. */
-  exam: MyExamId | null;
-  matchSchedule: boolean;
-  timezone: TimezoneRange;
-  education: readonly EducationLevel[];
-  language: Language;
-  country: CountryFilter;
-  onlyMyCountry: boolean;
-};
-
-export const DEFAULT_FILTERS: DiscoverFilters = {
-  exam: 'final-frca',
-  matchSchedule: true,
-  timezone: 'near',
-  education: [],
-  language: 'en',
-  country: 'all',
-  onlyMyCountry: true,
-};
-
-/** What Reset goes back to: the usual filters, with the exam to choose again first. */
-export const RESET_FILTERS: DiscoverFilters = { ...DEFAULT_FILTERS, exam: null };
-
-/**
- * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: the exam
- * (once chosen), the schedule, the timezone range, each level and a chosen country. "Only
- * my country" is a standing preference, so it isn't counted.
- */
-export function activeFilterCount(filters: DiscoverFilters): number {
-  return (
-    Number(filters.exam !== null) +
-    Number(filters.matchSchedule) +
-    Number(filters.timezone !== 'any') +
-    filters.education.length +
-    Number(filters.country !== 'all')
-  );
-}
-
-type MatchReason = { kind: 'check' | 'time'; text: string };
-
-export type MatchFactor = {
-  key: 'exam' | 'availability' | 'subjects' | 'weakAreas' | 'profession' | 'timezone';
-  detail: string;
-};
-
-export type Candidate = {
-  id: string;
-  name: string;
-  firstName: string;
-  initials: string;
-  tone: AvatarTone;
-  profession: string;
-  specialty: string;
-  city: string;
-  countryLabel: string;
-  country: Exclude<CountryFilter, 'all'>;
-  gmtOffset: number;
-  localTime: string;
-  match: number;
-  isOnline: boolean;
-  sessions: number;
-  attendance: { attended: number; booked: number };
-  replyTime: string;
-  education: EducationLevel;
-  languages: readonly Language[];
-  languageLabels: string;
-  memberSince: string;
-  /** Joined order, newest last: drives "Newest members". */
-  joined: number;
-  exam: MyExamId;
-  examDate: string;
-  about: string;
-  subjects: readonly string[];
-  weakAreas: readonly string[];
-  reasons: readonly MatchReason[];
-  factors: readonly MatchFactor[];
-  /** The candidate's exam days (ISO) from onboarding; drawn on the profile calendar. */
-  examDays: readonly string[];
-};
-
-export function gmtLabel(offset: number): string {
-  if (offset === 0) return 'GMT+0';
-  return offset > 0 ? `GMT+${offset}` : `GMT${offset}`;
-}
-
-const EXAM_WEEK = ['2027-09-13', '2027-09-14', '2027-09-15', '2027-09-16', '2027-09-17'];
-
-function factors(overrides: Partial<Record<MatchFactor['key'], string>>): MatchFactor[] {
-  const base: Record<MatchFactor['key'], string> = {
-    exam: 'Same: Final FRCA',
-    availability: '~11 h overlap a week',
-    subjects: '4 subjects in common',
-    weakAreas: 'Strong in Physics, your weak area',
-    profession: 'Medical doctor, same profession',
-    timezone: 'Same (GMT+0)',
-  };
-  return (Object.keys(base) as MatchFactor['key'][]).map((key) => ({
-    key,
-    detail: overrides[key] ?? base[key],
-  }));
-}
-
-const SUBJECTS = [
-  'Physics & clinical measurement',
-  'Physiology',
-  'Pharmacology',
-  'Clinical anaesthesia',
-  'Intensive care medicine',
-] as const;
-
-type CandidateSeed = Pick<
-  Candidate,
-  'id' | 'name' | 'initials' | 'tone' | 'city' | 'match' | 'reasons'
-> &
-  Partial<Candidate>;
-
-function candidate(seed: CandidateSeed): Candidate {
-  const firstName = seed.name.split(' ')[0] ?? seed.name;
-  return {
-    firstName,
-    profession: 'Medical doctor',
-    specialty: 'Anaesthetics',
-    countryLabel: 'UK',
-    country: 'GB',
-    gmtOffset: 0,
-    localTime: '16:45',
-    isOnline: false,
-    sessions: 12,
-    attendance: { attended: 11, booked: 12 },
-    replyTime: '< 1 h',
-    education: 'postgraduate',
-    languages: ['en'],
-    languageLabels: 'English',
-    memberSince: 'March 2026',
-    joined: 0,
-    exam: 'final-frca',
-    examDate: 'Sep 2027',
-    about: `Medical doctor in ${seed.city} sitting the Final FRCA in September 2027. I like structured practice with a timer and talking it through afterwards.`,
-    subjects: SUBJECTS,
-    weakAreas: ['Intensive care medicine'],
-    factors: factors({}),
-    examDays: EXAM_WEEK,
-    ...seed,
-  };
-}
-
-export const CANDIDATES: readonly Candidate[] = [
-  candidate({
-    id: 'ifeoma',
-    name: 'Ifeoma Nwosu',
-    initials: 'IN',
-    tone: 'green',
-    city: 'Birmingham',
-    match: 93,
-    isOnline: true,
-    sessions: 24,
-    attendance: { attended: 23, booked: 24 },
-    languages: ['en', 'ig'],
-    languageLabels: 'English, Igbo',
-    joined: 3,
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Strong in Physics, your weak area' },
-      { kind: 'time', text: 'Tue & Thu evenings · Sat mornings' },
-    ],
-  }),
-  candidate({
-    id: 'tom',
-    name: 'Tom Walker',
-    initials: 'TW',
-    tone: 'brand',
-    city: 'Bristol',
-    match: 90,
-    isOnline: true,
-    sessions: 9,
-    joined: 6,
-    subjects: ['Pharmacology', 'Physiology', 'Clinical anaesthesia'],
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Same subject: Pharmacology' },
-      { kind: 'time', text: 'Sat & Sun mornings' },
-    ],
-    factors: factors({ subjects: '3 subjects in common', weakAreas: 'Same weak area: ICM' }),
-  }),
-  candidate({
-    id: 'hannah',
-    name: 'Hannah Lewis',
-    initials: 'HL',
-    tone: 'rose',
-    city: 'Glasgow',
-    match: 87,
-    sessions: 15,
-    joined: 2,
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Same profession' },
-      { kind: 'time', text: 'Mon & Thu evenings' },
-    ],
-  }),
-  candidate({
-    id: 'aisha',
-    name: 'Aisha Rahman',
-    initials: 'AR',
-    tone: 'amber',
-    city: 'Cardiff',
-    match: 85,
-    sessions: 7,
-    joined: 7,
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Not weak in Paediatric anaesthesia' },
-      { kind: 'time', text: 'Mon & Wed evenings' },
-    ],
-  }),
-  candidate({
-    id: 'james',
-    name: 'James Mitchell',
-    initials: 'JM',
-    tone: 'blue',
-    city: 'Newcastle',
-    match: 84,
-    sessions: 24,
-    joined: 1,
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: '24 sessions completed' },
-      { kind: 'time', text: 'Tue evenings · Sun afternoons' },
-    ],
-  }),
-  candidate({
-    id: 'oluwaseun',
-    name: 'Oluwaseun Bello',
-    initials: 'OB',
-    tone: 'green',
-    city: 'Lagos',
-    countryLabel: 'Nigeria',
-    country: 'NG',
-    gmtOffset: 1,
-    localTime: '17:45',
-    match: 82,
-    sessions: 5,
-    joined: 8,
-    languages: ['en', 'yo'],
-    languageLabels: 'English, Yoruba',
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: '1 hour ahead of you' },
-      { kind: 'time', text: 'Weekday evenings' },
-    ],
-    factors: factors({ timezone: '1 hour ahead (GMT+1)' }),
-  }),
-  candidate({
-    id: 'mei',
-    name: 'Mei Chen',
-    initials: 'MC',
-    tone: 'blue',
-    city: 'London',
-    match: 80,
-    sessions: 3,
-    joined: 9,
-    subjects: ['Physics & clinical measurement', 'Physiology'],
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Same subject: Physics & clinical measurement' },
-      { kind: 'time', text: 'Wed evenings · Sat afternoons' },
-    ],
-  }),
-  candidate({
-    id: 'niamh',
-    name: 'Niamh Keane',
-    initials: 'NK',
-    tone: 'rose',
-    city: 'Dublin',
-    countryLabel: 'Ireland',
-    country: 'IE',
-    match: 78,
-    sessions: 11,
-    education: 'doctorate',
-    joined: 4,
-    reasons: [
-      { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Physics & clinical measurement in common' },
-      { kind: 'time', text: 'Sun mornings' },
-    ],
-  }),
-  candidate({
-    id: 'priya',
-    name: 'Priya Sharma',
-    initials: 'PS',
-    tone: 'amber',
-    city: 'Leicester',
-    match: 76,
-    sessions: 2,
-    joined: 10,
-    exam: 'primary-frca',
-    reasons: [
-      { kind: 'check', text: 'Same exam: Primary FRCA' },
-      { kind: 'check', text: 'Same profession' },
-      { kind: 'time', text: 'Weekday mornings' },
-    ],
-    factors: factors({ exam: 'Same: Primary FRCA' }),
-  }),
-];
-
-export function findCandidate(id: string): Candidate | undefined {
-  return CANDIDATES.find((entry) => entry.id === id);
-}
-
-function matchesQuery(entry: Candidate, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return [entry.name, entry.city, ...entry.subjects].some((value) =>
-    value.toLowerCase().includes(needle),
-  );
-}
-
-function passesFilters(entry: Candidate, filters: DiscoverFilters): boolean {
-  if (filters.exam === null || entry.exam !== filters.exam) return false;
-  if (filters.timezone === 'same' && entry.gmtOffset !== 0) return false;
-  if (filters.timezone === 'near' && Math.abs(entry.gmtOffset) > 2) return false;
-  if (filters.education.length > 0 && !filters.education.includes(entry.education)) return false;
-  if (!entry.languages.includes(filters.language)) return false;
-  if (filters.onlyMyCountry && entry.country !== HOME_COUNTRY) return false;
-  if (filters.country !== 'all' && entry.country !== filters.country) return false;
-  return true;
-}
-
-const SORTERS: Record<SortOption, (a: Candidate, b: Candidate) => number> = {
-  best: (a, b) => b.match - a.match,
-  online: (a, b) => Number(b.isOnline) - Number(a.isOnline) || b.match - a.match,
-  sessions: (a, b) => b.sessions - a.sessions,
-  newest: (a, b) => b.joined - a.joined,
-};
-
-/** Discover's list: same exam only, then the filters and search, in the chosen order. */
-export function discoverCandidates(
-  pool: readonly Candidate[],
-  filters: DiscoverFilters,
-  query: string,
-  sort: SortOption,
-): Candidate[] {
-  return pool
-    .filter((entry) => passesFilters(entry, filters) && matchesQuery(entry, query))
-    .sort(SORTERS[sort]);
-}
-
-export type PartnerStatus =
-  | { kind: 'next'; label: string }
-  | { kind: 'proposed'; label: string }
-  | { kind: 'last'; label: string }
-  | { kind: 'new' };
-
-export type Partner = {
-  id: string;
-  name: string;
-  firstName: string;
-  profession: string;
-  initials: string;
-  tone: AvatarTone;
-  city: string;
-  since: string;
-  sessions: number;
-  status: PartnerStatus;
-  /** Profile shown by View profile. */
-  profileId: string;
-};
-
-export const SAMPLE_PARTNERS: readonly Partner[] = [
-  {
-    id: 'chidi',
-    name: 'Chidi Okafor',
-    firstName: 'Chidi',
-    profession: 'Medical doctor',
-    initials: 'CO',
-    tone: 'green',
-    city: 'Leeds',
-    since: 'Sep 2026',
-    sessions: 7,
-    status: { kind: 'next', label: 'Tue 1 Dec · 19:00' },
-    profileId: 'chidi',
-  },
-  {
-    id: 'sarah',
-    name: 'Sarah Kelly',
-    firstName: 'Sarah',
-    profession: 'Medical doctor',
-    initials: 'SK',
-    tone: 'rose',
-    city: 'Manchester',
-    since: 'Sep 2026',
-    sessions: 6,
-    status: { kind: 'next', label: 'Today · 19:00' },
-    profileId: 'sarah',
-  },
-  {
-    id: 'rahul',
-    name: 'Rahul Patel',
-    firstName: 'Rahul',
-    profession: 'Medical doctor',
-    initials: 'RP',
-    tone: 'blue',
-    city: 'Edinburgh',
-    since: 'Oct 2026',
-    sessions: 4,
-    status: { kind: 'proposed', label: 'Sat 28 Nov · 10:00' },
-    profileId: 'rahul',
-  },
-  {
-    id: 'ben',
-    name: 'Ben Turner',
-    firstName: 'Ben',
-    profession: 'Medical doctor',
-    initials: 'BT',
-    tone: 'amber',
-    city: 'London',
-    since: 'Oct 2026',
-    sessions: 2,
-    status: { kind: 'last', label: 'Wed 4 Nov' },
-    profileId: 'ben',
-  },
-];
-
-export type PartnerRequest = {
-  id: string;
-  name: string;
-  firstName: string;
-  profession: string;
-  initials: string;
-  tone: AvatarTone;
-  city: string;
-  gmtOffset: number;
-  match: number;
-  sentAgo: string;
-  message: string;
-};
-
-export const SAMPLE_REQUESTS: readonly PartnerRequest[] = [
-  {
-    id: 'grace',
-    name: 'Grace Eze',
-    firstName: 'Grace',
-    profession: 'Medical doctor',
-    initials: 'GE',
-    tone: 'rose',
-    city: 'Nottingham',
-    gmtOffset: 0,
-    match: 88,
-    sentAgo: '2 h ago',
-    message:
-      'Hi Daniel, we’re both sitting the Final FRCA in September. Want to practise Pharmacology together?',
-  },
-  {
-    id: 'kwame',
-    name: 'Kwame Asante',
-    firstName: 'Kwame',
-    profession: 'Medical doctor',
-    initials: 'KA',
-    tone: 'green',
-    city: 'Accra',
-    gmtOffset: 0,
-    match: 81,
-    sentAgo: 'Yesterday',
-    message: 'Hello! Looking for evening practice partners.',
-  },
-];
-
-/**
- * Profiles behind My partners and Requests (View profile). Built from the same shape as
- * Discover's candidates so one profile popup serves both.
- */
-const CONNECTED_PROFILES: readonly Candidate[] = [
-  ...SAMPLE_PARTNERS.map((entry, index) =>
-    candidate({
-      id: entry.profileId,
-      name: entry.name,
-      initials: entry.initials,
-      tone: entry.tone,
-      city: entry.city,
-      match: [91, 88, 86, 79][index] ?? 80,
-      isOnline: entry.id === 'sarah',
-      sessions: 24,
-      attendance: { attended: 23, booked: 24 },
-      memberSince: 'March 2026',
-      reasons: [],
-    }),
-  ),
-  ...SAMPLE_REQUESTS.map((entry) =>
-    candidate({
-      id: entry.id,
-      name: entry.name,
-      initials: entry.initials,
-      tone: entry.tone,
-      city: entry.city,
-      countryLabel: entry.id === 'kwame' ? 'Ghana' : 'UK',
-      match: entry.match,
-      reasons: [],
-    }),
-  ),
-];
-
-export function findProfile(id: string): Candidate | undefined {
-  return findCandidate(id) ?? CONNECTED_PROFILES.find((entry) => entry.id === id);
-}
-
-export function partnerFromRequest(request: PartnerRequest): Partner {
-  return {
-    id: request.id,
-    name: request.name,
-    firstName: request.firstName,
-    profession: request.profession,
-    initials: request.initials,
-    tone: request.tone,
-    city: request.city,
-    since: 'today',
-    sessions: 0,
-    status: { kind: 'new' },
-    profileId: request.id,
-  };
-}
-
-/** Fake reference for the "couldn’t load" state; support asks for it. */
-export const SAMPLE_ERROR_REFERENCE = '4PZ8-13';
-
-export function parsePreview(value: string | string[] | undefined): PartnersPreview {
+export function parsePreview(value: string | string[] | undefined | null): PartnersPreview {
   const raw = Array.isArray(value) ? value[0] : value;
   return (PARTNERS_PREVIEWS as readonly string[]).includes(raw ?? '')
     ? (raw as PartnersPreview)
@@ -592,4 +45,413 @@ export function parseTab(value: string | string[] | undefined): PartnersTab {
   return (PARTNERS_TABS as readonly string[]).includes(raw ?? '')
     ? (raw as PartnersTab)
     : 'discover';
+}
+
+export const SAMPLE_EXAMS = [
+  { id: 'final-frca', name: 'Final FRCA' },
+  { id: 'primary-frca', name: 'Primary FRCA' },
+];
+
+export const SAMPLE_HOME_COUNTRY = 'GB';
+
+export const SAMPLE_OPTIONS: {
+  educationLevels: Option[];
+  languages: CodeOption[];
+  countries: CodeOption[];
+} = {
+  educationLevels: [
+    { id: 'secondary', label: 'Secondary school' },
+    { id: 'diploma', label: 'Diploma or certificate' },
+    { id: 'bachelor', label: 'Bachelor’s degree' },
+    { id: 'postgraduate', label: 'Postgraduate degree' },
+    { id: 'doctorate', label: 'Doctorate' },
+    { id: 'professional', label: 'Professional qualification' },
+  ],
+  languages: [
+    { code: 'en', label: 'English' },
+    { code: 'fr', label: 'French' },
+    { code: 'ig', label: 'Igbo' },
+    { code: 'yo', label: 'Yoruba' },
+    { code: 'ar', label: 'Arabic' },
+  ],
+  countries: [
+    { code: 'GB', label: 'United Kingdom' },
+    { code: 'NG', label: 'Nigeria' },
+    { code: 'IE', label: 'Ireland' },
+    { code: 'GH', label: 'Ghana' },
+  ],
+};
+
+/** The backend's default rules (admin dashboard, Matching › Configuration). */
+export const SAMPLE_RULES: PartnersRules = {
+  pageSize: 6,
+  sortOptions: ['best', 'online', 'sessions', 'newest'],
+  discoverDefaults: { matchSchedule: true, timezone: 'near', onlyMyCountry: true },
+  nearTimezoneHours: 2,
+  noteMaxLength: 300,
+  requestExpiryDays: 7,
+};
+
+export const SAMPLE_WEEKLY_LIMIT = 5;
+
+export type SampleSeed = {
+  id: string;
+  name: string;
+  city: string;
+  match: number;
+  countryCode?: string;
+  gmtOffset?: number;
+  localTime?: string;
+  isOnline?: boolean;
+  sessions?: number;
+  attendance?: { attended: number; booked: number };
+  education?: string;
+  languages?: string[];
+  /** Joined order, newest last. */
+  joined?: number;
+  examId?: string;
+  examDate?: string;
+  about?: string;
+  subjects?: string[];
+  weakAreas?: string[];
+  reasons?: Reason[];
+  factors?: Partial<Record<FactorKey, string>>;
+};
+
+const SUBJECTS = [
+  'Physics & clinical measurement',
+  'Physiology',
+  'Pharmacology',
+  'Clinical anaesthesia',
+  'Intensive care medicine',
+];
+const EXAM_WEEK = ['2027-09-13', '2027-09-14', '2027-09-15', '2027-09-16', '2027-09-17'];
+const BASE_FACTORS: Record<FactorKey, { score: number; detail: string }> = {
+  exam: { score: 100, detail: 'Same exam and month: Final FRCA, Sep 2027' },
+  availability: { score: 80, detail: '4 exam days in common' },
+  subjects: { score: 80, detail: '4 subjects in common' },
+  weakAreas: { score: 70, detail: 'Strong in Physics, your weak area' },
+  profession: { score: 100, detail: 'Same profession' },
+  timezone: { score: 100, detail: 'Same timezone (GMT+0)' },
+};
+
+export const initialsOf = (name: string) =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+export function ratingOf(percent: number): Rating {
+  if (percent >= 85) return 'excellent';
+  if (percent >= 75) return 'veryGood';
+  if (percent >= 60) return 'good';
+  return 'fair';
+}
+
+const countryLabel = (code: string) =>
+  SAMPLE_OPTIONS.countries.find((entry) => entry.code === code)?.label ?? code;
+
+const joinedAt = (order: number) => new Date(Date.UTC(2026, 2, 1 + order * 7)).toISOString();
+
+export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): CandidateCard {
+  const countryCode = seed.countryCode ?? 'GB';
+  return {
+    id: seed.id,
+    name: seed.name,
+    firstName: seed.name.split(' ')[0] ?? seed.name,
+    initials: initialsOf(seed.name),
+    photoUrl: null,
+    profession: 'Medical doctor',
+    city: seed.city,
+    countryCode,
+    countryLabel: countryLabel(countryCode),
+    gmtOffset: seed.gmtOffset ?? 0,
+    localTime: seed.localTime ?? '16:45',
+    match: seed.match,
+    rating: ratingOf(seed.match),
+    isOnline: seed.isOnline ?? false,
+    sessions: seed.sessions ?? 12,
+    joinedAt: joinedAt(seed.joined ?? 0),
+    examId: seed.examId ?? 'final-frca',
+    reasons: seed.reasons ?? [],
+    relation,
+  };
+}
+
+export function sampleProfile(
+  seed: SampleSeed,
+  relation: Relation = 'none',
+  link: { connectedSince?: string; sessionsTogether?: number; requestId?: string } = {},
+): CandidateProfile {
+  const card = sampleCard(seed, relation);
+  const examId = card.examId;
+  const factors: MatchFactor[] = (Object.keys(BASE_FACTORS) as FactorKey[]).map((key) => ({
+    key,
+    score: BASE_FACTORS[key].score,
+    detail: seed.factors?.[key] ?? BASE_FACTORS[key].detail,
+  }));
+  const education = seed.education ?? 'postgraduate';
+  return {
+    ...card,
+    specialty: 'Anaesthetics',
+    educationLevel:
+      SAMPLE_OPTIONS.educationLevels.find((entry) => entry.id === education)?.label ?? null,
+    languages: (seed.languages ?? ['en']).map(
+      (code) => SAMPLE_OPTIONS.languages.find((entry) => entry.code === code)?.label ?? code,
+    ),
+    memberSince: '2026-03-01T00:00:00.000Z',
+    exam: {
+      id: examId,
+      name: SAMPLE_EXAMS.find((exam) => exam.id === examId)?.name ?? '',
+      date: seed.examDate ?? 'Sep 2027',
+    },
+    about:
+      seed.about ??
+      `Medical doctor in ${seed.city} sitting the Final FRCA in September 2027. I like structured practice with a timer and talking it through afterwards.`,
+    subjects: seed.subjects ?? SUBJECTS,
+    weakAreas: seed.weakAreas ?? ['Intensive care medicine'],
+    factors,
+    examDays: EXAM_WEEK,
+    attendance: seed.attendance ?? { attended: 11, booked: 12 },
+    replyTime: '< 1 h',
+    connectedSince: link.connectedSince ?? null,
+    sessionsTogether: link.sessionsTogether ?? 0,
+    requestId: link.requestId ?? null,
+  };
+}
+
+export function requestPerson(seed: SampleSeed): RequestPerson {
+  const card = sampleCard(seed);
+  return {
+    id: card.id,
+    name: card.name,
+    firstName: card.firstName,
+    initials: card.initials,
+    photoUrl: card.photoUrl,
+    profession: card.profession,
+    city: card.city,
+    gmtOffset: card.gmtOffset,
+    match: card.match,
+  };
+}
+
+/** Discover's pool. */
+export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
+  {
+    id: 'ifeoma',
+    name: 'Ifeoma Nwosu',
+    city: 'Birmingham',
+    match: 93,
+    isOnline: true,
+    sessions: 24,
+    attendance: { attended: 23, booked: 24 },
+    languages: ['en', 'ig'],
+    joined: 3,
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: 'Strong in Physics, your weak area' },
+      { kind: 'time', text: 'Tue & Thu evenings · Sat mornings' },
+    ],
+  },
+  {
+    id: 'tom',
+    name: 'Tom Walker',
+    city: 'Bristol',
+    match: 90,
+    isOnline: true,
+    sessions: 9,
+    joined: 6,
+    subjects: ['Pharmacology', 'Physiology', 'Clinical anaesthesia'],
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: 'Same subject: Pharmacology' },
+      { kind: 'time', text: 'Sat & Sun mornings' },
+    ],
+    factors: { subjects: '3 subjects in common', weakAreas: 'Same weak area: ICM' },
+  },
+  {
+    id: 'hannah',
+    name: 'Hannah Lewis',
+    city: 'Glasgow',
+    match: 87,
+    sessions: 15,
+    joined: 2,
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: 'Same profession' },
+      { kind: 'time', text: 'Mon & Thu evenings' },
+    ],
+  },
+  {
+    id: 'aisha',
+    name: 'Aisha Rahman',
+    city: 'Cardiff',
+    match: 85,
+    sessions: 7,
+    joined: 7,
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: 'Not weak in Paediatric anaesthesia' },
+      { kind: 'time', text: 'Mon & Wed evenings' },
+    ],
+  },
+  {
+    id: 'james',
+    name: 'James Mitchell',
+    city: 'Newcastle',
+    match: 84,
+    sessions: 24,
+    joined: 1,
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: '24 sessions completed' },
+      { kind: 'time', text: 'Tue evenings · Sun afternoons' },
+    ],
+  },
+  {
+    id: 'oluwaseun',
+    name: 'Oluwaseun Bello',
+    city: 'Lagos',
+    countryCode: 'NG',
+    gmtOffset: 1,
+    localTime: '17:45',
+    match: 82,
+    sessions: 5,
+    joined: 8,
+    languages: ['en', 'yo'],
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: '1 hour ahead of you' },
+      { kind: 'time', text: 'Weekday evenings' },
+    ],
+    factors: { timezone: '1 hour ahead of you' },
+  },
+  {
+    id: 'mei',
+    name: 'Mei Chen',
+    city: 'London',
+    match: 80,
+    sessions: 3,
+    joined: 9,
+    subjects: ['Physics & clinical measurement', 'Physiology'],
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: 'Same subject: Physics & clinical measurement' },
+      { kind: 'time', text: 'Wed evenings · Sat afternoons' },
+    ],
+  },
+  {
+    id: 'niamh',
+    name: 'Niamh Keane',
+    city: 'Dublin',
+    countryCode: 'IE',
+    match: 78,
+    sessions: 11,
+    education: 'doctorate',
+    joined: 4,
+    reasons: [
+      { kind: 'check', text: 'Same exam: Final FRCA' },
+      { kind: 'check', text: 'Physics & clinical measurement in common' },
+      { kind: 'time', text: 'Sun mornings' },
+    ],
+  },
+  {
+    id: 'priya',
+    name: 'Priya Sharma',
+    city: 'Leicester',
+    match: 76,
+    sessions: 2,
+    joined: 10,
+    examId: 'primary-frca',
+    reasons: [
+      { kind: 'check', text: 'Same exam: Primary FRCA' },
+      { kind: 'check', text: 'Same profession' },
+      { kind: 'time', text: 'Weekday mornings' },
+    ],
+    factors: { exam: 'Same exam: Primary FRCA' },
+  },
+];
+
+type PartnerSeed = { seed: SampleSeed; since: string; sessions: number };
+
+/** Already partners, with when they connected and how many sessions they had together. */
+export const SAMPLE_PARTNER_SEEDS: readonly PartnerSeed[] = [
+  {
+    seed: { id: 'chidi', name: 'Chidi Okafor', city: 'Leeds', match: 91, sessions: 24 },
+    since: '2026-09-08T10:00:00.000Z',
+    sessions: 7,
+  },
+  {
+    seed: {
+      id: 'sarah',
+      name: 'Sarah Kelly',
+      city: 'Manchester',
+      match: 88,
+      isOnline: true,
+      sessions: 24,
+    },
+    since: '2026-09-21T10:00:00.000Z',
+    sessions: 6,
+  },
+  {
+    seed: { id: 'rahul', name: 'Rahul Patel', city: 'Edinburgh', match: 86, sessions: 24 },
+    since: '2026-10-05T10:00:00.000Z',
+    sessions: 4,
+  },
+  {
+    seed: { id: 'ben', name: 'Ben Turner', city: 'London', match: 79, sessions: 24 },
+    since: '2026-10-19T10:00:00.000Z',
+    sessions: 2,
+  },
+];
+
+type RequestSeed = { seed: SampleSeed; note: string; hoursAgo: number };
+
+/** Requests waiting for the signed-in candidate. */
+export const SAMPLE_REQUEST_SEEDS: readonly RequestSeed[] = [
+  {
+    seed: { id: 'grace', name: 'Grace Eze', city: 'Nottingham', match: 88 },
+    note: 'Hi Daniel, we’re both sitting the Final FRCA in September. Want to practise Pharmacology together?',
+    hoursAgo: 2,
+  },
+  {
+    seed: { id: 'kwame', name: 'Kwame Asante', city: 'Accra', countryCode: 'GH', match: 81 },
+    note: 'Hello! Looking for evening practice partners.',
+    hoursAgo: 26,
+  },
+];
+
+export function samplePartner(entry: PartnerSeed): Partner {
+  const card = sampleCard(entry.seed, 'connected');
+  return {
+    id: card.id,
+    name: card.name,
+    firstName: card.firstName,
+    initials: card.initials,
+    photoUrl: null,
+    profession: card.profession,
+    city: card.city,
+    examName: 'Final FRCA',
+    since: entry.since,
+    sessions: entry.sessions,
+  };
+}
+
+export const SAMPLE_PARTNERS: readonly Partner[] = SAMPLE_PARTNER_SEEDS.map(samplePartner);
+
+/** A profile for Messages' sample conversations (people you're connected with or who asked). */
+export function findProfile(id: string): CandidateProfile | undefined {
+  const partner = SAMPLE_PARTNER_SEEDS.find((entry) => entry.seed.id === id);
+  if (partner) {
+    return sampleProfile(partner.seed, 'connected', {
+      connectedSince: partner.since,
+      sessionsTogether: partner.sessions,
+    });
+  }
+  const request = SAMPLE_REQUEST_SEEDS.find((entry) => entry.seed.id === id);
+  if (request) return sampleProfile(request.seed, 'received');
+  const seed = SAMPLE_CANDIDATES.find((entry) => entry.id === id);
+  return seed ? sampleProfile(seed) : undefined;
 }
