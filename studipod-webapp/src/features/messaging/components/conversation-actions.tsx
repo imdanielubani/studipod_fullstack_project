@@ -13,13 +13,16 @@ import {
   type PartnerTarget,
 } from '@/features/matching/components/my-partners/partner-dialogs';
 import { ProfileDialog } from '@/features/matching/components/profile/profile-dialog';
+import { useCandidateProfile } from '@/features/matching/hooks/use-partners';
 import { findProfile } from '@/features/matching/lib/sample-partners';
 
+import type { ApiPersonReportReason, ConversationChange } from '../api';
+import { useLiveMessages } from '../hooks/use-live-messages';
 import { useMessagesStore } from '../lib/messages-store';
 import {
   clockTime,
   ME,
-  PEOPLE,
+  personOf,
   titleOf,
   type Conversation,
   type MessageItem,
@@ -51,15 +54,22 @@ export function textOf(item: MessageItem): string {
   return `${item.invite.title} · ${item.invite.when}`;
 }
 
+/** Find partners' "no-show" is the Messages API's "noShow". */
+export function toApiPersonReason(reason: PartnerReport['reason']): ApiPersonReportReason {
+  return reason === 'no-show' ? 'noShow' : reason;
+}
+
 /**
  * Everything the conversation's ⋯ and each message's ⋯ can do, with the popups they open
- * (all centred) and the toasts that confirm them. UI only: changes stay in memory.
+ * (all centred) and the toasts that confirm them. Each change shows at once; live
+ * conversations (`isLive`) also send it to the API, and a failure says so.
  */
-export function useConversationActions(conversation: Conversation) {
+export function useConversationActions(conversation: Conversation, isLive = false) {
   const t = useTranslations('Messages');
   const router = useRouter();
   const store = useMessagesStore.getState;
-  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  const live = useLiveMessages();
+  const person = conversation.personId ? personOf(conversation.personId) : null;
   const name = person ? nameOf(person.id) : titleOf(conversation);
   const isGroup = conversation.kind === 'group';
 
@@ -83,30 +93,57 @@ export function useConversationActions(conversation: Conversation) {
       action,
     });
 
-  const block = (note: string) => {
+  const failed = () =>
+    notify.error({
+      id: 'messages-action',
+      title: t('toasts.actionFailedTitle'),
+      description: t('toasts.actionFailedBody'),
+      dismissLabel: t('toastDismiss'),
+    });
+  /** Live only: sends a change; the API's next answer replaces the screen's copy. */
+  const sync = (run: () => Promise<unknown>) => {
+    if (isLive) run().catch(failed);
+  };
+  const save = (change: ConversationChange) => sync(() => live.update(conversation.id, change));
+
+  /** `alreadySent`: a report with "also block" blocks them on the API's side. */
+  const block = (note: string, alreadySent = false) => {
     store().setBlocked(conversation.id, true, note);
+    const personId = conversation.personId;
+    if (personId && !alreadySent) sync(() => live.block(personId));
+  };
+  const setUnblocked = () => {
+    store().setBlocked(conversation.id, false);
+    const personId = conversation.personId;
+    if (personId) sync(() => live.unblock(personId));
   };
   const unblock = () => {
-    store().setBlocked(conversation.id, false);
+    setUnblocked();
     toast('unblocked', t('toasts.unblockedTitle', { name }), t('toasts.unblockedBody'));
   };
 
   const setMuted = (isMuted: boolean) => {
     store().setMuted(conversation.id, isMuted);
+    save({ isMuted });
     const title = titleOf(conversation);
     const shown = isGroup ? title : name;
     if (isMuted) toast('muted', t('toasts.mutedTitle'), t('toasts.mutedBody', { name: shown }));
     else toast('muted', t('toasts.unmutedTitle'), t('toasts.unmutedBody', { name: shown }));
   };
 
-  const setArchived = (isArchived: boolean) => {
+  const archive = (isArchived: boolean) => {
     store().setArchived(conversation.id, isArchived);
+    save({ isArchived });
+  };
+
+  const setArchived = (isArchived: boolean) => {
+    archive(isArchived);
     const shown = isGroup ? titleOf(conversation) : name;
     if (!isArchived) {
       toast('archived', t('toasts.unarchivedTitle'), t('toasts.unarchivedBody', { name: shown }));
       return;
     }
-    const undo = { label: t('undo'), onClick: () => store().setArchived(conversation.id, false) };
+    const undo = { label: t('undo'), onClick: () => archive(false) };
     if (isGroup) {
       toast(
         'archived',
@@ -176,6 +213,7 @@ export function useConversationActions(conversation: Conversation) {
         break;
       case 'markUnread':
         store().markUnread(conversation.id);
+        save({ isMarkedUnread: true });
         toast(
           'unread',
           t('toasts.markedUnreadTitle'),
@@ -229,18 +267,32 @@ export function useConversationActions(conversation: Conversation) {
     }
     const removed = store().removeMessage(conversation.id, item.id);
     if (!removed) return;
+    // Live: the API is told once Undo is no longer offered.
+    if (isLive) live.deleteLater(conversation.id, item.id);
     const body = isGroup ? t('toasts.deletedGroupBody') : t('toasts.deletedBody', { name });
     toast('deleted', t('toasts.deletedTitle'), body, {
       label: t('undo'),
-      onClick: () => store().restoreMessage(conversation.id, removed.item, removed.index),
+      onClick: () => {
+        if (isLive) live.undoDelete(item.id);
+        store().restoreMessage(conversation.id, removed.item, removed.index);
+      },
     });
   };
 
   const sendMessageReport = (message: ReportedMessage, report: MessageReport) => {
     setReportedMessage(null);
     const reporter = nameOf(message.from);
+    sync(() =>
+      live.report({
+        conversationId: conversation.id,
+        messageIds: [message.id],
+        reason: report.reason,
+        ...(report.details ? { details: report.details } : {}),
+        alsoBlock: report.alsoBlock,
+      }),
+    );
     if (report.alsoBlock) {
-      block(t('notes.reportedBlocked', { name: reporter, time: clockTime() }));
+      block(t('notes.reportedBlocked', { name: reporter, time: clockTime() }), true);
       toast(
         'report',
         t('toasts.reportedTitle'),
@@ -254,8 +306,16 @@ export function useConversationActions(conversation: Conversation) {
 
   const sendUserReport = (_partner: PartnerTarget, report: PartnerReport) => {
     setReportTarget(null);
+    sync(() =>
+      live.report({
+        conversationId: conversation.id,
+        reason: toApiPersonReason(report.reason),
+        ...(report.details ? { details: report.details } : {}),
+        alsoBlock: report.alsoBlock,
+      }),
+    );
     if (report.alsoBlock) {
-      block(t('notes.blocked', { name, time: clockTime() }));
+      block(t('notes.blocked', { name, time: clockTime() }), true);
       toast('report', t('toasts.reportedTitle'), t('toasts.reportedBlockedBody', { name }));
       return;
     }
@@ -263,18 +323,28 @@ export function useConversationActions(conversation: Conversation) {
   };
 
   const profileId = person && isProfileOpen ? person.profileId : null;
+  // Live: the partner's profile from Find partners; otherwise the sample profile.
+  const liveProfile = useCandidateProfile(isLive ? profileId : null);
   // You can only message people you're connected with.
   const profile = useMemo(() => {
-    const found = profileId ? findProfile(profileId) : undefined;
+    const found = isLive ? liveProfile.data : profileId ? findProfile(profileId) : undefined;
     return found ? { ...found, relation: 'connected' as const } : undefined;
-  }, [profileId]);
+  }, [isLive, liveProfile.data, profileId]);
+  const profileStatus = !isLive
+    ? ('ready' as const)
+    : liveProfile.isError
+      ? ('error' as const)
+      : liveProfile.data
+        ? ('ready' as const)
+        : ('loading' as const);
 
   const dialogs: ReactNode = (
     <>
       <ProfileDialog
-        open={profile !== undefined}
+        open={isLive ? profileId !== null : profile !== undefined}
         profile={profile}
-        status="ready"
+        status={profileStatus}
+        onRetry={() => void liveProfile.refetch()}
         onClose={() => setIsProfileOpen(false)}
         onConnect={() => setIsProfileOpen(false)}
         isInConversation
@@ -288,7 +358,7 @@ export function useConversationActions(conversation: Conversation) {
           block(t('notes.blocked', { name, time: clockTime() }));
           toast('block', t('toasts.blockedTitle', { name }), t('toasts.blockedBody'), {
             label: t('blockedBanner.action'),
-            onClick: () => store().setBlocked(conversation.id, false),
+            onClick: setUnblocked,
           });
         }}
       />

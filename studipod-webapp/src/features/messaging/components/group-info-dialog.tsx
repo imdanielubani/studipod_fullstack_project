@@ -14,7 +14,7 @@ import { useShellData } from '@/features/app-shell/lib/shell-data';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { cn } from '@/lib/utilities/cn';
 
-import { PEOPLE, type Conversation } from '../lib/sample-messages';
+import { personOf, type Conversation } from '../lib/sample-messages';
 import { OVERLINE, nameOf } from './thread-items';
 
 type GroupInfoDialogProps = {
@@ -40,8 +40,8 @@ export function GroupAvatars({
       {members.map((id) => (
         <Avatar
           key={id}
-          initials={PEOPLE[id].initials}
-          tone={PEOPLE[id].tone}
+          initials={personOf(id).initials}
+          tone={personOf(id).tone}
           size={size}
           className="ring-2 ring-surface"
         />
@@ -146,7 +146,7 @@ function GroupInfo({
         <h3 className={cn(OVERLINE, 'text-fg-tertiary')}>{t('members')}</h3>
         <ul className="flex enter-stagger flex-col gap-1">
           {group.memberIds.map((id) => {
-            const person = PEOPLE[id];
+            const person = personOf(id);
             return (
               <li key={id} className="flex min-h-11 items-center gap-3">
                 <Avatar initials={person.initials} tone={person.tone} size={32} />

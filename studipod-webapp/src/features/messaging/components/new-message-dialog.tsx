@@ -11,12 +11,14 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { PARTNER_IDS, PEOPLE, type Conversation } from '../lib/sample-messages';
+import { PARTNER_IDS, personOf, type Conversation } from '../lib/sample-messages';
 import { OVERLINE } from './thread-items';
 
 type NewMessageDialogProps = {
   open: boolean;
   conversations: readonly Conversation[];
+  /** With the API: every partner you can message, the newest connections first. */
+  isLive?: boolean;
   onCancel: () => void;
   onStart: (conversationId: string) => void;
   onClosed?: () => void;
@@ -39,6 +41,7 @@ type Option = {
 export function NewMessageDialog({
   open,
   conversations,
+  isLive = false,
   onCancel,
   onStart,
   onClosed,
@@ -57,6 +60,7 @@ export function NewMessageDialog({
         <NewMessageForm
           titleId={titleId}
           conversations={conversations}
+          isLive={isLive}
           onCancel={onCancel}
           onStart={onStart}
         />
@@ -67,7 +71,15 @@ export function NewMessageDialog({
 
 type FormProps = Omit<NewMessageDialogProps, 'open' | 'onClosed'> & { titleId: string };
 
-function NewMessageForm({ titleId, conversations, onCancel, onStart }: FormProps) {
+/** Live partners: new connections first, then the most recent conversations. */
+function livePartnerIds(conversations: readonly Conversation[]): string[] {
+  return [...conversations]
+    .filter((entry) => entry.personId && !entry.isBlocked && !entry.cantMessage)
+    .sort((a, b) => Number(b.isNewPartner) - Number(a.isNewPartner) || b.updatedAt - a.updatedAt)
+    .flatMap((entry) => (entry.personId ? [entry.personId] : []));
+}
+
+function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: FormProps) {
   const t = useTranslations('Messages.newMessageDialog');
   const tm = useTranslations('Messages');
   const searchId = useId();
@@ -76,17 +88,18 @@ function NewMessageForm({ titleId, conversations, onCancel, onStart }: FormProps
   const [selected, setSelected] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
 
-  const partners: Option[] = PARTNER_IDS.flatMap((personId) => {
+  const partnerIds = isLive ? livePartnerIds(conversations) : PARTNER_IDS;
+  const partners: Option[] = partnerIds.flatMap((personId) => {
     const conversation = conversations.find(
       (entry) => entry.personId === personId && !entry.isBlocked,
     );
     if (!conversation) return [];
-    const person = PEOPLE[personId];
+    const person = personOf(personId);
     return [
       {
         conversationId: conversation.id,
         label: person.name,
-        detail: `${person.profession} · ${person.city}`,
+        detail: [person.profession, person.city].filter(Boolean).join(' · '),
         initials: person.initials,
         tone: person.tone,
         isNewPartner: conversation.isNewPartner,

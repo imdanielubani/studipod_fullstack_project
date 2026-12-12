@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS = [
   'location',
   'security',
   'connected',
+  'standing',
   'language',
   'privacy',
   'blocked',
@@ -25,6 +26,7 @@ const SLUGS: Record<SettingsSection, string> = {
   location: 'location',
   security: 'security',
   connected: 'connected-accounts',
+  standing: 'account-standing',
   language: 'language',
   privacy: 'privacy',
   blocked: 'blocked-users',
@@ -94,6 +96,7 @@ const ACCOUNT_ITEMS = [
   section('location', 'clock'),
   section('security', 'settings'),
   section('connected', 'check-circle'),
+  section('standing', 'info'),
 ];
 const PREFERENCE_ITEMS = [
   NOTIFICATIONS,

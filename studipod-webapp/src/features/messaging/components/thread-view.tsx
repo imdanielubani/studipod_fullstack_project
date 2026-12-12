@@ -1,23 +1,31 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
+import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
+
+import { useLiveMessages } from '../hooks/use-live-messages';
+import type { MessagesProblem } from '../hooks/use-messages';
+import { buildThread, clockOf, invitesWith } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
 import {
   avatarOf,
   clockTime,
   isMessage,
   ME,
-  PEOPLE,
+  personOf,
   titleOf,
   type Conversation,
   type MessageItem,
@@ -48,18 +56,40 @@ type ThreadViewProps = {
   conversation: Conversation;
   /** A search result chosen in the list: that message is ringed and scrolled to. */
   highlightId: string | null;
+  /** The conversation comes from the API (see MessagesSync); false shows the sample. */
+  isLive?: boolean;
 };
+
+const EMPTY_SESSIONS: never[] = [];
 
 /**
  * One conversation (design "Messages / thread"): who it's with, the messages by day, and the
  * composer. Tablet and desktop: the right pane, its messages scrolling inside. Phones: a full
  * screen under the top bar (Back, the name, ⋯), the composer pinned to the bottom.
  */
-export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
+export function ThreadView({ conversation: stored, highlightId, isLive = false }: ThreadViewProps) {
   const t = useTranslations('Messages');
+  const live = useLiveMessages();
+  const restriction = useMessagesStore((state) => state.restriction);
+  const overview = useSessionsStore((state) => state.overview);
+  const inCalendar = useSessionsStore((state) => state.inCalendar);
+  // Live threads are drawn from the messages plus the session invitations with this
+  // partner, with a divider for each day.
+  const conversation = useMemo(() => {
+    if (!isLive || !stored.personId) return stored;
+    const sessions = overview
+      ? [...overview.incoming, ...overview.sent, ...overview.upcoming, ...overview.history]
+      : EMPTY_SESSIONS;
+    const invites = invitesWith(sessions, stored.personId, {
+      inCalendar,
+      partnerName: personOf(stored.personId).name,
+    });
+    const words = { today: t('days.today'), yesterday: t('days.yesterday') };
+    return { ...stored, items: buildThread(stored.items, invites, words) };
+  }, [isLive, stored, overview, inCalendar, t]);
   const isWide = useMediaQuery(TABLET_UP);
   const isOnline = useOnlineStatus();
-  const actions = useConversationActions(conversation);
+  const actions = useConversationActions(conversation, isLive);
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -68,16 +98,23 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
   // Unread when it was opened: "2 NEW MESSAGES" stays where it was while reading.
   const [unreadAtOpen] = useState(conversation.unread);
   const [renderedIds] = useState(() => new Set(conversation.items.map((item) => item.id)));
-  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  const person = conversation.personId ? personOf(conversation.personId) : null;
   const isGroup = conversation.kind === 'group';
   const title = titleOf(conversation);
 
   // Opening reads it. Waits for the frame to start the sample account (its effect runs after
   // this one), so the read isn't undone by the start.
   const seed = useMessagesStore((state) => state.seed);
+  const hasUnread = conversation.unread > 0 || conversation.isMarkedUnread;
   useEffect(() => {
-    if (seed) useMessagesStore.getState().open(conversation.id);
-  }, [conversation.id, seed]);
+    if (!seed) return;
+    if (isLive) {
+      // New messages that arrive while it's open are read too.
+      if (hasUnread) void live.read(conversation.id);
+      return;
+    }
+    useMessagesStore.getState().open(conversation.id);
+  }, [conversation.id, seed, isLive, hasUnread, live]);
   useEffect(() => {
     const timers = timersRef.current;
     return () => timers.forEach(clearTimeout);
@@ -131,17 +168,53 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
     }
   };
 
+  const explain = (problem: MessagesProblem | null) => {
+    if (!problem) return;
+    const name = person?.name ?? title;
+    const body =
+      problem.kind === 'restricted'
+        ? null
+        : problem.kind === 'rateLimited'
+          ? problem.retryAt
+            ? t('toasts.rateLimitedUntil', { time: clockOfIso(problem.retryAt) })
+            : t('toasts.rateLimitedBody')
+          : problem.kind === 'notAllowed'
+            ? t('toasts.notAllowedBody', { name })
+            : t('toasts.sendFailedBody');
+    notify.error({
+      id: 'messages-send',
+      title:
+        problem.kind === 'restricted' ? t('toasts.restrictedTitle') : t('toasts.sendFailedTitle'),
+      description:
+        body ??
+        t('toasts.restrictedBody', {
+          date: problem.kind === 'restricted' && problem.until ? longDate(problem.until) : '',
+        }),
+      dismissLabel: t('toastDismiss'),
+    });
+  };
+
   const send = (text: string) => {
+    setDraft('');
+    composerRef.current?.focus();
+    if (isLive) {
+      // Writing in an archived conversation brings it back to All, as the banner says.
+      if (stored.isArchived) void live.update(conversation.id, { isArchived: false });
+      void live.send(conversation.id, text, !isOnline).then(explain);
+      return;
+    }
     const messageId = useMessagesStore
       .getState()
       .send(conversation.id, text, { isOffline: !isOnline });
-    setDraft('');
     if (isOnline) deliver(messageId);
-    composerRef.current?.focus();
   };
 
   const retry = (messageId: string) => {
     if (!isOnline) return;
+    if (isLive) {
+      void live.retry(conversation.id, messageId).then(explain);
+      return;
+    }
     useMessagesStore.getState().setStatus(conversation.id, messageId, 'sent');
     deliver(messageId);
   };
@@ -153,7 +226,17 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
     const time = clockTime();
     const note =
       choice === 'confirmed' ? t('notes.accepted', { time }) : t('notes.declined', { time });
-    useMessagesStore.getState().answerInvite(conversation.id, item.id, choice, note);
+    if (isLive && item.sessionId) {
+      // The invitation is a session: Sessions sends the answer and updates every screen.
+      const sessions = useSessionsStore.getState();
+      if (choice === 'confirmed') sessions.acceptRequest(item.sessionId);
+      else sessions.declineRequest(item.sessionId);
+      useMessagesStore
+        .getState()
+        .addNote(conversation.id, note, choice === 'confirmed' ? 'success' : 'neutral');
+    } else {
+      useMessagesStore.getState().answerInvite(conversation.id, item.id, choice, note);
+    }
     const name = person ? nameOf(person.id) : title;
     if (choice === 'confirmed') {
       notify.success({
@@ -177,7 +260,8 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
   };
 
   const addToCalendar = (item: Extract<ThreadItem, { kind: 'invite' }>) => {
-    useMessagesStore.getState().addToCalendar(conversation.id, item.id);
+    if (isLive && item.sessionId) useSessionsStore.getState().addToCalendar(item.sessionId);
+    else useMessagesStore.getState().addToCalendar(conversation.id, item.id);
     notify.success({
       id: 'messages-calendar',
       title: t('toasts.calendarTitle'),
@@ -204,7 +288,12 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
     const quote = textOf(item);
     const body =
       item.kind === 'text' ? (
-        <TextBubble text={item.text} isMine={isMine} isFailed={item.status === 'failed'} />
+        <TextBubble
+          text={item.isRemoved ? t('thread.removed') : item.text}
+          isMine={isMine}
+          isFailed={item.status === 'failed'}
+          isRemoved={item.isRemoved === true}
+        />
       ) : item.kind === 'invite' ? (
         <InviteCard
           invite={item.invite}
@@ -251,6 +340,20 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
 
   const avatar = avatarOf(conversation);
   const isEmpty = conversation.items.length === 0;
+  const isLoading = isLive && !stored.isLoaded && !stored.isNewPartner;
+  // Why nothing new can be sent here (live only), after a block you made yourself.
+  const restrictedUntil =
+    isLive && (stored.cantMessage === 'restricted' || restriction)
+      ? (restriction?.until ?? null)
+      : null;
+  const closedNote =
+    isLive && !conversation.isBlocked && person
+      ? stored.cantMessage === 'notConnected'
+        ? t('cantMessage.notConnected', { name: person.name })
+        : stored.cantMessage === 'unavailable'
+          ? t('cantMessage.unavailable', { name: person.name })
+          : null
+      : null;
 
   return (
     <section
@@ -276,7 +379,11 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
           'scrollbar-none flex flex-1 flex-col bg-canvas px-4 py-4 md:min-h-0 md:overflow-y-auto md:px-6',
         )}
       >
-        {isEmpty && person ? (
+        {isLoading ? (
+          <p role="status" className="m-auto animate-fade-in text-body-sm text-fg-tertiary">
+            {t('thread.loadingMessages')}
+          </p>
+        ) : isEmpty && person ? (
           <NewPartnerIntro
             conversation={conversation}
             onStarter={(text) => {
@@ -320,6 +427,23 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
           onAction={actions.unblock}
           isFinal
         />
+      ) : closedNote ? (
+        <>
+          {/* Phones: room for the pinned note. */}
+          <div
+            aria-hidden
+            className="h-[calc(72px+env(safe-area-inset-bottom))] shrink-0 md:hidden"
+          />
+          <ThreadBanner text={closedNote} isFinal />
+        </>
+      ) : restrictedUntil !== null || (isLive && stored.cantMessage === 'restricted') ? (
+        <>
+          <div
+            aria-hidden
+            className="h-[calc(112px+env(safe-area-inset-bottom))] shrink-0 md:hidden"
+          />
+          <RestrictionNote until={restrictedUntil} />
+        </>
       ) : (
         <>
           {conversation.isArchived ? (
@@ -347,4 +471,46 @@ export function ThreadView({ conversation, highlightId }: ThreadViewProps) {
       {actions.dialogs}
     </section>
   );
+}
+
+/** "Friday 19 December": restriction ends. */
+function longDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(iso));
+}
+
+/** Where the composer was: sending is paused by a moderation decision until a date. */
+function RestrictionNote({ until }: { until: string | null }) {
+  const t = useTranslations('Messages.restriction');
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex animate-fade-in items-start gap-3 border-t border-line bg-warning-bg px-4 py-3 md:px-5',
+        'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:pb-[calc(12px+env(safe-area-inset-bottom))]',
+      )}
+    >
+      <ShellIcon name="clock" size={18} className="mt-0.5 shrink-0 text-warning-fg" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-body-sm font-medium text-fg">{t('title')}</p>
+        <p className="text-body-sm text-fg-secondary">
+          {t('body', { date: until ? longDate(until) : '' })}
+        </p>
+      </div>
+      <Link
+        href={ACCOUNT_STANDING_HREF}
+        className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        {t('action')}
+      </Link>
+    </div>
+  );
+}
+
+/** "16:33" for an API time. */
+function clockOfIso(iso: string): string {
+  return clockOf(Date.parse(iso));
 }

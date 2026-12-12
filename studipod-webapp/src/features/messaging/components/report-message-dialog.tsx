@@ -11,7 +11,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
 
-import { PEOPLE, REPORT_DETAILS_MAX, type PersonId } from '../lib/sample-messages';
+import { personOf, REPORT_DETAILS_MAX, type PersonId } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
 
 export const MESSAGE_REPORT_REASONS = ['spam', 'harassment', 'offensive', 'other'] as const;
@@ -82,7 +82,7 @@ function ReportForm({ message, canBlock, titleId, onCancel, onSend }: ReportForm
   const [details, setDetails] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(false);
   const [error, setError] = useState<'reason' | 'details' | null>(null);
-  const sender = PEOPLE[message.from];
+  const sender = personOf(message.from);
   const name = nameOf(message.from);
 
   return (

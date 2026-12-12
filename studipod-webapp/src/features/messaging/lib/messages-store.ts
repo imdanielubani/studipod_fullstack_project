@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import type { ConversationsPage, MessagesPage, MessageView } from '../api';
+
 import {
   clockTime,
   ME,
@@ -10,21 +12,48 @@ import {
   type ThreadItem,
 } from './sample-messages';
 
+import { mapConversations, mapMessages } from './message-mapper';
+
 /**
- * Messages kept in memory for the UI (nothing is sent anywhere). Shared by /messages and
- * /messages/[conversationId], so moving between conversations keeps what was written, and
- * a reload starts again from the sample account.
+ * Messages shared by /messages and /messages/[conversationId], so moving between
+ * conversations keeps what was written.
+ *
+ * Sample (`mode` "sample"): the built-in account kept in memory; a reload starts again.
+ * Live (`mode` "live"): conversations and messages from the API (see MessagesSync). Each
+ * change shows at once; the live actions send it to the API and the next answer replaces
+ * the screen's copy. A `?preview=` always shows the sample.
  */
+export type LiveStatus = 'loading' | 'ready' | 'error';
+
 type MessagesState = {
+  mode: 'sample' | 'live';
   conversations: readonly Conversation[];
   /** Newer activity sorts first; each change takes the next number. */
   clock: number;
-  /** The `?preview=` the conversations were started from; null until the page opens. */
-  seed: MessagesPreview | null;
+  /** What the conversations were started from: a `?preview=`, or "live"; null at first. */
+  seed: MessagesPreview | 'live' | null;
+  liveStatus: LiveStatus;
+  /** Live: you can read but not send until then. */
+  restriction: { until: string } | null;
+  /** Live: conversations with unread messages (the Messages badge); null with the sample. */
+  unreadTotal: number | null;
+  /** Live: messages deleted for you here; kept out of the API's answers while Undo shows. */
+  hiddenIds: readonly string[];
 };
 
 type MessagesActions = {
   reset: (seed: MessagesPreview, conversations: readonly Conversation[]) => void;
+  /** Switches to the API's conversations (they arrive through hydrateList). */
+  startLive: () => void;
+  hydrateList: (page: ConversationsPage, blockedIds: ReadonlySet<string>) => void;
+  hydrateThread: (id: string, page: MessagesPage) => void;
+  setLiveStatus: (status: LiveStatus) => void;
+  setUnreadTotal: (count: number) => void;
+  setRestriction: (restriction: { until: string } | null) => void;
+  /** Live: Delete for me (true) or its Undo (false), before the API is told. */
+  setHidden: (messageId: string, isHidden: boolean) => void;
+  /** Live: the API stored a message written here; it takes the API's id and status. */
+  confirmSent: (id: string, localId: string, message: MessageView) => void;
   open: (id: string) => void;
   send: (id: string, text: string, options: { isOffline: boolean }) => string;
   setStatus: (id: string, messageId: string, status: DeliveryStatus) => void;
@@ -71,19 +100,81 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
       ),
     }));
 
+  /** The sample writes its own day dividers; live threads get theirs when drawn. */
+  const daysFor = (items: readonly ThreadItem[]): readonly ThreadItem[] =>
+    get().mode === 'live' ? items : withToday(items);
+
   /** Moves a conversation to the top, stamped with the current time. */
   const touch = (conversation: Conversation, clock: number): Conversation => ({
     ...conversation,
-    updatedAt: clock,
+    // Live conversations sort by real times from the API.
+    updatedAt: get().mode === 'live' ? Date.now() : clock,
     timeLabel: clockTime(),
   });
 
   return {
+    mode: 'sample',
     conversations: SAMPLE_CONVERSATIONS,
     clock: FIRST_CLOCK,
     seed: null,
+    liveStatus: 'loading',
+    restriction: null,
+    unreadTotal: null,
+    hiddenIds: [],
 
-    reset: (seed, conversations) => set({ seed, conversations, clock: FIRST_CLOCK }),
+    reset: (seed, conversations) =>
+      set({ mode: 'sample', seed, conversations, clock: FIRST_CLOCK }),
+
+    startLive: () => {
+      if (get().mode === 'live') return;
+      set({ mode: 'live', seed: 'live', conversations: [], liveStatus: 'loading' });
+    },
+
+    hydrateList: (page, blockedIds) =>
+      set((state) => ({
+        liveStatus: 'ready',
+        restriction: page.restriction,
+        unreadTotal: page.unreadTotal,
+        conversations: mapConversations(page.items, state.conversations, blockedIds),
+      })),
+
+    hydrateThread: (id, page) => {
+      const hidden = new Set(get().hiddenIds);
+      const shown = page.items.filter((item) => !hidden.has(item.id));
+      update(id, (conversation) => ({
+        ...conversation,
+        isLoaded: true,
+        items: mapMessages(shown, conversation.items, conversation.personId ?? ''),
+      }));
+    },
+
+    setHidden: (messageId, isHidden) =>
+      set((state) => ({
+        hiddenIds: isHidden
+          ? [...state.hiddenIds.filter((entry) => entry !== messageId), messageId]
+          : state.hiddenIds.filter((entry) => entry !== messageId),
+      })),
+
+    setLiveStatus: (liveStatus) => set({ liveStatus }),
+    setUnreadTotal: (unreadTotal) => set({ unreadTotal }),
+    setRestriction: (restriction) => set({ restriction }),
+
+    confirmSent: (id, localId, message) =>
+      update(id, (conversation) => ({
+        ...conversation,
+        summary: { text: message.text, fromMe: true },
+        items: conversation.items.map((item) =>
+          item.id === localId && item.kind === 'text'
+            ? {
+                ...item,
+                id: message.id,
+                isPending: false,
+                status: message.status ?? 'sent',
+                at: Date.parse(message.at),
+              }
+            : item,
+        ),
+      })),
 
     open: (id) =>
       update(id, (conversation) =>
@@ -103,7 +194,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
         isNewPartner: false,
         hasOpened: true,
         items: [
-          ...withToday(conversation.items),
+          ...daysFor(conversation.items),
           {
             kind: 'text',
             id: messageId,
@@ -111,8 +202,11 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             text,
             time: clockTime(),
             status: isOffline ? 'failed' : 'sent',
+            at: Date.now(),
+            ...(get().mode === 'live' ? { isPending: !isOffline } : {}),
           },
         ],
+        ...(get().mode === 'live' ? { summary: { text, fromMe: true } } : {}),
       }));
       return messageId;
     },
@@ -139,8 +233,8 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
         typing: isBlocked ? undefined : conversation.typing,
         items: note
           ? [
-              ...withToday(conversation.items),
-              { kind: 'system', id: newId('n'), text: note, tone: 'neutral' },
+              ...daysFor(conversation.items),
+              { kind: 'system', id: newId('n'), text: note, tone: 'neutral', at: Date.now() },
             ]
           : conversation.items,
       })),
@@ -168,7 +262,10 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     addNote: (id, text, tone) =>
       update(id, (conversation) => ({
         ...conversation,
-        items: [...withToday(conversation.items), { kind: 'system', id: newId('n'), text, tone }],
+        items: [
+          ...daysFor(conversation.items),
+          { kind: 'system', id: newId('n'), text, tone, at: Date.now() },
+        ],
       })),
 
     answerInvite: (id, messageId, answer, note) => {

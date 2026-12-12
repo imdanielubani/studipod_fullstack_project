@@ -6,6 +6,7 @@ import exams from './en-GB/exams.json';
 import help from './en-GB/help.json';
 import home from './en-GB/home.json';
 import messagesCopy from './en-GB/messages.json';
+import moderation from './en-GB/moderation.json';
 import onboardingDays from './en-GB/onboarding-exam-days.json';
 import onboardingDone from './en-GB/onboarding-finish.json';
 import onboardingLocation from './en-GB/onboarding-location.json';
@@ -22,7 +23,7 @@ import sessionsRequests from './en-GB/sessions-requests.json';
  * of onboarding steps keeps its copy in its own file under en-GB/, merged into the
  * "Onboarding" namespace here. The app shell ("Shell"), Home ("Home"), My examinations
  * ("Exams"), the Exam directory ("ExamDirectory"), Find partners ("Partners"), Messages
- * ("Messages"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
+ * ("Messages"), account standing and appeals ("Moderation"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
  * Sessions ("Sessions") is split by area: the page and Upcoming, Requests and History, and
  * New session. Calendar ("Calendar") has its own file.
  */
@@ -34,6 +35,7 @@ export const messages = {
   ...examDirectory,
   ...partners,
   ...messagesCopy,
+  ...moderation,
   ...settings,
   ...help,
   Sessions: { ...sessions.Sessions, ...sessionsRequests, ...sessionsNew },

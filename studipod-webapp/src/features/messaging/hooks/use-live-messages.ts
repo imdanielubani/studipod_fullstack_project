@@ -1,0 +1,141 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import { loadPartnersApi } from '@/features/matching/api';
+import { partnersKeys } from '@/features/matching/hooks/use-partners';
+
+import type { ConversationChange, MessagesReport } from '../api';
+import { useMessagesStore } from '../lib/messages-store';
+import { messagesApi, messagesKeys, messagesProblemOf, type MessagesProblem } from './use-messages';
+
+/** How long Undo stays offered after Delete for me, before the API is told. */
+export const DELETE_UNDO_MS = 6_000;
+
+const store = useMessagesStore.getState;
+
+/**
+ * Actions on live conversations: each shows at once in the store, is sent to the API, and
+ * the lists are loaded again so the API's answer replaces the screen's copy.
+ */
+export function useLiveMessages() {
+  const queryClient = useQueryClient();
+
+  return useMemo(() => {
+    const refresh = () => queryClient.invalidateQueries({ queryKey: messagesKeys.all });
+    const pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+
+    /** Sends one message already shown in the thread (new, or Retry). */
+    const deliver = async (
+      conversationId: string,
+      localId: string,
+      text: string,
+    ): Promise<MessagesProblem | null> => {
+      try {
+        const message = await (await messagesApi()).send(conversationId, text);
+        store().confirmSent(conversationId, localId, message);
+        void refresh();
+        return null;
+      } catch (error) {
+        store().setStatus(conversationId, localId, 'failed');
+        const problem = messagesProblemOf(error);
+        if (problem.kind === 'restricted' && problem.until) {
+          store().setRestriction({ until: problem.until });
+        }
+        void refresh();
+        return problem;
+      }
+    };
+
+    return {
+      refresh,
+
+      send: (conversationId: string, text: string, isOffline: boolean) => {
+        const localId = store().send(conversationId, text, { isOffline });
+        if (isOffline) return Promise.resolve<MessagesProblem | null>({ kind: 'other' });
+        return deliver(conversationId, localId, text);
+      },
+
+      retry: (conversationId: string, messageId: string) => {
+        const conversation = store().conversations.find((entry) => entry.id === conversationId);
+        const item = conversation?.items.find((entry) => entry.id === messageId);
+        if (item?.kind !== 'text') return Promise.resolve<MessagesProblem | null>(null);
+        store().setStatus(conversationId, messageId, 'sent');
+        return deliver(conversationId, messageId, item.text);
+      },
+
+      /** Opening reads it: the partner sees "Seen" and the badge drops. */
+      read: async (conversationId: string) => {
+        const conversation = store().conversations.find((entry) => entry.id === conversationId);
+        const hadUnread = (conversation?.unread ?? 0) > 0 || conversation?.isMarkedUnread;
+        store().open(conversationId);
+        if (!hadUnread) return;
+        try {
+          await (await messagesApi()).read(conversationId);
+        } finally {
+          void refresh();
+        }
+      },
+
+      update: async (conversationId: string, change: ConversationChange) => {
+        try {
+          await (await messagesApi()).update(conversationId, change);
+        } finally {
+          void refresh();
+        }
+      },
+
+      /** Delete for me: the API is told once Undo is no longer offered. */
+      deleteLater: (conversationId: string, messageId: string) => {
+        store().setHidden(messageId, true);
+        const timer = setTimeout(() => {
+          pendingDeletes.delete(messageId);
+          void (async () => {
+            try {
+              await (await messagesApi()).deleteForMe(conversationId, messageId);
+            } finally {
+              void refresh();
+            }
+          })();
+        }, DELETE_UNDO_MS);
+        pendingDeletes.set(messageId, timer);
+      },
+      undoDelete: (messageId: string) => {
+        const timer = pendingDeletes.get(messageId);
+        if (timer) clearTimeout(timer);
+        pendingDeletes.delete(messageId);
+        store().setHidden(messageId, false);
+      },
+
+      report: async (report: MessagesReport) => {
+        try {
+          await (await messagesApi()).report(report);
+        } finally {
+          void refresh();
+          if (report.alsoBlock) void queryClient.invalidateQueries({ queryKey: partnersKeys.all });
+        }
+      },
+
+      block: async (userId: string) => {
+        try {
+          await (await loadPartnersApi()).block(userId, 'messages');
+        } finally {
+          void refresh();
+          void queryClient.invalidateQueries({ queryKey: partnersKeys.all });
+        }
+      },
+
+      unblock: async (userId: string) => {
+        try {
+          await (await loadPartnersApi()).unblock(userId);
+        } finally {
+          void refresh();
+          void queryClient.invalidateQueries({ queryKey: partnersKeys.all });
+        }
+      },
+    };
+  }, [queryClient]);
+}
+
+export type LiveMessages = ReturnType<typeof useLiveMessages>;

@@ -1,0 +1,120 @@
+{
+  "Moderation": {
+    "reasons": {
+      "harassment": "Harassment or bullying",
+      "offensive": "Offensive or inappropriate content",
+      "spam": "Spam or advertising",
+      "fake": "A fake or misleading profile",
+      "noShow": "Missing sessions without notice",
+      "other": "Breaking the community guidelines"
+    },
+    "kinds": {
+      "warn": "Warning",
+      "restrict": "Messaging paused",
+      "suspend": "Account suspended",
+      "block": "Account closed"
+    },
+    "Banner": {
+      "warn": "StudiPod sent you a warning about how you use messages.",
+      "restrict": "You can’t send messages until {date}. You can still read them.",
+      "suspend": "Your account is suspended until {date}.",
+      "block": "StudiPod closed your account.",
+      "action": "See details",
+      "dismiss": "Dismiss"
+    },
+    "Notice": {
+      "title": {
+        "warn": "You’ve received a warning",
+        "restrict": "Sending messages is paused",
+        "suspend": "Your account is suspended",
+        "block": "Your account is closed"
+      },
+      "intro": {
+        "warn": "We reviewed reports about your messages and found they broke our community guidelines. Nothing else changes for now, but further reports could limit your account.",
+        "restrict": "We reviewed reports about your messages and found they broke our community guidelines. You can still read your conversations and join sessions.",
+        "suspend": "We reviewed reports about your account and found it broke our community guidelines.",
+        "block": "We reviewed reports about your account and found it broke our community guidelines."
+      },
+      "reason": "Reason",
+      "decided": "Decided",
+      "ends": "Sending resumes",
+      "appealBy": "Appeal by",
+      "privacy": "We never share who reported you.",
+      "appeal": "Appeal",
+      "close": "OK, got it",
+      "appealWaiting": "You appealed on {date}. We’ll email you when we’ve reviewed it.",
+      "appealKept": "We reviewed your appeal and kept this decision.",
+      "appealChanged": "We reviewed your appeal and changed this decision.",
+      "appealClosed": "The time to appeal this decision has passed."
+    },
+    "Appeal": {
+      "title": "Appeal this decision",
+      "subtitle": "{kind} on {date} · {reason}",
+      "label": "Why should we look at this again?",
+      "hint": "Tell us what happened in your own words. A different reviewer will read it.",
+      "placeholder": "Explain what happened",
+      "count": "{count} of {max}",
+      "tooShort": "Write at least {min} characters.",
+      "send": "Send appeal",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "sentTitle": "Appeal sent",
+      "sentBody": "A different reviewer will look at it, usually within 3 working days. We’ll email you the outcome.",
+      "done": "Done",
+      "errors": {
+        "closed": "The time to appeal this decision has passed.",
+        "already": "You’ve already appealed this decision. We’ll email you the outcome.",
+        "invalidLink": "This appeal link no longer works.",
+        "other": "We couldn’t send your appeal. Check your connection and try again."
+      },
+      "errorTitle": "Your appeal wasn’t sent"
+    },
+    "Standing": {
+      "title": "Account standing",
+      "subtitle": "Decisions StudiPod made about your account in the last 90 days, and what happened to reports you sent.",
+      "goodTitle": "Your account is in good standing",
+      "goodBody": "There are no warnings or limits on your account.",
+      "decisions": "Decisions",
+      "reports": "Reports you sent",
+      "reportsEmpty": "No updates on reports you sent in the last 30 days.",
+      "reportActionTaken": "We reviewed a report you sent and took action.",
+      "reportNoAction": "We reviewed a report you sent and didn’t find a broken guideline.",
+      "reportOn": "Updated {date}",
+      "reportsNote": "For privacy, we don’t share the action we took.",
+      "decidedOn": "{reason} · {date}",
+      "status": {
+        "active": "Until {date}",
+        "ended": "Ended",
+        "waiting": "Appeal under review",
+        "kept": "Decision kept",
+        "changed": "Decision changed",
+        "noAppeal": "Appeal by {date}"
+      },
+      "details": "Details",
+      "appeal": "Appeal",
+      "loading": "Loading your account standing",
+      "errorTitle": "We couldn’t load your account standing",
+      "errorBody": "Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "Public": {
+      "metaTitle": "Appeal a decision",
+      "title": "Appeal a decision",
+      "subtitle": "You can appeal without logging in. A different reviewer will read it.",
+      "checking": "Checking your link…",
+      "decision": "Decision",
+      "decided": "Decided",
+      "reason": "Reason",
+      "appealBy": "Appeal by",
+      "usedTitle": "You’ve already appealed",
+      "usedBody": "We’re reviewing your appeal and will email you the outcome.",
+      "invalidTitle": "This link no longer works",
+      "invalidBody": "Appeal links work once, for 14 days. Log in to see your account standing, or reply to the email we sent you.",
+      "expiredTitle": "The time to appeal has passed",
+      "expiredBody": "Decisions can be appealed for 14 days after we make them. Reply to the email we sent you if you think this is a mistake.",
+      "sentTitle": "Appeal sent",
+      "sentBody": "A different reviewer will look at it, usually within 3 working days. We’ll email you the outcome.",
+      "logIn": "Go to log in"
+    }
+  }
+}

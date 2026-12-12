@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { LogOutDialog } from '@/features/authentication/components/log-out-dialog';
+import { MessagesBadgeSync } from '@/features/messaging/components/messages-sync';
+import { ModerationBanner } from '@/features/moderation/components/moderation-banner';
 import { SessionsBadgeSync } from '@/features/sessions/components/sessions-sync';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
@@ -161,6 +163,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       style={{ '--shell-sidebar': isRail ? '72px' : '264px' } as CSSProperties}
     >
       <SessionsBadgeSync />
+      <MessagesBadgeSync />
       <div
         className={cn(
           'sticky top-0 z-20 hidden shrink-0 md:flex',
@@ -218,6 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {/* A page marked data-fill-height (Find partners) fits here and scrolls inside. */}
           <div className="flex w-full flex-1 flex-col gap-4 md:gap-6 md:has-[[data-fill-height]]:min-h-0">
+            {pushedPage ? null : <ModerationBanner />}
             {pushedPage ? null : <ShellBanner data={data} isEmailVerified={isEmailVerified} />}
             {children}
           </div>

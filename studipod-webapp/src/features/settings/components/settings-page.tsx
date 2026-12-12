@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { AccountStanding } from '@/features/moderation/components/account-standing';
 
 import type { SettingsPreview } from '../lib/sample-settings';
 import { settingsHref, type SettingsSection, type TermsDocument } from '../lib/sections';
@@ -29,6 +30,7 @@ const SECTIONS: Record<SettingsSection, (props: SectionProps) => React.ReactNode
   location: LocationSettings,
   security: SecuritySettings,
   connected: ConnectedAccounts,
+  standing: AccountStanding,
   language: LanguageSettings,
   privacy: PrivacySettings,
   blocked: BlockedUsers,

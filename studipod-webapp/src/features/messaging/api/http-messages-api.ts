@@ -1,0 +1,134 @@
+import { z } from 'zod';
+
+import { withAccessToken } from '@/features/authentication/api/session-request';
+import { apiRequest } from '@/lib/api/http-client';
+
+import {
+  CANT_MESSAGE_REASONS,
+  MESSAGE_STATUSES,
+  type ConversationListFilter,
+  type ConversationsPage,
+  type ConversationView,
+  type MessagesApi,
+  type MessagesPage,
+  type MessageView,
+} from './contract';
+
+/** Messages routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
+export const MESSAGES_ENDPOINTS = {
+  conversations: '/messages/conversations',
+  unread: '/messages/unread',
+  reports: '/messages/reports',
+  conversation: (id: string) => `/messages/conversations/${encodeURIComponent(id)}`,
+  messages: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/messages`,
+  read: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/read`,
+  message: (id: string, messageId: string) =>
+    `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`,
+} as const;
+
+const isoDate = z.iso.datetime({ offset: true });
+const status = z.enum(MESSAGE_STATUSES).nullable();
+
+const personSchema = z.object({
+  id: z.string().min(1),
+  fullName: z.string(),
+  firstName: z.string(),
+  initials: z.string(),
+  avatarUrl: z.string().nullable(),
+  profession: z.string().nullable(),
+  city: z.string().nullable(),
+});
+
+export const conversationSchema = z.object({
+  id: z.string().min(1),
+  partner: personSchema,
+  lastMessage: z
+    .object({
+      id: z.string().min(1),
+      text: z.string().nullable(),
+      at: isoDate,
+      fromMe: z.boolean(),
+      status,
+    })
+    .nullable(),
+  unreadCount: z.number().int().nonnegative(),
+  isMarkedUnread: z.boolean(),
+  isMuted: z.boolean(),
+  isArchived: z.boolean(),
+  isNewPartner: z.boolean(),
+  canMessage: z.boolean(),
+  cantMessageReason: z.enum(CANT_MESSAGE_REASONS).nullable(),
+  updatedAt: isoDate,
+}) satisfies z.ZodType<ConversationView>;
+
+export const messageSchema = z.object({
+  id: z.string().min(1),
+  fromMe: z.boolean(),
+  text: z.string().nullable(),
+  at: isoDate,
+  status,
+  isRemoved: z.boolean(),
+}) satisfies z.ZodType<MessageView>;
+
+export const conversationsPageSchema = z.object({
+  items: z.array(conversationSchema),
+  unreadTotal: z.number().int().nonnegative(),
+  restriction: z.object({ until: isoDate }).nullable(),
+}) satisfies z.ZodType<ConversationsPage>;
+
+export const messagesPageSchema = z.object({
+  items: z.array(messageSchema),
+  hasMore: z.boolean(),
+}) satisfies z.ZodType<MessagesPage>;
+
+const unreadSchema = z.object({ count: z.number().int().nonnegative() });
+
+/** `?before=…&limit=…` for an older page of messages. */
+export function messagesSearch(options: { before?: string; limit?: number } = {}): string {
+  const params = new URLSearchParams();
+  if (options.before) params.set('before', options.before);
+  if (options.limit) params.set('limit', String(options.limit));
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export function createHttpMessagesApi(baseUrl: string): MessagesApi {
+  const call = <T>(
+    path: string,
+    schema: z.ZodType<T> | null,
+    init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
+  ) =>
+    withAccessToken(baseUrl, (accessToken) =>
+      apiRequest(baseUrl, path, { ...init, schema, accessToken }),
+    );
+
+  return {
+    conversations: (filter: ConversationListFilter = 'all') =>
+      call(`${MESSAGES_ENDPOINTS.conversations}?filter=${filter}`, conversationsPageSchema),
+    unread: async () => (await call(MESSAGES_ENDPOINTS.unread, unreadSchema)).count,
+    start: (partnerId) =>
+      call(MESSAGES_ENDPOINTS.conversations, conversationSchema, {
+        method: 'POST',
+        body: { partnerId },
+      }),
+    conversation: (id) => call(MESSAGES_ENDPOINTS.conversation(id), conversationSchema),
+    messages: (id, options) =>
+      call(`${MESSAGES_ENDPOINTS.messages(id)}${messagesSearch(options)}`, messagesPageSchema),
+    send: (id, text) =>
+      call(MESSAGES_ENDPOINTS.messages(id), messageSchema, { method: 'POST', body: { text } }),
+    read: async (id) => {
+      await call(MESSAGES_ENDPOINTS.read(id), null, { method: 'POST' });
+    },
+    update: (id, change) =>
+      call(MESSAGES_ENDPOINTS.conversation(id), conversationSchema, {
+        method: 'PATCH',
+        body: change,
+      }),
+    deleteForMe: async (id, messageId) => {
+      await call(MESSAGES_ENDPOINTS.message(id, messageId), null, { method: 'DELETE' });
+    },
+    report: async (report) => {
+      await call(MESSAGES_ENDPOINTS.reports, null, { method: 'POST', body: report });
+    },
+  };
+}

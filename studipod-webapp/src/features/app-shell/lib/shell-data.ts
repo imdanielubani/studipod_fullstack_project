@@ -1,3 +1,4 @@
+import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -99,9 +100,15 @@ export function useShellData(): ShellData {
   // Requests waiting for your answer, from the same store as Sessions, Calendar and Home,
   // so accepting or declining one updates the badge straight away.
   const sessionRequests = useSessionsStore((state) => state.requests.length);
+  // With the API, MessagesBadgeSync keeps the count of conversations with unread messages.
+  const liveUnread = useMessagesStore((state) => state.unreadTotal);
   return {
     ...SAMPLE_SHELL_DATA,
-    counts: { ...SAMPLE_SHELL_DATA.counts, sessionRequests },
+    counts: {
+      ...SAMPLE_SHELL_DATA.counts,
+      sessionRequests,
+      unreadMessages: liveUnread ?? SAMPLE_SHELL_DATA.counts.unreadMessages,
+    },
     user,
   };
 }

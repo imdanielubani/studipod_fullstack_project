@@ -41,6 +41,8 @@ type ConversationListProps = {
   onOpenMatch: (messageId: string | null) => void;
   onNewMessage: () => void;
   onRetry: () => void;
+  /** With the API there are no group chats yet: the Groups filter is hidden. */
+  isLive?: boolean;
 };
 
 export const conversationHref = (id: string) => `${SHELL_ROUTES.messages}/${id}` as Route;
@@ -62,6 +64,7 @@ export function ConversationList({
   onOpenMatch,
   onNewMessage,
   onRetry,
+  isLive = false,
 }: ConversationListProps) {
   const t = useTranslations('Messages');
   const titleId = useId();
@@ -147,6 +150,11 @@ export function ConversationList({
             value={filter}
             onChange={onFilterChange}
             isDisabled={!isReady}
+            filters={
+              isLive
+                ? CONVERSATION_FILTERS.filter((entry) => entry !== 'groups')
+                : CONVERSATION_FILTERS
+            }
           />
         )}
       </div>
@@ -181,10 +189,11 @@ type FilterTabsProps = {
   value: ConversationFilter;
   onChange: (filter: ConversationFilter) => void;
   isDisabled: boolean;
+  filters: readonly ConversationFilter[];
 };
 
 /** All · Unread · Groups · Archived: a compact segmented control (28px items). */
-function FilterTabs({ conversations, value, onChange, isDisabled }: FilterTabsProps) {
+function FilterTabs({ conversations, value, onChange, isDisabled, filters }: FilterTabsProps) {
   const t = useTranslations('Messages.filters');
   const unread = filterConversations(conversations, 'unread').length;
   const archived = filterConversations(conversations, 'archived').length;
@@ -201,18 +210,18 @@ function FilterTabs({ conversations, value, onChange, isDisabled }: FilterTabsPr
       role="radiogroup"
       aria-label={t('label')}
       onKeyDown={(event) => {
-        const index = CONVERSATION_FILTERS.indexOf(value);
+        const index = filters.indexOf(value);
         const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
         if (!step) return;
         event.preventDefault();
-        const next = CONVERSATION_FILTERS.at((index + step) % CONVERSATION_FILTERS.length);
+        const next = filters.at((index + step) % filters.length);
         if (!next) return;
         onChange(next);
         event.currentTarget.querySelector<HTMLElement>(`[data-filter="${next}"]`)?.focus();
       }}
       className="flex gap-0.5 rounded-lg bg-subtle p-0.5 max-md:bg-line/60"
     >
-      {CONVERSATION_FILTERS.map((filter) => {
+      {filters.map((filter) => {
         const isChecked = value === filter;
         return (
           <button
@@ -312,6 +321,8 @@ function usePreviewText() {
         return t('declined', { short: preview.short });
       case 'blocked':
         return t('blocked', { name: preview.name });
+      case 'removed':
+        return t('removed');
       default:
         return '';
     }
@@ -349,7 +360,7 @@ function ConversationRow({ conversation, isSelected, onOpen }: RowProps) {
     >
       <span className="relative shrink-0">
         <Avatar initials={avatar.initials} tone={avatar.tone} size={44} />
-        {conversation.kind === 'direct' ? (
+        {conversation.kind === 'direct' && avatar.hasPresence ? (
           <span
             aria-hidden
             className={cn(

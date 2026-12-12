@@ -1,0 +1,238 @@
+import type { ApiSession } from '@/features/sessions/api';
+import { toneFor } from '@/features/sessions/lib/session-mapper';
+
+import type { ConversationView, MessagesPerson, MessageView } from '../api';
+import {
+  ME,
+  registerMessagePeople,
+  type Conversation,
+  type Invite,
+  type InviteStatus,
+  type Person,
+  type ThreadItem,
+} from './sample-messages';
+
+/**
+ * Turns the Messages API's answers into the shapes the Messages screens draw, in the
+ * device's time zone and en-GB dates.
+ */
+
+const DAY_MS = 86_400_000;
+const LOCALE = 'en-GB';
+
+/** "16:33" on the device clock. */
+export function clockOf(ms: number): string {
+  const date = new Date(ms);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function startOfDay(ms: number): number {
+  const date = new Date(ms);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/** Whole days between two moments' calendar days (0 = the same day). */
+function daysApart(earlier: number, later: number): number {
+  return Math.round((startOfDay(later) - startOfDay(earlier)) / DAY_MS);
+}
+
+export type DayWords = { today: string; yesterday: string };
+
+/** The list's time: "16:33" today, then "Yesterday", "Fri" this week, then "4 Nov". */
+export function listTimeOf(ms: number, now: number, words: DayWords): string {
+  const days = daysApart(ms, now);
+  if (days <= 0) return clockOf(ms);
+  if (days === 1) return words.yesterday;
+  if (days < 7) return new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(ms);
+  return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
+}
+
+/** A partner from the API as the Messages screens show people (no online status yet). */
+export function toMessagesPerson(partner: MessagesPerson): Person {
+  return {
+    id: partner.id,
+    name: partner.fullName,
+    firstName: partner.firstName,
+    initials: partner.initials,
+    tone: toneFor(partner.id),
+    profession: partner.profession ?? '',
+    city: partner.city ?? '',
+    isOnline: false,
+    lastSeen: '',
+    hasPresence: false,
+    profileId: partner.id,
+  };
+}
+
+/**
+ * The list from the API. Messages already loaded for a conversation stay until its thread
+ * loads again. `blockedIds`: people you blocked (Unblock shows for them).
+ */
+export function mapConversations(
+  views: readonly ConversationView[],
+  previous: readonly Conversation[],
+  blockedIds: ReadonlySet<string>,
+  now: number = Date.now(),
+  words: DayWords = { today: 'Today', yesterday: 'Yesterday' },
+): Conversation[] {
+  registerMessagePeople(views.map((view) => toMessagesPerson(view.partner)));
+  return views.map((view) => {
+    const before = previous.find((entry) => entry.id === view.id);
+    const updatedAt = Date.parse(view.updatedAt);
+    return {
+      id: view.id,
+      kind: 'direct',
+      personId: view.partner.id,
+      items: before?.items ?? [],
+      isLoaded: before?.isLoaded ?? false,
+      updatedAt,
+      timeLabel: listTimeOf(updatedAt, now, words),
+      unread: view.unreadCount,
+      isNewPartner: view.isNewPartner,
+      // Only unread messages count with the API, so a new partner isn't unread by itself.
+      hasOpened: true,
+      isMarkedUnread: view.isMarkedUnread,
+      isArchived: view.isArchived,
+      isMuted: view.isMuted,
+      isBlocked: blockedIds.has(view.partner.id),
+      summary: view.lastMessage
+        ? { text: view.lastMessage.text, fromMe: view.lastMessage.fromMe }
+        : null,
+      cantMessage: view.cantMessageReason,
+    };
+  });
+}
+
+/**
+ * A thread's messages from the API, oldest first. Messages still being sent or that
+ * failed, and notes written here, stay in place by their time.
+ */
+export function mapMessages(
+  views: readonly MessageView[],
+  previous: readonly ThreadItem[],
+  partnerId: string,
+): ThreadItem[] {
+  const fromApi: ThreadItem[] = views.map((view) => {
+    const at = Date.parse(view.at);
+    return {
+      kind: 'text',
+      id: view.id,
+      from: view.fromMe ? ME : partnerId,
+      text: view.text ?? '',
+      time: clockOf(at),
+      at,
+      ...(view.fromMe && view.status ? { status: view.status } : {}),
+      ...(view.isRemoved ? { isRemoved: true } : {}),
+    };
+  });
+  const ids = new Set(fromApi.map((item) => item.id));
+  const local = previous.filter(
+    (item) =>
+      !ids.has(item.id) &&
+      (item.kind === 'system' ||
+        (item.kind === 'text' && (item.isPending === true || item.status === 'failed'))),
+  );
+  return sortByTime([...fromApi, ...local]);
+}
+
+const timeOf = (item: ThreadItem): number =>
+  item.kind === 'date' || item.kind === 'resource' ? 0 : (item.at ?? 0);
+
+function sortByTime(items: readonly ThreadItem[]): ThreadItem[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => timeOf(a.item) - timeOf(b.item) || a.index - b.index)
+    .map((entry) => entry.item);
+}
+
+/** "Wednesday 25 Nov" and "Wed 25 Nov", or Today and Yesterday. */
+function dayLabels(ms: number, now: number, words: DayWords) {
+  const days = daysApart(ms, now);
+  if (days === 0) return { label: words.today, shortLabel: words.today };
+  if (days === 1) return { label: words.yesterday, shortLabel: words.yesterday };
+  const date = new Date(ms);
+  const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(date);
+  const long = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' }).format(date);
+  const short = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(date);
+  return { label: `${long} ${dayMonth}`, shortLabel: `${short} ${dayMonth}` };
+}
+
+/** A live thread as drawn: messages, notes and invitations by time, a divider per day. */
+export function buildThread(
+  items: readonly ThreadItem[],
+  invites: readonly ThreadItem[],
+  words: DayWords,
+  now: number = Date.now(),
+): ThreadItem[] {
+  const sorted = sortByTime([...items.filter((item) => item.kind !== 'date'), ...invites]);
+  const out: ThreadItem[] = [];
+  let lastDay: number | null = null;
+  for (const item of sorted) {
+    const at = timeOf(item) || now;
+    const day = startOfDay(at);
+    if (day !== lastDay) {
+      out.push({ kind: 'date', id: `day-${day}`, ...dayLabels(at, now, words) });
+      lastDay = day;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+const INVITE_SHOWN: readonly ApiSession['status'][] = ['proposed', 'confirmed', 'declined'];
+
+function inviteStatusOf(session: ApiSession): InviteStatus | null {
+  if (session.status === 'confirmed') return 'confirmed';
+  if (session.status === 'declined') return 'declined';
+  if (session.status !== 'proposed') return null;
+  return session.myRole === 'organiser' ? 'waiting' : 'pending';
+}
+
+/**
+ * Session invitations between you and one partner, as thread items placed when they were
+ * proposed. Sessions answers them; the thread only shows them.
+ */
+export function invitesWith(
+  sessions: readonly ApiSession[],
+  partnerId: string,
+  options: { inCalendar: readonly string[]; partnerName: string },
+): ThreadItem[] {
+  const seen = new Set<string>();
+  return sessions.flatMap((session) => {
+    if (seen.has(session.id) || !INVITE_SHOWN.includes(session.status)) return [];
+    if (session.participants.length !== 1 || session.participants[0]?.id !== partnerId) return [];
+    const status = inviteStatusOf(session);
+    if (!status) return [];
+    seen.add(session.id);
+    const start = Date.parse(session.startsAt);
+    const end = Date.parse(session.endsAt);
+    const day = new Intl.DateTimeFormat(LOCALE, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+      .format(start)
+      .replace(',', '');
+    const invite: Invite = {
+      title: session.title,
+      when: `${day} · ${clockOf(start)}–${clockOf(end)} your time · ${session.minutes} min`,
+      short: `${day}, ${clockOf(start)}`,
+      meta: `${session.exam.name} · with ${options.partnerName}`,
+      status,
+      ...(options.inCalendar.includes(session.id) ? { isInCalendar: true } : {}),
+    };
+    const at = Date.parse(session.createdAt);
+    return [
+      {
+        kind: 'invite' as const,
+        id: `invite-${session.id}`,
+        from: session.myRole === 'organiser' ? ME : partnerId,
+        invite,
+        time: clockOf(at),
+        at,
+        sessionId: session.id,
+      },
+    ];
+  });
+}

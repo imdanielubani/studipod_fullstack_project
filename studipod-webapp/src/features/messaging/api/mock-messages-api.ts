@@ -1,0 +1,332 @@
+import { mockModerationState } from '@/features/moderation/api/mock-moderation-state';
+import { ApiError } from '@/lib/api/api-error';
+
+import {
+  MESSAGE_TEXT_MAX,
+  MESSAGES_ERROR_CODES,
+  type ConversationView,
+  type MessagesApi,
+  type MessagesPerson,
+  type MessageStatus,
+  type MessageView,
+} from './contract';
+
+/**
+ * In-memory Messages API for development (NEXT_PUBLIC_AUTH_MOCK=true): a few partners and
+ * conversations placed around the device's clock, answering the way studipod-backend does.
+ * Your messages read as delivered after a second, and Sarah (online in the sample) reads
+ * them after three.
+ */
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+const DELIVERED_AFTER_MS = 1000;
+const SEEN_AFTER_MS = 3000;
+
+const person = (id: string, fullName: string, profession: string, city: string): MessagesPerson => {
+  const [firstName = fullName, lastName = ''] = fullName.split(' ');
+  return {
+    id,
+    fullName,
+    firstName,
+    initials: `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase(),
+    avatarUrl: null,
+    profession,
+    city,
+  };
+};
+
+/** Same ids as the sample sessions, so session invitations land in the right thread. */
+const PARTNERS: readonly MessagesPerson[] = [
+  person('sarah', 'Sarah Kelly', 'Medical doctor', 'Manchester'),
+  person('rahul', 'Rahul Patel', 'Medical doctor', 'London'),
+  person('chidi', 'Chidi Okafor', 'Medical doctor', 'Leeds'),
+  person('grace', 'Grace Eze', 'Medical doctor', 'Nottingham'),
+  person('ben', 'Ben Turner', 'Medical doctor', 'Bristol'),
+];
+
+/** Reads your messages quickly (the sample shows her online). */
+const QUICK_READERS = new Set(['sarah']);
+
+type StoredMessage = {
+  id: string;
+  fromMe: boolean;
+  text: string;
+  at: number;
+  /** When the partner read it (your messages only). */
+  seenAt: number | null;
+};
+
+type StoredConversation = {
+  id: string;
+  partnerId: string;
+  partnerSince: number;
+  messages: StoredMessage[];
+  hiddenForMe: Set<string>;
+  /** Partner messages up to this time are read. */
+  readUpTo: number;
+  isMarkedUnread: boolean;
+  isMuted: boolean;
+  isArchived: boolean;
+};
+
+type Seed = { partnerId: string; daysAgo: number; lines: [boolean, string, number][] };
+
+/** [fromMe, text, minutes before now] */
+const SEEDS: readonly Seed[] = [
+  {
+    partnerId: 'sarah',
+    daysAgo: 30,
+    lines: [
+      [false, 'Hi Daniel! Are you free to practise Pharmacology this week?', 2 * 24 * 60],
+      [true, 'Yes, Thursday evening works for me.', 2 * 24 * 60 - 6],
+      [false, 'Perfect. I’ll send an invite for 19:00.', 2 * 24 * 60 - 8],
+      [false, 'See you at 19:00!', 27],
+    ],
+  },
+  {
+    partnerId: 'rahul',
+    daysAgo: 20,
+    lines: [
+      [true, 'Thanks for the session yesterday, it really helped.', 26 * 60],
+      [false, 'Same here. Shall we do Physiology next?', 25 * 60],
+    ],
+  },
+  {
+    partnerId: 'chidi',
+    daysAgo: 12,
+    lines: [
+      [false, 'Do you have notes on the ICM viva?', 3 * 24 * 60],
+      [true, 'I’ll share them after the weekend.', 3 * 24 * 60 - 20],
+      [false, 'Great, thank you!', 40],
+      [false, 'Also free on Sunday morning if you are.', 38],
+    ],
+  },
+  { partnerId: 'grace', daysAgo: 1, lines: [] },
+  {
+    partnerId: 'ben',
+    daysAgo: 9,
+    lines: [
+      [false, 'Good luck with ICM!', 5 * 24 * 60],
+      [false, 'Can you share your RCoA login so I can see the question bank?', 5 * 24 * 60 - 2],
+    ],
+  },
+];
+
+function fail(code: string, message: string, status: number, meta: Record<string, unknown> = {}) {
+  return new ApiError({ status, code, message, meta });
+}
+
+export function createMockMessagesApi(now: () => number = () => Date.now()): MessagesApi {
+  let next = 0;
+  const newId = (prefix: string) => `${prefix}-${now().toString(36)}-${(next += 1)}`;
+
+  const conversations = new Map<string, StoredConversation>(
+    SEEDS.map((seed) => {
+      const messages = seed.lines.map(([fromMe, text, minutesAgo], index) => {
+        const at = now() - minutesAgo * MINUTE_MS;
+        return {
+          id: `${seed.partnerId}-m${index + 1}`,
+          fromMe,
+          text,
+          at,
+          seenAt: fromMe ? at : null,
+        };
+      });
+      const lastFromMe = [...messages].reverse().find((message) => message.fromMe);
+      const readUpTo =
+        seed.partnerId === 'chidi' ? (lastFromMe?.at ?? 0) : (messages.at(-1)?.at ?? 0);
+      return [
+        `c-${seed.partnerId}`,
+        {
+          id: `c-${seed.partnerId}`,
+          partnerId: seed.partnerId,
+          partnerSince: now() - seed.daysAgo * DAY_MS,
+          messages,
+          hiddenForMe: new Set<string>(),
+          readUpTo,
+          isMarkedUnread: false,
+          isMuted: false,
+          isArchived: false,
+        },
+      ];
+    }),
+  );
+
+  const partnerOf = (conversation: StoredConversation): MessagesPerson => {
+    const found = PARTNERS.find((entry) => entry.id === conversation.partnerId);
+    if (!found) throw fail(MESSAGES_ERROR_CODES.notFound, 'Conversation not found.', 404);
+    return found;
+  };
+
+  const statusOf = (conversation: StoredConversation, message: StoredMessage): MessageStatus => {
+    const age = now() - message.at;
+    if (message.seenAt !== null && message.seenAt <= now()) return 'seen';
+    if (QUICK_READERS.has(conversation.partnerId) && age >= SEEN_AFTER_MS) return 'seen';
+    return age >= DELIVERED_AFTER_MS ? 'delivered' : 'sent';
+  };
+
+  const restriction = () => {
+    const until = mockModerationState.restrictionUntil();
+    return until && Date.parse(until) > now() ? { until } : null;
+  };
+
+  const viewOf = (conversation: StoredConversation): ConversationView => {
+    const visible = conversation.messages.filter(
+      (message) => !conversation.hiddenForMe.has(message.id),
+    );
+    const last = visible.at(-1) ?? null;
+    const unreadCount = conversation.messages.filter(
+      (message) => !message.fromMe && message.at > conversation.readUpTo,
+    ).length;
+    const restricted = restriction();
+    return {
+      id: conversation.id,
+      partner: partnerOf(conversation),
+      lastMessage: last
+        ? {
+            id: last.id,
+            text: last.text,
+            at: new Date(last.at).toISOString(),
+            fromMe: last.fromMe,
+            status: last.fromMe ? statusOf(conversation, last) : null,
+          }
+        : null,
+      unreadCount,
+      isMarkedUnread: conversation.isMarkedUnread,
+      isMuted: conversation.isMuted,
+      isArchived: conversation.isArchived,
+      isNewPartner: conversation.messages.length === 0,
+      canMessage: !restricted,
+      cantMessageReason: restricted ? 'restricted' : null,
+      updatedAt: new Date(last?.at ?? conversation.partnerSince).toISOString(),
+    };
+  };
+
+  const messageView = (conversation: StoredConversation, message: StoredMessage): MessageView => ({
+    id: message.id,
+    fromMe: message.fromMe,
+    text: message.text,
+    at: new Date(message.at).toISOString(),
+    status: message.fromMe ? statusOf(conversation, message) : null,
+    isRemoved: false,
+  });
+
+  const find = (id: string): StoredConversation => {
+    const conversation = conversations.get(id);
+    if (!conversation) throw fail(MESSAGES_ERROR_CODES.notFound, 'Conversation not found.', 404);
+    return conversation;
+  };
+
+  const isUnread = (view: ConversationView) => view.unreadCount > 0 || view.isMarkedUnread;
+
+  const delay = <T>(value: () => T): Promise<T> =>
+    new Promise((resolve, reject) => {
+      setTimeout(() => {
+        try {
+          resolve(structuredClone(value()));
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      }, 150);
+    });
+
+  return {
+    conversations: (filter = 'all') =>
+      delay(() => {
+        const views = [...conversations.values()]
+          .map(viewOf)
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        const items =
+          filter === 'archived'
+            ? views.filter((view) => view.isArchived)
+            : filter === 'unread'
+              ? views.filter(isUnread)
+              : views.filter((view) => !view.isArchived);
+        return {
+          items,
+          unreadTotal: views.filter((view) => !view.isArchived && isUnread(view)).length,
+          restriction: restriction(),
+        };
+      }),
+    unread: () =>
+      delay(
+        () =>
+          [...conversations.values()]
+            .map(viewOf)
+            .filter((view) => !view.isArchived && isUnread(view)).length,
+      ),
+    start: (partnerId) =>
+      delay(() => {
+        const found = [...conversations.values()].find((entry) => entry.partnerId === partnerId);
+        if (!found) throw fail(MESSAGES_ERROR_CODES.notAllowed, 'Not a partner.', 403);
+        return viewOf(found);
+      }),
+    conversation: (id) => delay(() => viewOf(find(id))),
+    messages: (id, options = {}) =>
+      delay(() => {
+        const conversation = find(id);
+        const visible = conversation.messages.filter(
+          (message) => !conversation.hiddenForMe.has(message.id),
+        );
+        const end = options.before
+          ? visible.findIndex((message) => message.id === options.before)
+          : visible.length;
+        const limit = options.limit ?? 50;
+        const stop = end < 0 ? visible.length : end;
+        const start = Math.max(0, stop - limit);
+        return {
+          items: visible.slice(start, stop).map((message) => messageView(conversation, message)),
+          hasMore: start > 0,
+        };
+      }),
+    send: (id, text) =>
+      delay(() => {
+        const conversation = find(id);
+        const trimmed = text.trim();
+        const restricted = restriction();
+        if (restricted) {
+          throw fail(MESSAGES_ERROR_CODES.restricted, 'You can’t send messages yet.', 403, {
+            until: restricted.until,
+          });
+        }
+        if (!trimmed || trimmed.length > MESSAGE_TEXT_MAX) {
+          throw fail('common.validation_failed', 'Check the message.', 400);
+        }
+        const message: StoredMessage = {
+          id: newId('m'),
+          fromMe: true,
+          text: trimmed,
+          at: now(),
+          seenAt: null,
+        };
+        conversation.messages.push(message);
+        return messageView(conversation, message);
+      }),
+    read: (id) =>
+      delay(() => {
+        const conversation = find(id);
+        conversation.readUpTo = now();
+        conversation.isMarkedUnread = false;
+      }),
+    update: (id, change) =>
+      delay(() => {
+        const conversation = find(id);
+        if (change.isMuted !== undefined) conversation.isMuted = change.isMuted;
+        if (change.isArchived !== undefined) conversation.isArchived = change.isArchived;
+        if (change.isMarkedUnread !== undefined) {
+          conversation.isMarkedUnread = change.isMarkedUnread;
+        }
+        return viewOf(conversation);
+      }),
+    deleteForMe: (id, messageId) =>
+      delay(() => {
+        find(id).hiddenForMe.add(messageId);
+      }),
+    report: (report) =>
+      delay(() => {
+        find(report.conversationId);
+      }),
+  };
+}

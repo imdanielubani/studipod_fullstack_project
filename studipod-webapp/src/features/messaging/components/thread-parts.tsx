@@ -9,7 +9,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { PEOPLE, titleOf, type Conversation } from '../lib/sample-messages';
+import { personOf, titleOf, type Conversation } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
 
 /** "Online · Medical doctor · Manchester", "6 members · Chidi Okafor, Sarah Kelly, Rahul Patel and 3 more". */
@@ -28,8 +28,13 @@ export function useConversationStatus(conversation: Conversation) {
       phoneLine: t('membersPhone', { count }),
     };
   }
-  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  const person = conversation.personId ? personOf(conversation.personId) : null;
   if (!person) return { isOnline: false, line: '', phoneLine: '' };
+  if (!person.hasPresence) {
+    // No online status from the API yet: what they do and where.
+    const about = [person.profession, person.city].filter(Boolean).join(' · ');
+    return { isOnline: false, line: about, phoneLine: conversation.statusNote ?? about };
+  }
   const line = person.isOnline
     ? t('online', { profession: person.profession, city: person.city })
     : t('lastSeen', { when: person.lastSeen, profession: person.profession, city: person.city });
@@ -66,7 +71,9 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
       <header className="hidden shrink-0 items-center gap-3 border-b border-line bg-surface px-5 py-3 md:flex">
         <span className="relative shrink-0">
           {leading}
-          {conversation.kind === 'direct' ? (
+          {conversation.kind === 'direct' &&
+          conversation.personId &&
+          personOf(conversation.personId).hasPresence ? (
             <span
               aria-hidden
               className={cn(
@@ -118,8 +125,9 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
 
 type ThreadBannerProps = {
   text: string;
-  action: string;
-  onAction: () => void;
+  /** Leave out for a note with nothing to do (a partner you can't message). */
+  action?: string;
+  onAction?: () => void;
   /** Blocked: nothing can be sent, so the banner sits where the composer was. */
   isFinal?: boolean;
 };
@@ -139,13 +147,15 @@ export function ThreadBanner({ text, action, onAction, isFinal = false }: Thread
     >
       <ShellIcon name="info" size={16} className="shrink-0 text-fg-tertiary" />
       <p className="min-w-0 flex-1">{text}</p>
-      <button
-        type="button"
-        onClick={onAction}
-        className="shrink-0 cursor-pointer rounded-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-      >
-        {action}
-      </button>
+      {action && onAction ? (
+        <button
+          type="button"
+          onClick={onAction}
+          className="shrink-0 cursor-pointer rounded-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          {action}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -158,7 +168,7 @@ type NewPartnerIntroProps = {
 /** A new partner with no messages yet: who they are, two ways to start, and an invitation. */
 export function NewPartnerIntro({ conversation, onStarter }: NewPartnerIntroProps) {
   const t = useTranslations('Messages.newPartner');
-  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  const person = conversation.personId ? personOf(conversation.personId) : null;
   if (!person) return null;
   return (
     <div className="m-auto flex max-w-[420px] animate-pop flex-col items-center gap-3 py-8 text-center">
@@ -169,11 +179,16 @@ export function NewPartnerIntro({ conversation, onStarter }: NewPartnerIntroProp
         <ShellIcon name="message" size={22} />
       </span>
       <h2 className="text-h4 font-semibold text-fg">{t('title', { name: nameOf(person.id) })}</h2>
-      {conversation.starterNote ? (
-        <p className="text-body-sm text-fg-secondary">{conversation.starterNote}</p>
-      ) : null}
+      <p className="text-body-sm text-fg-secondary">
+        {conversation.starterNote ?? t('starterNote')}
+      </p>
       <ul className="flex enter-stagger flex-wrap justify-center gap-2 pt-1">
-        {(conversation.starters ?? []).map((starter) => (
+        {(
+          conversation.starters ?? [
+            t('starterOne', { firstName: person.firstName }),
+            t('starterTwo', { firstName: person.firstName }),
+          ]
+        ).map((starter) => (
           <li key={starter}>
             <button
               type="button"

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,10 +32,13 @@ vi.mock('next/navigation', () => ({
 
 function renderMessages(next: typeof route = {}) {
   route = next;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      <MessagesFrame />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <MessagesFrame />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -52,7 +56,7 @@ const isCentred = (dialog: HTMLElement) =>
 beforeEach(() => {
   notifySuccess.mockClear();
   push.mockClear();
-  useMessagesStore.setState({ seed: null, conversations: SAMPLE_CONVERSATIONS });
+  useMessagesStore.setState({ mode: 'sample', seed: null, conversations: SAMPLE_CONVERSATIONS });
 });
 
 afterEach(() => {

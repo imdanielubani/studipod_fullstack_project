@@ -57,6 +57,8 @@ type BannerProps = {
   onAction: () => void;
   onDismiss: () => void;
   dismissLabel: string;
+  /** Another icon in the kind's colours (account notices use the same banner). */
+  icon?: ShellIconName;
 };
 
 /**
@@ -71,6 +73,7 @@ export function Banner({
   onAction,
   onDismiss,
   dismissLabel,
+  icon,
 }: BannerProps) {
   const style = KIND_STYLE[kind];
   return (
@@ -81,7 +84,7 @@ export function Banner({
         style.box,
       )}
     >
-      <ShellIcon name={style.icon} size={20} className={cn('shrink-0', style.tint)} />
+      <ShellIcon name={icon ?? style.icon} size={20} className={cn('shrink-0', style.tint)} />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
         <p className="min-w-0 text-body-sm text-pretty text-fg sm:flex-1">{message}</p>
         <button

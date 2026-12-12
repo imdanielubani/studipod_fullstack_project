@@ -43,7 +43,8 @@
       "archivedNote": "Archived chats and groups stay here until you unarchive them. New messages only show here, and you won’t be notified anywhere else.",
       "archivedEmpty": "No archived conversations",
       "unreadEmpty": "You’re all caught up",
-      "groupsEmpty": "You haven’t joined any groups yet"
+      "groupsEmpty": "You haven’t joined any groups yet",
+      "removed": "Message removed by StudiPod"
     },
     "empty": {
       "title": "No conversations yet",
@@ -80,7 +81,9 @@
       "seen": "Seen",
       "notSent": "Not sent · {time}",
       "retry": "Retry",
-      "label": "Conversation with {name}"
+      "label": "Conversation with {name}",
+      "removed": "This message was removed by StudiPod.",
+      "loadingMessages": "Loading messages"
     },
     "invite": {
       "label": "Session invitation",
@@ -117,7 +120,10 @@
     },
     "newPartner": {
       "title": "You’re connected with {name}",
-      "invite": "Invite {firstName} to a session"
+      "invite": "Invite {firstName} to a session",
+      "starterNote": "Say hello and plan your first practice together.",
+      "starterOne": "Hi {firstName}! Want to practise together this week?",
+      "starterTwo": "Hi {firstName}! Which topics are you revising at the moment?"
     },
     "messageActions": {
       "open": "Actions for this message",
@@ -186,7 +192,16 @@
       "calendarTitle": "Added to your calendar",
       "calendarBody": "{title} · {short}",
       "leftTitle": "You left {name}",
-      "leftBody": "You won’t get its messages any more."
+      "leftBody": "You won’t get its messages any more.",
+      "sendFailedTitle": "Message not sent",
+      "sendFailedBody": "Check your connection, then tap Retry.",
+      "rateLimitedBody": "You’re sending messages quickly. Wait a moment, then tap Retry.",
+      "rateLimitedUntil": "You’re sending messages quickly. Tap Retry after {time}.",
+      "restrictedTitle": "Sending messages is paused",
+      "restrictedBody": "You can send messages again from {date}.",
+      "notAllowedBody": "You can’t message {name} right now.",
+      "actionFailedTitle": "That didn’t save",
+      "actionFailedBody": "Check your connection and try again."
     },
     "report": {
       "title": "Report this message",
@@ -227,6 +242,19 @@
       "leave": "Leave group",
       "report": "Report group",
       "view": "View group page"
+    },
+    "cantMessage": {
+      "notConnected": "You’re no longer partners with {name}, so you can’t send new messages.",
+      "unavailable": "You can’t message {name} right now."
+    },
+    "restriction": {
+      "title": "Sending messages is paused",
+      "body": "You can still read your conversations. You can send messages again from {date}.",
+      "action": "See details"
+    },
+    "days": {
+      "today": "Today",
+      "yesterday": "Yesterday"
     }
   }
 }

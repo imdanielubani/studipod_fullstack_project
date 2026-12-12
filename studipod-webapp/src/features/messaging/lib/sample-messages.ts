@@ -21,7 +21,8 @@ export const REPORT_DETAILS_MAX = 500;
 /** Fake reference for the "couldn’t load" state; support asks for it. */
 export const SAMPLE_ERROR_REFERENCE = '2MK7-15';
 
-export type PersonId = 'sarah' | 'chidi' | 'rahul' | 'ben' | 'grace' | 'mei' | 'james';
+/** A person's id: the sample's names ("sarah"), or user ids from the API. */
+export type PersonId = string;
 /** The signed-in candidate. */
 export const ME = 'me';
 export type Sender = PersonId | typeof ME;
@@ -37,11 +38,16 @@ export type Person = {
   isOnline: boolean;
   /** "yesterday", "2h ago": shown as "Last seen …" when offline. */
   lastSeen: string;
+  /**
+   * Whether online and last seen are known. The sample shows them; the API doesn't share
+   * presence yet, so live people show their profession and city instead.
+   */
+  hasPresence: boolean;
   /** Profile shown by View profile (Find partners' sample profiles). */
   profileId: string;
 };
 
-export const PEOPLE: Readonly<Record<PersonId, Person>> = {
+export const PEOPLE: Readonly<Record<string, Person>> = {
   sarah: {
     id: 'sarah',
     name: 'Sarah Kelly',
@@ -52,6 +58,7 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'Manchester',
     isOnline: true,
     lastSeen: 'today',
+    hasPresence: true,
     profileId: 'sarah',
   },
   chidi: {
@@ -64,6 +71,7 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'Leeds',
     isOnline: true,
     lastSeen: 'today',
+    hasPresence: true,
     profileId: 'chidi',
   },
   rahul: {
@@ -76,6 +84,7 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'Edinburgh',
     isOnline: false,
     lastSeen: 'yesterday',
+    hasPresence: true,
     profileId: 'rahul',
   },
   ben: {
@@ -88,6 +97,7 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'London',
     isOnline: false,
     lastSeen: 'yesterday',
+    hasPresence: true,
     profileId: 'ben',
   },
   grace: {
@@ -100,6 +110,7 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'Nottingham',
     isOnline: false,
     lastSeen: '2h ago',
+    hasPresence: true,
     profileId: 'grace',
   },
   mei: {
@@ -112,6 +123,7 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'London',
     isOnline: false,
     lastSeen: 'today',
+    hasPresence: true,
     profileId: 'mei',
   },
   james: {
@@ -124,9 +136,37 @@ export const PEOPLE: Readonly<Record<PersonId, Person>> = {
     city: 'Newcastle',
     isOnline: false,
     lastSeen: 'today',
+    hasPresence: true,
     profileId: 'james',
   },
 };
+
+const registered = new Map<string, Person>();
+
+/** People from the API (Messages and its sync register them as conversations load). */
+export function registerMessagePeople(people: readonly Person[]): void {
+  for (const entry of people) registered.set(entry.id, entry);
+}
+
+/** A person from the API or the sample. Unknown ids get an empty name rather than a crash. */
+export function personOf(id: PersonId): Person {
+  return (
+    registered.get(id) ??
+    PEOPLE[id] ?? {
+      id,
+      name: '',
+      firstName: '',
+      initials: '',
+      tone: 'blue',
+      profession: '',
+      city: '',
+      isOnline: false,
+      lastSeen: '',
+      hasPresence: false,
+      profileId: id,
+    }
+  );
+}
 
 /** Connected partners, in the order New message lists them (the newest first). */
 export const PARTNER_IDS: readonly PersonId[] = ['grace', 'chidi', 'sarah', 'rahul', 'ben'];
@@ -163,8 +203,24 @@ export type ThreadItem =
       status?: DeliveryStatus;
       /** Group role shown after the name ("Moderator"). */
       role?: string;
+      /** Live: when it was sent (ms), to place it among the days. */
+      at?: number;
+      /** Removed by StudiPod: the text is gone and a note shows instead. */
+      isRemoved?: boolean;
+      /** Live: written here and not yet confirmed by the API. */
+      isPending?: boolean;
     }
-  | { kind: 'invite'; id: string; from: Sender; invite: Invite; time: string }
+  | {
+      kind: 'invite';
+      id: string;
+      from: Sender;
+      invite: Invite;
+      time: string;
+      /** Live: when it was proposed (ms). */
+      at?: number;
+      /** Live: the session it stands for (Sessions answers it). */
+      sessionId?: string;
+    }
   | {
       kind: 'resource';
       id: string;
@@ -174,7 +230,14 @@ export type ThreadItem =
       time: string;
       role?: string;
     }
-  | { kind: 'system'; id: string; text: string; tone: 'success' | 'neutral' };
+  | {
+      kind: 'system';
+      id: string;
+      text: string;
+      tone: 'success' | 'neutral';
+      /** Live: when it was added (ms). */
+      at?: number;
+    };
 
 export type MessageItem = Extract<ThreadItem, { kind: 'text' | 'invite' | 'resource' }>;
 
@@ -217,6 +280,12 @@ export type Conversation = {
   starters?: readonly string[];
   /** What the new partner is preparing for (the empty thread's note). */
   starterNote?: string;
+  /** Live: the list's last message (the thread may not be loaded yet). */
+  summary?: { text: string | null; fromMe: boolean } | null;
+  /** Live: why new messages can't be sent; null when they can. */
+  cantMessage?: 'notConnected' | 'unavailable' | 'restricted' | null;
+  /** Live: the messages have been loaded at least once. */
+  isLoaded?: boolean;
 };
 
 const TODAY = { kind: 'date', label: 'Today', shortLabel: 'Today' } as const;
@@ -585,26 +654,30 @@ export function isUnread(conversation: Conversation): boolean {
 
 export function titleOf(conversation: Conversation): string {
   if (conversation.group) return conversation.group.name;
-  return conversation.personId ? PEOPLE[conversation.personId].name : '';
+  return conversation.personId ? personOf(conversation.personId).name : '';
 }
 
 export function avatarOf(conversation: Conversation): {
   initials: string;
   tone: AvatarTone;
   isOnline: boolean;
+  /** Whether online status is known (it isn't with the API yet): hides the dot. */
+  hasPresence: boolean;
 } {
   if (conversation.group) {
     return {
       initials: conversation.group.initials,
       tone: conversation.group.tone,
       isOnline: false,
+      hasPresence: false,
     };
   }
-  const person = conversation.personId ? PEOPLE[conversation.personId] : null;
+  const person = conversation.personId ? personOf(conversation.personId) : null;
   return {
     initials: person?.initials ?? '',
     tone: person?.tone ?? 'blue',
-    isOnline: person?.isOnline ?? false,
+    isOnline: (person?.hasPresence ?? false) && (person?.isOnline ?? false),
+    hasPresence: person?.hasPresence ?? false,
   };
 }
 
@@ -616,12 +689,14 @@ export type Preview =
   | { kind: 'accepted'; short: string }
   | { kind: 'declined'; short: string }
   | { kind: 'blocked'; name: string }
+  | { kind: 'removed' }
   | { kind: 'none' };
 
 export function previewOf(conversation: Conversation): Preview {
   if (conversation.isBlocked && conversation.personId) {
-    return { kind: 'blocked', name: PEOPLE[conversation.personId].name };
+    return { kind: 'blocked', name: personOf(conversation.personId).name };
   }
+  if (conversation.summary !== undefined) return livePreviewOf(conversation);
   const last = [...conversation.items].reverse().find((item) => item.kind !== 'date');
   if (!last) return conversation.isNewPartner ? { kind: 'new' } : { kind: 'none' };
   if (last.kind === 'system') {
@@ -639,9 +714,17 @@ export function previewOf(conversation: Conversation): Preview {
   const text = last.kind === 'resource' ? last.title : last.text;
   if (last.from === ME) return { kind: 'text', by: 'me', text };
   if (conversation.kind === 'group') {
-    return { kind: 'text', by: 'member', firstName: PEOPLE[last.from].firstName, text };
+    return { kind: 'text', by: 'member', firstName: personOf(last.from).firstName, text };
   }
   return { kind: 'text', by: 'other', text };
+}
+
+/** Live conversations: the newest message the list knows about. */
+function livePreviewOf(conversation: Conversation): Preview {
+  const summary = conversation.summary;
+  if (!summary) return conversation.isNewPartner ? { kind: 'new' } : { kind: 'none' };
+  if (summary.text === null) return { kind: 'removed' };
+  return { kind: 'text', by: summary.fromMe ? 'me' : 'other', text: summary.text };
 }
 
 export function filterConversations(

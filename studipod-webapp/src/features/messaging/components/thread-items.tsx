@@ -12,7 +12,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import {
   ME,
-  PEOPLE,
+  personOf,
   type MessageItem,
   type PersonId,
   type ThreadItem,
@@ -22,7 +22,7 @@ export const OVERLINE = 'text-[11px] leading-4 font-semibold tracking-[0.88px] u
 
 /** People are shown by their full name everywhere, in groups too. */
 export function nameOf(id: PersonId): string {
-  return PEOPLE[id].name;
+  return personOf(id).name;
 }
 
 /** Date between days, a line either side (design "Divider / date"). */
@@ -74,7 +74,7 @@ export function SystemNote({ item }: { item: Extract<ThreadItem, { kind: 'system
 /** "Sarah is typing…": three dots that rise in turn (still under reduced motion). */
 export function TypingIndicator({ personId }: { personId: PersonId }) {
   const t = useTranslations('Messages.thread');
-  const person = PEOPLE[personId];
+  const person = personOf(personId);
   return (
     <div className="flex animate-fade-in items-end gap-2" role="status">
       <Avatar initials={person.initials} tone={person.tone} size={28} />
@@ -129,7 +129,7 @@ export function BubbleRow({
 }: BubbleRowProps) {
   const t = useTranslations('Messages.thread');
   const isMine = item.from === ME;
-  const sender = item.from === ME ? null : PEOPLE[item.from];
+  const sender = item.from === ME ? null : personOf(item.from);
   const status = item.kind === 'text' ? item.status : undefined;
   const isFailed = status === 'failed';
   const role = item.kind === 'invite' ? undefined : item.role;
@@ -263,20 +263,25 @@ export function TextBubble({
   text,
   isMine,
   isFailed,
+  isRemoved = false,
 }: {
   text: string;
   isMine: boolean;
   isFailed: boolean;
+  /** Removed by StudiPod: a muted note in place of the text. */
+  isRemoved?: boolean;
 }) {
   return (
     <p
       className={cn(
         'px-4 py-2 text-body-md break-words whitespace-pre-wrap',
-        isMine
-          ? isFailed
-            ? 'rounded-2xl rounded-br-sm border border-danger-fg/40 bg-danger-bg text-fg'
-            : 'rounded-2xl rounded-br-sm bg-action-primary text-on-brand'
-          : 'rounded-2xl rounded-bl-sm border border-line bg-surface text-fg',
+        isRemoved
+          ? 'rounded-2xl border border-dashed border-line bg-subtle text-fg-tertiary italic'
+          : isMine
+            ? isFailed
+              ? 'rounded-2xl rounded-br-sm border border-danger-fg/40 bg-danger-bg text-fg'
+              : 'rounded-2xl rounded-br-sm bg-action-primary text-on-brand'
+            : 'rounded-2xl rounded-bl-sm border border-line bg-surface text-fg',
       )}
     >
       {text}

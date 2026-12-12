@@ -1,0 +1,90 @@
+'use client';
+
+import { useEffect, useMemo } from 'react';
+
+import { useBlockedUsers } from '@/features/matching/hooks/use-partners';
+
+import { messagesSource, type ConversationsPage } from '../api';
+import {
+  useArchivedQuery,
+  useConversationsQuery,
+  useThreadQuery,
+  useUnreadQuery,
+} from '../hooks/use-messages';
+import { useMessagesStore } from '../lib/messages-store';
+
+/** With the built-in sample there is nothing to load: the syncs do nothing. */
+const IS_SAMPLE = messagesSource() === 'sample';
+
+/** Whether Messages shows the API's conversations (not the sample, not a `?preview=`). */
+export function isLiveMessages(preview: string): boolean {
+  return !IS_SAMPLE && preview === 'default';
+}
+
+/**
+ * Mounted once by the app frame: the Messages badge counts the conversations with unread
+ * messages, checked every minute (and whenever Messages loads its list).
+ */
+export function MessagesBadgeSync() {
+  return IS_SAMPLE ? null : <LiveMessagesBadgeSync />;
+}
+
+function LiveMessagesBadgeSync() {
+  const { data } = useUnreadQuery();
+  useEffect(() => {
+    if (data !== undefined) useMessagesStore.getState().setUnreadTotal(data);
+  }, [data]);
+  return null;
+}
+
+/** The list for every tab: the API lists archived conversations on their own. */
+function combine(all: ConversationsPage, archived: ConversationsPage | undefined) {
+  const ids = new Set(all.items.map((item) => item.id));
+  return {
+    ...all,
+    items: [...all.items, ...(archived?.items ?? []).filter((item) => !ids.has(item.id))],
+  };
+}
+
+/**
+ * Keeps the Messages store in step with the API: the conversations (every 15 seconds), who
+ * you blocked (for Unblock), and the open conversation's messages (every 5 seconds).
+ */
+export function MessagesSync({ conversationId }: { conversationId: string | null }) {
+  const all = useConversationsQuery();
+  const archived = useArchivedQuery();
+  const blocks = useBlockedUsers();
+  const blockedIds = useMemo(
+    () => new Set((blocks.data ?? []).map((entry) => entry.userId)),
+    [blocks.data],
+  );
+
+  useEffect(() => {
+    useMessagesStore.getState().startLive();
+  }, []);
+
+  useEffect(() => {
+    const store = useMessagesStore.getState();
+    if (all.data) {
+      store.hydrateList(combine(all.data, archived.data), blockedIds);
+      return;
+    }
+    if (all.isError) store.setLiveStatus('error');
+    // dataUpdatedAt: an unchanged answer after Try again still ends the loading state.
+  }, [all.data, all.dataUpdatedAt, all.isError, archived.data, blockedIds]);
+
+  return conversationId ? <ThreadSync conversationId={conversationId} /> : null;
+}
+
+function ThreadSync({ conversationId }: { conversationId: string }) {
+  const thread = useThreadQuery(conversationId);
+  const isListed = useMessagesStore((state) =>
+    state.conversations.some((entry) => entry.id === conversationId),
+  );
+  useEffect(() => {
+    if (thread.data && isListed) {
+      useMessagesStore.getState().hydrateThread(conversationId, thread.data);
+    }
+  }, [conversationId, thread.data, isListed]);
+  return null;
+}
