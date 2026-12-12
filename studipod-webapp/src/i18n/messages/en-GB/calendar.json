@@ -34,9 +34,9 @@
     },
     "event": {
       "label": "{title} with {name}, {date}, {start}–{end}, {status}",
-      "withName": "{title} · with {name}",
-      "timesJoin": "{start}–{end} · join opens {time}",
-      "timesStatus": "{start}–{end} · {status}",
+      "times": "{start}–{end}",
+      "timesName": "{start}–{end} · {name}",
+      "joinOpens": "Join opens {time}",
       "nameStatus": "{name} · {status}"
     },
     "grid": {

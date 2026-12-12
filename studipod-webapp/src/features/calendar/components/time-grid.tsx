@@ -27,8 +27,8 @@ export type TimeGridLayout = {
 };
 
 /** Week: 07:00 to 23:00, 44px an hour. Day: 08:00 to 23:00, 40px an hour (as designed). */
-export const WEEK_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 44 };
-export const DAY_LAYOUT: TimeGridLayout = { startHour: 8, endHour: 23, hourHeight: 40 };
+export const WEEK_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 60 };
+export const DAY_LAYOUT: TimeGridLayout = { startHour: 8, endHour: 23, hourHeight: 64 };
 
 type TimeGridProps = {
   days: readonly IsoDate[];
@@ -191,7 +191,11 @@ type DayColumnProps = {
   onSelect: (event: CalendarEvent, anchor: HTMLElement) => void;
 };
 
-function positionOf(start: number, end: number, layout: TimeGridLayout): CSSProperties {
+function positionOf(
+  start: number,
+  end: number,
+  layout: TimeGridLayout,
+): CSSProperties & { top: number; height: number } {
   const first = layout.startHour * 60;
   const last = layout.endHour * 60;
   const top = ((Math.max(start, first) - first) / 60) * layout.hourHeight;
@@ -216,7 +220,6 @@ function lanesOf(events: readonly CalendarEvent[]): Map<string, { lane: number; 
 
 function DayColumn({ date, events, busy, layout, variant, selectedId, onSelect }: DayColumnProps) {
   const t = useTranslations('Calendar');
-  const label = useEventLabel();
   const isToday = date === TODAY;
   const isDay = variant === 'day';
   const lanes = lanesOf(events);
@@ -247,64 +250,149 @@ function DayColumn({ date, events, busy, layout, variant, selectedId, onSelect }
       {events.map((event) => {
         const place = lanes.get(event.id) ?? { lane: 0, lanes: 1 };
         const width = 100 / place.lanes;
-        const name = personOf(event.partnerId).name;
+        const position = positionOf(event.startMinutes, event.endMinutes, layout);
         return (
-          <button
+          <EventBlock
             key={event.id}
-            type="button"
-            aria-label={label(event, shortDate(date))}
-            aria-haspopup="dialog"
-            aria-expanded={selectedId === event.id}
-            onClick={(clickEvent) => onSelect(event, clickEvent.currentTarget)}
-            className={cn(
-              'absolute z-10 flex animate-fade-in cursor-pointer flex-col overflow-hidden rounded-md px-2 py-1 text-left text-caption transition-[background-color,border-color,box-shadow] duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
-              eventBlockClass(event.status),
-              selectedId === event.id && 'shadow-focus',
-              isDay && 'px-3 py-2',
-            )}
+            event={event}
+            date={date}
+            height={position.height}
+            isDay={isDay}
+            isSelected={selectedId === event.id}
+            onSelect={onSelect}
             style={{
-              ...positionOf(event.startMinutes, event.endMinutes, layout),
+              ...position,
               left: isDay
                 ? `calc(15% + ${place.lane * width * 0.82}%)`
-                : `calc(${place.lane * width}% + 4px)`,
-              width: isDay ? `${width * 0.82}%` : `calc(${width}% - 8px)`,
+                : `calc(${place.lane * width}% + 2px)`,
+              width: isDay ? `${width * 0.82}%` : `calc(${width}% - 4px)`,
             }}
-          >
-            {isDay ? (
-              <>
-                <span className="truncate text-body-md font-medium">
-                  {t('event.withName', { title: event.title, name })}
-                </span>
-                <span className="truncate">
-                  {isUpcoming(event) && event.session
-                    ? t('event.timesJoin', {
-                        start: event.start,
-                        end: event.end,
-                        time: event.session.joinOpensAt,
-                      })
-                    : t('event.timesStatus', {
-                        start: event.start,
-                        end: event.end,
-                        status: t(`status.${event.status}`),
-                      })}
-                </span>
-              </>
-            ) : (
-              <>
-                <EventTitle event={event} className="font-medium" />
-                <span className="truncate opacity-90">
-                  {isUpcoming(event)
-                    ? name
-                    : t('event.nameStatus', { name, status: t(`status.${event.status}`) })}
-                </span>
-              </>
-            )}
-          </button>
+          />
         );
       })}
 
       {showsNow ? <NowLine layout={layout} hasLabel={isDay} /> : null}
     </div>
+  );
+}
+
+const SOFT_HYPHEN = '\u00AD';
+const LONG_WORD = 9;
+
+/**
+ * Week columns can be narrower than a long word ("Pharmacology"). Soft hyphens let such a
+ * word break with a hyphen ("Pharmacol-ogy") instead of a bare split; they stay invisible
+ * unless the word has to break.
+ */
+function breakableTitle(title: string): string {
+  return title
+    .split(' ')
+    .map((word) =>
+      word.length < LONG_WORD
+        ? word
+        : [...word]
+            .map((letter, index) =>
+              index >= 3 && index <= word.length - 3 ? `${SOFT_HYPHEN}${letter}` : letter,
+            )
+            .join(''),
+    )
+    .join(' ');
+}
+
+/** Caption lines are 16px; a block keeps 8px of padding (12px in Day view, under a 20px title). */
+const LINE = 16;
+
+/**
+ * A session on the grid. It shows only the lines its height can hold, so nothing is cut
+ * in half: Week shows the title (two lines at most), then the time, then the partner;
+ * Day shows the title, the time with the partner, then when Join opens (or the status).
+ */
+function EventBlock({
+  event,
+  date,
+  height,
+  isDay,
+  isSelected,
+  onSelect,
+  style,
+}: {
+  event: CalendarEvent;
+  date: IsoDate;
+  height: number;
+  isDay: boolean;
+  isSelected: boolean;
+  onSelect: TimeGridProps['onSelect'];
+  style: CSSProperties;
+}) {
+  const t = useTranslations('Calendar');
+  const label = useEventLabel();
+  const name = personOf(event.partnerId).name;
+  const status = t(`status.${event.status}`);
+  const times = t('event.times', { start: event.start, end: event.end });
+
+  const dayLines = Math.floor((height - 12 - 20) / LINE);
+  const weekLines = Math.floor((height - 8) / LINE);
+  const titleLines = weekLines >= 4 ? 2 : Math.max(1, weekLines - 1);
+
+  return (
+    <button
+      type="button"
+      aria-label={label(event, shortDate(date))}
+      aria-haspopup="dialog"
+      aria-expanded={isSelected}
+      onClick={(clickEvent) => onSelect(event, clickEvent.currentTarget)}
+      className={cn(
+        'absolute z-10 flex animate-fade-in cursor-pointer flex-col overflow-hidden rounded-md text-left text-caption transition-[background-color,border-color,box-shadow] duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
+        isDay ? 'px-3 py-1.5' : '@container px-1 py-1',
+        eventBlockClass(event.status),
+        isSelected && 'shadow-focus',
+      )}
+      style={style}
+    >
+      {isDay ? (
+        <>
+          <EventTitle event={event} className="block text-body-md font-medium" />
+          {dayLines >= 1 ? (
+            <span className="block truncate">
+              {t('event.timesName', { start: event.start, end: event.end, name })}
+            </span>
+          ) : null}
+          {dayLines >= 2 ? (
+            <span className="block truncate opacity-90">
+              {isUpcoming(event) && event.session
+                ? t('event.joinOpens', { time: event.session.joinOpensAt })
+                : status}
+            </span>
+          ) : null}
+        </>
+      ) : (
+        <span className="flex min-w-0 flex-col @max-[88px]:text-[11px]">
+          <span
+            className={cn(
+              'font-medium break-words hyphens-manual',
+              titleLines === 2 ? 'line-clamp-2' : 'line-clamp-1',
+              event.status === 'cancelled' && 'line-through',
+            )}
+          >
+            {breakableTitle(event.title)}
+          </span>
+          {weekLines >= 2 ? (
+            <span className="block truncate tabular-nums">
+              {/* A narrow column shows the start time alone rather than a cut-off range. */}
+              <span className="@max-[72px]:hidden">{times}</span>
+              <span aria-hidden className="hidden @max-[72px]:inline">
+                {event.start}
+              </span>
+            </span>
+          ) : null}
+          {weekLines >= 4 ? (
+            <span className="block truncate opacity-90">
+              {isUpcoming(event) ? name : t('event.nameStatus', { name, status })}
+            </span>
+          ) : null}
+        </span>
+      )}
+    </button>
   );
 }
 

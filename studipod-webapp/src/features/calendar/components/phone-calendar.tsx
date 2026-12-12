@@ -57,8 +57,8 @@ import { TimeGrid, type TimeGridLayout } from './time-grid';
 
 const FIRST_EXAM_DAY = EXAM_DAYS[0]?.date ?? TODAY;
 
-/** Phones: 07:00 to 23:00, 52px an hour, in a card that scrolls. */
-const PHONE_DAY_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 52 };
+/** Phones: 07:00 to 23:00, 64px an hour (room for a session's three lines), in a card that scrolls. */
+const PHONE_DAY_LAYOUT: TimeGridLayout = { startHour: 7, endHour: 23, hourHeight: 64 };
 
 type MenuAction = 'today' | 'sync' | 'timezone';
 
@@ -118,7 +118,7 @@ export function PhoneCalendar({
         className="w-full"
       />
       {loadState === 'error' ? (
-        <div className={CALENDAR_CARD}>
+        <div className={cn(CALENDAR_CARD, 'flex flex-col')}>
           <CalendarError onRetry={onRetry} />
         </div>
       ) : (
@@ -393,7 +393,7 @@ function PhoneDay({
       </div>
       <div
         ref={scrollRef}
-        className={cn(CALENDAR_CARD, 'relative max-h-[400px] overflow-y-auto px-3 pt-2 pb-3')}
+        className={cn(CALENDAR_CARD, 'relative max-h-[460px] overflow-y-auto px-3 pt-2 pb-3')}
       >
         <TimeGrid
           days={[date]}

@@ -142,6 +142,14 @@ describe('Calendar on tablet and desktop', () => {
     expect(screen.getByRole('heading', { name: 'Never miss a session' })).toBeTruthy();
   });
 
+  it('shows each session’s time on the week, without cutting lines in half', () => {
+    renderCalendar();
+    const block = pharmacology();
+    expect(block.textContent?.replaceAll('\u00AD', '')).toContain('Pharmacology practice');
+    expect(block.textContent).toContain('19:00–20:00');
+    expect(block.getAttribute('style')).toContain('height: 60px');
+  });
+
   it('moves a week at a time and back to today, keeping it in the address', () => {
     renderCalendar();
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
@@ -160,7 +168,8 @@ describe('Calendar on tablet and desktop', () => {
     expect(screen.getByText('19:00 Pharmacology practice')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Open Thursday 26 November in Day view' }));
     expect(screen.getByText('Thursday 26 November 2026')).toBeTruthy();
-    expect(screen.getByText('19:00–20:00 · join opens 18:50')).toBeTruthy();
+    expect(screen.getByText('19:00–20:00 · Sarah Kelly')).toBeTruthy();
+    expect(screen.getByText('Join opens 18:50')).toBeTruthy();
   });
 
   it('opens a session’s details with Join greyed until it opens', () => {
