@@ -9,7 +9,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { SESSION_LENGTHS, type Visibility } from '../../lib/sample-sessions';
+import { SESSION_LENGTHS, SESSION_MAX_PEOPLE, type Visibility } from '../../lib/sample-sessions';
 import { CustomLengthDialog } from './custom-length-dialog';
 import {
   EXAM_GROUP,
@@ -58,9 +58,15 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
     now: { title: t('now'), body: t('nowBody') },
   };
   const visibilityTitles: Record<Visibility, { title: string; body: string }> = {
-    private: { title: t('private'), body: t('privateBody') },
-    group: { title: t('group'), body: t('groupBody', { group: EXAM_GROUP }) },
-    open: { title: t('open'), body: t('openBody', { exam: draft.exam }) },
+    private: { title: t('private'), body: t('privateBody', { max: SESSION_MAX_PEOPLE.private }) },
+    group: {
+      title: t('group'),
+      body: t('groupBody', { group: EXAM_GROUP, max: SESSION_MAX_PEOPLE.group }),
+    },
+    open: {
+      title: t('open'),
+      body: t('openBody', { exam: draft.exam, max: SESSION_MAX_PEOPLE.open }),
+    },
   };
 
   const subjectError = showErrors && !draft.subject ? t('subjectRequired') : undefined;

@@ -14,6 +14,8 @@ type PartnerPickerProps = {
   labelId: string;
   value: readonly string[];
   onChange: (ids: readonly string[]) => void;
+  /** The most people you can invite: the session's limit, less you. */
+  max: number;
   error?: string;
 };
 
@@ -29,9 +31,10 @@ function matches(person: Person, query: string): boolean {
 /**
  * "Who are you inviting?": chosen partners as chips (avatar, full name, ×) followed by a
  * search box ("Add another partner…") that lists the rest. Arrow keys move through the
- * list, Enter adds, Backspace in an empty box removes the last chip.
+ * list, Enter adds, Backspace in an empty box removes the last chip. Once the session is
+ * full the search box goes and a note says so; remove someone to add another.
  */
-export function PartnerPicker({ labelId, value, onChange, error }: PartnerPickerProps) {
+export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerPickerProps) {
   const t = useTranslations('Sessions.newSession.who');
   const ids = useId();
   const listId = `${ids}-list`;
@@ -45,9 +48,11 @@ export function PartnerPicker({ labelId, value, onChange, error }: PartnerPicker
     (person) => !value.includes(person.id) && matches(person, query),
   );
   const active = Math.min(activeIndex, Math.max(0, options.length - 1));
-  const showList = isOpen && (options.length > 0 || query.trim().length > 0);
+  const isFull = value.length >= max;
+  const showList = !isFull && isOpen && (options.length > 0 || query.trim().length > 0);
 
   const add = (person: Person) => {
+    if (isFull) return;
     onChange([...value, person.id]);
     setQuery('');
     setActiveIndex(0);
@@ -56,7 +61,8 @@ export function PartnerPicker({ labelId, value, onChange, error }: PartnerPicker
 
   const remove = (id: string) => {
     onChange(value.filter((entry) => entry !== id));
-    inputRef.current?.focus();
+    // When the box was hidden because the session was full, it comes back after render.
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -116,31 +122,35 @@ export function PartnerPicker({ labelId, value, onChange, error }: PartnerPicker
               </span>
             );
           })}
-          <input
-            ref={inputRef}
-            type="text"
-            role="combobox"
-            aria-labelledby={labelId}
-            aria-expanded={showList}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={showList && options[active] ? `${listId}-${active}` : undefined}
-            aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? messageId : undefined}
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            placeholder={value.length > 0 ? t('placeholderMore') : t('placeholder')}
-            onFocus={() => setIsOpen(true)}
-            onBlur={() => setIsOpen(false)}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActiveIndex(0);
-              setIsOpen(true);
-            }}
-            onKeyDown={onKeyDown}
-            className="h-9 min-w-[150px] flex-1 bg-transparent px-2 text-body-md text-fg outline-none placeholder:text-fg-tertiary"
-          />
+          {isFull ? null : (
+            <input
+              ref={inputRef}
+              type="text"
+              role="combobox"
+              aria-labelledby={labelId}
+              aria-expanded={showList}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={
+                showList && options[active] ? `${listId}-${active}` : undefined
+              }
+              aria-invalid={Boolean(error) || undefined}
+              aria-describedby={error ? messageId : undefined}
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              placeholder={value.length > 0 ? t('placeholderMore') : t('placeholder')}
+              onFocus={() => setIsOpen(true)}
+              onBlur={() => setIsOpen(false)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActiveIndex(0);
+                setIsOpen(true);
+              }}
+              onKeyDown={onKeyDown}
+              className="h-9 min-w-[150px] flex-1 bg-transparent px-2 text-body-md text-fg outline-none placeholder:text-fg-tertiary"
+            />
+          )}
         </div>
 
         {showList ? (
@@ -187,7 +197,15 @@ export function PartnerPicker({ labelId, value, onChange, error }: PartnerPicker
           </ul>
         ) : null}
       </div>
-      {error ? <FieldMessage id={messageId}>{error}</FieldMessage> : null}
+      {error ? (
+        <FieldMessage id={messageId}>{error}</FieldMessage>
+      ) : value.length > 0 ? (
+        <p aria-live="polite" className="text-body-sm text-fg-secondary">
+          {isFull
+            ? t('full', { max: max + 1 })
+            : t('count', { count: value.length + 1, max: max + 1 })}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -33,11 +33,11 @@
       "visibilityLabel": "Who can see this session?",
       "visibilityShort": "Visibility",
       "private": "Private",
-      "privateBody": "Only people you invite",
+      "privateBody": "Only people you invite. Up to {max} people.",
       "group": "My group",
-      "groupBody": "Members of {group} can ask to join",
+      "groupBody": "Members of {group} can ask to join. Up to {max} people.",
       "open": "Open",
-      "openBody": "Any {exam} candidate can ask to join"
+      "openBody": "Any {exam} candidate can ask to join. Up to {max} people."
     },
     "custom": {
       "title": "Custom session length",
@@ -58,6 +58,9 @@
       "notConnected": "Not connected",
       "notConnectedNote": "You’re not connected with {firstName} yet. This invitation also sends a connection request.",
       "required": "Choose who you’re inviting.",
+      "tooMany": "{visibility, select, private {Private sessions} group {My group sessions} other {Open sessions}} hold up to {max} people, including you. Remove {extra, plural, one {# person} other {# people}}{visibility, select, private {, or make it My group or Open} other {}}.",
+      "count": "{count} of {max} people, including you",
+      "full": "This session is full. It holds up to {max} people, including you.",
       "onlineLabel": "Who’s online now?",
       "online": "Online now",
       "noneOnline": "None of your partners are online right now. Schedule a session instead.",

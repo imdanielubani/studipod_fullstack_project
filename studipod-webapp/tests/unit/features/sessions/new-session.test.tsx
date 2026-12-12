@@ -10,7 +10,9 @@ import {
   initialDraft,
   parseCustomMinutes,
 } from '@/features/sessions/components/new-session/new-session-data';
-import { UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
+import { PartnerPicker } from '@/features/sessions/components/new-session/partner-picker';
+import { whoWhenProblems } from '@/features/sessions/components/new-session/who-when-step';
+import { maxInviteesFor, UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 
@@ -182,6 +184,55 @@ describe('New session: Who & when', () => {
   });
 });
 
+describe('New session: how many people', () => {
+  const invitees = (count: number) => Array.from({ length: count }, (_, index) => `p${index}`);
+
+  it('lets Private hold up to 10 people and My group or Open up to 50, you included', () => {
+    expect(maxInviteesFor('private')).toBe(9);
+    expect(maxInviteesFor('group')).toBe(49);
+    expect(maxInviteesFor('open')).toBe(49);
+  });
+
+  it('flags too many people for the visibility chosen', () => {
+    const draft = { ...initialDraft(null), invitees: invitees(10) };
+    expect(whoWhenProblems({ ...draft, visibility: 'private' }).who).toBe('tooMany');
+    expect(whoWhenProblems({ ...draft, visibility: 'group' }).who).toBeNull();
+    expect(
+      whoWhenProblems({ ...draft, invitees: invitees(9), visibility: 'private' }).who,
+    ).toBeNull();
+    expect(whoWhenProblems({ ...draft, invitees: invitees(50), visibility: 'open' }).who).toBe(
+      'tooMany',
+    );
+  });
+
+  it('counts people and hides the search box once the session is full', () => {
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <PartnerPicker labelId="who" value={['sarah']} onChange={vi.fn()} max={9} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText('2 of 10 people, including you')).toBeTruthy();
+    expect(screen.getByRole('combobox')).toBeTruthy();
+    rerender(
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <PartnerPicker labelId="who" value={['sarah']} onChange={vi.fn()} max={1} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(
+      screen.getByText('This session is full. It holds up to 2 people, including you.'),
+    ).toBeTruthy();
+  });
+
+  it('shows the limit on each visibility choice', () => {
+    renderFlow();
+    expect(screen.getByText('Only people you invite. Up to 10 people.')).toBeTruthy();
+    expect(
+      screen.getByText('Any Final FRCA candidate can ask to join. Up to 50 people.'),
+    ).toBeTruthy();
+  });
+});
+
 describe('New session: sending', () => {
   it('adds a Proposed session, confirms and returns to the list', () => {
     renderFlow('ifeoma');
@@ -234,6 +285,8 @@ describe('New session on phones', () => {
     renderFlow();
     expect(screen.getByText('Step 1 of 3 · Details')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'My group' }));
-    expect(screen.getByText('Members of Final FRCA, Sep 2027 can ask to join')).toBeTruthy();
+    expect(
+      screen.getByText('Members of Final FRCA, Sep 2027 can ask to join. Up to 50 people.'),
+    ).toBeTruthy();
   });
 });

@@ -94,6 +94,22 @@ export function personOf(id: string): Person {
 
 export type Visibility = 'private' | 'group' | 'open';
 
+/**
+ * How many people a session holds, you included. Private sessions take 2 to 10;
+ * My group and Open sessions take 2 to 50.
+ */
+export const SESSION_MIN_PEOPLE = 2;
+export const SESSION_MAX_PEOPLE: Readonly<Record<Visibility, number>> = {
+  private: 10,
+  group: 50,
+  open: 50,
+};
+
+/** The most people you can invite yourself: the session's limit, less you. */
+export function maxInviteesFor(visibility: Visibility): number {
+  return SESSION_MAX_PEOPLE[visibility] - 1;
+}
+
 /** Where a session sits in Upcoming. */
 export type UpcomingGroup = 'today' | 'thisWeek' | 'nextWeek' | 'later';
 

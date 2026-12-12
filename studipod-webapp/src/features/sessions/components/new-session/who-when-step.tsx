@@ -11,7 +11,13 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
-import { personOf, SHARED_FREE_TIMES, type UpcomingSession } from '../../lib/sample-sessions';
+import {
+  maxInviteesFor,
+  personOf,
+  SESSION_MAX_PEOPLE,
+  SHARED_FREE_TIMES,
+  type UpcomingSession,
+} from '../../lib/sample-sessions';
 import {
   addMinutes,
   CALENDAR_DAYS,
@@ -33,12 +39,15 @@ type WhoWhenStepProps = {
 };
 
 /** What's missing in Who & when, if anything: the copy key of the first problem. */
-type WhoProblem = 'required' | 'nowRequired' | null;
+type WhoProblem = 'required' | 'nowRequired' | 'tooMany' | null;
 type WhenProblem = 'required' | 'dateRequired' | 'startRequired' | null;
 
 export function whoWhenProblems(draft: NewSessionDraft): { who: WhoProblem; when: WhenProblem } {
   if (draft.type === 'now') return { who: draft.nowPartnerId ? null : 'nowRequired', when: null };
-  const who: WhoProblem = draft.invitees.length > 0 ? null : 'required';
+  const extra = draft.invitees.length - maxInviteesFor(draft.visibility);
+  let who: WhoProblem = null;
+  if (draft.invitees.length === 0) who = 'required';
+  else if (extra > 0) who = 'tooMany';
   let when: WhenProblem = null;
   if (!draft.slotId) {
     if (!draft.customDate && !draft.customStart) when = 'required';
@@ -77,6 +86,16 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
   const isCustomInvalid =
     Boolean(clash) || (showErrors && problems.when !== null && problems.when !== 'required');
 
+  const max = SESSION_MAX_PEOPLE[draft.visibility];
+  // Too many people shows straight away: it can only happen after choosing Private.
+  let whoError: string | undefined;
+  if (problems.who === 'tooMany') {
+    const extra = draft.invitees.length + 1 - max;
+    whoError = t('tooMany', { visibility: draft.visibility, max, extra });
+  } else if (showErrors && problems.who) {
+    whoError = t(problems.who);
+  }
+
   const chooseCustom = (patch: Partial<NewSessionDraft>) => onChange({ ...patch, slotId: null });
 
   return (
@@ -89,7 +108,8 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
           labelId={`${ids}-who`}
           value={draft.invitees}
           onChange={(invitees) => onChange({ invitees })}
-          error={showErrors && problems.who ? t(problems.who) : undefined}
+          max={maxInviteesFor(draft.visibility)}
+          error={whoError}
         />
         {notConnected.map((person) => (
           <p
