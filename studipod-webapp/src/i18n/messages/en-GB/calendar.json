@@ -1,0 +1,197 @@
+{
+  "Calendar": {
+    "metaTitle": "Calendar",
+    "title": "Calendar",
+    "calendarLabel": "Your calendar",
+    "sideLabel": "Month, exam days and sync",
+    "nav": {
+      "viewsLabel": "Calendar view",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "today": "Today",
+      "previous": {
+        "day": "Previous day",
+        "week": "Previous week",
+        "month": "Previous month"
+      },
+      "next": {
+        "day": "Next day",
+        "week": "Next week",
+        "month": "Next month"
+      }
+    },
+    "sync": {
+      "button": "Sync calendar"
+    },
+    "status": {
+      "confirmed": "Confirmed",
+      "rescheduled": "Rescheduled",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "missed": "Missed",
+      "exam": "Exam"
+    },
+    "event": {
+      "label": "{title} with {name}, {date}, {start}–{end}, {status}",
+      "withName": "{title} · with {name}",
+      "timesJoin": "{start}–{end} · join opens {time}",
+      "timesStatus": "{start}–{end} · {status}",
+      "nameStatus": "{name} · {status}"
+    },
+    "grid": {
+      "hours": "Hours",
+      "homeShort": "GMT+0",
+      "examDay": "Exam day {number}",
+      "busy": "Busy",
+      "fromGoogle": "from Google",
+      "busyLabel": "Busy in Google Calendar, {start}–{end}",
+      "now": "Now, {time}",
+      "openDay": "Open {date} in Day view",
+      "examPill": "{exam} · {time}",
+      "timedPill": "{time} {title}",
+      "missedPill": "Missed · {name}",
+      "more": "+{count} more",
+      "footnote": "Times in Europe/London (GMT+0). Your partners see sessions in their own time.",
+      "footnoteSecond": "Left column: New York (GMT−5). Right column: your time, Europe/London (GMT+0).",
+      "monthFootnote": "Past sessions are grey; cancelled ones are struck through. Exam days show in red. Select a day to open it in Day view.",
+      "examMonthFootnote": "Exam days come from your onboarding ({exam} · {month}). Change them in <link>My exams</link>."
+    },
+    "miniMonth": {
+      "previous": "Previous month",
+      "next": "Next month",
+      "day": "{date}{marks}",
+      "today": "today",
+      "examDay": "exam day",
+      "booked": "sessions booked",
+      "past": "past sessions"
+    },
+    "examDays": {
+      "title": "Your exam days",
+      "when": "{date} · {time}",
+      "name": "{exam} · exam day {number}",
+      "see": "See {month} · {days} days to go",
+      "back": "Back to {month}"
+    },
+    "comingUp": {
+      "title": "Coming up & recent",
+      "none": "Nothing coming up yet.",
+      "today": "Today · {time}",
+      "when": "{date} · {time}",
+      "item": "{title} · {name}"
+    },
+    "syncCard": {
+      "promoTitle": "Never miss a session",
+      "promoBody": "Sync your sessions and exam days with Google Calendar.",
+      "connect": "Connect Google Calendar",
+      "title": "Calendar sync",
+      "google": "Google Calendar",
+      "connected": "Connected · synced 1 min ago",
+      "stopped": "Sync stopped ·",
+      "reconnect": "reconnect",
+      "settings": "Settings",
+      "settingsLabel": "Calendar sync settings"
+    },
+    "timezone": {
+      "title": "Timezone",
+      "current": "{name} · {offset}",
+      "show": "Show a second timezone",
+      "showing": "Also showing {city} ({offset})"
+    },
+    "banner": {
+      "title": "Google Calendar sync stopped",
+      "body": "Google’s permission expired on {date}. Reconnect to keep sessions and busy times in sync.",
+      "reconnect": "Reconnect"
+    },
+    "connect": {
+      "title": "Connect Google Calendar",
+      "reconnectTitle": "Reconnect Google Calendar",
+      "close": "Close",
+      "body": "Choose what StudiPod can do with your Google Calendar. You can change this later.",
+      "sessions": "Add my sessions to Google Calendar",
+      "sessionsBody": "Confirmed sessions appear with the join link; changes update automatically.",
+      "examDays": "Add my exam days as all-day events",
+      "examDaysBody": "Wed 15 and Thu 16 Sep 2027 (Final FRCA) appear as all-day events and update if you change them in My exams.",
+      "busy": "Use my busy times to block availability",
+      "busyBody": "Off unless you switch it on. We only see busy or free, never event titles or details.",
+      "note": "You’ll pick your Google account on the next screen. Disconnect any time in Settings → Connected accounts.",
+      "cancel": "Cancel",
+      "continue": "Continue with Google"
+    },
+    "syncPanel": {
+      "title": "Sync calendar",
+      "close": "Close",
+      "done": "Done",
+      "google": "Google Calendar",
+      "connected": "Connected · synced 1 min ago",
+      "stopped": "Sync stopped. Reconnect to keep syncing.",
+      "reconnect": "Reconnect",
+      "sessions": "Add my sessions to Google",
+      "examDays": "Add my exam days (all-day)",
+      "busy": "Block availability when I’m busy",
+      "disconnect": "Disconnect"
+    },
+    "details": {
+      "close": "Close",
+      "today": "Today, {date}",
+      "when": "{date} · {start}–{end}",
+      "newTime": "New time sent: {date}, {start}. Waiting for {firstName}.",
+      "partnerTime": "{firstName}’s time: {time} (same timezone)",
+      "exam": "{exam} · {subject}",
+      "message": "Message",
+      "messageLabel": "Message {name}",
+      "join": "Join",
+      "joinOpens": "Join · opens at {time}",
+      "joinOpensOn": "Join · opens {date}, {time}",
+      "reschedule": "Reschedule",
+      "cancel": "Cancel",
+      "openInSessions": "Open in Sessions"
+    },
+    "toasts": {
+      "dismiss": "Dismiss",
+      "roomSoonTitle": "Video rooms are on their way",
+      "roomSoonBody": "Video sessions open here soon. For now, message your partner to agree how to meet.",
+      "connectedTitle": "Google Calendar connected",
+      "connectedBody": "Your sessions are syncing, and Google busy times now block your availability.",
+      "connectedBodyNoBusy": "Your sessions are syncing with Google Calendar.",
+      "disconnectedTitle": "Google Calendar disconnected",
+      "disconnectedBody": "Nothing syncs now. Your sessions in StudiPod haven’t changed."
+    },
+    "states": {
+      "loading": "Loading your calendar",
+      "errorTitle": "We couldn’t load your calendar",
+      "errorBody": "Your sessions are safe. Try again in a moment.",
+      "tryAgain": "Try again",
+      "errorReference": "Error reference: {reference}"
+    },
+    "empty": {
+      "weekTitle": "Nothing booked this week",
+      "dayTitle": "Nothing booked this day",
+      "body": "Invite a partner to fill it.",
+      "findPartner": "Find a partner",
+      "newSession": "New session"
+    },
+    "phone": {
+      "menuLabel": "Calendar options",
+      "menuTitle": "Calendar",
+      "goToday": "Go to today",
+      "syncCalendar": "Sync calendar",
+      "showSecond": "Show a second timezone",
+      "hideSecond": "Hide the second timezone",
+      "examDaysHeading": "Your exam days",
+      "examDaysSummary": "{exam} · exam days",
+      "examMonthHeading": "Exam days · {exam}",
+      "examDayTitle": "Exam day {number} · {time}",
+      "examMonthFootnote": "From your onboarding. Change them in My exams.",
+      "backTo": "Back to {month}",
+      "comingUp": "Coming up & recent",
+      "nothingOnDay": "Nothing booked on this day.",
+      "weekNothing": "Nothing booked",
+      "weekStrip": "Days this week",
+      "today": "Today",
+      "dayLine": "{start}–{end} · {name}",
+      "eventLine": "{date} · {time} · {name}",
+      "tapHint": "Tap a session for details."
+    }
+  }
+}

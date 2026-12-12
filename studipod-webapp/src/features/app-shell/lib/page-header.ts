@@ -42,6 +42,12 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.help}/`)) {
     return { backHref: SHELL_ROUTES.help, hasTabBar: false };
   }
+  // Calendar is reached from More: Back to Home, with the tab bar. Sync calendar is pushed
+  // over it, with Back to Calendar.
+  if (pathname === SHELL_ROUTES.calendar) return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  if (pathname.startsWith(`${SHELL_ROUTES.calendar}/`)) {
+    return { backHref: SHELL_ROUTES.calendar, hasTabBar: false };
+  }
   // A session's details and New session open full-screen over Sessions, with Back to it.
   if (pathname.startsWith(`${SHELL_ROUTES.sessions}/`)) {
     return { backHref: SHELL_ROUTES.sessions, hasTabBar: false };

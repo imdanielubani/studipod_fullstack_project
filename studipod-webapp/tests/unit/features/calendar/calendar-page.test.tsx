@@ -1,0 +1,316 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CalendarPage } from '@/features/calendar/components/calendar-page';
+import { monthGrid, parseShortDate, weekRangeLabel } from '@/features/calendar/lib/calendar-dates';
+import { buildEvents, comingUpAndRecent } from '@/features/calendar/lib/calendar-events';
+import { stepDate } from '@/features/calendar/lib/calendar-nav';
+import { useCalendarStore } from '@/features/calendar/lib/calendar-store';
+import {
+  initialDateFor,
+  parseCalendarDate,
+  parseCalendarView,
+  type CalendarPreview,
+  type CalendarView,
+} from '@/features/calendar/lib/sample-calendar';
+import { SAMPLE_HISTORY } from '@/features/sessions/lib/sample-history';
+import { UPCOMING_SESSIONS } from '@/features/sessions/lib/sample-sessions';
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
+import { messages } from '@/i18n/messages';
+
+type Toast = { title: string; description: string };
+const notifySuccess = vi.fn();
+const notifyInfo = vi.fn();
+vi.mock('@/components/ui/toast', () => ({
+  notify: {
+    success: (content: unknown) => notifySuccess(content),
+    info: (content: unknown) => notifyInfo(content),
+    dismiss: vi.fn(),
+  },
+}));
+
+const push = vi.fn();
+const replace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace, back: vi.fn() }),
+  usePathname: () => '/calendar',
+}));
+
+function renderCalendar(
+  preview: CalendarPreview = 'default',
+  view: CalendarView | null = null,
+  date: string | null = null,
+) {
+  return render(
+    <NextIntlClientProvider locale="en-GB" messages={messages}>
+      <CalendarPage
+        preview={preview}
+        initialView={view}
+        initialDate={initialDateFor(preview, date)}
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+const lastToast = (mock = notifySuccess) => mock.mock.calls.at(-1)?.[0] as Toast;
+const pharmacology = () =>
+  screen.getByRole('button', { name: /^Pharmacology practice with Sarah Kelly/ });
+
+beforeEach(() => {
+  useSessionsStore.getState().reset();
+  useCalendarStore.getState().reset();
+  notifySuccess.mockClear();
+  notifyInfo.mockClear();
+  push.mockClear();
+  replace.mockClear();
+  globalThis.__mediaMatches = undefined;
+});
+
+describe('calendar dates', () => {
+  it('labels weeks within a month, across months and across years', () => {
+    expect(weekRangeLabel('2026-11-26')).toBe('23 – 29 November 2026');
+    expect(weekRangeLabel('2026-11-26', true)).toBe('23–29 Nov 2026');
+    expect(weekRangeLabel('2026-12-01')).toBe('30 November – 6 December 2026');
+    expect(weekRangeLabel('2026-12-30')).toBe('28 December 2026 – 3 January 2027');
+  });
+
+  it('builds six weeks from the Monday on or before the 1st', () => {
+    const days = monthGrid('2026-11-26');
+    expect(days).toHaveLength(42);
+    expect(days[0]).toBe('2026-10-26');
+    expect(days.at(-1)).toBe('2026-12-06');
+  });
+
+  it('reads session dates, September to December being 2026', () => {
+    expect(parseShortDate('Thu 26 Nov')).toBe('2026-11-26');
+    expect(parseShortDate('Tue 1 Dec')).toBe('2026-12-01');
+    expect(parseShortDate('Fri 8 Jan')).toBe('2027-01-08');
+    expect(parseShortDate('nonsense')).toBeNull();
+  });
+
+  it('steps a day, a week or a month, landing on today in this month', () => {
+    expect(stepDate('day', '2026-11-26', 1)).toBe('2026-11-27');
+    expect(stepDate('week', '2026-11-26', -1)).toBe('2026-11-19');
+    expect(stepDate('month', '2026-11-26', 1)).toBe('2026-12-01');
+    expect(stepDate('month', '2026-12-01', -1)).toBe('2026-11-26');
+  });
+
+  it('reads the view and date from the address, ignoring anything else', () => {
+    expect(parseCalendarView('month')).toBe('month');
+    expect(parseCalendarView('year')).toBeNull();
+    expect(parseCalendarDate('2026-12-14')).toBe('2026-12-14');
+    expect(parseCalendarDate('2026-02-30')).toBeNull();
+    expect(parseCalendarDate('9999-01-01')).toBeNull();
+    expect(initialDateFor('empty', null)).toBe('2026-12-14');
+  });
+});
+
+describe('calendar events', () => {
+  it('shows booked and past sessions, never invitations or declined requests', () => {
+    const events = buildEvents(UPCOMING_SESSIONS, SAMPLE_HISTORY);
+    const ids = events.map((event) => event.id);
+    expect(ids).toContain('pharmacology-practice');
+    expect(ids).not.toContain('physics-clinical-measurement');
+    expect(
+      events.some((event) => event.title === 'Clinical anaesthesia' && event.status === 'missed'),
+    ).toBe(true);
+    expect(events.filter((event) => event.date === '2026-10-27')).toHaveLength(0);
+  });
+
+  it('lists the next sessions, then the latest past ones', () => {
+    const list = comingUpAndRecent(buildEvents(UPCOMING_SESSIONS, SAMPLE_HISTORY));
+    expect(list.map((event) => `${event.date} ${event.status}`)).toEqual([
+      '2026-11-26 confirmed',
+      '2026-12-01 confirmed',
+      '2026-11-23 completed',
+      '2026-11-20 completed',
+    ]);
+  });
+});
+
+describe('Calendar on tablet and desktop', () => {
+  it('opens on this week with today’s session and the side cards', () => {
+    renderCalendar();
+    expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeTruthy();
+    expect(screen.getByText('23 – 29 November 2026')).toBeTruthy();
+    expect(pharmacology()).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your exam days' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'See September 2027 · 293 days to go' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Never miss a session' })).toBeTruthy();
+  });
+
+  it('moves a week at a time and back to today, keeping it in the address', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.getByText('30 November – 6 December 2026')).toBeTruthy();
+    expect(replace).toHaveBeenLastCalledWith('/calendar?view=week&date=2026-12-03', {
+      scroll: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByText('23 – 29 November 2026')).toBeTruthy();
+  });
+
+  it('switches to Month, and a day opens in Day view', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
+    expect(screen.getAllByText('November 2026').length).toBeGreaterThan(0);
+    expect(screen.getByText('19:00 Pharmacology practice')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Thursday 26 November in Day view' }));
+    expect(screen.getByText('Thursday 26 November 2026')).toBeTruthy();
+    expect(screen.getByText('19:00–20:00 · join opens 18:50')).toBeTruthy();
+  });
+
+  it('opens a session’s details with Join greyed until it opens', () => {
+    renderCalendar();
+    fireEvent.click(pharmacology());
+    const details = screen.getByRole('dialog', { name: 'Pharmacology practice' });
+    expect(within(details).getByText('Today, Thu 26 Nov · 19:00–20:00')).toBeTruthy();
+    expect(within(details).getByText('Sarah’s time: 19:00 (same timezone)')).toBeTruthy();
+    expect(
+      within(details)
+        .getByRole('button', { name: /Join · opens at 18:50/ })
+        .matches(':disabled'),
+    ).toBe(true);
+    expect(
+      within(details).getByRole('link', { name: 'Open in Sessions' }).getAttribute('href'),
+    ).toBe('/sessions/pharmacology-practice');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Pharmacology practice' })).toBeNull();
+  });
+
+  it('cancels from the details, and the session stays on the calendar struck through', () => {
+    renderCalendar();
+    fireEvent.click(pharmacology());
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Pharmacology practice' })).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel session' }));
+    expect(lastToast().title).toBe('Session cancelled');
+    expect(
+      screen.getByRole('button', {
+        name: /^Pharmacology with Sarah Kelly, Thu 26 Nov, 19:00–20:00, Cancelled/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('shows the empty week with Find a partner and New session', () => {
+    renderCalendar('empty');
+    expect(screen.getByText('14 – 20 December 2026')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Nothing booked this week' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Find a partner' }).getAttribute('href')).toBe(
+      '/partners',
+    );
+    expect(screen.getByRole('link', { name: 'New session' }).getAttribute('href')).toBe(
+      '/sessions/new',
+    );
+  });
+
+  it('shows the error with a reference, and loads again on Try again', () => {
+    renderCalendar('error');
+    expect(screen.getByRole('heading', { name: 'We couldn’t load your calendar' })).toBeTruthy();
+    expect(screen.getByText('Error reference: 3CL9-18')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('status', { name: 'Loading your calendar' })).toBeTruthy();
+  });
+
+  it('goes to the exam month and back', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('button', { name: 'See September 2027 · 293 days to go' }));
+    expect(screen.getAllByText('September 2027').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Final FRCA · Morning').length).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to November 2026' }));
+    expect(screen.getAllByText('November 2026').length).toBeGreaterThan(0);
+  });
+
+  it('connects Google Calendar from the popup', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Google Calendar' }));
+    const popup = screen.getByRole('dialog', { name: 'Connect Google Calendar' });
+    const busy = within(popup).getByRole('switch', {
+      name: 'Use my busy times to block availability',
+    });
+    expect(busy.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(busy);
+    fireEvent.click(within(popup).getByRole('button', { name: 'Continue with Google' }));
+    expect(lastToast()).toEqual(
+      expect.objectContaining({
+        title: 'Google Calendar connected',
+        description:
+          'Your sessions are syncing, and Google busy times now block your availability.',
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Calendar sync' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Busy in Google Calendar, 08:00–17:30' })).toBeTruthy();
+  });
+
+  it('shows the sync stopped banner and status', () => {
+    renderCalendar('sync-stopped');
+    expect(screen.getByText('Google Calendar sync stopped')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(screen.getByRole('dialog', { name: 'Reconnect Google Calendar' })).toBeTruthy();
+  });
+
+  it('adds New York beside your own time', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show a second timezone' }));
+    expect(
+      screen.getByText(
+        'Left column: New York (GMT−5). Right column: your time, Europe/London (GMT+0).',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('02:00')).toBeTruthy();
+    expect(screen.getByText('Also showing New York (GMT−5)')).toBeTruthy();
+  });
+});
+
+describe('Calendar on phones', () => {
+  beforeEach(() => {
+    globalThis.__mediaMatches = false;
+  });
+
+  it('opens on the month with exam days, today and Coming up & recent', () => {
+    renderCalendar();
+    expect(screen.getByRole('radio', { name: 'Month' }).matches(':checked')).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Your exam days' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Thursday 26 November' })).toBeTruthy();
+    expect(screen.getByText('Final FRCA · exam days')).toBeTruthy();
+    expect(screen.getByText('15 Sep 2027 (morning) · 16 Sep (13:30)')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sync calendar' }).getAttribute('href')).toBe(
+      '/calendar/sync',
+    );
+  });
+
+  it('opens a session’s details in a sheet', () => {
+    renderCalendar();
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /^Pharmacology practice/ })[0] as HTMLElement,
+    );
+    expect(screen.getByRole('dialog', { name: 'Pharmacology practice' })).toBeTruthy();
+  });
+
+  it('shows the exam month from the exam days card', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('button', { name: /Final FRCA · exam days/ }));
+    expect(screen.getByRole('heading', { name: 'Exam days · Final FRCA' })).toBeTruthy();
+    expect(screen.getByText('Exam day 2 · 13:30')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to November 2026' }));
+    expect(screen.getByRole('heading', { name: 'Thursday 26 November' })).toBeTruthy();
+  });
+
+  it('shows the day with its week strip, and the week as a list', () => {
+    renderCalendar();
+    fireEvent.click(screen.getByRole('radio', { name: 'Day' }));
+    expect(
+      screen.getByRole('button', { name: 'Thursday 26 November' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getByText('Tap a session for details.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+    expect(screen.getByText('23–29 Nov 2026')).toBeTruthy();
+    expect(screen.getAllByText('Nothing booked').length).toBeGreaterThan(0);
+  });
+});
