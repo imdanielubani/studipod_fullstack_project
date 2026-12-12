@@ -15,7 +15,7 @@ you", and the rules on who may write.
 | `message-presence.service.ts` | Online status and typing: who may see whose status (both share theirs, no block either way), "last seen" stamps, who hears a change, and who hears typing. Used by the API and the WebSocket gateway.                                                                              |
 | `message-rules.ts`            | Pure rules: the tick for a message, who can write (restriction first, then a block or inactive account as "unavailable", then a request waiting as "requestPending", then "notConnected"), the state of a message request as each person sees it, unread counting and text checks. |
 | `message-policy.ts`           | "Who can message you": the stored value (`users.who_can_message`) and the API's (`everyone`, `partnersGroups`, `partners`), and whether it admits a message request.                                                                                                               |
-| `message-attachment-views.ts` | How a message's file is shown (kind, name, size, a signed link) to the two people and to Moderation.                                                                                                                                                                               |
+| `message-attachment-views.ts` | How a message's file is shown (kind, name, size, signed links to show it and to download it) to the two people and to Moderation.                                                                                                                                                  |
 
 The checks on an uploaded file live in `src/modules/file-storage/message-attachment.ts` and
 `read-message-upload.ts`.

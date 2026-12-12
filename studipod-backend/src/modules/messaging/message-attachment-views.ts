@@ -19,6 +19,8 @@ export interface AttachmentView extends FileSummaryView {
   readonly width: number | null;
   readonly height: number | null;
   readonly url: string | null;
+  /** The same file as a download, saved under its name. */
+  readonly downloadUrl: string | null;
   readonly urlExpiresAt: string | null;
 }
 
@@ -56,6 +58,7 @@ export function attachmentView(row: AttachmentRow, link: SignedLink | null): Att
     width: row.width,
     height: row.height,
     url: link?.url ?? null,
+    downloadUrl: link?.downloadUrl ?? null,
     urlExpiresAt: link?.expiresAt.toISOString() ?? null,
   };
 }

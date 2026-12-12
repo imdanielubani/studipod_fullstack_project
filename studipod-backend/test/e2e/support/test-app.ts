@@ -124,6 +124,7 @@ export class MemoryObjectStorage {
     const start = Math.floor(now.getTime() / windowMs) * windowMs;
     return Promise.resolve({
       url: `${TEST_PRIVATE_URL}/${key}?signed=${start}`,
+      downloadUrl: `${TEST_PRIVATE_URL}/${key}?signed=${start}&download=1`,
       expiresAt: new Date(start + 2 * windowMs),
     });
   }

@@ -1,7 +1,12 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { ConfigType } from '@nestjs/config';
 import type { storageConfig } from '../../config/storage.config';
-import { inlineDisposition, isStorageConfigured, ObjectStorage } from './object-storage';
+import {
+  attachmentDisposition,
+  inlineDisposition,
+  isStorageConfigured,
+  ObjectStorage,
+} from './object-storage';
 
 type Settings = ConfigType<typeof storageConfig>;
 
@@ -133,11 +138,19 @@ describe('ObjectStorage', () => {
     expect(url.searchParams.get('response-content-disposition')).toBe(
       inlineDisposition('notes.pdf'),
     );
+    const download = new URL(early.downloadUrl);
+    expect(download.pathname).toBe('/private/messages/c/1.pdf');
+    expect(download.searchParams.get('response-content-disposition')).toBe(
+      attachmentDisposition('notes.pdf'),
+    );
   });
 
   it('names files safely for every browser', () => {
     expect(inlineDisposition('Résumé "final".pdf')).toBe(
       `inline; filename="R_sum_ _final_.pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%22final%22.pdf`,
+    );
+    expect(attachmentDisposition('Résumé "final".pdf')).toBe(
+      `attachment; filename="R_sum_ _final_.pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%22final%22.pdf`,
     );
   });
 });

@@ -99,6 +99,7 @@ interface Message {
     width: number | null;
     height: number | null;
     url: string | null;
+    downloadUrl: string | null;
     urlExpiresAt: string | null;
   } | null;
   replyTo: {
@@ -1095,6 +1096,7 @@ describe('Messages', () => {
       replyTo: { id: question.id },
     });
     expect(image.attachment?.url).toMatch(new RegExp(`^${TEST_PRIVATE_URL}/messages/${id}/`));
+    expect(image.attachment?.downloadUrl).toMatch(/[?&]download=1$/);
     expect(image.attachment?.urlExpiresAt).toEqual(expect.any(String));
     expect(t.storage.privateObjects.size).toBe(1);
 

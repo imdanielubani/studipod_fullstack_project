@@ -243,6 +243,12 @@ class ReportedFileDoc {
       'A short-lived signed link that shows the file. Null when file storage isn’t set up. Load the messages again for a new link after `urlExpiresAt`.',
   })
   url!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The same file as a download, saved under its name. Expires with `url`.',
+  })
+  downloadUrl!: string | null;
   @ApiProperty({ type: String, nullable: true, example: '2026-12-12T10:10:00.000Z' })
   urlExpiresAt!: string | null;
 }

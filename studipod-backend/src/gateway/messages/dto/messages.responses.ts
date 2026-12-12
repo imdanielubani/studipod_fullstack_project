@@ -60,6 +60,13 @@ export class AttachmentDoc extends FileSummaryDoc {
       'A short-lived signed link that shows the file in the browser. Null when file storage isn’t set up. Load the message again for a new link after `urlExpiresAt`.',
   })
   url!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The same file as a download: the browser saves it under `name` instead of showing it. Expires with `url`.',
+  })
+  downloadUrl!: string | null;
   @ApiProperty({ type: String, nullable: true, example: AT }) urlExpiresAt!: string | null;
 }
 
