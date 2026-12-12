@@ -1,0 +1,201 @@
+# Matching: administrator guide
+
+Matching controls **Find partners** in the candidate webapp: who candidates see in Discover,
+how well two candidates match, and how connection requests work. In the admin dashboard it
+lives under **Sidebar › Matching**, with two pages:
+
+| Page              | Address              | What it is for                                         |
+| ----------------- | -------------------- | ------------------------------------------------------ |
+| **Configuration** | `/matching`          | The rules, and the Match checker for support questions |
+| **Activity**      | `/matching/activity` | Whether matching is working, and the requests log      |
+
+Each candidate's profile (**Users › a candidate › Matching**) also shows their own matching
+details.
+
+## Who can do what
+
+| Permission        | Allows                                                                   |
+| ----------------- | ------------------------------------------------------------------------ |
+| `matching.view`   | Open both pages, use the Match checker, see the Matching tab on profiles |
+| `matching.manage` | Save changes on Configuration. Marked sensitive: grant it sparingly      |
+
+Without `matching.manage`, Configuration opens read only. Every saved change is recorded in
+the audit log ("Changed the matching rules") with the fields that changed.
+
+## How candidates see Find partners
+
+Find partners has three tabs in the webapp:
+
+- **Discover**: candidates preparing for the same exam, best match first. The candidate
+  chooses one of their exams first, then can filter by schedule, timezone, educational
+  level, language and country, and sort the list.
+- **My partners**: people they're connected with. They can message, book a session,
+  remove the connection, block or report.
+- **Requests**: requests they received (accept or decline) and sent (withdraw).
+
+Each card shows a match percentage and a rating (Excellent, Very good, Good or Fair).
+
+## Configuration
+
+Changes apply to every candidate within about 30 seconds of saving. Use **Discard changes**
+to undo unsaved edits and **Reset to defaults** to load the original rules (you still need
+to press **Save**).
+
+### Match score
+
+Every pair of candidates who share an exam gets a score from 0 to 99%. It is built from six
+factors, and you choose how much each one counts. The six weights must add up to exactly
+100%.
+
+| Factor          | What it measures                                               | Default |
+| --------------- | -------------------------------------------------------------- | ------- |
+| Exam and format | Same exam, and more when they sit it in the same month         | 25%     |
+| Availability    | Exam days and times of day they both picked in onboarding      | 25%     |
+| Subjects        | Subjects they are both studying                                | 15%     |
+| Weak areas      | The other person is strong where this candidate is weak        | 15%     |
+| Profession      | Same profession scores highest, then the same profession group | 10%     |
+| Timezone        | How close their local times are                                | 10%     |
+
+When a candidate hasn't shared something (for example no exam days, or a hidden profession),
+that factor counts as neutral rather than as a mismatch.
+
+### Ratings and minimum
+
+| Setting           | Meaning                                                  | Default |
+| ----------------- | -------------------------------------------------------- | ------- |
+| Excellent from    | Lowest score shown as "Excellent match"                  | 85%     |
+| Very good from    | Lowest score shown as "Very good match"                  | 75%     |
+| Good from         | Lowest score shown as "Good match"; below this is "Fair" | 60%     |
+| Minimum to appear | Scores below this never appear in Discover               | 40%     |
+
+The thresholds must go down in order (Excellent above Very good above Good), and the
+minimum must be below Good.
+
+### Discover
+
+What candidates see first. They can still change the filters themselves.
+
+| Setting                        | Meaning                                                          | Default |
+| ------------------------------ | ---------------------------------------------------------------- | ------- |
+| Match my onboarding schedule   | Starts with people whose exam days and times overlap             | On      |
+| Only my country                | Starts with people in the candidate's own country                | On      |
+| Timezone filter                | Where the timezone filter starts: Any, near or same              | ± 2 hrs |
+| Near means within              | How many hours counts as "near" (1 to 6)                         | 2 hours |
+| Cards per page                 | How many candidates load before "Show more" (6 to 24)            | 6       |
+| Online now means active within | Minutes since last activity that still count as online (1 to 60) | 5       |
+| Sort options offered           | Which sort orders candidates can pick. Best match is always on   | All     |
+
+### Connection requests
+
+| Setting                                  | Meaning                                                  | Default |
+| ---------------------------------------- | -------------------------------------------------------- | ------- |
+| Requests expire after                    | Days before an unanswered request expires (1 to 30)      | 7       |
+| Longest note with a request              | Characters allowed in the optional note (50 to 1000)     | 300     |
+| Requests a week (Free)                   | Requests a candidate can send each week (1 to 100)       | 5       |
+| Allowance resets on                      | Day the weekly count starts again, at midnight UTC       | Monday  |
+| Wait before asking again after a decline | Days before the same person can be asked again (0 to 90) | 30      |
+
+Every request sent counts toward the weekly allowance, including ones later withdrawn.
+Accepting requests and messaging partners don't count. Free is the only plan today, so the
+limit applies to everyone.
+
+### Who can appear (fixed)
+
+These rules keep Discover safe and can't be changed:
+
+- Only people preparing for the exam the candidate chose.
+- Visibility from onboarding is respected: people who chose **invite only** never appear,
+  though they can still send requests.
+- If either person blocked the other, neither sees the other anywhere.
+- Suspended, blocked and deactivated accounts never appear.
+- Email must be verified and onboarding finished before anyone appears or can connect.
+- People who are already partners leave Discover and show in My partners instead.
+
+### Match checker
+
+Use it to answer support questions like "why can't I find my colleague?".
+
+1. Search for the **first candidate** and the **second candidate** by name or email.
+2. Press **Check match**.
+3. Read the result:
+   - the score and rating, with each factor's weight, score and contribution;
+   - whether the first sees the second in Discover, and the other way round, with the
+     reasons when they don't.
+
+Reasons you may see: "Onboarding isn't finished", "Email isn't verified", the account status,
+"They chose invite only", "No exam in common", "Score 38% is below the 40% minimum", "One of
+them blocked the other" and "Already partners".
+
+If you have unsaved changes on the page, the checker uses them, so you can preview a change
+before saving it. Emails in the checker are masked.
+
+## Activity
+
+### Choosing the period
+
+Use the tabs at the top:
+
+| Tab          | Covers                                                | Chart    |
+| ------------ | ----------------------------------------------------- | -------- |
+| Today        | Midnight UTC to now                                   | By hour  |
+| Last 7 days  | The last 7 whole days, including today                | By day   |
+| Last 30 days | The last 30 whole days, including today (the default) | By day   |
+| Last 90 days | The last 90 whole days, including today               | By day   |
+| Custom range | The days you choose                                   | See note |
+
+For **Custom range**, pick a **From** and **To** date and press **Apply**. Both days are
+included, the end date can't be in the future, and a range can be up to 366 days. A range
+of a single day is charted by hour. All days and times are UTC.
+
+The period (and a custom range) stays in the page address, so you can bookmark or share a
+view.
+
+### What the page shows
+
+- **Headline numbers**: requests sent (and still waiting), the share accepted (accepted
+  out of everything answered or expired), the usual reply time (median), new partners and
+  removed connections, how often the weekly limit was reached, and blocks and reports.
+- **Requests each day** (or each hour): sent and accepted.
+- **From Discover to a partner**: how many different candidates opened Discover, viewed a
+  profile, sent a request and had a request accepted.
+- **Accepted by match rating**: if better ratings aren't accepted more often, the weights
+  probably need adjusting in Configuration.
+- **Candidates per exam**: eligible candidates per exam and how many have nobody above the
+  minimum score. Exams where many are unmatched are flagged; they need more candidates or a
+  lower minimum. This section always shows today's picture, whatever the period.
+- **Requests log**: every request with sender, recipient, exam, score, status and dates.
+  Filter by status, exam or name, and use **Export CSV** to download the filtered list
+  (up to 5,000 rows).
+
+The note candidates send with a request is private and never shown to administrators.
+
+## Matching tab on a candidate's profile
+
+Open **Users**, choose a candidate and select **Matching** (needs `matching.view`). It shows,
+read only:
+
+- **Discover visibility**: who can find them, and whether they show their profession,
+  educational level and exam date.
+- **Requests this week**: how many of their weekly requests they've used and when the
+  count resets.
+- **Blocks and reports**: how many they've made and received. Reports are reviewed in
+  Moderation.
+- **Partners**: who they're connected with and since when.
+- **Recent requests**: the latest 20, sent and received, with their status. Notes stay
+  private.
+
+## Common questions
+
+**A candidate can't find someone.** Use the Match checker with both people; the reasons
+tell you why.
+
+**A candidate says they can't send requests.** Check **Requests this week** on their
+Matching tab. If they've reached the limit it resets on the day set under Connection
+requests. They may also be waiting out the decline cooldown for that person.
+
+**Few requests are accepted.** Look at **Accepted by match rating** on Activity. Raise the
+minimum score, or move weight towards the factors that lead to accepted requests.
+
+**An exam shows many unmatched candidates.** Too few people are preparing for it, or the
+minimum score is too high for that exam's candidates. Lowering the minimum helps everyone,
+so check the acceptance rates first.

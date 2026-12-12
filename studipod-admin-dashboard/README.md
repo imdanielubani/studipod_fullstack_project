@@ -93,6 +93,7 @@ Empty folders are kept with `.gitkeep` until they receive code.
 | Authentication and sessions | [docs/security/authentication-and-session.md](docs/security/authentication-and-session.md) |
 | Security architecture       | [docs/security/security-architecture.md](docs/security/security-architecture.md)           |
 | Environment variables       | [docs/deployment/environment-variables.md](docs/deployment/environment-variables.md)       |
+| Matching guide (for admins) | [docs/guides/matching.md](docs/guides/matching.md)                                         |
 | Dokploy deployment          | [infrastructure/dokploy/README.md](infrastructure/dokploy/README.md)                       |
 | Cloudflare and Access       | [infrastructure/cloudflare/README.md](infrastructure/cloudflare/README.md)                 |
 

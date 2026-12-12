@@ -52,8 +52,20 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const VISIBILITIES = ['same-exam', 'everyone', 'invite-only'] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 
-export const PERIODS = ['7d', '30d', '90d'] as const;
+export const PERIODS = ['today', '7d', '30d', '90d', 'custom'] as const;
 export type Period = (typeof PERIODS)[number];
+
+/** A period; custom ranges also carry their first and last day (YYYY-MM-DD, UTC). */
+export type ActivityQuery = { period: Period; from?: string; to?: string };
+
+function activityParams(query: ActivityQuery): string {
+  const params = new URLSearchParams({ period: query.period });
+  if (query.period === 'custom' && query.from && query.to) {
+    params.set('from', query.from);
+    params.set('to', query.to);
+  }
+  return params.toString();
+}
 
 export const FUNNEL_KEYS = ['discover', 'profile', 'request', 'accepted'] as const;
 
@@ -98,7 +110,7 @@ function requestParams(query: Omit<RequestLogQuery, 'page'>, page?: number): str
 export const MATCHING_ENDPOINTS = {
   settings: 'admin/matching/settings',
   check: 'admin/matching/check',
-  activity: (period: Period) => `admin/matching/activity?period=${period}`,
+  activity: (query: ActivityQuery) => `admin/matching/activity?${activityParams(query)}`,
   requests: (query: RequestLogQuery) =>
     `admin/matching/requests${requestParams(query, query.page)}`,
   exportRequests: (query: Omit<RequestLogQuery, 'page'>) =>
@@ -207,6 +219,8 @@ export const activitySchema = z.object({
   period: z.enum(PERIODS),
   from: iso,
   to: iso,
+  /** What each `daily` entry covers: an hour (ISO time) for one day, else a day. */
+  bucket: z.enum(['hour', 'day']),
   totals: z.object({
     sent: z.number(),
     accepted: z.number(),
@@ -300,7 +314,7 @@ export interface MatchingApi {
   getSettings(): Promise<SettingsResponse>;
   saveSettings(settings: MatchingSettings): Promise<SettingsResponse>;
   check(input: CheckInput): Promise<CheckResult>;
-  getActivity(period: Period): Promise<MatchingActivity>;
+  getActivity(query: ActivityQuery): Promise<MatchingActivity>;
   listRequests(query: RequestLogQuery): Promise<RequestLog>;
   /** The requests log as CSV text (same filters, at most 5,000 rows). */
   exportRequests(query: Omit<RequestLogQuery, 'page'>): Promise<string>;

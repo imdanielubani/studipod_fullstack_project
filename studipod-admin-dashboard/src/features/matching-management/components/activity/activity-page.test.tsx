@@ -62,6 +62,43 @@ describe('MatchingActivityPage', () => {
     expect(replace).toHaveBeenCalledWith('/matching/activity?period=7d', { scroll: false });
   });
 
+  it('shows today by hour', async () => {
+    search = 'period=today';
+    renderWithQueries(<MatchingActivityPage />);
+    expect(await screen.findByRole('region', { name: 'Requests each hour' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('asks for dates on Custom range, checks them and puts them in the address', async () => {
+    search = 'period=custom';
+    renderWithQueries(<MatchingActivityPage />);
+    expect(screen.getByText('Choose a date range')).toBeTruthy();
+    const form = screen.getByRole('form', { name: 'Custom date range' });
+
+    fireEvent.change(within(form).getByLabelText('From'), { target: { value: '2026-11-20' } });
+    fireEvent.change(within(form).getByLabelText('To'), { target: { value: '2026-11-10' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    expect(
+      await within(form).findByText('The start date must be on or before the end date.'),
+    ).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+
+    fireEvent.change(within(form).getByLabelText('To'), { target: { value: '2026-11-30' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    expect(replace).toHaveBeenCalledWith(
+      '/matching/activity?period=custom&from=2026-11-20&to=2026-11-30',
+      { scroll: false },
+    );
+  });
+
+  it('loads an applied custom range', async () => {
+    search = 'period=custom&from=2026-11-01&to=2026-11-30';
+    renderWithQueries(<MatchingActivityPage />);
+    expect(await screen.findByText('Requests sent')).toBeTruthy();
+    expect(screen.getByText(/Showing 1 Nov 2026 to 30 Nov 2026/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Applied' })).toBeDisabled();
+  });
+
   it('filters the requests log and exports it as CSV', async () => {
     renderWithQueries(<MatchingActivityPage />);
     const log = await screen.findByRole('region', { name: 'Requests log' });

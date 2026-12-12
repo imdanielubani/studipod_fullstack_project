@@ -44,13 +44,17 @@ describe('createHttpMatchingApi', () => {
     const { api, request, requestText } = setup();
     request.mockResolvedValue({});
     requestText.mockResolvedValue('csv');
-    await api.getActivity('7d');
+    await api.getActivity({ period: '7d' });
+    await api.getActivity({ period: 'custom', from: '2026-11-01', to: '2026-11-30' });
     await api.listRequests({ status: 'pending', examId: 'final-frca', search: ' Sarah ', page: 2 });
     await expect(api.exportRequests({ status: null, examId: null, search: 'Chidi' })).resolves.toBe(
       'csv',
     );
     expect(request.mock.calls[0]?.[0]).toBe('admin/matching/activity?period=7d');
     expect(request.mock.calls[1]?.[0]).toBe(
+      'admin/matching/activity?period=custom&from=2026-11-01&to=2026-11-30',
+    );
+    expect(request.mock.calls[2]?.[0]).toBe(
       'admin/matching/requests?status=pending&examId=final-frca&q=Sarah&page=2&pageSize=10',
     );
     expect(requestText).toHaveBeenCalledWith('admin/matching/requests/export?q=Chidi', {

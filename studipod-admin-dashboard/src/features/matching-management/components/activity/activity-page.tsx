@@ -11,22 +11,39 @@ import {
 } from '@/features/dashboard-overview/components/dashboard-widgets';
 import { SegmentedTabs } from '@/features/examination-management/components/shared/controls';
 
+import { ApiError } from '@/services/http/api-error';
+
 import { PERIODS, type MatchingActivity, type Period } from '../../api/contract';
 import { useMatchingActivity } from '../../api/queries';
+import {
+  DEFAULT_PERIOD,
+  PERIOD_LABELS,
+  activityQueryFrom,
+  isPeriod,
+  rangeIssueMessage,
+  type RangeErrors,
+} from '../../lib/activity-range';
 import { useMatchingPermissions } from '../../lib/permissions';
 import { formatCount, formatPercent, formatReplyTime } from '../../lib/rules';
 import { LoadErrorState, MATCHING_CRUMB, NoMatchingAccess } from '../matching-ui';
 import { DailyChart, FunnelCard, ScoreBandsCard, SupplyCard } from './activity-charts';
+import { CustomRangeForm } from './custom-range-form';
 import { RequestsLog } from './requests-log';
 
-const PERIOD_LABELS: Record<Period, { label: string; short: string }> = {
-  '7d': { label: 'Last 7 days', short: '7 days' },
-  '30d': { label: 'Last 30 days', short: '30 days' },
-  '90d': { label: 'Last 90 days', short: '90 days' },
-};
+/** The server's complaints about a custom range, by field, for the form. */
+function rangeErrorsOf(error: unknown): RangeErrors | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_FAILED') return undefined;
+  const errors: RangeErrors = {};
+  for (const { field, issue } of error.fieldErrors) {
+    if (field === 'from' || field === 'to') errors[field] = rangeIssueMessage(field, issue);
+  }
+  return Object.keys(errors).length > 0 ? errors : undefined;
+}
 
-const isPeriod = (value: string | null): value is Period =>
-  value !== null && (PERIODS as ReadonlyArray<string>).includes(value);
+/** "1 report", "3 reports". */
+function plural(count: number, one: string, many: string): string {
+  return `${formatCount(count)} ${count === 1 ? one : many}`;
+}
 
 function kpis(activity: MatchingActivity) {
   const { totals } = activity;
@@ -53,7 +70,7 @@ function kpis(activity: MatchingActivity) {
       key: 'connections',
       label: 'New partners',
       value: formatCount(totals.newConnections),
-      detail: `${formatCount(totals.removedConnections)} connections removed`,
+      detail: plural(totals.removedConnections, 'connection removed', 'connections removed'),
     },
     {
       key: 'limit',
@@ -65,7 +82,7 @@ function kpis(activity: MatchingActivity) {
       key: 'safety',
       label: 'Blocks and reports',
       value: formatCount(totals.blocks + totals.reports),
-      detail: `${formatCount(totals.blocks)} blocks, ${formatCount(totals.reports)} reports`,
+      detail: `${plural(totals.blocks, 'block', 'blocks')}, ${plural(totals.reports, 'report', 'reports')}`,
     },
   ];
 }
@@ -77,15 +94,33 @@ export function MatchingActivityPage() {
   const router = useRouter();
   const pathname = usePathname();
   const requested = params.get('period');
-  const period: Period = isPeriod(requested) ? requested : '30d';
-  const activity = useMatchingActivity(period);
+  const period: Period = isPeriod(requested) ? requested : DEFAULT_PERIOD;
+  const query = activityQueryFrom(params);
+  const activity = useMatchingActivity(query);
+  const isWaitingForRange = query === null;
+
+  const goTo = (search: string) =>
+    router.replace(`${pathname}${search ? `?${search}` : ''}` as Route, { scroll: false });
 
   const setPeriod = (next: Period) => {
-    const query = next === '30d' ? '' : `?period=${next}`;
-    router.replace(`${pathname}${query}` as Route, { scroll: false });
+    if (next === DEFAULT_PERIOD) return goTo('');
+    if (next !== 'custom') return goTo(`period=${next}`);
+    // Keep a range already in the address so switching back and forth doesn't lose it.
+    const kept = new URLSearchParams({ period: 'custom' });
+    const from = params.get('from');
+    const to = params.get('to');
+    if (from && to) {
+      kept.set('from', from);
+      kept.set('to', to);
+    }
+    return goTo(kept.toString());
   };
 
-  const data = activity.data;
+  const applyRange = (range: { from: string; to: string }) =>
+    goTo(new URLSearchParams({ period: 'custom', ...range }).toString());
+
+  const data = isWaitingForRange ? undefined : activity.data;
+  const rangeErrors = period === 'custom' ? rangeErrorsOf(activity.error) : undefined;
 
   return (
     <>
@@ -122,7 +157,19 @@ export function MatchingActivityPage() {
               />
             </div>
 
-            {activity.isPending ? (
+            {period === 'custom' && (
+              <CustomRangeForm
+                key={`${params.get('from') ?? ''}:${params.get('to') ?? ''}`}
+                from={query?.from ?? ''}
+                to={query?.to ?? ''}
+                serverErrors={rangeErrors}
+                onApply={applyRange}
+              />
+            )}
+
+            {isWaitingForRange ? (
+              <ChooseRangeState />
+            ) : rangeErrors ? null : activity.isPending ? (
               <ActivitySkeleton />
             ) : activity.isError ? (
               <LoadErrorState
@@ -133,7 +180,7 @@ export function MatchingActivityPage() {
               />
             ) : (
               <div
-                key={activity.data.period}
+                key={`${activity.data.period}:${activity.data.from}`}
                 className="flex flex-col gap-5 transition-opacity data-[updating=true]:opacity-60"
                 data-updating={activity.isPlaceholderData}
                 aria-busy={activity.isPlaceholderData}
@@ -143,7 +190,7 @@ export function MatchingActivityPage() {
                     <KpiTile key={card.key} card={card} index={index} />
                   ))}
                 </div>
-                <DailyChart daily={activity.data.daily} index={0} />
+                <DailyChart daily={activity.data.daily} bucket={activity.data.bucket} index={0} />
                 <div className="grid items-start gap-5 lg:grid-cols-2">
                   <FunnelCard funnel={activity.data.funnel} index={1} />
                   <ScoreBandsCard bands={activity.data.scoreBands} index={2} />
@@ -157,6 +204,18 @@ export function MatchingActivityPage() {
         )}
       </PageContent>
     </>
+  );
+}
+
+/** Custom range picked but not applied yet: nothing to count until both dates are set. */
+function ChooseRangeState() {
+  return (
+    <div className="rounded-xl border border-dashed border-line-strong bg-surface px-5 py-10 text-center motion-safe:animate-in motion-safe:fade-in-0">
+      <p className="text-body-md font-medium text-fg">Choose a date range</p>
+      <p className="mt-1 text-body-sm text-fg-secondary">
+        Pick a start and end date above, then press Apply to see activity for those days.
+      </p>
+    </div>
   );
 }
 

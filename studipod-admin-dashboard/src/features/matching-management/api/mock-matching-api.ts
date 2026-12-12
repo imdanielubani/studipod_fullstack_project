@@ -1,5 +1,6 @@
 import { ApiError } from '@/services/http/api-error';
 
+import { activityBuckets } from '../lib/activity-range';
 import { STATUS_LABELS, settingsErrors } from '../lib/rules';
 import {
   FACTOR_KEYS,
@@ -12,7 +13,7 @@ import {
   type MatchingActivity,
   type MatchingApi,
   type MatchingSettings,
-  type Period,
+  type ActivityQuery,
   type Rating,
   type RequestLogQuery,
   type RequestLogRow,
@@ -310,15 +311,16 @@ function seeded(seed: number) {
   };
 }
 
-const PERIOD_DAYS: Record<Period, number> = { '7d': 7, '30d': 30, '90d': 90 };
-
-function buildActivity(period: Period): MatchingActivity {
-  const days = PERIOD_DAYS[period];
-  const random = seeded(PERIODS.indexOf(period) + 7);
-  const daily = Array.from({ length: days }, (_, index) => {
-    const sent = 8 + Math.round(random() * 14 + index * 0.08);
+function buildActivity(query: ActivityQuery): MatchingActivity {
+  const { period } = query;
+  const range = activityBuckets(query, new Date(NOW));
+  const isHourly = range.bucket === 'hour';
+  const days = Math.max((range.to.getTime() - range.from.getTime()) / DAY_MS, 1 / 24);
+  const random = seeded(PERIODS.indexOf(period) + 7 + (query.from ?? '').length);
+  const daily = range.starts.map((start, index) => {
+    const sent = isHourly ? Math.round(random() * 3) : 8 + Math.round(random() * 14 + index * 0.08);
     return {
-      date: new Date(NOW - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10),
+      date: isHourly ? start.toISOString() : start.toISOString().slice(0, 10),
       sent,
       accepted: Math.round(sent * (0.45 + random() * 0.2)),
     };
@@ -337,8 +339,9 @@ function buildActivity(period: Period): MatchingActivity {
   };
   return {
     period,
-    from: new Date(NOW - (days - 1) * DAY_MS).toISOString(),
-    to: new Date(NOW).toISOString(),
+    from: range.from.toISOString(),
+    to: range.to.toISOString(),
+    bucket: range.bucket,
     totals: {
       sent,
       accepted,
@@ -537,7 +540,7 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
       return result;
     },
 
-    getActivity: (period) => wait(buildActivity(period)),
+    getActivity: (query) => wait(buildActivity(query)),
 
     listRequests: (query) => {
       const rows = filterLog(log, query);

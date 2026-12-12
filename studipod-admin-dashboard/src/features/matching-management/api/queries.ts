@@ -2,14 +2,14 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { CheckInput, MatchingSettings, Period, RequestLogQuery } from './contract';
+import type { ActivityQuery, CheckInput, MatchingSettings, RequestLogQuery } from './contract';
 import { loadMatchingApi } from './index';
 
 /** Query keys for the matching screens. */
 export const matchingKeys = {
   all: ['matching'] as const,
   settings: () => [...matchingKeys.all, 'settings'] as const,
-  activity: (period: Period) => [...matchingKeys.all, 'activity', period] as const,
+  activity: (query: ActivityQuery) => [...matchingKeys.all, 'activity', query] as const,
   requests: (query: RequestLogQuery) => [...matchingKeys.all, 'requests', query] as const,
   user: (id: string) => [...matchingKeys.all, 'user', id] as const,
   candidates: (term: string) => [...matchingKeys.all, 'candidates', term] as const,
@@ -34,10 +34,12 @@ export const useSaveMatchingSettings = () => {
 export const useMatchCheck = () =>
   useMutation({ mutationFn: async (input: CheckInput) => (await api()).check(input) });
 
-export const useMatchingActivity = (period: Period) =>
+/** Activity for a period; waits (no request) while a custom range is still incomplete. */
+export const useMatchingActivity = (query: ActivityQuery | null) =>
   useQuery({
-    queryKey: matchingKeys.activity(period),
-    queryFn: async () => (await api()).getActivity(period),
+    queryKey: matchingKeys.activity(query ?? { period: 'custom' }),
+    queryFn: async () => (await api()).getActivity(query ?? { period: 'custom' }),
+    enabled: query !== null,
     placeholderData: keepPreviousData,
   });
 

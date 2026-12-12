@@ -12,10 +12,24 @@ import { Meter, SettingsCard } from '../matching-ui';
 /** Share of an exam's candidates with no match above the minimum that needs attention. */
 const SUPPLY_GAP_SHARE = 0.15;
 
-const dayLabel = (date: string) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+const hourFormat = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+});
+
+/** "12 Dec" for a day, "09:00" for an hour (UTC, like the counts). */
+function bucketLabel(date: string, bucket: MatchingActivity['bucket']): string {
+  return bucket === 'hour'
+    ? hourFormat.format(new Date(date))
+    : dayFormat.format(new Date(`${date}T00:00:00Z`));
+}
 
 /** From Discover to a partner: how many people reached each step. */
 export function FunnelCard({
@@ -57,8 +71,21 @@ export function FunnelCard({
   );
 }
 
-/** Requests sent and accepted per day, as paired bars with a readable table for screen readers. */
-export function DailyChart({ daily, index }: { daily: MatchingActivity['daily']; index: number }) {
+/**
+ * Requests sent and accepted per day (or per hour for a single day), as paired bars with a
+ * readable table for screen readers.
+ */
+export function DailyChart({
+  daily,
+  bucket,
+  index,
+}: {
+  daily: MatchingActivity['daily'];
+  bucket: MatchingActivity['bucket'];
+  index: number;
+}) {
+  const unit = bucket === 'hour' ? 'hour' : 'day';
+  const dayLabel = (date: string) => bucketLabel(date, bucket);
   const peak = Math.max(1, ...daily.map((day) => day.sent));
   const first = daily[0];
   const middle = daily[Math.floor(daily.length / 2)];
@@ -68,8 +95,12 @@ export function DailyChart({ daily, index }: { daily: MatchingActivity['daily'];
   return (
     <SettingsCard
       index={index}
-      title="Requests each day"
-      subtitle="Sent, and how many of those were accepted."
+      title={`Requests each ${unit}`}
+      subtitle={
+        bucket === 'hour'
+          ? 'Sent, and how many of those were accepted. Times are UTC.'
+          : 'Sent, and how many of those were accepted.'
+      }
       action={
         <div aria-hidden className="flex items-center gap-4 text-caption text-fg-secondary">
           <span className="flex items-center gap-1.5">
@@ -113,10 +144,10 @@ export function DailyChart({ daily, index }: { daily: MatchingActivity['daily'];
         </div>
       </div>
       <table className="sr-only">
-        <caption>Requests each day</caption>
+        <caption>{`Requests each ${unit}`}</caption>
         <thead>
           <tr>
-            <th scope="col">Day</th>
+            <th scope="col">{bucket === 'hour' ? 'Hour' : 'Day'}</th>
             <th scope="col">Sent</th>
             <th scope="col">Accepted</th>
           </tr>

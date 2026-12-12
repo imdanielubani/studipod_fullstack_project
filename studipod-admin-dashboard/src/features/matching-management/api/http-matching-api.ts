@@ -26,7 +26,7 @@ export function createHttpMatchingApi(http: HttpClient): MatchingApi {
     getSettings: () => call(E.settings, settingsResponseSchema),
     saveSettings: (settings) => call(E.settings, settingsResponseSchema, 'PUT', settings),
     check: (input) => call(E.check, checkResultSchema, 'POST', input),
-    getActivity: (period) => call(E.activity(period), activitySchema),
+    getActivity: (query) => call(E.activity(query), activitySchema),
     listRequests: (query) => call(E.requests(query), requestLogSchema),
     exportRequests: (query) => http.requestText(E.exportRequests(query), { authenticated: true }),
     getUserMatching: (id) => call(E.userMatching(id), userMatchingSchema),
