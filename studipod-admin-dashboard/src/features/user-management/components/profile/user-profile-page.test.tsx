@@ -24,6 +24,14 @@ vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof UsersApiModule>()),
   loadUsersApi: () => Promise.resolve(api),
 }));
+vi.mock('@/features/matching-management/api/index', async (importOriginal) => {
+  const { createMockMatchingApi } =
+    await import('@/features/matching-management/api/mock-matching-api');
+  return {
+    ...(await importOriginal<object>()),
+    loadMatchingApi: () => Promise.resolve(createMockMatchingApi({ latencyMs: 0 })),
+  };
+});
 
 const USER_ID = '0193a1b2-c3d4-7e5f-8a9b-00002f81c0aa';
 
@@ -184,6 +192,7 @@ describe('UserProfilePage', () => {
     expect(screen.getByText('Chrome on Windows · Lagos, NG')).toBeTruthy();
 
     expect(screen.queryByRole('tab', { name: 'Verification' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Matching' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Moderation' }));
     expect(screen.getByText('No reports')).toBeTruthy();
@@ -191,6 +200,18 @@ describe('UserProfilePage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Support' }));
     expect(screen.getAllByText('TCK-8851').length).toBeGreaterThan(0);
     expect(screen.getByText('Showing 1 of 1 ticket')).toBeTruthy();
+  });
+
+  it('shows the Matching view to administrators with matching.view', async () => {
+    signInWith(['users.view', 'matching.view']);
+    api.getUser.mockResolvedValue(buildProfile());
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(tabs).toEqual(['Profile', 'Exams', 'Activity', 'Matching', 'Moderation', 'Support']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Matching' }));
+    expect(await screen.findByText('People preparing for the same exam')).toBeTruthy();
   });
 
   it('shows the empty views for a new account', async () => {

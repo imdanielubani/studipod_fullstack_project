@@ -160,4 +160,28 @@ describe('createHttpClient', () => {
 
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).has('Authorization')).toBe(false);
   });
+
+  it('returns plain text for text requests and still maps errors', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('Sender,Recipient\r\nSarah Okafor,Chidi Nwosu', {
+        status: 200,
+        headers: { 'Content-Type': 'text/csv' },
+      }),
+    );
+    const http = createHttpClient(BASE_URL);
+
+    const text = await http.requestText('/admin/export');
+
+    expect(text).toBe('Sender,Recipient\r\nSarah Okafor,Chidi Nwosu');
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Accept')).toBe('text/csv, text/plain');
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(403, { error: { code: 'FORBIDDEN', message: 'No access.' } }),
+    );
+    await expect(http.requestText('/admin/export')).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+    });
+  });
 });

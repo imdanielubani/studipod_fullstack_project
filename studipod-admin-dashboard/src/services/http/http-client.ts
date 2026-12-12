@@ -107,6 +107,8 @@ export type HttpClient = {
     path: string,
     options?: RequestOptions<TSchema>,
   ): Promise<ResponseData<TSchema>>;
+  /** A plain-text response (for example a CSV export); errors still map to ApiError. */
+  requestText(path: string, options?: Omit<RequestOptions<undefined>, 'schema'>): Promise<string>;
 };
 
 /**
@@ -161,10 +163,10 @@ export function createHttpClient(baseUrl: string): HttpClient {
     }
   }
 
-  async function request<TSchema extends z.ZodType | undefined = undefined>(
+  async function sendWithRefresh(
     path: string,
-    options: RequestOptions<TSchema> = {},
-  ): Promise<ResponseData<TSchema>> {
+    options: RequestOptions<z.ZodType | undefined>,
+  ): Promise<{ response: Response; requestId: string }> {
     const bridge = options.authenticated ? authBridge : null;
     let { response, requestId } = await send(path, options, bridge?.getAccessToken() ?? null);
 
@@ -179,7 +181,14 @@ export function createHttpClient(baseUrl: string): HttpClient {
         bridge.onAuthenticationLost();
       }
     }
+    return { response, requestId };
+  }
 
+  async function request<TSchema extends z.ZodType | undefined = undefined>(
+    path: string,
+    options: RequestOptions<TSchema> = {},
+  ): Promise<ResponseData<TSchema>> {
+    const { response, requestId } = await sendWithRefresh(path, options);
     const body = await parseJson(response);
     if (!response.ok) throw toApiError(response.status, body, requestId);
     if (!options.schema) return undefined as ResponseData<TSchema>;
@@ -197,5 +206,17 @@ export function createHttpClient(baseUrl: string): HttpClient {
     return parsed.data.data as ResponseData<TSchema>;
   }
 
-  return { request };
+  async function requestText(
+    path: string,
+    options: Omit<RequestOptions<undefined>, 'schema'> = {},
+  ): Promise<string> {
+    const { response, requestId } = await sendWithRefresh(path, {
+      ...options,
+      headers: { Accept: 'text/csv, text/plain', ...options.headers },
+    });
+    if (!response.ok) throw toApiError(response.status, await parseJson(response), requestId);
+    return response.text();
+  }
+
+  return { request, requestText };
 }

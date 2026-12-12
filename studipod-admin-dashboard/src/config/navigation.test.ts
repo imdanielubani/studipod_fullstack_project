@@ -41,7 +41,7 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(30);
+    expect(addresses).toHaveLength(28);
     expect(addresses).not.toContain('/dashboard');
     // The catalogue screens, Import & export included, have their own pages.
     expect(addresses).not.toContain('/examinations');
@@ -55,6 +55,9 @@ describe('catchAllAddresses', () => {
     // My profile and Security have their own screens.
     expect(addresses).not.toContain('/profile');
     expect(addresses).not.toContain('/profile/security');
+    // Matching Configuration and Activity have their own screens.
+    expect(addresses).not.toContain('/matching');
+    expect(addresses).not.toContain('/matching/activity');
   });
 });
 

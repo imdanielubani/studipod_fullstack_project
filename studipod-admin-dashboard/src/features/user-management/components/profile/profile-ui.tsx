@@ -79,7 +79,8 @@ export function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: Re
   );
 }
 
-export type ProfileTabKey = 'profile' | 'exams' | 'activity' | 'moderation' | 'support';
+export type ProfileTabKey =
+  'profile' | 'exams' | 'activity' | 'matching' | 'moderation' | 'support';
 
 export const PROFILE_TABS: ReadonlyArray<{ key: ProfileTabKey; label: string }> = [
   { key: 'profile', label: 'Profile' },
@@ -87,6 +88,13 @@ export const PROFILE_TABS: ReadonlyArray<{ key: ProfileTabKey; label: string }> 
   { key: 'activity', label: 'Activity' },
   { key: 'moderation', label: 'Moderation' },
   { key: 'support', label: 'Support' },
+];
+
+/** The Matching view sits after Activity, for administrators with matching.view. */
+export const PROFILE_TABS_WITH_MATCHING: ReadonlyArray<{ key: ProfileTabKey; label: string }> = [
+  ...PROFILE_TABS.slice(0, 3),
+  { key: 'matching', label: 'Matching' },
+  ...PROFILE_TABS.slice(3),
 ];
 
 export const tabId = (key: ProfileTabKey) => `user-tab-${key}`;
@@ -99,9 +107,11 @@ export const panelId = (key: ProfileTabKey) => `user-panel-${key}`;
 export function ProfileTabs({
   value,
   onChange,
+  tabs = PROFILE_TABS,
 }: {
   value: ProfileTabKey;
   onChange: (key: ProfileTabKey) => void;
+  tabs?: ReadonlyArray<{ key: ProfileTabKey; label: string }>;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -111,7 +121,7 @@ export function ProfileTabs({
   }, [value]);
 
   const move = (index: number) => {
-    const next = PROFILE_TABS[(index + PROFILE_TABS.length) % PROFILE_TABS.length];
+    const next = tabs[(index + tabs.length) % tabs.length];
     if (!next) return;
     onChange(next.key);
     listRef.current?.querySelector<HTMLElement>(`#${tabId(next.key)}`)?.focus();
@@ -125,7 +135,7 @@ export function ProfileTabs({
         aria-label="User profile"
         className="flex min-w-max gap-0.5 p-1"
       >
-        {PROFILE_TABS.map((tab, index) => {
+        {tabs.map((tab, index) => {
           const isSelected = tab.key === value;
           return (
             <button

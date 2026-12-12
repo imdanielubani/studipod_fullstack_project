@@ -8,6 +8,8 @@ import { useState, type ReactNode } from 'react';
 import { PageContent, PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { UserMatchingTab } from '@/features/matching-management/components/user-matching-tab';
+import { useMatchingPermissions } from '@/features/matching-management/lib/permissions';
 import { isApiError } from '@/services/http/api-error';
 
 import {
@@ -25,6 +27,8 @@ import { ActivityTab, ExamsTab, ModerationTab, SupportTab } from './other-tabs';
 import { NOT_GIVEN, headerDescription } from './present';
 import { ProfileTab, RestrictionBanner } from './profile-tab';
 import {
+  PROFILE_TABS,
+  PROFILE_TABS_WITH_MATCHING,
   ProfileSkeleton,
   ProfileTabs,
   StateCard,
@@ -88,11 +92,12 @@ function TabPanel({ tab, children }: { tab: ProfileTabKey; children: ReactNode }
 
 /**
  * Users › one candidate: header with status and the action that fits it, then
- * Profile, Exams, Activity, Moderation and Support. Contact details
+ * Profile, Exams, Activity, Matching (with matching.view), Moderation and Support. Contact details
  * stay masked unless shown for 10 minutes with a reason and an emailed code.
  */
 export function UserProfilePage({ id }: { id: string }) {
   const { canView, canManage } = useUserPermissions();
+  const { canView: canViewMatching } = useMatchingPermissions();
   const profile = useUserProfile(id);
   const knownName = useKnownName(id);
   const [tab, setTab] = useState<ProfileTabKey>('profile');
@@ -212,7 +217,11 @@ export function UserProfilePage({ id }: { id: string }) {
         }
       />
       <PageContent className="flex flex-col gap-4 pt-4 md:gap-4 md:pt-0 lg:gap-6">
-        <ProfileTabs value={tab} onChange={setTab} />
+        <ProfileTabs
+          value={tab}
+          onChange={setTab}
+          tabs={canViewMatching ? PROFILE_TABS_WITH_MATCHING : PROFILE_TABS}
+        />
         {data ? (
           <TabPanel tab={tab}>
             {tab === 'profile' ? (
@@ -227,6 +236,7 @@ export function UserProfilePage({ id }: { id: string }) {
             ) : null}
             {tab === 'exams' ? <ExamsTab exams={data.exams} /> : null}
             {tab === 'activity' ? <ActivityTab activity={data.activity} /> : null}
+            {tab === 'matching' && canViewMatching ? <UserMatchingTab userId={data.id} /> : null}
             {tab === 'moderation' ? <ModerationTab /> : null}
             {tab === 'support' ? <SupportTab tickets={data.support} /> : null}
           </TabPanel>
