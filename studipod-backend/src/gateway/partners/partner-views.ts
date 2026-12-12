@@ -1,0 +1,198 @@
+import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
+import type {
+  FactorKey,
+  MatchingSettings,
+  Rating,
+} from '../../modules/matching/matching.constants';
+import { reasonsFor, type MatchReason } from '../../modules/matching/match-reasons';
+import {
+  examSubjects,
+  monthLabel,
+  ratingFor,
+  type MatchResult,
+} from '../../modules/matching/match-score';
+import {
+  fullName,
+  type CandidateAnswers,
+  type PoolMember,
+} from '../../modules/matching/matching-pool.service';
+import { localTime, utcOffsetHours } from '../../modules/matching/timezones';
+
+// What Find partners returns: cards, profiles, requests and partners.
+
+export type Relation = 'none' | 'requested' | 'received' | 'connected';
+
+export interface PersonSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly firstName: string;
+  readonly initials: string;
+  readonly photoUrl: string | null;
+  readonly profession: string;
+  readonly city: string;
+  readonly gmtOffset: number;
+  readonly match: number;
+}
+
+export interface CandidateCardView extends PersonSummary {
+  readonly countryCode: string;
+  readonly countryLabel: string;
+  readonly localTime: string;
+  readonly rating: Rating;
+  readonly isOnline: boolean;
+  readonly sessions: number;
+  readonly joinedAt: string;
+  readonly examId: string;
+  readonly reasons: readonly MatchReason[];
+  readonly relation: Relation;
+}
+
+export interface CandidateProfileView extends CandidateCardView {
+  readonly specialty: string;
+  readonly educationLevel: string | null;
+  readonly languages: readonly string[];
+  readonly memberSince: string;
+  readonly exam: { readonly id: string; readonly name: string; readonly date: string | null };
+  readonly about: string | null;
+  readonly subjects: readonly string[];
+  readonly weakAreas: readonly string[];
+  readonly factors: readonly { key: FactorKey; score: number; detail: string }[];
+  readonly examDays: readonly string[];
+  readonly attendance: null;
+  readonly replyTime: null;
+  readonly connectedSince: string | null;
+  readonly sessionsTogether: number;
+  readonly requestId: string | null;
+}
+
+export interface PartnerView {
+  readonly id: string;
+  readonly name: string;
+  readonly firstName: string;
+  readonly initials: string;
+  readonly photoUrl: string | null;
+  readonly profession: string;
+  readonly city: string;
+  readonly examName: string | null;
+  readonly since: string;
+  readonly sessions: number;
+}
+
+/** Everything a view needs besides the person: catalogue, rules, clock and photo links. */
+export interface ViewContext {
+  readonly catalogue: CatalogueSnapshot;
+  readonly settings: MatchingSettings;
+  readonly now: Date;
+  photoUrl(key: string | null): string | null;
+}
+
+export function initialsOf(user: { firstName: string; lastName: string }): string {
+  return `${user.firstName.trim().charAt(0)}${user.lastName.trim().charAt(0)}`.toUpperCase();
+}
+
+export function professionOf(answers: CandidateAnswers, catalogue: CatalogueSnapshot): string {
+  const id = answers.profession?.professionId;
+  if (!id || answers.visibility?.showProfession === false) return '';
+  return catalogue.profession(id)?.label ?? '';
+}
+
+export function cityOf(answers: CandidateAnswers, catalogue: CatalogueSnapshot): string {
+  const location = answers.location;
+  if (!location) return '';
+  const region = catalogue.region(location.homeCountry, location.regionId);
+  return region?.name ?? catalogue.countryName(location.homeCountry);
+}
+
+export function offsetOf(answers: CandidateAnswers, now: Date): number {
+  return answers.location ? (utcOffsetHours(answers.location.timezone, now) ?? 0) : 0;
+}
+
+export function isOnline(lastActiveAt: Date | null, ctx: ViewContext): boolean {
+  if (!lastActiveAt) return false;
+  return ctx.now.getTime() - lastActiveAt.getTime() <= ctx.settings.onlineWindowMinutes * 60_000;
+}
+
+export function personSummary(member: PoolMember, match: number, ctx: ViewContext): PersonSummary {
+  const { user, answers } = member;
+  return {
+    id: user.id,
+    name: fullName(user),
+    firstName: user.firstName.trim(),
+    initials: initialsOf(user),
+    photoUrl: ctx.photoUrl(user.photoKey),
+    profession: professionOf(answers, ctx.catalogue),
+    city: cityOf(answers, ctx.catalogue),
+    gmtOffset: offsetOf(answers, ctx.now),
+    match,
+  };
+}
+
+export function cardView(
+  member: PoolMember,
+  result: MatchResult,
+  relation: Relation,
+  ctx: ViewContext,
+): CandidateCardView {
+  const { user, answers } = member;
+  const country = answers.location?.homeCountry ?? '';
+  return {
+    ...personSummary(member, result.percent, ctx),
+    countryCode: country,
+    countryLabel: country ? ctx.catalogue.countryName(country) : '',
+    localTime: answers.location ? localTime(answers.location.timezone, ctx.now) : '',
+    rating: ratingFor(result.percent, ctx.settings.ratings),
+    isOnline: isOnline(user.lastActiveAt, ctx),
+    sessions: 0,
+    joinedAt: user.createdAt.toISOString(),
+    examId: result.examId,
+    reasons: reasonsFor(result.factors, ctx.settings.weights, answers),
+    relation,
+  };
+}
+
+export interface ProfileExtras {
+  readonly connectedSince: Date | null;
+  readonly requestId: string | null;
+}
+
+export function profileView(
+  member: PoolMember,
+  result: MatchResult,
+  relation: Relation,
+  extras: ProfileExtras,
+  ctx: ViewContext,
+): CandidateProfileView {
+  const { user, answers } = member;
+  const { catalogue } = ctx;
+  const visibility = answers.visibility;
+  const levelId = answers.profession?.educationLevelId;
+  const choice = answers.exam?.exams.find((exam) => exam.examId === result.examId);
+  const { subjects, weakAreas } = examSubjects(answers, result.examId);
+  return {
+    ...cardView(member, result, relation, ctx),
+    specialty: '',
+    educationLevel:
+      levelId && visibility?.showEducationLevel !== false
+        ? (catalogue.educationLevel(levelId)?.label ?? null)
+        : null,
+    languages: (answers['study-style']?.languages ?? []).map(
+      (code) => catalogue.language(code)?.name ?? code,
+    ),
+    memberSince: user.createdAt.toISOString(),
+    exam: {
+      id: result.examId,
+      name: catalogue.exam(result.examId)?.name ?? result.examId,
+      date: visibility?.showExamDate === false ? null : monthLabel(choice?.month),
+    },
+    about: null,
+    subjects,
+    weakAreas,
+    factors: result.factors.map((factor) => ({ ...factor })),
+    examDays: [...new Set((answers['exam-days']?.days ?? []).map((day) => day.date))],
+    attendance: null,
+    replyTime: null,
+    connectedSince: extras.connectedSince?.toISOString() ?? null,
+    sessionsTogether: 0,
+    requestId: extras.requestId,
+  };
+}

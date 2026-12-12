@@ -119,6 +119,7 @@ export function describeActivity(
   if (action.startsWith('catalogue.')) return catalogueLine(action, metadata);
   if (action.startsWith('admin.users.')) return userLine(action, metadata);
   if (action.startsWith('admin.emails.')) return emailLine(action, metadata);
+  if (action === 'admin.matching.settings_updated') return 'Changed the matching rules';
   return null;
 }
 
@@ -133,4 +134,5 @@ export const ACTIVITY_ACTIONS = [
   'admin.emails.template_reset',
   'admin.emails.branding_updated',
   ...Object.keys(EMAIL_IMAGE_LINES),
+  'admin.matching.settings_updated',
 ] as const;

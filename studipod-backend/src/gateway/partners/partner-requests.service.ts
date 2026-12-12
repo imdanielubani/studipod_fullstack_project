@@ -1,0 +1,237 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { Prisma } from '../../database/prisma/generated/client';
+import { MatchingPoolService, orderedPair } from '../../modules/matching/matching-pool.service';
+import type { SendRequestDto } from './dto/partners.dto';
+import {
+  alreadyConnected,
+  alreadyRequested,
+  emailNotVerified,
+  invalidField,
+  limitReached,
+  requestCooldown,
+  requestNotFound,
+  requestNotPending,
+} from './partners.errors';
+import { PartnersContextService } from './partners-context.service';
+import { PartnersDiscoverService } from './partners-discover.service';
+import { personSummary, type PartnerView, type PersonSummary } from './partner-views';
+import { partnerView } from './partner-connections.service';
+
+export interface SentRequestView {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly candidate: PersonSummary;
+}
+export interface ReceivedRequestView extends SentRequestView {
+  readonly note: string | null;
+}
+export interface RequestsView {
+  readonly received: readonly ReceivedRequestView[];
+  readonly sent: readonly SentRequestView[];
+}
+
+const DAY_MS = 86_400_000;
+
+type RequestRow = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  matchPercent: number;
+  note: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+};
+
+/** Find partners › Connect and Requests: sending, answering and withdrawing. */
+@Injectable()
+export class PartnerRequestsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pool: MatchingPoolService,
+    private readonly context: PartnersContextService,
+    private readonly discover: PartnersDiscoverService,
+  ) {}
+
+  async send(userId: string, body: SendRequestDto): Promise<SentRequestView> {
+    const ctx = await this.context.view();
+    const { user, answers } = await this.context.viewer(userId);
+    if (!user.emailVerifiedAt) throw emailNotVerified();
+    const { settings, now } = ctx;
+    const note = body.note ? body.note : null;
+    if (note && note.length > settings.noteMaxLength) {
+      throw invalidField(
+        'note',
+        'too_long',
+        `Keep your message to ${settings.noteMaxLength} characters.`,
+      );
+    }
+    if (!(answers.exam?.exams ?? []).some((exam) => exam.examId === body.examId)) {
+      throw invalidField('examId', 'not_yours', 'Choose one of your exams.');
+    }
+    await this.context.expireStale(userId, now);
+    const found = await this.discover.reachable(
+      userId,
+      answers,
+      body.recipientId,
+      ctx,
+      body.examId,
+    );
+    if (found.relation.relation === 'connected') throw alreadyConnected();
+    if (found.relation.relation !== 'none') throw alreadyRequested();
+    await this.checkCooldown(userId, body.recipientId, settings.reaskCooldownDays, now);
+    const allowance = await this.context.allowance(userId, settings, now);
+    if (allowance.used >= allowance.limit) {
+      await this.prisma.matchingEvent.create({ data: { userId, kind: 'LIMIT_REACHED' } });
+      throw limitReached(allowance);
+    }
+    try {
+      const created = await this.prisma.connectionRequest.create({
+        data: {
+          senderId: userId,
+          recipientId: body.recipientId,
+          examId: body.examId,
+          matchPercent: found.result.percent,
+          note,
+          expiresAt: new Date(now.getTime() + settings.requestExpiryDays * DAY_MS),
+        },
+      });
+      return {
+        ...dates(created),
+        candidate: personSummary(found.member, created.matchPercent, ctx),
+      };
+    } catch (error: unknown) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw alreadyRequested();
+      }
+      throw error;
+    }
+  }
+
+  async list(userId: string): Promise<RequestsView> {
+    const ctx = await this.context.view();
+    await this.context.expireStale(userId, ctx.now);
+    const rows = await this.prisma.connectionRequest.findMany({
+      where: { status: 'PENDING', OR: [{ senderId: userId }, { recipientId: userId }] },
+      orderBy: { createdAt: 'desc' },
+    });
+    const otherIds = rows.map((row) => (row.senderId === userId ? row.recipientId : row.senderId));
+    const members = new Map((await this.pool.members(otherIds)).map((m) => [m.user.id, m]));
+    const viewOf = (row: RequestRow, otherId: string) => {
+      const member = members.get(otherId);
+      return member
+        ? { ...dates(row), candidate: personSummary(member, row.matchPercent, ctx) }
+        : null;
+    };
+    return {
+      received: rows
+        .filter((row) => row.recipientId === userId)
+        .map((row) => {
+          const view = viewOf(row, row.senderId);
+          return view ? { ...view, note: row.note } : null;
+        })
+        .filter((view): view is ReceivedRequestView => view !== null),
+      sent: rows
+        .filter((row) => row.senderId === userId)
+        .map((row) => viewOf(row, row.recipientId))
+        .filter((view): view is SentRequestView => view !== null),
+    };
+  }
+
+  async accept(userId: string, requestId: string): Promise<PartnerView> {
+    const ctx = await this.context.view();
+    const request = await this.pending(requestId, { recipientId: userId }, ctx.now);
+    const [userAId, userBId] = orderedPair(request.senderId, request.recipientId);
+    const partnership = await this.prisma.$transaction(async (tx) => {
+      const answered = await tx.connectionRequest.updateMany({
+        where: { id: request.id, status: 'PENDING' },
+        data: { status: 'ACCEPTED', respondedAt: ctx.now },
+      });
+      if (answered.count === 0) throw requestNotPending();
+      const existing = await tx.partnership.findFirst({
+        where: { userAId, userBId, endedAt: null },
+      });
+      return (
+        existing ?? tx.partnership.create({ data: { userAId, userBId, requestId: request.id } })
+      );
+    });
+    const [member] = await this.pool.members([request.senderId]);
+    if (!member) throw requestNotFound();
+    return partnerView(member, partnership.createdAt, request.examId, ctx);
+  }
+
+  async decline(userId: string, requestId: string): Promise<void> {
+    const now = new Date();
+    await this.pending(requestId, { recipientId: userId }, now);
+    await this.answer(requestId, 'DECLINED', now);
+  }
+
+  async withdraw(userId: string, requestId: string): Promise<void> {
+    const now = new Date();
+    await this.pending(requestId, { senderId: userId }, now);
+    await this.answer(requestId, 'WITHDRAWN', now);
+  }
+
+  private async answer(
+    requestId: string,
+    status: 'DECLINED' | 'WITHDRAWN',
+    now: Date,
+  ): Promise<void> {
+    const changed = await this.prisma.connectionRequest.updateMany({
+      where: { id: requestId, status: 'PENDING' },
+      data: { status, respondedAt: now },
+    });
+    if (changed.count === 0) throw requestNotPending();
+  }
+
+  /** The request if this candidate is on the given side of it and it still waits for a reply. */
+  private async pending(
+    requestId: string,
+    side: { recipientId: string } | { senderId: string },
+    now: Date,
+  ) {
+    const request = await this.prisma.connectionRequest.findFirst({
+      where: { id: requestId, ...side },
+    });
+    if (!request) throw requestNotFound();
+    if (request.status === 'PENDING' && request.expiresAt <= now) {
+      await this.prisma.connectionRequest.updateMany({
+        where: { id: request.id, status: 'PENDING' },
+        data: { status: 'EXPIRED' },
+      });
+      throw requestNotPending();
+    }
+    if (request.status !== 'PENDING') throw requestNotPending();
+    return request;
+  }
+
+  private async checkCooldown(
+    userId: string,
+    recipientId: string,
+    days: number,
+    now: Date,
+  ): Promise<void> {
+    if (days === 0) return;
+    const declined = await this.prisma.connectionRequest.findFirst({
+      where: {
+        senderId: userId,
+        recipientId,
+        status: 'DECLINED',
+        respondedAt: { gt: new Date(now.getTime() - days * DAY_MS) },
+      },
+      orderBy: { respondedAt: 'desc' },
+    });
+    if (declined?.respondedAt) {
+      throw requestCooldown(new Date(declined.respondedAt.getTime() + days * DAY_MS));
+    }
+  }
+}
+
+function dates(row: Pick<RequestRow, 'id' | 'createdAt' | 'expiresAt'>) {
+  return {
+    id: row.id,
+    createdAt: row.createdAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+  };
+}

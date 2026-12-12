@@ -1,0 +1,176 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import {
+  SORT_OPTIONS,
+  TIMEZONE_RANGES,
+  WEEKDAYS,
+  type SortOption,
+  type TimezoneRange,
+  type Weekday,
+} from '../../../matching/matching.constants';
+import {
+  ACTIVITY_PERIODS,
+  ADMIN_MATCHING_RULES,
+  REQUEST_STATUSES,
+  type ActivityPeriod,
+  type RequestStatus,
+} from '../admin-matching.constants';
+
+// Types and presence are checked here; ranges and the rules between fields are checked
+// by checkMatchingSettings so every problem comes back with the same issue names.
+
+const trim = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+export class MatchingWeightsDto {
+  @ApiProperty({ example: 25 }) @IsInt() exam!: number;
+  @ApiProperty({ example: 25 }) @IsInt() availability!: number;
+  @ApiProperty({ example: 15 }) @IsInt() subjects!: number;
+  @ApiProperty({ example: 15 }) @IsInt() weakAreas!: number;
+  @ApiProperty({ example: 10 }) @IsInt() profession!: number;
+  @ApiProperty({ example: 10 }) @IsInt() timezone!: number;
+}
+
+export class MatchingRatingsDto {
+  @ApiProperty({ example: 85 }) @IsInt() excellent!: number;
+  @ApiProperty({ example: 75 }) @IsInt() veryGood!: number;
+  @ApiProperty({ example: 60 }) @IsInt() good!: number;
+}
+
+export class DiscoverDefaultsDto {
+  @ApiProperty({ example: true }) @IsBoolean() matchSchedule!: boolean;
+  @ApiProperty({ enum: TIMEZONE_RANGES, example: 'near' })
+  @IsIn(TIMEZONE_RANGES)
+  timezone!: TimezoneRange;
+  @ApiProperty({ example: true }) @IsBoolean() onlyMyCountry!: boolean;
+}
+
+export class MatchingSettingsDto {
+  @ApiProperty({ type: MatchingWeightsDto, description: 'Whole numbers adding up to 100.' })
+  @ValidateNested()
+  @Type(() => MatchingWeightsDto)
+  weights!: MatchingWeightsDto;
+
+  @ApiProperty({
+    type: MatchingRatingsDto,
+    description: 'Lowest score for each rating; below Good is Fair.',
+  })
+  @ValidateNested()
+  @Type(() => MatchingRatingsDto)
+  ratings!: MatchingRatingsDto;
+
+  @ApiProperty({ example: 40, description: 'Lower scores never appear in Discover. Below Good.' })
+  @IsInt()
+  minimumScore!: number;
+
+  @ApiProperty({ type: DiscoverDefaultsDto })
+  @ValidateNested()
+  @Type(() => DiscoverDefaultsDto)
+  discoverDefaults!: DiscoverDefaultsDto;
+
+  @ApiProperty({ example: 2, minimum: 1, maximum: 6 }) @IsInt() nearTimezoneHours!: number;
+
+  @ApiProperty({
+    enum: SORT_OPTIONS,
+    isArray: true,
+    example: ['best', 'online', 'sessions', 'newest'],
+  })
+  @IsArray()
+  @ArrayMaxSize(SORT_OPTIONS.length * 2)
+  @IsString({ each: true })
+  sortOptions!: SortOption[];
+
+  @ApiProperty({ example: 6, minimum: 6, maximum: 24 }) @IsInt() pageSize!: number;
+  @ApiProperty({ example: 5, minimum: 1, maximum: 60 }) @IsInt() onlineWindowMinutes!: number;
+  @ApiProperty({ example: 7, minimum: 1, maximum: 30 }) @IsInt() requestExpiryDays!: number;
+  @ApiProperty({ example: 300, minimum: 50, maximum: 1000 }) @IsInt() noteMaxLength!: number;
+  @ApiProperty({ example: 5, minimum: 1, maximum: 100, description: 'Free plan.' })
+  @IsInt()
+  weeklyRequestLimit!: number;
+  @ApiProperty({ enum: WEEKDAYS, example: 'monday', description: 'Resets at 00:00 UTC.' })
+  @IsIn(WEEKDAYS)
+  limitResetDay!: Weekday;
+  @ApiProperty({ example: 30, minimum: 0, maximum: 90 }) @IsInt() reaskCooldownDays!: number;
+}
+
+export class MatchCheckDto {
+  @ApiProperty({ example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e' })
+  @IsUUID()
+  firstUserId!: string;
+
+  @ApiProperty({ example: '0193a0b4-7a2c-7d11-8e4f-1c2b3a4d5e6f' })
+  @IsUUID()
+  secondUserId!: string;
+
+  @ApiPropertyOptional({
+    type: MatchingSettingsDto,
+    description: 'Unsaved settings to preview; the saved ones when left out.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MatchingSettingsDto)
+  settings?: MatchingSettingsDto;
+}
+
+export class ActivityQueryDto {
+  @ApiPropertyOptional({ enum: ACTIVITY_PERIODS, default: '30d' })
+  @IsOptional()
+  @IsIn(ACTIVITY_PERIODS)
+  period?: ActivityPeriod;
+}
+
+export class RequestsExportQueryDto {
+  @ApiPropertyOptional({ enum: REQUEST_STATUSES })
+  @IsOptional()
+  @IsIn(REQUEST_STATUSES)
+  status?: RequestStatus;
+
+  @ApiPropertyOptional({ example: 'gb-final-frca' })
+  @IsOptional()
+  @Matches(/^[a-z0-9-]{1,80}$/)
+  examId?: string;
+
+  @ApiPropertyOptional({ example: 'Sarah', description: 'Sender or recipient name, in part.' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(ADMIN_MATCHING_RULES.searchMaxLength)
+  q?: string;
+}
+
+export class RequestsQueryDto extends RequestsExportQueryDto {
+  @ApiPropertyOptional({ example: 1, default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({
+    example: ADMIN_MATCHING_RULES.defaultPageSize,
+    default: ADMIN_MATCHING_RULES.defaultPageSize,
+    minimum: 1,
+    maximum: ADMIN_MATCHING_RULES.maxPageSize,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(ADMIN_MATCHING_RULES.maxPageSize)
+  pageSize?: number;
+}

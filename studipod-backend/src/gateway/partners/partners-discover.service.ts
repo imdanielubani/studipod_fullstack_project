@@ -1,0 +1,259 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
+import { scoreContext } from '../../modules/matching/match-reasons';
+import { scoreMatch, type MatchResult } from '../../modules/matching/match-score';
+import {
+  MatchingPoolService,
+  type CandidateAnswers,
+  type PoolMember,
+} from '../../modules/matching/matching-pool.service';
+import type { DiscoverQueryDto } from './dto/partners.dto';
+import {
+  matchesSearch,
+  passesFilters,
+  sortEntries,
+  type DiscoverEntry,
+  type DiscoverFilters,
+} from './discover-filters';
+import { invalidField, partnerNotFound, type AllowanceView } from './partners.errors';
+import { PartnersContextService, type RelationInfo } from './partners-context.service';
+import {
+  cardView,
+  isOnline,
+  profileView,
+  type CandidateCardView,
+  type CandidateProfileView,
+  type ViewContext,
+} from './partner-views';
+
+export interface PartnersOverviewView {
+  readonly emailVerified: boolean;
+  readonly homeCountry: string;
+  readonly myExams: readonly { id: string; name: string }[];
+  readonly options: {
+    readonly educationLevels: readonly { id: string; label: string }[];
+    readonly languages: readonly { code: string; label: string }[];
+    readonly countries: readonly { code: string; label: string }[];
+  };
+  readonly rules: {
+    readonly pageSize: number;
+    readonly sortOptions: readonly string[];
+    readonly discoverDefaults: ViewContext['settings']['discoverDefaults'];
+    readonly nearTimezoneHours: number;
+    readonly noteMaxLength: number;
+    readonly requestExpiryDays: number;
+  };
+  readonly allowance: AllowanceView;
+  readonly counts: { readonly partners: number; readonly received: number };
+}
+
+export interface DiscoverPageView {
+  readonly total: number;
+  readonly items: readonly CandidateCardView[];
+}
+
+/** Someone the viewer may see, scored, with how they stand. */
+export interface Reachable {
+  readonly member: PoolMember;
+  readonly result: MatchResult;
+  readonly relation: RelationInfo;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Find partners › Discover and the profile popup. */
+@Injectable()
+export class PartnersDiscoverService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pool: MatchingPoolService,
+    private readonly context: PartnersContextService,
+  ) {}
+
+  async overview(userId: string): Promise<PartnersOverviewView> {
+    const ctx = await this.context.view();
+    const { user, answers } = await this.context.viewer(userId);
+    const examIds = (answers.exam?.exams ?? []).map((exam) => exam.examId);
+    await this.context.expireStale(userId, ctx.now);
+    const [allowance, partners, received, pool] = await Promise.all([
+      this.context.allowance(userId, ctx.settings, ctx.now),
+      this.prisma.partnership.count({
+        where: { endedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
+      }),
+      this.prisma.connectionRequest.count({ where: { recipientId: userId, status: 'PENDING' } }),
+      this.pool.eligible(userId, examIds),
+    ]);
+    const { settings, catalogue } = ctx;
+    const homeCountry = answers.location?.homeCountry ?? '';
+    return {
+      emailVerified: user.emailVerifiedAt !== null,
+      homeCountry,
+      myExams: examIds.map((id) => ({ id, name: catalogue.exam(id)?.name ?? id })),
+      options: {
+        educationLevels: catalogue
+          .listEducationLevels()
+          .map((level) => ({ id: level.id, label: level.label })),
+        languages: catalogue
+          .listLanguages()
+          .map((language) => ({ code: language.code, label: language.name })),
+        countries: countriesOf(pool, homeCountry, catalogue),
+      },
+      rules: {
+        pageSize: settings.pageSize,
+        sortOptions: settings.sortOptions,
+        discoverDefaults: settings.discoverDefaults,
+        nearTimezoneHours: settings.nearTimezoneHours,
+        noteMaxLength: settings.noteMaxLength,
+        requestExpiryDays: settings.requestExpiryDays,
+      },
+      allowance,
+      counts: { partners, received },
+    };
+  }
+
+  async discover(userId: string, query: DiscoverQueryDto): Promise<DiscoverPageView> {
+    const ctx = await this.context.view();
+    const { answers } = await this.context.viewer(userId);
+    if (!(answers.exam?.exams ?? []).some((exam) => exam.examId === query.examId)) {
+      throw invalidField('examId', 'not_yours', 'Choose one of your exams.');
+    }
+    await this.recordDiscoverView(userId, ctx.now);
+    const { settings } = ctx;
+    const members = await this.pool.eligible(userId, [query.examId]);
+    const relations = await this.context.relations(
+      userId,
+      members.map((m) => m.user.id),
+    );
+    const scoring = scoreContext(ctx.catalogue, ctx.now);
+    const filters = filtersFrom(query, settings);
+    const entries = members
+      .filter(
+        (member) => this.context.relationOf(relations, member.user.id).relation !== 'connected',
+      )
+      .map((member) => ({
+        member,
+        result: scoreMatch(answers, member.answers, settings.weights, scoring, query.examId),
+      }))
+      .filter(
+        (item): item is { member: PoolMember; result: MatchResult } =>
+          item.result !== null && item.result.percent >= settings.minimumScore,
+      )
+      .map((item): DiscoverEntry => ({
+        ...item,
+        online: isOnline(item.member.user.lastActiveAt, ctx),
+      }))
+      .filter((entry) => passesFilters(entry, answers, filters, ctx.now))
+      .filter((entry) => matchesSearch(entry, query.q ?? '', ctx.catalogue));
+    const sort = query.sort && settings.sortOptions.includes(query.sort) ? query.sort : 'best';
+    const offset = query.offset ?? 0;
+    const page = sortEntries(entries, sort).slice(
+      offset,
+      offset + (query.limit ?? settings.pageSize),
+    );
+    return {
+      total: entries.length,
+      items: page.map((entry) =>
+        cardView(
+          entry.member,
+          entry.result,
+          this.context.relationOf(relations, entry.member.user.id).relation,
+          ctx,
+        ),
+      ),
+    };
+  }
+
+  async profile(userId: string, otherId: string): Promise<CandidateProfileView> {
+    const ctx = await this.context.view();
+    const { answers } = await this.context.viewer(userId);
+    const found = await this.reachable(userId, answers, otherId, ctx);
+    await this.prisma.matchingEvent.create({ data: { userId, kind: 'PROFILE_VIEWED' } });
+    return profileView(found.member, found.result, found.relation.relation, found.relation, ctx);
+  }
+
+  /**
+   * The person if the viewer may see them: active, verified and finished, not blocked
+   * either way, and either tied to the viewer (partner or request) or a Discover match.
+   */
+  async reachable(
+    viewerId: string,
+    mine: CandidateAnswers,
+    otherId: string,
+    ctx: ViewContext,
+    examId?: string,
+  ): Promise<Reachable> {
+    if (otherId === viewerId) throw partnerNotFound();
+    const active = await this.prisma.user.count({
+      where: {
+        id: otherId,
+        status: 'ACTIVE',
+        emailVerifiedAt: { not: null },
+        onboarding: { finishedAt: { not: null } },
+      },
+    });
+    if (active === 0 || (await this.pool.blockedEitherWay(viewerId, otherId)))
+      throw partnerNotFound();
+    const [member] = await this.pool.members([otherId]);
+    if (!member) throw partnerNotFound();
+    const relation = this.context.relationOf(
+      await this.context.relations(viewerId, [otherId]),
+      otherId,
+    );
+    const { settings } = ctx;
+    const result = scoreMatch(
+      mine,
+      member.answers,
+      settings.weights,
+      scoreContext(ctx.catalogue, ctx.now),
+      examId,
+    );
+    if (relation.relation !== 'none') {
+      return { member, result: result ?? unscored(member), relation };
+    }
+    const hidden = member.answers.visibility?.visibility === 'invite-only';
+    if (hidden || !result || result.percent < settings.minimumScore) throw partnerNotFound();
+    return { member, result, relation };
+  }
+
+  /** Once per candidate per day, for the admin funnel. */
+  private async recordDiscoverView(userId: string, now: Date): Promise<void> {
+    const since = new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
+    const seen = await this.prisma.matchingEvent.count({
+      where: { userId, kind: 'DISCOVER_VIEWED', createdAt: { gte: since } },
+    });
+    if (seen === 0)
+      await this.prisma.matchingEvent.create({ data: { userId, kind: 'DISCOVER_VIEWED' } });
+  }
+}
+
+/** A partner who no longer shares an exam: shown without a score. */
+function unscored(member: PoolMember): MatchResult {
+  return { examId: member.answers.exam?.exams[0]?.examId ?? '', percent: 0, factors: [] };
+}
+
+function filtersFrom(query: DiscoverQueryDto, settings: ViewContext['settings']): DiscoverFilters {
+  return {
+    matchSchedule: query.matchSchedule ?? false,
+    timezone: query.timezone ?? 'any',
+    nearTimezoneHours: settings.nearTimezoneHours,
+    education: query.education ?? [],
+    language: query.language ?? null,
+    country: query.country ?? null,
+    onlyMyCountry: query.onlyMyCountry ?? false,
+  };
+}
+
+/** Home countries of people on the viewer’s exams, and the viewer’s own, by name. */
+function countriesOf(
+  pool: readonly PoolMember[],
+  homeCountry: string,
+  catalogue: CatalogueSnapshot,
+): { code: string; label: string }[] {
+  const codes = new Set(pool.map((member) => member.answers.location?.homeCountry).filter(Boolean));
+  if (homeCountry) codes.add(homeCountry);
+  return [...codes]
+    .filter((code): code is string => typeof code === 'string')
+    .map((code) => ({ code, label: catalogue.countryName(code) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
+}

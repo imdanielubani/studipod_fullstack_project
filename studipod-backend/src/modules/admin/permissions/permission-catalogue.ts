@@ -22,6 +22,11 @@ export const PERMISSION_CATALOGUE = [
     description: 'Change the exam catalogue, professions, taxonomy and candidate requests',
   },
   { key: 'matching.view', description: 'See matching settings and outcomes' },
+  {
+    key: 'matching.manage',
+    description:
+      'Change the matching rules: score weights, ratings, Discover defaults and request limits',
+  },
   { key: 'bookings.view', description: 'See study sessions and bookings' },
   { key: 'groups.view', description: 'See study groups' },
   { key: 'video.view', description: 'See video session records' },
@@ -73,4 +78,5 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'security.view',
   'audit.view',
   'emails.manage',
+  'matching.manage',
 ]);

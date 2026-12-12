@@ -51,24 +51,25 @@ model Administrator {
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles                AdministratorRole[]        @relation("AdministratorRoles")
-  rolesAssigned        AdministratorRole[]        @relation("RoleAssigner")
-  signInChallenges     AdminSignInChallenge[]
-  sessions             AdminSession[]
-  passwordResetTokens  AdminPasswordResetToken[]
-  accessRequests       AdminAccessRequest[]
-  auditLogs            AuditLog[]
-  signInReports        AdminSignInReport[]
-  catalogueExams       CatalogueExam[]            @relation("CatalogueExamEditor")
-  catalogueProfessions CatalogueProfession[]      @relation("CatalogueProfessionEditor")
-  catalogueRequests    CatalogueRequest[]         @relation("CatalogueRequestResolver")
-  catalogueImports     CatalogueImport[]
-  supportTickets       SupportTicket[]            @relation("SupportTicketAssignee")
-  userActions          AdminUserActionChallenge[]
-  contactReveals       AdminContactReveal[]
-  deactivationsDecided UserDeactivationRequest[]  @relation("DeactivationDecider")
-  emailBrandingEdits   EmailBranding[]            @relation("EmailBrandingEditor")
-  emailTemplateEdits   EmailTemplateOverride[]    @relation("EmailTemplateEditor")
+  roles                 AdministratorRole[]        @relation("AdministratorRoles")
+  rolesAssigned         AdministratorRole[]        @relation("RoleAssigner")
+  signInChallenges      AdminSignInChallenge[]
+  sessions              AdminSession[]
+  passwordResetTokens   AdminPasswordResetToken[]
+  accessRequests        AdminAccessRequest[]
+  auditLogs             AuditLog[]
+  signInReports         AdminSignInReport[]
+  catalogueExams        CatalogueExam[]            @relation("CatalogueExamEditor")
+  catalogueProfessions  CatalogueProfession[]      @relation("CatalogueProfessionEditor")
+  catalogueRequests     CatalogueRequest[]         @relation("CatalogueRequestResolver")
+  catalogueImports      CatalogueImport[]
+  supportTickets        SupportTicket[]            @relation("SupportTicketAssignee")
+  userActions           AdminUserActionChallenge[]
+  contactReveals        AdminContactReveal[]
+  deactivationsDecided  UserDeactivationRequest[]  @relation("DeactivationDecider")
+  emailBrandingEdits    EmailBranding[]            @relation("EmailBrandingEditor")
+  emailTemplateEdits    EmailTemplateOverride[]    @relation("EmailTemplateEditor")
+  matchingSettingsEdits MatchingSettings[]         @relation("MatchingSettingsEditor")
 
   @@map("administrators")
 }
@@ -335,6 +336,15 @@ model User {
   deactivationRequest UserDeactivationRequest?
   adminActions        AdminUserActionChallenge[]
   contactReveals      AdminContactReveal[]
+  requestsSent        ConnectionRequest[]        @relation("RequestSender")
+  requestsReceived    ConnectionRequest[]        @relation("RequestRecipient")
+  partnershipsAsA     Partnership[]              @relation("PartnerA")
+  partnershipsAsB     Partnership[]              @relation("PartnerB")
+  blocksMade          UserBlock[]                @relation("BlockMadeBy")
+  blocksReceived      UserBlock[]                @relation("BlockAgainst")
+  reportsMade         UserReport[]               @relation("ReportMadeBy")
+  reportsReceived     UserReport[]               @relation("ReportAgainst")
+  matchingEvents      MatchingEvent[]
 
   @@index([status, createdAt])
   @@map("users")
@@ -894,4 +904,156 @@ model EmailTemplateOverride {
 
   @@index([updatedById])
   @@map("email_template_overrides")
+}
+
+/// Matching rules (admin Matching › Configuration). One row with id 1; no row means
+/// the defaults in code (src/modules/matching/matching.constants.ts).
+model MatchingSettings {
+  id          Int      @id @default(1) @db.SmallInt
+  /// Every rule, validated by the API before saving; keys missing here use the defaults.
+  rules       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Administrator? @relation("MatchingSettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("matching_settings")
+}
+
+enum ConnectionRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  /// Not answered before expires_at. Pending rows past it are swept to this lazily.
+  EXPIRED
+}
+
+/// Find partners › Connect: one candidate asking another to study together.
+model ConnectionRequest {
+  id           String                  @id @default(uuid(7)) @db.Uuid
+  senderId     String                  @map("sender_id") @db.Uuid
+  recipientId  String                  @map("recipient_id") @db.Uuid
+  examId       String                  @map("exam_id") @db.VarChar(80)
+  /// The match score when the request was sent.
+  matchPercent Int                     @map("match_percent") @db.SmallInt
+  /// Private to the two candidates; never returned to administrators.
+  note         String?                 @db.VarChar(1000)
+  status       ConnectionRequestStatus @default(PENDING)
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime                @map("expires_at") @db.Timestamptz(3)
+  respondedAt  DateTime?               @map("responded_at") @db.Timestamptz(3)
+
+  sender      User         @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User         @relation("RequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  partnership Partnership?
+
+  @@index([senderId, createdAt])
+  @@index([recipientId, status])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("connection_requests")
+}
+
+/// Two candidates who are study partners. user_a_id < user_b_id; active while ended_at is null.
+model Partnership {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userAId   String    @map("user_a_id") @db.Uuid
+  userBId   String    @map("user_b_id") @db.Uuid
+  requestId String?   @unique @map("request_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(3)
+  endedById String?   @map("ended_by_id") @db.Uuid
+
+  userA   User               @relation("PartnerA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB   User               @relation("PartnerB", fields: [userBId], references: [id], onDelete: Cascade)
+  request ConnectionRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  @@index([userAId, endedAt])
+  @@index([userBId, endedAt])
+  @@index([createdAt])
+  @@index([endedAt])
+  @@map("partnerships")
+}
+
+enum UserBlockSource {
+  PARTNERS
+  DISCOVER
+  PROFILE
+  MESSAGES
+  REQUESTS
+}
+
+/// One candidate blocking another: neither sees the other in Discover, and they can't connect.
+model UserBlock {
+  blockerId String          @map("blocker_id") @db.Uuid
+  blockedId String          @map("blocked_id") @db.Uuid
+  source    UserBlockSource
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  blocker User @relation("BlockMadeBy", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockAgainst", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@index([createdAt])
+  @@map("user_blocks")
+}
+
+enum UserReportReason {
+  OFFENSIVE
+  HARASSMENT
+  NO_SHOW
+  FAKE
+  SPAM
+  OTHER
+}
+
+enum UserReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
+/// A candidate reporting another. Confidential: the reported candidate never sees who sent it.
+model UserReport {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  reporterId String           @map("reporter_id") @db.Uuid
+  reportedId String           @map("reported_id") @db.Uuid
+  reason     UserReportReason
+  details    String?          @db.VarChar(500)
+  /// Where it was sent from, for example "partners".
+  source     String           @db.VarChar(40)
+  status     UserReportStatus @default(OPEN)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reporter User @relation("ReportMadeBy", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported User @relation("ReportAgainst", fields: [reportedId], references: [id], onDelete: Cascade)
+
+  @@index([reportedId, status])
+  @@index([reporterId])
+  @@index([createdAt])
+  @@map("user_reports")
+}
+
+enum MatchingEventKind {
+  DISCOVER_VIEWED
+  PROFILE_VIEWED
+  LIMIT_REACHED
+}
+
+/// Steps candidates take in Find partners, for the admin Matching › Activity funnel.
+model MatchingEvent {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  kind      MatchingEventKind
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([kind, createdAt])
+  @@index([userId, kind, createdAt])
+  @@map("matching_events")
 }

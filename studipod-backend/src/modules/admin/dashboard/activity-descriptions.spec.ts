@@ -49,6 +49,12 @@ describe('describeActivity', () => {
     expect(describeActivity('admin.emails.test_sent', { name: 'Verify email' }, null)).toBeNull();
   });
 
+  it('describes matching rule changes', () => {
+    expect(
+      describeActivity('admin.matching.settings_updated', { changed: ['weights'] }, null),
+    ).toBe('Changed the matching rules');
+  });
+
   it('leaves out noise', () => {
     expect(describeActivity('admin.auth.sign_in.code_sent', null, null)).toBeNull();
     expect(describeActivity('catalogue.unknown.thing', null, null)).toBeNull();

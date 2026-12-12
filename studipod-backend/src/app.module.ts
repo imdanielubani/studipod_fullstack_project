@@ -15,6 +15,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AdminCatalogueModule } from './modules/admin/catalogue/admin-catalogue.module';
 import { AdminDashboardModule } from './modules/admin/dashboard/admin-dashboard.module';
 import { AdminEmailsModule } from './modules/admin/emails/admin-emails.module';
+import { AdminMatchingModule } from './modules/admin/matching/admin-matching.module';
 import { AdminUsersModule } from './modules/admin/users/admin-users.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
@@ -56,6 +57,7 @@ const MS_PER_SECOND = 1000;
     AdminDashboardModule,
     AdminUsersModule,
     AdminEmailsModule,
+    AdminMatchingModule,
     AuthenticationModule,
     GatewayModule,
     HealthModule,

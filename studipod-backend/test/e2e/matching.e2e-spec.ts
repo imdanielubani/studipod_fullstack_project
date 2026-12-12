@@ -1,0 +1,663 @@
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { LightMyRequestResponse } from 'fastify';
+import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { MatchingSettingsService } from '../../src/modules/matching/matching-settings.service';
+import {
+  createTestApp,
+  DASHBOARD_ORIGIN,
+  resetState,
+  seedAdministrator,
+  type TestApp,
+} from './support/test-app';
+
+const API = '/api/v1';
+const ADMIN = 'grace.hopper@studipod.com';
+const VIEWER = 'katherine.johnson@studipod.com';
+const PASSWORD = 'violet-harbour-lantern-92';
+const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
+const EXAM = 'gb-final-frca';
+const DAYS = {
+  days: [
+    { date: '2027-09-14', slot: 'evening', start: '18:00', end: '21:00' },
+    { date: '2027-09-16', slot: 'evening', start: '18:00', end: '21:00' },
+  ],
+};
+
+// Each test signs up and onboards several candidates through the API.
+jest.setTimeout(60_000);
+
+let t: TestApp;
+let sessions: CandidateSessionService;
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+function call(
+  method: Method,
+  path: string,
+  token?: string,
+  body?: object,
+): Promise<LightMyRequestResponse> {
+  return t.app.inject({
+    method,
+    url: `${API}${path}`,
+    headers: {
+      origin: DASHBOARD_ORIGIN,
+      'x-request-id': `e2e-${Math.random().toString(36).slice(2, 10)}`,
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
+  });
+}
+const data = <T>(response: LightMyRequestResponse): T => response.json<{ data: T }>().data;
+const errorOf = (response: LightMyRequestResponse) =>
+  response.json<{
+    error: {
+      code: string;
+      meta?: Record<string, unknown>;
+      details?: { field: string; issue: string }[];
+    };
+  }>().error;
+
+interface Person {
+  id: string;
+  token: string;
+}
+
+/** A verified candidate who finished onboarding on the Final FRCA in London. */
+async function candidate(
+  firstName: string,
+  lastName: string,
+  steps: Record<string, object> = {},
+): Promise<Person> {
+  const user = await t.prisma.user.create({
+    data: {
+      email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`,
+      firstName,
+      lastName,
+      emailVerifiedAt: new Date(),
+    },
+  });
+  const token = (await sessions.start(user, CONTEXT, { persistent: true })).view.accessToken;
+  const answers: Record<string, object> = {
+    location: {
+      countries: ['GB'],
+      homeCountry: 'GB',
+      regionId: 'london',
+      timezone: 'Europe/London',
+    },
+    exam: { exams: [{ examId: EXAM, month: '2027-09' }] },
+    profession: { professionId: 'medical-doctor', educationLevelId: null },
+    subjects: { subjects: ['Physiology', 'Pharmacology'], weakAreas: ['Pharmacology'] },
+    'study-style': { languages: ['en'], sessionMinutes: 60, partnerLevel: 'any' },
+    'exam-days': DAYS,
+    ...steps,
+  };
+  for (const [step, answer] of Object.entries(answers)) {
+    const saved = await call('PUT', `/onboarding/steps/${step}`, token, answer);
+    expect(saved.statusCode).toBe(200);
+  }
+  expect((await call('POST', '/onboarding/finish', token)).statusCode).toBe(200);
+  return { id: user.id, token };
+}
+
+async function signIn(email: string): Promise<string> {
+  const challenge = await call('POST', '/admin/auth/sign-in', undefined, {
+    email,
+    password: PASSWORD,
+  });
+  const verified = await call('POST', '/admin/auth/sign-in/verify', undefined, {
+    challengeId: data<{ challengeId: string }>(challenge).challengeId,
+    code: t.email.lastCodeFor(email),
+  });
+  return data<{ accessToken: string }>(verified).accessToken;
+}
+
+async function admin(email = ADMIN, roles?: string[]): Promise<string> {
+  await seedAdministrator(t, {
+    email,
+    password: PASSWORD,
+    firstName: 'Daniel',
+    lastName: 'Ubani',
+    ...(roles ? { roles } : {}),
+  });
+  return signIn(email);
+}
+
+async function viewerRole(): Promise<string> {
+  const role = await t.prisma.role.upsert({
+    where: { key: 'matching-viewer' },
+    create: { key: 'matching-viewer', name: 'Matching viewer', description: 'Test' },
+    update: {},
+  });
+  await t.prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
+  const found = await t.prisma.permission.findMany({
+    where: { key: { in: ['matching.view', 'users.view'] } },
+  });
+  await t.prisma.rolePermission.createMany({
+    data: found.map((p) => ({ roleId: role.id, permissionId: p.id })),
+  });
+  return role.key;
+}
+
+async function settingsWith(token: string, changes: Record<string, unknown>) {
+  const current = data<{ settings: Record<string, unknown> }>(
+    await call('GET', '/admin/matching/settings', token),
+  );
+  return call('PUT', '/admin/matching/settings', token, { ...current.settings, ...changes });
+}
+
+const names = (response: LightMyRequestResponse) =>
+  data<{ items: { name: string }[] }>(response).items.map((item) => item.name);
+const discover = (token: string, query = '') =>
+  call('GET', `/partners/discover?examId=${EXAM}${query}`, token);
+
+beforeAll(async () => {
+  t = await createTestApp();
+  sessions = t.app.get(CandidateSessionService);
+}, 60_000);
+afterAll(async () => {
+  await t.app.close();
+});
+beforeEach(async () => {
+  await resetState(t);
+  t.app.get(MatchingSettingsService).invalidate();
+});
+
+describe('Find partners', () => {
+  it('needs a candidate access token', async () => {
+    expect((await call('GET', '/partners/overview')).statusCode).toBe(401);
+    expect((await call('GET', `/partners/discover?examId=${EXAM}`)).statusCode).toBe(401);
+  });
+
+  it('discovers, requests, accepts, lists and removes a partner', async () => {
+    const chidi = await candidate('Chidi', 'Obi');
+    await candidate('Sarah', 'King', {
+      location: {
+        countries: ['GB'],
+        homeCountry: 'GB',
+        regionId: 'north-west',
+        timezone: 'Europe/London',
+      },
+    });
+    await candidate('Hidden', 'Person', {
+      visibility: {
+        visibility: 'invite-only',
+        showProfession: true,
+        showEducationLevel: true,
+        showExamDate: true,
+      },
+    });
+    await candidate('Other', 'Exam', {
+      exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+    });
+    const amara = await candidate('Amara', 'Okafor');
+
+    const overview = data<{
+      myExams: { id: string; name: string }[];
+      allowance: { limit: number; used: number };
+      rules: { noteMaxLength: number; requestExpiryDays: number };
+      counts: { partners: number; received: number };
+      options: { countries: { code: string }[] };
+    }>(await call('GET', '/partners/overview', amara.token));
+    expect(overview.myExams).toEqual([{ id: EXAM, name: 'Final FRCA' }]);
+    expect(overview).toMatchObject({
+      allowance: { limit: 5, used: 0 },
+      rules: { noteMaxLength: 300, requestExpiryDays: 7 },
+      counts: { partners: 0, received: 0 },
+    });
+    expect(overview.options.countries.map((c) => c.code)).toEqual(['GB']);
+
+    const page = data<{
+      total: number;
+      items: { id: string; name: string; match: number; relation: string; reasons: unknown[] }[];
+    }>(await discover(amara.token, '&sort=best&matchSchedule=true&timezone=near'));
+    expect(page.total).toBe(2);
+    expect(page.items.map((item) => item.name).sort()).toEqual(['Chidi Obi', 'Sarah King']);
+    expect(page.items[0]).toMatchObject({ relation: 'none', match: 85, rating: 'excellent' });
+    expect(page.items[0]?.reasons.length).toBeGreaterThan(0);
+    expect(names(await discover(amara.token, '&q=sarah'))).toEqual(['Sarah King']);
+    const wrongExam = await call('GET', '/partners/discover?examId=gb-primary-frca', amara.token);
+    expect(wrongExam.statusCode).toBe(400);
+
+    const profile = data<{ factors: unknown[]; exam: { name: string; date: string } }>(
+      await call('GET', `/partners/candidates/${chidi.id}`, amara.token),
+    );
+    expect(profile.factors).toHaveLength(6);
+    expect(profile.exam).toEqual({ id: EXAM, name: 'Final FRCA', date: 'Sep 2027' });
+    const hidden = await t.prisma.user.findFirstOrThrow({ where: { firstName: 'Hidden' } });
+    expect((await call('GET', `/partners/candidates/${hidden.id}`, amara.token)).statusCode).toBe(
+      404,
+    );
+
+    const sent = await call('POST', '/partners/requests', amara.token, {
+      recipientId: chidi.id,
+      examId: EXAM,
+      note: 'Hi Chidi, shall we practise on Tuesdays?',
+    });
+    expect(sent.statusCode).toBe(201);
+    const again = await call('POST', '/partners/requests', amara.token, {
+      recipientId: chidi.id,
+      examId: EXAM,
+    });
+    expect(errorOf(again).code).toBe('ALREADY_REQUESTED');
+    const back = await call('POST', '/partners/requests', chidi.token, {
+      recipientId: amara.id,
+      examId: EXAM,
+    });
+    expect(errorOf(back).code).toBe('ALREADY_REQUESTED');
+    const requested = data<{ items: { id: string; relation: string }[] }>(
+      await discover(amara.token),
+    );
+    expect(requested.items.find((item) => item.id === chidi.id)?.relation).toBe('requested');
+
+    const inbox = data<{
+      received: { id: string; note: string; candidate: { name: string } }[];
+      sent: unknown[];
+    }>(await call('GET', '/partners/requests', chidi.token));
+    expect(inbox.received).toHaveLength(1);
+    expect(inbox.received[0]).toMatchObject({
+      note: 'Hi Chidi, shall we practise on Tuesdays?',
+      candidate: { name: 'Amara Okafor' },
+    });
+    expect(
+      data<{ sent: unknown[] }>(await call('GET', '/partners/requests', amara.token)).sent,
+    ).toHaveLength(1);
+
+    const requestId = inbox.received[0]?.id ?? '';
+    const accepted = await call('POST', `/partners/requests/${requestId}/accept`, chidi.token);
+    expect(accepted.statusCode).toBe(201);
+    expect(data<{ name: string; examName: string }>(accepted)).toMatchObject({
+      name: 'Amara Okafor',
+      examName: 'Final FRCA',
+    });
+    expect(
+      (await call('POST', `/partners/requests/${requestId}/accept`, chidi.token)).statusCode,
+    ).toBe(409);
+
+    expect(names(await call('GET', '/partners', amara.token))).toEqual(['Chidi Obi']);
+    expect(names(await discover(amara.token))).toEqual(['Sarah King']);
+    const connected = await call('POST', '/partners/requests', amara.token, {
+      recipientId: chidi.id,
+      examId: EXAM,
+    });
+    expect(errorOf(connected).code).toBe('ALREADY_CONNECTED');
+    expect(
+      data<{ relation: string }>(await call('GET', `/partners/candidates/${chidi.id}`, amara.token))
+        .relation,
+    ).toBe('connected');
+
+    expect((await call('DELETE', `/partners/${chidi.id}`, amara.token)).statusCode).toBe(204);
+    expect(names(await call('GET', '/partners', chidi.token))).toEqual([]);
+    expect((await call('DELETE', `/partners/${chidi.id}`, amara.token)).statusCode).toBe(404);
+  });
+
+  it('keeps the note limit, the cooldown after a decline and the weekly allowance', async () => {
+    const token = await admin();
+    expect(
+      (await settingsWith(token, { weeklyRequestLimit: 2, noteMaxLength: 50 })).statusCode,
+    ).toBe(200);
+    const sarah = await candidate('Sarah', 'King');
+    const chidi = await candidate('Chidi', 'Obi');
+    const grace = await candidate('Grace', 'Adeyemi');
+    const amara = await candidate('Amara', 'Okafor');
+
+    const long = await call('POST', '/partners/requests', amara.token, {
+      recipientId: sarah.id,
+      examId: EXAM,
+      note: 'x'.repeat(51),
+    });
+    expect(errorOf(long).details).toEqual([{ field: 'note', issue: 'too_long' }]);
+
+    expect(
+      (
+        await call('POST', '/partners/requests', amara.token, {
+          recipientId: sarah.id,
+          examId: EXAM,
+        })
+      ).statusCode,
+    ).toBe(201);
+    const [received] = data<{ received: { id: string }[] }>(
+      await call('GET', '/partners/requests', sarah.token),
+    ).received;
+    expect(
+      (await call('POST', `/partners/requests/${received?.id}/decline`, sarah.token)).statusCode,
+    ).toBe(204);
+    const cooldown = await call('POST', '/partners/requests', amara.token, {
+      recipientId: sarah.id,
+      examId: EXAM,
+    });
+    expect(errorOf(cooldown).code).toBe('REQUEST_COOLDOWN');
+
+    expect(
+      (
+        await call('POST', '/partners/requests', amara.token, {
+          recipientId: chidi.id,
+          examId: EXAM,
+        })
+      ).statusCode,
+    ).toBe(201);
+    const limited = await call('POST', '/partners/requests', amara.token, {
+      recipientId: grace.id,
+      examId: EXAM,
+    });
+    expect(limited.statusCode).toBe(429);
+    expect(errorOf(limited)).toMatchObject({
+      code: 'REQUEST_LIMIT_REACHED',
+      meta: { limit: 2, used: 2 },
+    });
+    expect(await t.prisma.matchingEvent.count({ where: { kind: 'LIMIT_REACHED' } })).toBe(1);
+
+    const [sentToChidi] = data<{ sent: { id: string }[] }>(
+      await call('GET', '/partners/requests', amara.token),
+    ).sent;
+    expect(
+      (await call('DELETE', `/partners/requests/${sentToChidi?.id}`, amara.token)).statusCode,
+    ).toBe(204);
+    expect(
+      data<{ allowance: { used: number } }>(await call('GET', '/partners/overview', amara.token))
+        .allowance.used,
+    ).toBe(2);
+
+    await t.prisma.user.update({ where: { id: amara.id }, data: { emailVerifiedAt: null } });
+    const unverified = await call('POST', '/partners/requests', amara.token, {
+      recipientId: grace.id,
+      examId: EXAM,
+    });
+    expect(errorOf(unverified).code).toBe('EMAIL_NOT_VERIFIED');
+  });
+
+  it('expires requests past their expiry', async () => {
+    const chidi = await candidate('Chidi', 'Obi');
+    const amara = await candidate('Amara', 'Okafor');
+    await call('POST', '/partners/requests', amara.token, { recipientId: chidi.id, examId: EXAM });
+    await t.prisma.connectionRequest.updateMany({
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    expect(
+      data<{ received: unknown[] }>(await call('GET', '/partners/requests', chidi.token)).received,
+    ).toEqual([]);
+    expect((await t.prisma.connectionRequest.findFirstOrThrow()).status).toBe('EXPIRED');
+  });
+
+  it('hides blocked people both ways, lists blocks and takes reports', async () => {
+    const chidi = await candidate('Chidi', 'Obi');
+    const amara = await candidate('Amara', 'Okafor');
+    await call('POST', '/partners/requests', chidi.token, { recipientId: amara.id, examId: EXAM });
+
+    expect(
+      (
+        await call('POST', '/partners/blocks', amara.token, {
+          userId: chidi.id,
+          source: 'requests',
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(names(await discover(amara.token))).toEqual([]);
+    expect(names(await discover(chidi.token))).toEqual([]);
+    expect((await call('GET', `/partners/candidates/${chidi.id}`, amara.token)).statusCode).toBe(
+      404,
+    );
+    expect((await t.prisma.connectionRequest.findFirstOrThrow()).status).toBe('WITHDRAWN');
+    const blocks = data<{ items: { name: string; source: string }[] }>(
+      await call('GET', '/partners/blocks', amara.token),
+    );
+    expect(blocks.items).toEqual([
+      expect.objectContaining({ name: 'Chidi Obi', source: 'requests' }),
+    ]);
+
+    expect((await call('DELETE', `/partners/blocks/${chidi.id}`, amara.token)).statusCode).toBe(
+      204,
+    );
+    expect(names(await discover(amara.token))).toEqual(['Chidi Obi']);
+
+    const report = await call('POST', '/partners/reports', amara.token, {
+      userId: chidi.id,
+      reason: 'no-show',
+      details: 'Missed three sessions.',
+      alsoBlock: true,
+    });
+    expect(report.statusCode).toBe(204);
+    expect(await t.prisma.userReport.findFirstOrThrow()).toMatchObject({
+      reason: 'NO_SHOW',
+      status: 'OPEN',
+      reporterId: amara.id,
+    });
+    expect(
+      await t.prisma.userBlock.count({ where: { blockerId: amara.id, source: 'PARTNERS' } }),
+    ).toBe(1);
+    const self = await call('POST', '/partners/reports', amara.token, {
+      userId: amara.id,
+      reason: 'spam',
+      alsoBlock: false,
+    });
+    expect(self.statusCode).toBe(400);
+  });
+});
+
+describe('Admin matching', () => {
+  it('reads and checks the rules, saves them and audits the change', async () => {
+    const token = await admin();
+    const initial = data<{ settings: { weights: Record<string, number> }; updatedBy: null }>(
+      await call('GET', '/admin/matching/settings', token),
+    );
+    expect(initial.settings.weights.exam).toBe(25);
+    expect(initial.updatedBy).toBeNull();
+
+    const bad = await settingsWith(token, {
+      weights: {
+        exam: 50,
+        availability: 25,
+        subjects: 15,
+        weakAreas: 15,
+        profession: 10,
+        timezone: 10,
+      },
+      minimumScore: 70,
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(errorOf(bad).details).toEqual([
+      { field: 'weights', issue: 'sum' },
+      { field: 'minimumScore', issue: 'below_good' },
+    ]);
+    const malformed = await call('PUT', '/admin/matching/settings', token, { weights: 'heavy' });
+    expect(malformed.statusCode).toBe(400);
+
+    const saved = await settingsWith(token, { minimumScore: 30, sortOptions: ['best', 'online'] });
+    expect(
+      data<{ settings: { minimumScore: number }; updatedBy: { name: string } }>(saved),
+    ).toMatchObject({
+      settings: { minimumScore: 30 },
+      updatedBy: { name: 'Daniel Ubani' },
+    });
+    const audit = await t.prisma.auditLog.findFirstOrThrow({
+      where: { action: 'admin.matching.settings_updated' },
+    });
+    expect(audit.metadata).toEqual({ changed: ['minimumScore', 'sortOptions'] });
+    const amara = await candidate('Amara', 'Okafor');
+    expect(
+      data<{ rules: { sortOptions: string[] } }>(
+        await call('GET', '/partners/overview', amara.token),
+      ).rules.sortOptions,
+    ).toEqual(['best', 'online']);
+  });
+
+  it('needs matching.manage to change the rules', async () => {
+    const token = await admin(VIEWER, [await viewerRole()]);
+    expect((await call('GET', '/admin/matching/settings', token)).statusCode).toBe(200);
+    expect((await settingsWith(token, { pageSize: 12 })).statusCode).toBe(403);
+  });
+
+  it('explains a pair in the Match checker, with a draft preview', async () => {
+    const token = await admin();
+    const amara = await candidate('Amara', 'Okafor');
+    const hidden = await candidate('Hidden', 'Person', {
+      visibility: {
+        visibility: 'invite-only',
+        showProfession: true,
+        showEducationLevel: true,
+        showExamDate: true,
+      },
+    });
+    type Check = {
+      first: { name: string; email: string };
+      percent: number;
+      factors: { key: string; contribution: number }[];
+      firstSeesSecond: { visible: boolean; reasons: string[] };
+      secondSeesFirst: { visible: boolean };
+    };
+    const check = data<Check>(
+      await call('POST', '/admin/matching/check', token, {
+        firstUserId: amara.id,
+        secondUserId: hidden.id,
+      }),
+    );
+    expect(check.first).toEqual(
+      expect.objectContaining({ name: 'Amara Okafor', email: 'a•••@e•••.com' }),
+    );
+    expect(check.percent).toBeGreaterThan(0);
+    expect(check.factors).toHaveLength(6);
+    expect(check.firstSeesSecond).toEqual({ visible: false, reasons: ['They chose invite only'] });
+    expect(check.secondSeesFirst.visible).toBe(true);
+
+    const current = data<{ settings: Record<string, unknown> }>(
+      await call('GET', '/admin/matching/settings', token),
+    ).settings;
+    const draft = {
+      ...current,
+      minimumScore: 59,
+      ratings: { excellent: 99, veryGood: 98, good: 97 },
+    };
+    const preview = data<Check>(
+      await call('POST', '/admin/matching/check', token, {
+        firstUserId: amara.id,
+        secondUserId: hidden.id,
+        settings: draft,
+      }),
+    );
+    expect(preview.percent).toBe(check.percent);
+    expect(
+      (
+        await call('POST', '/admin/matching/check', token, {
+          firstUserId: amara.id,
+          secondUserId: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e',
+        })
+      ).statusCode,
+    ).toBe(404);
+  });
+
+  it('reports activity, the request log without notes, the CSV and a user’s matching', async () => {
+    const token = await admin();
+    const chidi = await candidate('Chidi', 'Obi');
+    const amara = await candidate('Amara', 'Okafor');
+    await discover(amara.token);
+    await call('GET', `/partners/candidates/${chidi.id}`, amara.token);
+    await call('POST', '/partners/requests', amara.token, {
+      recipientId: chidi.id,
+      examId: EXAM,
+      note: 'Private words',
+    });
+    const [received] = data<{ received: { id: string }[] }>(
+      await call('GET', '/partners/requests', chidi.token),
+    ).received;
+    await call('POST', `/partners/requests/${received?.id}/accept`, chidi.token);
+
+    type Activity = {
+      totals: { sent: number; accepted: number; acceptanceRate: number; newConnections: number };
+      funnel: { key: string; users: number }[];
+      daily: { sent: number }[];
+      scoreBands: { band: string; sent: number }[];
+      exams: { examId: string; candidates: number; withoutMatches: number }[];
+    };
+    const activity = data<Activity>(await call('GET', '/admin/matching/activity?period=7d', token));
+    expect(activity.totals).toMatchObject({
+      sent: 1,
+      accepted: 1,
+      acceptanceRate: 1,
+      newConnections: 1,
+    });
+    expect(activity.funnel.map((step) => step.users)).toEqual([1, 1, 1, 1]);
+    expect(activity.daily).toHaveLength(7);
+    expect(activity.daily.reduce((sum, day) => sum + day.sent, 0)).toBe(1);
+    expect(activity.scoreBands.find((band) => band.band === 'excellent')?.sent).toBe(1);
+    expect(activity.exams).toEqual([
+      { examId: EXAM, name: 'Final FRCA', candidates: 2, withoutMatches: 0 },
+    ]);
+    expect((await call('GET', '/admin/matching/activity?period=1y', token)).statusCode).toBe(400);
+
+    const log = data<{ items: Record<string, unknown>[]; total: number }>(
+      await call('GET', '/admin/matching/requests?status=accepted&q=chidi', token),
+    );
+    expect(log.total).toBe(1);
+    expect(log.items[0]).toMatchObject({
+      sender: { name: 'Amara Okafor' },
+      recipient: { name: 'Chidi Obi' },
+      status: 'accepted',
+      hasNote: true,
+    });
+    expect(log.items[0]).not.toHaveProperty('note');
+    expect(JSON.stringify(log)).not.toContain('Private words');
+    expect(
+      data<{ total: number }>(await call('GET', '/admin/matching/requests?status=pending', token))
+        .total,
+    ).toBe(0);
+
+    const csv = await call('GET', '/admin/matching/requests/export', token);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.body.split('\r\n')[0]).toBe(
+      'Request ID,Sender,Recipient,Exam,Match %,Status,Sent,Answered,Expires,Has note',
+    );
+    expect(csv.body).toContain('Amara Okafor,Chidi Obi,Final FRCA');
+    expect(csv.body).not.toContain('Private words');
+
+    const mine = data<{
+      allowance: { used: number; limit: number };
+      partners: { name: string }[];
+      requests: { direction: string; status: string; otherUser: { name: string } }[];
+      exams: { name: string }[];
+    }>(await call('GET', `/admin/users/${amara.id}/matching`, token));
+    expect(mine).toMatchObject({
+      allowance: { used: 1, limit: 5 },
+      partners: [{ name: 'Chidi Obi' }],
+      requests: [{ direction: 'sent', status: 'accepted', otherUser: { name: 'Chidi Obi' } }],
+      exams: [{ name: 'Final FRCA' }],
+    });
+    expect((await call('GET', '/admin/users/nope/matching', token)).statusCode).toBe(404);
+  });
+
+  it('documents every endpoint under its tag', () => {
+    const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
+    const expected: Record<string, [string, string[]]> = {
+      '/api/v1/partners/overview': ['Find partners', ['get']],
+      '/api/v1/partners/discover': ['Find partners', ['get']],
+      '/api/v1/partners/candidates/{id}': ['Find partners', ['get']],
+      '/api/v1/partners/requests': ['Find partners', ['get', 'post']],
+      '/api/v1/partners/requests/{id}/accept': ['Find partners', ['post']],
+      '/api/v1/partners/requests/{id}/decline': ['Find partners', ['post']],
+      '/api/v1/partners/requests/{id}': ['Find partners', ['delete']],
+      '/api/v1/partners': ['Find partners', ['get']],
+      '/api/v1/partners/{userId}': ['Find partners', ['delete']],
+      '/api/v1/partners/blocks': ['Find partners', ['get', 'post']],
+      '/api/v1/partners/blocks/{userId}': ['Find partners', ['delete']],
+      '/api/v1/partners/reports': ['Find partners', ['post']],
+      '/api/v1/admin/matching/settings': ['Admin matching', ['get', 'put']],
+      '/api/v1/admin/matching/check': ['Admin matching', ['post']],
+      '/api/v1/admin/matching/activity': ['Admin matching', ['get']],
+      '/api/v1/admin/matching/requests': ['Admin matching', ['get']],
+      '/api/v1/admin/matching/requests/export': ['Admin matching', ['get']],
+      '/api/v1/admin/users/{id}/matching': ['Admin matching', ['get']],
+    };
+    for (const [path, [tag, methods]] of Object.entries(expected)) {
+      const item = document.paths[path] as Record<string, { tags?: string[] }> | undefined;
+      expect(item).toBeDefined();
+      for (const method of methods) expect(item?.[method]?.tags).toEqual([tag]);
+    }
+    const send = (
+      document.paths['/api/v1/partners/requests'] as Record<
+        string,
+        { responses: Record<string, unknown> }
+      >
+    ).post;
+    expect(Object.keys(send?.responses ?? {})).toEqual(
+      expect.arrayContaining(['201', '400', '401', '403', '404', '409', '429']),
+    );
+  });
+});

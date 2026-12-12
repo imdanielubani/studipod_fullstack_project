@@ -1,0 +1,52 @@
+import type { CatalogueSnapshot } from '../catalogue/catalogue-snapshot';
+import type { MatchingSettings } from './matching.constants';
+import type { FactorScore, MatchAnswers, ScoreContext } from './match-score';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SLOT_PLURALS = { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings' } as const;
+const MOST_DAYS_SHOWN = 3;
+const MOST_CHECK_REASONS = 2;
+/** A factor this weak is not a reason to connect. */
+const WEAKEST_REASON = 60;
+
+/** "Tue & Thu evenings" from the exam days they chose, or null when they chose none. */
+export function availabilityDays(answers: MatchAnswers): string | null {
+  const days = answers['exam-days']?.days ?? [];
+  if (days.length === 0) return null;
+  const weekdays = [...new Set(days.map((day) => new Date(`${day.date}T00:00:00Z`).getUTCDay()))]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .slice(0, MOST_DAYS_SHOWN)
+    .map((index) => WEEKDAYS[index]);
+  const slots = [...new Set(days.map((day) => day.slot))];
+  const slot = slots.length === 1 && slots[0] ? ` ${SLOT_PLURALS[slots[0]]}` : '';
+  return `${weekdays.join(' & ')}${slot}`;
+}
+
+export interface MatchReason {
+  readonly kind: 'check' | 'time';
+  readonly text: string;
+}
+
+/** Up to two strongest factors and when they are free: the lines on a Discover card. */
+export function reasonsFor(
+  factors: readonly FactorScore[],
+  weights: MatchingSettings['weights'],
+  theirs: MatchAnswers,
+): MatchReason[] {
+  const checks = factors
+    .filter((factor) => factor.key !== 'availability' && factor.score >= WEAKEST_REASON)
+    .sort((a, b) => b.score - a.score || weights[b.key] - weights[a.key])
+    .slice(0, MOST_CHECK_REASONS)
+    .map((factor): MatchReason => ({ kind: 'check', text: factor.detail }));
+  return [...checks, { kind: 'time', text: availabilityDays(theirs) ?? 'Flexible times' }];
+}
+
+/** The catalogue lookups the score needs. */
+export function scoreContext(catalogue: CatalogueSnapshot, now: Date): ScoreContext {
+  return {
+    now,
+    examName: (examId) => catalogue.exam(examId)?.name ?? examId,
+    professionGroup: (professionId) => catalogue.categoryOfProfession(professionId),
+    professionName: (professionId) => catalogue.profession(professionId)?.label ?? null,
+  };
+}

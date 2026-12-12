@@ -1,0 +1,264 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
+import { StrictRateLimit } from '../../common/decorators/strict-rate-limit.decorator';
+import { ApiDataResponse, ApiErrorResponses } from '../../common/swagger/api-docs';
+import { CandidateAuthGuard, CurrentCandidate } from '../candidate-auth/candidate-auth.guard';
+import type { AuthenticatedCandidate } from '../candidate-auth/candidate-session.service';
+import { BlockDto, DiscoverQueryDto, ReportDto, SendRequestDto } from './dto/partners.dto';
+import {
+  BlockListDoc,
+  CandidateProfileDoc,
+  DiscoverPageDoc,
+  PartnerDoc,
+  PartnerListDoc,
+  PartnersOverviewDoc,
+  RequestsDoc,
+  SentRequestDoc,
+} from './dto/partners.responses';
+import { PARTNERS_DOC_ERRORS as E } from './partners.docs';
+import { PartnerConnectionsService, type BlockedView } from './partner-connections.service';
+import {
+  PartnersDiscoverService,
+  type DiscoverPageView,
+  type PartnersOverviewView,
+} from './partners-discover.service';
+import {
+  PartnerRequestsService,
+  type RequestsView,
+  type SentRequestView,
+} from './partner-requests.service';
+import type { CandidateProfileView, PartnerView } from './partner-views';
+
+type Candidate = AuthenticatedCandidate;
+const ID_PARAM = (name: string) =>
+  ApiParam({ name, example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e' });
+const UUID = new ParseUUIDPipe();
+
+/**
+ * Find partners in the webapp: Discover, the profile popup, connection requests,
+ * My partners, and blocking and reporting. Rules (scores, limits, expiry) come from
+ * the admin Matching › Configuration page. Every route needs the candidate access token.
+ */
+@ApiTags('Find partners')
+@ApiBearerAuth('candidateAccessToken')
+@Controller({ path: 'partners', version: '1' })
+@UseGuards(CandidateAuthGuard)
+export class PartnersController {
+  constructor(
+    private readonly discovery: PartnersDiscoverService,
+    private readonly requests: PartnerRequestsService,
+    private readonly connections: PartnerConnectionsService,
+  ) {}
+
+  @Get('overview')
+  @ApiOperation({
+    summary: 'Find partners: set-up',
+    description:
+      'The candidate’s exams, filter choices, the rules from Matching › Configuration, this week’s request allowance and the counts on the tabs.',
+  })
+  @ApiDataResponse(HttpStatus.OK, PartnersOverviewDoc, 'Everything the page needs before listing.')
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  overview(@CurrentCandidate() candidate: Candidate): Promise<PartnersOverviewView> {
+    return this.discovery.overview(candidate.id);
+  }
+
+  @Get('discover')
+  @ApiOperation({
+    summary: 'Discover candidates',
+    description:
+      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Partners are left out; people with a pending request show it in `relation`.',
+  })
+  @ApiDataResponse(HttpStatus.OK, DiscoverPageDoc, 'One page of cards and the total.')
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
+  discover(
+    @CurrentCandidate() candidate: Candidate,
+    @Query() query: DiscoverQueryDto,
+  ): Promise<DiscoverPageView> {
+    return this.discovery.discover(candidate.id, query);
+  }
+
+  @Get('candidates/:id')
+  @ID_PARAM('id')
+  @ApiOperation({
+    summary: 'A candidate’s profile',
+    description:
+      'The profile popup with the compatibility breakdown. Hidden details (profession, level, exam date) are left out as the person chose.',
+  })
+  @ApiDataResponse(HttpStatus.OK, CandidateProfileDoc, 'The profile.')
+  @ApiErrorResponses(E.unauthenticated, E.partnerNotFound, E.rateLimited)
+  profile(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+  ): Promise<CandidateProfileView> {
+    return this.discovery.profile(candidate.id, id);
+  }
+
+  @Post('requests')
+  @StrictRateLimit()
+  @ApiOperation({
+    summary: 'Send a connection request',
+    description:
+      'Counts toward the weekly allowance. The request expires after the days set in Matching › Configuration.',
+  })
+  @ApiDataResponse(HttpStatus.CREATED, SentRequestDoc, 'Sent.')
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.emailNotVerified,
+    E.partnerNotFound,
+    E.alreadyConnected,
+    E.alreadyRequested,
+    E.cooldown,
+    E.limitReached,
+  )
+  send(
+    @CurrentCandidate() candidate: Candidate,
+    @Body() body: SendRequestDto,
+  ): Promise<SentRequestView> {
+    return this.requests.send(candidate.id, body);
+  }
+
+  @Get('requests')
+  @ApiOperation({
+    summary: 'Requests received and sent',
+    description: 'Only requests still waiting for a reply, newest first.',
+  })
+  @ApiDataResponse(HttpStatus.OK, RequestsDoc, 'Received and sent requests.')
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  listRequests(@CurrentCandidate() candidate: Candidate): Promise<RequestsView> {
+    return this.requests.list(candidate.id);
+  }
+
+  @Post('requests/:id/accept')
+  @ID_PARAM('id')
+  @ApiOperation({ summary: 'Accept a request', description: 'They become partners.' })
+  @ApiDataResponse(HttpStatus.CREATED, PartnerDoc, 'The new partner.')
+  @ApiErrorResponses(E.unauthenticated, E.requestNotFound, E.requestNotPending, E.rateLimited)
+  accept(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+  ): Promise<PartnerView> {
+    return this.requests.accept(candidate.id, id);
+  }
+
+  @Post('requests/:id/decline')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ID_PARAM('id')
+  @ApiOperation({
+    summary: 'Decline a request',
+    description: 'Private: the sender isn’t told why.',
+  })
+  @ApiNoContentResponse({ description: 'Declined.' })
+  @ApiErrorResponses(E.unauthenticated, E.requestNotFound, E.requestNotPending, E.rateLimited)
+  decline(@CurrentCandidate() candidate: Candidate, @Param('id', UUID) id: string): Promise<void> {
+    return this.requests.decline(candidate.id, id);
+  }
+
+  @Delete('requests/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ID_PARAM('id')
+  @ApiOperation({
+    summary: 'Withdraw a sent request',
+    description: 'It still counts toward the weekly allowance.',
+  })
+  @ApiNoContentResponse({ description: 'Withdrawn.' })
+  @ApiErrorResponses(E.unauthenticated, E.requestNotFound, E.requestNotPending, E.rateLimited)
+  withdraw(@CurrentCandidate() candidate: Candidate, @Param('id', UUID) id: string): Promise<void> {
+    return this.requests.withdraw(candidate.id, id);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'My partners', description: 'Newest partner first.' })
+  @ApiDataResponse(HttpStatus.OK, PartnerListDoc, 'The partners.')
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  partners(@CurrentCandidate() candidate: Candidate): Promise<{ items: PartnerView[] }> {
+    return this.connections.partners(candidate.id);
+  }
+
+  @Get('blocks')
+  @ApiOperation({
+    summary: 'Blocked users',
+    description: 'Settings › Blocked users, newest first.',
+  })
+  @ApiDataResponse(HttpStatus.OK, BlockListDoc, 'The people this candidate blocked.')
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  blocks(@CurrentCandidate() candidate: Candidate): Promise<{ items: BlockedView[] }> {
+    return this.connections.blocks(candidate.id);
+  }
+
+  @Post('blocks')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Block someone',
+    description:
+      'Neither sees the other in Discover and they can’t connect. Ends a partnership and withdraws pending requests between them. Blocking twice is fine.',
+  })
+  @ApiNoContentResponse({ description: 'Blocked.' })
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.partnerNotFound, E.rateLimited)
+  block(@CurrentCandidate() candidate: Candidate, @Body() body: BlockDto): Promise<void> {
+    return this.connections.block(candidate.id, body);
+  }
+
+  @Delete('blocks/:userId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ID_PARAM('userId')
+  @ApiOperation({
+    summary: 'Unblock someone',
+    description: 'They aren’t told. Unblocking twice is fine.',
+  })
+  @ApiNoContentResponse({ description: 'Unblocked.' })
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  unblock(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('userId', UUID) userId: string,
+  ): Promise<void> {
+    return this.connections.unblock(candidate.id, userId);
+  }
+
+  @Post('reports')
+  @StrictRateLimit()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Report someone',
+    description: 'Confidential; reviewed by the Moderation team. Can block them at the same time.',
+  })
+  @ApiNoContentResponse({ description: 'Reported.' })
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.partnerNotFound, E.rateLimited)
+  report(@CurrentCandidate() candidate: Candidate, @Body() body: ReportDto): Promise<void> {
+    return this.connections.report(candidate.id, body);
+  }
+
+  @Delete(':userId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ID_PARAM('userId')
+  @ApiOperation({
+    summary: 'Remove a partner',
+    description: 'They can’t message each other until they reconnect. The other person isn’t told.',
+  })
+  @ApiNoContentResponse({ description: 'Removed.' })
+  @ApiErrorResponses(E.unauthenticated, E.partnerNotFound, E.rateLimited)
+  remove(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('userId', UUID) userId: string,
+  ): Promise<void> {
+    return this.connections.remove(candidate.id, userId);
+  }
+}

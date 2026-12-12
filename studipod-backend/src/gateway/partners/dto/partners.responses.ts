@@ -1,0 +1,197 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  FACTOR_KEYS,
+  RATINGS,
+  SORT_OPTIONS,
+  TIMEZONE_RANGES,
+} from '../../../modules/matching/matching.constants';
+import { BLOCK_SOURCES } from '../partners.constants';
+
+// Swagger shapes of the Find partners responses.
+
+const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
+
+class OptionDoc {
+  @ApiProperty({ example: 'bachelors' }) id!: string;
+  @ApiProperty({ example: 'Bachelor’s degree' }) label!: string;
+}
+class CodeOptionDoc {
+  @ApiProperty({ example: 'GB' }) code!: string;
+  @ApiProperty({ example: 'United Kingdom' }) label!: string;
+}
+class ExamOptionDoc {
+  @ApiProperty({ example: 'gb-final-frca' }) id!: string;
+  @ApiProperty({ example: 'Final FRCA' }) name!: string;
+}
+class FilterOptionsDoc {
+  @ApiProperty({ type: [OptionDoc] }) educationLevels!: OptionDoc[];
+  @ApiProperty({ type: [CodeOptionDoc] }) languages!: CodeOptionDoc[];
+  @ApiProperty({
+    type: [CodeOptionDoc],
+    description: 'Home countries of people on the candidate’s exams, and their own.',
+  })
+  countries!: CodeOptionDoc[];
+}
+class DiscoverDefaultsDoc {
+  @ApiProperty({ example: true }) matchSchedule!: boolean;
+  @ApiProperty({ enum: TIMEZONE_RANGES, example: 'near' }) timezone!: string;
+  @ApiProperty({ example: true }) onlyMyCountry!: boolean;
+}
+class PartnersRulesDoc {
+  @ApiProperty({ example: 6 }) pageSize!: number;
+  @ApiProperty({
+    enum: SORT_OPTIONS,
+    isArray: true,
+    example: ['best', 'online', 'sessions', 'newest'],
+  })
+  sortOptions!: string[];
+  @ApiProperty({ type: DiscoverDefaultsDoc }) discoverDefaults!: DiscoverDefaultsDoc;
+  @ApiProperty({ example: 2, description: '“Near” timezone means within this many hours.' })
+  nearTimezoneHours!: number;
+  @ApiProperty({ example: 300 }) noteMaxLength!: number;
+  @ApiProperty({ example: 7 }) requestExpiryDays!: number;
+}
+export class AllowanceDoc {
+  @ApiProperty({ example: 5 }) limit!: number;
+  @ApiProperty({ example: 2, description: 'Requests sent since the last reset.' }) used!: number;
+  @ApiProperty({ format: 'date-time', example: '2026-12-14T00:00:00.000Z' }) resetsAt!: string;
+}
+class CountsDoc {
+  @ApiProperty({ example: 4 }) partners!: number;
+  @ApiProperty({ example: 2, description: 'Requests waiting for this candidate’s answer.' })
+  received!: number;
+}
+
+export class PartnersOverviewDoc {
+  @ApiProperty({ example: true }) emailVerified!: boolean;
+  @ApiProperty({ example: 'GB' }) homeCountry!: string;
+  @ApiProperty({ type: [ExamOptionDoc] }) myExams!: ExamOptionDoc[];
+  @ApiProperty({ type: FilterOptionsDoc }) options!: FilterOptionsDoc;
+  @ApiProperty({ type: PartnersRulesDoc }) rules!: PartnersRulesDoc;
+  @ApiProperty({ type: AllowanceDoc }) allowance!: AllowanceDoc;
+  @ApiProperty({ type: CountsDoc }) counts!: CountsDoc;
+}
+
+class ReasonDoc {
+  @ApiProperty({ enum: ['check', 'time'] }) kind!: string;
+  @ApiProperty({ example: 'Same exam: Final FRCA' }) text!: string;
+}
+
+export class PersonSummaryDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'Sarah Okafor' }) name!: string;
+  @ApiProperty({ example: 'Sarah' }) firstName!: string;
+  @ApiProperty({ example: 'SO' }) initials!: string;
+  @ApiProperty({ type: String, nullable: true, example: null }) photoUrl!: string | null;
+  @ApiProperty({ example: 'Medical doctor', description: 'Empty when they hide it.' })
+  profession!: string;
+  @ApiProperty({ example: 'London' }) city!: string;
+  @ApiProperty({ example: 0, description: 'Hours from UTC now.' }) gmtOffset!: number;
+  @ApiProperty({ example: 88, description: 'Match score, 0 to 99.' }) match!: number;
+}
+
+export class CandidateCardDoc extends PersonSummaryDoc {
+  @ApiProperty({ example: 'GB' }) countryCode!: string;
+  @ApiProperty({ example: 'United Kingdom' }) countryLabel!: string;
+  @ApiProperty({ example: '19:05' }) localTime!: string;
+  @ApiProperty({ enum: RATINGS, example: 'excellent' }) rating!: string;
+  @ApiProperty({ example: true }) isOnline!: boolean;
+  @ApiProperty({ example: 0, description: 'Study sessions completed; 0 until bookings exist.' })
+  sessions!: number;
+  @ApiProperty({ format: 'date-time' }) joinedAt!: string;
+  @ApiProperty({ example: 'gb-final-frca' }) examId!: string;
+  @ApiProperty({ type: [ReasonDoc] }) reasons!: ReasonDoc[];
+  @ApiProperty({ enum: ['none', 'requested', 'received', 'connected'] }) relation!: string;
+}
+
+export class DiscoverPageDoc {
+  @ApiProperty({ example: 14, description: 'Everyone matching the filters.' }) total!: number;
+  @ApiProperty({ type: [CandidateCardDoc] }) items!: CandidateCardDoc[];
+}
+
+class FactorDoc {
+  @ApiProperty({ enum: FACTOR_KEYS }) key!: string;
+  @ApiProperty({ example: 85, description: '0 to 100.' }) score!: number;
+  @ApiProperty({ example: '1 hour ahead of you' }) detail!: string;
+}
+class ProfileExamDoc {
+  @ApiProperty({ example: 'gb-final-frca' }) id!: string;
+  @ApiProperty({ example: 'Final FRCA' }) name!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Sep 2027',
+    description: 'Null when they hide it.',
+  })
+  date!: string | null;
+}
+
+export class CandidateProfileDoc extends CandidateCardDoc {
+  @ApiProperty({ example: '' }) specialty!: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Bachelor’s degree' })
+  educationLevel!: string | null;
+  @ApiProperty({ type: [String], example: ['English'] }) languages!: string[];
+  @ApiProperty({ format: 'date-time' }) memberSince!: string;
+  @ApiProperty({ type: ProfileExamDoc }) exam!: ProfileExamDoc;
+  @ApiProperty({ type: String, nullable: true, example: null }) about!: string | null;
+  @ApiProperty({ type: [String], example: ['Physiology'] }) subjects!: string[];
+  @ApiProperty({ type: [String], example: ['Pharmacology'] }) weakAreas!: string[];
+  @ApiProperty({ type: [FactorDoc] }) factors!: FactorDoc[];
+  @ApiProperty({ type: [String], example: ['2027-09-14'] }) examDays!: string[];
+  @ApiProperty({ type: Object, nullable: true, example: null, description: 'Not tracked yet.' })
+  attendance!: null;
+  @ApiProperty({ type: String, nullable: true, example: null, description: 'Not tracked yet.' })
+  replyTime!: null;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' }) connectedSince!:
+    string | null;
+  @ApiProperty({ example: 0 }) sessionsTogether!: number;
+  @ApiProperty({ type: String, nullable: true, description: 'The pending request between them.' })
+  requestId!: string | null;
+}
+
+export class ReceivedRequestDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Would you like to practise together?' })
+  note!: string | null;
+  @ApiProperty({ type: PersonSummaryDoc }) candidate!: PersonSummaryDoc;
+}
+export class SentRequestDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ type: PersonSummaryDoc }) candidate!: PersonSummaryDoc;
+}
+export class RequestsDoc {
+  @ApiProperty({ type: [ReceivedRequestDoc] }) received!: ReceivedRequestDoc[];
+  @ApiProperty({ type: [SentRequestDoc] }) sent!: SentRequestDoc[];
+}
+
+export class PartnerDoc {
+  @ApiProperty({ example: ID, description: 'The partner’s user id.' }) id!: string;
+  @ApiProperty({ example: 'Chidi Obi' }) name!: string;
+  @ApiProperty({ example: 'Chidi' }) firstName!: string;
+  @ApiProperty({ example: 'CO' }) initials!: string;
+  @ApiProperty({ type: String, nullable: true }) photoUrl!: string | null;
+  @ApiProperty({ example: 'Medical doctor' }) profession!: string;
+  @ApiProperty({ example: 'Manchester' }) city!: string;
+  @ApiProperty({ type: String, nullable: true, example: 'Final FRCA' }) examName!: string | null;
+  @ApiProperty({ format: 'date-time' }) since!: string;
+  @ApiProperty({ example: 0 }) sessions!: number;
+}
+export class PartnerListDoc {
+  @ApiProperty({ type: [PartnerDoc] }) items!: PartnerDoc[];
+}
+
+class BlockedDoc {
+  @ApiProperty({ example: ID }) userId!: string;
+  @ApiProperty({ example: 'Ben Carter' }) name!: string;
+  @ApiProperty({ example: 'BC' }) initials!: string;
+  @ApiProperty({ type: String, nullable: true }) photoUrl!: string | null;
+  @ApiProperty({ format: 'date-time' }) blockedAt!: string;
+  @ApiProperty({ enum: BLOCK_SOURCES }) source!: string;
+}
+export class BlockListDoc {
+  @ApiProperty({ type: [BlockedDoc] }) items!: BlockedDoc[];
+}

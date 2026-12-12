@@ -7,6 +7,7 @@ import { FirebaseModule } from '../integrations/firebase/firebase.module';
 import { GoogleModule } from '../integrations/google/google.module';
 import { AdminModule } from '../modules/admin/admin.module';
 import { CatalogueModule } from '../modules/catalogue/catalogue.module';
+import { MatchingModule } from '../modules/matching/matching.module';
 import { UsersModule } from '../modules/users/users.module';
 import { AccountDeactivationController } from './account-deactivation/account-deactivation.controller';
 import { AccountDeactivationService } from './account-deactivation/account-deactivation.service';
@@ -28,6 +29,11 @@ import { OnboardingMatchingService } from './onboarding/onboarding-matching.serv
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
 import { OnboardingController } from './onboarding/onboarding.controller';
 import { OnboardingService } from './onboarding/onboarding.service';
+import { PartnerConnectionsService } from './partners/partner-connections.service';
+import { PartnerRequestsService } from './partners/partner-requests.service';
+import { PartnersContextService } from './partners/partners-context.service';
+import { PartnersDiscoverService } from './partners/partners-discover.service';
+import { PartnersController } from './partners/partners.controller';
 import { SupportTicketsService } from './support/support-tickets.service';
 import { SupportContactController } from './support/support-contact.controller';
 import { SupportController } from './support/support.controller';
@@ -50,6 +56,7 @@ import { SupportController } from './support/support.controller';
     CatalogueModule,
     AdminModule,
     UsersModule,
+    MatchingModule,
   ],
   controllers: [
     CandidateAuthController,
@@ -60,6 +67,7 @@ import { SupportController } from './support/support.controller';
     SupportController,
     SupportContactController,
     AccountDeactivationController,
+    PartnersController,
   ],
   providers: [
     CandidateSessionService,
@@ -73,6 +81,10 @@ import { SupportController } from './support/support.controller';
     CandidateExamsService,
     SupportTicketsService,
     AccountDeactivationService,
+    PartnersContextService,
+    PartnersDiscoverService,
+    PartnerRequestsService,
+    PartnerConnectionsService,
     CandidateLoginLockout,
     CandidateAuthEmails,
     CandidateAuthGuard,

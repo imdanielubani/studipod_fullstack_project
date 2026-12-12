@@ -141,6 +141,14 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           "Sidebar › Settings › Email templates: the wording of every email StudiPod sends (candidate emails from the webapp and staff emails from the admin dashboard), with previews and test emails, and each audience's branding: colours, logo, banner, the Need help card with the support email and Contact Center number, social links and footer text. Reading needs emails.view; changes need emails.manage; changes are audited.",
         )
         .addTag(
+          'Admin matching',
+          'Sidebar › Matching: Configuration (match score weights, rating thresholds, the lowest score shown, Discover defaults and request rules) with the Match checker, Activity (requests, connections, the funnel and supply per exam) and the Matching tab of a user’s profile. Request notes are never returned. Reading needs matching.view; changes need matching.manage and are audited.',
+        )
+        .addTag(
+          'Find partners',
+          'Webapp Find partners: Discover candidates on the same exam, the profile with its compatibility breakdown, connection requests (weekly allowance, expiry), My partners, and blocking and reporting. Needs the candidate access token.',
+        )
+        .addTag(
           'Catalogue',
           'Reference lists for onboarding (countries, regions with time zones, professions, education levels, exams, languages) and requests for missing professions and exams.',
         )

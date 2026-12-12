@@ -410,14 +410,16 @@ describe('finish and start again', () => {
       'study-style': { languages: ['en'], sessionMinutes: 45, partnerLevel: 'similar' },
     });
     const { matches } = done.json<{ data: { matches: Match[] } }>().data;
-    expect(matches.map((match) => match.displayName)).toEqual(['Chidi Obi', 'Sarah King']);
-    expect(matches[0]).toMatchObject({
+    // Scored like Find partners: Sarah has no exam days yet (neutral), while Chidi's are
+    // evenings and Amara's a morning (none in common).
+    expect(matches.map((match) => match.displayName)).toEqual(['Sarah King', 'Chidi Obi']);
+    expect(matches[0]?.matchPercent).toBe(60);
+    expect(matches[1]).toMatchObject({
       profession: 'Medical doctor',
       city: 'North West',
       availability: 'free Tue & Thu evenings',
-      matchPercent: 99,
+      matchPercent: 55,
     });
-    expect(matches[1]?.matchPercent).toBe(65);
   });
 });
 
