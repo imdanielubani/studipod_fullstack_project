@@ -41,7 +41,7 @@ describe('navigation config', () => {
 describe('catchAllAddresses', () => {
   it('lists every navigation page without a dedicated screen', () => {
     const addresses = catchAllAddresses();
-    expect(addresses).toHaveLength(22);
+    expect(addresses).toHaveLength(19);
     expect(addresses).not.toContain('/dashboard');
     // The catalogue screens, Import & export included, have their own pages.
     expect(addresses).not.toContain('/examinations');
@@ -66,6 +66,10 @@ describe('catchAllAddresses', () => {
     expect(addresses).not.toContain('/moderation');
     expect(addresses).not.toContain('/moderation/blocks');
     expect(addresses).not.toContain('/moderation/history');
+    // Notifications Templates, Delivery log and Reminder rules have their own screens.
+    expect(addresses).not.toContain('/notifications');
+    expect(addresses).not.toContain('/notifications/delivery-log');
+    expect(addresses).not.toContain('/notifications/reminders');
   });
 });
 

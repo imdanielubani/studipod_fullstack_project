@@ -1,0 +1,170 @@
+'use client';
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+
+import type {
+  Channel,
+  DeliveryListQuery,
+  EditableChannel,
+  RuleSettings,
+  TemplateListQuery,
+} from './contract';
+import { loadNotificationApi } from './index';
+
+/** Query keys for the notification screens. */
+export const notificationKeys = {
+  all: ['notifications'] as const,
+  templates: () => [...notificationKeys.all, 'templates'] as const,
+  templateList: (query: TemplateListQuery) => [...notificationKeys.templates(), query] as const,
+  template: (channel: EditableChannel, key: string) =>
+    [...notificationKeys.all, 'template', channel, key] as const,
+  deliveries: () => [...notificationKeys.all, 'deliveries'] as const,
+  deliveryList: (query: DeliveryListQuery) => [...notificationKeys.deliveries(), query] as const,
+  delivery: (id: string) => [...notificationKeys.all, 'delivery', id] as const,
+  rules: () => [...notificationKeys.all, 'reminder-rules'] as const,
+};
+
+const api = loadNotificationApi;
+/** The delivery log refreshes on its own, so messages being sent settle without a reload. */
+const DELIVERY_REFRESH_MS = 30_000;
+
+/** The three channel counts in the header come from one small request each. */
+export const useTemplateList = (query: TemplateListQuery, enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.templateList(query),
+    queryFn: async () => (await api()).listTemplates(query),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+
+export const useTemplate = (channel: EditableChannel, key: string, enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.template(channel, key),
+    queryFn: async () => (await api()).getTemplate(channel, key),
+    enabled,
+  });
+
+export const useDeliveryList = (query: DeliveryListQuery, enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.deliveryList(query),
+    queryFn: async () => (await api()).listDeliveries(query),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: DELIVERY_REFRESH_MS,
+  });
+
+export const useDelivery = (id: string | null) =>
+  useQuery({
+    queryKey: notificationKeys.delivery(id ?? ''),
+    queryFn: async () => (await api()).getDelivery(id ?? ''),
+    enabled: id !== null,
+  });
+
+export const useReminderRules = (enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.rules(),
+    queryFn: async () => (await api()).getReminderRules(),
+    enabled,
+  });
+
+const refreshTemplates = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: notificationKeys.templates() });
+
+export const useTurnOff = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      channel,
+      key,
+      reason,
+    }: {
+      channel: Channel;
+      key: string;
+      reason: string;
+    }) => (await api()).turnOff(channel, key, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+};
+
+export const useTurnOn = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      channel,
+      key,
+      reason,
+    }: {
+      channel: Channel;
+      key: string;
+      reason: string;
+    }) => (await api()).turnOn(channel, key, reason || undefined),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+};
+
+export const useSendTest = () =>
+  useMutation({
+    mutationFn: async ({ channel, key }: { channel: Channel; key: string }) =>
+      (await api()).sendTest(channel, key),
+  });
+
+export const usePublishTemplate = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      channel,
+      key,
+      title,
+      body,
+      reason,
+    }: {
+      channel: EditableChannel;
+      key: string;
+      title: string;
+      body: string;
+      reason: string;
+    }) => (await api()).publishTemplate(channel, key, { title, body, reason }),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(notificationKeys.template(detail.channel, detail.key), detail);
+      void refreshTemplates(queryClient);
+    },
+  });
+};
+
+export const useSendAgain = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api()).sendAgain(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.deliveries() });
+    },
+    onError: (_error, id) => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.delivery(id) });
+    },
+  });
+};
+
+export type SaveRuleInput =
+  | { key: 'session'; settings: RuleSettings['session']; reason?: string }
+  | { key: 'inactivity'; settings: RuleSettings['inactivity']; reason?: string };
+
+export const useSaveReminderRule = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: SaveRuleInput) =>
+      input.key === 'session'
+        ? (await api()).saveReminderRule('session', input.settings, input.reason)
+        : (await api()).saveReminderRule('inactivity', input.settings, input.reason),
+    onSuccess: (rules) => queryClient.setQueryData(notificationKeys.rules(), rules),
+  });
+};

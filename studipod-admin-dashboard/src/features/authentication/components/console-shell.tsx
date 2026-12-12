@@ -8,7 +8,8 @@ import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
 import { useDashboardOverview } from '@/features/dashboard-overview/api/queries';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
-import { useModerationSummary } from '@/features/moderation-management/api/queries';
+import { useLiveOpenReports } from '@/features/moderation-management/api/use-live-open-reports';
+import { useAdminRealtimeConnection } from '@/services/realtime/use-admin-realtime';
 
 import { describeAdministrator, describeSignIn } from '../lib/identity';
 import { useDisplayedSession } from '../session/displayed-session';
@@ -41,12 +42,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     : false;
   const overview = useDashboardOverview(canSeeTickets && !hasEnded);
   const pendingTickets = canSeeTickets ? (overview.data?.pendingTickets?.total ?? 0) : 0;
-  // Open reports in the moderation queue (refreshed every minute).
+  // One /admin socket while signed in (none without NEXT_PUBLIC_WS_URL).
+  useAdminRealtimeConnection(Boolean(administrator) && !hasEnded);
+  // Open reports in the moderation queue: live from the socket, refreshed every minute.
   const canSeeModeration = administrator
     ? hasPermission(administrator.permissions, 'moderation.view')
     : false;
-  const moderationSummary = useModerationSummary({ enabled: canSeeModeration && !hasEnded });
-  const openReports = canSeeModeration ? (moderationSummary.data?.open ?? 0) : 0;
+  const openReports = useLiveOpenReports(canSeeModeration && !hasEnded);
   const navCounts = useMemo<NavCounts>(
     () => ({
       'catalogue-requests': waiting,

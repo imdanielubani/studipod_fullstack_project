@@ -10,7 +10,11 @@ import { z } from 'zod';
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url(),
   NEXT_PUBLIC_API_URL: z.url(),
-  NEXT_PUBLIC_WS_URL: z.url({ protocol: /^wss?$/ }),
+  /** Optional: empty means no live updates (screens refresh on their own timers). */
+  NEXT_PUBLIC_WS_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.url({ protocol: /^(wss?|https?)$/ }).optional(),
+  ),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -28,6 +32,21 @@ export function getPublicEnv(): PublicEnv {
   }
 
   return result.data;
+}
+
+const realtimeUrl = z.url({ protocol: /^(wss?|https?)$/ });
+
+/**
+ * The Socket.IO gateway for live updates (ws://, wss://, http:// or https://), or null
+ * when NEXT_PUBLIC_WS_URL is empty or invalid: then there is no socket. The development
+ * mock (NEXT_PUBLIC_AUTH_MOCK=true) has no gateway to talk to, so it never connects.
+ */
+export function getRealtimeUrl(): string | null {
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
+    return null;
+  }
+  const parsed = realtimeUrl.safeParse(process.env.NEXT_PUBLIC_WS_URL);
+  return parsed.success ? parsed.data.replace(/\/+$/, '') : null;
 }
 
 const optionalUrl = z.url({ protocol: /^https?$/ });

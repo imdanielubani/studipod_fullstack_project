@@ -15,7 +15,7 @@
 | --------------------------------- | ---------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------ |
 | `NEXT_PUBLIC_APP_URL`             | Browser + server | Build time | Yes      | Public origin of the dashboard, no trailing slash                                                |
 | `NEXT_PUBLIC_API_URL`             | Browser + server | Build time | Yes      | REST base including `/api/v1`, no trailing slash                                                 |
-| `NEXT_PUBLIC_WS_URL`              | Browser + server | Build time | Yes      | Socket.IO endpoint, `ws://` or `wss://`                                                          |
+| `NEXT_PUBLIC_WS_URL`              | Browser + server | Build time | No       | Socket.IO gateway for live updates (`ws://`, `wss://`, `http://` or `https://`); empty = none    |
 | `NEXT_PUBLIC_WEBAPP_URL`          | Browser + server | Build time | No       | Candidate web app, linked from "Access denied"; hidden when unset                                |
 | `NEXT_PUBLIC_ADMIN_SUPPORT_EMAIL` | Browser + server | Build time | No       | Super Admin mailbox for "Contact a Super Admin"; hidden when unset                               |
 | `NEXT_PUBLIC_ADMIN_HELP_URL`      | Browser + server | Build time | No       | Administrator help centre, linked from the account menu; hidden when unset                       |
