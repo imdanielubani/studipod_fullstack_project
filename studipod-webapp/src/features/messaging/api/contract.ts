@@ -73,8 +73,9 @@ export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export type FileSummary = { kind: AttachmentKind; name: string };
 
 /**
- * A message's file. `url` is a short-lived signed link (null when files are off); load the
- * message again for a new one after `urlExpiresAt`.
+ * A message's file. `url` is a short-lived signed link that shows it, `downloadUrl` one that
+ * saves it under its name (both null when files are off); load the message again for new
+ * ones after `urlExpiresAt`.
  */
 export type Attachment = FileSummary & {
   contentType: string;
@@ -82,6 +83,7 @@ export type Attachment = FileSummary & {
   width: number | null;
   height: number | null;
   url: string | null;
+  downloadUrl: string | null;
   urlExpiresAt: string | null;
 };
 

@@ -99,6 +99,9 @@ with an optional caption:
   first). The type is checked from the file's contents, not its name.
 - Photos are re-encoded on the server (which drops their location and camera details)
   and shown as a thumbnail that opens full size; PDFs show as a card with the name and size.
+- The full-size photo has **Download**, which saves it under its name (the API's
+  `downloadUrl`, a signed link that asks the browser to save rather than show). A PDF card
+  opens the PDF in a new tab.
 - Files are private: they're served through short-lived signed links, only to the two
   people in the conversation (and to Moderation when the message is reported).
 - A message request can't carry a file; the composer explains why.

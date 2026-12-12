@@ -57,6 +57,8 @@ const attachmentSchema = fileSummarySchema.extend({
   width: z.number().int().positive().nullable(),
   height: z.number().int().positive().nullable(),
   url: z.string().nullable(),
+  // Older APIs have no download link: Download falls back to `url`.
+  downloadUrl: z.string().nullable().default(null),
   urlExpiresAt: isoDate.nullable(),
 }) satisfies z.ZodType<Attachment>;
 

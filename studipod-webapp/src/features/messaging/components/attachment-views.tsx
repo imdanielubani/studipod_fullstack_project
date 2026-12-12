@@ -84,10 +84,11 @@ function PhotoView({ attachment, isPending }: { attachment: Attachment; isPendin
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-body-md font-semibold text-fg">
             {attachment.name}
           </h2>
+          {/* The API's download link saves it under its name; a photo still on this device
+              (or the sample) is saved with the `download` attribute. */}
           <a
-            href={attachment.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={attachment.downloadUrl ?? attachment.url}
+            download={attachment.downloadUrl ? undefined : attachment.name}
             className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
           >
             {t('download')}

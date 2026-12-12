@@ -26,6 +26,7 @@ const PHOTO: Attachment = {
   width: 800,
   height: 600,
   url: 'https://files.test/notes.jpg?sig=1',
+  downloadUrl: null,
   urlExpiresAt: '2026-12-12T16:00:00.000Z',
 };
 

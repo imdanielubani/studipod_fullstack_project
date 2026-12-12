@@ -231,6 +231,7 @@ describe('Messages › files', () => {
       width: 400,
       height: 300,
       url: 'https://files.test/chart.png?sig=1',
+      downloadUrl: null,
       urlExpiresAt: '2026-12-12T16:00:00.000Z',
     };
     api.sendFile.mockResolvedValue(

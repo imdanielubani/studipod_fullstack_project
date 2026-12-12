@@ -178,6 +178,7 @@ function decorate(partnerId: string, messages: StoredMessage[]): void {
         width: 640,
         height: 480,
         url: SAMPLE_PHOTO,
+        downloadUrl: null,
         urlExpiresAt: null,
       },
     });
@@ -641,6 +642,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
             width: null,
             height: null,
             url: URL.createObjectURL(file),
+            downloadUrl: null,
             urlExpiresAt: null,
           },
         };

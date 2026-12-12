@@ -123,6 +123,7 @@ function localAttachment(file: File): Attachment {
     width: null,
     height: null,
     url: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null,
+    downloadUrl: null,
     urlExpiresAt: null,
   };
 }
