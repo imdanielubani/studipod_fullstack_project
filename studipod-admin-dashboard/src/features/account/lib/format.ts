@@ -74,3 +74,38 @@ export function describePasswordAge(
 export function otherSessions(count: number): string {
   return count === 1 ? '1 other session' : `${count} other sessions`;
 }
+
+/** A password needs attention once this many days or fewer are left before it expires. */
+export const PASSWORD_EXPIRY_WARNING_DAYS = 14;
+
+export type PasswordHealth = {
+  status: 'healthy' | 'expiring' | 'expired';
+  /** Whole calendar days since the last change (never negative). */
+  daysSinceChange: number;
+  /** Days left before the password must be changed (0 once expired). */
+  daysLeft: number;
+};
+
+/** Healthy, expiring soon (14 days or fewer left) or expired, from the last change and the policy. */
+export function passwordHealth(
+  lastChangedAt: string,
+  maxAgeDays: number,
+  now: Date = new Date(),
+): PasswordHealth {
+  const daysSinceChange = Math.max(0, differenceInCalendarDays(now, new Date(lastChangedAt)));
+  const daysLeft = Math.max(0, maxAgeDays - daysSinceChange);
+  const status =
+    daysLeft === 0 ? 'expired' : daysLeft <= PASSWORD_EXPIRY_WARNING_DAYS ? 'expiring' : 'healthy';
+  return { status, daysSinceChange, daysLeft };
+}
+
+/** "Changed today", "Changed 1 day ago", "Changed 42 days ago". */
+export function describeDaysSinceChange(days: number): string {
+  if (days === 0) return 'Changed today';
+  return days === 1 ? 'Changed 1 day ago' : `Changed ${days} days ago`;
+}
+
+/** The `limit` most recent items by their `at` time, newest first. Leaves the input as it is. */
+export function mostRecent<T extends { at: string }>(items: ReadonlyArray<T>, limit: number): T[] {
+  return [...items].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit);
+}

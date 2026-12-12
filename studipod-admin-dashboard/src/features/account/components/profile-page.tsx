@@ -1,14 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { UserRound } from 'lucide-react';
-import { useId, useState } from 'react';
+import { Mail, UserRound } from 'lucide-react';
+import { useState } from 'react';
 import { useForm, type FieldErrors } from 'react-hook-form';
 
 import { FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
@@ -26,14 +26,15 @@ import {
   profileUpdateFromValues,
   type ProfileFormValues,
 } from '../schemas/profile-schema';
-import { AccountColumns, AccountPage, AccountTabs } from './account-layout';
+import { AccountBody, AccountPage, enter } from './account-layout';
 import { AccountLoadError } from './account-load-error';
 import {
-  AccessCard,
-  AccessCardSkeleton,
-  IdentityCard,
-  IdentityCardSkeleton,
+  AccessSection,
+  AccessSectionSkeleton,
+  ProfileHeader,
+  ProfileHeaderSkeleton,
 } from './profile-summary';
+import { SettingsSection, SettingsSectionSkeleton } from './settings-section';
 
 const FORM_FIELDS: ReadonlyArray<keyof ProfileFormValues> = [
   'firstName',
@@ -44,8 +45,8 @@ const FORM_FIELDS: ReadonlyArray<keyof ProfileFormValues> = [
 ];
 
 /**
- * My profile: the identity card (photo, roles, key facts), the personal details form,
- * and what you have access to.
+ * My profile: the profile header (photo, roles, key facts), the personal details
+ * form, and what you have access to.
  */
 export function ProfilePage() {
   const profile = useAccountProfile();
@@ -53,20 +54,16 @@ export function ProfilePage() {
   return (
     <AccountPage tab="profile">
       {profile.isPending ? (
-        <AccountColumns
-          tabs={<AccountTabs active="profile" />}
-          identity={<IdentityCardSkeleton />}
-          aside={<AccessCardSkeleton />}
-        >
-          <PersonalDetailsSkeleton />
+        <AccountBody tab="profile" header={<ProfileHeaderSkeleton />}>
+          <ProfileFormSkeleton />
+          <AccessSectionSkeleton />
           <p role="status" className="text-caption text-fg-tertiary">
             Loading your profile…
           </p>
-        </AccountColumns>
+        </AccountBody>
       ) : profile.isError ? (
-        <div className="flex flex-col gap-6">
-          <AccountTabs active="profile" />
-          <Card className={cn('justify-center py-24', FULL_STATE_HEIGHT)}>
+        <AccountBody tab="profile">
+          <Card className={cn('justify-center py-24', FULL_STATE_HEIGHT, enter().className)}>
             <AccountLoadError
               title="We couldn’t load your profile"
               describe={(reference) =>
@@ -79,15 +76,12 @@ export function ProfilePage() {
               isRetrying={profile.isFetching}
             />
           </Card>
-        </div>
+        </AccountBody>
       ) : (
-        <AccountColumns
-          tabs={<AccountTabs active="profile" />}
-          identity={<IdentityCard profile={profile.data} />}
-          aside={<AccessCard profile={profile.data} />}
-        >
+        <AccountBody tab="profile" header={<ProfileHeader profile={profile.data} {...enter(0)} />}>
           <PersonalDetailsForm profile={profile.data} />
-        </AccountColumns>
+          <AccessSection profile={profile.data} {...enter(2)} />
+        </AccountBody>
       )}
     </AccountPage>
   );
@@ -95,7 +89,6 @@ export function ProfilePage() {
 
 function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
   const updateProfile = useUpdateProfile();
-  const contactHeadingId = useId();
   const [problemCount, setProblemCount] = useState<number | null>(null);
   const [isJustSaved, setIsJustSaved] = useState(false);
   const {
@@ -176,6 +169,7 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
     register(name, { onChange: () => setIsJustSaved(false) });
 
   const saveLabel = isJustSaved && !isDirty ? 'Saved' : 'Save changes';
+  const motion = enter(1);
 
   return (
     <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
@@ -189,56 +183,56 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
         </Alert>
       ) : null}
 
-      <Card className="gap-6">
-        <CardHeader
+      <Card style={motion.style} className={cn('gap-0 overflow-hidden p-0', motion.className)}>
+        <SettingsSection
+          variant="inset"
           icon={UserRound}
           title="Personal details"
-          subtitle="Shown to other admins in assignments and audit logs"
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-5">
-          <TextField
-            label="First name"
-            autoComplete="given-name"
-            disabled={isSubmitting}
-            error={errors.firstName?.message}
-            {...field('firstName')}
-          />
-          <TextField
-            label="Last name"
-            autoComplete="family-name"
-            disabled={isSubmitting}
-            error={errors.lastName?.message}
-            {...field('lastName')}
-          />
-          <TextField
-            label="Display name"
-            autoComplete="nickname"
-            placeholder={`e.g. ${profile.firstName} ${profile.lastName}`}
-            helper="Shown in queues and on notes."
-            disabled={isSubmitting}
-            error={errors.displayName?.message}
-            {...field('displayName')}
-          />
-          <TextField
-            label="Job title"
-            autoComplete="organization-title"
-            placeholder="e.g. Platform Lead"
-            helper="Optional."
-            disabled={isSubmitting}
-            error={errors.jobTitle?.message}
-            {...field('jobTitle')}
-          />
-        </div>
-
-        <div
-          role="group"
-          aria-labelledby={contactHeadingId}
-          className="flex min-w-0 flex-col gap-4 border-t border-line pt-6"
+          description="Shown to other admins in assignments and audit logs."
         >
-          <h3 id={contactHeadingId} className="text-body-md font-semibold text-fg">
-            Contact
-          </h3>
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-5">
+            <TextField
+              label="First name"
+              autoComplete="given-name"
+              disabled={isSubmitting}
+              error={errors.firstName?.message}
+              {...field('firstName')}
+            />
+            <TextField
+              label="Last name"
+              autoComplete="family-name"
+              disabled={isSubmitting}
+              error={errors.lastName?.message}
+              {...field('lastName')}
+            />
+            <TextField
+              label="Display name"
+              autoComplete="nickname"
+              placeholder={`e.g. ${profile.firstName} ${profile.lastName}`}
+              helper="Shown in queues and on notes."
+              disabled={isSubmitting}
+              error={errors.displayName?.message}
+              {...field('displayName')}
+            />
+            <TextField
+              label="Job title"
+              autoComplete="organization-title"
+              placeholder="e.g. Platform Lead"
+              helper="Optional."
+              disabled={isSubmitting}
+              error={errors.jobTitle?.message}
+              {...field('jobTitle')}
+            />
+          </div>
+        </SettingsSection>
+
+        <SettingsSection
+          variant="inset"
+          icon={Mail}
+          title="Contact"
+          description="Where we reach you about your account and its security."
+          className="border-t border-line"
+        >
           <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4 sm:gap-y-5">
             <TextField
               label="Work email"
@@ -270,26 +264,45 @@ function PersonalDetailsForm({ profile }: { profile: AccountProfile }) {
               }}
             />
           </div>
-        </div>
+        </SettingsSection>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
-          <Button
-            variant="secondary"
-            onClick={cancel}
-            disabled={!isDirty || isSubmitting}
-            className="w-full sm:w-auto"
+        {/* Phones: full-width buttons with Save on top. */}
+        <div className="flex flex-col gap-3 border-t border-line bg-canvas px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p
+            aria-live="polite"
+            className={cn(
+              'flex items-center gap-2 text-caption',
+              isDirty ? 'font-medium text-warning-fg' : 'text-fg-tertiary',
+            )}
           >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={!isDirty}
-            isLoading={isSubmitting}
-            loadingLabel="Saving…"
-            className="w-full sm:w-auto"
-          >
-            {saveLabel}
-          </Button>
+            {isDirty ? (
+              <>
+                <span aria-hidden className="size-2 shrink-0 rounded-full bg-icon-warning" />
+                Unsaved changes
+              </>
+            ) : (
+              'Changes are visible to other admins right away.'
+            )}
+          </p>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row">
+            <Button
+              variant="secondary"
+              onClick={cancel}
+              disabled={!isDirty || isSubmitting}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!isDirty}
+              isLoading={isSubmitting}
+              loadingLabel="Saving…"
+              className="w-full sm:w-auto"
+            >
+              {saveLabel}
+            </Button>
+          </div>
         </div>
       </Card>
     </form>
@@ -304,26 +317,32 @@ function setupHint(profile: AccountProfile): string {
   return 'Add a phone number so we can reach you about security.';
 }
 
-function PersonalDetailsSkeleton() {
+function FieldSkeletons({ rows }: { rows: number }) {
   return (
-    <Card className="gap-6">
-      <div className="flex items-center gap-3">
-        <Skeleton className="size-9 rounded-full" />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-3 w-40" />
-          <Skeleton className="h-2.5 w-60" />
-        </div>
-      </div>
-      {[0, 1, 2].map((row) => (
-        <div key={row} className="grid gap-4 sm:grid-cols-2">
-          {[0, 1].map((column) => (
-            <div key={column} className="flex flex-col gap-2">
-              <Skeleton className="h-2.5 w-24" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ))}
+    <div className="grid gap-4 sm:grid-cols-2 sm:gap-y-5">
+      {Array.from({ length: rows * 2 }, (_, field) => (
+        <div key={field} className="flex flex-col gap-2">
+          <Skeleton className="h-2.5 w-24" />
+          <Skeleton className="h-10 w-full" />
         </div>
       ))}
+    </div>
+  );
+}
+
+function ProfileFormSkeleton() {
+  return (
+    <Card aria-hidden className="gap-0 overflow-hidden p-0">
+      <SettingsSectionSkeleton variant="inset">
+        <FieldSkeletons rows={2} />
+      </SettingsSectionSkeleton>
+      <SettingsSectionSkeleton variant="inset" className="border-t border-line">
+        <FieldSkeletons rows={1} />
+      </SettingsSectionSkeleton>
+      <div className="flex justify-end gap-3 border-t border-line bg-canvas px-6 py-4">
+        <Skeleton className="h-10 w-24 rounded-lg" />
+        <Skeleton className="h-10 w-32 rounded-lg" />
+      </div>
     </Card>
   );
 }

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  describeDaysSinceChange,
   describePasswordAge,
   formatDay,
   formatDayTime,
   formatLastActive,
   formatMoment,
   formatTimeZone,
+  mostRecent,
   otherSessions,
+  passwordHealth,
 } from './format';
 
 const NOW = new Date(2026, 11, 1, 16, 45);
@@ -74,4 +77,59 @@ describe('describePasswordAge', () => {
 it('counts other sessions in words', () => {
   expect(otherSessions(1)).toBe('1 other session');
   expect(otherSessions(2)).toBe('2 other sessions');
+});
+
+describe('passwordHealth', () => {
+  const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+
+  it('is healthy while more than 14 days are left', () => {
+    expect(passwordHealth(daysAgo(42), 90, NOW)).toEqual({
+      status: 'healthy',
+      daysSinceChange: 42,
+      daysLeft: 48,
+    });
+    expect(passwordHealth(daysAgo(75), 90, NOW).status).toBe('healthy');
+  });
+
+  it('expires soon with 14 days or fewer left', () => {
+    expect(passwordHealth(daysAgo(76), 90, NOW)).toEqual({
+      status: 'expiring',
+      daysSinceChange: 76,
+      daysLeft: 14,
+    });
+    expect(passwordHealth(daysAgo(89), 90, NOW).daysLeft).toBe(1);
+  });
+
+  it('is expired on and after the last allowed day', () => {
+    expect(passwordHealth(daysAgo(90), 90, NOW).status).toBe('expired');
+    expect(passwordHealth(daysAgo(120), 90, NOW)).toEqual({
+      status: 'expired',
+      daysSinceChange: 120,
+      daysLeft: 0,
+    });
+  });
+
+  it('never counts a change in the future as negative days', () => {
+    expect(passwordHealth(daysAgo(-3), 90, NOW).daysSinceChange).toBe(0);
+  });
+});
+
+describe('describeDaysSinceChange', () => {
+  it('reads naturally for today, one day and many days', () => {
+    expect(describeDaysSinceChange(0)).toBe('Changed today');
+    expect(describeDaysSinceChange(1)).toBe('Changed 1 day ago');
+    expect(describeDaysSinceChange(42)).toBe('Changed 42 days ago');
+  });
+});
+
+describe('mostRecent', () => {
+  it('returns the newest items first, capped at the limit, without changing the input', () => {
+    const items = [
+      { id: 'b', at: '2026-11-02T10:00:00.000Z' },
+      { id: 'a', at: '2026-11-01T10:00:00.000Z' },
+      { id: 'c', at: '2026-11-03T10:00:00.000Z' },
+    ];
+    expect(mostRecent(items, 2).map((item) => item.id)).toEqual(['c', 'b']);
+    expect(items.map((item) => item.id)).toEqual(['b', 'a', 'c']);
+  });
 });

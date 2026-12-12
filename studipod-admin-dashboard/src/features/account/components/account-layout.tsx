@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { Route } from 'next';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { PageContent, PageHeader } from '@/components/layout/page-header';
 import { ACCOUNT_PAGES } from '@/config/navigation';
@@ -72,54 +72,41 @@ export function AccountTabs({ active }: { active: AccountTab }) {
   );
 }
 
-type AccountColumnsProps = {
-  tabs: ReactNode;
-  /** The identity card: photo, name, roles and key facts. */
-  identity: ReactNode;
-  /**
-   * Where the identity card sits on phones and tablets: before the main column on
-   * My profile (it holds the photo), after it on Security, so the security
-   * controls come first.
-   */
-  identityPlacement?: 'start' | 'end';
-  /** Extra cards under the identity on desktop, after everything else below 1280px. */
-  aside?: ReactNode;
+const STAGGER_MS = 50;
+
+/**
+ * Entrance for a block on an account page: a short fade and rise, staggered by
+ * `index`. Only runs when the system allows motion.
+ */
+export function enter(index = 0): { className: string; style: CSSProperties } {
+  return {
+    className:
+      'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-backwards motion-safe:animation-duration-300 motion-safe:ease-ui-out',
+    style: { animationDelay: `${index * STAGGER_MS}ms` },
+  };
+}
+
+type AccountBodyProps = {
+  tab: AccountTab;
+  /** The profile header card, or its placeholder while the profile loads. */
+  header?: ReactNode;
   children: ReactNode;
 };
 
 /**
- * Account page layout. The tabs span the full width so both columns start on the
- * same line. Desktop (≥1280px): a 320px column with the identity card and any
- * extra cards on the left, the main column on the right. Phones and tablets: one
- * column (tabs, then identity and main in the page's order, then the extra cards).
+ * Account page body: the Profile / Security switch, the full-width profile header
+ * card, then the page's sections, one under the other.
  */
-export function AccountColumns({
-  tabs,
-  identity,
-  identityPlacement = 'start',
-  aside,
-  children,
-}: AccountColumnsProps) {
+export function AccountBody({ tab, header, children }: AccountBodyProps) {
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
-      <div className="xl:col-span-2">{tabs}</div>
-      <aside
-        aria-label="Your account"
-        className={cn(
-          'flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-2',
-          identityPlacement === 'end' && 'order-last xl:order-none',
-        )}
-      >
-        {identity}
-      </aside>
-      <div className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-span-2 xl:row-start-2">
-        {children}
-      </div>
-      {aside ? (
-        <div className="order-last flex min-w-0 flex-col gap-6 xl:order-none xl:col-start-1 xl:row-start-3">
-          {aside}
-        </div>
+    <div className="flex min-w-0 flex-col gap-6">
+      <AccountTabs active={tab} />
+      {header ? (
+        <section aria-label="Your account" className="min-w-0">
+          {header}
+        </section>
       ) : null}
+      {children}
     </div>
   );
 }

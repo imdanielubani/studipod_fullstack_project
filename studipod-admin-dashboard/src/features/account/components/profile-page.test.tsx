@@ -41,20 +41,26 @@ describe('ProfilePage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading your profile…');
     expect(await screen.findByRole('heading', { name: 'Personal details' })).toBeInTheDocument();
 
-    const summary = screen.getByRole('complementary', { name: 'Your account' });
-    expect(within(summary).getByText('Daniel Ubani')).toBeInTheDocument();
-    expect(within(summary).getByText('West Africa Time (UTC+1)')).toBeInTheDocument();
-    expect(within(summary).getByText('adm_01HV3QK9')).toBeInTheDocument();
-    // Roles show once, on the identity card; the access card has the counts and the link.
-    expect(within(summary).getByText('Super Admin')).toBeInTheDocument();
-    expect(screen.getAllByText('Super Admin')).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'Your access' })).toBeInTheDocument();
-    expect(screen.getByText('52')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View permission list' })).toHaveAttribute(
+    const header = screen.getByRole('region', { name: 'Your account' });
+    expect(within(header).getByText('Daniel Ubani')).toBeInTheDocument();
+    expect(within(header).getByText('daniel.ubani@studipod.com')).toBeInTheDocument();
+    expect(within(header).getByText('Super Admin')).toBeInTheDocument();
+    expect(within(header).getByText('Active')).toBeInTheDocument();
+    expect(within(header).getByText('West Africa Time (UTC+1)')).toBeInTheDocument();
+    expect(within(header).getByText('adm_01HV3QK9')).toBeInTheDocument();
+
+    const access = screen.getByRole('region', { name: 'Access' });
+    expect(within(access).getByText('Super Admin')).toBeInTheDocument();
+    expect(within(access).getByText('52')).toBeInTheDocument();
+    expect(within(access).getByText('9')).toBeInTheDocument();
+    expect(within(access).getByRole('link', { name: 'View permission list' })).toHaveAttribute(
       'href',
       '/roles-permissions',
     );
-    expect(screen.getByRole('group', { name: 'Contact' })).toContainElement(
+    expect(screen.getByRole('region', { name: 'Personal details' })).toContainElement(
+      screen.getByLabelText('Job title'),
+    );
+    expect(screen.getByRole('region', { name: 'Contact' })).toContainElement(
       screen.getByLabelText('Work email'),
     );
     expect(screen.getByLabelText('Display name')).toHaveValue('Daniel Ubani');
@@ -112,6 +118,33 @@ describe('ProfilePage', () => {
       jobTitle: 'Platform Lead',
     });
     expect(useSessionStore.getState().administrator?.firstName).toBe('Dan');
+  });
+
+  it('flags unsaved changes until they are saved or cancelled', async () => {
+    api.getProfile.mockResolvedValue(buildProfile());
+    renderWithQueries(<ProfilePage />);
+
+    const jobTitle = await screen.findByLabelText('Job title');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    expect(screen.getByText('Changes are visible to other admins right away.')).toBeInTheDocument();
+
+    fireEvent.change(jobTitle, { target: { value: 'Ops' } });
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument());
+  });
+
+  it('hides the permission list link without access to Roles & permissions', async () => {
+    useSessionStore.setState((state) => ({
+      administrator: state.administrator ? { ...state.administrator, permissions: [] } : null,
+    }));
+    api.getProfile.mockResolvedValue(buildProfile());
+    renderWithQueries(<ProfilePage />);
+
+    const access = await screen.findByRole('region', { name: 'Access' });
+    expect(within(access).queryByRole('link', { name: 'View permission list' })).toBeNull();
   });
 
   it('cancels unsaved edits', async () => {

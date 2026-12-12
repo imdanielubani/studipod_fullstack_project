@@ -6,6 +6,7 @@ import { ApiError } from '@/services/http/api-error';
 
 import type * as AccountApiModule from '../api';
 import type { AccountApi } from '../api';
+import type { SignInEvent } from '../api/contract';
 import { ACTIVITY, buildProfile, renderWithQueries, SESSIONS } from '../test-utils';
 import { SecurityPage } from './security-page';
 
@@ -24,6 +25,15 @@ vi.mock('../api', async (importOriginal) => ({
 }));
 
 const NEW_PASSWORD = 'Calm river at dawn!';
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+/** The value of an overview tile, found by its label. */
+function tileValue(overview: HTMLElement, label: string) {
+  const term = within(overview).getByText(label, { selector: 'dt' });
+  const value = term.parentElement?.nextElementSibling;
+  if (!(value instanceof HTMLElement)) throw new Error(`No value for ${label}`);
+  return value;
+}
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
@@ -66,10 +76,80 @@ describe('SecurityPage', () => {
       '/audit-logs',
     );
     // Access and permissions live on My profile, not here.
-    expect(screen.getByRole('complementary', { name: 'Your account' })).toHaveTextContent(
-      'Daniel Ubani',
+    expect(screen.getByRole('region', { name: 'Your account' })).toHaveTextContent('Daniel Ubani');
+    expect(screen.queryByRole('region', { name: 'Access' })).not.toBeInTheDocument();
+  });
+
+  it('sums up password health, devices and failed sign-ins', async () => {
+    renderWithQueries(<SecurityPage />);
+
+    const overview = await screen.findByRole('region', { name: 'Security overview' });
+    expect(within(overview).getByText('Healthy')).toBeInTheDocument();
+    expect(within(overview).getByText('Changed 42 days ago')).toBeInTheDocument();
+    expect(within(overview).getByText('Including this one')).toBeInTheDocument();
+    await waitFor(() => expect(tileValue(overview, 'Signed-in devices')).toHaveTextContent('2'));
+    await waitFor(() => expect(tileValue(overview, 'Failed sign-ins')).toHaveTextContent('1'));
+    expect(within(overview).getByText('Last 30 days')).toBeInTheDocument();
+  });
+
+  it.each([
+    [80, 'Expires soon', 'Changed 80 days ago · 10 days left'],
+    [95, 'Expired', 'Changed 95 days ago · change it now'],
+  ])('flags a password changed %i days ago as %s', async (days, status, detail) => {
+    api.getProfile.mockResolvedValue(
+      buildProfile({ password: { lastChangedAt: daysAgo(days), maxAgeDays: 90 } }),
     );
-    expect(screen.queryByRole('heading', { name: 'Your access' })).not.toBeInTheDocument();
+    renderWithQueries(<SecurityPage />);
+
+    const overview = await screen.findByRole('region', { name: 'Security overview' });
+    expect(within(overview).getByText(status)).toBeInTheDocument();
+    expect(within(overview).getByText(detail)).toBeInTheDocument();
+  });
+
+  it('says a tile is not available when its data fails to load', async () => {
+    api.listSignInActivity.mockRejectedValue(
+      new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'x' }),
+    );
+    renderWithQueries(<SecurityPage />);
+
+    const overview = await screen.findByRole('region', { name: 'Security overview' });
+    await waitFor(() =>
+      expect(tileValue(overview, 'Failed sign-ins')).toHaveTextContent('Not available'),
+    );
+  });
+
+  it('lists only the 5 most recent sign-ins, newest first, with a link to the rest', async () => {
+    const events: SignInEvent[] = Array.from({ length: 7 }, (_, index) => ({
+      id: `evt_${index}`,
+      type: 'SIGN_IN_SUCCEEDED',
+      at: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
+      deviceLabel: `Device ${index}`,
+      location: 'Lagos, NG',
+      ipMasked: null,
+      failureReason: null,
+      otherSessionsSignedOut: null,
+      reportedAt: null,
+    }));
+    // The API order is not trusted: send the oldest first.
+    api.listSignInActivity.mockResolvedValue([...events].reverse());
+    renderWithQueries(<SecurityPage />);
+
+    const activity = await screen.findByRole('list', { name: 'Sign-in activity' });
+    const rows = within(activity).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent('Device 0');
+    expect(rows[4]).toHaveTextContent('Device 4');
+    expect(within(activity).queryByText(/Device 5/)).toBeNull();
+    expect(screen.getByText('Showing the 5 most recent sign-ins.')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'View audit log' })).toHaveLength(1);
+  });
+
+  it('shows every sign-in without the footer when there are 5 or fewer', async () => {
+    renderWithQueries(<SecurityPage />);
+
+    const activity = await screen.findByRole('list', { name: 'Sign-in activity' });
+    expect(within(activity).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByText('Showing the 5 most recent sign-ins.')).toBeNull();
   });
 
   it('signs out one device and the other sessions', async () => {
