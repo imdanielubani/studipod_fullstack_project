@@ -62,7 +62,18 @@ export function kpiCards({ kpis }: DashboardOverview): KpiCard[] {
   if (kpis.monthlyRecurringRevenue) {
     cards.push(untrackedCard('monthlyRecurringRevenue', 'Monthly recurring revenue'));
   }
-  if (kpis.studySessions) cards.push(untrackedCard('studySessions', 'Study sessions'));
+  if (kpis.studySessions) {
+    if (kpis.studySessions.tracked) {
+      count(
+        'studySessions',
+        'Study sessions',
+        kpis.studySessions.value,
+        'Held in the last 30 days',
+      );
+    } else {
+      cards.push(untrackedCard('studySessions', 'Study sessions'));
+    }
+  }
   if (kpis.videoMinutes) cards.push(untrackedCard('videoMinutes', 'Video minutes'));
   if (kpis.openTickets) {
     const { value, overdue } = kpis.openTickets;
@@ -79,7 +90,12 @@ export function nowStats(overview: DashboardOverview | undefined): HeaderStat[] 
   if (!now) return [];
   const stats: HeaderStat[] = [];
   if (now.activeNow) stats.push({ label: 'Active now', value: formatCount(now.activeNow.value) });
-  if (now.sessionsInProgress) stats.push({ label: 'Sessions in progress', value: NO_VALUE });
+  if (now.sessionsInProgress) {
+    const value = now.sessionsInProgress.tracked
+      ? formatCount(now.sessionsInProgress.value)
+      : NO_VALUE;
+    stats.push({ label: 'Sessions in progress', value });
+  }
   if (now.openTickets) {
     stats.push({ label: 'Open tickets', value: formatCount(now.openTickets.value) });
   }

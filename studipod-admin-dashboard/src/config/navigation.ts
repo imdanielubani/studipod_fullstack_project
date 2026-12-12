@@ -162,18 +162,26 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
         label: 'Bookings',
         icon: Calendar,
         pages: [
-          { key: 'sessions', label: 'Sessions', href: '/bookings', permission: 'bookings.view' },
+          {
+            key: 'sessions',
+            label: 'Sessions',
+            href: '/bookings',
+            permission: 'bookings.view',
+            hasDedicatedPage: true,
+          },
           {
             key: 'booking-problems',
             label: 'Problems',
             href: '/bookings/problems',
             permission: 'bookings.view',
+            hasDedicatedPage: true,
           },
           {
             key: 'booking-settings',
             label: 'Booking settings',
             href: '/scheduling',
             permission: 'bookings.view',
+            hasDedicatedPage: true,
           },
         ],
       },

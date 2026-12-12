@@ -19,7 +19,7 @@ export const overviewSchema = z.object({
   generatedAt: z.iso.datetime({ offset: true }),
   now: z.object({
     activeNow: count.optional(),
-    sessionsInProgress: untracked.optional(),
+    sessionsInProgress: z.union([untracked, count]).optional(),
     openTickets: count.optional(),
   }),
   kpis: z.object({
@@ -28,7 +28,7 @@ export const overviewSchema = z.object({
     newRegistrations: count.extend({ previous30Days: z.number().int().min(0) }).optional(),
     activeSubscriptions: untracked.optional(),
     monthlyRecurringRevenue: untracked.optional(),
-    studySessions: untracked.optional(),
+    studySessions: z.union([untracked, count]).optional(),
     videoMinutes: untracked.optional(),
     openTickets: count.extend({ overdue: z.number().int().min(0) }).optional(),
   }),

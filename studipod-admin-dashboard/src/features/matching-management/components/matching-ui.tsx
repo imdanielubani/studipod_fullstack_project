@@ -58,7 +58,8 @@ export function NumberField({
   label: string;
   value: number;
   onChange: (value: number) => void;
-  limits: LimitedField;
+  /** A matching rule's limits, or explicit ones for other settings screens. */
+  limits: LimitedField | { readonly min: number; readonly max: number };
   unit?: string;
   helper?: ReactNode;
   error?: ReactNode;
@@ -69,7 +70,7 @@ export function NumberField({
 }) {
   const id = useId();
   const messageId = `${id}-message`;
-  const { min, max } = MATCHING_LIMITS[limits];
+  const { min, max } = typeof limits === 'string' ? MATCHING_LIMITS[limits] : limits;
   const message = error ?? helper;
   return (
     <div className={cn('flex flex-col gap-2', className)}>

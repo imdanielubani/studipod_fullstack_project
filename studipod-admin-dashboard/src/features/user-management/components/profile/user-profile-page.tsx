@@ -8,6 +8,8 @@ import { useState, type ReactNode } from 'react';
 import { PageContent, PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { UserSessionsTab } from '@/features/booking-management/components/user-sessions-tab';
+import { useBookingsPermissions } from '@/features/booking-management/lib/permissions';
 import { UserMatchingTab } from '@/features/matching-management/components/user-matching-tab';
 import { useMatchingPermissions } from '@/features/matching-management/lib/permissions';
 import { isApiError } from '@/services/http/api-error';
@@ -27,8 +29,7 @@ import { ActivityTab, ExamsTab, ModerationTab, SupportTab } from './other-tabs';
 import { NOT_GIVEN, headerDescription } from './present';
 import { ProfileTab, RestrictionBanner } from './profile-tab';
 import {
-  PROFILE_TABS,
-  PROFILE_TABS_WITH_MATCHING,
+  profileTabsFor,
   ProfileSkeleton,
   ProfileTabs,
   StateCard,
@@ -92,12 +93,14 @@ function TabPanel({ tab, children }: { tab: ProfileTabKey; children: ReactNode }
 
 /**
  * Users › one candidate: header with status and the action that fits it, then
- * Profile, Exams, Activity, Matching (with matching.view), Moderation and Support. Contact details
- * stay masked unless shown for 10 minutes with a reason and an emailed code.
+ * Profile, Exams, Activity, Matching (with matching.view), Sessions (with bookings.view),
+ * Moderation and Support. Contact details stay masked unless shown for 10 minutes with
+ * a reason and an emailed code.
  */
 export function UserProfilePage({ id }: { id: string }) {
   const { canView, canManage } = useUserPermissions();
   const { canView: canViewMatching } = useMatchingPermissions();
+  const { canView: canViewSessions } = useBookingsPermissions();
   const profile = useUserProfile(id);
   const knownName = useKnownName(id);
   const [tab, setTab] = useState<ProfileTabKey>('profile');
@@ -220,7 +223,7 @@ export function UserProfilePage({ id }: { id: string }) {
         <ProfileTabs
           value={tab}
           onChange={setTab}
-          tabs={canViewMatching ? PROFILE_TABS_WITH_MATCHING : PROFILE_TABS}
+          tabs={profileTabsFor({ matching: canViewMatching, sessions: canViewSessions })}
         />
         {data ? (
           <TabPanel tab={tab}>
@@ -237,6 +240,7 @@ export function UserProfilePage({ id }: { id: string }) {
             {tab === 'exams' ? <ExamsTab exams={data.exams} /> : null}
             {tab === 'activity' ? <ActivityTab activity={data.activity} /> : null}
             {tab === 'matching' && canViewMatching ? <UserMatchingTab userId={data.id} /> : null}
+            {tab === 'sessions' && canViewSessions ? <UserSessionsTab userId={data.id} /> : null}
             {tab === 'moderation' ? <ModerationTab /> : null}
             {tab === 'support' ? <SupportTab tickets={data.support} /> : null}
           </TabPanel>

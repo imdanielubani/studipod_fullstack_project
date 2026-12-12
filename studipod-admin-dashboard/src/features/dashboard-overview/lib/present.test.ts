@@ -47,6 +47,21 @@ describe('dashboard presentation', () => {
     expect(detail(0, 4)).toBe('Nothing yet');
   });
 
+  it('shows recorded session counts once bookings are tracked', () => {
+    const overview = {
+      generatedAt: NOW.toISOString(),
+      now: { sessionsInProgress: { tracked: true as const, value: 3 } },
+      kpis: { studySessions: { tracked: true as const, value: 1240 } },
+    };
+    expect(overviewSchema.safeParse(overview).success).toBe(true);
+    expect(kpiCards(overview)[0]).toMatchObject({
+      label: 'Study sessions',
+      value: '1,240',
+      detail: 'Held in the last 30 days',
+    });
+    expect(nowStats(overview)).toEqual([{ label: 'Sessions in progress', value: '3' }]);
+  });
+
   it('reads one overdue ticket in the singular', () => {
     const [card] = kpiCards({
       generatedAt: NOW.toISOString(),

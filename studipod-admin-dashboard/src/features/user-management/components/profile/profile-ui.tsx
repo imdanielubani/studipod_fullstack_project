@@ -80,7 +80,7 @@ export function Facts({ rows }: { rows: ReadonlyArray<{ label: string; value: Re
 }
 
 export type ProfileTabKey =
-  'profile' | 'exams' | 'activity' | 'matching' | 'moderation' | 'support';
+  'profile' | 'exams' | 'activity' | 'matching' | 'sessions' | 'moderation' | 'support';
 
 export const PROFILE_TABS: ReadonlyArray<{ key: ProfileTabKey; label: string }> = [
   { key: 'profile', label: 'Profile' },
@@ -90,12 +90,24 @@ export const PROFILE_TABS: ReadonlyArray<{ key: ProfileTabKey; label: string }> 
   { key: 'support', label: 'Support' },
 ];
 
-/** The Matching view sits after Activity, for administrators with matching.view. */
-export const PROFILE_TABS_WITH_MATCHING: ReadonlyArray<{ key: ProfileTabKey; label: string }> = [
-  ...PROFILE_TABS.slice(0, 3),
-  { key: 'matching', label: 'Matching' },
-  ...PROFILE_TABS.slice(3),
-];
+/**
+ * The views this administrator can open: Matching (matching.view) and Sessions
+ * (bookings.view) sit after Activity, in that order.
+ */
+export function profileTabsFor({
+  matching,
+  sessions,
+}: {
+  matching: boolean;
+  sessions: boolean;
+}): ReadonlyArray<{ key: ProfileTabKey; label: string }> {
+  return [
+    ...PROFILE_TABS.slice(0, 3),
+    ...(matching ? [{ key: 'matching' as const, label: 'Matching' }] : []),
+    ...(sessions ? [{ key: 'sessions' as const, label: 'Sessions' }] : []),
+    ...PROFILE_TABS.slice(3),
+  ];
+}
 
 export const tabId = (key: ProfileTabKey) => `user-tab-${key}`;
 export const panelId = (key: ProfileTabKey) => `user-panel-${key}`;

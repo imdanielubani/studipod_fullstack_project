@@ -1,7 +1,7 @@
 // Dashboard › Overview, as GET /api/v1/admin/dashboard returns it (studipod-backend
 // src/modules/admin/dashboard). Parts the administrator's role can't open are left out.
 
-/** A figure the platform doesn't record yet (payments, subscriptions, sessions, video). */
+/** A figure the platform doesn't record yet (payments, subscriptions, video). */
 export type Untracked = { tracked: false };
 export type Count = { tracked: true; value: number };
 
@@ -45,7 +45,8 @@ export type DashboardOverview = {
   generatedAt: string;
   now: {
     activeNow?: Count;
-    sessionsInProgress?: Untracked;
+    /** A count once sessions are recorded (studipod-backend bookings). */
+    sessionsInProgress?: Untracked | Count;
     openTickets?: Count;
   };
   kpis: {
@@ -54,7 +55,7 @@ export type DashboardOverview = {
     newRegistrations?: Count & { previous30Days: number };
     activeSubscriptions?: Untracked;
     monthlyRecurringRevenue?: Untracked;
-    studySessions?: Untracked;
+    studySessions?: Untracked | Count;
     videoMinutes?: Untracked;
     openTickets?: Count & { overdue: number };
   };
