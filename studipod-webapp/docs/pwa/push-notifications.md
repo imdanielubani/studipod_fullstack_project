@@ -1,7 +1,15 @@
 # Push notifications (readiness)
 
-> **Status:** prepared, not implemented. The service worker has no `push` handler yet, and
-> the webapp never asks for notification permission.
+> **Status:** implemented. Settings › Notifications has "Turn on" for push in this browser:
+> it asks for permission only after that click, subscribes with the public key from
+> `GET /notifications/preferences` and sends the subscription to
+> `POST /notifications/push-subscriptions` (`src/features/notifications/lib/web-push.ts`).
+> `sw.ts` shows each push (`{ title, body, href, tag? }`, title cut to 50 and body to 120
+> characters) and opens its `href` on click, only when it is a path on this site. The worker is
+> registered in production builds only, so development builds report push as not available in
+> this browser. `pushsubscriptionchange` is not handled in the worker (it holds no access
+> token): the Settings page sends this browser's current subscription to the API again on
+> every visit instead.
 
 ## Backend side (already planned)
 

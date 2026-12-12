@@ -11,6 +11,7 @@ export const SETTINGS_SECTIONS = [
   'security',
   'connected',
   'standing',
+  'notifications',
   'language',
   'privacy',
   'blocked',
@@ -27,6 +28,7 @@ const SLUGS: Record<SettingsSection, string> = {
   security: 'security',
   connected: 'connected-accounts',
   standing: 'account-standing',
+  notifications: 'notifications',
   language: 'language',
   privacy: 'privacy',
   blocked: 'blocked-users',
@@ -52,7 +54,7 @@ export function slugForSection(section: SettingsSection): string {
 }
 
 /** Links in the Settings menu that are not Settings pages. */
-export type ExternalItem = 'notifications' | 'plan' | 'help';
+export type ExternalItem = 'plan' | 'help';
 export type MenuItemId = SettingsSection | ExternalItem;
 
 export type MenuItem = {
@@ -76,12 +78,6 @@ const section = (id: SettingsSection, icon: ShellIconName): MenuItem => ({
   ...(id === 'delete' ? { isDanger: true } : {}),
 });
 
-const NOTIFICATIONS: MenuItem = {
-  id: 'notifications',
-  href: SHELL_ROUTES.notifications,
-  icon: 'bell',
-  isElsewhere: true,
-};
 const PLAN: MenuItem = {
   id: 'plan',
   href: SHELL_ROUTES.subscription,
@@ -99,7 +95,7 @@ const ACCOUNT_ITEMS = [
   section('standing', 'info'),
 ];
 const PREFERENCE_ITEMS = [
-  NOTIFICATIONS,
+  section('notifications', 'bell'),
   section('language', 'book'),
   section('privacy', 'search-user'),
   section('blocked', 'x'),

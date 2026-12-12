@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { isApiError } from '@/lib/api/api-error';
+import { useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
 import {
   loadModerationApi,
@@ -36,6 +37,17 @@ export function useAccountStanding({ enabled = true }: { enabled?: boolean } = {
     retry: 1,
     enabled: enabled && HAS_MODERATION,
   });
+}
+
+/**
+ * A decision or an appeal outcome about you (`standing:updated`), or events missed while the
+ * socket was away: load your standing again, so the banner and Account standing update.
+ */
+export function useStandingRealtime() {
+  const queryClient = useQueryClient();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: moderationKeys.standing });
+  useRealtime('standing:updated', refresh);
+  useRealtimeRestored('/notifications', refresh);
 }
 
 /** The newest decision you haven't seen yet (the banner shows it once). */

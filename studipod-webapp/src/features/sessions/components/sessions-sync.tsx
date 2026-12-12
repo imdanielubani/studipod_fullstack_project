@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { notify } from '@/components/ui/toast';
 import { shortDate } from '@/features/calendar/lib/calendar-dates';
 import { usePartnersList, usePartnersOverview } from '@/features/matching/hooks/use-partners';
+import { useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
 import { sessionsSource, type SessionsApi } from '../api';
 import {
@@ -95,13 +96,23 @@ export function SessionsSync() {
 /**
  * Mounted once by the app frame: loads the session lists on every page, so the Sessions
  * badge counts the real requests waiting for your answer, and checks again every minute
- * (a partner's new request, or a session an admin cancelled).
+ * (a partner's new request, or a session an admin cancelled). A `session:updated` event
+ * loads them straight away.
  */
 export function SessionsBadgeSync() {
   return IS_SAMPLE ? null : <LiveSessionsBadgeSync />;
 }
 
+/** Any change to one of your sessions (or events missed while offline): load them again. */
+function useSessionsRealtime() {
+  const queryClient = useQueryClient();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: sessionsKeys.all });
+  useRealtime('session:updated', refresh);
+  useRealtimeRestored('/notifications', refresh);
+}
+
 function LiveSessionsBadgeSync() {
+  useSessionsRealtime();
   const { data } = useSessionsOverview({ refetchEveryMs: SESSIONS_BADGE_REFRESH_MS });
   useEffect(() => {
     if (!data) return;

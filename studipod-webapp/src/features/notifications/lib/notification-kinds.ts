@@ -1,0 +1,112 @@
+import type { ShellIconName } from '@/components/ui/icon';
+
+import type { NotificationView } from '../api';
+
+/** Where a notification belongs in the filters and which words name it. */
+export type NotificationCategory =
+  'messages' | 'requests' | 'sessions' | 'reminders' | 'account' | 'other';
+
+export type KindStyle = {
+  category: NotificationCategory;
+  icon: ShellIconName;
+  /** Tile behind the icon when there is no person to show. */
+  tile: string;
+  tint: string;
+};
+
+const MESSAGE: KindStyle = {
+  category: 'messages',
+  icon: 'message',
+  tile: 'bg-success-bg',
+  tint: 'text-icon-success',
+};
+const REQUEST: KindStyle = {
+  category: 'requests',
+  icon: 'user',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
+};
+const SESSION: KindStyle = {
+  category: 'sessions',
+  icon: 'calendar',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
+};
+const REMINDER: KindStyle = {
+  category: 'reminders',
+  icon: 'clock',
+  tile: 'bg-warning-bg',
+  tint: 'text-icon-warning',
+};
+const ACCOUNT: KindStyle = {
+  category: 'account',
+  icon: 'info',
+  tile: 'bg-neutral-bg',
+  tint: 'text-icon-strong',
+};
+const OTHER: KindStyle = {
+  category: 'other',
+  icon: 'bell',
+  tile: 'bg-neutral-bg',
+  tint: 'text-icon-strong',
+};
+
+const KINDS: Record<string, KindStyle> = {
+  'message.received': MESSAGE,
+  'session.requested': REQUEST,
+  'session.accepted': SESSION,
+  'session.declined': { ...SESSION, icon: 'x', tile: 'bg-neutral-bg', tint: 'text-icon-strong' },
+  'session.moved': SESSION,
+  'session.cancelled': {
+    ...SESSION,
+    icon: 'alert',
+    tile: 'bg-danger-bg',
+    tint: 'text-icon-danger',
+  },
+  'session.reminder': REMINDER,
+  'session.room-open': { ...REMINDER, icon: 'video' },
+  'moderation.notice': { ...ACCOUNT, icon: 'alert' },
+  'moderation.report-reviewed': ACCOUNT,
+  'moderation.appeal-answered': ACCOUNT,
+};
+
+export function kindOf(type: string): KindStyle {
+  return KINDS[type] ?? OTHER;
+}
+
+/** Filters on the bell panel (tablet, desktop) and the Notifications page. */
+export const PANEL_FILTERS = ['all', 'unread', 'requests'] as const;
+export const PAGE_FILTERS = [
+  'all',
+  'unread',
+  'requests',
+  'sessions',
+  'messages',
+  'account',
+] as const;
+export type NotificationFilter = (typeof PAGE_FILTERS)[number];
+
+export function matchesFilter(item: NotificationView, filter: NotificationFilter): boolean {
+  const { category } = kindOf(item.type);
+  switch (filter) {
+    case 'all':
+      return true;
+    case 'unread':
+      return item.isUnread;
+    case 'requests':
+      return category === 'requests';
+    case 'sessions':
+      return category === 'sessions' || category === 'requests' || category === 'reminders';
+    case 'messages':
+      return category === 'messages';
+    case 'account':
+      return category === 'account';
+  }
+}
+
+/** Only links inside the app are followed; anything else opens Notifications. */
+export function safeHref(href: string): string {
+  return href.startsWith('/') && !href.startsWith('//') && !href.includes('\\')
+    ? href
+    : '/notifications';
+}

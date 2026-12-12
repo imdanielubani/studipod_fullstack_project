@@ -8,6 +8,7 @@ import { messagesSource, type ConversationsPage } from '../api';
 import {
   useArchivedQuery,
   useConversationsQuery,
+  useMessagesRealtime,
   useThreadQuery,
   useUnreadQuery,
 } from '../hooks/use-messages';
@@ -23,13 +24,15 @@ export function isLiveMessages(preview: string): boolean {
 
 /**
  * Mounted once by the app frame: the Messages badge counts the conversations with unread
- * messages, checked every minute (and whenever Messages loads its list).
+ * messages, checked every minute (and whenever Messages loads its list). Chat events from the
+ * socket load the changed parts again straight away.
  */
 export function MessagesBadgeSync() {
   return IS_SAMPLE ? null : <LiveMessagesBadgeSync />;
 }
 
 function LiveMessagesBadgeSync() {
+  useMessagesRealtime();
   const { data } = useUnreadQuery();
   useEffect(() => {
     if (data !== undefined) useMessagesStore.getState().setUnreadTotal(data);
@@ -48,7 +51,8 @@ function combine(all: ConversationsPage, archived: ConversationsPage | undefined
 
 /**
  * Keeps the Messages store in step with the API: the conversations (every 15 seconds), who
- * you blocked (for Unblock), and the open conversation's messages (every 5 seconds).
+ * you blocked (for Unblock), and the open conversation's messages (every 5 seconds). While
+ * the chat socket is connected both are checked once a minute and events do the rest.
  */
 export function MessagesSync({ conversationId }: { conversationId: string | null }) {
   const all = useConversationsQuery();

@@ -73,6 +73,20 @@ export function getApiBaseUrl(): string | null {
 }
 
 /**
+ * Socket.IO gateway URL (no trailing slash), or null when this build has none: the app then
+ * checks for changes by polling only. Reads only NEXT_PUBLIC_WS_URL, like getApiBaseUrl.
+ */
+export function getRealtimeUrl(): string | null {
+  const value = (process.env.NEXT_PUBLIC_WS_URL ?? '').trim();
+  if (!value) return null;
+  const result = socketUrl.safeParse(value);
+  if (!result.success) {
+    throw new Error(`Invalid public environment configuration: NEXT_PUBLIC_WS_URL`);
+  }
+  return result.data.replace(/\/+$/, '');
+}
+
+/**
  * Google OAuth client ID for "Continue with Google", or null when this build has none (the
  * button then reports sign-in as unavailable). Public by design: the secret stays on the API.
  */

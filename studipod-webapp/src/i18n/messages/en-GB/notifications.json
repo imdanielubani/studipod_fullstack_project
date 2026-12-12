@@ -1,0 +1,148 @@
+{
+  "Notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all as read",
+    "viewAll": "View all notifications",
+    "settings": "Settings",
+    "summary": "{count, plural, =0 {Nothing unread} other {# unread}}. Choose how you’re told in Notification settings.",
+    "filtersLabel": "Show notifications",
+    "filters": {
+      "all": "All",
+      "unread": "Unread",
+      "requests": "Requests",
+      "sessions": "Sessions",
+      "messages": "Messages",
+      "account": "Account"
+    },
+    "unreadCount": "{count} unread",
+    "empty": {
+      "all": "You’re all caught up.",
+      "unread": "No unread notifications.",
+      "requests": "No session requests waiting for you.",
+      "sessions": "No session updates yet.",
+      "messages": "No message notifications yet.",
+      "account": "Nothing about your account."
+    },
+    "emptyTitle": "Nothing new yet",
+    "emptyBody": "When someone writes to you, asks to practise or a session changes, you’ll see it here.",
+    "errorTitle": "We couldn’t load your notifications",
+    "errorBody": "Check your connection and try again.",
+    "retry": "Try again",
+    "loading": "Loading notifications",
+    "loadMore": "Show older notifications",
+    "loadingMore": "Loading older notifications",
+    "loadMoreFailed": "We couldn’t load older notifications.",
+    "unread": "unread",
+    "days": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Earlier this week",
+      "older": "Older"
+    },
+    "time": {
+      "now": "Just now",
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "yesterday": "Yesterday"
+    },
+    "categories": {
+      "messages": "Messages",
+      "requests": "Session request",
+      "sessions": "Sessions",
+      "reminders": "Reminder",
+      "account": "Account",
+      "other": "StudiPod"
+    },
+    "allReadTitle": "All caught up",
+    "allReadBody": "Every notification is marked as read.",
+    "markReadFailedTitle": "We couldn’t mark them as read",
+    "markReadFailedBody": "Check your connection and try again.",
+    "dismiss": "Dismiss",
+    "HowNotified": {
+      "title": "How you’re notified",
+      "inApp": "In-app",
+      "on": "On",
+      "email": "Email",
+      "emailValue": "For the groups you chose",
+      "push": "Push",
+      "turnOnPush": "Turn on push notifications",
+      "settingsLink": "Notification settings"
+    },
+    "Preferences": {
+      "title": "Notification settings",
+      "subtitle": "Choose what we tell you about and where. Changes save automatically.",
+      "loading": "Loading your notification settings",
+      "errorTitle": "We couldn’t load your notification settings",
+      "errorBody": "Check your connection and try again.",
+      "retry": "Try again",
+      "inApp": "In-app",
+      "inAppBody": "Always on while you’re signed in",
+      "email": "Email",
+      "changeEmail": "Change email",
+      "push": "Push",
+      "pushState": {
+        "on": "On in this browser",
+        "off": "Off in this browser",
+        "blocked": "Blocked in this browser",
+        "unsupported": "Not available in this browser",
+        "notSetUp": "Not available yet",
+        "checking": "Checking this browser"
+      },
+      "turnOn": "Turn on",
+      "turningOn": "Turning on",
+      "turnOff": "Turn off",
+      "blockedTitle": "Push notifications are blocked in this browser",
+      "blockedBody": "Open the site settings from the icon beside the address, allow Notifications for StudiPod, then choose I’ve allowed it.",
+      "recheck": "I’ve allowed it",
+      "unsupportedBody": "This browser can’t show push notifications from StudiPod. On iPhone and iPad, add StudiPod to your Home Screen first.",
+      "notSetUpBody": "Push notifications aren’t available yet. You’ll still get in-app and email notifications.",
+      "pushOnTitle": "Push notifications are on",
+      "pushOnBody": "We’ll send them to this browser.",
+      "pushOffTitle": "Push notifications are off",
+      "pushOffBody": "This browser won’t get them any more.",
+      "dismissedTitle": "Push stays off",
+      "dismissedBody": "You can turn it on whenever you like.",
+      "pushFailedTitle": "We couldn’t turn on push",
+      "pushFailedBody": "Try again in a moment.",
+      "stillBlockedTitle": "Still blocked",
+      "stillBlockedBody": "Allow Notifications for StudiPod in the browser’s site settings, then try again.",
+      "what": "What",
+      "always": "Always",
+      "switchLabel": "{channel} for {group}",
+      "groups": {
+        "messages": {
+          "title": "Messages",
+          "body": "New messages from your partners"
+        },
+        "sessions": {
+          "title": "Sessions",
+          "body": "Requests, bookings, new times and cancellations"
+        },
+        "reminders": {
+          "title": "Reminders",
+          "body": "Before each session and when the room opens"
+        },
+        "account": {
+          "title": "Your account",
+          "body": "Decisions about your account, reports and appeals"
+        }
+      },
+      "pushNote": "Push choices are saved and start working once push is on in this browser.",
+      "quietTitle": "Quiet hours",
+      "quietSummary": "{start} to {end}",
+      "quietBody": "Push waits until {end}. In-app notifications still appear and session reminders still arrive on time.",
+      "quietOffBody": "Off. Push arrives whenever something happens.",
+      "editTimes": "Edit times",
+      "quietStart": "From",
+      "quietEnd": "Until",
+      "saveTimes": "Save times",
+      "cancel": "Cancel",
+      "dismiss": "Dismiss",
+      "sameTimes": "Choose two different times.",
+      "savedTitle": "Changes saved",
+      "savedBody": "Your notification settings are up to date.",
+      "saveFailedTitle": "We couldn’t save that",
+      "saveFailedBody": "Your earlier choice is back. Check your connection and try again."
+    }
+  }
+}

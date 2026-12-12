@@ -1,0 +1,103 @@
+/**
+ * Notifications API (studipod-backend `/v1/notifications`): the in-app notifications behind
+ * the bell, and how each group of messages reaches you (email, push, quiet hours).
+ * Every time is an ISO 8601 UTC string.
+ */
+
+/**
+ * In-app notification types from the backend catalogue (`notification-catalogue.ts`). The
+ * API may add more: an unknown type still shows, with a plain bell.
+ */
+export const NOTIFICATION_TYPES = [
+  'message.received',
+  'session.requested',
+  'session.accepted',
+  'session.declined',
+  'session.moved',
+  'session.cancelled',
+  'session.reminder',
+  'session.room-open',
+  'moderation.notice',
+  'moderation.report-reviewed',
+  'moderation.appeal-answered',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export type NotificationActor = {
+  id: string;
+  name: string;
+  initials: string;
+  avatarUrl: string | null;
+};
+
+export type NotificationView = {
+  id: string;
+  /** One of NOTIFICATION_TYPES, or a newer type this app doesn't know yet. */
+  type: string;
+  title: string;
+  body: string;
+  /** A webapp path, e.g. `/messages/<id>` or `/sessions?tab=requests`. */
+  href: string;
+  isUnread: boolean;
+  createdAt: string;
+  actor: NotificationActor | null;
+};
+
+export type NotificationsPage = {
+  items: NotificationView[];
+  nextCursor: string | null;
+  unreadCount: number;
+};
+
+export const NOTIFICATIONS_PAGE_SIZE = 20;
+
+/** Groups of messages a candidate can choose channels for. */
+export const PREFERENCE_GROUPS = ['messages', 'sessions', 'reminders', 'account'] as const;
+export type PreferenceGroup = (typeof PREFERENCE_GROUPS)[number];
+
+export type GroupPreference = {
+  group: PreferenceGroup;
+  email: boolean;
+  push: boolean;
+  /** False for messages that are always sent (account). */
+  canChange: boolean;
+};
+
+/** "HH:mm" in the candidate's own time zone. */
+export type QuietHours = { start: string; end: string };
+
+export type NotificationPreferences = {
+  groups: GroupPreference[];
+  quietHours: QuietHours | null;
+  /** Whether the API can send push at all, and the public key browsers subscribe with. */
+  push: { isAvailable: boolean; publicKey: string | null };
+};
+
+export type PreferencesChange = {
+  groups?: { group: PreferenceGroup; email?: boolean; push?: boolean }[];
+  quietHours?: QuietHours | null;
+};
+
+/** A browser's push subscription (`PushSubscription.toJSON()`). */
+export type PushSubscriptionBody = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+};
+
+export const NOTIFICATIONS_ERROR_CODES = {
+  pushUnavailable: 'notifications.push_unavailable',
+  validationFailed: 'common.validation_failed',
+  /** Client-side: this build has no API. */
+  unavailable: 'notifications.unavailable',
+} as const;
+
+export type NotificationsApi = {
+  list: (options?: { cursor?: string | null; limit?: number }) => Promise<NotificationsPage>;
+  unreadCount: () => Promise<number>;
+  /** Marks these notifications read; without ids, every one. */
+  markRead: (ids?: readonly string[]) => Promise<void>;
+  preferences: () => Promise<NotificationPreferences>;
+  updatePreferences: (change: PreferencesChange) => Promise<NotificationPreferences>;
+  subscribePush: (subscription: PushSubscriptionBody) => Promise<{ id: string }>;
+  unsubscribePush: (endpoint: string) => Promise<void>;
+};

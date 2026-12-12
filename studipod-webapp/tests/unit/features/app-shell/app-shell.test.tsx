@@ -5,12 +5,10 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '@/features/app-shell/components/app-shell';
-import { NotificationsList } from '@/features/app-shell/components/notifications-list';
 import { PageError, PageNotFound } from '@/features/app-shell/components/page-states';
 import { ShellBanner } from '@/features/app-shell/components/shell-banner';
 import { Sidebar } from '@/features/app-shell/components/sidebar';
 import { isActivePath, navIdForPath } from '@/features/app-shell/lib/navigation';
-import { useNotificationState } from '@/features/app-shell/lib/notification-state';
 import { searchResults } from '@/features/app-shell/lib/search';
 import {
   initialsOf,
@@ -54,7 +52,6 @@ beforeEach(() => {
   push.mockClear();
   window.localStorage.clear();
   resetSidebarPreferenceCache();
-  useNotificationState.setState({ readIds: new Set(), answeredIds: new Set() });
   useSessionStore.setState({
     session: {
       accessToken: 't',
@@ -275,34 +272,6 @@ describe('AppShell', () => {
     const sheet = screen.getByRole('dialog', { name: 'More' });
     expect(within(sheet).getByRole('link', { name: 'Exam directory' })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Log out' })).toBeTruthy();
-  });
-});
-
-describe('NotificationsList', () => {
-  it('filters unread and requests, marks everything read and answers requests in place', () => {
-    renderWithProviders(
-      <NotificationsList
-        notifications={SAMPLE_SHELL_DATA.notifications}
-        header={({ markAllRead }) => (
-          <button type="button" onClick={markAllRead}>
-            Mark all as read
-          </button>
-        )}
-      />,
-    );
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Requests' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    expect(screen.getByText('No booking requests waiting for you.')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Requests' }));
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Unread · 3' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Mark all as read' }));
-    expect(screen.getByRole('tab', { name: 'Unread · 0' })).toBeTruthy();
-    expect(screen.getByText('No unread notifications.')).toBeTruthy();
   });
 });
 

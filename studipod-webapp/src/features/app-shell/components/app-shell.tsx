@@ -7,10 +7,13 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { LogOutDialog } from '@/features/authentication/components/log-out-dialog';
 import { MessagesBadgeSync } from '@/features/messaging/components/messages-sync';
 import { ModerationBanner } from '@/features/moderation/components/moderation-banner';
+import { StandingSync } from '@/features/moderation/components/standing-sync';
 import { useHasUnseenNotice } from '@/features/moderation/hooks/use-moderation';
+import { NotificationsSync } from '@/features/notifications/components/notification-actions';
 import { SessionsBadgeSync } from '@/features/sessions/components/sessions-sync';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { useOnlineStatus } from '@/hooks/use-online-status';
+import { RealtimeConnector } from '@/lib/realtime';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -166,8 +169,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       className="flex min-h-dvh bg-canvas md:h-dvh md:min-h-0 md:overflow-hidden"
       style={{ '--shell-sidebar': isRail ? '72px' : '264px' } as CSSProperties}
     >
+      <RealtimeConnector />
       <SessionsBadgeSync />
       <MessagesBadgeSync />
+      <NotificationsSync />
+      <StandingSync />
       <div
         className={cn(
           'sticky top-0 z-20 hidden shrink-0 md:flex',

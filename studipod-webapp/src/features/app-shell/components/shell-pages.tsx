@@ -6,34 +6,8 @@ import { useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utilities/cn';
 
 import { searchResults } from '../lib/search';
-import { useShellData } from '../lib/shell-data';
-import { NotificationsList } from './notifications-list';
 import { SearchResults } from './search-results';
 import { ShellIcon } from './shell-icon';
-
-/**
- * Notifications page: the phone destination of the bell (design "Mobile / Notifications"),
- * full-bleed under the Back bar. On larger screens the same list sits in a card, for the
- * dropdown's "View all notifications".
- */
-export function NotificationsPage() {
-  const t = useTranslations('Shell.Notifications');
-  const { notifications } = useShellData();
-  return (
-    <section
-      aria-labelledby="notifications-title"
-      className="flex animate-fade-in flex-col bg-surface md:overflow-hidden md:rounded-xl md:border md:border-line"
-    >
-      <h1
-        id="notifications-title"
-        className="sr-only md:not-sr-only md:px-5 md:pt-5 md:pb-3 md:text-h3 md:font-semibold md:text-fg"
-      >
-        {t('title')}
-      </h1>
-      <NotificationsList notifications={notifications} className="pt-3 md:pt-0" />
-    </section>
-  );
-}
 
 /**
  * Search page: the phone destination of the top-bar search (design "Mobile / Search"). The

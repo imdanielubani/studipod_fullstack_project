@@ -81,5 +81,90 @@ const serwist = new Serwist({
 
 serwist.addEventListeners();
 
-// Web Push: `push` and `notificationclick` listeners are added here together with the
-// notifications feature (docs/pwa/push-notifications.md).
+// Web Push (docs/pwa/push-notifications.md). A payload carries a title, a short body that is
+// safe on a lock screen and a path inside the app; nothing else is trusted from it.
+
+const NOTIFICATIONS_PATH = '/notifications';
+const PUSH_ICON = '/icons/icon-192.png';
+const TITLE_MAX = 50;
+const BODY_MAX = 120;
+
+type PushMessage = { title: string; body: string; href: string; tag?: string };
+
+/** Only a path on this site: anything else opens Notifications. */
+function safePath(value: unknown): string {
+  return typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !value.includes('\\')
+    ? value
+    : NOTIFICATIONS_PATH;
+}
+
+function text(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+function readPush(data: PushMessageData | null): PushMessage | null {
+  if (!data) return null;
+  let raw: unknown;
+  try {
+    raw = data.json();
+  } catch {
+    return null;
+  }
+  if (typeof raw !== 'object' || raw === null) return null;
+  const fields = raw as Record<string, unknown>;
+  const nested =
+    typeof fields.data === 'object' && fields.data !== null
+      ? (fields.data as Record<string, unknown>)
+      : {};
+  const title = text(fields.title, TITLE_MAX);
+  if (!title) return null;
+  return {
+    title,
+    body: text(fields.body, BODY_MAX),
+    href: safePath(fields.href ?? fields.url ?? nested.href),
+    ...(typeof fields.tag === 'string' ? { tag: fields.tag } : {}),
+  };
+}
+
+self.addEventListener('push', (event) => {
+  const message = readPush(event.data);
+  if (!message) return;
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      icon: PUSH_ICON,
+      badge: PUSH_ICON,
+      data: { href: message.href },
+      ...(message.tag ? { tag: message.tag } : {}),
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data: unknown = event.notification.data;
+  const href = safePath(
+    typeof data === 'object' && data !== null ? (data as { href?: unknown }).href : undefined,
+  );
+  const target = new URL(href, self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      // An open StudiPod window goes to the page; else a new one opens.
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+      if (open) {
+        try {
+          const focused = await open.focus();
+          if (focused.url !== target) await focused.navigate(target);
+          return;
+        } catch {
+          // A window this worker doesn't control can't be moved: open a new one instead.
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});

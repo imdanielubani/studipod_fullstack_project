@@ -77,23 +77,7 @@
       "logOut": "Log out"
     },
     "Notifications": {
-      "title": "Notifications",
-      "markAllRead": "Mark all as read",
-      "viewAll": "View all notifications",
-      "filtersLabel": "Show notifications",
-      "tabs": {
-        "all": "All",
-        "unread": "Unread · {count}",
-        "requests": "Requests"
-      },
-      "empty": {
-        "all": "You’re all caught up.",
-        "unread": "No unread notifications.",
-        "requests": "No booking requests waiting for you."
-      },
-      "unread": "unread",
-      "accept": "Accept",
-      "decline": "Decline"
+      "title": "Notifications"
     },
     "MobileBar": {
       "back": "Back",

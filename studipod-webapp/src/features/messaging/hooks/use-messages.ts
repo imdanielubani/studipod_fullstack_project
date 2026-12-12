@@ -1,8 +1,9 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { isApiError } from '@/lib/api/api-error';
+import { useIsRealtimeConnected, useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
 import { loadMessagesApi, MESSAGES_ERROR_CODES, type MessagesApi } from '../api';
 
@@ -16,14 +17,32 @@ export const messagesKeys = {
 /** How often each part checks for new messages while the page is open and visible. */
 export const MESSAGES_POLL_MS = { thread: 5_000, list: 15_000, badge: 60_000 } as const;
 
+/**
+ * While the chat socket is connected, events say when something changed, so polling is only
+ * a safety net. When the socket is lost (or there is none) the faster checks come back.
+ */
+export const MESSAGES_LIVE_POLL_MS = { thread: 60_000, list: 60_000, badge: 60_000 } as const;
+
+export type MessagesPollMs = { thread: number; list: number; badge: number };
+
+export function messagesPollMs(isSocketConnected: boolean): MessagesPollMs {
+  return isSocketConnected ? MESSAGES_LIVE_POLL_MS : MESSAGES_POLL_MS;
+}
+
+/** The poll intervals for the chat socket's current status. */
+export function useMessagesPollMs(): MessagesPollMs {
+  return messagesPollMs(useIsRealtimeConnected('/chat'));
+}
+
 export const messagesApi = (): Promise<MessagesApi> => loadMessagesApi();
 
 /** Every conversation (the list, newest first), with the restriction if there is one. */
 export function useConversationsQuery({ enabled = true }: { enabled?: boolean } = {}) {
+  const pollMs = useMessagesPollMs();
   return useQuery({
     queryKey: messagesKeys.conversations,
     queryFn: async () => (await messagesApi()).conversations('all'),
-    refetchInterval: MESSAGES_POLL_MS.list,
+    refetchInterval: pollMs.list,
     // Hidden tabs don't poll (TanStack's default); coming back refreshes.
     refetchIntervalInBackground: false,
     retry: 1,
@@ -33,10 +52,11 @@ export function useConversationsQuery({ enabled = true }: { enabled?: boolean } 
 
 /** Archived conversations are listed separately by the API. */
 export function useArchivedQuery({ enabled = true }: { enabled?: boolean } = {}) {
+  const pollMs = useMessagesPollMs();
   return useQuery({
     queryKey: [...messagesKeys.conversations, 'archived'] as const,
     queryFn: async () => (await messagesApi()).conversations('archived'),
-    refetchInterval: MESSAGES_POLL_MS.list,
+    refetchInterval: pollMs.list,
     retry: 1,
     enabled,
   });
@@ -47,10 +67,11 @@ export const MESSAGES_PAGE_SIZE = 50;
 
 /** The newest 50 messages of one conversation, checked every few seconds while open. */
 export function useThreadQuery(id: string | null) {
+  const pollMs = useMessagesPollMs();
   return useQuery({
     queryKey: messagesKeys.thread(id ?? ''),
     queryFn: async () => (await messagesApi()).messages(id ?? '', { limit: MESSAGES_PAGE_SIZE }),
-    refetchInterval: MESSAGES_POLL_MS.thread,
+    refetchInterval: pollMs.thread,
     retry: 1,
     enabled: id !== null,
   });
@@ -58,11 +79,43 @@ export function useThreadQuery(id: string | null) {
 
 /** Conversations with unread messages: the Messages badge in the app frame. */
 export function useUnreadQuery() {
+  const pollMs = useMessagesPollMs();
   return useQuery({
     queryKey: messagesKeys.unread,
     queryFn: async () => (await messagesApi()).unread(),
-    refetchInterval: MESSAGES_POLL_MS.badge,
+    refetchInterval: pollMs.badge,
     retry: 1,
+  });
+}
+
+/**
+ * Loads again what a chat event says changed: the conversation's messages, the lists (last
+ * message, unread, muted, archived, blocked) and the badge. Only queries on screen refetch.
+ */
+export function useMessagesRealtime() {
+  const queryClient = useQueryClient();
+  const refreshLists = () => {
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.conversations });
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.unread });
+  };
+  const refreshThread = (conversationId: string) =>
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.thread(conversationId) });
+
+  useRealtime('message:created', ({ conversationId }) => {
+    refreshThread(conversationId);
+    refreshLists();
+  });
+  useRealtime('message:updated', ({ conversationId }) => {
+    refreshThread(conversationId);
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.conversations });
+  });
+  useRealtime('conversation:updated', ({ conversationId }) => {
+    refreshThread(conversationId);
+    refreshLists();
+  });
+  // Events missed while the socket was away: load everything Messages shows again.
+  useRealtimeRestored('/chat', () => {
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.all });
   });
 }
 

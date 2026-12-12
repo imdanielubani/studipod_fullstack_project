@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
+import { NotificationsPanel } from '@/features/notifications/components/notifications-panel';
 import { cn } from '@/lib/utilities/cn';
 
 import { useDropdown } from '../hooks/use-dropdown';
 import { SHELL_ROUTES } from '../lib/navigation';
 import type { ShellData } from '../lib/shell-data';
 import { Avatar } from './avatar';
-import { NotificationsList } from './notifications-list';
 import { ShellIcon } from './shell-icon';
 import { UserMenu } from './user-menu';
 
@@ -124,33 +124,7 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
               aria-label={t('Notifications.title')}
               className="absolute top-[calc(100%+8px)] right-0 z-40 flex max-h-[min(596px,calc(100dvh-80px))] w-[400px] origin-top-right animate-in flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-elevation-md ease-out animation-duration-150 fade-in-0 zoom-in-96"
             >
-              <NotificationsList
-                notifications={data.notifications}
-                header={({ markAllRead, hasUnread }) => (
-                  <div className="flex shrink-0 items-center justify-between gap-4 px-5 py-4">
-                    <h2 className="text-h4 font-semibold whitespace-nowrap text-fg">
-                      {t('Notifications.title')}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={hasUnread ? markAllRead : undefined}
-                      aria-disabled={!hasUnread}
-                      className="cursor-pointer rounded-sm text-caption font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none aria-disabled:cursor-default aria-disabled:text-fg-disabled aria-disabled:no-underline"
-                    >
-                      {t('Notifications.markAllRead')}
-                    </button>
-                  </div>
-                )}
-                footer={
-                  <Link
-                    href={SHELL_ROUTES.notifications}
-                    onClick={() => closeBell()}
-                    className="shrink-0 px-5 py-3 text-center text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-                  >
-                    {t('Notifications.viewAll')}
-                  </Link>
-                }
-              />
+              <NotificationsPanel onClose={closeBell} />
             </div>
           ) : null}
         </div>
