@@ -195,7 +195,12 @@ function ResetFields({
   return (
     <>
       {failure ? <FailureAlert failure={failure} onRetry={() => void onSubmit()} /> : null}
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+      <form
+        method="post"
+        noValidate
+        onSubmit={(event) => void onSubmit(event)}
+        className="flex flex-col gap-4"
+      >
         <PasswordField
           label={t('Reset.newPassword')}
           showLabel={t('Common.show')}

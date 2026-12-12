@@ -161,7 +161,12 @@ export function ForgotPasswordForm() {
         <FailureAlert failure={failure} onRetry={retry} />
       ) : null}
 
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+      <form
+        method="post"
+        noValidate
+        onSubmit={(event) => void onSubmit(event)}
+        className="flex flex-col gap-4"
+      >
         <TextField
           label={t('Common.email')}
           placeholder={t('Common.emailPlaceholder')}

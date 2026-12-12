@@ -158,7 +158,12 @@ export function SignUpForm() {
       <SsoButtons onSelect={sso.start} disabled={disabled} />
       <AuthDivider>{t('SignUp.divider')}</AuthDivider>
 
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+      <form
+        method="post"
+        noValidate
+        onSubmit={(event) => void onSubmit(event)}
+        className="flex flex-col gap-4"
+      >
         <div className="flex gap-3">
           <TextField
             className="min-w-0 flex-1"

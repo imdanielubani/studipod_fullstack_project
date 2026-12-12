@@ -234,7 +234,12 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       <SsoButtons onSelect={sso.start} disabled={disabled} />
       <AuthDivider>{t('LogIn.divider')}</AuthDivider>
 
-      <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+      <form
+        method="post"
+        noValidate
+        onSubmit={(event) => void onSubmit(event)}
+        className="flex flex-col gap-4"
+      >
         {problem?.kind === 'wrong' ? (
           <ProblemToast
             id="auth-wrong-credentials"

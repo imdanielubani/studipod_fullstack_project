@@ -239,3 +239,16 @@ describe('ForgotPasswordForm', () => {
     }
   });
 });
+
+describe('Sign-in details never go into the address', () => {
+  // Submitted before the page finishes loading, a form falls back to the browser's own
+  // submit: with POST the details travel in the request body, not in the URL and history.
+  it.each([
+    ['Log in', () => <LogInForm reason={null} next={null} />, 'Email'],
+    ['Create account', () => <SignUpForm />, 'Email'],
+    ['Forgot password', () => <ForgotPasswordForm />, 'Email'],
+  ])('%s posts its form', (_name, ui, field) => {
+    renderWithIntl(ui());
+    expect(screen.getByLabelText(field).closest('form')?.getAttribute('method')).toBe('post');
+  });
+});

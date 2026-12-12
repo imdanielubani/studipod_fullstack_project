@@ -211,7 +211,12 @@ export function VerifyEmailForm() {
       ) : null}
       {problem?.kind === 'failure' ? <FailureAlert failure={problem.failure} /> : null}
 
-      <form noValidate onSubmit={(event) => void verify(event)} className="flex flex-col gap-4">
+      <form
+        method="post"
+        noValidate
+        onSubmit={(event) => void verify(event)}
+        className="flex flex-col gap-4"
+      >
         <p id={labelId} className="sr-only">
           {t('Verify.codeLabel')}
         </p>
