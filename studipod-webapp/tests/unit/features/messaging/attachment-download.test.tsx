@@ -28,6 +28,53 @@ function openPhoto(attachment: Attachment) {
   return screen.getByRole('link', { name: 'Download' });
 }
 
+function renderFile(attachment: Attachment, isPending = false) {
+  render(
+    <NextIntlClientProvider locale="en-GB" messages={messages}>
+      <AttachmentView attachment={attachment} isOnBrand={false} isPending={isPending} />
+    </NextIntlClientProvider>,
+  );
+}
+
+const pdf = (links: Pick<Attachment, 'url' | 'downloadUrl'>): Attachment => ({
+  kind: 'pdf',
+  name: 'Renal notes.pdf',
+  contentType: 'application/pdf',
+  sizeBytes: 482_133,
+  width: null,
+  height: null,
+  urlExpiresAt: '2026-12-13T16:00:00.000Z',
+  ...links,
+});
+
+describe('Messages › downloading a PDF', () => {
+  it('opens the PDF in a new tab, with Download beside it', () => {
+    renderFile(
+      pdf({
+        url: 'https://files.test/notes.pdf?sig=view',
+        downloadUrl: 'https://files.test/notes.pdf?sig=download',
+      }),
+    );
+    const open = screen.getByRole('link', { name: 'Open Renal notes.pdf' });
+    expect(open.getAttribute('href')).toBe('https://files.test/notes.pdf?sig=view');
+    expect(open.getAttribute('target')).toBe('_blank');
+    const download = screen.getByRole('link', { name: 'Download Renal notes.pdf' });
+    expect(download.getAttribute('href')).toBe('https://files.test/notes.pdf?sig=download');
+    expect(download.hasAttribute('target')).toBe(false);
+  });
+
+  it('saves a PDF without a download link under its name', () => {
+    renderFile(pdf({ url: 'blob:http://localhost/notes', downloadUrl: null }));
+    const download = screen.getByRole('link', { name: 'Download Renal notes.pdf' });
+    expect(download.getAttribute('download')).toBe('Renal notes.pdf');
+  });
+
+  it('offers no Download while sending or when the file is unavailable', () => {
+    renderFile(pdf({ url: 'blob:http://localhost/notes', downloadUrl: null }), true);
+    expect(screen.queryByRole('link', { name: /Download/ })).toBeNull();
+  });
+});
+
 describe('Messages › downloading a photo', () => {
   it('uses the download link, which saves the photo under its name', () => {
     const link = openPhoto(

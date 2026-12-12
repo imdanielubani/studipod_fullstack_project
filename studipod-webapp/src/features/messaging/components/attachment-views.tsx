@@ -57,7 +57,7 @@ function PhotoView({ attachment, isPending }: { attachment: Attachment; isPendin
         disabled={isPending}
         aria-label={t('openPhoto', { name: attachment.name })}
         className={cn(
-          'block w-[min(280px,65vw)] cursor-zoom-in overflow-hidden rounded-xl bg-subtle',
+          'block w-[min(280px,65vw)] max-w-full cursor-zoom-in overflow-hidden rounded-xl bg-subtle',
           'transition-[opacity,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:active:scale-100',
           'focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-default',
           isPending && 'opacity-70',
@@ -146,25 +146,44 @@ function PdfCard({
       </span>
     </>
   );
-  const className = cn(
-    'flex w-[min(280px,65vw)] items-center gap-3 rounded-lg px-2.5 py-2',
+  const card = cn(
+    'flex w-[min(280px,65vw)] max-w-full items-center rounded-lg',
     isOnBrand ? 'bg-on-brand/15 text-on-brand' : 'bg-subtle text-fg',
   );
-  if (!attachment.url || isPending) return <div className={className}>{content}</div>;
+  const pressable = cn(
+    'transition-[background-color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100',
+    'focus-visible:shadow-focus focus-visible:outline-none',
+    isOnBrand ? 'hover:bg-on-brand/25' : 'hover:bg-line',
+  );
+  if (!attachment.url || isPending) {
+    return <div className={cn(card, 'gap-3 px-2.5 py-2')}>{content}</div>;
+  }
   return (
-    <a
-      href={attachment.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={t('open', { name: attachment.name })}
-      className={cn(
-        className,
-        'transition-[background-color,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:active:scale-100',
-        'focus-visible:shadow-focus focus-visible:outline-none',
-        isOnBrand ? 'hover:bg-on-brand/25' : 'hover:bg-line',
-      )}
-    >
-      {content}
-    </a>
+    <div className={card}>
+      <a
+        href={attachment.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('open', { name: attachment.name })}
+        className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pl-2.5', pressable)}
+      >
+        {content}
+      </a>
+      {/* The API's download link saves it under its name; a PDF still on this device (or the
+          sample) is saved with the `download` attribute. */}
+      <a
+        href={attachment.downloadUrl ?? attachment.url}
+        download={attachment.downloadUrl ? undefined : attachment.name}
+        aria-label={t('downloadFile', { name: attachment.name })}
+        title={t('download')}
+        className={cn(
+          'mx-1 grid size-9 shrink-0 animate-fade-in place-items-center rounded-md max-md:size-11',
+          isOnBrand ? 'text-on-brand' : 'text-icon-strong',
+          pressable,
+        )}
+      >
+        <ShellIcon name="download" size={18} />
+      </a>
+    </div>
   );
 }

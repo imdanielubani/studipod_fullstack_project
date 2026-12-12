@@ -15,6 +15,7 @@ export const SHELL_ICONS = [
   'chev-left',
   'chev-right',
   'clock',
+  'download',
   'file',
   'folder',
   'groups',

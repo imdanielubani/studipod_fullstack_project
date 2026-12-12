@@ -366,7 +366,8 @@
       "unavailable": "This file can’t be opened right now.",
       "sending": "Sending…",
       "close": "Close photo",
-      "download": "Download"
+      "download": "Download",
+      "downloadFile": "Download {name}"
     }
   }
 }
