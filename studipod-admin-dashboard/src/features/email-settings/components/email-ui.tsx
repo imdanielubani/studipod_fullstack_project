@@ -11,7 +11,11 @@ import {
 import Link from 'next/link';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 
-import { EmptyState } from '@/components/shared/empty-state';
+import {
+  EmptyState,
+  FULL_STATE_HEIGHT,
+  SECTION_STATE_HEIGHT,
+} from '@/components/shared/empty-state';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DialogFrame } from '@/features/examination-management/components/shared/dialogs';
@@ -75,8 +79,11 @@ export function SettingsCard({
   );
 }
 
-const STATE_BOX =
-  'flex min-h-[360px] items-center justify-center rounded-xl border border-line bg-surface px-5 py-16 shadow-elevation-sm';
+/** A state card that fills the page's content area, its message centred. */
+export const STATE_BOX = cn(
+  'flex items-center justify-center rounded-xl border border-line bg-surface px-5 py-16 shadow-elevation-sm',
+  FULL_STATE_HEIGHT,
+);
 
 /** The administrator can't see email settings (presentation only; the API checks too). */
 export function NoEmailAccess() {
@@ -96,21 +103,33 @@ export function NoEmailAccess() {
   );
 }
 
-/** Something failed to load: say so, offer a retry, and quote the reference. */
+/**
+ * Something failed to load: say so, offer a retry, and quote the reference. On its own it
+ * is a card filling the page's content area; inside a section's card (`placement="section"`)
+ * it fills that section instead, without a second border.
+ */
 export function LoadErrorState({
   title,
   error,
   onRetry,
   isRetrying,
+  placement = 'page',
 }: {
   title: string;
   error: unknown;
   onRetry: () => void;
   isRetrying: boolean;
+  placement?: 'page' | 'section';
 }) {
   const reference = referenceOf(error);
   return (
-    <div className={STATE_BOX}>
+    <div
+      className={
+        placement === 'page'
+          ? STATE_BOX
+          : cn('flex items-center justify-center px-5 py-12', SECTION_STATE_HEIGHT)
+      }
+    >
       <EmptyState
         icon={CloudOff}
         tone="danger"

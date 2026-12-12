@@ -20,7 +20,7 @@ import {
   formatDay,
   referenceOf,
 } from '../lib/rules';
-import { Meter } from './matching-ui';
+import { Meter, STATE_BOX } from './matching-ui';
 
 const userHref = (id: string) => `/users/${encodeURIComponent(id)}` as Route;
 const yesNo = (value: boolean) => (value ? 'Shown' : 'Hidden');
@@ -33,7 +33,7 @@ export function UserMatchingTab({ userId }: { userId: string }) {
   if (matching.isError) {
     const reference = referenceOf(matching.error);
     return (
-      <div className="flex min-h-[280px] items-center justify-center rounded-xl border border-line bg-surface px-5 py-12 shadow-elevation-sm">
+      <div className={STATE_BOX}>
         <EmptyState
           icon={CloudOff}
           tone="danger"

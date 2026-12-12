@@ -49,6 +49,19 @@ describe('MatchingConfigurationPage', () => {
     expect(screen.getByText('All changes saved. Using the default rules.')).toBeTruthy();
   });
 
+  it('keeps Reset to defaults inactive until a rule differs from the defaults', async () => {
+    renderWithQueries(<MatchingConfigurationPage />);
+    await screen.findByRole('region', { name: 'Match score' });
+    const reset = screen.getByRole('button', { name: 'Reset to defaults' });
+    expect(reset).toBeDisabled();
+
+    fireEvent.change(weightField('Exam and format'), { target: { value: '30' } });
+    expect(reset).toBeEnabled();
+    fireEvent.click(reset);
+    expect(weightField('Exam and format')).toHaveValue(25);
+    expect(reset).toBeDisabled();
+  });
+
   it('flags weights that don’t add up and refuses to save them', async () => {
     renderWithQueries(<MatchingConfigurationPage />);
     await screen.findByRole('region', { name: 'Match score' });

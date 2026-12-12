@@ -4,16 +4,16 @@ import { CloudOff, ShieldAlert, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { EmptyState } from '@/components/shared/empty-state';
+import { EmptyState, FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { isApiError } from '@/services/http/api-error';
 
 /**
- * Where a state sits in the list card: centred in the space a page of rows takes,
- * under the table header on desktop. Errors sit at the top.
+ * Where a state sits in the list card: it fills the card body below the toolbar
+ * (the rest of the screen, never shorter than a page of rows), centred.
  */
-const STATE_BOX = 'flex min-h-[420px] justify-center px-5 pt-16 pb-20 lg:min-h-[546px]';
+const STATE_BOX = cn('flex items-center justify-center px-5 pt-16 pb-20', FULL_STATE_HEIGHT);
 const ENTER = 'animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-300 ease-ui-out';
 
 /** Nothing to show: empty tab, or nothing matches the search or filters. */
@@ -31,7 +31,7 @@ export function ListState({
   action?: ReactNode;
 }) {
   return (
-    <div className={cn(STATE_BOX, 'items-center')}>
+    <div className={STATE_BOX}>
       <EmptyState
         icon={icon}
         tone={tone}
@@ -92,7 +92,7 @@ export function ListError({
 /** Without users.view the card explains why it is empty (the API checks too). */
 export function NoUsersAccess() {
   return (
-    <div className={cn(STATE_BOX, 'items-center')}>
+    <div className={STATE_BOX}>
       <EmptyState
         icon={ShieldAlert}
         className={ENTER}

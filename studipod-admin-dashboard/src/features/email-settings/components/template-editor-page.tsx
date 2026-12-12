@@ -44,7 +44,14 @@ import {
 import { useDebouncedValue, useUnsavedChangesWarning } from '../lib/hooks';
 import { useEmailPermissions } from '../lib/permissions';
 import { insertPlaceholder, placeholdersIn } from '../lib/placeholders';
-import { EmailPreview, enter, LeaveDialog, LoadErrorState, NoEmailAccess } from './email-ui';
+import {
+  EmailPreview,
+  enter,
+  LeaveDialog,
+  LoadErrorState,
+  NoEmailAccess,
+  STATE_BOX,
+} from './email-ui';
 import { EMAIL_TEMPLATES_CRUMB, SETTINGS_CRUMB } from './templates-page';
 
 const PREVIEW_DELAY_MS = 400;
@@ -93,7 +100,7 @@ export function TemplateEditorPage({ templateKey }: { templateKey: string }) {
     return (
       <Frame title={isMissing ? 'Email not found' : 'Email template'}>
         {isMissing ? (
-          <div className="flex min-h-[360px] items-center justify-center rounded-xl border border-line bg-surface px-5 py-16">
+          <div className={STATE_BOX}>
             <EmptyState
               icon={FileSearch}
               title="We couldn’t find this email"

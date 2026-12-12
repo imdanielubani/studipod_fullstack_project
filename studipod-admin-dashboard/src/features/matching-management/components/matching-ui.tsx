@@ -7,16 +7,19 @@ import { useId, type ReactNode } from 'react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { buttonVariants } from '@/components/ui/button';
 import { FieldMessage } from '@/components/ui/text-field';
+import { STATE_BOX } from '@/features/email-settings/components/email-ui';
 import { cn } from '@/lib/utils';
 
 import { MATCHING_LIMITS, type LimitedField } from '../api/contract';
 
-export { enter, LoadErrorState, SettingsCard } from '@/features/email-settings/components/email-ui';
+export {
+  enter,
+  LoadErrorState,
+  SettingsCard,
+  STATE_BOX,
+} from '@/features/email-settings/components/email-ui';
 
 export const MATCHING_CRUMB = { label: 'Matching', href: '/matching' };
-
-const STATE_BOX =
-  'flex min-h-[360px] items-center justify-center rounded-xl border border-line bg-surface px-5 py-16 shadow-elevation-sm';
 
 /** The administrator can't see matching (presentation only; the API checks too). */
 export function NoMatchingAccess() {

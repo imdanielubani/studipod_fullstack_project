@@ -1,9 +1,11 @@
 'use client';
 
+import { CalendarRange } from 'lucide-react';
 import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { PageContent, PageHeader } from '@/components/layout/page-header';
+import { EmptyState, SECTION_STATE_HEIGHT } from '@/components/shared/empty-state';
 import {
   KpiTile,
   KpiTileSkeleton,
@@ -11,6 +13,7 @@ import {
 } from '@/features/dashboard-overview/components/dashboard-widgets';
 import { SegmentedTabs } from '@/features/examination-management/components/shared/controls';
 
+import { cn } from '@/lib/utils';
 import { ApiError } from '@/services/http/api-error';
 
 import { PERIODS, type MatchingActivity, type Period } from '../../api/contract';
@@ -210,11 +213,18 @@ export function MatchingActivityPage() {
 /** Custom range picked but not applied yet: nothing to count until both dates are set. */
 function ChooseRangeState() {
   return (
-    <div className="rounded-xl border border-dashed border-line-strong bg-surface px-5 py-10 text-center motion-safe:animate-in motion-safe:fade-in-0">
-      <p className="text-body-md font-medium text-fg">Choose a date range</p>
-      <p className="mt-1 text-body-sm text-fg-secondary">
-        Pick a start and end date above, then press Apply to see activity for those days.
-      </p>
+    <div
+      className={cn(
+        'flex items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface px-5 py-16 motion-safe:animate-in motion-safe:animation-duration-300 motion-safe:fade-in-0',
+        SECTION_STATE_HEIGHT,
+      )}
+    >
+      <EmptyState
+        icon={CalendarRange}
+        tone="brand"
+        title="Choose a date range"
+        description="Pick a start and end date above, then press Apply to see activity for those days."
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Inbox, LoaderCircle, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { cn } from '@/lib/utils';
 
 /** White content card that sits under (and overlaps) the blue page header. */
@@ -28,7 +29,8 @@ export function ContentLoading({
     <div
       role="status"
       className={cn(
-        'flex min-h-[420px] flex-col items-center justify-center gap-2 p-8 text-center',
+        'flex flex-col items-center justify-center gap-2 p-8 text-center',
+        FULL_STATE_HEIGHT,
         className,
       )}
     >
@@ -50,7 +52,8 @@ export function ContentEmpty({
   return (
     <div
       className={cn(
-        'flex min-h-[420px] flex-col items-center justify-center gap-2 p-8 text-center',
+        'flex flex-col items-center justify-center gap-2 p-8 text-center motion-safe:animate-in motion-safe:animation-duration-300 motion-safe:fade-in-0',
+        FULL_STATE_HEIGHT,
         className,
       )}
     >

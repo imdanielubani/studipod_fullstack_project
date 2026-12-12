@@ -4,7 +4,8 @@ import { CloudOff, SearchX, ShieldAlert, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { EmptyState } from '@/components/shared/empty-state';
+import { EmptyState, FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Flag } from '@/components/ui/flag';
@@ -13,11 +14,10 @@ import { isApiError } from '@/services/http/api-error';
 import type { ItemStatus } from '../../api/contract';
 
 /**
- * Where a state sits in the list card: centred in the space a full page of
- * rows takes (a little above the middle), under the table header on desktop.
+ * Where a state sits in the list card: it fills the card body below the toolbar
+ * (the rest of the screen, never shorter than a page of rows), centred.
  */
-const STATE_BOX =
-  'flex min-h-[420px] items-center justify-center px-5 pt-16 pb-20 lg:min-h-[546px]';
+const STATE_BOX = cn('flex items-center justify-center px-5 pt-16 pb-20', FULL_STATE_HEIGHT);
 /** The explanation runs wider on tablets, as designed. */
 const STATE_WIDTH = 'max-w-none lg:max-w-[400px]';
 

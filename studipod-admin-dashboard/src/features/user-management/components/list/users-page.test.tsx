@@ -186,8 +186,11 @@ describe('All users', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     const dialog = await screen.findByRole('dialog', { name: 'Filter users' });
     await waitFor(() => expect(within(dialog).getByLabelText('Country')).not.toBeDisabled());
+    // Nothing to clear yet: Clear all waits until a filter is chosen.
+    expect(within(dialog).getByRole('button', { name: 'Clear all' })).toBeDisabled();
     api.listUsers.mockResolvedValue(page([row({ name: 'Lena Petrov' })], { total: 1 }));
     fireEvent.change(within(dialog).getByLabelText('Country'), { target: { value: 'BG' } });
+    expect(within(dialog).getByRole('button', { name: 'Clear all' })).toBeEnabled();
     const show = await within(dialog).findByRole('button', { name: 'Show 1 user' });
     fireEvent.click(show);
     expect(await screen.findByRole('button', { name: 'Filters · 1' })).toBeInTheDocument();

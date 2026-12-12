@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
-import { EmptyState } from '@/components/shared/empty-state';
+import { EmptyState, FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
@@ -187,7 +187,8 @@ export function StateCard({
     <section
       style={motion.style}
       className={cn(
-        'flex min-h-[460px] items-center justify-center rounded-xl border border-line bg-surface px-5 pt-16 pb-20 shadow-elevation-sm lg:min-h-[592px]',
+        'flex items-center justify-center rounded-xl border border-line bg-surface px-5 pt-16 pb-20 shadow-elevation-sm',
+        FULL_STATE_HEIGHT,
         tone === 'danger' && 'items-start lg:items-center',
         motion.className,
       )}

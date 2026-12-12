@@ -190,14 +190,13 @@ export function RequestsLog({
         {log.isPending ? (
           <ListSkeleton columns={COLUMNS} rows={5} label="Loading requests…" />
         ) : log.isError ? (
-          <div className="p-5">
-            <LoadErrorState
-              title="We couldn’t load the requests"
-              error={log.error}
-              onRetry={() => void log.refetch()}
-              isRetrying={log.isFetching}
-            />
-          </div>
+          <LoadErrorState
+            title="We couldn’t load the requests"
+            error={log.error}
+            onRetry={() => void log.refetch()}
+            isRetrying={log.isFetching}
+            placement="section"
+          />
         ) : (
           <>
             <DataList

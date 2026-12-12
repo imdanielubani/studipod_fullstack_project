@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@/lib/utils';
+import { FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UserRound } from 'lucide-react';
 import { useState } from 'react';
@@ -55,7 +57,7 @@ export function ProfilePage() {
       ) : profile.isError ? (
         <div className="flex flex-col gap-6">
           <AccountTabs active="profile" />
-          <Card className="min-h-[480px] justify-center py-24">
+          <Card className={cn('justify-center py-24', FULL_STATE_HEIGHT)}>
             <AccountLoadError
               title="We couldn’t load your profile"
               describe={(reference) =>

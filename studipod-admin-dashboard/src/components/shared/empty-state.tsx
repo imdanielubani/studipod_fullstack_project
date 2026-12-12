@@ -3,6 +3,20 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
+/**
+ * Height for a state that takes the place of a page's main content (a list, a form, a
+ * report): it fills the screen below the page header, never shorter than 480px on larger
+ * screens. Pair with `flex items-center justify-center` so the message sits in the middle.
+ */
+export const FULL_STATE_HEIGHT =
+  'min-h-[max(24rem,calc(100dvh-18rem))] md:min-h-[max(30rem,calc(100dvh-22rem))]';
+
+/**
+ * Height for a state inside one section of a page that has others (a log under charts):
+ * about the space a page of rows takes, so the section keeps its size.
+ */
+export const SECTION_STATE_HEIGHT = 'min-h-[24rem] md:min-h-[30rem]';
+
 const TONES = {
   neutral: 'bg-subtle text-icon',
   brand: 'bg-brand-soft text-icon-brand',

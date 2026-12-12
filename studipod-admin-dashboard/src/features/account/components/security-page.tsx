@@ -16,7 +16,7 @@ import Link from 'next/link';
 import type { Route } from 'next';
 import { useState } from 'react';
 
-import { EmptyState } from '@/components/shared/empty-state';
+import { EmptyState, FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardHeader, IconCircle } from '@/components/ui/card';
@@ -86,7 +86,7 @@ export function SecurityPage() {
       ) : profile.isError ? (
         <div className="flex flex-col gap-6">
           <AccountTabs active="security" />
-          <Card className="min-h-[480px] justify-center py-24">
+          <Card className={cn('justify-center py-24', FULL_STATE_HEIGHT)}>
             <AccountLoadError
               title="We couldn’t load your security settings"
               describe={(reference) =>

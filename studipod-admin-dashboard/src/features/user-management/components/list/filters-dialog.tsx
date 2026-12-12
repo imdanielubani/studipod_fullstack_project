@@ -56,6 +56,8 @@ export function FiltersDialog({
   const set = <K extends keyof UserFilters>(key: K, next: UserFilters[K]) =>
     setDraft((current) => ({ ...current, [key]: next }));
   const isLoadingOptions = options.isPending;
+  // Clear all stays inactive until a filter is chosen.
+  const hasFilters = Object.values(draft).some((value) => value !== null);
   const total = preview.isPlaceholderData ? null : (preview.data?.total ?? null);
 
   return (
@@ -70,7 +72,7 @@ export function FiltersDialog({
       onSubmit={() => onApply(draft)}
       footer={
         <>
-          <Button variant="ghost" onClick={() => setDraft(NO_FILTERS)}>
+          <Button variant="ghost" disabled={!hasFilters} onClick={() => setDraft(NO_FILTERS)}>
             Clear all
           </Button>
           <Button variant="secondary" onClick={onClose}>

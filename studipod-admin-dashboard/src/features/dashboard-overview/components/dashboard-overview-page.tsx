@@ -5,7 +5,7 @@ import { format } from 'date-fns';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { PageContent, PageHeader, type HeaderStat } from '@/components/layout/page-header';
-import { EmptyState } from '@/components/shared/empty-state';
+import { EmptyState, FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,8 +40,11 @@ const LOADING_STATS: HeaderStat[] = [
   { label: 'Open tickets', value: LOADING_VALUE },
 ];
 const KPI_GRID = 'grid grid-cols-2 gap-3 md:gap-x-4 md:gap-y-6 lg:grid-cols-4';
-const STATE_CARD =
-  'flex items-center justify-center rounded-xl border border-line bg-surface px-6 py-16 shadow-elevation-sm';
+/** A state in place of the overview: a card filling the content area, message centred. */
+const STATE_CARD = cn(
+  'flex items-center justify-center rounded-xl border border-line bg-surface px-6 py-16 shadow-elevation-sm',
+  FULL_STATE_HEIGHT,
+);
 
 /** The current time, moved on every minute so "updated 3 min ago" stays true. */
 function useMinuteClock(): Date {
@@ -168,7 +171,7 @@ function Loaded({
         </div>
       ) : null}
       {isEmpty ? (
-        <div className={cn(STATE_CARD, 'min-h-[380px]', ENTER)}>
+        <div className={cn(STATE_CARD, ENTER)}>
           <EmptyState
             icon={FolderPlus}
             tone="brand"
@@ -214,7 +217,7 @@ function LoadFailed({
 }) {
   const reference = isApiError(error) ? error.requestId : undefined;
   return (
-    <div className={cn(STATE_CARD, 'min-h-[420px] lg:min-h-[710px]')}>
+    <div className={cn(STATE_CARD, 'lg:min-h-[710px]')}>
       <EmptyState
         icon={CloudOff}
         tone="danger"
