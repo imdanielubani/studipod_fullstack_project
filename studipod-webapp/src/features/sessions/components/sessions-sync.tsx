@@ -11,6 +11,7 @@ import { usePartnersList, usePartnersOverview } from '@/features/matching/hooks/
 import { sessionsSource, type SessionsApi } from '../api';
 import {
   problemOf,
+  SESSIONS_BADGE_REFRESH_MS,
   sessionsApi,
   sessionsKeys,
   useSessionsOverview,
@@ -89,6 +90,25 @@ function send(api: SessionsApi, change: RemoteChange): Promise<unknown> {
  */
 export function SessionsSync() {
   return IS_SAMPLE ? null : <LiveSessionsSync />;
+}
+
+/**
+ * Mounted once by the app frame: loads the session lists on every page, so the Sessions
+ * badge counts the real requests waiting for your answer, and checks again every minute
+ * (a partner's new request, or a session an admin cancelled).
+ */
+export function SessionsBadgeSync() {
+  return IS_SAMPLE ? null : <LiveSessionsBadgeSync />;
+}
+
+function LiveSessionsBadgeSync() {
+  const { data } = useSessionsOverview({ refetchEveryMs: SESSIONS_BADGE_REFRESH_MS });
+  useEffect(() => {
+    if (!data) return;
+    const store = useSessionsStore.getState();
+    store.hydrate(data, store.today);
+  }, [data]);
+  return null;
 }
 
 function LiveSessionsSync() {

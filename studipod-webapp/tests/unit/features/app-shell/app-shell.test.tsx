@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,11 +11,17 @@ import { Sidebar } from '@/features/app-shell/components/sidebar';
 import { isActivePath, navIdForPath } from '@/features/app-shell/lib/navigation';
 import { useNotificationState } from '@/features/app-shell/lib/notification-state';
 import { searchResults } from '@/features/app-shell/lib/search';
-import { initialsOf, SAMPLE_SHELL_DATA, type ShellData } from '@/features/app-shell/lib/shell-data';
+import {
+  initialsOf,
+  SAMPLE_SHELL_DATA,
+  useShellData,
+  type ShellData,
+} from '@/features/app-shell/lib/shell-data';
 import {
   resetSidebarPreferenceCache,
   setSidebarPreference,
 } from '@/features/app-shell/lib/sidebar-preference';
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -94,6 +100,26 @@ describe('search', () => {
       'Maya Thompson · Pharmacology',
     ]);
     expect(searchResults('zzz')).toEqual([]);
+  });
+});
+
+describe('shell data', () => {
+  it('counts the session requests waiting for your answer, not a fixed number', () => {
+    const initial = useSessionsStore.getState().requests;
+    const [first] = initial;
+    if (!first) throw new Error('The sample store has no requests');
+
+    useSessionsStore.setState({ requests: [] });
+    expect(renderHook(() => useShellData()).result.current.counts.sessionRequests).toBe(0);
+
+    useSessionsStore.setState({
+      requests: [first, { ...first, id: 'r2' }, { ...first, id: 'r3' }],
+    });
+    const { result } = renderHook(() => useShellData());
+    expect(result.current.counts.sessionRequests).toBe(3);
+    expect(result.current.user?.name).toBe('Daniel Ubani');
+
+    useSessionsStore.setState({ requests: initial });
   });
 });
 

@@ -22,13 +22,20 @@ export const SESSIONS_STALE_MS = 30_000;
 
 export const sessionsApi = (): Promise<SessionsApi> => loadSessionsApi();
 
-/** Every session list, the booking rules and this week's allowance. */
-export function useSessionsOverview() {
+/** How often the app frame checks for new requests (the Sessions badge). */
+export const SESSIONS_BADGE_REFRESH_MS = 60_000;
+
+/**
+ * Every session list, the booking rules and this week's allowance. `refetchEveryMs` keeps it
+ * fresh while the page stays open (the sidebar badge).
+ */
+export function useSessionsOverview({ refetchEveryMs }: { refetchEveryMs?: number } = {}) {
   return useQuery({
     queryKey: sessionsKeys.overview,
     queryFn: async () => (await sessionsApi()).overview(),
     staleTime: SESSIONS_STALE_MS,
     retry: 1,
+    ...(refetchEveryMs ? { refetchInterval: refetchEveryMs } : {}),
   });
 }
 

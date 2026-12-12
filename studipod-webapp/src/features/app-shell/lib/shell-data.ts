@@ -1,3 +1,4 @@
+import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { BadgeSource } from './navigation';
@@ -27,9 +28,10 @@ export type ShellNotification = {
 };
 
 /**
- * Example values from the design. The counts, plan usage and notifications have no API
+ * Example values from the design. Unread messages, plan usage and notifications have no API
  * yet ("usage numbers are examples until plan limits are agreed"), so the shell shows these
- * until those services exist. Only the signed-in candidate is real.
+ * until those services exist. The signed-in candidate and the Sessions badge are real: the
+ * badge counts the requests waiting for your answer (see `useShellData`).
  */
 export const SAMPLE_SHELL_DATA: Omit<ShellData, 'user'> = {
   counts: { sessionRequests: 2, unreadMessages: 3 },
@@ -94,5 +96,12 @@ export function useShellData(): ShellData {
         initials: initialsOf(candidate.firstName, candidate.lastName),
       }
     : null;
-  return { ...SAMPLE_SHELL_DATA, user };
+  // Requests waiting for your answer, from the same store as Sessions, Calendar and Home,
+  // so accepting or declining one updates the badge straight away.
+  const sessionRequests = useSessionsStore((state) => state.requests.length);
+  return {
+    ...SAMPLE_SHELL_DATA,
+    counts: { ...SAMPLE_SHELL_DATA.counts, sessionRequests },
+    user,
+  };
 }
