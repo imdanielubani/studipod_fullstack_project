@@ -14,7 +14,13 @@
       "clear": "Clear search",
       "messages": "Messages · {count}",
       "conversations": "Conversations · {count}",
-      "results": "{count, plural, =0 {No results} one {# result} other {# results}}"
+      "results": "{count, plural, =0 {No results} one {# result} other {# results}}",
+      "searching": "Searching messages",
+      "tooShort": "Type 2 or more letters to search messages.",
+      "failed": "We couldn’t search your messages.",
+      "retry": "Try again",
+      "more": "Show more messages",
+      "loadingMore": "Loading more messages"
     },
     "filters": {
       "label": "Show conversations",
@@ -167,6 +173,8 @@
       "deletedTitle": "Message deleted",
       "deletedBody": "Removed for you only. {name} can still see it.",
       "deletedGroupBody": "Removed for you only. The group can still see it.",
+      "deleteFailedTitle": "Message not deleted",
+      "deleteFailedBody": "We couldn’t delete it. Check your connection and try again.",
       "mutedTitle": "Notifications muted",
       "mutedBody": "You won’t get alerts from {name}. Session reminders still arrive.",
       "unmutedTitle": "Notifications on",

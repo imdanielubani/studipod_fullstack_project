@@ -6,6 +6,7 @@ import { isApiError } from '@/lib/api/api-error';
 import { useIsRealtimeConnected, useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
 import { loadMessagesApi, MESSAGES_ERROR_CODES, type MessagesApi } from '../api';
+import { useMessagesStore } from '../lib/messages-store';
 
 export const messagesKeys = {
   all: ['messages'] as const,
@@ -102,6 +103,7 @@ export function useMessagesRealtime() {
     void queryClient.invalidateQueries({ queryKey: messagesKeys.thread(conversationId) });
 
   useRealtime('message:created', ({ conversationId }) => {
+    useMessagesStore.getState().stopTyping(conversationId);
     refreshThread(conversationId);
     refreshLists();
   });
@@ -112,6 +114,13 @@ export function useMessagesRealtime() {
   useRealtime('conversation:updated', ({ conversationId }) => {
     refreshThread(conversationId);
     refreshLists();
+  });
+  // Someone came online or went offline, or changed who sees it: the list carries it.
+  useRealtime('presence:updated', () => {
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.conversations });
+  });
+  useRealtime('typing', ({ conversationId }) => {
+    useMessagesStore.getState().showTyping(conversationId);
   });
   // Events missed while the socket was away: load everything Messages shows again.
   useRealtimeRestored('/chat', () => {

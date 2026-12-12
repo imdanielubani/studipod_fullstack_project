@@ -7,6 +7,8 @@ import { useId } from 'react';
 import { RadioCard } from '@/components/ui/radio-card';
 import { SelectField } from '@/components/ui/select-field';
 import { Switch } from '@/components/ui/switch';
+import { notify } from '@/components/ui/toast';
+import { usePresenceSetting } from '@/features/messaging/hooks/use-presence-setting';
 
 import {
   CATEGORIES,
@@ -44,6 +46,9 @@ export function PrivacySettings() {
   const profile = useSettingsStore((state) => state.profile);
   const analytics = useSettingsStore((state) => state.cookies.analytics);
   const update = useSettingsStore((state) => state.update);
+  // Online status is kept by Messages; the store holds it with the sample (and until it loads).
+  const presence = usePresenceSetting();
+  const showOnline = presence.showOnline ?? privacy.showOnline;
 
   const change = (patch: Partial<Privacy>) => {
     update('privacy', patch);
@@ -104,15 +109,25 @@ export function PrivacySettings() {
           />
           <Switch
             label={t('online')}
-            description={privacy.showOnline ? t('onlineOn') : t('onlineOff')}
-            checked={privacy.showOnline}
-            onChange={(showOnline) => {
-              update('privacy', { showOnline });
+            description={showOnline ? t('onlineOn') : t('onlineOff')}
+            checked={showOnline}
+            onChange={(next) => {
+              update('privacy', { showOnline: next });
               toast(
                 'settings-online',
-                showOnline ? t('onlineShownTitle') : t('onlineHiddenTitle'),
-                showOnline ? t('onlineShownBody') : t('onlineHiddenBody'),
+                next ? t('onlineShownTitle') : t('onlineHiddenTitle'),
+                next ? t('onlineShownBody') : t('onlineHiddenBody'),
               );
+              void presence.save(next).then((isSaved) => {
+                if (isSaved) return;
+                update('privacy', { showOnline: !next });
+                notify.error({
+                  id: 'settings-online',
+                  title: t('onlineFailedTitle'),
+                  description: t('onlineFailedBody'),
+                  dismissLabel: tc('dismiss'),
+                });
+              });
             }}
           />
         </div>

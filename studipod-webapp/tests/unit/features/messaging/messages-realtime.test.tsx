@@ -28,6 +28,10 @@ const api = {
   read: vi.fn<MessagesApi['read']>(),
   update: vi.fn<MessagesApi['update']>(),
   deleteForMe: vi.fn<MessagesApi['deleteForMe']>(),
+  restore: vi.fn<MessagesApi['restore']>(),
+  search: vi.fn<MessagesApi['search']>(),
+  presenceSettings: vi.fn<MessagesApi['presenceSettings']>(),
+  setPresenceSettings: vi.fn<MessagesApi['setPresenceSettings']>(),
   report: vi.fn<MessagesApi['report']>(),
 } satisfies MessagesApi;
 

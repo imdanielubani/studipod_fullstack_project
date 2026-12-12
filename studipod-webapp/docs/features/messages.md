@@ -85,7 +85,21 @@ All popups are centred on every screen, phones included (the shared `Dialog`).
 | Block / Report      | Find partners' popups; Block has the red alert badge from this design                        |
 
 Toasts confirm each action. Archive, Delete for me and Block offer Undo or Unblock in the
-toast (the shared toast gained an optional action link).
+toast (the shared toast gained an optional action link). Delete for me is saved straight
+away; Undo asks the API to show the message again, so closing the tab never loses a delete.
+
+## Live: search, online status and typing
+
+- **Search** asks the API (`GET /messages/search`) once typing pauses for 300 ms: every
+  conversation's messages, 2 to 100 characters, 20 at a time with Show more messages.
+  Conversations still match by name from the list. Choosing an older match loads older
+  pages until it shows, then scrolls to it.
+- **Online status**: "Online" or "Last seen …" in the thread header and the dot on the
+  avatar, only when both people show theirs (Settings › Privacy & visibility, saved by
+  `PATCH /messages/presence`) and neither blocked the other. `presence:updated` on the chat
+  socket reloads the list.
+- **Typing**: the composer sends `typing` over the chat socket at most every 2 seconds;
+  "… is typing" shows for 4 quiet seconds or until their message arrives.
 
 ## Design states (`?preview=`)
 

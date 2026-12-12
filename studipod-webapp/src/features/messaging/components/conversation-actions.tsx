@@ -267,14 +267,26 @@ export function useConversationActions(conversation: Conversation, isLive = fals
     }
     const removed = store().removeMessage(conversation.id, item.id);
     if (!removed) return;
-    // Live: the API is told once Undo is no longer offered.
-    if (isLive) live.deleteLater(conversation.id, item.id);
+    const restore = () => store().restoreMessage(conversation.id, removed.item, removed.index);
+    // Live: saved straight away; Undo asks the API to show it again.
+    if (isLive) {
+      void live.deleteForMe(conversation.id, item.id).then((isDeleted) => {
+        if (isDeleted) return;
+        restore();
+        notify.error({
+          id: 'messages-deleted',
+          title: t('toasts.deleteFailedTitle'),
+          description: t('toasts.deleteFailedBody'),
+          dismissLabel: t('toastDismiss'),
+        });
+      });
+    }
     const body = isGroup ? t('toasts.deletedGroupBody') : t('toasts.deletedBody', { name });
     toast('deleted', t('toasts.deletedTitle'), body, {
       label: t('undo'),
       onClick: () => {
-        if (isLive) live.undoDelete(item.id);
-        store().restoreMessage(conversation.id, removed.item, removed.index);
+        if (isLive) void live.undoDelete(conversation.id, item.id);
+        restore();
       },
     });
   };

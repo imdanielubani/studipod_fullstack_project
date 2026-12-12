@@ -36,6 +36,10 @@ export function createUnavailableMessagesApi(): MessagesApi {
     read: unavailable,
     update: unavailable,
     deleteForMe: unavailable,
+    restore: unavailable,
+    search: unavailable,
+    presenceSettings: unavailable,
+    setPresenceSettings: unavailable,
     report: unavailable,
   };
 }

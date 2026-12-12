@@ -32,6 +32,9 @@ export const PERSON_REPORT_REASONS = [
 ] as const;
 export type ApiPersonReportReason = (typeof PERSON_REPORT_REASONS)[number];
 
+/** "Online", else "Last seen …"; null when either of you hides it or one blocked the other. */
+export type Presence = { isOnline: boolean; lastSeenAt: string | null };
+
 export type MessagesPerson = {
   id: string;
   fullName: string;
@@ -40,6 +43,7 @@ export type MessagesPerson = {
   avatarUrl: string | null;
   profession: string | null;
   city: string | null;
+  presence: Presence | null;
 };
 
 export type LastMessage = {
@@ -90,6 +94,14 @@ export type ConversationsPage = {
 
 export type MessagesPage = { items: MessageView[]; hasMore: boolean };
 
+/** A message found by search, newest first. */
+export type SearchMatch = { conversationId: string; message: MessageView };
+export type SearchPage = { items: SearchMatch[]; hasMore: boolean };
+
+/** Search takes 2 to 100 characters. */
+export const SEARCH_MIN = 2;
+export const SEARCH_MAX = 100;
+
 export type ConversationChange = {
   isMuted?: boolean;
   isArchived?: boolean;
@@ -122,8 +134,15 @@ export interface MessagesApi {
   send(id: string, text: string): Promise<MessageView>;
   read(id: string): Promise<void>;
   update(id: string, change: ConversationChange): Promise<ConversationView>;
-  /** Hides a message for you only. */
+  /** Hides a message for you only, straight away. */
   deleteForMe(id: string, messageId: string): Promise<void>;
+  /** Undo of deleteForMe: the message shows for you again. */
+  restore(id: string, messageId: string): Promise<void>;
+  /** Every conversation's messages, newest match first; `before` pages further back. */
+  search(query: string, options?: { before?: string }): Promise<SearchPage>;
+  /** Whether people see when you're online (off also hides theirs from you). */
+  presenceSettings(): Promise<{ showOnline: boolean }>;
+  setPresenceSettings(showOnline: boolean): Promise<{ showOnline: boolean }>;
   report(report: MessagesReport): Promise<void>;
 }
 

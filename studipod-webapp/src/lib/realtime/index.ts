@@ -1,6 +1,11 @@
 export * from './events';
 export { type RealtimeStatus } from './realtime-client';
-export { dispatchRealtime, subscribeRealtime, useRealtimeStatusStore } from './realtime-hub';
+export {
+  dispatchRealtime,
+  sendRealtime,
+  subscribeRealtime,
+  useRealtimeStatusStore,
+} from './realtime-hub';
 export { RealtimeConnector, realtimeUrl } from './realtime-connector';
 export {
   useIsRealtimeConnected,

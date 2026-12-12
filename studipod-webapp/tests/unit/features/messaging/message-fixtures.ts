@@ -13,6 +13,7 @@ export function conversationView(parts: Partial<ConversationView> = {}): Convers
       avatarUrl: null,
       profession: 'Anaesthetics trainee',
       city: 'Leeds',
+      presence: null,
     },
     lastMessage: {
       id: 'm-2',

@@ -12,6 +12,7 @@ import {
   type MessagesApi,
   type MessagesPage,
   type MessageView,
+  type SearchPage,
 } from './contract';
 
 /** Messages routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
@@ -19,11 +20,15 @@ export const MESSAGES_ENDPOINTS = {
   conversations: '/messages/conversations',
   unread: '/messages/unread',
   reports: '/messages/reports',
+  search: '/messages/search',
+  presence: '/messages/presence',
   conversation: (id: string) => `/messages/conversations/${encodeURIComponent(id)}`,
   messages: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/messages`,
   read: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/read`,
   message: (id: string, messageId: string) =>
     `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`,
+  restore: (id: string, messageId: string) =>
+    `/messages/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/restore`,
 } as const;
 
 const isoDate = z.iso.datetime({ offset: true });
@@ -37,6 +42,7 @@ const personSchema = z.object({
   avatarUrl: z.string().nullable(),
   profession: z.string().nullable(),
   city: z.string().nullable(),
+  presence: z.object({ isOnline: z.boolean(), lastSeenAt: isoDate.nullable() }).nullable(),
 });
 
 export const conversationSchema = z.object({
@@ -80,6 +86,13 @@ export const messagesPageSchema = z.object({
   items: z.array(messageSchema),
   hasMore: z.boolean(),
 }) satisfies z.ZodType<MessagesPage>;
+
+export const searchPageSchema = z.object({
+  items: z.array(z.object({ conversationId: z.string().min(1), message: messageSchema })),
+  hasMore: z.boolean(),
+}) satisfies z.ZodType<SearchPage>;
+
+const presenceSettingsSchema = z.object({ showOnline: z.boolean() });
 
 const unreadSchema = z.object({ count: z.number().int().nonnegative() });
 
@@ -127,6 +140,20 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
     deleteForMe: async (id, messageId) => {
       await call(MESSAGES_ENDPOINTS.message(id, messageId), null, { method: 'DELETE' });
     },
+    restore: async (id, messageId) => {
+      await call(MESSAGES_ENDPOINTS.restore(id, messageId), null, { method: 'POST' });
+    },
+    search: (query, options = {}) => {
+      const params = new URLSearchParams({ q: query });
+      if (options.before) params.set('before', options.before);
+      return call(`${MESSAGES_ENDPOINTS.search}?${params.toString()}`, searchPageSchema);
+    },
+    presenceSettings: () => call(MESSAGES_ENDPOINTS.presence, presenceSettingsSchema),
+    setPresenceSettings: (showOnline) =>
+      call(MESSAGES_ENDPOINTS.presence, presenceSettingsSchema, {
+        method: 'PATCH',
+        body: { showOnline },
+      }),
     report: async (report) => {
       await call(MESSAGES_ENDPOINTS.reports, null, { method: 'POST', body: report });
     },

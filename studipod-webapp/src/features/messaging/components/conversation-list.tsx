@@ -18,14 +18,13 @@ import {
   filterConversations,
   isUnread,
   previewOf,
-  searchMessages,
   titleOf,
   type Conversation,
   type ConversationFilter,
   type Preview,
 } from '../lib/sample-messages';
 import { ListEmpty, ListError, ListSkeleton } from './messages-states';
-import { OVERLINE } from './thread-items';
+import { SearchResults } from './search-results';
 
 export type ListState = 'ready' | 'loading' | 'error' | 'empty';
 
@@ -169,7 +168,19 @@ export function ConversationList({
         {state === 'error' ? <ListError onRetry={onRetry} /> : null}
         {state === 'empty' ? <ListEmpty /> : null}
         {isReady && isSearching ? (
-          <SearchResults conversations={conversations} query={query} onOpenMatch={onOpenMatch} />
+          <SearchResults
+            conversations={conversations}
+            query={query}
+            onOpenMatch={onOpenMatch}
+            isLive={isLive}
+            renderConversation={(conversation) => (
+              <ConversationRow
+                conversation={conversation}
+                isSelected={false}
+                onOpen={() => onOpenMatch(null)}
+              />
+            )}
+          />
         ) : null}
         {isReady && !isSearching ? (
           <ConversationRows
@@ -416,88 +427,5 @@ function ConversationRow({ conversation, isSelected, onOpen }: RowProps) {
         </span>
       </span>
     </Link>
-  );
-}
-
-type SearchResultsProps = {
-  conversations: readonly Conversation[];
-  query: string;
-  onOpenMatch: (messageId: string | null) => void;
-};
-
-/** Bold where the words match ("You: Perfect — I'll bring **anticoag**ulant questions."). */
-function Highlighted({ text, query }: { text: string; query: string }) {
-  const needle = query.trim().toLocaleLowerCase();
-  const at = text.toLocaleLowerCase().indexOf(needle);
-  if (!needle || at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="bg-transparent font-semibold text-fg">
-        {text.slice(at, at + needle.length)}
-      </mark>
-      {text.slice(at + needle.length)}
-    </>
-  );
-}
-
-function SearchResults({ conversations, query, onOpenMatch }: SearchResultsProps) {
-  const t = useTranslations('Messages.search');
-  const tl = useTranslations('Messages.list');
-  const results = searchMessages(conversations, query);
-  const total = results.messages.length + results.conversations.length;
-
-  return (
-    <div className="flex animate-fade-in flex-col pb-2">
-      <p role="status" className="sr-only">
-        {t('results', { count: total })}
-      </p>
-      <h2 className={cn(OVERLINE, 'px-4 pt-3 pb-1 text-fg-tertiary md:pt-1')}>
-        {t('messages', { count: results.messages.length })}
-      </h2>
-      <ul className="flex flex-col">
-        {results.messages.map(({ conversation, message, text }) => {
-          const avatar = avatarOf(conversation);
-          const isMine = message.from === 'me';
-          return (
-            <li key={message.id}>
-              <Link
-                href={conversationHref(conversation.id)}
-                onClick={() => onOpenMatch(message.id)}
-                className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out outline-none hover:bg-subtle focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]"
-              >
-                <Avatar initials={avatar.initials} tone={avatar.tone} size={36} />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-body-md text-fg">
-                      {titleOf(conversation)}
-                    </span>
-                    <span className="shrink-0 text-caption text-fg-tertiary">{message.time}</span>
-                  </span>
-                  <span className="line-clamp-2 text-body-sm text-fg-secondary">
-                    {isMine ? tl('you', { text: '' }) : null}
-                    <Highlighted text={text} query={query} />
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <h2 className={cn(OVERLINE, 'px-4 pt-3 pb-1 text-fg-tertiary')}>
-        {t('conversations', { count: results.conversations.length })}
-      </h2>
-      <ul className="flex flex-col">
-        {results.conversations.map((conversation) => (
-          <li key={conversation.id}>
-            <ConversationRow
-              conversation={conversation}
-              isSelected={false}
-              onOpen={() => onOpenMatch(null)}
-            />
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

@@ -16,7 +16,9 @@ import { cn } from '@/lib/utilities/cn';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 
+import { useFindMessage } from '../hooks/use-find-message';
 import { useLiveMessages } from '../hooks/use-live-messages';
+import { useTypingSignal } from '../hooks/use-typing-signal';
 import { LoadOlder } from './load-older';
 import type { MessagesProblem } from '../hooks/use-messages';
 import { buildThread, clockOf, invitesWith } from '../lib/message-mapper';
@@ -94,13 +96,24 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraftState] = useState('');
   const [popupMessageId, setPopupMessageId] = useState<string | null>(null);
   // Unread when it was opened: "2 NEW MESSAGES" stays where it was while reading.
   const [unreadAtOpen] = useState(conversation.unread);
   const [renderedIds] = useState(() => new Set(conversation.items.map((item) => item.id)));
   const person = conversation.personId ? personOf(conversation.personId) : null;
   const isGroup = conversation.kind === 'group';
+  const signalTyping = useTypingSignal(
+    conversation.id,
+    isLive && !isGroup && !conversation.isBlocked && !stored.cantMessage && !restriction,
+  );
+  const setDraft = useCallback(
+    (text: string) => {
+      setDraftState(text);
+      signalTyping(text);
+    },
+    [signalTyping],
+  );
   const title = titleOf(conversation);
 
   // Opening reads it. Waits for the frame to start the sample account (its effect runs after
@@ -122,17 +135,22 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   }, []);
 
   // The newest message is in view when the thread opens and whenever one arrives (older
-  // messages loaded above keep their place instead: see LoadOlder).
+  // messages loaded above keep their place instead: see LoadOlder). A search result is
+  // scrolled to once it shows, after older pages load if it is further back.
   const lastItemId = conversation.items.at(-1)?.id;
   const isFirstScroll = useRef(true);
+  const hasScrolledToMatch = useRef(false);
+  const isMatchShown = useFindMessage(stored, highlightId, live, isLive);
   useLayoutEffect(() => {
-    if (highlightId && isFirstScroll.current) {
+    if (highlightId && isMatchShown && !hasScrolledToMatch.current) {
+      hasScrolledToMatch.current = true;
       isFirstScroll.current = false;
       document
         .querySelector(`[data-message-id="${CSS.escape(highlightId)}"]`)
         ?.scrollIntoView?.({ block: 'center' });
       return;
     }
+    if (highlightId && !hasScrolledToMatch.current && !isFirstScroll.current) return;
     const behavior = isFirstScroll.current ? 'instant' : 'smooth';
     isFirstScroll.current = false;
     if (isWide) {
@@ -140,7 +158,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     } else {
       document.documentElement.scrollTo?.({ top: document.documentElement.scrollHeight, behavior });
     }
-  }, [lastItemId, highlightId, isWide]);
+  }, [lastItemId, highlightId, isMatchShown, isWide]);
 
   const getScroller = useCallback(
     () => (isWide ? scrollRef.current : document.documentElement),

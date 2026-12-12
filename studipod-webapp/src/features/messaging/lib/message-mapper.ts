@@ -48,8 +48,31 @@ export function listTimeOf(ms: number, now: number, words: DayWords): string {
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
 }
 
-/** A partner from the API as the Messages screens show people (no online status yet). */
-export function toMessagesPerson(partner: MessagesPerson): Person {
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/**
+ * "Last seen …" words: "just now", "12 min ago", "today at 14:05", "yesterday at 09:30",
+ * "on Fri", then "on 4 Nov".
+ */
+export function lastSeenOf(ms: number, now: number = Date.now()): string {
+  const ago = Math.max(0, now - ms);
+  if (ago < MINUTE_MS) return 'just now';
+  if (ago < HOUR_MS) return `${Math.floor(ago / MINUTE_MS)} min ago`;
+  const days = daysApart(ms, now);
+  if (days <= 0) return `today at ${clockOf(ms)}`;
+  if (days === 1) return `yesterday at ${clockOf(ms)}`;
+  if (days < 7) return `on ${new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(ms)}`;
+  return `on ${new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms)}`;
+}
+
+/**
+ * A partner from the API as the Messages screens show people. Online status shows only when
+ * the API shares it (both of you show yours, and neither blocked the other).
+ */
+export function toMessagesPerson(partner: MessagesPerson, now: number = Date.now()): Person {
+  const presence = partner.presence;
+  const lastSeenAt = presence?.lastSeenAt ? Date.parse(presence.lastSeenAt) : null;
   return {
     id: partner.id,
     name: partner.fullName,
@@ -58,9 +81,9 @@ export function toMessagesPerson(partner: MessagesPerson): Person {
     tone: toneFor(partner.id),
     profession: partner.profession ?? '',
     city: partner.city ?? '',
-    isOnline: false,
-    lastSeen: '',
-    hasPresence: false,
+    isOnline: presence?.isOnline ?? false,
+    lastSeen: lastSeenAt === null ? '' : lastSeenOf(lastSeenAt, now),
+    hasPresence: presence !== null && (presence.isOnline || lastSeenAt !== null),
     profileId: partner.id,
   };
 }
@@ -76,7 +99,7 @@ export function mapConversations(
   now: number = Date.now(),
   words: DayWords = { today: 'Today', yesterday: 'Yesterday' },
 ): Conversation[] {
-  registerMessagePeople(views.map((view) => toMessagesPerson(view.partner)));
+  registerMessagePeople(views.map((view) => toMessagesPerson(view.partner, now)));
   return views.map((view) => {
     const before = previous.find((entry) => entry.id === view.id);
     const updatedAt = Date.parse(view.updatedAt);
@@ -87,6 +110,8 @@ export function mapConversations(
       items: before?.items ?? [],
       isLoaded: before?.isLoaded ?? false,
       ...(before?.hasOlder ? { hasOlder: true } : {}),
+      // "… is typing" lasts until its own timer ends, whatever the list says meanwhile.
+      ...(before?.typing ? { typing: before.typing } : {}),
       updatedAt,
       timeLabel: listTimeOf(updatedAt, now, words),
       unread: view.unreadCount,

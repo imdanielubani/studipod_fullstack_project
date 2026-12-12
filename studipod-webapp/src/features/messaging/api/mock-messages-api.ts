@@ -22,6 +22,7 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 const DELIVERED_AFTER_MS = 1000;
+const SEARCH_PAGE_SIZE = 20;
 const SEEN_AFTER_MS = 3000;
 
 const person = (id: string, fullName: string, profession: string, city: string): MessagesPerson => {
@@ -34,7 +35,16 @@ const person = (id: string, fullName: string, profession: string, city: string):
     avatarUrl: null,
     profession,
     city,
+    presence: null,
   };
+};
+
+/** Online now (the sample's Sarah and Chidi); everyone else was last seen this long ago. */
+const ONLINE = new Set(['sarah', 'chidi']);
+const LAST_SEEN_AGO: Readonly<Record<string, number>> = {
+  rahul: 40 * MINUTE_MS,
+  grace: 2 * HOUR_MS,
+  ben: 3 * DAY_MS,
 };
 
 /** Same ids as the sample sessions, so session invitations land in the right thread. */
@@ -154,10 +164,21 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
     }),
   );
 
+  let showOnline = true;
+
   const partnerOf = (conversation: StoredConversation): MessagesPerson => {
     const found = PARTNERS.find((entry) => entry.id === conversation.partnerId);
     if (!found) throw fail(MESSAGES_ERROR_CODES.notFound, 'Conversation not found.', 404);
-    return found;
+    const ago = LAST_SEEN_AGO[found.id];
+    return {
+      ...found,
+      presence: showOnline
+        ? {
+            isOnline: ONLINE.has(found.id),
+            lastSeenAt: ago === undefined ? null : new Date(now() - ago).toISOString(),
+          }
+        : null,
+    };
   };
 
   const statusOf = (conversation: StoredConversation, message: StoredMessage): MessageStatus => {
@@ -323,6 +344,39 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
     deleteForMe: (id, messageId) =>
       delay(() => {
         find(id).hiddenForMe.add(messageId);
+      }),
+    restore: (id, messageId) =>
+      delay(() => {
+        find(id).hiddenForMe.delete(messageId);
+      }),
+    search: (query, options = {}) =>
+      delay(() => {
+        const needle = query.trim().toLocaleLowerCase();
+        const matches = [...conversations.values()]
+          .flatMap((conversation) =>
+            conversation.messages
+              .filter(
+                (message) =>
+                  !conversation.hiddenForMe.has(message.id) &&
+                  message.text.toLocaleLowerCase().includes(needle),
+              )
+              .map((message) => ({
+                conversationId: conversation.id,
+                message: messageView(conversation, message),
+              })),
+          )
+          .sort((a, b) => b.message.at.localeCompare(a.message.at));
+        const start = options.before
+          ? matches.findIndex((match) => match.message.id === options.before) + 1
+          : 0;
+        const page = matches.slice(start, start + SEARCH_PAGE_SIZE);
+        return { items: page, hasMore: matches.length > start + SEARCH_PAGE_SIZE };
+      }),
+    presenceSettings: () => delay(() => ({ showOnline })),
+    setPresenceSettings: (next) =>
+      delay(() => {
+        showOnline = next;
+        return { showOnline };
       }),
     report: (report) =>
       delay(() => {

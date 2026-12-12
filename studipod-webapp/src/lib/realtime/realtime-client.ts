@@ -26,7 +26,7 @@ const RECONNECT_DELAY_MAX_MS = 30_000;
 export type CreateSocket = (
   url: string,
   options: Partial<ManagerOptions & SocketOptions>,
-) => Pick<Socket, 'connect' | 'disconnect' | 'on' | 'onAny' | 'connected' | 'active'>;
+) => Pick<Socket, 'connect' | 'disconnect' | 'on' | 'onAny' | 'emit' | 'connected' | 'active'>;
 
 export type RealtimeConnectionOptions = {
   /** The gateway, e.g. `ws://localhost:3001` (from NEXT_PUBLIC_WS_URL). */
@@ -42,7 +42,11 @@ export type RealtimeConnectionOptions = {
   createSocket?: CreateSocket;
 };
 
-export type RealtimeConnection = { close: () => void };
+export type RealtimeConnection = {
+  /** Sends an event while connected; dropped otherwise (never queued for later). */
+  send: (event: string, payload: object) => void;
+  close: () => void;
+};
 
 /**
  * One Socket.IO connection to one namespace. The access token is sent in the handshake
@@ -120,6 +124,9 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
   }
 
   return {
+    send: (event, payload) => {
+      if (!isClosed && socket.connected) socket.emit(event, payload);
+    },
     close: () => {
       onStatus('off');
       isClosed = true;

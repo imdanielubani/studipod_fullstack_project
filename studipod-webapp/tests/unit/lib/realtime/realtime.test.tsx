@@ -8,7 +8,7 @@ import {
   type RealtimeStatus,
 } from '@/lib/realtime/realtime-client';
 import { realtimeUrl, RealtimeConnector } from '@/lib/realtime/realtime-connector';
-import { startRealtime } from '@/lib/realtime/realtime-hub';
+import { sendRealtime, startRealtime } from '@/lib/realtime/realtime-hub';
 import { useRealtime, useRealtimeRestored } from '@/lib/realtime/use-realtime';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -168,6 +168,26 @@ describe('realtime hub', () => {
     unsubscribe();
     dispatchRealtime('notification:created', { id: 'n-4', unreadCount: 5 });
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends typing on /chat only while it is connected, and nothing once closed', () => {
+    const { sockets, createSocket } = fakeSockets();
+    const stop = startRealtime({
+      url: 'ws://localhost:3001',
+      getToken: () => 't',
+      renewToken: async () => 't',
+      createSocket,
+    });
+    const chat = sockets[0];
+    sendRealtime('/chat', 'typing', { conversationId: 'c-1' });
+    expect(chat?.emit).not.toHaveBeenCalled();
+    act(() => chat?.fire('connect'));
+    sendRealtime('/chat', 'typing', { conversationId: 'c-1' });
+    expect(chat?.emit).toHaveBeenCalledWith('typing', { conversationId: 'c-1' });
+    expect(sockets[1]?.emit).not.toHaveBeenCalled();
+    stop();
+    sendRealtime('/chat', 'typing', { conversationId: 'c-1' });
+    expect(chat?.emit).toHaveBeenCalledTimes(1);
   });
 
   it('opens one socket per namespace and keeps their statuses', () => {

@@ -314,6 +314,8 @@
       "onlineHiddenBody": "Turn it back on here at any time.",
       "onlineShownTitle": "Online status shown",
       "onlineShownBody": "You and others can see who’s online again.",
+      "onlineFailedTitle": "Online status not changed",
+      "onlineFailedBody": "We couldn’t save it. Check your connection and try again.",
       "messagesTitle": "Messages & data",
       "whoCanMessage": "Who can message you",
       "messagePolicies": {

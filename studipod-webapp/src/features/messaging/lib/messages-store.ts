@@ -54,6 +54,10 @@ type MessagesActions = {
   setRestriction: (restriction: { until: string } | null) => void;
   /** Live: Delete for me (true) or its Undo (false), before the API is told. */
   setHidden: (messageId: string, isHidden: boolean) => void;
+  /** Live: the other person is typing; "… is typing" shows until TYPING_SHOWN_MS pass quietly. */
+  showTyping: (id: string) => void;
+  /** Live: their message arrived (or they stopped): the dots go. */
+  stopTyping: (id: string) => void;
   /** Live: the API stored a message written here; it takes the API's id and status. */
   confirmSent: (id: string, localId: string, message: MessageView) => void;
   open: (id: string) => void;
@@ -76,6 +80,10 @@ type MessagesActions = {
   /** Leaving a group: it is no longer listed. */
   remove: (id: string) => void;
 };
+
+/** How long "… is typing" stays after the last typing event (they arrive every 2 s at most). */
+export const TYPING_SHOWN_MS = 4_000;
+const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Activity numbers above the sample's own (largest 1644), so new activity sorts first. */
 const FIRST_CLOCK = 10_000;
@@ -182,6 +190,27 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
           ? [...state.hiddenIds.filter((entry) => entry !== messageId), messageId]
           : state.hiddenIds.filter((entry) => entry !== messageId),
       })),
+
+    showTyping: (id) => {
+      const conversation = get().conversations.find((entry) => entry.id === id);
+      if (!conversation?.personId || conversation.isBlocked) return;
+      const personId = conversation.personId;
+      clearTimeout(typingTimers.get(id));
+      typingTimers.set(
+        id,
+        setTimeout(() => get().stopTyping(id), TYPING_SHOWN_MS),
+      );
+      if (conversation.typing !== personId) {
+        update(id, (entry) => ({ ...entry, typing: personId }));
+      }
+    },
+
+    stopTyping: (id) => {
+      clearTimeout(typingTimers.get(id));
+      typingTimers.delete(id);
+      const conversation = get().conversations.find((entry) => entry.id === id);
+      if (conversation?.typing) update(id, (entry) => ({ ...entry, typing: undefined }));
+    },
 
     setLiveStatus: (liveStatus) => set({ liveStatus }),
     setUnreadTotal: (unreadTotal) => set({ unreadTotal }),

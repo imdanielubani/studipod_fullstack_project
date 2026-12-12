@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
 import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
+import { dispatchRealtime } from '@/lib/realtime';
 
 import { conversationView, messageView } from './message-fixtures';
 
@@ -43,6 +44,10 @@ const api = {
   read: vi.fn<MessagesApi['read']>(),
   update: vi.fn<MessagesApi['update']>(),
   deleteForMe: vi.fn<MessagesApi['deleteForMe']>(),
+  restore: vi.fn<MessagesApi['restore']>(),
+  search: vi.fn<MessagesApi['search']>(),
+  presenceSettings: vi.fn<MessagesApi['presenceSettings']>(),
+  setPresenceSettings: vi.fn<MessagesApi['setPresenceSettings']>(),
   report: vi.fn<MessagesApi['report']>(),
 } satisfies MessagesApi;
 
@@ -284,8 +289,9 @@ describe('Messages with the API', () => {
     await waitFor(() => expect(partners.block).toHaveBeenCalledWith('u-sarah', 'messages'));
   });
 
-  it('deletes for you once Undo has passed', async () => {
+  it('deletes for you straight away, and Undo shows it again through the API', async () => {
     api.deleteForMe.mockResolvedValue(undefined);
+    api.restore.mockResolvedValue(undefined);
     renderMessages({ conversationId: 'c-1' });
     await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByText(
       'Shall we practise tonight?',
@@ -297,16 +303,107 @@ describe('Messages with the API', () => {
     );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete for me' }));
     expect(within(thread()).queryByText('Shall we practise tonight?')).toBeNull();
-    expect(api.deleteForMe).not.toHaveBeenCalled();
-    // The thread checks again every 5 seconds; the deleted message stays hidden meanwhile.
-    await waitFor(() => expect(api.messages.mock.calls.length).toBeGreaterThan(1), {
-      timeout: 6_000,
+    // Saved at once: closing the tab now can't lose it.
+    await waitFor(() => expect(api.deleteForMe).toHaveBeenCalledWith('c-1', 'm-1'));
+
+    const toast = notifySuccess.mock.calls.at(-1)?.[0] as {
+      title: string;
+      action: { label: string; onClick: () => void };
+    };
+    expect(toast.title).toBe('Message deleted');
+    act(() => toast.action.onClick());
+    expect(await within(thread()).findByText('Shall we practise tonight?')).toBeTruthy();
+    await waitFor(() => expect(api.restore).toHaveBeenCalledWith('c-1', 'm-1'));
+  });
+
+  it('puts the message back and says so when it could not be deleted', async () => {
+    api.deleteForMe.mockRejectedValue(new Error('offline'));
+    renderMessages({ conversationId: 'c-1' });
+    await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByText(
+      'Shall we practise tonight?',
+    );
+    fireEvent.click(
+      within(thread()).getAllByRole('button', {
+        name: 'Actions for this message',
+      })[0] as HTMLElement,
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete for me' }));
+    expect(await within(thread()).findByText('Shall we practise tonight?')).toBeTruthy();
+    await waitFor(() =>
+      expect(notifyError).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Message not deleted' }),
+      ),
+    );
+    expect(api.restore).not.toHaveBeenCalled();
+  });
+
+  it('shows Online, then Last seen, from the API', async () => {
+    api.conversations.mockImplementation((filter) =>
+      Promise.resolve({
+        items:
+          filter === 'archived'
+            ? []
+            : [
+                conversationView({
+                  partner: {
+                    ...conversationView().partner,
+                    presence: { isOnline: true, lastSeenAt: null },
+                  },
+                }),
+              ],
+        unreadTotal: 1,
+        restriction: null,
+      }),
+    );
+    renderMessages({ conversationId: 'c-1' });
+    expect(
+      await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByText(
+        'Online · Anaesthetics trainee · Leeds',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows "… is typing" when the other person types, until their message arrives', async () => {
+    route = { conversationId: 'c-1' };
+    // The app frame listens for chat events (MessagesBadgeSync); Messages draws them.
+    render(
+      <Providers>
+        <MessagesBadgeSync />
+        <MessagesFrame />
+      </Providers>,
+    );
+    await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByText(
+      'Shall we practise tonight?',
+    );
+    act(() => dispatchRealtime('typing', { conversationId: 'c-1' }));
+    expect(await within(thread()).findByText('Sarah is typing…')).toBeTruthy();
+    act(() => dispatchRealtime('message:created', { conversationId: 'c-1', messageId: 'm-3' }));
+    await waitFor(() => expect(within(thread()).queryByText('Sarah is typing…')).toBeNull());
+  });
+
+  it('searches every message through the API and opens the match', async () => {
+    api.search.mockResolvedValue({
+      items: [
+        {
+          conversationId: 'c-1',
+          message: messageView({ id: 'm-9', text: 'Bring the anticoagulant questions' }),
+        },
+      ],
+      hasMore: false,
     });
-    expect(within(thread()).queryByText('Shall we practise tonight?')).toBeNull();
-    await waitFor(() => expect(api.deleteForMe).toHaveBeenCalledWith('c-1', 'm-1'), {
-      timeout: 8_000,
+    renderMessages();
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search conversations and messages',
     });
-  }, 15_000);
+    fireEvent.change(search, { target: { value: 'a' } });
+    expect(await screen.findByText('Type 2 or more letters to search messages.')).toBeTruthy();
+    expect(api.search).not.toHaveBeenCalled();
+    fireEvent.change(search, { target: { value: 'anticoag' } });
+    await waitFor(() => expect(api.search).toHaveBeenCalledWith('anticoag', {}));
+    const match = await screen.findByRole('link', { name: /Bring the anticoagulant questions/ });
+    expect(match.getAttribute('href')).toBe('/messages/c-1');
+    expect(api.search).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Messages badge', () => {

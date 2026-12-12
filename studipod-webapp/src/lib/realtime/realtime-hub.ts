@@ -57,10 +57,17 @@ export type StartRealtimeOptions = {
   createSocket?: CreateSocket;
 };
 
+const open = new Map<RealtimeNamespace, RealtimeConnection>();
+
+/** Sends an event on a namespace while its socket is connected (dropped otherwise). */
+export function sendRealtime(namespace: RealtimeNamespace, event: string, payload: object): void {
+  open.get(namespace)?.send(event, payload);
+}
+
 /** Connects every namespace (one socket each); the returned function closes them all. */
 export function startRealtime(options: StartRealtimeOptions): () => void {
-  const connections: RealtimeConnection[] = REALTIME_NAMESPACES.map((namespace) =>
-    createRealtimeConnection({
+  const connections = REALTIME_NAMESPACES.map((namespace) => {
+    const connection = createRealtimeConnection({
       ...options,
       namespace,
       onStatus: (status) =>
@@ -68,10 +75,15 @@ export function startRealtime(options: StartRealtimeOptions): () => void {
           statuses: { ...state.statuses, [namespace]: status },
         })),
       onEvent: dispatchRealtime,
-    }),
-  );
+    });
+    open.set(namespace, connection);
+    return [namespace, connection] as const;
+  });
   return () => {
-    for (const connection of connections) connection.close();
+    for (const [namespace, connection] of connections) {
+      if (open.get(namespace) === connection) open.delete(namespace);
+      connection.close();
+    }
     useRealtimeStatusStore.setState({ statuses: ALL_OFF });
   };
 }

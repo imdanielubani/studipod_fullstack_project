@@ -14,6 +14,7 @@ export class FakeSocket {
     this.active = true;
     return this;
   });
+  readonly emit = vi.fn(() => true);
   readonly disconnect = vi.fn(() => {
     this.active = false;
     this.connected = false;

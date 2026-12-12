@@ -17,9 +17,6 @@ import {
   type MessagesProblem,
 } from './use-messages';
 
-/** How long Undo stays offered after Delete for me, before the API is told. */
-export const DELETE_UNDO_MS = 6_000;
-
 const store = useMessagesStore.getState;
 
 /**
@@ -31,7 +28,8 @@ export function useLiveMessages() {
 
   return useMemo(() => {
     const refresh = () => queryClient.invalidateQueries({ queryKey: messagesKeys.all });
-    const pendingDeletes = new Map<string, ReturnType<typeof setTimeout>>();
+    /** Delete for me requests still on their way, so an Undo waits for its delete. */
+    const deletes = new Map<string, Promise<boolean>>();
 
     /** Sends one message already shown in the thread (new, or Retry). */
     const deliver = async (
@@ -112,26 +110,39 @@ export function useLiveMessages() {
         }
       },
 
-      /** Delete for me: the API is told once Undo is no longer offered. */
-      deleteLater: (conversationId: string, messageId: string) => {
+      /**
+       * Delete for me, saved straight away (closing the tab can't lose it). Resolves false when
+       * the API refused: the message shows again.
+       */
+      deleteForMe: (conversationId: string, messageId: string): Promise<boolean> => {
         store().setHidden(messageId, true);
-        const timer = setTimeout(() => {
-          pendingDeletes.delete(messageId);
-          void (async () => {
-            try {
-              await (await messagesApi()).deleteForMe(conversationId, messageId);
-            } finally {
-              void refresh();
-            }
-          })();
-        }, DELETE_UNDO_MS);
-        pendingDeletes.set(messageId, timer);
+        const request = (async () => {
+          try {
+            await (await messagesApi()).deleteForMe(conversationId, messageId);
+            return true;
+          } catch {
+            store().setHidden(messageId, false);
+            return false;
+          } finally {
+            void refresh();
+          }
+        })();
+        deletes.set(messageId, request);
+        void request.finally(() => {
+          if (deletes.get(messageId) === request) deletes.delete(messageId);
+        });
+        return request;
       },
-      undoDelete: (messageId: string) => {
-        const timer = pendingDeletes.get(messageId);
-        if (timer) clearTimeout(timer);
-        pendingDeletes.delete(messageId);
+      /** Undo: shows it again here, then asks the API (after its delete, if still on its way). */
+      undoDelete: async (conversationId: string, messageId: string): Promise<void> => {
         store().setHidden(messageId, false);
+        const deleted = await (deletes.get(messageId) ?? Promise.resolve(true));
+        if (!deleted) return;
+        try {
+          await (await messagesApi()).restore(conversationId, messageId);
+        } finally {
+          void refresh();
+        }
       },
 
       report: async (report: MessagesReport) => {

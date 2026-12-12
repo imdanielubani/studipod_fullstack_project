@@ -30,15 +30,18 @@ export function useConversationStatus(conversation: Conversation) {
   }
   const person = conversation.personId ? personOf(conversation.personId) : null;
   if (!person) return { isOnline: false, line: '', phoneLine: '' };
+  const about = [person.profession, person.city].filter(Boolean).join(' · ');
   if (!person.hasPresence) {
-    // No online status from the API yet: what they do and where.
-    const about = [person.profession, person.city].filter(Boolean).join(' · ');
+    // Online status hidden (by either of you) or unknown: what they do and where.
     return { isOnline: false, line: about, phoneLine: conversation.statusNote ?? about };
   }
-  const line = person.isOnline
-    ? t('online', { profession: person.profession, city: person.city })
-    : t('lastSeen', { when: person.lastSeen, profession: person.profession, city: person.city });
   const short = person.isOnline ? t('onlineShort') : t('lastSeenShort', { when: person.lastSeen });
+  const line =
+    person.profession && person.city
+      ? person.isOnline
+        ? t('online', { profession: person.profession, city: person.city })
+        : t('lastSeen', { when: person.lastSeen, profession: person.profession, city: person.city })
+      : [short, about].filter(Boolean).join(' · ');
   return {
     isOnline: person.isOnline,
     line,
