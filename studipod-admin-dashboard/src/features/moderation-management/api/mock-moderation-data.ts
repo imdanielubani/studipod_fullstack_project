@@ -67,7 +67,15 @@ export const SEVERITY_OF = SEVERITY_OF_REASON;
 export const DUE_HOURS: Record<Severity, number> = { high: 4, medium: 24, low: 48 };
 
 export type MockCase = Omit<CaseDetail, 'can' | 'access' | 'isOverdue'>;
-export type MockMessage = { id: string; text: string; hoursAgo: number };
+export type MockMessage = {
+  id: string;
+  text: string;
+  hoursAgo: number;
+  /** Changed by the sender after it was reported: what it said before, oldest first. */
+  earlier?: Array<{ text: string; hoursAgo: number }>;
+  /** Deleted for everyone by the sender this long ago. */
+  deletedHoursAgo?: number;
+};
 
 type OpenSeed = {
   number: string;
@@ -131,10 +139,18 @@ const OPEN: OpenSeed[] = [
     messages: [
       {
         id: 'msg_2059_1',
-        text: 'Why did you leave the session? You’re wasting my time.',
+        text: 'Why did you leave the session?',
         hoursAgo: 40,
+        earlier: [
+          { text: 'Why did you leave the session? You’re wasting my time.', hoursAgo: 39.8 },
+        ],
       },
-      { id: 'msg_2059_2', text: 'Answer me or I’ll post your name in every group.', hoursAgo: 13 },
+      {
+        id: 'msg_2059_2',
+        text: 'Answer me or I’ll post your name in every group.',
+        hoursAgo: 13,
+        deletedHoursAgo: 12,
+      },
       { id: 'msg_2059_3', text: 'I know when your exam is. Don’t ignore me.', hoursAgo: 4.8 },
     ],
   },

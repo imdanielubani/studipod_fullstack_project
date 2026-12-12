@@ -103,6 +103,19 @@ describe('createMockModerationApi', () => {
     expect(minutes).toBeLessThanOrEqual(30);
     const read = await api.getMessages(target.id);
     expect(read.messages).toHaveLength(3);
+    // Kept as reported: earlier versions of an edited message, and one the sender deleted.
+    expect(read.messages[0]?.earlierVersions).toEqual([
+      {
+        text: 'Why did you leave the session? You’re wasting my time.',
+        replacedAt: expect.any(String),
+      },
+    ]);
+    expect(read.messages[1]?.deletedBySenderAt).toEqual(expect.any(String));
+    expect(read.messages[2]).toMatchObject({
+      editedAt: null,
+      deletedBySenderAt: null,
+      earlierVersions: [],
+    });
     expect((await api.getCase(target.id)).access).not.toBeNull();
 
     await api.endMessageAccess(target.id);

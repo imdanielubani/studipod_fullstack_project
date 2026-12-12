@@ -30,7 +30,13 @@ import {
   useEndMessageAccess,
   useRequestMessageAccess,
 } from '../../api/queries';
-import { formatCountdown, formatFullDay, formatWhen, plural } from '../../lib/format';
+import {
+  formatCountdown,
+  formatFullDay,
+  formatWhen,
+  formatWhenInSentence,
+  plural,
+} from '../../lib/format';
 import { CodeDialog, CodeNote } from '../code-dialog';
 import { SettingsCard } from '../moderation-ui';
 
@@ -304,6 +310,41 @@ export function OpenMessages({
                 <p className="relative mt-1 text-body-sm break-words text-fg">
                   {message.text ?? <span className="text-fg-tertiary">Removed by StudiPod.</span>}
                 </p>
+                {message.deletedBySenderAt || message.editedAt ? (
+                  <div className="relative mt-2 flex flex-wrap gap-1.5">
+                    {message.deletedBySenderAt ? (
+                      <Badge tone="warning">
+                        Deleted by the sender {formatWhenInSentence(message.deletedBySenderAt)}
+                      </Badge>
+                    ) : null}
+                    {message.editedAt ? (
+                      <Badge tone="neutral">Edited {formatWhenInSentence(message.editedAt)}</Badge>
+                    ) : null}
+                  </div>
+                ) : null}
+                {message.earlierVersions.length > 0 ? (
+                  <div className="relative mt-2 border-l-2 border-line pl-3">
+                    <p className="text-caption font-medium text-fg-secondary">
+                      {message.earlierVersions.length === 1
+                        ? 'Earlier version'
+                        : 'Earlier versions'}
+                    </p>
+                    <ol className="mt-1 flex flex-col gap-1.5">
+                      {message.earlierVersions.map((version) => (
+                        <li
+                          key={version.replacedAt}
+                          className="text-body-sm break-words text-fg-secondary"
+                        >
+                          <span className="text-fg">“{version.text}”</span>
+                          <span className="text-caption text-fg-tertiary">
+                            {' '}
+                            · replaced {formatWhenInSentence(version.replacedAt)}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ol>

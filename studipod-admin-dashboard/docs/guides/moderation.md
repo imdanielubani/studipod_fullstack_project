@@ -34,7 +34,8 @@ Escalated reports are decided or sent back by a **Super Admin** only. Without
   code we email you. Access lasts **30 minutes**, covers only the reported messages, is written
   to the audit log, and every other Super Admin is emailed. You can't select, copy or download
   the text, and each message carries your name as a watermark. **End access** hides them again
-  straight away.
+  straight away. A message the sender edited shows **Edited** and what it said before; one they
+  deleted for everyone still shows its text, marked **Deleted by the sender**.
 - **The person reported sees only the outcome** and the reason category, never your note or
   your name.
 

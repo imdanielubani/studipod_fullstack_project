@@ -359,10 +359,16 @@ export const caseMessagesSchema = z.object({
       id: z.string(),
       /** The candidate who sent it. */
       from: candidateRefSchema,
-      /** Null when StudiPod removed the message. */
+      /** The current text, kept when the sender deleted it for everyone. Null when removed. */
       text: z.string().nullable(),
       at: iso,
       conversationId: z.string(),
+      /** When the sender last edited it. */
+      editedAt: iso.nullable().default(null),
+      /** When the sender deleted it for everyone (the reporter no longer sees it). */
+      deletedBySenderAt: iso.nullable().default(null),
+      /** What it said before each edit, oldest first. */
+      earlierVersions: z.array(z.object({ text: z.string(), replacedAt: iso })).default([]),
     }),
   ),
 });

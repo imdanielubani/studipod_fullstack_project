@@ -540,6 +540,17 @@ export function createMockModerationApi({ latencyMs = LATENCY_MS } = {}): Modera
             text: message.text,
             at: iso(startedAt - message.hoursAgo * HOUR_MS),
             conversationId: `cnv_${item.id}`,
+            editedAt: message.earlier?.length
+              ? iso(startedAt - (message.earlier.at(-1)?.hoursAgo ?? 0) * HOUR_MS)
+              : null,
+            deletedBySenderAt:
+              message.deletedHoursAgo === undefined
+                ? null
+                : iso(startedAt - message.deletedHoursAgo * HOUR_MS),
+            earlierVersions: (message.earlier ?? []).map((version) => ({
+              text: version.text,
+              replacedAt: iso(startedAt - version.hoursAgo * HOUR_MS),
+            })),
           })),
       });
     },
