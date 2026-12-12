@@ -640,10 +640,12 @@ describe('Admin moderation', () => {
       (await web('GET', '/moderation/appeals/by-token?token=not-a-real-token-at-all-123'))
         .statusCode,
     ).toBe(400);
-    expect(
-      errorOf(await web('GET', '/moderation/appeals/by-token?token=not-a-real-token-at-all-123'))
-        .code,
-    ).toBe('moderation.invalid_token');
+    const badLink = errorOf(
+      await web('GET', '/moderation/appeals/by-token?token=not-a-real-token-at-all-123'),
+    );
+    expect(badLink.code).toBe('moderation.invalid_token');
+    // People who can't log in are pointed to support by email.
+    expect(badLink.meta?.supportEmail).toEqual(expect.stringContaining('@'));
     const about = data<{ kind: string; alreadyAppealed: boolean }>(
       await web('GET', `/moderation/appeals/by-token?token=${token}`),
     );
@@ -651,6 +653,7 @@ describe('Admin moderation', () => {
       kind: 'suspend',
       reasonCategory: 'harassment',
       alreadyAppealed: false,
+      supportEmail: badLink.meta?.supportEmail,
     });
     const appealed = await web('POST', '/moderation/appeals/by-token', undefined, {
       token,

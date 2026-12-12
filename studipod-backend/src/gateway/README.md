@@ -26,7 +26,9 @@ conversation, its messages, send, read, mute, archive or mark unread, delete for
 
 Account standing (`moderation/`): `GET /api/v1/moderation/me`, `POST …/notices/{id}/seen`,
 `POST …/appeals`, and the public `GET`/`POST …/appeals/by-token` for suspended or blocked
-people using the link from their email. Rules: `src/modules/moderation/README.md`.
+people using the link from their email. Since they can't log in to reach Help, the decision
+(`supportEmail`) and the link errors (`meta.supportEmail`) carry the support address
+(`EMAIL_SUPPORT_ADDRESS`). Rules: `src/modules/moderation/README.md`.
 
 Account deactivation (`account-deactivation/`): `GET`, `POST` and `DELETE
 /api/v1/account/deactivation-request` (candidate access token). Candidates can't delete their

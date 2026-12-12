@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { emailConfig } from '../../config/email.config';
 import { PrismaService } from '../../database/prisma.service';
 import { AppealTokens } from '../../modules/moderation/appeal-tokens';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
@@ -65,6 +67,7 @@ export class ModerationService {
     private readonly prisma: PrismaService,
     private readonly cases: ModerationCasesService,
     private readonly tokens: AppealTokens,
+    @Inject(emailConfig.KEY) private readonly email: ConfigType<typeof emailConfig>,
   ) {}
 
   async standing(userId: string): Promise<StandingView> {
@@ -131,12 +134,14 @@ export class ModerationService {
   /** Public: what the one-time link is about. */
   async tokenDecision(
     token: string,
-  ): Promise<TokenDecision & { appealBy: string; alreadyAppealed: boolean }> {
+  ): Promise<TokenDecision & { appealBy: string; alreadyAppealed: boolean; supportEmail: string }> {
     const decision = await this.byToken(token, new Date());
     return {
       ...tokenDecisionView(decision),
       appealBy: decision.appealBy.toISOString(),
       alreadyAppealed: decision.appeal !== null,
+      // People who can't log in reach support by email, not through Help.
+      supportEmail: this.email.brand.supportEmail,
     };
   }
 
@@ -156,7 +161,9 @@ export class ModerationService {
     const expires = decision
       ? decision.createdAt.getTime() + RULES.appealTokenDays * RULES.dayMs
       : 0;
-    if (!decision || decision.reversedAt || now.getTime() > expires) throw invalidToken();
+    if (!decision || decision.reversedAt || now.getTime() > expires) {
+      throw invalidToken(this.email.brand.supportEmail);
+    }
     return decision;
   }
 
@@ -176,7 +183,7 @@ export class ModerationService {
       },
       now,
     );
-    if (!open) throw appealClosed();
+    if (!open) throw appealClosed(withToken ? this.email.brand.supportEmail : undefined);
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.moderationAppeal.findUnique({
         where: { decisionId: decision.id },

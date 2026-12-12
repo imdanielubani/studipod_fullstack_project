@@ -9,11 +9,13 @@ export const noticeNotFound = (): ApiException =>
     message: 'We couldn’t find this decision.',
   });
 
-export const appealClosed = (): ApiException =>
+/** `supportEmail` lets the public appeal page offer support to people who can't log in. */
+export const appealClosed = (supportEmail?: string): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,
     code: CODES.appealClosed,
     message: 'This decision can no longer be appealed.',
+    ...(supportEmail ? { meta: { supportEmail } } : {}),
   });
 
 export const alreadyAppealed = (): ApiException =>
@@ -23,9 +25,10 @@ export const alreadyAppealed = (): ApiException =>
     message: 'You’ve already appealed this decision.',
   });
 
-export const invalidToken = (): ApiException =>
+export const invalidToken = (supportEmail: string): ApiException =>
   new ApiException({
     status: HttpStatus.BAD_REQUEST,
     code: CODES.invalidToken,
     message: 'This appeal link isn’t valid any more.',
+    meta: { supportEmail },
   });

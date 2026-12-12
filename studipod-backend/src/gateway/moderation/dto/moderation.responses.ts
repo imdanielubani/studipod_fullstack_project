@@ -64,4 +64,9 @@ export class TokenAppealResultDoc {
 export class TokenDecisionViewDoc extends TokenDecisionDoc {
   @ApiProperty({ example: '2026-12-26T10:00:00.000Z' }) appealBy!: string;
   @ApiProperty({ example: false }) alreadyAppealed!: boolean;
+  @ApiProperty({
+    example: 'support@studipod.com',
+    description: 'Where people who can’t log in can contact support.',
+  })
+  supportEmail!: string;
 }

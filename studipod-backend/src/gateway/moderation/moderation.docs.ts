@@ -25,7 +25,7 @@ export const MODERATION_DOC_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: CODES.appealClosed,
     message: 'This decision can no longer be appealed.',
-    when: 'The 14 days have passed, or the decision was already changed.',
+    when: 'The 14 days have passed, or the decision was already changed. On the public link, meta.supportEmail says where to contact support.',
   },
   alreadyAppealed: {
     status: HttpStatus.CONFLICT,
@@ -37,7 +37,7 @@ export const MODERATION_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: CODES.invalidToken,
     message: 'This appeal link isn’t valid any more.',
-    when: 'The link is unknown, older than 14 days, or the decision was changed.',
+    when: 'The link is unknown, older than 14 days, or the decision was changed. meta.supportEmail says where to contact support.',
   },
   forbiddenOrigin: CANDIDATE_AUTH_DOC_ERRORS.forbiddenOrigin,
 } as const satisfies Record<string, DocumentedError>;
