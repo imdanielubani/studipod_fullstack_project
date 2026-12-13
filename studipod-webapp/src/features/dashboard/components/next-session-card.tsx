@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { formatTime, formatWeekday } from '../lib/format';
 import type { NextSession } from '../lib/sample-home';
-import { CARD, CardEmpty, CardHeader, CardLink, PILL } from './home-card';
+import { CARD, CardEmpty, CardError, CardHeader, CardLink, PILL } from './home-card';
 
 const MINUTE_MS = 60_000;
 
@@ -167,24 +167,11 @@ function EmptySessions() {
 function SessionsError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Home.nextSession');
   return (
-    <div
-      role="alert"
-      className="flex animate-fade-in flex-col gap-3 rounded-lg border border-danger-subtle bg-danger-bg p-4 md:flex-row md:items-center"
-    >
-      <div className="flex flex-1 items-start gap-3 md:items-center">
-        <ShellIcon name="alert" size={20} className="text-icon-danger" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="text-body-md font-medium text-danger-fg">{t('errorTitle')}</p>
-          <p className="text-body-sm text-fg">
-            <span className="md:hidden">{t('errorBodyShort')}</span>
-            <span className="hidden md:inline">{t('errorBody')}</span>
-          </p>
-        </div>
-      </div>
-      <Button variant="secondary" size="sm" onClick={onRetry} className="max-md:h-10">
-        <ShellIcon name="refresh" size={16} className="text-icon-strong" />
-        {t('tryAgain')}
-      </Button>
-    </div>
+    <CardError
+      title={t('errorTitle')}
+      body={t('errorBody')}
+      bodyShort={t('errorBodyShort')}
+      onRetry={onRetry}
+    />
   );
 }

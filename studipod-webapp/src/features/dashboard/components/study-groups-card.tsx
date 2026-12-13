@@ -1,41 +1,55 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { buttonVariants } from '@/components/ui/button';
-import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { GroupAvatar } from '@/features/groups/components/group-bits';
+import { groupHref } from '@/features/groups/components/group-card';
 import { cn } from '@/lib/utilities/cn';
 
-import type { SampleGroup } from '../lib/sample-home';
-import { CARD, CardEmpty, CardHeader, CardLink } from './home-card';
+import { withJoined, type HomeGroup, type JoinedGroup } from '../lib/home-view';
+import { HOME_GROUPS_SHOWN } from '../lib/sample-home';
+import { CARD, CardEmpty, CardError, CardHeader, CardLink, CardLoading } from './home-card';
 
-/** Group avatar fills from the design (an initials palette, like the person avatars). */
-const GROUP_TONES: Record<SampleGroup['tone'], string> = {
-  blue: 'bg-[#3b82f6]',
-  'blue-dark': 'bg-action-primary',
-  amber: 'bg-[#d97706]',
-  'rose-dark': 'bg-[#e11d48]',
-  rose: 'bg-[#f43f5e]',
-  green: 'bg-[#16a34a]',
-  brand: 'bg-action-primary',
-};
+export type GroupsState =
+  | { status: 'loading' }
+  | { status: 'error'; retry: () => void }
+  | { status: 'ready'; groups: readonly HomeGroup[] };
 
 type StudyGroupsCardProps = {
-  groups: readonly SampleGroup[];
+  state: GroupsState;
+  /** Joins an open group; the row turns into Open when the answer is `joined`. */
+  onJoin: (group: HomeGroup) => Promise<'joined' | 'failed'>;
   className?: string;
 };
 
 /**
- * Study groups (design "Study groups"): suggested groups with their size. Open groups show
- * a primary Join; private ones a secondary Request. Answering swaps the button for a quiet
- * "Joined" / "Requested" so it can't be sent twice. With no groups for the exam yet, an
- * empty state points to Groups.
+ * Study groups (design "Study groups"): open groups for the candidate's exams, biggest
+ * first, with their size. Join adds them straight away and the row then offers Open (its
+ * page and chat); a full group says so. Invite-only groups aren't listed: only an
+ * invitation lets someone in. With no groups for the exam yet, an empty state points to
+ * Groups; loading shows skeleton rows; a failure stays inside the card with Try again.
  */
-export function StudyGroupsCard({ groups, className }: StudyGroupsCardProps) {
+export function StudyGroupsCard({ state, onJoin, className }: StudyGroupsCardProps) {
   const t = useTranslations('Home.groups');
-  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
+  const [joined, setJoined] = useState<readonly JoinedGroup[]>([]);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const groups = state.status === 'ready' ? withJoined(state.groups, joined) : [];
+  const joinedIds = new Set(joined.map((entry) => entry.group.id));
+
+  const join = async (group: HomeGroup, index: number) => {
+    setJoiningId(group.id);
+    try {
+      if ((await onJoin(group)) === 'joined') {
+        setJoined((list) => [...list, { group, index }]);
+      }
+    } finally {
+      setJoiningId(null);
+    }
+  };
 
   return (
     <section aria-labelledby="study-groups" className={cn(CARD, className)}>
@@ -48,7 +62,11 @@ export function StudyGroupsCard({ groups, className }: StudyGroupsCardProps) {
           ) : undefined
         }
       />
-      {groups.length === 0 ? (
+      {state.status === 'loading' ? <CardLoading rows={4} label={t('loading')} /> : null}
+      {state.status === 'error' ? (
+        <CardError title={t('errorTitle')} onRetry={state.retry} />
+      ) : null}
+      {state.status === 'ready' && groups.length === 0 ? (
         <CardEmpty
           icon="groups"
           title={t('emptyTitle')}
@@ -56,67 +74,84 @@ export function StudyGroupsCard({ groups, className }: StudyGroupsCardProps) {
           action={{ href: SHELL_ROUTES.groups, label: t('browse') }}
           className="flex-1 justify-center"
         />
-      ) : (
-        <ul className="flex flex-1 flex-col justify-between divide-y divide-line">
-          {groups.map((group) => (
+      ) : null}
+      {groups.length > 0 ? (
+        // A full list spreads down the column; a short one stays together at the top.
+        <ul
+          className={cn(
+            'flex flex-col divide-y divide-line',
+            groups.length >= HOME_GROUPS_SHOWN && 'flex-1 justify-between',
+          )}
+        >
+          {groups.map((group, index) => (
             <GroupRow
               key={group.id}
               group={group}
-              isAnswered={answered.has(group.id)}
-              onAnswer={() => setAnswered((ids) => new Set(ids).add(group.id))}
+              isJoined={joinedIds.has(group.id)}
+              isJoining={joiningId === group.id}
+              onJoin={() => void join(group, index)}
             />
           ))}
         </ul>
-      )}
+      ) : null}
     </section>
   );
 }
 
 type GroupRowProps = {
-  group: SampleGroup;
-  isAnswered: boolean;
-  onAnswer: () => void;
+  group: HomeGroup;
+  isJoined: boolean;
+  isJoining: boolean;
+  onJoin: () => void;
 };
 
-function GroupRow({ group, isAnswered, onAnswer }: GroupRowProps) {
+function GroupRow({ group, isJoined, isJoining, onJoin }: GroupRowProps) {
   const t = useTranslations('Home.groups');
-  const isOpen = group.access === 'open';
-  const answeredLabel = isOpen ? t('joined') : t('requested');
+  const openRef = useRef<HTMLAnchorElement>(null);
+  // Join is disabled while it runs, which drops focus: pick it up on Open once joined.
+  useEffect(() => {
+    if (isJoined && document.activeElement === document.body) openRef.current?.focus();
+  }, [isJoined]);
+
+  let action = (
+    <Button
+      size="sm"
+      onClick={onJoin}
+      isLoading={isJoining}
+      loadingLabel={t('joining')}
+      aria-label={t('joinLabel', { name: group.name })}
+    >
+      {t('join')}
+    </Button>
+  );
+  if (isJoined) {
+    action = (
+      <Link
+        ref={openRef}
+        href={groupHref(group.id)}
+        aria-label={t('openLabel', { name: group.name })}
+        className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'animate-pop')}
+      >
+        {t('open')}
+      </Link>
+    );
+  } else if (group.isFull) {
+    action = (
+      <span className="rounded-full bg-subtle px-2 py-0.5 text-caption font-medium text-fg-secondary">
+        <span aria-hidden>{t('full')}</span>
+        <span className="sr-only">{t('fullLabel', { name: group.name })}</span>
+      </span>
+    );
+  }
 
   return (
-    <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-      <span
-        aria-hidden
-        className={cn(
-          'grid size-10 shrink-0 place-items-center rounded-lg text-h4 font-medium text-on-brand',
-          GROUP_TONES[group.tone],
-        )}
-      >
-        {group.initials}
-      </span>
+    <li className="flex animate-fade-in items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <GroupAvatar id={group.id} initials={group.initials} size={40} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="truncate text-body-md font-medium text-fg">{group.name}</p>
         <p className="text-caption text-fg-secondary">{t('members', { count: group.members })}</p>
       </div>
-      {/* One button element in every state, so keyboard focus stays put after answering. */}
-      <button
-        type="button"
-        aria-disabled={isAnswered || undefined}
-        aria-label={
-          isAnswered
-            ? `${answeredLabel}: ${group.name}`
-            : t(isOpen ? 'joinLabel' : 'requestLabel', { name: group.name })
-        }
-        onClick={isAnswered ? undefined : onAnswer}
-        className={cn(
-          buttonVariants({ variant: isOpen && !isAnswered ? 'primary' : 'secondary', size: 'sm' }),
-          isAnswered &&
-            'animate-fade-in cursor-default border-0 bg-action-disabled text-fg-disabled shadow-none hover:bg-action-disabled',
-        )}
-      >
-        {isAnswered ? <ShellIcon name="check" size={16} /> : null}
-        {isAnswered ? answeredLabel : t(isOpen ? 'join' : 'request')}
-      </button>
+      {action}
     </li>
   );
 }

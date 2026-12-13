@@ -13,6 +13,11 @@
     "welcomeNewBodyShort": "Your profile is ready. Start by connecting with a partner.",
     "examLine": "{exam} · {date} · {days, plural, one {# day} other {# days}} to go",
     "examLineShort": "{exam} · {days, plural, one {# day} other {# days}} to go",
+    "examLineMonth": "{exam} · {month}",
+    "examLineName": "Preparing for {exam}",
+    "examLineFallback": "Here’s your week at a glance.",
+    "examLoading": "Loading your exam",
+    "yourExam": "your exam",
     "quickActions": "Quick actions",
     "findPartner": "Find a partner",
     "bookSession": "Book a session",
@@ -22,8 +27,8 @@
       "sessions": {
         "label": "Sessions this week",
         "short": "This week",
-        "helper": "Booked · goal {goal}",
-        "helperShort": "booked · goal {goal}",
+        "helper": "Booked this week",
+        "helperShort": "booked",
         "empty": "None booked yet",
         "emptyShort": "none booked yet"
       },
@@ -31,18 +36,19 @@
         "label": "Practice time",
         "short": "Practice time",
         "value": "{hours} h",
+        "valueMinutes": "{minutes} min",
         "helper": "Practised so far",
         "helperShort": "practised so far",
         "empty": "No practice yet",
         "emptyShort": "no practice yet"
       },
       "unread": {
-        "label": "Unread messages",
+        "label": "Unread conversations",
         "short": "Unread",
-        "helper": "In {count, plural, one {# conversation} other {# conversations}}",
-        "helperShort": "messages",
-        "empty": "No messages yet",
-        "emptyShort": "no messages yet"
+        "helper": "Waiting in Messages",
+        "helperShort": "in Messages",
+        "empty": "All caught up",
+        "emptyShort": "all caught up"
       },
       "upcoming": {
         "label": "Upcoming sessions",
@@ -51,7 +57,10 @@
         "helperShort": "Next: {day, select, today {today} tomorrow {tomorrow} other {{date}}} {time}",
         "empty": "Nothing booked yet",
         "emptyShort": "nothing booked yet"
-      }
+      },
+      "loading": "Loading",
+      "failed": "Couldn’t load",
+      "retry": "Try again"
     },
     "nextSession": {
       "title": "Your next session",
@@ -87,23 +96,25 @@
       "requestSentLabel": "Request sent to {name}",
       "emptyTitle": "No partner suggestions yet",
       "emptyBody": "We’ll suggest partners as more candidates prepare for {exam}.",
-      "browse": "Browse partners"
+      "browse": "Browse partners",
+      "loading": "Loading partner suggestions",
+      "errorTitle": "We couldn’t load partner suggestions"
     },
     "connect": {
       "title": "Connect with {name}",
       "summary": "{name} · {percent}% match",
-      "details": "{profession} · {city} · {exam}",
       "message": "Message",
       "messageOptional": "Message (optional)",
       "optional": "Optional",
-      "defaultMessage": "Hi {firstName}, I’m preparing for the {exam} in September. Would you like to practise together?",
+      "defaultMessage": "Hi {firstName}, I’m preparing for {exam} too. Would you like to practise together?",
       "note": "{firstName} will see your profile and can accept or decline. You can message each other once they accept.",
       "invite": "Invite to a session instead",
       "cancel": "Cancel",
       "send": "Send request",
       "sentTitle": "Connection request sent",
       "sentBody": "We’ll let you know when {name} replies.",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "sending": "Sending…"
     },
     "groups": {
       "title": "Study groups",
@@ -111,20 +122,44 @@
       "members": "{count, plural, one {# member} other {# members}}",
       "join": "Join",
       "joinLabel": "Join {name}",
-      "request": "Request",
-      "requestLabel": "Request to join {name}",
       "joined": "Joined",
-      "requested": "Requested",
       "emptyTitle": "No study groups yet",
       "emptyBody": "Groups for your exam will show up here.",
-      "browse": "Browse groups"
+      "browse": "Browse groups",
+      "open": "Open",
+      "openLabel": "Open {name}",
+      "full": "Full",
+      "fullLabel": "{name} is full",
+      "joining": "Joining…",
+      "loading": "Loading study groups",
+      "errorTitle": "We couldn’t load study groups"
     },
     "profile": {
       "complete": "Profile {percent}% complete",
       "hint": "Add a profile photo to reach 100%.",
-      "addPhoto": "Add photo"
+      "hintMany": "{count, plural, one {# thing} other {# things}} left to reach 100%.",
+      "done": "Your profile is complete.",
+      "addPhoto": "Add photo",
+      "items": {
+        "welcome": "Start your profile",
+        "location": "Add where you are",
+        "profession": "Add your profession",
+        "exam": "Add your exam",
+        "exam-days": "Add your exam days",
+        "subjects": "Add your subjects",
+        "study-style": "Set your study style",
+        "visibility": "Choose who can find you",
+        "photo": "Add photo"
+      },
+      "loading": "Loading your profile",
+      "errorTitle": "We couldn’t load your profile"
     },
     "loading": "Loading your dashboard…",
+    "cardError": {
+      "body": "The rest of your dashboard is up to date.",
+      "bodyShort": "The rest of Home is up to date.",
+      "tryAgain": "Try again"
+    },
     "intro": {
       "title": "Welcome to StudiPod, {firstName}",
       "titleNoName": "Welcome to StudiPod",

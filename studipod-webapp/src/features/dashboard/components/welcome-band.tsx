@@ -5,29 +5,40 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
-import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { Bone } from '@/features/app-shell/components/page-states';
+import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { formatExamDate, formatTime } from '../lib/format';
-import {
-  dayPart,
-  daysUntil,
-  SAMPLE_EXAM,
-  SAMPLE_TILES,
-  SAMPLE_UNREAD_CONVERSATIONS,
-  SAMPLE_WEEKLY_GOAL,
-  type HomeTile,
-  type SessionTiming,
-} from '../lib/sample-home';
+import { formatExamDate, formatExamMonth, formatTime } from '../lib/format';
+import { practiceAmount, type ExamLine } from '../lib/home-view';
+import { dayPart, type HomeTileId, type SessionTiming } from '../lib/sample-home';
+
+/** A tile's figure: still loading, failed (with Try again), or known. */
+export type TileValue =
+  | { status: 'loading' }
+  | { status: 'error'; retry: () => void }
+  | { status: 'ready'; value: number };
+
+export type HomeTiles = Readonly<Record<HomeTileId, TileValue>>;
+
+const TILE_ORDER: readonly { id: HomeTileId; icon: ShellIconName }[] = [
+  { id: 'sessions', icon: 'video' },
+  { id: 'practice', icon: 'clock' },
+  { id: 'unread', icon: 'message' },
+  { id: 'upcoming', icon: 'calendar' },
+];
 
 type WelcomeBandProps = {
   firstName?: string;
   now: Date;
+  /** The main exam; null while it loads (`isExamLoading`) or when it can't be shown. */
+  exam: ExamLine | null;
+  isExamLoading?: boolean;
   /** The next booked session, or null when nothing is booked. */
   session: SessionTiming | null;
-  /** Sessions in Upcoming (booked and proposed), as on the Sessions tab. */
-  upcomingCount: number;
+  /** This week's figures; `practice` is in minutes, `unread` counts conversations. */
+  tiles: HomeTiles;
   /** A new candidate gets the welcome, and the tiles read zero with "None booked yet" etc. */
   isNewCandidate: boolean;
   /** Booking stays locked until the email address is verified. */
@@ -43,14 +54,15 @@ type WelcomeBandProps = {
 export function WelcomeBand({
   firstName,
   now,
+  exam,
+  isExamLoading = false,
   session,
-  upcomingCount,
+  tiles,
   isNewCandidate,
   canBook,
 }: WelcomeBandProps) {
   const t = useTranslations('Home');
   const lockedNoteId = useId();
-  const days = daysUntil(SAMPLE_EXAM.date, now);
 
   let title = firstName
     ? t(`greeting.${dayPart(now.getHours())}`, { name: firstName })
@@ -79,18 +91,7 @@ export function WelcomeBand({
                 <span className="hidden md:inline">{t('welcomeNewBody')}</span>
               </>
             ) : (
-              <>
-                <span className="md:hidden">
-                  {t('examLineShort', { exam: SAMPLE_EXAM.name, days })}
-                </span>
-                <span className="hidden md:inline">
-                  {t('examLine', {
-                    exam: SAMPLE_EXAM.name,
-                    date: formatExamDate(SAMPLE_EXAM.date),
-                    days,
-                  })}
-                </span>
-              </>
+              <ExamText exam={exam} isLoading={isExamLoading} />
             )}
           </p>
         </div>
@@ -139,12 +140,13 @@ export function WelcomeBand({
         aria-label={t('tiles.label')}
         className="grid grid-cols-2 gap-2 md:gap-4 @min-[880px]/home:grid-cols-4"
       >
-        {SAMPLE_TILES.map((tile) => (
+        {TILE_ORDER.map((tile) => (
           <Tile
             key={tile.id}
-            tile={tile.id === 'upcoming' ? { ...tile, value: upcomingCount } : tile}
+            id={tile.id}
+            icon={tile.icon}
+            figure={tiles[tile.id]}
             session={session}
-            isEmpty={isNewCandidate || (tile.id === 'upcoming' && !session)}
           />
         ))}
       </ul>
@@ -152,38 +154,108 @@ export function WelcomeBand({
   );
 }
 
+/** "Final FRCA · 15 Sep 2027 · 276 days to go", or as much of it as is known. */
+function ExamText({ exam, isLoading }: { exam: ExamLine | null; isLoading: boolean }) {
+  const t = useTranslations('Home');
+  if (isLoading) {
+    return (
+      <span role="status" className="block py-1">
+        <span className="sr-only">{t('examLoading')}</span>
+        <Bone className="h-3.5 w-48 md:w-64" />
+      </span>
+    );
+  }
+  if (!exam) return <span className="animate-fade-in">{t('examLineFallback')}</span>;
+  if (exam.kind === 'none') {
+    return <span className="animate-fade-in">{t('examLineName', { exam: exam.name })}</span>;
+  }
+  if (exam.kind === 'month') {
+    return (
+      <span className="animate-fade-in">
+        {t('examLineMonth', { exam: exam.name, month: formatExamMonth(exam.month) })}
+      </span>
+    );
+  }
+  return (
+    <span className="animate-fade-in">
+      <span className="md:hidden">{t('examLineShort', { exam: exam.name, days: exam.days })}</span>
+      <span className="hidden md:inline">
+        {t('examLine', { exam: exam.name, date: formatExamDate(exam.date), days: exam.days })}
+      </span>
+    </span>
+  );
+}
+
 type TileProps = {
-  tile: HomeTile;
+  id: HomeTileId;
+  icon: ShellIconName;
+  figure: TileValue;
   session: SessionTiming | null;
-  /** Nothing yet: the value reads 0 and the helper says what's missing. */
-  isEmpty: boolean;
 };
 
-function Tile({ tile, session, isEmpty }: TileProps) {
+/**
+ * One of this week's tiles. A figure of zero says what's missing instead ("None booked
+ * yet"); Upcoming does too while nothing is booked. Loading shows bones; an error keeps
+ * the tile with Try again.
+ */
+function Tile({ id, icon, figure, session }: TileProps) {
   const t = useTranslations('Home.tiles');
   const values = {
-    goal: SAMPLE_WEEKLY_GOAL,
-    count: SAMPLE_UNREAD_CONVERSATIONS,
     day: session?.day ?? 'later',
     date: session?.date ?? '',
     time: session ? formatTime(session.start) : '',
   };
-  const count = isEmpty ? 0 : tile.value;
-  const value = tile.id === 'practice' ? t('practice.value', { hours: count }) : count;
-  const helper = isEmpty ? t(`${tile.id}.empty`) : t(`${tile.id}.helper`, values);
-  const helperShort = isEmpty ? t(`${tile.id}.emptyShort`) : t(`${tile.id}.helperShort`, values);
+  const shown = figure.status === 'ready' ? figure.value : 0;
+  const isEmpty = shown === 0 || (id === 'upcoming' && !session);
+
+  let value: string | number = shown;
+  if (id === 'practice') {
+    const amount = practiceAmount(shown);
+    value =
+      amount.unit === 'minutes'
+        ? t('practice.valueMinutes', { minutes: amount.minutes })
+        : t('practice.value', { hours: amount.hours });
+  }
+  const helper = isEmpty ? t(`${id}.empty`) : t(`${id}.helper`, values);
+  const helperShort = isEmpty ? t(`${id}.emptyShort`) : t(`${id}.helperShort`, values);
+
   return (
     <li className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-3 transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong md:gap-2 md:p-4">
       <p className="flex items-center gap-2 text-caption font-medium text-fg-secondary">
-        <ShellIcon name={tile.icon} size={16} className="text-icon-brand max-md:size-3.5" />
-        <span className="md:hidden">{t(`${tile.id}.short`)}</span>
-        <span className="hidden md:inline">{t(`${tile.id}.label`)}</span>
+        <ShellIcon name={icon} size={16} className="text-icon-brand max-md:size-3.5" />
+        <span className="md:hidden">{t(`${id}.short`)}</span>
+        <span className="hidden md:inline">{t(`${id}.label`)}</span>
       </p>
-      <p className="text-h3 font-semibold text-fg md:text-h2 md:font-bold">{value}</p>
-      <p className="text-caption text-fg-tertiary">
-        <span className="md:hidden">{helperShort}</span>
-        <span className="hidden md:inline">{helper}</span>
-      </p>
+      {figure.status === 'loading' ? (
+        <span role="status" className="flex flex-col gap-2 py-1">
+          <span className="sr-only">{t('loading')}</span>
+          <Bone className="h-6 w-10 md:h-7" />
+          <Bone className="h-2.5 w-20" />
+        </span>
+      ) : null}
+      {figure.status === 'error' ? (
+        <p className="flex animate-fade-in flex-col items-start gap-1 text-caption text-fg-secondary">
+          {t('failed')}
+          <button
+            type="button"
+            onClick={figure.retry}
+            className="rounded-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            {t('retry')}
+          </button>
+        </p>
+      ) : null}
+      {figure.status === 'ready' ? (
+        <>
+          <p className="animate-fade-in text-h3 font-semibold text-fg md:text-h2 md:font-bold">
+            {value}
+          </p>
+          <p className="text-caption text-fg-tertiary">
+            <span className="md:hidden">{helperShort}</span>
+            <span className="hidden md:inline">{helper}</span>
+          </p>
+        </>
+      ) : null}
     </li>
   );
 }

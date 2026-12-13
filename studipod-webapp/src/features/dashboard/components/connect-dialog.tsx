@@ -10,24 +10,37 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_EXAM, type SamplePartner } from '../lib/sample-home';
+import { isTouchScreen } from '@/lib/utilities/focus';
+
+import { type HomePartner } from '../lib/home-view';
 import { LINK } from './home-card';
 
 /** Requests go out with a short note; long essays belong in Messages once connected. */
 export const CONNECT_MESSAGE_MAX = 300;
 
 type ConnectDialogProps = {
-  partner: SamplePartner | null;
+  partner: HomePartner | null;
+  /** The longest note the admin dashboard allows (Matching › Configuration). */
+  maxLength?: number;
+  /** The request is on its way: Send waits so it can't go twice. */
+  isSending?: boolean;
   onCancel: () => void;
-  onSend: (partner: SamplePartner, message: string) => void;
+  onSend: (partner: HomePartner, message: string) => void;
 };
 
 /**
  * Connect with a partner (design "connect with partner"): a 480px popup on tablet and
  * desktop, a centred card on phones. Shows who the request goes to, an optional message
- * already written for them, and what happens next.
+ * already written for them, and what happens next. On a touch screen the popup opens with
+ * focus on its title, not the message, so the keyboard only appears when they tap it.
  */
-export function ConnectDialog({ partner, onCancel, onSend }: ConnectDialogProps) {
+export function ConnectDialog({
+  partner,
+  maxLength = CONNECT_MESSAGE_MAX,
+  isSending = false,
+  onCancel,
+  onSend,
+}: ConnectDialogProps) {
   const titleId = useId();
   const noteId = useId();
   // Keep the last partner while the closing animation plays.
@@ -48,6 +61,8 @@ export function ConnectDialog({ partner, onCancel, onSend }: ConnectDialogProps)
           partner={shown}
           titleId={titleId}
           noteId={noteId}
+          maxLength={maxLength}
+          isSending={isSending}
           onCancel={onCancel}
           onSend={onSend}
         />
@@ -57,18 +72,33 @@ export function ConnectDialog({ partner, onCancel, onSend }: ConnectDialogProps)
 }
 
 type ConnectFormProps = {
-  partner: SamplePartner;
+  partner: HomePartner;
   titleId: string;
   noteId: string;
+  maxLength: number;
+  isSending: boolean;
   onCancel: () => void;
-  onSend: (partner: SamplePartner, message: string) => void;
+  onSend: (partner: HomePartner, message: string) => void;
 };
 
-function ConnectForm({ partner, titleId, noteId, onCancel, onSend }: ConnectFormProps) {
+function ConnectForm({
+  partner,
+  titleId,
+  noteId,
+  maxLength,
+  isSending,
+  onCancel,
+  onSend,
+}: ConnectFormProps) {
   const t = useTranslations('Home.connect');
   const messageId = useId();
+  // Read once when the popup opens: a finger-first screen keeps the keyboard closed.
+  const [isTouch] = useState(isTouchScreen);
   const [message, setMessage] = useState(() =>
-    t('defaultMessage', { firstName: partner.firstName, exam: SAMPLE_EXAM.name }),
+    t('defaultMessage', { firstName: partner.firstName, exam: partner.examName }).slice(
+      0,
+      maxLength,
+    ),
   );
 
   return (
@@ -76,25 +106,32 @@ function ConnectForm({ partner, titleId, noteId, onCancel, onSend }: ConnectForm
       className="flex flex-col gap-4 md:gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(partner, message.trim());
+        if (!isSending) onSend(partner, message.trim());
       }}
     >
-      <h2 id={titleId} className="text-h3 font-semibold text-fg">
+      <h2
+        id={titleId}
+        tabIndex={-1}
+        data-autofocus={isTouch || undefined}
+        className="text-h3 font-semibold text-fg outline-none"
+      >
         {t('title', { name: partner.name })}
       </h2>
 
       <div className="flex items-center gap-3 rounded-lg bg-canvas p-3">
-        <Avatar initials={partner.initials} tone={partner.tone} size={44} />
+        <Avatar
+          initials={partner.initials}
+          tone={partner.tone}
+          photoUrl={partner.photoUrl}
+          size={44}
+        />
         <div className="flex min-w-0 flex-col">
           <p className="text-body-md font-medium text-fg">
             {t('summary', { name: partner.name, percent: partner.match })}
           </p>
           <p className="text-caption text-fg-secondary">
-            {t('details', {
-              profession: partner.profession,
-              city: partner.city,
-              exam: partner.exam,
-            })}
+            {/* Fields they hide arrive empty and are left out. */}
+            {[partner.profession, partner.city, partner.examName].filter(Boolean).join(' · ')}
           </p>
         </div>
       </div>
@@ -111,9 +148,9 @@ function ConnectForm({ partner, titleId, noteId, onCancel, onSend }: ConnectForm
         </div>
         <textarea
           id={messageId}
-          data-autofocus
+          data-autofocus={isTouch ? undefined : true}
           value={message}
-          maxLength={CONNECT_MESSAGE_MAX}
+          maxLength={maxLength}
           onChange={(event) => setMessage(event.target.value)}
           className={cn(
             'h-[88px] w-full resize-none rounded-md border border-line bg-subtle px-4 py-3 text-body-md text-fg outline-none md:h-24',
@@ -140,7 +177,13 @@ function ConnectForm({ partner, titleId, noteId, onCancel, onSend }: ConnectForm
         >
           {t('cancel')}
         </Button>
-        <Button type="submit" size="md" className="max-md:h-12">
+        <Button
+          type="submit"
+          size="md"
+          isLoading={isSending}
+          loadingLabel={t('sending')}
+          className="max-md:h-12"
+        >
           {t('send')}
         </Button>
       </DialogActions>

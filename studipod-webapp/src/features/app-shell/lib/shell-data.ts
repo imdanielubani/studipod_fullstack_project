@@ -1,5 +1,6 @@
 import type { CandidatePlan } from '@/features/authentication/api/contract';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
+import { sessionsSource } from '@/features/sessions/api';
 import { useHasUnreadNotifications } from '@/features/notifications/hooks/use-notifications';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { useSessionStore } from '@/stores/session-store';
@@ -15,7 +16,8 @@ export type ShellData = {
   /** The bell's dot: anything unread in Notifications. */
   hasUnreadNotifications: boolean;
   plan: PlanId;
-  videoMinutes: { used: number; limit: number };
+  /** Video minutes this month; null where they aren't counted yet (every API). */
+  videoMinutes: { used: number; limit: number } | null;
 };
 
 /**
@@ -55,6 +57,8 @@ export function useShellData(): ShellData {
     ...SAMPLE_SHELL_DATA,
     // The signed-in candidate's plan from the session (the sample's until someone signs in).
     plan: candidate?.plan ?? SAMPLE_SHELL_DATA.plan,
+    // The backend doesn't count video minutes yet: only the built-in sample shows a meter.
+    videoMinutes: sessionsSource() === 'sample' ? SAMPLE_SHELL_DATA.videoMinutes : null,
     hasUnreadNotifications,
     counts: {
       ...SAMPLE_SHELL_DATA.counts,

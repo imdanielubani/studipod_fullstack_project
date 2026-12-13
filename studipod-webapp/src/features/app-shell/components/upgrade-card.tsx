@@ -40,12 +40,14 @@ export function UsageBar({ used, limit, label, className, fillClassName }: Usage
   );
 }
 
-type UpgradeCardProps = { used: number; limit: number };
+type UpgradeCardProps = {
+  /** Video minutes used this month; the meter is left out while they aren't counted. */
+  usage: { used: number; limit: number } | null;
+};
 
 /** Free-plan upsell at the foot of the full sidebar (design "Upgrade Card"). */
-export function UpgradeCard({ used, limit }: UpgradeCardProps) {
+export function UpgradeCard({ usage }: UpgradeCardProps) {
   const t = useTranslations('Shell.Upgrade');
-  const usage = t('usage', { used, limit });
   const titleId = useId();
   return (
     <section
@@ -61,19 +63,21 @@ export function UpgradeCard({ used, limit }: UpgradeCardProps) {
         </h2>
         <p className="text-body-sm text-fg-secondary">{t('body')}</p>
       </div>
-      <div className="flex w-full flex-col gap-1">
-        <p className="flex justify-between gap-2 text-caption whitespace-nowrap">
-          <span className="text-fg-secondary">{t('videoMinutes')}</span>
-          <span className="text-fg">{usage}</span>
-        </p>
-        <UsageBar
-          used={used}
-          limit={limit}
-          label={t('videoMinutes')}
-          className="h-1.5 bg-surface"
-          fillClassName="rounded-[3px]"
-        />
-      </div>
+      {usage ? (
+        <div className="flex w-full flex-col gap-1">
+          <p className="flex justify-between gap-2 text-caption whitespace-nowrap">
+            <span className="text-fg-secondary">{t('videoMinutes')}</span>
+            <span className="text-fg">{t('usage', usage)}</span>
+          </p>
+          <UsageBar
+            used={usage.used}
+            limit={usage.limit}
+            label={t('videoMinutes')}
+            className="h-1.5 bg-surface"
+            fillClassName="rounded-[3px]"
+          />
+        </div>
+      ) : null}
       <Link
         href={SHELL_ROUTES.plans}
         className={cn(

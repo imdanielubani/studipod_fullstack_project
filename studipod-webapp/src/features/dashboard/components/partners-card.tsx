@@ -10,25 +10,70 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { SAMPLE_EXAM, type SamplePartner } from '../lib/sample-home';
+import type { HomePartner } from '../lib/home-view';
 import { ConnectDialog } from './connect-dialog';
-import { CARD, CardEmpty, CardHeader, CardLink, PILL } from './home-card';
+import {
+  CARD,
+  CardEmpty,
+  CardError,
+  CardHeader,
+  CardLink,
+  PartnerCardsLoading,
+  PILL,
+} from './home-card';
+
+/** What happened to a request: sent, or not (the caller has already said why). */
+export type ConnectResult = 'sent' | 'failed';
+
+export type PartnersState =
+  | { status: 'loading' }
+  | { status: 'error'; retry: () => void }
+  | { status: 'ready'; partners: readonly HomePartner[] };
+
+type PartnersCardProps = {
+  state: PartnersState;
+  /** The main exam's name, for the empty state. */
+  examName: string;
+  /** The longest request note allowed. */
+  maxNoteLength?: number;
+  /** Before the popup opens; false keeps it shut (the weekly limit is reached). */
+  canConnect?: () => boolean;
+  /** Sends the request; the card confirms it when the answer is `sent`. */
+  onSend: (partner: HomePartner, message: string) => Promise<ConnectResult>;
+};
 
 /**
  * Recommended partners (design "Recommended partners"): three cards with the match score
  * and why they match. Connect opens the request popup; once sent, the button reads
  * "Request sent" and a toast confirms it. Phones scroll the cards sideways with snapping.
- * With no suggestions yet, an empty state points to Find partners.
+ * With no suggestions yet, an empty state points to Find partners; while loading, three
+ * card skeletons; a failure stays inside the card with Try again.
  */
-export function PartnersCard({ partners }: { partners: readonly SamplePartner[] }) {
+export function PartnersCard({
+  state,
+  examName,
+  maxNoteLength,
+  canConnect = () => true,
+  onSend,
+}: PartnersCardProps) {
   const t = useTranslations('Home.partners');
   const connect = useTranslations('Home.connect');
-  const [connecting, setConnecting] = useState<SamplePartner | null>(null);
+  const [connecting, setConnecting] = useState<HomePartner | null>(null);
+  const [isSending, setIsSending] = useState(false);
   const [sentIds, setSentIds] = useState<ReadonlySet<string>>(() => new Set());
+  const partners = state.status === 'ready' ? state.partners : [];
 
-  const send = (partner: SamplePartner) => {
-    setSentIds((ids) => new Set(ids).add(partner.id));
+  const send = async (partner: HomePartner, message: string) => {
+    setIsSending(true);
+    let result: ConnectResult = 'failed';
+    try {
+      result = await onSend(partner, message);
+    } finally {
+      setIsSending(false);
+    }
     setConnecting(null);
+    if (result !== 'sent') return;
+    setSentIds((ids) => new Set(ids).add(partner.id));
     notify.success({
       id: `connect-${partner.id}`,
       title: connect('sentTitle'),
@@ -48,32 +93,47 @@ export function PartnersCard({ partners }: { partners: readonly SamplePartner[] 
           ) : undefined
         }
       />
-      {partners.length === 0 ? (
+      {state.status === 'loading' ? <PartnerCardsLoading label={t('loading')} /> : null}
+      {state.status === 'error' ? (
+        <CardError title={t('errorTitle')} onRetry={state.retry} />
+      ) : null}
+      {state.status === 'ready' && partners.length === 0 ? (
         <CardEmpty
           icon="search-user"
           title={t('emptyTitle')}
-          body={t('emptyBody', { exam: SAMPLE_EXAM.name })}
+          body={t('emptyBody', { exam: examName })}
           action={{ href: SHELL_ROUTES.partners, label: t('browse') }}
         />
-      ) : (
+      ) : null}
+      {partners.length > 0 ? (
         <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:snap-none md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0">
           {partners.map((partner) => (
             <PartnerCard
               key={partner.id}
               partner={partner}
-              isSent={sentIds.has(partner.id)}
-              onConnect={() => setConnecting(partner)}
+              isSent={partner.isRequested || sentIds.has(partner.id)}
+              onConnect={() => {
+                if (canConnect()) setConnecting(partner);
+              }}
             />
           ))}
         </ul>
-      )}
-      <ConnectDialog partner={connecting} onCancel={() => setConnecting(null)} onSend={send} />
+      ) : null}
+      <ConnectDialog
+        partner={connecting}
+        maxLength={maxNoteLength}
+        isSending={isSending}
+        onCancel={() => {
+          if (!isSending) setConnecting(null);
+        }}
+        onSend={(partner, message) => void send(partner, message)}
+      />
     </section>
   );
 }
 
 type PartnerCardProps = {
-  partner: SamplePartner;
+  partner: HomePartner;
   isSent: boolean;
   onConnect: () => void;
 };
@@ -81,14 +141,20 @@ type PartnerCardProps = {
 function PartnerCard({ partner, isSent, onConnect }: PartnerCardProps) {
   const t = useTranslations('Home.partners');
   return (
-    <li className="flex w-[260px] shrink-0 snap-start flex-col gap-3 rounded-lg border border-line bg-surface p-4 transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong hover:shadow-elevation-sm md:w-auto">
+    <li className="flex w-[260px] shrink-0 animate-fade-in snap-start flex-col gap-3 rounded-lg border border-line bg-surface p-4 transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong hover:shadow-elevation-sm md:w-auto">
       <div className="flex items-center gap-3">
-        <Avatar initials={partner.initials} tone={partner.tone} size={44} />
+        <Avatar
+          initials={partner.initials}
+          tone={partner.tone}
+          photoUrl={partner.photoUrl}
+          size={44}
+        />
         <div className="flex min-w-0 flex-col">
           <p className="truncate text-body-md font-medium text-fg">{partner.name}</p>
+          {/* Fields they hide arrive empty and are left out. */}
           <p className="text-caption text-fg-secondary">
             {partner.profession}
-            <br />
+            {partner.profession && partner.city ? <br /> : null}
             {partner.city}
           </p>
         </div>
@@ -100,7 +166,7 @@ function PartnerCard({ partner, isSent, onConnect }: PartnerCardProps) {
         {partner.reasons.map((reason, index) => (
           <li key={reason} className="flex items-start gap-2 text-caption text-fg-secondary">
             <ShellIcon name="check" size={14} className="mt-px text-icon-success" />
-            <span className="md:hidden">{partner.reasonsShort[index] ?? reason}</span>
+            <span className="md:hidden">{partner.reasonsShort?.[index] ?? reason}</span>
             <span className="hidden md:inline">{reason}</span>
           </li>
         ))}

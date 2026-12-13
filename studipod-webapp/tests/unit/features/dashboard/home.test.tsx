@@ -120,7 +120,10 @@ describe('HomeDashboard', () => {
     expect(screen.getByText('Final FRCA · 15 Sep 2027 · 293 days to go')).toBeTruthy();
     const tiles = screen.getByRole('list', { name: 'This week at a glance' });
     expect(within(tiles).getByText('Next: today, 19:00')).toBeTruthy();
-    expect(within(tiles).getByText('In 2 conversations')).toBeTruthy();
+    expect(within(tiles).getByText('Waiting in Messages')).toBeTruthy();
+    expect(within(tiles).getByText('Booked this week')).toBeTruthy();
+    expect(within(tiles).getByText('1 h')).toBeTruthy();
+    expect(screen.getByText('Profile 90% complete')).toBeTruthy();
 
     const session = screen.getByRole('region', { name: 'Your next session' });
     expect(within(session).getByText('Today · 19:00–20:00 · 60 min')).toBeTruthy();
@@ -160,16 +163,20 @@ describe('HomeDashboard', () => {
     expect(within(session).getByText('Starts in 8 min')).toBeTruthy();
   });
 
-  it('sends a connection request from the popup and confirms it', () => {
+  it('sends a connection request from the popup and confirms it', async () => {
     renderHome();
     fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Connect with Ifeoma Nwosu' });
     const message = within(dialog).getByRole('textbox', { name: /Message/ });
-    expect((message as HTMLTextAreaElement).value).toContain('Hi Ifeoma');
+    expect((message as HTMLTextAreaElement).value).toBe(
+      'Hi Ifeoma, I’m preparing for Final FRCA too. Would you like to practise together?',
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
 
-    expect(screen.getByRole('button', { name: 'Request sent to Ifeoma Nwosu' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Request sent to Ifeoma Nwosu' }),
+    ).toBeTruthy();
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Connection request sent',
@@ -178,12 +185,33 @@ describe('HomeDashboard', () => {
     );
   });
 
-  it('joins an open group and requests a private one', () => {
+  it('puts the cursor in the message with a mouse, but not on a touch screen', () => {
+    const pointer = (isTouch: boolean) =>
+      vi
+        .spyOn(window, 'matchMedia')
+        .mockImplementation(
+          (query) => ({ matches: isTouch && /coarse|hover: none/.test(query) }) as MediaQueryList,
+        );
+    pointer(false);
+    const { unmount } = renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    expect(document.activeElement?.tagName).toBe('TEXTAREA');
+    unmount();
+
+    pointer(true);
     renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    expect(document.activeElement?.tagName).not.toBe('TEXTAREA');
+    expect(document.activeElement?.textContent).toBe('Connect with Ifeoma Nwosu');
+  });
+
+  it('joins an open group, then offers to open it', async () => {
+    renderHome();
+    expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Join Pharmacology nightly' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Request to join London exam practice' }));
-    expect(screen.getByRole('button', { name: 'Joined: Pharmacology nightly' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Requested: London exam practice' })).toBeTruthy();
+    const open = await screen.findByRole('link', { name: 'Open Pharmacology nightly' });
+    expect(open.getAttribute('href')).toBe('/groups/pn');
+    expect(screen.getByRole('button', { name: 'Join London exam practice' })).toBeTruthy();
   });
 
   it('locks booking until the email is verified', () => {
@@ -208,7 +236,7 @@ describe('HomeDashboard', () => {
     expect(tiles.getByText('None booked yet')).toBeTruthy();
     expect(tiles.getByText('0 h')).toBeTruthy();
     expect(tiles.getByText('No practice yet')).toBeTruthy();
-    expect(tiles.getByText('No messages yet')).toBeTruthy();
+    expect(tiles.getByText('All caught up')).toBeTruthy();
     expect(tiles.getByText('Nothing booked yet')).toBeTruthy();
     expect(screen.getByText('No sessions booked yet')).toBeTruthy();
     expect(screen.queryByText('Profile 90% complete')).toBeNull();

@@ -4,9 +4,29 @@ What a candidate sees after logging in: their next session, who to practise with
 groups and their profile. Route `/home`, inside the [app shell](app-shell.md). Code in
 `src/features/dashboard`.
 
-**UI only.** Every number, session, partner and group is sample data from
-`lib/sample-home.ts`; only the candidate's first name and email-verified flag come from the
-session. Nothing is sent anywhere: Connect, Join and Request change the screen only.
+## Where the data comes from
+
+With an API (or its development mock, `NEXT_PUBLIC_AUTH_MOCK=true`), every card reads the real
+thing through the feature that owns it; nothing on Home is made up. Without one (development
+and tests), and for every `?preview=` state, Home shows the built-in sample in
+`lib/sample-home.ts`.
+
+| Card or figure          | Source                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                            |
+| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone        |
+| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined                 |
+| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                                |
+| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                             |
+| Recommended partners    | Find partners Discover: the main exam, the admin dashboard's defaults, best match first, three with their reasons      |
+| Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners            |
+| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                            |
+| Study groups            | Groups Discover (`GET /groups/discover`): open groups for their exams, biggest first; Join is `POST /groups/{id}/join` |
+
+`GET /home` is the only route made for Home; its shape is in the backend's
+`src/gateway/README.md`. Each card loads, fails and retries on its own (skeleton, error with
+Try again, empty state), so one slow or broken source never blanks the page. While the
+sessions first load, the whole page shows its skeleton.
 
 ## Layout
 
@@ -22,19 +42,30 @@ window, so a collapsed or expanded sidebar is handled for free.
 
 ## Cards
 
-- **Welcome band**: greeting by time of day, exam countdown, Find a partner and Book a
-  session, then this week's four tiles. A new candidate is welcomed instead ("Find a partner
-  to book your first practice session") and the tiles read 0 with what's missing ("None
-  booked yet", "No practice yet", …).
+- **Welcome band**: greeting by time of day, the exam line ("Final FRCA · 15 Sep 2027 · 276
+  days to go"; "Final FRCA · Sep 2027" with only a month; "Preparing for Final FRCA" with
+  neither), Find a partner and Book a session, then this week's four tiles: sessions booked,
+  practice time ("45 min", "1.5 h"), unread conversations and upcoming sessions. A tile at 0
+  says what's missing ("None booked yet", "No practice yet", "All caught up"); one that
+  failed to load says so with Try again. A new candidate (no sessions, requests or history
+  yet) is welcomed instead ("Find a partner to book your first practice session").
 - **Your next session**: only the next one. Join stays locked until 10 minutes before the
   start, then becomes the primary "Join now" with a countdown. Times use the device clock, so
   they read in the viewer's timezone.
-- **Recommended partners**: three cards with "why you match". Connect opens a centred popup
-  with an editable message; Send request swaps the button to "Request sent" and
-  shows a toast. With no suggestions yet: "No partner suggestions yet" and Browse partners.
-- **Profile completion**: ring and the missing item (tablet and desktop).
-- **Study groups**: Join for open groups, Request for private ones. With none for the exam
-  yet: "No study groups yet" and Browse groups.
+- **Recommended partners**: three cards with "why you match" (Discover's reasons; fields a
+  candidate hides are left out). Someone already asked shows "Request sent". Connect opens a
+  centred popup with an editable message (up to the note length set on the admin dashboard);
+  Send request sends it, swaps the button to "Request sent" and shows a toast. The weekly
+  limit opens the same popup as Find partners; an existing request, a recent decline or an
+  unverified email are explained in a toast and Connect stays. On a touch screen the popup
+  opens without putting the cursor in the message, so the keyboard only appears when they
+  tap it. With no suggestions yet: "No partner suggestions yet" and Browse partners.
+- **Profile completion**: ring, how much is left, and a link to the first missing item
+  (tablet and desktop). A missing onboarding step opens that step and returns to setup
+  complete; a missing photo opens the photo upload. At 100%: "Your profile is complete."
+- **Study groups**: open groups for their exams with Join (invite-only groups aren't listed:
+  only an invitation lets someone in; a full group says Full). Once joined, the row stays
+  and offers Open. With none for the exam yet: "No study groups yet" and Browse groups.
 
 ## New-candidate intro
 
@@ -54,7 +85,8 @@ centred card on every size, phones included.
 
 ## States
 
-All states from the design can be reviewed with `?preview=`:
+All states from the design can be reviewed with `?preview=` (on the sample data, whatever
+the API):
 
 | Preview   | Shows                                                          |
 | --------- | -------------------------------------------------------------- |
@@ -70,11 +102,16 @@ All states from the design can be reviewed with `?preview=`:
 Email not verified needs no preview: when the session says the email isn't verified, the
 shell shows its banner and Book a session is disabled.
 
+## Decisions
+
+- No weekly session goal. Nothing stores one and there is no screen to set it, so the
+  Sessions tile reads "Booked this week" rather than "goal 4".
+- No video minutes. The backend doesn't count them yet, so the sidebar's plan card leaves the
+  meter out and the "minutes low" banner never shows, except on the built-in sample.
+- Unread counts conversations, like the Messages badge, not single messages.
+
 ## Open questions from the design
 
 - "Replay it any time from Help & support": there is no Help & support page yet, so replay
   isn't wired.
-
-- Weekly session goal is set by the candidate (shown as 4).
-- Free-plan video minutes are a placeholder (60).
 - The overview mentions a My plans card on phones, but no phone frame shows one; it is left out.

@@ -1,63 +1,28 @@
-import type { AvatarTone } from '@/features/app-shell/components/avatar';
-import type { ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { shortDate } from '@/features/calendar/lib/calendar-dates';
 import type { UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 import { isoOfLabel } from '@/features/sessions/lib/session-dates';
 
+import type { HomeSummary } from '../api/contract';
+import type { HomeGroup, HomePartner } from './home-view';
+
 /**
- * Home content until the dashboard has its data. Everything here is sample data from the
- * design; nothing comes from an API. Times are worked out on the device, so they always
+ * Home's built-in sample: what development and tests without an API show, and what the
+ * `?preview=` states show. With an API, Home reads the real data instead (see
+ * `docs/features/home-dashboard.md`). Times are worked out on the device, so they always
  * read in the viewer's timezone.
  */
 export const SAMPLE_EXAM = { name: 'Final FRCA', date: '2027-09-15' } as const;
 
-/** Weekly session goal (set by the candidate; 4 in the design). */
-export const SAMPLE_WEEKLY_GOAL = 4;
+export type HomeTileId = 'sessions' | 'practice' | 'unread' | 'upcoming';
 
-export type HomeTile = {
-  id: 'sessions' | 'practice' | 'unread' | 'upcoming';
-  icon: ShellIconName;
-  value: number;
-};
+/** This week in the sample: sessions booked, minutes practised, conversations unread. */
+export const SAMPLE_WEEK = { sessions: 3, practiceMinutes: 60, unreadConversations: 2 } as const;
 
-export const SAMPLE_TILES: readonly HomeTile[] = [
-  { id: 'sessions', icon: 'video', value: 3 },
-  { id: 'practice', icon: 'clock', value: 1 },
-  { id: 'unread', icon: 'message', value: 3 },
-  { id: 'upcoming', icon: 'calendar', value: 3 },
-];
-
-export const SAMPLE_UNREAD_CONVERSATIONS = 2;
-
-export type SamplePerson = { name: string; initials: string; tone: AvatarTone };
-
-/** "Join" opens this long before the start. */
 /** The booking rules' default: Join opens this many minutes before the start. */
 export const JOIN_OPENS_BEFORE_MIN = 10;
 
-export type SamplePartner = SamplePerson & {
-  id: string;
-  firstName: string;
-  profession: string;
-  city: string;
-  exam: string;
-  match: number;
-  reasons: readonly string[];
-  /** Shorter reasons for the narrow phone cards. */
-  reasonsShort: readonly string[];
-};
-
-export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
-  {
-    id: 'in',
-    name: 'Ifeoma Nwosu',
-    firstName: 'Ifeoma',
-    initials: 'IN',
-    tone: 'green',
-    profession: 'Medical doctor',
-    city: 'Birmingham',
-    exam: 'Final FRCA',
-    match: 93,
+const SAMPLE_REASONS = {
+  in: {
     reasons: [
       'Same exam: Final FRCA',
       'Free Tue & Thu evenings, like you',
@@ -65,110 +30,89 @@ export const SAMPLE_PARTNERS: readonly SamplePartner[] = [
     ],
     reasonsShort: ['Same exam: Final FRCA', 'Free Tue & Thu evenings', 'Not weak in Physics'],
   },
-  {
-    id: 'tw',
+  tw: {
+    reasons: ['Same exam: Final FRCA', 'Free weekend mornings', 'Same subject: Pharmacology'],
+  },
+  hl: { reasons: ['Same exam: Final FRCA', 'Same profession', 'Prefers 60-minute sessions'] },
+} as const;
+
+const samplePartner = (
+  id: keyof typeof SAMPLE_REASONS,
+  person: Pick<HomePartner, 'name' | 'firstName' | 'initials' | 'tone' | 'city' | 'match'>,
+): HomePartner => ({
+  ...person,
+  ...SAMPLE_REASONS[id],
+  id,
+  photoUrl: null,
+  profession: 'Medical doctor',
+  examId: 'gb-final-frca',
+  examName: SAMPLE_EXAM.name,
+  isRequested: false,
+});
+
+export const SAMPLE_PARTNERS: readonly HomePartner[] = [
+  samplePartner('in', {
+    name: 'Ifeoma Nwosu',
+    firstName: 'Ifeoma',
+    initials: 'IN',
+    tone: 'green',
+    city: 'Birmingham',
+    match: 93,
+  }),
+  samplePartner('tw', {
     name: 'Tom Walker',
     firstName: 'Tom',
     initials: 'TW',
     tone: 'brand',
-    profession: 'Medical doctor',
     city: 'Bristol',
-    exam: 'Final FRCA',
     match: 90,
-    reasons: ['Same exam: Final FRCA', 'Free weekend mornings', 'Same subject: Pharmacology'],
-    reasonsShort: ['Same exam: Final FRCA', 'Free weekend mornings', 'Same subject: Pharmacology'],
-  },
-  {
-    id: 'hl',
+  }),
+  samplePartner('hl', {
     name: 'Hannah Lewis',
     firstName: 'Hannah',
     initials: 'HL',
     tone: 'rose',
-    profession: 'Medical doctor',
     city: 'Glasgow',
-    exam: 'Final FRCA',
     match: 87,
-    reasons: ['Same exam: Final FRCA', 'Same profession', 'Prefers 60-minute sessions'],
-    reasonsShort: ['Same exam: Final FRCA', 'Same profession', 'Prefers 60-minute sessions'],
-  },
+  }),
 ];
 
-export type SampleGroup = {
-  id: string;
-  name: string;
-  initials: string;
-  tone: AvatarTone | 'rose-dark' | 'blue-dark';
-  members: number;
-  /** Open groups are joined straight away; private ones take a request. */
-  access: 'open' | 'request';
-};
+const group = (id: string, name: string, initials: string, members: number): HomeGroup => ({
+  id,
+  name,
+  initials,
+  members,
+  isFull: false,
+});
 
-const GROUPS: readonly SampleGroup[] = [
-  {
-    id: 'we',
-    name: 'Final FRCA Oral: weekday evenings',
-    initials: 'WE',
-    tone: 'blue',
-    members: 24,
-    access: 'open',
-  },
-  {
-    id: 'pc',
-    name: 'Physics & clinical measurement',
-    initials: 'PC',
-    tone: 'amber',
-    members: 41,
-    access: 'open',
-  },
-  {
-    id: 'ls',
-    name: 'London exam practice',
-    initials: 'LS',
-    tone: 'rose-dark',
-    members: 12,
-    access: 'request',
-  },
-  {
-    id: 'pn',
-    name: 'Pharmacology nightly',
-    initials: 'PN',
-    tone: 'green',
-    members: 33,
-    access: 'open',
-  },
-  {
-    id: 'ca',
-    name: 'Clinical anaesthesia cases',
-    initials: 'CA',
-    tone: 'blue-dark',
-    members: 18,
-    access: 'open',
-  },
-  {
-    id: 'wa',
-    name: 'Weekend accelerators',
-    initials: 'WA',
-    tone: 'rose',
-    members: 8,
-    access: 'request',
-  },
+const GROUPS: readonly HomeGroup[] = [
+  group('we', 'Final FRCA Oral: weekday evenings', 'WE', 24),
+  group('pc', 'Physics & clinical measurement', 'PC', 41),
+  group('ls', 'London exam practice', 'LS', 12),
+  group('pn', 'Pharmacology nightly', 'PN', 33),
+  group('ca', 'Clinical anaesthesia cases', 'CA', 18),
+  group('wa', 'Weekend accelerators', 'WA', 8),
 ];
+
+/** Suggested groups on a busy Home; more for a new candidate with nothing else to show. */
+export const HOME_GROUPS_SHOWN = 4;
+export const NEW_CANDIDATE_GROUPS_SHOWN = 6;
 
 /**
  * Four suggestions on a busy Home; six for a new candidate with nothing else to show; none
  * when there are no groups for the exam yet (the `empty` preview).
  */
-export function sampleGroups(preview: HomePreview): readonly SampleGroup[] {
+export function sampleGroups(preview: HomePreview): readonly HomeGroup[] {
   if (preview === 'empty') return [];
-  return isNewCandidatePreview(preview) ? GROUPS : GROUPS.slice(0, 4);
+  return isNewCandidatePreview(preview) ? GROUPS : GROUPS.slice(0, HOME_GROUPS_SHOWN);
 }
 
 /** Partner suggestions; none yet in the `empty` preview. */
-export function samplePartners(preview: HomePreview): readonly SamplePartner[] {
+export function samplePartners(preview: HomePreview): readonly HomePartner[] {
   return preview === 'empty' ? [] : SAMPLE_PARTNERS;
 }
 
-export const SAMPLE_PROFILE_COMPLETION = 90;
+export const SAMPLE_PROFILE: HomeSummary['profile'] = { completion: 90, missing: ['photo'] };
 
 /**
  * Which Home to show. Only `default` is real once data exists; the others let the states

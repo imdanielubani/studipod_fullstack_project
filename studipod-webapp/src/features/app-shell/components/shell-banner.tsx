@@ -134,13 +134,15 @@ export function ShellBanner({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [dismissed, setDismissed] = useState<ReadonlySet<BannerKind>>(new Set());
-  const minutesLeft = Math.max(data.videoMinutes.limit - data.videoMinutes.used, 0);
+  const minutes = data.videoMinutes;
+  const minutesLeft = minutes ? Math.max(minutes.limit - minutes.used, 0) : null;
 
   const applies: Record<BannerKind, boolean> = {
     error: false,
     offline: !isOnline,
     verifyEmail: data.user !== null && !isEmailVerified,
-    minutesLow: data.plan === 'free' && minutesLeft <= MINUTES_LOW_THRESHOLD,
+    minutesLow:
+      data.plan === 'free' && minutesLeft !== null && minutesLeft <= MINUTES_LOW_THRESHOLD,
   };
   const kind = BANNER_PRIORITY.find(
     (value) =>
@@ -162,7 +164,7 @@ export function ShellBanner({
     <Banner
       key={kind}
       kind={kind}
-      message={t(`${kind}.message`, { email: data.user?.email ?? '', minutes: minutesLeft })}
+      message={t(`${kind}.message`, { email: data.user?.email ?? '', minutes: minutesLeft ?? 0 })}
       actionLabel={t(`${kind}.action`)}
       onAction={actions[kind]}
       onDismiss={() => setDismissed((set) => new Set([...set, kind]))}
