@@ -6,7 +6,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Bone } from '@/features/app-shell/components/page-states';
-import { Avatar } from '@/features/app-shell/components/avatar';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
@@ -14,7 +13,15 @@ import type { Route } from 'next';
 
 import { useMessageSearch } from '../hooks/use-message-search';
 import { listTimeOf } from '../lib/message-mapper';
-import { avatarOf, ME, searchMessages, titleOf, type Conversation } from '../lib/sample-messages';
+import {
+  avatarOf,
+  ME,
+  presenceOf,
+  searchMessages,
+  titleOf,
+  type Conversation,
+} from '../lib/sample-messages';
+import { PresenceAvatar } from './presence-avatar';
 import { OVERLINE } from './thread-items';
 
 /** One message found, from the sample's loaded messages or from the API's search. */
@@ -171,7 +178,12 @@ function MatchRow({ match, query, onOpen }: { match: Match; query: string; onOpe
       onClick={onOpen}
       className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out outline-none hover:bg-subtle focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]"
     >
-      <Avatar initials={avatar.initials} tone={avatar.tone} size={36} />
+      <PresenceAvatar
+        initials={avatar.initials}
+        tone={avatar.tone}
+        size={36}
+        presence={presenceOf(match.conversation)}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-body-md text-fg">

@@ -15,6 +15,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { FieldMessage } from '@/components/ui/field-message';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 export type SelectOption = {
   value: string;
@@ -144,7 +145,7 @@ export function SelectField({
   const close = (returnFocus = true) => {
     setIsOpen(false);
     if (query) updateQuery('');
-    if (returnFocus) (isInline ? inputRef : buttonRef).current?.focus();
+    if (returnFocus) focusWithoutKeyboard((isInline ? inputRef : buttonRef).current);
   };
 
   const choose = (option: SelectOption) => {
@@ -169,7 +170,9 @@ export function SelectField({
   // Move focus into the list (or its search row) when it opens.
   useEffect(() => {
     if (!isOpen || isInline) return;
-    (search === 'panel' || search === 'inline' ? searchRef.current : listRef.current)?.focus();
+    // Touch screens: the list takes focus, so the keyboard waits for a tap on the search.
+    const hasSearch = search === 'panel' || search === 'inline';
+    if (!hasSearch || !focusWithoutKeyboard(searchRef.current)) listRef.current?.focus();
   }, [isOpen, isInline, search]);
 
   // Keep the highlighted row in view.

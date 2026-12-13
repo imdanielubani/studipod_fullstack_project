@@ -1,9 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
 
 import { searchResults } from '../lib/search';
 import { SearchResults } from './search-results';
@@ -11,7 +12,8 @@ import { ShellIcon } from './shell-icon';
 
 /**
  * Search page: the phone destination of the top-bar search (design "Mobile / Search"). The
- * field is focused on arrival; results group by Partners, Groups, Resources and Actions.
+ * field is focused on arrival (not on touch screens, where the keyboard waits for a tap on
+ * it); results group by Partners, Groups, Resources and Actions.
  */
 export function SearchPage() {
   const t = useTranslations('Shell.Search');
@@ -19,6 +21,9 @@ export function SearchPage() {
   const listId = useId();
   const [query, setQuery] = useState('');
   const results = searchResults(query);
+  useEffect(() => {
+    focusWithoutKeyboard(inputRef.current);
+  }, []);
 
   return (
     <section aria-labelledby="search-title" className="flex flex-col gap-4 p-4 md:p-0">
@@ -38,8 +43,6 @@ export function SearchPage() {
         <input
           ref={inputRef}
           type="search"
-          // The page exists to search: the field takes focus as it opens.
-          autoFocus
           aria-label={t('inputLabel')}
           aria-controls={listId}
           placeholder={t('placeholder')}
@@ -53,9 +56,10 @@ export function SearchPage() {
         {query ? (
           <button
             type="button"
+            onMouseDown={keepFocus}
             onClick={() => {
               setQuery('');
-              inputRef.current?.focus();
+              focusWithoutKeyboard(inputRef.current);
             }}
             aria-label={t('clear')}
             className="grid size-11 shrink-0 animate-fade-in cursor-pointer place-items-center rounded-full text-icon focus-visible:shadow-focus focus-visible:outline-none"

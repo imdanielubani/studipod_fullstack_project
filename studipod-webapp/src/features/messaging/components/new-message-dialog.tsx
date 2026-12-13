@@ -8,14 +8,22 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { FieldMessage } from '@/components/ui/field-message';
 import { notify } from '@/components/ui/toast';
-import { Avatar } from '@/features/app-shell/components/avatar';
+import type { AvatarTone } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import type { Partner } from '@/features/matching/api';
 import { usePartnersList } from '@/features/matching/hooks/use-partners';
 import { cn } from '@/lib/utilities/cn';
 
 import { useLiveMessages } from '../hooks/use-live-messages';
-import { memberCountOf, PARTNER_IDS, personOf, type Conversation } from '../lib/sample-messages';
+import {
+  memberCountOf,
+  PARTNER_IDS,
+  personOf,
+  presenceOf,
+  type Conversation,
+  type PresenceState,
+} from '../lib/sample-messages';
+import { PresenceAvatar } from './presence-avatar';
 import { OVERLINE } from './thread-items';
 
 type NewMessageDialogProps = {
@@ -39,8 +47,10 @@ type Option = {
   label: string;
   detail: string;
   initials: string;
-  tone: Parameters<typeof Avatar>[0]['tone'];
+  tone: AvatarTone;
   isNewPartner: boolean;
+  /** Their online dot, when both of you share it. */
+  presence: PresenceState;
 };
 
 /**
@@ -107,6 +117,7 @@ function partnersWithoutConversation(
       initials: partner.initials,
       tone: 'blue',
       isNewPartner: false,
+      presence: null,
     }));
 }
 
@@ -139,6 +150,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
         initials: person.initials,
         tone: person.tone,
         isNewPartner: conversation.isNewPartner,
+        presence: presenceOf(conversation),
       },
     ];
   });
@@ -158,6 +170,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
             initials: conversation.group.initials,
             tone: conversation.group.tone,
             isNewPartner: false,
+            presence: null,
           },
         ]
       : [],
@@ -212,7 +225,12 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
             isSelected ? 'bg-brand-soft' : 'hover:bg-subtle',
           )}
         >
-          <Avatar initials={option.initials} tone={option.tone} size={36} />
+          <PresenceAvatar
+            initials={option.initials}
+            tone={option.tone}
+            size={36}
+            presence={option.presence}
+          />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-center gap-2">
               <span className="truncate text-body-md font-medium text-fg">{option.label}</span>

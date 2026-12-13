@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
-import { Avatar } from '@/features/app-shell/components/avatar';
 import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 
@@ -27,6 +27,7 @@ import {
   isMessage,
   ME,
   personOf,
+  presenceOf,
   titleOf,
   type Conversation,
   type MessageItem,
@@ -40,6 +41,7 @@ import { releaseFile, type PickedFile } from './composer-file';
 import { textOf, useConversationActions } from './conversation-actions';
 import { GroupAvatars } from './group-info-dialog';
 import { InviteCard } from './invite-card';
+import { PresenceAvatar } from './presence-avatar';
 import { RequestBar, RequestDraftIntro } from './request-parts';
 import { useProblemText } from './send-problems';
 import {
@@ -146,14 +148,14 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           ? { attachment: { kind: item.attachment.kind, name: item.attachment.name } }
           : {}),
       });
-      composerRef.current?.focus();
+      focusWithoutKeyboard(composerRef.current);
     },
     onEdit: (item) => {
       if (!editing) draftBeforeEdit.current = draft;
       setReplyTo(null);
       setEditing({ id: item.id, text: item.text });
       setDraftState(item.text);
-      composerRef.current?.focus();
+      focusWithoutKeyboard(composerRef.current);
     },
   });
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -313,7 +315,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   /** Saves an edit: the new text shows at once; a refusal puts the old one back and says why. */
   const saveEdit = (target: { id: string; text: string }, text: string) => {
     stopEditing();
-    composerRef.current?.focus();
+    focusWithoutKeyboard(composerRef.current);
     if (text === target.text) return;
     if (isLive) {
       void live.edit(conversation.id, target.id, text).then(actions.changeFailed);
@@ -332,7 +334,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     setReplyTo(null);
     setFile(null);
     setDraft('');
-    composerRef.current?.focus();
+    focusWithoutKeyboard(composerRef.current);
     if (isLive) {
       // Writing in an archived conversation brings it back to All, as the banner says.
       if (stored.isArchived) void live.update(conversation.id, { isArchived: false });
@@ -354,7 +356,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
         text: editing.text,
         onCancel: () => {
           stopEditing();
-          composerRef.current?.focus();
+          focusWithoutKeyboard(composerRef.current);
         },
       }
     : activeReply
@@ -372,7 +374,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
                 : ''),
           onCancel: () => {
             setReplyTo(null);
-            composerRef.current?.focus();
+            focusWithoutKeyboard(composerRef.current);
           },
         }
       : null;
@@ -399,7 +401,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       description: t('toasts.requestAcceptedBody', { name }),
       dismissLabel: t('toastDismiss'),
     });
-    composerRef.current?.focus();
+    focusWithoutKeyboard(composerRef.current);
   };
   const deleteRequest = async (alsoBlock: boolean) => {
     setIsAnswering(true);
@@ -642,7 +644,12 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           isGroup ? (
             <GroupAvatars conversation={conversation} size={28} />
           ) : (
-            <Avatar initials={avatar.initials} tone={avatar.tone} size={40} />
+            <PresenceAvatar
+              initials={avatar.initials}
+              tone={avatar.tone}
+              size={40}
+              presence={presenceOf(conversation)}
+            />
           )
         }
       />
@@ -664,7 +671,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             conversation={conversation}
             onStarter={(text) => {
               setDraft(text);
-              composerRef.current?.focus();
+              focusWithoutKeyboard(composerRef.current);
             }}
           />
         ) : (

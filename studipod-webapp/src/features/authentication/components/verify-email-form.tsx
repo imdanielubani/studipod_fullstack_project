@@ -12,6 +12,7 @@ import { notify, TOAST_DURATION_MS } from '@/components/ui/toast';
 import { ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { useSessionStore } from '@/stores/session-store';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { AUTH_ERROR_CODES, loadAuthApi } from '../api';
 import { classifyAuthError, metaString, type AuthFailure } from '../lib/errors';
@@ -92,7 +93,7 @@ export function VerifyEmailForm() {
   // The code boxes are disabled while verifying; put focus back in the first one afterwards.
   useEffect(() => {
     if (isVerifying || !problem) return;
-    codeRef.current?.querySelector('input')?.focus();
+    focusWithoutKeyboard(codeRef.current?.querySelector('input'));
   }, [problem, isVerifying]);
 
   const resend = async () => {

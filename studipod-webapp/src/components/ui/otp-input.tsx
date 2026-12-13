@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 const DIGIT_PATTERN = /\D/g;
 
@@ -17,6 +18,7 @@ type OtpInputProps = {
   describedBy?: string;
   isInvalid?: boolean;
   disabled?: boolean;
+  /** Focus the first cell on arrival (not on touch screens: the keyboard waits for a tap). */
   autoFocus?: boolean;
   /** Accessible name of each cell, e.g. (index, length) => `Digit ${index} of ${length}`. */
   cellLabel: (index: number, length: number) => string;
@@ -44,6 +46,12 @@ export function OtpInput({
 }: OtpInputProps) {
   const cellRefs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length }, (_, index) => value[index] ?? '');
+
+  // Once, on arrival.
+  useEffect(() => {
+    if (autoFocus) focusWithoutKeyboard(cellRefs.current[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const focusCell = (index: number) => {
     const target = cellRefs.current[Math.max(0, Math.min(index, length - 1))];
@@ -132,7 +140,6 @@ export function OtpInput({
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
           // Only the first empty cell (or the last cell) accepts focus via Tab.
           tabIndex={index === Math.min(value.length, length - 1) ? 0 : -1}
-          autoFocus={autoFocus && index === 0}
           disabled={disabled}
           value={digit}
           aria-label={cellLabel(index + 1, length)}

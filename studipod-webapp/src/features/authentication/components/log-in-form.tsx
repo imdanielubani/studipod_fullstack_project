@@ -14,6 +14,7 @@ import { notify, TOAST_DURATION_MS } from '@/components/ui/toast';
 import { afterLogInPath, LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { readRememberedEmail, useSessionStore, type SsoNotice } from '@/stores/session-store';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
 import { useSso } from '../hooks/use-sso';
@@ -119,7 +120,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
     // After a reload the in-memory email is gone; this tab still remembers it.
     const remembered = !prefillEmail && isSessionExpired ? readRememberedEmail() : null;
     if (remembered) setValue('email', remembered);
-    if (prefillEmail || remembered) passwordRef.current?.focus();
+    if (prefillEmail || remembered) focusWithoutKeyboard(passwordRef.current);
     // Runs once per arrival on the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -128,7 +129,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
   // the password field once the request has failed and the form is usable again.
   useEffect(() => {
     if (isSubmitting || !problem || problem.kind === 'locked') return;
-    passwordRef.current?.focus();
+    focusWithoutKeyboard(passwordRef.current);
   }, [problem, isSubmitting]);
 
   // The red outlines leave with the "Wrong email or password" toast.
@@ -145,7 +146,7 @@ export function LogInForm({ reason, next }: LogInFormProps) {
         setProblem({ kind: 'has-password', notice: ssoProblem });
         setValue('email', ssoProblem.email);
         setValue('password', '');
-        requestAnimationFrame(() => passwordRef.current?.focus());
+        requestAnimationFrame(() => focusWithoutKeyboard(passwordRef.current));
       } else if (ssoProblem.kind === 'closed') {
         setProblem({
           kind: 'failure',

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { Avatar } from '@/features/app-shell/components/avatar';
@@ -10,6 +10,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
+import { useLongPress } from '../hooks/use-long-press';
 import {
   ME,
   personOf,
@@ -153,8 +154,6 @@ type BubbleRowProps = {
   children: ReactNode;
 };
 
-const LONG_PRESS_MS = 450;
-
 /**
  * One message in the thread: theirs on the left with a 28px avatar, the candidate's on the
  * right, the time (and for the candidate's own, Delivered or Seen) underneath.
@@ -183,12 +182,8 @@ export function BubbleRow({
   // Owners and moderators are named after the sender; plain members aren't.
   const role = itemRole && itemRole !== 'member' ? tr(itemRole) : undefined;
 
-  const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const startPress = (event: React.PointerEvent) => {
-    if (!onLongPress || event.pointerType === 'mouse') return;
-    pressTimer.current = setTimeout(onLongPress, LONG_PRESS_MS);
-  };
-  const endPress = () => clearTimeout(pressTimer.current);
+  // Phones: a right click opens the actions too (there is no ⋯ to hover).
+  const press = useLongPress(onLongPress, { contextMenu: 'open' });
 
   const senderLabel = sender
     ? role
@@ -233,15 +228,7 @@ export function BubbleRow({
           )}
         >
           <div
-            onPointerDown={startPress}
-            onPointerUp={endPress}
-            onPointerLeave={endPress}
-            onPointerCancel={endPress}
-            onContextMenu={(event) => {
-              if (!onLongPress) return;
-              event.preventDefault();
-              onLongPress();
-            }}
+            {...press.handlers}
             className={cn(
               'min-w-0 rounded-2xl transition-shadow duration-200 ease-out',
               (isHighlighted || isFocused) && 'shadow-focus',

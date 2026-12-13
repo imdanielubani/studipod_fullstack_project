@@ -10,6 +10,7 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { notify } from '@/components/ui/toast';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import {
   GROUP_REPORT_REASONS,
@@ -107,7 +108,7 @@ function ReportGroupForm({
         }
         if (reason === 'other' && !details.trim()) {
           setError('details');
-          event.currentTarget.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+          focusWithoutKeyboard(event.currentTarget.querySelector<HTMLTextAreaElement>('textarea'));
           return;
         }
         onSend({

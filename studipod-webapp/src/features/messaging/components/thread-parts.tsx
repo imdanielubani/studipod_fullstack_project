@@ -10,7 +10,13 @@ import { newSessionHref } from '@/features/app-shell/lib/navigation';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 import { cn } from '@/lib/utilities/cn';
 
-import { memberCountOf, personOf, titleOf, type Conversation } from '../lib/sample-messages';
+import {
+  memberCountOf,
+  personOf,
+  presenceOf,
+  titleOf,
+  type Conversation,
+} from '../lib/sample-messages';
 import { nameOf } from './thread-items';
 
 /** "Online · Medical doctor · Manchester", "6 members · Chidi Okafor, Sarah Kelly, Rahul Patel and 3 more". */
@@ -37,7 +43,8 @@ export function useConversationStatus(conversation: Conversation) {
   const person = conversation.personId ? personOf(conversation.personId) : null;
   if (!person) return { isOnline: false, line: '', phoneLine: '' };
   const about = [person.profession, person.city].filter(Boolean).join(' · ');
-  if (!person.hasPresence) {
+  // Hidden by either of you, unknown, or one of you blocked the other.
+  if (presenceOf(conversation) === null) {
     // Online status hidden (by either of you) or unknown: what they do and where.
     return { isOnline: false, line: about, phoneLine: conversation.statusNote ?? about };
   }
@@ -74,24 +81,12 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
   const status = useConversationStatus(conversation);
   const isGroup = conversation.kind === 'group';
   const statusTone = status.isOnline ? 'text-success-fg' : 'text-fg-tertiary';
+  const presence = presenceOf(conversation);
 
   return (
     <>
       <header className="hidden shrink-0 items-center gap-3 border-b border-line bg-surface px-5 py-3 md:flex">
-        <span className="relative shrink-0">
-          {leading}
-          {conversation.kind === 'direct' &&
-          conversation.personId &&
-          personOf(conversation.personId).hasPresence ? (
-            <span
-              aria-hidden
-              className={cn(
-                'absolute top-[29px] left-[29px] size-[11px] rounded-full border-2 border-surface',
-                status.isOnline ? 'bg-success-fg' : 'bg-line-strong',
-              )}
-            />
-          ) : null}
-        </span>
+        {leading}
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="truncate text-body-md font-medium text-fg">{titleOf(conversation)}</h2>
           <p className={cn('truncate text-caption', statusTone)}>{status.line}</p>
@@ -122,8 +117,15 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
             statusTone,
           )}
         >
-          {status.isOnline ? (
-            <span aria-hidden className="size-2 shrink-0 rounded-full bg-success-fg" />
+          {presence ? (
+            <span
+              aria-hidden
+              data-presence={presence}
+              className={cn(
+                'size-2.5 shrink-0 animate-fade-in rounded-full transition-colors duration-300 ease-out motion-reduce:transition-none',
+                presence === 'online' ? 'bg-success-fg' : 'bg-line-strong',
+              )}
+            />
           ) : null}
           <span className="truncate">{status.phoneLine}</span>
         </p>

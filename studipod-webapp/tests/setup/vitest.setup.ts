@@ -8,16 +8,23 @@ afterEach(() => {
 
 /**
  * jsdom has no matchMedia. Media queries match the tablet-and-up layout by default; a test
- * can set `globalThis.__mediaMatches = false` to render the phone layout.
+ * can set `globalThis.__mediaMatches = false` to render the phone layout. Touch-screen
+ * queries (`pointer: coarse`, `hover: none`) answer `globalThis.__touchScreen` (a mouse by
+ * default).
  */
 declare global {
   var __mediaMatches: boolean | undefined;
+  var __touchScreen: boolean | undefined;
 }
+
+const isTouchQuery = (query: string) => /pointer:\s*coarse|hover:\s*none/.test(query);
 
 if (typeof window !== 'undefined' && !window.matchMedia) {
   window.matchMedia = (query: string) =>
     ({
-      matches: globalThis.__mediaMatches ?? true,
+      matches: isTouchQuery(query)
+        ? (globalThis.__touchScreen ?? false)
+        : (globalThis.__mediaMatches ?? true),
       media: query,
       onchange: null,
       addEventListener: () => undefined,
@@ -30,6 +37,7 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
 
 afterEach(() => {
   globalThis.__mediaMatches = undefined;
+  globalThis.__touchScreen = undefined;
 });
 
 // jsdom has no <dialog> modal support or scrollIntoView.

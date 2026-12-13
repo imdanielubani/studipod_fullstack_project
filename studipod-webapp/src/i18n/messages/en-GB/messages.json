@@ -26,10 +26,9 @@
       "label": "Show conversations",
       "all": "All",
       "unread": "Unread",
-      "unreadCount": "Unread · {count}",
       "groups": "Groups",
       "archived": "Archived",
-      "archivedCount": "Archived · {count}"
+      "withCount": "{name}, {count, plural, one {# unread conversation} other {# unread conversations}}"
     },
     "list": {
       "label": "Conversations",

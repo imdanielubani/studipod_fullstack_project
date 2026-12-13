@@ -37,7 +37,20 @@ bottom. New message floats above the tab bar on the list.
 New message (+), search, and a filter: All · Unread · Groups · Archived. A "Message
 requests" row above the list opens the requests (see below). Unread counts
 conversations with new messages, marked as unread or with a new partner nobody has
-written to. A row shows the avatar with the online dot, the name, the time (blue when
+written to. Each filter carries a small badge on every screen (`filterCounts`), hidden at 0
+and "99+" past 99: All and Unread show the unread conversations (archived ones left out),
+Groups the unread group chats and Archived the unread archived chats (they only notify
+there). The badges follow the list as messages arrive and are read.
+
+**Press and hold a row** on a touch screen (phones and tablets, 450 ms, the same hold as a
+message) to open the conversation's actions in the centred popup: View profile, Book a
+session, Mute, Mark as unread, Archive, Block and Report, or for a group Group info, Mute,
+Mark as unread and Archive group. A tap still opens the chat; a hold doesn't (the click the
+browser may send after it is swallowed), it never selects text or shows the browser's link
+menu, and moving the finger more than 10 px (scrolling) cancels it (`hooks/use-long-press.ts`).
+Keyboard and mouse users have the ⋯ in the open conversation.
+
+A row shows the avatar with the online dot, the name, the time (blue when
 unread), the last message ("You: …", "Chidi: …", "Session invitation · Sun 6 Dec, 14:00")
 and the unread count or "New". The Archived view explains that archived chats only notify
 inside Archived (see the privacy decisions).
@@ -125,12 +138,13 @@ With the sample, these switches stay on the device.
 
 All popups are centred on every screen, phones included (the shared `Dialog`).
 
-| Opened from                | Tablet and desktop | Phones        | Items                                                                            |
-| -------------------------- | ------------------ | ------------- | -------------------------------------------------------------------------------- |
-| Conversation ⋯             | Menu               | Centred popup | View profile, Book a session, Mute, Mark as unread, Archive, Block, Report       |
-| Group ⋯                    | Menu               | Centred popup | Group info, Mute, Mark as unread, Archive group                                  |
-| Message ⋯ (hover or focus) | Menu               | —             | Reactions, Reply, Copy, Edit, Report message, Delete for me, Delete for everyone |
-| Press and hold a message   | —                  | Centred popup | The message quoted, the reactions, then the same actions                         |
+| Opened from                | Tablet and desktop    | Phones        | Items                                                                            |
+| -------------------------- | --------------------- | ------------- | -------------------------------------------------------------------------------- |
+| Conversation ⋯             | Menu                  | Centred popup | View profile, Book a session, Mute, Mark as unread, Archive, Block, Report       |
+| Group ⋯                    | Menu                  | Centred popup | Group info, Mute, Mark as unread, Archive group                                  |
+| Message ⋯ (hover or focus) | Menu                  | —             | Reactions, Reply, Copy, Edit, Report message, Delete for me, Delete for everyone |
+| Press and hold a message   | —                     | Centred popup | The message quoted, the reactions, then the same actions                         |
+| Press and hold a list row  | Centred popup (touch) | Centred popup | The conversation's or group's ⋯ actions                                          |
 
 | Popup               | Contents                                                                                                                            |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -182,8 +196,12 @@ can be sent like in one-to-one chats; session invitations can't.
   Conversations still match by name from the list. Choosing an older match loads older
   pages until it shows, then scrolls to it.
 - **Online status**: "Online" or "Last seen …" in the thread header and the dot on the
-  avatar, only when both people show theirs (Settings › Privacy & visibility, saved by
-  `PATCH /messages/presence`) and neither blocked the other. `presence:updated` on the chat
+  avatar (green online, grey offline; `PresenceAvatar`), only when both people show theirs
+  (Settings › Privacy & visibility, saved by `PATCH /messages/presence`) and neither blocked
+  the other. The dot shows at every size: list rows, search matches, New message, the
+  thread header on tablet and desktop, and beside "Online" or "Last seen …" in the phone
+  status strip. Blocking someone hides it at once in all three data sources; group chats
+  have none. `presence:updated` on the chat
   socket reloads the list.
 - **Typing**: the composer sends `typing` over the chat socket at most every 2 seconds;
   "… is typing" shows for 4 quiet seconds or until their message arrives.
@@ -207,6 +225,15 @@ can be sent like in one-to-one chats; session invitations can't.
 - Edit, Delete for everyone, Reply and reactions only show where they would work: never on
   removed or deleted messages, and not while you can't write to the person.
 
+## The on-screen keyboard
+
+On touch screens (`(pointer: coarse), (hover: none)`) a text field only takes focus when it
+is tapped: opening a chat, Reply, Edit, a starter message or a chosen file never focus the
+composer, and popups (New message, reports) focus themselves rather than their search or
+details field. After Send the box keeps focus if it had it (Send doesn't take focus when
+pressed), so the keyboard stays up while writing. With a mouse and keyboard the composer
+still takes focus after Reply, Edit and Send.
+
 ## Design states (`?preview=`)
 
 `invite` (Chidi's Sunday mock waits for an answer), `failed` (a message sent offline),
@@ -215,7 +242,8 @@ conversations yet, Find partners). The offline banner is the shell's.
 
 ## Motion
 
-Rows and members enter in a stagger; new messages rise in (the candidate's pop from the
+Rows and members enter in a stagger; online dots fade in and ease between green and grey;
+filter badges pop when their count changes; a held row's actions pop in like any popup; new messages rise in (the candidate's pop from the
 corner); badges pop when counts change; reaction chips pop in; a quoted message briefly
 rings when you jump to it; the reply and edit bar rises in above the composer; the typing dots rise in turn; a message from someone you blocked rises in when you choose Show message; the report popup's details field rises in; menus pop from their
 ⋯; the filter's selected item and the search field ease between states. With reduced motion

@@ -10,6 +10,7 @@ import type { SelectOption } from '@/components/ui/select-field';
 import { TextAction } from '@/features/authentication/components/auth-parts';
 import { RequestExamDialog } from '@/features/examinations/components/request-exam-dialog';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { loadOnboardingApi, type ExamChoice } from '../api';
 import { ExamFields, type ExamDraft } from '../components/exam/exam-fields';
@@ -114,7 +115,7 @@ export function ExamStep({ progress }: StepProps) {
   const requireExam = (): boolean => {
     if (current?.examId) return true;
     setErrorKey(current?.key ?? null);
-    examRef.current?.focus();
+    focusWithoutKeyboard(examRef.current);
     return false;
   };
 

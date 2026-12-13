@@ -7,24 +7,30 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 
 import { useMediaQuery } from '@/hooks/use-media-query';
 
-import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
 
 import {
   avatarOf,
   CONVERSATION_FILTERS,
   filterConversations,
+  filterCounts,
   isReceivedRequest,
   isUnread,
+  presenceOf,
   previewOf,
   titleOf,
   type Conversation,
   type ConversationFilter,
   type Preview,
 } from '../lib/sample-messages';
+import { useLongPress } from '../hooks/use-long-press';
+import { ActionPopup } from './action-menu';
+import { useConversationActions } from './conversation-actions';
 import { ListEmpty, ListError, ListSkeleton } from './messages-states';
+import { PresenceAvatar } from './presence-avatar';
 import { SearchResults } from './search-results';
 
 export type ListState = 'ready' | 'loading' | 'error' | 'empty';
@@ -82,6 +88,10 @@ export function ConversationList({
     conversations.some((entry) => entry.id === selectedId && isReceivedRequest(entry));
   const requestsCount = conversations.filter(isReceivedRequest).length;
   const showsRequests = isRequestsOpen && !isSearching;
+  // The conversation held on a touch screen: its actions popup, then any popup they open.
+  const [held, setHeld] = useState<{ id: string; isOpen: boolean } | null>(null);
+  const heldConversation = held ? conversations.find((entry) => entry.id === held.id) : undefined;
+  const hold = (id: string) => setHeld({ id, isOpen: true });
 
   return (
     <section aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
@@ -140,9 +150,10 @@ export function ConversationList({
           {query ? (
             <button
               type="button"
+              onMouseDown={keepFocus}
               onClick={() => {
                 onQueryChange('');
-                searchRef.current?.focus();
+                focusWithoutKeyboard(searchRef.current);
               }}
               aria-label={t('search.clear')}
               className="-mr-1 grid size-7 shrink-0 animate-pop cursor-pointer place-items-center rounded-full text-fg-tertiary hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
@@ -183,6 +194,7 @@ export function ConversationList({
                 conversation={conversation}
                 isSelected={false}
                 onOpen={() => onOpenMatch(null)}
+                onHold={() => hold(conversation.id)}
               />
             )}
           />
@@ -206,10 +218,54 @@ export function ConversationList({
             filter={filter}
             selectedId={selectedId}
             onOpen={() => onOpenMatch(null)}
+            onHold={hold}
           />
         ) : null}
       </div>
+      {held && heldConversation ? (
+        <HeldConversationActions
+          key={held.id}
+          conversation={heldConversation}
+          isLive={isLive}
+          isOpen={held.isOpen}
+          onOpenChange={(isOpen) => setHeld({ id: held.id, isOpen })}
+        />
+      ) : null}
     </section>
+  );
+}
+
+type HeldActionsProps = {
+  conversation: Conversation;
+  isLive: boolean;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+};
+
+/**
+ * A held conversation's actions, the same as its ⋯ (View profile, Book a session, Mute, Mark
+ * as unread, Archive, Block, Report; for groups Group info, Mute, Mark as unread, Archive
+ * group) in the centred popup, with the popups they open. Stays mounted after the actions
+ * popup closes so those popups can finish; closed without a choice, focus returns to the row.
+ */
+function HeldConversationActions({ conversation, isLive, isOpen, onOpenChange }: HeldActionsProps) {
+  const actions = useConversationActions(conversation, isLive);
+  return (
+    <>
+      <ActionPopup
+        open={isOpen}
+        onOpenChange={onOpenChange}
+        title={titleOf(conversation)}
+        items={actions.conversationMenu}
+        onSelect={actions.onConversationAction}
+        onReturnFocus={() =>
+          document
+            .querySelector<HTMLElement>(`[data-conversation-id="${CSS.escape(conversation.id)}"]`)
+            ?.focus()
+        }
+      />
+      {actions.dialogs}
+    </>
   );
 }
 
@@ -221,18 +277,17 @@ type FilterTabsProps = {
   filters: readonly ConversationFilter[];
 };
 
-/** All · Unread · Groups · Archived: a compact segmented control (28px items). */
+/** Shown on a filter's badge: past 99 it stays "99+" so the tabs keep their width. */
+const BADGE_MAX = 99;
+
+/**
+ * All · Unread · Groups · Archived: a compact segmented control (28px items, 36px on phones).
+ * Each filter carries a small badge with its unread conversations (hidden at 0), on every
+ * screen; the counts follow the list as messages arrive and are read.
+ */
 function FilterTabs({ conversations, value, onChange, isDisabled, filters }: FilterTabsProps) {
   const t = useTranslations('Messages.filters');
-  const unread = filterConversations(conversations, 'unread').length;
-  const archived = filterConversations(conversations, 'archived').length;
-  const labelFor = (filter: ConversationFilter) => {
-    if (filter === 'unread' && unread > 0) return t('unreadCount', { count: unread });
-    if (filter === 'archived' && archived > 0 && value === 'archived') {
-      return t('archivedCount', { count: archived });
-    }
-    return t(filter);
-  };
+  const counts = filterCounts(conversations);
 
   return (
     <div
@@ -252,6 +307,7 @@ function FilterTabs({ conversations, value, onChange, isDisabled, filters }: Fil
     >
       {filters.map((filter) => {
         const isChecked = value === filter;
+        const count = counts[filter];
         return (
           <button
             key={filter}
@@ -259,11 +315,12 @@ function FilterTabs({ conversations, value, onChange, isDisabled, filters }: Fil
             role="radio"
             data-filter={filter}
             aria-checked={isChecked}
+            aria-label={count > 0 ? t('withCount', { name: t(filter), count }) : undefined}
             tabIndex={isChecked ? 0 : -1}
             disabled={isDisabled}
             onClick={() => onChange(filter)}
             className={cn(
-              'h-9 min-w-0 flex-auto cursor-pointer truncate rounded-md px-1 text-caption font-medium md:h-7',
+              'flex h-9 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-md px-1 text-caption font-medium md:h-7',
               'transition-[background-color,color,box-shadow] duration-200 ease-out',
               'focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed',
               isChecked
@@ -271,7 +328,17 @@ function FilterTabs({ conversations, value, onChange, isDisabled, filters }: Fil
                 : 'text-fg-secondary hover:text-fg',
             )}
           >
-            {labelFor(filter)}
+            <span className="min-w-0 truncate">{t(filter)}</span>
+            {count > 0 ? (
+              <span
+                key={count}
+                aria-hidden
+                data-filter-count={filter}
+                className="grid h-4 min-w-4 shrink-0 animate-pop place-items-center rounded-full bg-action-primary px-1 text-[10px] leading-none font-semibold text-on-brand tabular-nums"
+              >
+                {count > BADGE_MAX ? `${BADGE_MAX}+` : count}
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -284,6 +351,8 @@ type RowsProps = {
   filter: ConversationFilter;
   selectedId: string | null;
   onOpen: () => void;
+  /** Touch screens: a press and hold on a row opens its actions. */
+  onHold: (conversationId: string) => void;
   /** Above the rows: the way into Message requests. */
   header?: ReactNode;
 };
@@ -373,7 +442,14 @@ function RequestRows({ conversations, selectedId, onBack, onOpen }: RequestRowsP
   );
 }
 
-function ConversationRows({ conversations, filter, selectedId, onOpen, header }: RowsProps) {
+function ConversationRows({
+  conversations,
+  filter,
+  selectedId,
+  onOpen,
+  onHold,
+  header,
+}: RowsProps) {
   const t = useTranslations('Messages.list');
   const shown = filterConversations(conversations, filter);
   const emptyKey =
@@ -407,6 +483,7 @@ function ConversationRows({ conversations, filter, selectedId, onOpen, header }:
                 conversation={conversation}
                 isSelected={conversation.id === selectedId}
                 onOpen={onOpen}
+                onHold={() => onHold(conversation.id)}
               />
             </li>
           ))}
@@ -460,9 +537,15 @@ function usePreviewText() {
   };
 }
 
-type RowProps = { conversation: Conversation; isSelected: boolean; onOpen: () => void };
+type RowProps = {
+  conversation: Conversation;
+  isSelected: boolean;
+  onOpen: () => void;
+  /** Touch screens: a press and hold opens the conversation's actions instead of the chat. */
+  onHold?: () => void;
+};
 
-function ConversationRow({ conversation, isSelected, onOpen }: RowProps) {
+function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps) {
   const t = useTranslations('Messages.list');
   const previewText = usePreviewText();
   const avatar = avatarOf(conversation);
@@ -472,35 +555,34 @@ function ConversationRow({ conversation, isSelected, onOpen }: RowProps) {
   const count = conversation.unread;
   const preview = previewText(previewOf(conversation));
   const extras = [
-    avatar.isOnline && conversation.kind === 'direct' ? t('online') : null,
+    presenceOf(conversation) === 'online' ? t('online') : null,
     count > 0 ? t('unread', { count }) : conversation.isMarkedUnread ? t('markedUnread') : null,
     conversation.isMuted ? t('muted') : null,
   ].filter(Boolean);
+  const hold = useLongPress(onHold);
 
   return (
     <Link
       href={conversationHref(conversation.id)}
       onClick={onOpen}
+      {...hold.handlers}
+      data-conversation-id={conversation.id}
       aria-current={isSelected ? 'page' : undefined}
       aria-label={[title, preview, conversation.timeLabel, ...extras].join(', ')}
       className={cn(
         'flex items-center gap-3 px-4 py-3 outline-none',
+        // A held row shows its actions: no text selection or the browser's link menu.
+        hold.isEnabled && 'select-none [-webkit-touch-callout:none]',
         'transition-colors duration-150 ease-out focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]',
         isSelected ? 'bg-brand-soft' : 'hover:bg-subtle active:bg-subtle',
       )}
     >
-      <span className="relative shrink-0">
-        <Avatar initials={avatar.initials} tone={avatar.tone} size={44} />
-        {conversation.kind === 'direct' && avatar.hasPresence ? (
-          <span
-            aria-hidden
-            className={cn(
-              'absolute top-8 left-8 size-3 rounded-full border-2 border-surface',
-              avatar.isOnline ? 'bg-success-fg' : 'bg-line-strong',
-            )}
-          />
-        ) : null}
-      </span>
+      <PresenceAvatar
+        initials={avatar.initials}
+        tone={avatar.tone}
+        size={44}
+        presence={presenceOf(conversation)}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span

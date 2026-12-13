@@ -13,6 +13,7 @@ import { TextField } from '@/components/ui/text-field';
 import { useMyExams } from '@/features/examinations/hooks/use-exams';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import {
   GROUP_RULES,
@@ -184,11 +185,11 @@ function GroupFormBody({
     if (Object.keys(found).length > 0) {
       setErrors(found);
       const first = (['name', 'description', 'examId'] as const).find((field) => found[field]);
-      event.currentTarget
-        .querySelector<HTMLElement>(
+      focusWithoutKeyboard(
+        event.currentTarget.querySelector<HTMLElement>(
           `[data-field="${first}"] input, [data-field="${first}"] textarea, [data-field="${first}"] button`,
-        )
-        ?.focus();
+        ),
+      );
       return;
     }
     const name = form.name.trim();

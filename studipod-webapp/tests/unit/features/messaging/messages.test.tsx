@@ -139,18 +139,18 @@ describe('Messages on tablet and desktop', () => {
     expect(within(list).getAllByRole('link')).toHaveLength(6);
     expect(within(thread('Sarah Kelly')).getByText('See you at 19:00!')).toBeTruthy();
     expect(within(thread('Sarah Kelly')).getByText('Sarah is typing…')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Unread · 2' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Unread, 2 unread conversations' })).toBeTruthy();
   });
 
   it('filters to unread conversations and groups', () => {
     renderMessages();
-    fireEvent.click(screen.getByRole('radio', { name: 'Unread · 2' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread, 2 unread conversations' }));
     const unread = within(screen.getByRole('list', { name: 'Conversations' })).getAllByRole('link');
     expect(unread.map((row) => row.getAttribute('href'))).toEqual([
       '/messages/final-frca-sep-2027',
       '/messages/grace',
     ]);
-    fireEvent.click(screen.getByRole('radio', { name: 'Groups' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Groups, 1 unread conversation' }));
     expect(
       within(screen.getByRole('list', { name: 'Conversations' })).getAllByRole('link'),
     ).toHaveLength(1);

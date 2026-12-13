@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { addChip, chipKey, removeChip } from './chip-list';
 
@@ -76,14 +77,14 @@ export function ChipInput({
     pendingFocus.current = null;
     const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>('[data-chip-remove]');
     const target = buttons?.[Math.min(index, buttons.length - 1)];
-    (target ?? inputRef.current)?.focus();
+    focusWithoutKeyboard(target ?? inputRef.current);
   }, [values]);
 
   const commit = () => {
     if (disabled) return;
     const next = addChip(values, draft);
     setDraft('');
-    inputRef.current?.focus();
+    focusWithoutKeyboard(inputRef.current);
     if (next === values) return;
     setAdded((current) => new Set(current).add(chipKey(draft)));
     onChange(next);

@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent } from 'react';
 
 import { TextField } from '@/components/ui/text-field';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { NAME_MAX, type SettingsPreview } from '../../lib/sample-settings';
 import { useSettingsStore, type Personal } from '../../lib/settings-store';
@@ -83,9 +84,9 @@ export function PersonalInformation({ preview }: { preview: SettingsPreview }) {
     const hasErrors =
       nameError(draft.firstName, '', '') !== null || nameError(draft.lastName, '', '') !== null;
     if (hasErrors) {
-      document
-        .querySelector<HTMLInputElement>('[data-settings-form] [aria-invalid="true"]')
-        ?.focus();
+      focusWithoutKeyboard(
+        document.querySelector<HTMLInputElement>('[data-settings-form] [aria-invalid="true"]'),
+      );
       return;
     }
     save();

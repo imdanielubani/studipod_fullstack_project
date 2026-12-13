@@ -12,6 +12,7 @@ import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import type { ExamCategory } from '../api/contract';
 
@@ -105,7 +106,7 @@ function RequestExamForm({
 
   const showNameError = (message: string) => {
     setNameError(message);
-    nameRef.current?.focus();
+    focusWithoutKeyboard(nameRef.current);
   };
 
   const categoryOptions = (categories ?? []).map(({ id, label }) => ({ value: id, label }));

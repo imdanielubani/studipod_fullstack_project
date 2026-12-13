@@ -9,6 +9,7 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
 
 import { MESSAGE_MAX } from '../lib/sample-messages';
 import {
@@ -120,7 +121,7 @@ export function Composer({
           picked={file}
           onRemove={() => {
             onFileChange(null);
-            inputRef.current?.focus();
+            focusWithoutKeyboard(inputRef.current);
           }}
         />
       ) : null}
@@ -193,7 +194,7 @@ export function Composer({
                 setFileProblem(found);
                 if (found) return;
                 onFileChange?.(pickFile(chosen));
-                inputRef.current?.focus();
+                focusWithoutKeyboard(inputRef.current);
               }}
             />
           </>
@@ -233,6 +234,8 @@ export function Composer({
         />
         <button
           type="submit"
+          // Pressing Send leaves the keyboard as it was: up while writing, down otherwise.
+          onMouseDown={keepFocus}
           disabled={!canSend}
           aria-label={sendLabel}
           className={cn(

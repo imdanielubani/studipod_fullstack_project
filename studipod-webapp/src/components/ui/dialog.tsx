@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
+import { raisesKeyboard } from '@/lib/utilities/focus';
 
 type DialogProps = {
   open: boolean;
@@ -71,7 +72,11 @@ export function Dialog({
       if (!dialog.open) {
         dialog.showModal();
         // Children can't focus before the dialog is shown; mark the field to focus instead.
-        dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+        // Touch screens: a text field only takes focus when tapped (no keyboard on open), so
+        // focus rests on the dialog itself and screen readers still start inside it.
+        const target = dialog.querySelector<HTMLElement>('[data-autofocus]');
+        if (target && !raisesKeyboard(target)) target.focus();
+        else if (target || raisesKeyboard(document.activeElement)) dialog.focus();
       }
       return undefined;
     }
@@ -96,6 +101,7 @@ export function Dialog({
     <dialog
       ref={dialogRef}
       role={isAlert ? 'alertdialog' : 'dialog'}
+      tabIndex={-1}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       onCancel={(event) => {
@@ -107,7 +113,7 @@ export function Dialog({
       }}
       data-closing={isClosing || undefined}
       className={cn(
-        'backdrop:bg-overlay',
+        'backdrop:bg-overlay focus:outline-none',
         'open:backdrop:animate-in open:backdrop:animation-duration-200 open:backdrop:fade-in-0',
         'data-closing:backdrop:animate-out data-closing:backdrop:duration-150 data-closing:backdrop:fade-out-0',
         !isSheetOnPhone

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
+import { raisesKeyboard } from '@/lib/utilities/focus';
 
 import { searchResults } from '../lib/search';
 import { SearchResults } from './search-results';
@@ -39,7 +40,9 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
-      inputRef.current?.focus();
+      // Touch screens: the keyboard waits for a tap on the field.
+      if (raisesKeyboard(inputRef.current)) dialog.focus();
+      else inputRef.current?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -74,6 +77,7 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-label={t('dialogLabel')}
       onCancel={(event) => {
         event.preventDefault();
@@ -83,7 +87,7 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
         if (event.target === event.currentTarget) close();
       }}
       className={cn(
-        'm-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-overlay',
+        'm-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-overlay focus:outline-none',
         'open:backdrop:animate-in open:backdrop:animation-duration-150 open:backdrop:fade-in-0',
       )}
     >

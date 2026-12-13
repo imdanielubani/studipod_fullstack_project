@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { FieldMessage } from '@/components/ui/field-message';
 import { SelectField } from '@/components/ui/select-field';
 import { notify } from '@/components/ui/toast';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { loadOnboardingApi, type CountryCode } from '../api';
 import type { StepProps } from '../components/onboarding-step-view';
@@ -89,7 +90,7 @@ export function LocationStep({ progress }: StepProps) {
   const submit = () => {
     if (!country || !region || !timezone) {
       setShowErrors(true);
-      (country ? regionRef : firstTileRef).current?.focus();
+      focusWithoutKeyboard((country ? regionRef : firstTileRef).current);
       return;
     }
     save({ countries: [country], homeCountry: country, regionId: region.id, timezone });

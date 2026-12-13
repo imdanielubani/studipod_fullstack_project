@@ -87,7 +87,7 @@ function RequestProfessionForm({ titleId, onClose }: { titleId: string; onClose:
         onChange={(event) => setName(event.target.value)}
         error={error ?? undefined}
         disabled={request.isPending}
-        autoFocus
+        data-autofocus
       />
       <DialogActions>
         <Button variant="secondary" onClick={onClose} disabled={request.isPending}>

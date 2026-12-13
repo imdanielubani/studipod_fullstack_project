@@ -764,11 +764,40 @@ export function avatarOf(conversation: Conversation): {
     };
   }
   const person = conversation.personId ? personOf(conversation.personId) : null;
+  // Blocking hides online status both ways, whatever the person's own setting says.
+  const hasPresence = !conversation.isBlocked && (person?.hasPresence ?? false);
   return {
     initials: person?.initials ?? '',
     tone: person?.tone ?? 'blue',
-    isOnline: (person?.hasPresence ?? false) && (person?.isOnline ?? false),
-    hasPresence: person?.hasPresence ?? false,
+    isOnline: hasPresence && (person?.isOnline ?? false),
+    hasPresence,
+  };
+}
+
+/** The avatar's dot: online, offline (last seen), or none (groups, hidden or blocked). */
+export type PresenceState = 'online' | 'offline' | null;
+
+export function presenceOf(conversation: Conversation): PresenceState {
+  if (conversation.kind !== 'direct') return null;
+  const avatar = avatarOf(conversation);
+  if (!avatar.hasPresence) return null;
+  return avatar.isOnline ? 'online' : 'offline';
+}
+
+/**
+ * The counts on the list's filters, all of unread conversations: All and Unread (the same
+ * number, archived left out), Groups (unread group chats) and Archived (unread archived
+ * chats, which only notify there).
+ */
+export function filterCounts(
+  conversations: readonly Conversation[],
+): Record<ConversationFilter, number> {
+  const unread = filterConversations(conversations, 'unread');
+  return {
+    all: unread.length,
+    unread: unread.length,
+    groups: unread.filter((conversation) => conversation.kind === 'group').length,
+    archived: filterConversations(conversations, 'archived').filter(isUnread).length,
   };
 }
 

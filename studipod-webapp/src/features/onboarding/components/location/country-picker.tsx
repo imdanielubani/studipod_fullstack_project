@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import type { Country, CountryCode } from '../../api';
 import { CountryList, CountryRow } from './country-list';
@@ -150,7 +151,7 @@ function PickerBody({ titleId, isPhone, countries, initial, onCancel, onDone }: 
 
   const clearQuery = () => {
     setQuery('');
-    inputRef.current?.focus();
+    focusWithoutKeyboard(inputRef.current);
   };
   const needle = normalise(query);
   const results = needle

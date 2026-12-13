@@ -77,15 +77,12 @@ export function ActionMenu<TAction extends string>({
   const t = useTranslations('Messages');
   const isWide = useMediaQuery(TABLET_UP);
   const { isOpen, toggle, close, triggerRef, panelRef, panelId } = useDropdown();
-  const popupTitleId = useId();
   const [ownPopupOpen, setOwnPopupOpen] = useState(false);
   const popupOpen = isPopupOpen ?? ownPopupOpen;
   const setPopupOpen = (next: boolean) => {
     if (onPopupOpenChange) onPopupOpenChange(next);
     else setOwnPopupOpen(next);
   };
-  // Chosen in the popup: run once it has gone, so the next popup gets the focus.
-  const pendingRef = useRef<(() => void) | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
 
   const onOpenChangeRef = useRef(onOpenChange);
@@ -134,23 +131,18 @@ export function ActionMenu<TAction extends string>({
   };
   const react = (emoji: string) => {
     if (!reactions) return;
-    const next = reactions.selected === emoji ? null : emoji;
-    if (isWide) {
-      close(true);
-      reactions.onReact(next);
-      return;
-    }
-    pendingRef.current = () => reactions.onReact(next);
-    setPopupOpen(false);
+    close(true);
+    reactions.onReact(reactions.selected === emoji ? null : emoji);
   };
-  const reactionRow = reactions ? (
-    <ReactionRow
-      picker={reactions}
-      onReact={react}
-      label={(emoji) => t('reactions.react', { emoji })}
-      isMenu={isWide}
-    />
-  ) : null;
+  const reactionRow =
+    reactions && isWide ? (
+      <ReactionRow
+        picker={reactions}
+        onReact={react}
+        label={(emoji) => t('reactions.react', { emoji })}
+        isMenu
+      />
+    ) : null;
 
   return (
     <>
@@ -234,74 +226,130 @@ export function ActionMenu<TAction extends string>({
       ) : null}
 
       {isWide ? null : (
-        <Dialog
+        <ActionPopup
           open={popupOpen}
-          labelledBy={popupTitleId}
-          onDismiss={() => setPopupOpen(false)}
-          onClosed={() => {
-            const run = pendingRef.current;
-            pendingRef.current = null;
-            if (run) run();
-            else triggerRef.current?.focus();
-          }}
-          contentClassName="gap-2"
-        >
-          <div className="flex items-center justify-between gap-3 pb-1 pl-1">
-            <h2 id={popupTitleId} className="min-w-0 truncate text-h4 font-semibold text-fg">
-              {title}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setPopupOpen(false)}
-              aria-label={t('close')}
-              className="-m-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:shadow-focus focus-visible:outline-none"
-            >
-              <Image
-                src="/icons/onboarding/x-20-tertiary.svg"
-                alt=""
-                width={20}
-                height={20}
-                unoptimized
-              />
-            </button>
-          </div>
-          {quote ? (
-            <p className="mb-1 line-clamp-3 rounded-lg bg-canvas px-3 py-2.5 text-body-sm text-fg-secondary">
-              “{quote}”
-            </p>
-          ) : null}
-          {reactionRow}
-          <ul className="flex flex-col">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className={cn(item.dividerBefore && 'mt-1 border-t border-line pt-1')}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    pendingRef.current = () => onSelect(item.id);
-                    setPopupOpen(false);
-                  }}
-                  className={cn(
-                    'flex h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left text-body-md',
-                    'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:bg-subtle',
-                    item.isDanger ? 'text-danger-fg' : 'text-fg',
-                  )}
-                >
-                  <ShellIcon
-                    name={item.icon}
-                    size={18}
-                    className={item.isDanger ? 'text-icon-danger' : 'text-icon-strong'}
-                  />
-                  {item.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Dialog>
+          onOpenChange={setPopupOpen}
+          title={title}
+          quote={quote}
+          items={items}
+          onSelect={onSelect}
+          reactions={reactions}
+          onReturnFocus={() => triggerRef.current?.focus()}
+        />
       )}
     </>
+  );
+}
+
+type ActionPopupProps<TAction extends string> = {
+  open: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** The popup's title (the conversation's name, "Message from Ben Turner"). */
+  title: string;
+  /** A message quoted under the title. */
+  quote?: string;
+  items: readonly ActionMenuItem<TAction>[];
+  /** Runs once the popup has gone, so a popup it opens next gets the focus. */
+  onSelect: (action: TAction) => void;
+  reactions?: ReactionPicker;
+  /** Closed without choosing: where focus goes back to (the ⋯, the held row). */
+  onReturnFocus?: () => void;
+};
+
+/**
+ * The actions in a centred popup with a close button: the ⋯ on phones, and a press and hold
+ * (a message on phones, a conversation in the list on any touch screen). Focus moves to the
+ * popup itself, never to a text field, so no on-screen keyboard rises.
+ */
+export function ActionPopup<TAction extends string>({
+  open,
+  onOpenChange,
+  title,
+  quote,
+  items,
+  onSelect,
+  reactions,
+  onReturnFocus,
+}: ActionPopupProps<TAction>) {
+  const t = useTranslations('Messages');
+  const titleId = useId();
+  // Chosen in the popup: run once it has gone, so the next popup gets the focus.
+  const pendingRef = useRef<(() => void) | null>(null);
+  const runAfterClose = (run: () => void) => {
+    pendingRef.current = run;
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      labelledBy={titleId}
+      onDismiss={() => onOpenChange(false)}
+      onClosed={() => {
+        const run = pendingRef.current;
+        pendingRef.current = null;
+        if (run) run();
+        else onReturnFocus?.();
+      }}
+      contentClassName="gap-2"
+    >
+      <div className="flex items-center justify-between gap-3 pb-1 pl-1">
+        <h2 id={titleId} className="min-w-0 truncate text-h4 font-semibold text-fg">
+          {title}
+        </h2>
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          aria-label={t('close')}
+          className="-m-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          <Image
+            src="/icons/onboarding/x-20-tertiary.svg"
+            alt=""
+            width={20}
+            height={20}
+            unoptimized
+          />
+        </button>
+      </div>
+      {quote ? (
+        <p className="mb-1 line-clamp-3 rounded-lg bg-canvas px-3 py-2.5 text-body-sm text-fg-secondary">
+          “{quote}”
+        </p>
+      ) : null}
+      {reactions ? (
+        <ReactionRow
+          picker={reactions}
+          onReact={(emoji) =>
+            runAfterClose(() => reactions.onReact(reactions.selected === emoji ? null : emoji))
+          }
+          label={(emoji) => t('reactions.react', { emoji })}
+          isMenu={false}
+        />
+      ) : null}
+      <ul className="flex flex-col">
+        {items.map((item) => (
+          <li key={item.id} className={cn(item.dividerBefore && 'mt-1 border-t border-line pt-1')}>
+            <button
+              type="button"
+              onClick={() => runAfterClose(() => onSelect(item.id))}
+              className={cn(
+                'flex h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left text-body-md',
+                'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:bg-subtle',
+                item.isDanger ? 'text-danger-fg' : 'text-fg',
+              )}
+            >
+              <ShellIcon
+                name={item.icon}
+                size={18}
+                className={item.isDanger ? 'text-icon-danger' : 'text-icon-strong'}
+              />
+              {item.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
   );
 }
 

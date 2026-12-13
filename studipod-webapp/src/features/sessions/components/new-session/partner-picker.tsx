@@ -7,6 +7,7 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { ShellIcon } from '@/components/ui/icon';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { cn } from '@/lib/utilities/cn';
+import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { hasPerson, PEOPLE, personOf, type Person } from '../../lib/sample-sessions';
 import { useSessionsStore } from '../../lib/sessions-store';
@@ -58,13 +59,13 @@ export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerP
     onChange([...value, person.id]);
     setQuery('');
     setActiveIndex(0);
-    inputRef.current?.focus();
+    focusWithoutKeyboard(inputRef.current);
   };
 
   const remove = (id: string) => {
     onChange(value.filter((entry) => entry !== id));
     // When the box was hidden because the session was full, it comes back after render.
-    requestAnimationFrame(() => inputRef.current?.focus());
+    requestAnimationFrame(() => focusWithoutKeyboard(inputRef.current));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
