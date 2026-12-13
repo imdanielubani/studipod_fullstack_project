@@ -51,7 +51,7 @@ export type Person = {
    * presence yet, so live people show their profession and city instead.
    */
   hasPresence: boolean;
-  /** Profile shown by View profile (Find partners' sample profiles). */
+  /** Profile shown by View profile (sample-profiles.ts in sample mode, the API when live). */
   profileId: string;
 };
 

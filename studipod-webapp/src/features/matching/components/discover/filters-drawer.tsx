@@ -25,8 +25,6 @@ const COUNT_DELAY_MS = 250;
 type FiltersDrawerProps = {
   open: boolean;
   filters: DiscoverFilters;
-  /** What Reset goes back to: the main exam and the admin defaults. */
-  defaults: DiscoverFilters;
   overview: PartnersOverview;
   /** The search and order in use: the count matches what Show will list. */
   search: string;
@@ -42,7 +40,7 @@ const ICON_BUTTON =
  * Filters below desktop (design "filters (panel)"): a 380px panel from the right edge on
  * tablet, a full screen on phones. Changes stay in a draft until "Show N candidates", so
  * the list behind doesn't jump while choosing; closing throws the draft away. Reset puts the
- * draft back to the starting filters (main exam and admin defaults) and is off while there.
+ * draft back to the start (all my exams, nothing filtered) and is off while there.
  * "Show N candidates" counts the draft with the search and order in use.
  *
  * Motion: the panel slides in from the right (phones: from the bottom) over 260ms on the
@@ -51,7 +49,6 @@ const ICON_BUTTON =
 export function FiltersDrawer({
   open,
   filters,
-  defaults,
   overview,
   search,
   sort,
@@ -63,7 +60,8 @@ export function FiltersDrawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(filters);
   const [isClosing, setIsClosing] = useState(false);
-  const canReset = !isAtStart(draft, defaults);
+  const canReset = !isAtStart(draft);
+  const hasExams = overview.myExams.length > 0;
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
@@ -93,7 +91,9 @@ export function FiltersDrawer({
   }, [open]);
 
   const counted = useDebouncedValue(draft, COUNT_DELAY_MS);
-  const countQuery = useDiscoverCount(open ? discoverQuery(counted, search, sort, 1) : null);
+  const countQuery = useDiscoverCount(
+    open && hasExams ? discoverQuery(counted, search, sort, 1) : null,
+  );
   const count = countQuery.data?.total;
   // The draft exam's languages and countries, so the menus fit the exam being chosen.
   const facets = countQuery.data?.facets ?? null;
@@ -137,7 +137,7 @@ export function FiltersDrawer({
             </h2>
             <button
               type="button"
-              onClick={() => setDraft(resetFilters(defaults))}
+              onClick={() => setDraft(resetFilters())}
               disabled={!canReset}
               aria-disabled={!canReset}
               className={cn(
@@ -171,7 +171,7 @@ export function FiltersDrawer({
           <footer className="flex shrink-0 gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-3">
             <Button
               variant="secondary"
-              onClick={() => setDraft(resetFilters(defaults))}
+              onClick={() => setDraft(resetFilters())}
               disabled={!canReset}
               aria-disabled={!canReset}
             >
@@ -180,10 +180,10 @@ export function FiltersDrawer({
             <Button
               className="flex-1"
               onClick={() => onApply(draft)}
-              disabled={draft.exam === null || (!isCounting && count === 0)}
+              disabled={!hasExams || (!isCounting && count === 0)}
             >
-              {draft.exam === null
-                ? t('filters.chooseExamFirst')
+              {!hasExams
+                ? t('filters.addExamFirst')
                 : isCounting
                   ? t('filters.showResults')
                   : t('filters.show', { count })}

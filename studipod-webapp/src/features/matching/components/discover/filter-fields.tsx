@@ -30,6 +30,8 @@ type FilterFieldsProps = {
 
 /** "Any" in the language and country menus. */
 const ANY = 'any';
+/** "All my exams" in the exam menu (the filters' `exam: null`). */
+const ALL_EXAMS = 'all';
 
 const HINT = 'text-caption text-fg-tertiary';
 const OFF_HINT = 'animate-fade-in text-caption text-fg-secondary';
@@ -56,11 +58,12 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * The filter controls (design "Filters"): exam (from My exams), my schedule, timezone range,
- * educational level, language and country ("My country" first). Shared by the desktop column
- * and the tablet and phone panel. The exam comes first: until one is chosen, the other
- * filters are greyed out and can't be changed. A filter that needs something the candidate
- * hasn't given (a timezone, exam days) is turned off with a link to where they add it.
+ * The filter controls (design "Filters"): exam ("All my exams" first, then My exams), my
+ * schedule, timezone range, educational level, language and country ("My country" first).
+ * Shared by the desktop column and the tablet and phone panel. Everything starts unfiltered.
+ * Without any exam in My exams the filters are greyed out with a link to add one. A filter
+ * that needs something the candidate hasn't given (a timezone, exam days) is turned off with
+ * a link to where they add it.
  */
 export function FilterFields({ filters, onChange, overview, facets }: FilterFieldsProps) {
   const t = useTranslations('Partners.filters');
@@ -69,7 +72,7 @@ export function FilterFields({ filters, onChange, overview, facets }: FilterFiel
   const timezoneHintId = useId();
   const scheduleHintId = useId();
   const examHintId = useId();
-  const hasExam = filters.exam !== null;
+  const hasExams = overview.myExams.length > 0;
   const { myExams, options, rules } = overview;
   const { hasTimezone, hasSchedule } = overview.viewer;
   const languages = placeOptions(facets?.languages, options.languages, filters.language);
@@ -91,26 +94,35 @@ export function FilterFields({ filters, onChange, overview, facets }: FilterFiel
           sheetTitle={t('examSheet')}
           closeLabel={common('close')}
           isCentredOnPhone
-          options={myExams.map((exam) => ({ value: exam.id, label: exam.name }))}
-          value={filters.exam}
-          onChange={(value) => onChange({ exam: value })}
+          options={[
+            { value: ALL_EXAMS, label: t('allExams') },
+            ...myExams.map((exam) => ({ value: exam.id, label: exam.name })),
+          ]}
+          value={hasExams ? (filters.exam ?? ALL_EXAMS) : null}
+          disabled={!hasExams}
+          onChange={(value) => onChange({ exam: value === ALL_EXAMS ? null : value })}
         />
         <p
           id={examHintId}
-          key={String(hasExam)}
-          className={cn(
-            'animate-fade-in text-caption',
-            hasExam ? 'text-fg-tertiary' : 'font-medium text-link',
-          )}
+          key={String(hasExams)}
+          className={cn('animate-fade-in text-caption', hasExams ? 'text-fg-tertiary' : OFF_HINT)}
         >
-          {t(hasExam ? 'examHint' : 'examFirst')}
+          {hasExams
+            ? t('examHint')
+            : t.rich('examNone', {
+                link: (chunks) => (
+                  <Link href={SHELL_ROUTES.myExams} className={HINT_LINK}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
         </p>
       </div>
 
       {/* A disabled fieldset turns off every control inside it at once. */}
       <fieldset
-        disabled={!hasExam}
-        aria-describedby={hasExam ? undefined : examHintId}
+        disabled={!hasExams}
+        aria-describedby={hasExams ? undefined : examHintId}
         className="flex min-w-0 flex-col gap-6 transition-opacity duration-150 ease-out disabled:opacity-50"
       >
         <Group title={t('availability')}>

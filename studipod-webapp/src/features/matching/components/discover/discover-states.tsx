@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import { CARD } from '../partner-bits';
@@ -75,8 +77,30 @@ export function DiscoverEmpty({ suggestions, onClear }: DiscoverEmptyProps) {
   );
 }
 
-/** Couldn't load (design "couldn’t load (error)"): announced; the filters are kept. */
-/** Shown in place of the list after Reset, until an exam is chosen in the filters. */
+/**
+ * Nothing filtered and nobody yet (a new exam, or nobody else has finished onboarding):
+ * nothing to widen, so no suggestions and no Clear all filters.
+ */
+export function DiscoverNoneYet() {
+  const t = useTranslations('Partners.noneYet');
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className={cn(PANEL, 'animate-pop')}>
+      <span
+        aria-hidden
+        className="grid size-[52px] place-items-center rounded-full bg-brand-soft text-icon-brand"
+      >
+        <ShellIcon name="search-user" size={22} />
+      </span>
+      <h2 id={titleId} className="text-h4 font-semibold text-fg">
+        {t('title')}
+      </h2>
+      <p className="max-w-[380px] text-body-sm text-fg-secondary">{t('body')}</p>
+    </section>
+  );
+}
+
+/** Shown in place of the list while My exams is empty: partners are matched by exam. */
 export function DiscoverChooseExam() {
   const t = useTranslations('Partners.chooseExam');
   const titleId = useId();
@@ -92,9 +116,17 @@ export function DiscoverChooseExam() {
         {t('title')}
       </h2>
       <p className="max-w-[360px] text-body-sm text-fg-secondary">{t('body')}</p>
+      <Link
+        href={SHELL_ROUTES.myExams}
+        className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'h-11 md:h-10')}
+      >
+        {t('action')}
+      </Link>
     </section>
   );
 }
+
+/** Couldn't load (design "couldn’t load (error)"): announced; the filters are kept. */
 
 type DiscoverErrorProps = {
   onRetry: () => void;

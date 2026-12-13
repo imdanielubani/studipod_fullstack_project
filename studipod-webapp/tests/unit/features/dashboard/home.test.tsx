@@ -5,6 +5,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HomeDashboard } from '@/features/dashboard/components/home-dashboard';
+import { PartnersCard } from '@/features/dashboard/components/partners-card';
+import type { HomePartner } from '@/features/dashboard/lib/home-view';
 import {
   nextSession,
   parseHomePreview,
@@ -35,6 +37,35 @@ function renderHome(preview: HomePreview = 'default') {
     </QueryClientProvider>
   );
   return render(wrap(<HomeDashboard preview={preview} />));
+}
+
+/** A test-only suggestion: Home's sample has none (only real people are suggested). */
+const PARTNER: HomePartner = {
+  id: 'u-ada',
+  name: 'Ada Obi',
+  firstName: 'Ada',
+  initials: 'AO',
+  tone: 'green',
+  photoUrl: null,
+  profession: 'Medical doctor',
+  city: 'Leeds',
+  examId: 'gb-final-frca',
+  examName: 'Final FRCA',
+  match: 91,
+  reasons: ['Same exam: Final FRCA'],
+  isRequested: false,
+};
+
+function renderCard() {
+  return render(
+    <NextIntlClientProvider locale="en-GB" messages={messages}>
+      <PartnersCard
+        state={{ status: 'ready', partners: [PARTNER] }}
+        examName="Final FRCA"
+        onSend={() => Promise.resolve('sent' as const)}
+      />
+    </NextIntlClientProvider>,
+  );
 }
 
 function signIn(emailVerified = true) {
@@ -111,7 +142,7 @@ describe('HomeDashboard', () => {
     expect(within(session).getByText('Opens at 18:50')).toBeTruthy();
     expect(within(session).getByRole('button', { name: /Join/ })).toHaveProperty('disabled', true);
 
-    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
+    expect(screen.queryAllByRole('button', { name: /^Connect with/ })).toHaveLength(0);
     const groups = screen.getByRole('region', { name: 'Study groups' });
     expect(within(groups).getAllByRole('listitem')).toHaveLength(4);
   });
@@ -144,24 +175,29 @@ describe('HomeDashboard', () => {
     expect(within(session).getByText('Starts in 8 min')).toBeTruthy();
   });
 
-  it('sends a connection request from the popup and confirms it', async () => {
+  it('has no made-up partner suggestions: the sample shows the empty card', () => {
     renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    const partners = within(screen.getByRole('region', { name: 'Recommended partners' }));
+    expect(partners.getByText('No partner suggestions yet')).toBeTruthy();
+    expect(partners.queryByRole('button', { name: /^Connect with/ })).toBeNull();
+  });
 
-    const dialog = screen.getByRole('dialog', { name: 'Connect with Ifeoma Nwosu' });
+  it('sends a connection request from the popup and confirms it', async () => {
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ada Obi' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Connect with Ada Obi' });
     const message = within(dialog).getByRole('textbox', { name: /Message/ });
     expect((message as HTMLTextAreaElement).value).toBe(
-      'Hi Ifeoma, I’m preparing for Final FRCA too. Would you like to practise together?',
+      'Hi Ada, I’m preparing for Final FRCA too. Would you like to practise together?',
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
 
-    expect(
-      await screen.findByRole('button', { name: 'Request sent to Ifeoma Nwosu' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Request sent to Ada Obi' })).toBeTruthy();
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Connection request sent',
-        description: 'We’ll let you know when Ifeoma Nwosu replies.',
+        description: 'We’ll let you know when Ada Obi replies.',
       }),
     );
   });
@@ -174,16 +210,16 @@ describe('HomeDashboard', () => {
           (query) => ({ matches: isTouch && /coarse|hover: none/.test(query) }) as MediaQueryList,
         );
     pointer(false);
-    const { unmount } = renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    const { unmount } = renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ada Obi' }));
     expect(document.activeElement?.tagName).toBe('TEXTAREA');
     unmount();
 
     pointer(true);
-    renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ada Obi' }));
     expect(document.activeElement?.tagName).not.toBe('TEXTAREA');
-    expect(document.activeElement?.textContent).toBe('Connect with Ifeoma Nwosu');
+    expect(document.activeElement?.textContent).toBe('Connect with Ada Obi');
   });
 
   it('joins an open group, then offers to open it', async () => {
@@ -221,7 +257,7 @@ describe('HomeDashboard', () => {
     expect(tiles.getByText('Nothing booked yet')).toBeTruthy();
     expect(screen.getByText('No sessions booked yet')).toBeTruthy();
     expect(screen.queryByText('Profile 90% complete')).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
+    expect(screen.queryAllByRole('button', { name: /^Connect with/ })).toHaveLength(0);
     const groups = screen.getByRole('region', { name: 'Study groups' });
     expect(within(groups).getAllByRole('listitem')).toHaveLength(6);
   });
@@ -249,7 +285,7 @@ describe('HomeDashboard', () => {
   it('keeps a sessions error inside its card and retries', () => {
     renderHome('error');
     expect(screen.getByRole('alert').textContent).toContain('We couldn’t load your sessions');
-    expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
+    expect(screen.queryAllByRole('button', { name: /^Connect with/ })).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Pharmacology practice')).toBeTruthy();

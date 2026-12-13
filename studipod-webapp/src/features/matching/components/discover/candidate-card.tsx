@@ -13,6 +13,8 @@ import { CARD, PersonAvatar, Pill } from '../partner-bits';
 
 type CandidateCardProps = {
   candidate: CandidateCardData;
+  /** The exam they matched on, shown when the candidate has more than one; null hides it. */
+  examName: string | null;
   /** Unverified email: Connect shows but can't be used (design "email not verified"). */
   isConnectDisabled: boolean;
   onOpenProfile: () => void;
@@ -23,11 +25,12 @@ type CandidateCardProps = {
 
 /**
  * One candidate (design "Partner card"): avatar with the online dot, name, profession, city
- * and timezone, the match and online pills, why you match (ticks) and their usual times
+ * and timezone, the match and online pills, the exam they matched on (with several exams), why you match (ticks) and their usual times
  * (clock), then Connect. The name opens the profile popup; the card lifts on hover.
  */
 export function CandidateCard({
   candidate,
+  examName,
   isConnectDisabled,
   onOpenProfile,
   onConnect,
@@ -86,6 +89,13 @@ export function CandidateCard({
           <span className="text-caption font-medium text-success-fg">{t('online')}</span>
         ) : null}
       </div>
+
+      {examName ? (
+        <p className="flex animate-fade-in items-center gap-1.5 text-caption font-medium text-fg">
+          <ShellIcon name="book" size={14} className="shrink-0 text-icon-brand" />
+          {t('exam', { exam: examName })}
+        </p>
+      ) : null}
 
       <ul className="flex flex-1 flex-col gap-1.5">
         {candidate.reasons.map((reason) => (

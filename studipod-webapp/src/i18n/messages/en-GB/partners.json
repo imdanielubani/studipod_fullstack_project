@@ -21,11 +21,12 @@
       "reset": "Reset",
       "show": "{count, plural, =0 {No candidates} one {Show # candidate} other {Show # candidates}}",
       "exam": "Exam",
+      "allExams": "All my exams",
       "examSheet": "Choose an exam",
       "examPlaceholder": "Choose an exam",
       "examHint": "Only exams in your My exams list",
-      "examFirst": "Choose an exam first. The other filters open once you do.",
-      "chooseExamFirst": "Choose an exam first",
+      "examNone": "Add an exam in <link>My exams</link> to use the filters.",
+      "addExamFirst": "Add an exam first",
       "availability": "Availability",
       "matchSchedule": "Match my schedule",
       "matchScheduleHint": "People who share at least one of your exam days and times.",
@@ -89,6 +90,7 @@
       "details": "{profession} · {city} · {gmt}",
       "detailsNoTimezone": "{profession} · {city}",
       "match": "{percent}% match",
+      "exam": "Matched on {exam}",
       "online": "Online now",
       "onlineLabel": "{name} is online now",
       "connect": "Connect",
@@ -109,12 +111,18 @@
       "allowAnyCountry": "Include other countries",
       "allowAnySchedule": "Include times outside my schedule",
       "clearSearch": "Clear the search",
-      "clear": "Clear all filters"
+      "clear": "Clear all filters",
+      "allowAllExams": "All my exams"
+    },
+    "noneYet": {
+      "title": "No candidates yet",
+      "body": "Nobody preparing for your exams can be matched with you yet. People will show here as they join StudiPod."
     },
     "chooseExam": {
-      "summary": "No exam chosen yet",
-      "title": "Choose an exam to see partners",
-      "body": "Partners are matched by exam. Pick one of yours in the filters to start."
+      "summary": "No exams yet",
+      "title": "Add an exam to find partners",
+      "body": "Partners are matched by exam. Add the exam you’re preparing for in My exams to start.",
+      "action": "Go to My exams"
     },
     "error": {
       "title": "We couldn’t load partners",

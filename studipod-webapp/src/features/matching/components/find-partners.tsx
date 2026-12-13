@@ -29,7 +29,7 @@ import {
   useSendRequest,
   useWithdrawRequest,
 } from '../hooks/use-partners';
-import type { PartnersTab } from '../lib/sample-partners';
+import type { PartnersTab } from '../lib/partners-routes';
 import { ConnectDialog, type ConnectTarget } from './discover/connect-dialog';
 import { DiscoverError, PartnersSkeleton } from './discover/discover-states';
 import { DiscoverView } from './discover/discover-view';

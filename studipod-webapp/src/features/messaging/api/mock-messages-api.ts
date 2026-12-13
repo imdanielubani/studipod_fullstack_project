@@ -6,7 +6,6 @@ import {
   mockPerson,
   type StoredGroup,
 } from '@/features/groups/api/mock-groups-state';
-import { SAMPLE_CANDIDATES } from '@/features/matching/lib/sample-partners';
 import { mockModerationState } from '@/features/moderation/api/mock-moderation-state';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -275,11 +274,16 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
   /** People you opened a request with from their profile. */
   const met = new Map<string, MessagesPerson>();
 
+  /** Partners, people in the sample, people you've met, or someone in one of your groups. */
   const personFor = (id: string): MessagesPerson | undefined => {
     const known = [...PARTNERS, ...OTHERS].find((entry) => entry.id === id) ?? met.get(id);
     if (known) return known;
-    const candidate = SAMPLE_CANDIDATES.find((entry) => entry.id === id);
-    return candidate ? person(id, candidate.name, 'Medical doctor', candidate.city) : undefined;
+    const inGroup = mockGroupsState().groups.some((group) =>
+      group.members.some((member) => member.userId === id),
+    );
+    return inGroup && id !== MOCK_ME_ID
+      ? person(id, mockPerson(id).fullName, 'Medical doctor', '')
+      : undefined;
   };
 
   /** A request still waiting for an answer, either way. */

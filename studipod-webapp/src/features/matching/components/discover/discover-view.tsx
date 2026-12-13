@@ -39,6 +39,7 @@ import {
   DiscoverChooseExam,
   DiscoverEmpty,
   DiscoverError,
+  DiscoverNoneYet,
   type WideningSuggestion,
 } from './discover-states';
 import { FilterFields } from './filter-fields';
@@ -65,9 +66,10 @@ type DiscoverViewProps = {
 type Loosening = { id: string; label: string; next: DiscoverFilters; nextQuery: string };
 
 /**
- * Discover (design "Partners — discover"): candidates for the selected exam, best match
- * first. Desktop keeps the filters in a left column; tablet and phones open them in a
- * panel from a "Filters · 3" button, and phones also show the applied filters as chips.
+ * Discover (design "Partners, discover"): candidates for the candidate's exams, best match
+ * first. It opens with nothing filtered ("All my exams", Filters · 0); filters narrow it only
+ * once the candidate picks them, and Reset goes back to that start. Desktop keeps the filters
+ * in a left column; tablet and phones open them in a panel from a "Filters · 3" button, and phones also show the applied filters as chips.
  * The search waits for a pause in typing; "Show more" loads the next page.
  */
 export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: DiscoverViewProps) {
@@ -77,8 +79,8 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { rules } = overview;
   const isEmailVerified = overview.emailVerified;
-  const [defaults] = useState(() => defaultFilters(overview));
-  const [filters, setFilters] = useState(defaults);
+  const hasExams = overview.myExams.length > 0;
+  const [filters, setFilters] = useState(defaultFilters);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortOption>(() =>
     rules.sortOptions.includes('best') ? 'best' : (rules.sortOptions[0] ?? 'best'),
@@ -90,7 +92,8 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
 
   const typed = useDebouncedValue(query, SEARCH_DELAY_MS);
   const search = typed.trim();
-  const listQuery = discoverQuery(filters, search, sort, rules.pageSize);
+  // Without exams there is nobody to match: the "add an exam" state shows instead.
+  const listQuery = hasExams ? discoverQuery(filters, search, sort, rules.pageSize) : null;
   const discover = useDiscover(listQuery);
   const pages = discover.data?.pages ?? [];
   const results = pages.flatMap((page) => page.items);
@@ -103,10 +106,10 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
 
   const applyFilters = (next: DiscoverFilters) => setFilters(next);
   const patchFilters = (patch: Partial<DiscoverFilters>) => applyFilters({ ...filters, ...patch });
-  const canReset = !isAtStart(filters, defaults, query);
-  // Back to where the page started: the main exam and the admin defaults, no search.
+  const canReset = !isAtStart(filters, query);
+  // Back to where the page started: all my exams, nothing filtered, no search.
   const reset = () => {
-    applyFilters(resetFilters(defaults));
+    applyFilters(resetFilters());
     setQuery('');
   };
 
@@ -147,6 +150,14 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
       nextQuery: search,
     });
   }
+  if (filters.exam !== null) {
+    loosenings.push({
+      id: 'exam',
+      label: t('empty.allowAllExams'),
+      next: { ...filters, exam: null },
+      nextQuery: search,
+    });
+  }
   const isEmpty = listQuery !== null && discover.isSuccess && results.length === 0;
   const counts = useDiscoverCounts(
     loosenings.map((entry) => ({
@@ -168,7 +179,7 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
 
   const summary = (() => {
     if (isLoading) return t('discover.loading');
-    if (filters.exam === null) return t('chooseExam.summary');
+    if (!hasExams) return t('chooseExam.summary');
     if (search) return t('discover.resultsBody', { count: total, query: search });
     return t(isWide ? 'discover.showing' : 'discover.showingShort', {
       shown: results.length,
@@ -224,7 +235,14 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
     value,
     label: t(`sort.${value}`),
   }));
+  // A chip only for one chosen exam: "All my exams" is the start, not a filter.
   const examName = overview.myExams.find((exam) => exam.id === filters.exam)?.name ?? '';
+  const examNameOf = (candidate: CandidateCardData) =>
+    candidate.examName ||
+    overview.myExams.find((exam) => exam.id === candidate.examId)?.name ||
+    examName;
+  // With more than one exam, each card says which exam it matched on.
+  const showsExam = overview.myExams.length > 1;
   const labelOf = (list: readonly { code: string; label: string }[], code: string | null) =>
     list.find((entry) => entry.code === code)?.label ?? null;
   const countries = countryOptions(facets, overview, filters.country);
@@ -251,7 +269,7 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   ].filter((chip): chip is string => Boolean(chip));
 
   const resultsContent = (() => {
-    if (filters.exam === null) return <DiscoverChooseExam />;
+    if (!hasExams) return <DiscoverChooseExam />;
     if (hasFailed) {
       const reference = isApiError(discover.error) ? (discover.error.requestId ?? '') : '';
       return (
@@ -263,7 +281,11 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
       );
     }
     if (isLoading) return <CandidateGridSkeleton className={GRID} />;
-    if (results.length === 0) return <DiscoverEmpty suggestions={suggestions} onClear={reset} />;
+    if (results.length === 0) {
+      // Nothing filtered and still nobody: there is nobody to match yet, not a filter problem.
+      if (!canReset) return <DiscoverNoneYet />;
+      return <DiscoverEmpty suggestions={suggestions} onClear={reset} />;
+    }
     return (
       <>
         <ul
@@ -279,9 +301,10 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
             <CandidateCard
               key={candidate.id}
               candidate={candidate}
+              examName={showsExam ? examNameOf(candidate) : null}
               isConnectDisabled={!isEmailVerified}
               onOpenProfile={() => onOpenProfile(candidate)}
-              onConnect={() => onConnect(candidate, examName)}
+              onConnect={() => onConnect(candidate, examNameOf(candidate))}
               onRespond={onRespond}
             />
           ))}
@@ -303,9 +326,11 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   })();
 
   const heading = (() => {
-    if (isLoading || hasFailed || filters.exam === null) return t('discover.heading');
-    if (results.length === 0)
+    if (isLoading || hasFailed || !hasExams) return t('discover.heading');
+    if (results.length === 0) {
+      if (!canReset) return t('discover.heading');
       return search ? t('empty.searchTitle', { query: search }) : t('empty.title');
+    }
     return search ? t('discover.resultsHeading', { query: search }) : t('discover.heading');
   })();
 
@@ -498,7 +523,6 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
       <FiltersDrawer
         open={isDrawerOpen}
         filters={filters}
-        defaults={defaults}
         overview={overview}
         search={search}
         sort={sort}

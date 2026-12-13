@@ -11,43 +11,25 @@ import type {
   Reason,
   Relation,
   RequestPerson,
-} from '../api/contract';
+} from '@/features/matching/api/contract';
 
 /**
- * Sample people for the development mock (NEXT_PUBLIC_AUTH_MOCK=true) and for Messages,
- * which still runs on sample conversations. Shaped like the backend's answers.
+ * Test fixtures for Find partners: made-up people for the unit tests only. The app itself has
+ * no sample candidates (only real people appear in Find partners).
  */
 
-/** Design states reachable with `?preview=` in mock mode. */
-export const PARTNERS_PREVIEWS = [
-  'default',
-  'loading',
-  'error',
-  'empty',
-  'unverified',
-  'limit',
-  'no-partners',
-  'no-timezone',
-  'no-schedule',
-] as const;
-export type PartnersPreview = (typeof PARTNERS_PREVIEWS)[number];
-
-export const PARTNERS_TABS = ['discover', 'partners', 'requests'] as const;
-export type PartnersTab = (typeof PARTNERS_TABS)[number];
-
-export function parsePreview(value: string | string[] | undefined | null): PartnersPreview {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return (PARTNERS_PREVIEWS as readonly string[]).includes(raw ?? '')
-    ? (raw as PartnersPreview)
-    : 'default';
-}
-
-export function parseTab(value: string | string[] | undefined): PartnersTab {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return (PARTNERS_TABS as readonly string[]).includes(raw ?? '')
-    ? (raw as PartnersTab)
-    : 'discover';
-}
+/** States the fake API can answer with (like the old `?preview=` states). */
+export type FixtureState =
+  | 'default'
+  | 'loading'
+  | 'error'
+  | 'empty'
+  | 'unverified'
+  | 'limit'
+  | 'no-partners'
+  | 'no-timezone'
+  | 'no-schedule'
+  | 'no-exams';
 
 export const SAMPLE_EXAMS = [
   { id: 'final-frca', name: 'Final FRCA' },
@@ -105,7 +87,6 @@ export const SAMPLE_OPTIONS: {
 export const SAMPLE_RULES: PartnersRules = {
   pageSize: 6,
   sortOptions: ['best', 'online', 'sessions', 'newest'],
-  discoverDefaults: { matchSchedule: true, timezone: 'near', onlyMyCountry: true },
   nearTimezoneHours: 2,
   noteMaxLength: 300,
   requestExpiryDays: 7,
@@ -200,6 +181,7 @@ export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): Candi
     sessions: seed.sessions ?? 12,
     joinedAt: joinedAt(seed.joined ?? 0),
     examId: seed.examId ?? 'final-frca',
+    examName: SAMPLE_EXAMS.find((exam) => exam.id === (seed.examId ?? 'final-frca'))?.name ?? '',
     reasons: seed.reasons ?? [],
     relation,
   };
@@ -472,18 +454,3 @@ export function samplePartner(entry: PartnerSeed): Partner {
 }
 
 export const SAMPLE_PARTNERS: readonly Partner[] = SAMPLE_PARTNER_SEEDS.map(samplePartner);
-
-/** A profile for Messages' sample conversations (people you're connected with or who asked). */
-export function findProfile(id: string): CandidateProfile | undefined {
-  const partner = SAMPLE_PARTNER_SEEDS.find((entry) => entry.seed.id === id);
-  if (partner) {
-    return sampleProfile(partner.seed, 'connected', {
-      connectedSince: partner.since,
-      sessionsTogether: partner.sessions,
-    });
-  }
-  const request = SAMPLE_REQUEST_SEEDS.find((entry) => entry.seed.id === id);
-  if (request) return sampleProfile(request.seed, 'received');
-  const seed = SAMPLE_CANDIDATES.find((entry) => entry.id === id);
-  return seed ? sampleProfile(seed) : undefined;
-}

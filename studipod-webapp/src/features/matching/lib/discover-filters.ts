@@ -11,7 +11,7 @@ import type {
 } from '../api/contract';
 
 export type DiscoverFilters = {
-  /** The main exam to start with; nothing is listed, and no filter can be set, without one. */
+  /** One of My exams, or null for "All my exams" (where the list starts). */
   exam: string | null;
   matchSchedule: boolean;
   timezone: TimezoneRange;
@@ -24,30 +24,23 @@ export type DiscoverFilters = {
 };
 
 /**
- * Where the filters start, and where Reset goes back to: the main exam and the defaults set
- * on the admin dashboard. Filters the candidate can't use (no timezone, no exam days, no
- * home country) start off.
+ * Where the filters start, and where Reset goes back to: nothing filtered. Everyone on any of
+ * the candidate's exams ("All my exams"), any schedule, any timezone, every level, any
+ * language and every country. Nothing narrows the list until the candidate picks it.
  */
-export function defaultFilters(
-  overview: Pick<PartnersOverview, 'myExams' | 'rules' | 'homeCountry' | 'viewer'>,
-): DiscoverFilters {
-  const { matchSchedule, timezone, onlyMyCountry } = overview.rules.discoverDefaults;
-  const viewer = overview.viewer ?? { hasTimezone: true, hasSchedule: true };
+export function defaultFilters(): DiscoverFilters {
   return {
-    exam: overview.myExams[0]?.id ?? null,
-    matchSchedule: matchSchedule && viewer.hasSchedule,
-    timezone: viewer.hasTimezone ? timezone : 'any',
+    exam: null,
+    matchSchedule: false,
+    timezone: 'any',
     education: [],
     language: null,
-    country: onlyMyCountry && overview.homeCountry ? overview.homeCountry : null,
+    country: null,
   };
 }
 
-/** What Reset goes back to: the starting filters (main exam and admin defaults). */
-export const resetFilters = (defaults: DiscoverFilters): DiscoverFilters => ({
-  ...defaults,
-  education: [...defaults.education],
-});
+/** What Reset goes back to: the starting filters, with nothing applied. */
+export const resetFilters = (): DiscoverFilters => defaultFilters();
 
 function sameFilters(a: DiscoverFilters, b: DiscoverFilters): boolean {
   return (
@@ -62,18 +55,14 @@ function sameFilters(a: DiscoverFilters, b: DiscoverFilters): boolean {
 }
 
 /** True while there is nothing to reset: the starting filters and nothing typed in the search. */
-export function isAtStart(
-  filters: DiscoverFilters,
-  defaults: DiscoverFilters,
-  query = '',
-): boolean {
-  return query.trim() === '' && sameFilters(filters, resetFilters(defaults));
+export function isAtStart(filters: DiscoverFilters, query = ''): boolean {
+  return query.trim() === '' && sameFilters(filters, defaultFilters());
 }
 
 /**
- * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: the exam
- * (once chosen), the schedule, the timezone range, each level, a language and a country
- * ("My country" included).
+ * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: one exam
+ * (not "All my exams"), the schedule, the timezone range, each level, a language and a
+ * country ("My country" included). 0 at the start.
  */
 export function activeFilterCount(filters: DiscoverFilters): number {
   return (
@@ -86,15 +75,14 @@ export function activeFilterCount(filters: DiscoverFilters): number {
   );
 }
 
-/** The request for a page of Discover; null until an exam is chosen. */
+/** The request for a page of Discover; `examId` null asks for all of the candidate's exams. */
 export function discoverQuery(
   filters: DiscoverFilters,
   q: string,
   sort: SortOption,
   limit: number,
   offset = 0,
-): DiscoverQuery | null {
-  if (filters.exam === null) return null;
+): DiscoverQuery {
   return {
     examId: filters.exam,
     matchSchedule: filters.matchSchedule,

@@ -3,11 +3,12 @@ import type { UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 import { isoOfLabel } from '@/features/sessions/lib/session-dates';
 
 import type { HomeSummary } from '../api/contract';
-import type { HomeGroup, HomePartner } from './home-view';
+import type { HomeGroup } from './home-view';
 
 /**
  * Home's built-in sample: what development and tests without an API show, and what the
- * `?preview=` states show. With an API, Home reads the real data instead (see
+ * `?preview=` states show. It has no partner suggestions: Recommended partners only ever
+ * lists real people, so the sample shows its empty state. With an API, Home reads the real data instead (see
  * `docs/features/home-dashboard.md`). Times are worked out on the device, so they always
  * read in the viewer's timezone.
  */
@@ -20,62 +21,6 @@ export const SAMPLE_WEEK = { sessions: 3, practiceMinutes: 60, unreadConversatio
 
 /** The booking rules' default: Join opens this many minutes before the start. */
 export const JOIN_OPENS_BEFORE_MIN = 10;
-
-const SAMPLE_REASONS = {
-  in: {
-    reasons: [
-      'Same exam: Final FRCA',
-      'Free Tue & Thu evenings, like you',
-      'Strong in Physics, your weak area',
-    ],
-    reasonsShort: ['Same exam: Final FRCA', 'Free Tue & Thu evenings', 'Not weak in Physics'],
-  },
-  tw: {
-    reasons: ['Same exam: Final FRCA', 'Free weekend mornings', 'Same subject: Pharmacology'],
-  },
-  hl: { reasons: ['Same exam: Final FRCA', 'Same profession', 'Prefers 60-minute sessions'] },
-} as const;
-
-const samplePartner = (
-  id: keyof typeof SAMPLE_REASONS,
-  person: Pick<HomePartner, 'name' | 'firstName' | 'initials' | 'tone' | 'city' | 'match'>,
-): HomePartner => ({
-  ...person,
-  ...SAMPLE_REASONS[id],
-  id,
-  photoUrl: null,
-  profession: 'Medical doctor',
-  examId: 'gb-final-frca',
-  examName: SAMPLE_EXAM.name,
-  isRequested: false,
-});
-
-export const SAMPLE_PARTNERS: readonly HomePartner[] = [
-  samplePartner('in', {
-    name: 'Ifeoma Nwosu',
-    firstName: 'Ifeoma',
-    initials: 'IN',
-    tone: 'green',
-    city: 'Birmingham',
-    match: 93,
-  }),
-  samplePartner('tw', {
-    name: 'Tom Walker',
-    firstName: 'Tom',
-    initials: 'TW',
-    tone: 'brand',
-    city: 'Bristol',
-    match: 90,
-  }),
-  samplePartner('hl', {
-    name: 'Hannah Lewis',
-    firstName: 'Hannah',
-    initials: 'HL',
-    tone: 'rose',
-    city: 'Glasgow',
-    match: 87,
-  }),
-];
 
 const group = (id: string, name: string, initials: string, members: number): HomeGroup => ({
   id,
@@ -105,11 +50,6 @@ export const NEW_CANDIDATE_GROUPS_SHOWN = 6;
 export function sampleGroups(preview: HomePreview): readonly HomeGroup[] {
   if (preview === 'empty') return [];
   return isNewCandidatePreview(preview) ? GROUPS : GROUPS.slice(0, HOME_GROUPS_SHOWN);
-}
-
-/** Partner suggestions; none yet in the `empty` preview. */
-export function samplePartners(preview: HomePreview): readonly HomePartner[] {
-  return preview === 'empty' ? [] : SAMPLE_PARTNERS;
 }
 
 export const SAMPLE_PROFILE: HomeSummary['profile'] = { completion: 90, missing: ['photo'] };

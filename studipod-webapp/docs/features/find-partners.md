@@ -2,20 +2,25 @@
 
 Where a candidate finds study partners preparing for the same exam, connects with them,
 manages the partners they have and answers requests. Route `/partners`, inside the
-[app shell](app-shell.md). Code in `src/features/matching` (`components/` and
-`lib/sample-partners.ts`).
+[app shell](app-shell.md). Code in `src/features/matching` (`components/`, `api/` and
+`lib/`).
 
-**UI only.** Candidates, partners, requests and match scores are sample data. Connecting,
-accepting, declining, removing, blocking and reporting change the screen only and show
-their toasts; nothing is sent. A reload starts again from the sample account.
+**Only real people.** With the API, everything comes from `GET/POST /partners…`. There are
+no sample candidates anywhere in the app: the development mock (`NEXT_PUBLIC_AUTH_MOCK=true`)
+and builds without an API show Discover, My partners and Requests empty, the way a new
+account sees them. The unit tests bring their own made-up people in
+`tests/unit/features/matching/fixtures/`.
 
 ## Rules from the design
 
-- Discover only shows candidates for the chosen exam, and only exams in My exams can be
-  chosen. Best match is the default order.
+- Discover starts with everyone preparing for any of the candidate's exams ("All my exams"),
+  with nothing filtered. Each person appears once, scored on the exam they share that
+  matches best, and the card says which ("Matched on Final FRCA", shown when the candidate
+  has more than one exam). One exam from My exams can be picked instead. Best match is the
+  default order. People below the admin minimum score never appear.
 - Sort: Best match, Online now, Most sessions completed (each person's completed study
   sessions), Newest members. Ties go to the better match.
-- "Match my schedule" is on by default: people who share at least one of the candidate's
+- "Match my schedule" (off until picked): people who share at least one of the candidate's
   exam days and times (day and morning, afternoon or evening). People who picked no exam
   days are left out while it is on. Weekly availability isn't stored yet; when it is, an
   overlapping weekly window will count too.
@@ -55,16 +60,20 @@ schedule, timezone (Any, ± 2 hours, Same), educational level, language and coun
 search matches names, cities and subjects; the count line is announced when it changes.
 Show more adds six cards.
 
-- **Starting point and Reset.** The filters start on the main exam with the Discover
-  defaults from the admin dashboard (Matching › Configuration). Reset goes back there (it
-  never clears the exam) and is off while the filters are already there and nothing is
-  searched.
+- **Starting point and Reset.** Nothing is filtered until the candidate picks a filter:
+  exam "All my exams", schedule off, timezone Any, no educational level, any language and
+  all countries. "Filters · 0" and no chips. There are no admin defaults any more. Reset
+  goes back to exactly this and is off while the filters are already there and nothing is
+  searched. "All my exams" sends no `examId`.
+- **Exam.** "All my exams" first, then each exam in My exams. A chosen exam counts in
+  "Filters · N" and shows as a chip on phones; "All my exams" doesn't.
+- **No exams.** Without any exam in My exams, Discover shows "Add an exam to find partners"
+  with Go to My exams, and the filters are turned off with a link to My exams.
 - **Country.** One menu: "All countries", then "My country (United Kingdom)" when the
-  candidate has a home country, then the other countries. The admin "Start at My country"
-  default makes it start on My country. "My country" is sent as `country`, never together
-  with `onlyMyCountry`. A chosen country counts in "Filters · N" and shows as a chip on
-  phones.
-- **Language and Country choices** come from the chosen exam (`facets` in the Discover
+  candidate has a home country, then the other countries. "My country" is sent as
+  `country`, never together with `onlyMyCountry`. A chosen country counts in "Filters · N"
+  and shows as a chip on phones.
+- **Language and Country choices** come from the chosen exam, or all of them (`facets` in the Discover
   response: people passing the schedule, timezone and education filters, before language,
   country and the search), with how many people each in grey. The chosen value stays in
   the list even when nobody has it right now. Until the first page arrives the overview's
@@ -77,14 +86,14 @@ Show more adds six cards.
   your exam days in My exams to use this." (exam days are changed in My exams; there is no
   Availability page yet).
 
-The development mock (`NEXT_PUBLIC_AUTH_MOCK=true`) filters with the same rules, using the
-sample candidate's own timezone (GMT+0), home country (United Kingdom) and exam days.
-`?preview=no-timezone` and `?preview=no-schedule` show the turned-off states.
+When nothing matches, the empty state offers to loosen one thing at a time (clear the
+search, any level, other countries, any timezone, any schedule, All my exams) with how many
+people each brings back.
 
 Each card: avatar with the online dot, profession, city and timezone (left out when they
-gave none), match and online
-pills, why you match, usual times and Connect (then "Requested"). The name opens the
-profile.
+gave none), match and online pills, the exam they matched on (with several exams), why you
+match, usual times and Connect (then "Requested"). Connect asks about that exam. The name
+opens the profile.
 
 ## Popups
 
@@ -113,11 +122,13 @@ Requests: received requests with their note, View profile, Decline and Accept (t
 partner appears at the top of My partners, marked "New partner"); sent requests can be
 withdrawn.
 
-## Design states (`?preview=`)
+## Design states (`?preview=`, development mock only)
 
-`loading`, `error`, `empty` (no results, with ways to widen the search), `unverified`
-(email not verified), `limit` (weekly limit reached) and `no-partners`. Combine with
-`?tab=`, for example `/partners?tab=partners&preview=no-partners`.
+None of them shows people. `loading`, `error`, `unverified` (email not verified), `limit`
+(weekly limit reached), `no-timezone` and `no-schedule` (those filters turned off) and
+`no-exams` (the "add an exam" state). Combine with `?tab=`, for example
+`/partners?tab=requests&preview=limit`. The old `empty` and `no-partners` previews are gone:
+without sample people every list is already empty.
 
 ## Motion
 
@@ -134,8 +145,7 @@ it stops or becomes a plain fade with reduced motion.
 - On phones the Filters button sits beside the search as a square button with the count
   badge, so the pinned area stays short on small screens. Its spoken label still says
   "Filters, 3 applied".
-- Names are shown in full ("Ifeoma Nwosu"), here and everywhere else in the app.
-- The connected profile and the requests use the same sample profile shape as Discover.
+- Names are shown in full (first and last name), here and everywhere else in the app.
 
 ## Open questions
 

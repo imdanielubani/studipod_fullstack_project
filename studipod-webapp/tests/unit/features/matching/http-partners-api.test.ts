@@ -28,6 +28,7 @@ const CARD = {
   sessions: 0,
   joinedAt: '2026-03-01T00:00:00.000Z',
   examId: 'final-frca',
+  examName: 'Final FRCA',
   reasons: [{ kind: 'check', text: 'Same exam: Final FRCA' }],
   relation: 'none',
 };
@@ -70,6 +71,14 @@ describe('discoverSearch', () => {
     expect(params.has('country')).toBe(false);
   });
 
+  it('leaves the exam out for all my exams', () => {
+    const params = new URLSearchParams(
+      discoverSearch({ ...QUERY, examId: null, education: [], matchSchedule: false }),
+    );
+    expect(params.has('examId')).toBe(false);
+    expect(params.get('matchSchedule')).toBe('false');
+  });
+
   it('sends My country as the country and never onlyMyCountry as well', () => {
     const params = new URLSearchParams(discoverSearch({ ...QUERY, education: [], country: 'GB' }));
     expect(params.get('country')).toBe('GB');
@@ -89,6 +98,19 @@ describe('createHttpPartnersApi', () => {
     // An older API without facets: the overview's options are used instead.
     expect(page.facets).toBeNull();
     expect(call(fetch)[0]).toMatch(`${BASE}/partners/discover?examId=final-frca`);
+    expect(page.items[0]?.examName).toBe('Final FRCA');
+  });
+
+  it('reads all my exams, and a card from an older API without the exam name', async () => {
+    const { examName: _examName, ...older } = CARD;
+    const fetch = serve(200, { data: { total: 1, items: [older] } });
+    const page = await createHttpPartnersApi(BASE).discover({
+      ...QUERY,
+      examId: null,
+      education: [],
+    });
+    expect(call(fetch)[0]).toMatch(`${BASE}/partners/discover?matchSchedule=`);
+    expect(page.items[0]?.examName).toBe('');
   });
 
   it('reads the exam’s facets and a card without a timezone', async () => {
@@ -127,10 +149,10 @@ describe('createHttpPartnersApi', () => {
       hasSchedule: true,
     });
     serve(200, { data: overview });
-    expect((await createHttpPartnersApi(BASE).overview()).viewer).toEqual({
-      hasTimezone: true,
-      hasSchedule: true,
-    });
+    const older = await createHttpPartnersApi(BASE).overview();
+    expect(older.viewer).toEqual({ hasTimezone: true, hasSchedule: true });
+    // An older API's Discover defaults are dropped: Discover always starts with no filters.
+    expect(older.rules).not.toHaveProperty('discoverDefaults');
   });
 
   it('sends a connection request as JSON', async () => {

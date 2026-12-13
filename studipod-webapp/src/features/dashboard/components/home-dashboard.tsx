@@ -19,7 +19,6 @@ import {
   isNewCandidatePreview,
   nextSession,
   sampleGroups,
-  samplePartners,
   SAMPLE_EXAM,
   SAMPLE_PROFILE,
   SAMPLE_WEEK,
@@ -150,7 +149,7 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
             <LivePartnersCard examName={examName} />
           ) : (
             <PartnersCard
-              state={{ status: 'ready', partners: samplePartners(preview) }}
+              state={{ status: 'ready', partners: [] }}
               examName={examName}
               onSend={sampleSend}
             />

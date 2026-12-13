@@ -48,18 +48,13 @@ export type FacetOption = CodeOption & { count: number };
 /** The Language and Country choices for one exam (people passing the other filters). */
 export type DiscoverFacets = { languages: FacetOption[]; countries: FacetOption[] };
 
-export type DiscoverDefaults = {
-  matchSchedule: boolean;
-  timezone: TimezoneRange;
-  /** The Country choice starts at "My country". */
-  onlyMyCountry: boolean;
-};
-
-/** The rules set on the admin dashboard (Matching › Configuration) that the page follows. */
+/**
+ * The rules set on the admin dashboard (Matching › Configuration) that the page follows.
+ * There are no starting filters: Discover always opens with nothing filtered.
+ */
 export type PartnersRules = {
   pageSize: number;
   sortOptions: SortOption[];
-  discoverDefaults: DiscoverDefaults;
   /** "± N hours" for the near timezone range. */
   nearTimezoneHours: number;
   noteMaxLength: number;
@@ -107,7 +102,10 @@ export type CandidateCard = {
   isOnline: boolean;
   sessions: number;
   joinedAt: string;
+  /** The exam they matched on: the chosen one, or under "All my exams" the best shared one. */
   examId: string;
+  /** That exam's name; empty from an older API (look it up in My exams instead). */
+  examName: string;
   reasons: Reason[];
   relation: Relation;
 };
@@ -192,7 +190,8 @@ export type BlockedUser = {
 };
 
 export type DiscoverQuery = {
-  examId: string;
+  /** One of My exams, or null for "All my exams". */
+  examId: string | null;
   matchSchedule: boolean;
   timezone: TimezoneRange;
   education: string[];

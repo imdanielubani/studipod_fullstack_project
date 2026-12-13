@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { PageTransition } from '@/components/motion/page-transition';
 import { FindPartners } from '@/features/matching/components/find-partners';
-import { parsePreview, parseTab } from '@/features/matching/lib/sample-partners';
+import { parsePreview, parseTab } from '@/features/matching/lib/partners-routes';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Partners');

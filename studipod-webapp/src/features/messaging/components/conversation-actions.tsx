@@ -14,7 +14,6 @@ import {
 } from '@/features/matching/components/my-partners/partner-dialogs';
 import { ProfileDialog } from '@/features/matching/components/profile/profile-dialog';
 import { useCandidateProfile } from '@/features/matching/hooks/use-partners';
-import { findProfile } from '@/features/matching/lib/sample-partners';
 
 import {
   MESSAGE_DELETE_WINDOW_MS,
@@ -27,6 +26,7 @@ import {
 import { useLiveMessages } from '../hooks/use-live-messages';
 import type { MessagesProblem } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
+import { sampleConversationProfile } from '../lib/sample-profiles';
 import {
   clockTime,
   ME,
@@ -487,7 +487,11 @@ export function useConversationActions(
   const liveProfile = useCandidateProfile(isLive ? profileId : null);
   // You can only message people you're connected with.
   const profile = useMemo(() => {
-    const found = isLive ? liveProfile.data : profileId ? findProfile(profileId) : undefined;
+    const found = isLive
+      ? liveProfile.data
+      : profileId
+        ? sampleConversationProfile(profileId)
+        : undefined;
     return found ? { ...found, relation: 'connected' as const } : undefined;
   }, [isLive, liveProfile.data, profileId]);
   const profileStatus = !isLive

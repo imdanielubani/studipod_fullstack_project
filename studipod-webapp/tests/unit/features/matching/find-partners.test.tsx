@@ -25,16 +25,19 @@ import {
 import {
   parsePreview,
   parseTab,
-  type PartnersPreview,
+  PARTNERS_PREVIEWS,
   type PartnersTab,
-} from '@/features/matching/lib/sample-partners';
+} from '@/features/matching/lib/partners-routes';
 import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
 
-/** The design state the mock answers with; each test sets it before rendering. */
-let preview: PartnersPreview = 'default';
+import { createFakePartnersApi } from './fixtures/fake-partners-api';
+import type { FixtureState } from './fixtures/partner-people';
+
+/** The state the test API answers with; each test sets it before rendering. */
+let preview: FixtureState = 'default';
 const partnersApi: { current: PartnersApi } = {
-  current: createMockPartnersApi({ latencyMs: 0, preview: () => preview }),
+  current: createFakePartnersApi({ latencyMs: 0, preview: () => preview }),
 };
 
 vi.mock('@/features/matching/api', async (importOriginal) => {
@@ -66,9 +69,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/partners',
 }));
 
-function renderPage(state: PartnersPreview = 'default', tab: PartnersTab = 'discover') {
+function renderPage(state: FixtureState = 'default', tab: PartnersTab = 'discover') {
   preview = state;
-  partnersApi.current = createMockPartnersApi({ latencyMs: 0, preview: () => preview });
+  partnersApi.current = createFakePartnersApi({ latencyMs: 0, preview: () => preview });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } },
   });
@@ -112,58 +115,54 @@ beforeEach(() => {
 });
 
 describe('filters', () => {
-  const overview = {
-    homeCountry: 'GB',
-    viewer: { hasTimezone: true, hasSchedule: true },
-    myExams: [{ id: 'final-frca', name: 'Final FRCA' }],
-    rules: { discoverDefaults: { matchSchedule: true, timezone: 'near', onlyMyCountry: true } },
-  } as Parameters<typeof defaultFilters>[0];
-
-  it('start on the main exam and the defaults set on the admin dashboard', () => {
-    const filters = defaultFilters(overview);
-    expect(filters).toMatchObject({
-      exam: 'final-frca',
-      timezone: 'near',
+  it('start with nothing filtered: all my exams and no filter counted', () => {
+    const filters = defaultFilters();
+    expect(filters).toEqual({
+      exam: null,
+      matchSchedule: false,
+      timezone: 'any',
+      education: [],
       language: null,
-      country: 'GB',
+      country: null,
     });
-    // Exam, schedule, timezone and My country.
-    expect(activeFilterCount(filters)).toBe(4);
-    expect(activeFilterCount({ ...filters, education: ['doctorate'], language: 'en' })).toBe(6);
-    expect(activeFilterCount({ ...filters, country: null })).toBe(3);
+    expect(activeFilterCount(filters)).toBe(0);
+    // One chosen exam counts; "All my exams" doesn't.
+    expect(activeFilterCount({ ...filters, exam: 'final-frca' })).toBe(1);
+    expect(
+      activeFilterCount({ ...filters, education: ['doctorate'], language: 'en', country: 'GB' }),
+    ).toBe(3);
   });
 
-  it('start with the filters the candidate can’t use turned off', () => {
-    const missing = defaultFilters({
-      ...overview,
-      homeCountry: '',
-      viewer: { hasTimezone: false, hasSchedule: false },
-    });
-    expect(missing).toMatchObject({ matchSchedule: false, timezone: 'any', country: null });
-  });
-
-  it('ask for nothing until an exam is chosen, and send My country as the country', () => {
-    expect(discoverQuery({ ...defaultFilters(overview), exam: null }, '', 'best', 6)).toBeNull();
-    const query = discoverQuery(defaultFilters(overview), ' Leeds ', 'best', 6);
-    expect(query).toMatchObject({
-      examId: 'final-frca',
-      country: 'GB',
+  it('ask for all my exams without an exam, and send My country as the country', () => {
+    const all = discoverQuery(defaultFilters(), ' Leeds ', 'best', 6);
+    expect(all).toMatchObject({
+      examId: null,
+      matchSchedule: false,
+      timezone: 'any',
+      country: null,
       q: 'Leeds',
       offset: 0,
       limit: 6,
     });
-    expect(query).not.toHaveProperty('onlyMyCountry');
+    const mine = discoverQuery(
+      { ...defaultFilters(), exam: 'final-frca', country: 'GB' },
+      '',
+      'best',
+      6,
+    );
+    expect(mine).toMatchObject({ examId: 'final-frca', country: 'GB' });
+    expect(mine).not.toHaveProperty('onlyMyCountry');
   });
 
-  it('reset to the starting filters and are at the start only there, with nothing searched', () => {
-    const defaults = defaultFilters(overview);
-    expect(resetFilters(defaults)).toEqual(defaults);
-    expect(isAtStart(defaults, defaults)).toBe(true);
-    expect(isAtStart(resetFilters(defaults), defaults)).toBe(true);
-    expect(isAtStart({ ...defaults, education: ['doctorate'] }, defaults)).toBe(false);
-    expect(isAtStart({ ...defaults, country: null }, defaults)).toBe(false);
-    expect(isAtStart({ ...defaults, exam: null }, defaults)).toBe(false);
-    expect(isAtStart(defaults, defaults, 'Leeds')).toBe(false);
+  it('reset to nothing filtered and are at the start only there, with nothing searched', () => {
+    const start = defaultFilters();
+    expect(resetFilters()).toEqual(start);
+    expect(isAtStart(start)).toBe(true);
+    expect(isAtStart({ ...start, education: ['doctorate'] })).toBe(false);
+    expect(isAtStart({ ...start, country: 'GB' })).toBe(false);
+    expect(isAtStart({ ...start, exam: 'final-frca' })).toBe(false);
+    expect(isAtStart({ ...start, timezone: 'near' })).toBe(false);
+    expect(isAtStart(start, 'Leeds')).toBe(false);
   });
 
   it('keep the chosen language in the menu even when nobody has it now', () => {
@@ -214,14 +213,18 @@ describe('filters', () => {
   it('fall back to safe defaults for unknown URL values', () => {
     expect(parsePreview('nonsense')).toBe('default');
     expect(parsePreview(['limit'])).toBe('limit');
+    expect(parsePreview('no-exams')).toBe('no-exams');
+    // The old people previews are gone with the sample people.
+    expect(parsePreview('no-partners')).toBe('default');
+    expect(parsePreview('empty')).toBe('default');
     expect(parseTab('requests')).toBe('requests');
     expect(parseTab(undefined)).toBe('discover');
   });
 });
 
-describe('the development mock filters like the backend', () => {
+describe('the development mock has nobody in Find partners', () => {
   const BASE: DiscoverQuery = {
-    examId: 'final-frca',
+    examId: null,
     matchSchedule: false,
     timezone: 'any',
     education: [],
@@ -232,66 +235,64 @@ describe('the development mock filters like the backend', () => {
     offset: 0,
     limit: 50,
   };
-  const pageFor = (query: Partial<DiscoverQuery>, state: PartnersPreview = 'default') =>
-    createMockPartnersApi({ latencyMs: 0, preview: () => state }).discover({
-      ...BASE,
-      ...query,
+
+  it('lists no candidates, partners or requests in any state', async () => {
+    for (const state of PARTNERS_PREVIEWS.filter(
+      (entry) => entry !== 'loading' && entry !== 'error',
+    )) {
+      const api = createMockPartnersApi({ latencyMs: 0, preview: () => state });
+      expect(await api.discover(BASE)).toEqual({
+        total: 0,
+        items: [],
+        facets: { languages: [], countries: [] },
+      });
+      expect(await api.discover({ ...BASE, examId: 'final-frca' })).toMatchObject({ total: 0 });
+      expect(await api.listPartners()).toEqual([]);
+      expect(await api.listRequests()).toEqual({ received: [], sent: [] });
+      const overview = await api.overview();
+      expect(overview.counts).toEqual({ partners: 0, received: 0 });
+      expect(overview.rules).not.toHaveProperty('discoverDefaults');
+    }
+  });
+
+  it('has no exams in the no-exams state and refuses profiles of people it doesn’t have', async () => {
+    const api = createMockPartnersApi({ latencyMs: 0, preview: () => 'no-exams' });
+    expect((await api.overview()).myExams).toEqual([]);
+    await expect(api.profile('ifeoma')).rejects.toMatchObject({
+      code: PARTNERS_ERROR_CODES.notFound,
     });
-  const idsFor = async (query: Partial<DiscoverQuery>, state?: PartnersPreview) =>
-    (await pageFor(query, state)).items.map((card) => card.id);
-
-  it('compares timezones with the candidate’s own and leaves out people without one', async () => {
-    const same = await idsFor({ timezone: 'same' });
-    expect(same).not.toContain('oluwaseun');
-    expect(same).not.toContain('mei');
-    const near = await idsFor({ timezone: 'near' });
-    expect(near).toContain('oluwaseun');
-    expect(near).not.toContain('mei');
-    // Without a timezone of their own, the filter is ignored.
-    expect(await idsFor({ timezone: 'same' }, 'no-timezone')).toContain('mei');
-    const mei = (await pageFor({})).items.find((card) => card.id === 'mei');
-    expect(mei).toMatchObject({ gmtOffset: null, localTime: '' });
+    await expect(
+      api.sendRequest({ recipientId: 'ifeoma', examId: 'final-frca' }),
+    ).rejects.toMatchObject({ code: PARTNERS_ERROR_CODES.notFound });
   });
 
-  it('matches the schedule on a shared exam day, leaving out people who picked none', async () => {
-    const matched = await idsFor({ matchSchedule: true });
-    expect(matched).toContain('ifeoma');
-    expect(matched).not.toContain('niamh');
-    expect(matched).not.toContain('oluwaseun');
-    expect(await idsFor({ matchSchedule: true }, 'no-schedule')).toContain('niamh');
-  });
-
-  it('filters by country and lists the exam’s own languages and countries', async () => {
-    expect(await idsFor({ country: 'IE' })).toEqual(['niamh']);
-    const page = await pageFor({ country: 'IE' });
-    expect(page.facets?.countries).toEqual([
-      { code: 'IE', label: 'Ireland', count: 1 },
-      { code: 'NG', label: 'Nigeria', count: 1 },
-      { code: 'GB', label: 'United Kingdom', count: 6 },
+  it('keeps Settings › Blocked users, which isn’t a Find partners list', async () => {
+    const api = createMockPartnersApi({ latencyMs: 0, preview: () => 'default' });
+    expect((await api.listBlocks()).map((entry) => entry.name)).toEqual([
+      'Lucas Moreau',
+      'Olivia Grant',
     ]);
-    expect(page.facets?.languages.map((entry) => entry.code)).toEqual(['en', 'ig', 'yo']);
-    const primary = await pageFor({ examId: 'primary-frca' });
-    expect(primary.facets?.countries).toEqual([{ code: 'GB', label: 'United Kingdom', count: 1 }]);
   });
 
-  it('never shows someone who hides their status as online', async () => {
-    const cards = (await pageFor({ sort: 'online' })).items;
-    expect(cards.find((card) => card.id === 'tom')?.isOnline).toBe(false);
-    expect(cards.filter((card) => card.isOnline).map((card) => card.id)).toEqual(['ifeoma']);
-    expect(cards[0]?.id).toBe('ifeoma');
-  });
-
-  it('sorts by sessions completed, then best match', async () => {
-    expect(await idsFor({ sort: 'sessions' })).toEqual([
-      'ifeoma',
-      'james',
-      'hannah',
-      'niamh',
-      'tom',
-      'aisha',
-      'oluwaseun',
-      'mei',
-    ]);
+  it('shows the empty Discover on the page, with nothing filtered', async () => {
+    preview = 'default';
+    partnersApi.current = createMockPartnersApi({ latencyMs: 0, preview: () => 'default' });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <NextIntlClientProvider locale="en-GB" messages={messages} timeZone="Europe/London">
+          <FindPartners initialTab="discover" />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('heading', { name: 'No candidates yet' })).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Candidates' })).toBeNull();
+    // Nothing is filtered, so there is nothing to clear.
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull();
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    expect(within(column).getByRole('button', { name: /^Exam/ }).textContent).toContain(
+      'All my exams',
+    );
   });
 });
 
@@ -307,18 +308,66 @@ describe('Discover', () => {
     expect(screen.getByText('Strong in Physics, your weak area')).toBeTruthy();
   });
 
+  it('starts with everyone on all my exams, nothing filtered, each card naming its exam', async () => {
+    const discover = vi.fn();
+    renderPage();
+    const fake = partnersApi.current;
+    partnersApi.current = {
+      ...fake,
+      discover: (query) => {
+        discover(query);
+        return fake.discover(query);
+      },
+    };
+    const list = await findCards();
+    expect(discover.mock.calls[0]?.[0]).toMatchObject({
+      examId: null,
+      matchSchedule: false,
+      timezone: 'any',
+      education: [],
+      language: null,
+      country: null,
+    });
+    expect(screen.getByText(/^Showing 6 of 9/)).toBeTruthy();
+    expect(within(list).getAllByText('Matched on Final FRCA').length).toBeGreaterThan(0);
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    expect(await optionsOf(column, /^Exam/)).toEqual([
+      'All my exams',
+      'Final FRCA',
+      'Primary FRCA',
+    ]);
+    fireEvent.click(
+      screen.getAllByRole('option').find((option) => option.textContent?.includes('Primary FRCA'))!,
+    );
+    expect(await screen.findByText(/^Showing 1 of 1/)).toBeTruthy();
+    expect(screen.getByText('Priya Sharma')).toBeTruthy();
+    expect(screen.getByText('Matched on Primary FRCA')).toBeTruthy();
+  });
+
+  it('shows the add an exam state without any exam in My exams', async () => {
+    renderPage('no-exams');
+    expect(
+      await screen.findByRole('heading', { name: 'Add an exam to find partners' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to My exams' }).getAttribute('href')).toBe(
+      '/my-exams',
+    );
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    // The fieldset turns them all off.
+    expect(within(column).getByRole('checkbox', { name: 'Doctorate' }).matches(':disabled')).toBe(
+      true,
+    );
+    expect(within(column).getByRole('link', { name: 'My exams' })).toBeTruthy();
+  });
+
   it('loads the next page with Show more', async () => {
     renderPage();
     await findCards();
-    const column = screen.getByRole('complementary', { name: 'Filters' });
-    fireEvent.click(within(column).getByRole('checkbox', { name: 'Match my schedule' }));
-    fireEvent.click(within(column).getByRole('radio', { name: 'Any' }));
-    await choose(column, /^Country/, 'All countries');
     const more = await screen.findByRole('button', { name: 'Show more' });
     expect(cardsIn(screen.getByRole('list', { name: 'Candidates' }))).toHaveLength(6);
     fireEvent.click(more);
     await waitFor(() =>
-      expect(cardsIn(screen.getByRole('list', { name: 'Candidates' }))).toHaveLength(8),
+      expect(cardsIn(screen.getByRole('list', { name: 'Candidates' }))).toHaveLength(9),
     );
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
@@ -442,6 +491,9 @@ describe('Discover', () => {
 
   it('suggests how to widen the search when nothing matches', async () => {
     renderPage('empty');
+    await findCards();
+    const column = screen.getByRole('complementary', { name: 'Filters' });
+    await choose(column, /^Country/, 'My country (United Kingdom)');
     expect(
       await screen.findByRole('heading', { name: 'No candidates match these filters' }),
     ).toBeTruthy();
@@ -513,29 +565,33 @@ describe('Filters: Reset', () => {
   });
 });
 
-describe('Filters: Reset goes back to the defaults', () => {
-  it('puts back the main exam and the admin defaults, then turns off', async () => {
+describe('Filters: Reset goes back to nothing filtered', () => {
+  it('puts back all my exams and no filters, then turns off', async () => {
     renderPage();
     await findCards();
     const column = screen.getByRole('complementary', { name: 'Filters' });
     const reset = within(column).getByRole('button', { name: 'Reset' });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+    await choose(column, /^Exam/, 'Final FRCA');
     fireEvent.click(within(column).getByRole('checkbox', { name: 'Doctorate' }));
-    fireEvent.click(within(column).getByRole('radio', { name: 'Any' }));
-    await choose(column, /^Country/, 'All countries');
+    fireEvent.click(within(column).getByRole('radio', { name: 'Same' }));
+    await choose(column, /^Country/, 'My country (United Kingdom)');
     expect((reset as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(reset);
     expect((reset as HTMLButtonElement).disabled).toBe(true);
     const doctorate = within(column).getByRole('checkbox', { name: 'Doctorate' });
     expect((doctorate as HTMLInputElement).checked).toBe(false);
-    expect(
-      (within(column).getByRole('radio', { name: '± 2 hours' }) as HTMLInputElement).checked,
-    ).toBe(true);
-    expect(within(column).getByRole('button', { name: /^Country/ }).textContent).toContain(
-      'My country (United Kingdom)',
+    expect((within(column).getByRole('radio', { name: 'Any' }) as HTMLInputElement).checked).toBe(
+      true,
     );
-    expect(await findCards()).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Choose an exam to see partners' })).toBeNull();
+    expect(within(column).getByRole('button', { name: /^Country/ }).textContent).toContain(
+      'All countries',
+    );
+    expect(within(column).getByRole('button', { name: /^Exam/ }).textContent).toContain(
+      'All my exams',
+    );
+    expect(await screen.findByText(/^Showing 6 of 9/)).toBeTruthy();
   });
 
   it('labels the near timezone with the hours set on the admin dashboard', async () => {
@@ -555,44 +611,50 @@ describe('Filters: Reset goes back to the defaults', () => {
     const resets = within(panel).getAllByRole('button', { name: 'Reset' });
     fireEvent.click(resets.at(-1)!);
     resets.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(true));
-    const show = await within(panel).findByRole('button', { name: 'Show 5 candidates' });
+    const show = await within(panel).findByRole('button', { name: 'Show 9 candidates' });
     expect((show as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
 describe('Filters: country, schedule and timezone', () => {
-  it('counts My country in Filters · N and shows it as a chip on phones', async () => {
+  it('starts at Filters · 0 with no chips, then counts My country and shows it as a chip', async () => {
     globalThis.__mediaMatches = false;
     renderPage();
     await findCards();
+    expect(screen.queryByRole('list', { name: 'Applied filters' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 0 applied' }));
+    const panel = screen.getByRole('dialog', { name: 'Filters' });
+    await choose(panel, /^Country/, 'My country (United Kingdom)');
+    fireEvent.click(await within(panel).findByRole('button', { name: /^Show \d+ candidates$/ }));
+    expect(await screen.findByRole('button', { name: 'Filters, 1 applied' })).toBeTruthy();
     const chips = screen.getByRole('list', { name: 'Applied filters' });
     expect(within(chips).getByText('My country (United Kingdom)')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Filters, 4 applied' }));
-    const panel = screen.getByRole('dialog', { name: 'Filters' });
-    await choose(panel, /^Country/, 'All countries');
-    fireEvent.click(await within(panel).findByRole('button', { name: /^Show \d+ candidates$/ }));
-    expect(await screen.findByRole('button', { name: 'Filters, 3 applied' })).toBeTruthy();
-    expect(screen.queryByText('My country (United Kingdom)')).toBeNull();
   });
 
-  it('offers All countries, My country, then only the exam’s own countries and languages', async () => {
+  it('offers All countries, My country, then the countries and languages on my exams', async () => {
     renderPage();
     await findCards();
     const column = screen.getByRole('complementary', { name: 'Filters' });
     expect(await optionsOf(column, /^Country/)).toEqual([
       'All countries',
       'My country (United Kingdom)',
+      'Ireland',
+      'Nigeria',
     ]);
     fireEvent.click(within(column).getByRole('button', { name: /^Country/ }));
-    fireEvent.click(within(column).getByRole('radio', { name: 'Any' }));
-    fireEvent.click(within(column).getByRole('checkbox', { name: 'Match my schedule' }));
-    // Yoruba comes in with Oluwaseun, who has no exam days (country isn't counted in facets).
-    expect(await screen.findByText(/^Showing 6 of 6/)).toBeTruthy();
     expect(await optionsOf(column, /^Language/)).toEqual([
       'Any language',
       'English',
       'Igbo',
       'Yoruba',
+    ]);
+    fireEvent.click(within(column).getByRole('button', { name: /^Language/ }));
+    // One exam narrows them to that exam's people.
+    await choose(column, /^Exam/, 'Primary FRCA');
+    expect(await screen.findByText(/^Showing 1 of 1/)).toBeTruthy();
+    expect(await optionsOf(column, /^Country/)).toEqual([
+      'All countries',
+      'My country (United Kingdom)',
     ]);
   });
 

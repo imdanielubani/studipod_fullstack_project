@@ -5,7 +5,7 @@ import type { KeyboardEvent } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
 
-import { PARTNERS_TABS, type PartnersTab } from '../lib/sample-partners';
+import { PARTNERS_TABS, type PartnersTab } from '../lib/partners-routes';
 
 type PartnersTabsProps = {
   value: PartnersTab;

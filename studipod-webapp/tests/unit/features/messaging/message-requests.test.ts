@@ -181,15 +181,15 @@ describe('message requests and files › sample API', () => {
     });
   });
 
-  it('sends one message to someone who isn’t a partner, words only, then waits', async () => {
+  it('sends one message to someone in a group who isn’t a partner, words only, then waits', async () => {
     const { api, run } = sampleApi();
-    const started = await run(api.start('ifeoma'));
+    const started = await run(api.start('kwame'));
     expect(started.request).toEqual({ fromMe: true });
     const file = new File(['%PDF-'], 'plan.pdf', { type: 'application/pdf' });
     await expect(run(api.sendFile(started.id, file))).rejects.toMatchObject({
       code: MESSAGES_ERROR_CODES.fileNotAllowed,
     });
-    await run(api.send(started.id, 'Hi Ifeoma, shall we revise together?'));
+    await run(api.send(started.id, 'Hi Kwame, shall we revise together?'));
     await expect(run(api.send(started.id, 'Are you there?'))).rejects.toMatchObject({
       code: MESSAGES_ERROR_CODES.notAllowed,
     });

@@ -9,7 +9,9 @@ groups and their profile. Route `/home`, inside the [app shell](app-shell.md). C
 With an API (or its development mock, `NEXT_PUBLIC_AUTH_MOCK=true`), every card reads the real
 thing through the feature that owns it; nothing on Home is made up. Without one (development
 and tests), and for every `?preview=` state, Home shows the built-in sample in
-`lib/sample-home.ts`.
+`lib/sample-home.ts`. The sample has no partner suggestions (only real people are ever
+suggested), so Recommended partners shows its empty card there; in the development mock it
+is empty too, as the mock has no Find partners people.
 
 | Card or figure          | Source                                                                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -18,7 +20,7 @@ and tests), and for every `?preview=` state, Home shows the built-in sample in
 | Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined                 |
 | Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                                |
 | Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                             |
-| Recommended partners    | Find partners Discover: the main exam, the admin dashboard's defaults, best match first, three with their reasons      |
+| Recommended partners    | Find partners Discover as it opens: all my exams, nothing filtered, best match first, three with their reasons         |
 | Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners            |
 | Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                            |
 | Study groups            | Groups Discover (`GET /groups/discover`): open groups for their exams, biggest first; Join is `POST /groups/{id}/join` |
@@ -59,7 +61,9 @@ window, so a collapsed or expanded sidebar is handled for free.
   limit opens the same popup as Find partners; an existing request, a recent decline or an
   unverified email are explained in a toast and Connect stays. On a touch screen the popup
   opens without putting the cursor in the message, so the keyboard only appears when they
-  tap it. With no suggestions yet: "No partner suggestions yet" and Browse partners.
+  tap it. With no suggestions yet (or no exams): "No partner suggestions yet" and Browse
+  partners. The suggestions are Discover's unfiltered list over all of the candidate's
+  exams; each asks about the exam it matched on.
 - **Profile completion**: ring, how much is left, and a link to the first missing item
   (tablet and desktop). A missing onboarding step opens that step and returns to setup
   complete; a missing photo opens the photo upload. At 100%: "Your profile is complete."
@@ -91,16 +95,16 @@ centred card on every size, phones included.
 All states from the design can be reviewed with `?preview=` (on the sample data, whatever
 the API):
 
-| Preview   | Shows                                                          |
-| --------- | -------------------------------------------------------------- |
-| (none)    | Default                                                        |
-| `soon`    | Next session starts in 8 minutes: Join now                     |
-| `new`     | New candidate: zero tiles, empty next session, six groups      |
-| `empty`   | New candidate with no partner suggestions or groups yet        |
-| `intro`   | New candidate's first visit: welcome popup and the tour        |
-| `tour`    | The usual Home with the intro replayed (nothing is saved)      |
-| `error`   | Sessions failed to load: error inside that card with Try again |
-| `loading` | Skeletons (also the route's `loading.tsx`)                     |
+| Preview   | Shows                                                            |
+| --------- | ---------------------------------------------------------------- |
+| (none)    | Default                                                          |
+| `soon`    | Next session starts in 8 minutes: Join now                       |
+| `new`     | New candidate: zero tiles, empty next session, six groups        |
+| `empty`   | New candidate with no groups yet (no partner suggestions either) |
+| `intro`   | New candidate's first visit: welcome popup and the tour          |
+| `tour`    | The usual Home with the intro replayed (nothing is saved)        |
+| `error`   | Sessions failed to load: error inside that card with Try again   |
+| `loading` | Skeletons (also the route's `loading.tsx`)                       |
 
 Email not verified needs no preview: when the session says the email isn't verified, the
 shell shows its banner and Book a session is disabled.

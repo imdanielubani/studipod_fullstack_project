@@ -88,8 +88,8 @@ function examNameOf(overview: PartnersOverview, examId: string, fallback: string
 }
 
 /**
- * Recommended partners from Discover (the main exam, the defaults set on the admin
- * dashboard, best match first). Connect sends a real request; the weekly limit opens the
+ * Recommended partners from Discover as it opens: all of the candidate's exams, nothing
+ * filtered, best match first. Each card names the exam it matched on. Connect sends a real request; the weekly limit opens the
  * same popup as Find partners, and other refusals say why in a toast.
  */
 export function LivePartnersCard({ examName }: { examName: string }) {
@@ -98,16 +98,14 @@ export function LivePartnersCard({ examName }: { examName: string }) {
   const sendRequest = useSendRequest();
   const [isLimitOpen, setIsLimitOpen] = useState(false);
   const data = overview.data;
-  const examId = data?.myExams[0]?.id ?? null;
+  const hasExams = (data?.myExams.length ?? 0) > 0;
   const query =
-    data && examId
-      ? discoverQuery({ ...defaultFilters(data), exam: examId }, '', 'best', PARTNERS_SHOWN)
-      : null;
+    data && hasExams ? discoverQuery(defaultFilters(), '', 'best', PARTNERS_SHOWN) : null;
   const discover = useDiscover(query);
 
   let state: PartnersState = { status: 'loading' };
   if (overview.isError && !data) state = { status: 'error', retry: () => void overview.refetch() };
-  else if (data && !examId) state = { status: 'ready', partners: [] };
+  else if (data && !hasExams) state = { status: 'ready', partners: [] };
   else if (discover.isError && !discover.data) {
     state = { status: 'error', retry: () => void discover.refetch() };
   } else if (data && discover.data) {
@@ -117,7 +115,9 @@ export function LivePartnersCard({ examName }: { examName: string }) {
       partners: cards
         .filter((card) => card.relation === 'none' || card.relation === 'requested')
         .slice(0, PARTNERS_SHOWN)
-        .map((card) => partnerFromCard(card, examNameOf(data, card.examId, examName))),
+        .map((card) =>
+          partnerFromCard(card, card.examName || examNameOf(data, card.examId, examName)),
+        ),
     };
   }
 

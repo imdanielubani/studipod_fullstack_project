@@ -94,7 +94,6 @@ const OVERVIEW = {
   rules: {
     pageSize: 12,
     sortOptions: ['best'],
-    discoverDefaults: { matchSchedule: false, timezone: 'any', onlyMyCountry: false },
     nearTimezoneHours: 3,
     noteMaxLength: 200,
     requestExpiryDays: 14,
@@ -122,6 +121,7 @@ function card(id: string, name: string, changes: Partial<CandidateCard> = {}): C
     sessions: 2,
     joinedAt: '2026-10-01T00:00:00.000Z',
     examId: 'gb-final-frca',
+    examName: 'Final FRCA',
     reasons: [{ kind: 'check', text: 'Same exam: Final FRCA' }],
     relation: 'none',
     ...changes,
@@ -209,9 +209,42 @@ describe('Home with the API', () => {
     expect(screen.getByRole('button', { name: 'Request sent to Tom Walker' })).toBeTruthy();
     expect(screen.queryByText('Hannah Lewis')).toBeNull();
     expect(screen.getAllByText('Same exam: Final FRCA').length).toBeGreaterThan(0);
+    // The same unfiltered list Discover opens with: all my exams, nothing filtered.
     expect(partnersApi.discover).toHaveBeenCalledWith(
-      expect.objectContaining({ examId: 'gb-final-frca', sort: 'best', limit: 3 }),
+      expect.objectContaining({
+        examId: null,
+        matchSchedule: false,
+        timezone: 'any',
+        education: [],
+        language: null,
+        country: null,
+        q: '',
+        sort: 'best',
+        limit: 3,
+      }),
     );
+  });
+
+  it('names the exam each suggestion matched on in the request', async () => {
+    partnersApi.discover.mockResolvedValue({
+      total: 1,
+      facets: null,
+      items: [card('u-4', 'Priya Sharma', { examId: 'gb-primary-frca', examName: 'Primary FRCA' })],
+    });
+    renderLive(<LivePartnersCard examName="Final FRCA" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect with Priya Sharma' }));
+    const dialog = screen.getByRole('dialog', { name: 'Connect with Priya Sharma' });
+    expect((within(dialog).getByRole('textbox') as HTMLTextAreaElement).value).toContain(
+      'Primary FRCA',
+    );
+  });
+
+  it('shows no suggestions and doesn’t ask Discover without any exam', async () => {
+    partnersApi.overview.mockResolvedValue({ ...OVERVIEW, myExams: [] });
+    renderLive(<LivePartnersCard examName="Final FRCA" />);
+    await waitFor(() => expect(partnersApi.overview).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /^Connect with/ })).toBeNull();
+    expect(partnersApi.discover).not.toHaveBeenCalled();
   });
 
   it('sends a real request with the message', async () => {

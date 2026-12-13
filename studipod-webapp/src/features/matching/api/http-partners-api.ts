@@ -9,7 +9,6 @@ import {
   RATINGS,
   RELATIONS,
   SORT_OPTIONS,
-  TIMEZONE_RANGES,
   type BlockedUser,
   type CandidateCard,
   type CandidateProfile,
@@ -67,9 +66,10 @@ const cardSchema = z.object({
   sessions: z.number().int().nonnegative(),
   joinedAt: isoDate,
   examId: z.string(),
+  examName: z.string().default(''),
   reasons: z.array(z.object({ kind: z.enum(['check', 'time']), text: z.string() })),
   relation: z.enum(RELATIONS),
-}) satisfies z.ZodType<CandidateCard>;
+}) satisfies z.ZodType<CandidateCard, unknown>;
 
 const profileSchema = cardSchema.extend({
   specialty: z.string(),
@@ -89,7 +89,7 @@ const profileSchema = cardSchema.extend({
   requestId: z.string().nullable(),
   // Older APIs leave it out: only partners can be messaged there.
   canMessage: z.boolean().default(false),
-}) satisfies z.ZodType<CandidateProfile>;
+}) satisfies z.ZodType<CandidateProfile, unknown>;
 
 const requestPersonSchema = cardSchema.pick({
   id: true,
@@ -147,11 +147,6 @@ export const overviewSchema = z.object({
   rules: z.object({
     pageSize: z.number().int().positive(),
     sortOptions: z.array(z.enum(SORT_OPTIONS)),
-    discoverDefaults: z.object({
-      matchSchedule: z.boolean(),
-      timezone: z.enum(TIMEZONE_RANGES),
-      onlyMyCountry: z.boolean(),
-    }),
     nearTimezoneHours: z.number().int().positive(),
     noteMaxLength: z.number().int().positive(),
     requestExpiryDays: z.number().int().positive(),
@@ -191,12 +186,13 @@ const blockSchema = z.object({
 }) satisfies z.ZodType<BlockedUser, unknown>;
 
 /**
- * Only the filters in use go into the URL; lists are comma-separated. "My country" is sent
- * as `country` (never `onlyMyCountry` as well, so the two can't clash).
+ * Only the filters in use go into the URL; lists are comma-separated. "All my exams" leaves
+ * `examId` out. "My country" is sent as `country` (never `onlyMyCountry` as well, so the two
+ * can't clash).
  */
 export function discoverSearch(query: DiscoverQuery): string {
   const params = new URLSearchParams({
-    examId: query.examId,
+    ...(query.examId === null ? {} : { examId: query.examId }),
     matchSchedule: String(query.matchSchedule),
     timezone: query.timezone,
     sort: query.sort,
