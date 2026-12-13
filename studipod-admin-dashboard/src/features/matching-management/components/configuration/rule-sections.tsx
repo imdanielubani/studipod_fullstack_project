@@ -81,15 +81,15 @@ export function DiscoverSection({ draft, update, errors, canManage, index }: Sec
     >
       <div className="flex flex-col gap-4 rounded-lg border border-line p-4">
         <SwitchField
-          label="Match my onboarding schedule"
-          description="Starts with people whose exam days and times overlap with theirs."
+          label="Match my schedule"
+          description="Starts with people who share at least one of their exam days and times. Off for candidates who picked none."
           checked={defaults.matchSchedule}
           onChange={(matchSchedule) => setDefault({ matchSchedule })}
           disabled={!canManage}
         />
         <SwitchField
-          label="Only my country"
-          description="Starts with people in the candidate’s own country."
+          label="Start at My country"
+          description="The Country filter starts at the candidate’s own country. They can choose another or All countries."
           checked={defaults.onlyMyCountry}
           onChange={(onlyMyCountry) => setDefault({ onlyMyCountry })}
           disabled={!canManage}

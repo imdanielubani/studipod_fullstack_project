@@ -41,9 +41,17 @@ describe('EmailTemplatesPage', () => {
     expect(screen.getByRole('region', { name: 'Your account' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Catalogue requests' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Alerts for Super Admins' })).toBeNull();
-    expect(screen.getByRole('link', { name: /Verify email/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Verify email(?! reminder)/ })).toHaveAttribute(
       'href',
       '/settings/email-templates/candidate.verify-email',
+    );
+    expect(screen.getByRole('link', { name: /Verify email reminder/ })).toHaveAttribute(
+      'href',
+      '/settings/email-templates/candidate.verify-email-reminder',
+    );
+    expect(screen.getByRole('link', { name: /Email verified/ })).toHaveAttribute(
+      'href',
+      '/settings/email-templates/candidate.account-verified',
     );
     expect(await screen.findByText('02013303366')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Edit branding' })).toHaveAttribute(
@@ -61,7 +69,7 @@ describe('EmailTemplatesPage', () => {
       'aria-selected',
       'true',
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Candidates (webapp) · 13' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Candidates (webapp) · 15' }));
     expect(replace).toHaveBeenCalledWith('/settings/email-templates', { scroll: false });
   });
 

@@ -18,10 +18,10 @@ async function errorOf(promise: Promise<unknown>) {
 }
 
 describe('mock email settings API', () => {
-  it('lists the 21 emails, candidates first', async () => {
+  it('lists the 23 emails, candidates first', async () => {
     const templates = await createApi().listTemplates();
-    expect(templates).toHaveLength(21);
-    expect(templates.filter((item) => item.audience === 'candidate')).toHaveLength(13);
+    expect(templates).toHaveLength(23);
+    expect(templates.filter((item) => item.audience === 'candidate')).toHaveLength(15);
     expect(templates[0]?.key).toBe('candidate.verify-email');
     expect(templates.at(-1)?.audience).toBe('staff');
   });
