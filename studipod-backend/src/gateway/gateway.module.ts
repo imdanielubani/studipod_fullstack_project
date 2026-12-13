@@ -34,6 +34,8 @@ import { MessageChangesService } from './messages/message-changes.service';
 import { MessageFilesService } from './messages/message-files.service';
 import { MessageSearchService } from './messages/message-search.service';
 import { MessagesController } from './messages/messages.controller';
+import { HomeController } from './home/home.controller';
+import { HomeService } from './home/home.service';
 import { GroupMembersService } from './groups/group-members.service';
 import { GroupReportsService } from './groups/group-reports.service';
 import { GroupsController } from './groups/groups.controller';
@@ -95,6 +97,7 @@ import { SupportController } from './support/support.controller';
     SessionsController,
     MessagesController,
     GroupsController,
+    HomeController,
     ModerationController,
     NotificationsController,
   ],
@@ -121,6 +124,7 @@ import { SupportController } from './support/support.controller';
     GroupsService,
     GroupMembersService,
     GroupReportsService,
+    HomeService,
     MessageChangesService,
     ConversationViewsService,
     MessageFilesService,

@@ -146,6 +146,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Sidebar › Matching: Configuration (match score weights, rating thresholds, the lowest score shown, Discover defaults and request rules) with the Match checker, Activity (requests, connections, the funnel and supply per exam) and the Matching tab of a user’s profile. Request notes are never returned. Reading needs matching.view; changes need matching.manage and are audited.',
         )
         .addTag(
+          'Home',
+          'Webapp Home: this week’s booked sessions and minutes practised (Monday to Monday in the candidate’s time zone) and profile completion with what is missing. The rest of Home comes from Sessions, Find partners, Groups, Messages and My exams. Needs the candidate access token.',
+        )
+        .addTag(
           'Find partners',
           'Webapp Find partners: Discover candidates on the same exam, the profile with its compatibility breakdown, connection requests (weekly allowance, expiry), My partners, and blocking and reporting. Needs the candidate access token.',
         )

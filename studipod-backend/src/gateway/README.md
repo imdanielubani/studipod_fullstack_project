@@ -26,6 +26,30 @@ delete for everyone, reactions), `GET /api/v1/messages/unread` for the badge, `G
 `GET`/`PATCH /api/v1/messages/presence` (show online status, who can message you) and `POST /api/v1/messages/reports`. Rules:
 `src/modules/messaging/README.md`.
 
+Home (`home/`): `GET /api/v1/home` (candidate access token, read only) gives the figures
+only the webapp Home needs, from three reads in parallel:
+
+```json
+{
+  "week": {
+    "startsAt": "2026-12-07T00:00:00.000Z",
+    "endsAt": "2026-12-14T00:00:00.000Z",
+    "timeZone": "Europe/London"
+  },
+  "sessionsThisWeek": 3,
+  "practiceMinutesThisWeek": 90,
+  "profile": { "completion": 90, "missing": ["photo"] }
+}
+```
+
+The week runs Monday 00:00 to Monday 00:00 in the time zone from onboarding (UTC without
+one). `sessionsThisWeek` counts confirmed and completed sessions starting that week where
+the candidate's seat is accepted and not left; `practiceMinutesThisWeek` adds the minutes of
+those that have ended, except one the candidate was marked as not joining (unless reversed).
+`profile.completion` is the onboarding figure; `missing` lists unanswered or skipped steps
+in step order, then `photo`. Everything else on Home comes from the routes that own it
+(Sessions, Find partners, Groups, Messages unread, My exams).
+
 Account standing (`moderation/`): `GET /api/v1/moderation/me`, `POST …/notices/{id}/seen`,
 `POST …/appeals`, and the public `GET`/`POST …/appeals/by-token` for suspended or blocked
 people using the link from their email. Since they can't log in to reach Help, the decision

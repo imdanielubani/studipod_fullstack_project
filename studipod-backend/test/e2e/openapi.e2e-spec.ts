@@ -308,6 +308,18 @@ describe('OpenAPI document', () => {
     );
   });
 
+  it('documents the Home figures', () => {
+    type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
+    const documented = (document.paths['/api/v1/home'] as Record<string, Op> | undefined)?.get;
+    if (!documented) throw new Error('GET home is not documented');
+    expect(documented.tags).toEqual(['Home']);
+    expect(Object.keys(documented.responses)).toEqual(expect.arrayContaining(['200', '401']));
+    expect(JSON.stringify(documented.security)).toContain('candidateAccessToken');
+    expect(Object.keys(document.components?.schemas ?? {})).toEqual(
+      expect.arrayContaining(['HomeDoc']),
+    );
+  });
+
   it('documents account deactivation and Users › All users', () => {
     type Method = 'get' | 'post' | 'delete';
     type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
