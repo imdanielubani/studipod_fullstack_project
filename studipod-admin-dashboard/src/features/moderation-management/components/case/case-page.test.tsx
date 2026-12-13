@@ -117,6 +117,34 @@ describe('CasePage', () => {
     expect(screen.getAllByRole('button', { name: 'Close report' }).length).toBeGreaterThan(0);
   });
 
+  it('shows which study group a report came from, linking with groups.view', async () => {
+    signInWith(['moderation.view', 'groups.view']);
+    renderWithQueries(<CasePage id="case_rpt-2057" />);
+    const link = await screen.findByRole('link', {
+      name: 'AWS Solutions Architect weekend sprint',
+    });
+    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/groups\//));
+    expect(link.closest('p')?.textContent).toBe(
+      'From study group AWS Solutions Architect weekend sprint',
+    );
+    expect(screen.getByText('1 report from its group chat')).toBeTruthy();
+  });
+
+  it('names the study group as plain text without groups.view', async () => {
+    signInWith(['moderation.view']);
+    renderWithQueries(<CasePage id="case_rpt-2057" />);
+    expect(await screen.findByText('AWS Solutions Architect weekend sprint')).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: 'AWS Solutions Architect weekend sprint' }),
+    ).toBeNull();
+  });
+
+  it('shows no study group for a private message report', async () => {
+    renderWithQueries(<CasePage id="case_rpt-2059" />);
+    await screen.findByRole('heading', { name: 'RPT-2059', level: 1 });
+    expect(screen.queryByText(/From study group/)).toBeNull();
+  });
+
   it('says when a report doesn’t exist', async () => {
     renderWithQueries(<CasePage id="case_missing" />);
     expect(await screen.findByText('We couldn’t find this report')).toBeTruthy();

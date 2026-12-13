@@ -621,6 +621,7 @@ export function createMockModerationApi({ latencyMs = LATENCY_MS } = {}): Modera
         details,
         source: 'admin' as const,
         createdAt: iso(now()),
+        group: null,
       };
       const existing = cases.find(
         (item) => item.subject.id === person.id && item.kind === 'user' && isJoinable(item),

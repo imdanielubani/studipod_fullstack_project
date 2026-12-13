@@ -6,7 +6,7 @@ with its own group chat. In the admin dashboard they live under **Sidebar › St
 | Page             | Address              | What it is for                                                   |
 | ---------------- | -------------------- | ---------------------------------------------------------------- |
 | **Study groups** | `/groups`            | Every group, searchable, with its status, owner and open reports |
-| **A group**      | `/groups/<group id>` | Overview, members, reports about its chat, and its history       |
+| **A group**      | `/groups/<group id>` | Overview, members, reports about it and its chat, and history    |
 
 Plans (Free and Plus) are set on each candidate's profile: **Users › a candidate › Profile ›
 Plan**.
@@ -16,7 +16,7 @@ Plan**.
 | Permission      | Allows                                                                                  |
 | --------------- | --------------------------------------------------------------------------------------- |
 | `groups.view`   | Open the list and every group, with its members, history and reports                    |
-| `groups.manage` | Suspend, restore and delete groups, remove members and change the owner (sensitive)     |
+| `groups.manage` | Suspend, restore and delete groups, remove members, change the owner, resolve reports   |
 | `users.manage`  | Change a candidate's plan (with `users.view`)                                           |
 | `users.view`    | Also shows the **Exam** filter on the list (the exam names come from the Users filters) |
 
@@ -27,7 +27,8 @@ Without `groups.manage` every group opens read only. Every change asks for a rea
 
 Messages in a group chat are private. The admin dashboard never shows them. When someone
 reports messages from a group chat, the report goes to **Moderation** like any other report
-(its source reads "from Study groups"), and the group page links to it.
+(it says which group it came from, linked when you have `groups.view`), and the group page
+links to it.
 
 ## The list
 
@@ -35,7 +36,8 @@ Tabs show **All**, **Active**, **Suspended** and **Deleted** with their counts; 
 follow the search and filters. Search by group name, or by the owner's name, email or user ID
 (`usr_…`). Emails and user IDs must match exactly. Filter by exam and by who can join (**Open**
 or **Invite only**). Each row shows the members against the limit (for example "6 of 50") and
-how many reports about the chat are still open.
+how many reports are still open: Moderation cases about the chat and reports about the group
+itself.
 
 ## A group
 
@@ -43,8 +45,14 @@ how many reports about the chat are still open.
   and last changed, and when it was suspended or deleted.
 - **Members**: everyone with their role (Owner, Moderator, Member) and when they joined; the
   owner is first.
-- **Reports**: Moderation cases about messages in the group chat, newest first. Each opens in
-  Moderation.
+- **Chat reports**: Moderation cases about messages in the group chat, newest first. Each opens
+  in Moderation.
+- **Group reports**: what candidates reported about the group itself (for example its name or
+  description), newest first: the reason, their details, the full name of the person who
+  reported it, when, and whether it's **Open** or **Resolved**. Resolved reports show who
+  resolved them, when, and their note. With `groups.manage`, **Resolve** on an open report asks
+  for a note (1 to 500 characters, required) and closes it; the open report count drops
+  straight away. If someone resolved it first, the dialog says so and nothing changes.
 - **History**: what happened to the group, newest first (up to 50 entries), by candidates and
   by administrators, with the reason when there is one.
 
@@ -82,4 +90,6 @@ suspended) to administrators with `groups.view`.
 
 With `NEXT_PUBLIC_AUTH_MOCK=true` in development the pages run on eight sample groups kept in
 memory for the page load: active, suspended (with a removed member) and deleted groups, some
-with reports that match the sample Moderation cases. The candidates who own them are on Plus.
+with reports that match the sample Moderation cases. **Final NMC CBT, March 2027** has one open
+and one resolved group report, and **ACCA SBL case study club** has one open group report. The
+candidates who own them are on Plus.

@@ -21,5 +21,12 @@ export function createHttpGroupsApi(http: HttpClient): GroupsApi {
     deleteGroup: (id, reason) => change(E.delete(id), { reason }),
     removeMember: (id, userId, reason) => change(E.removeMember(id, userId), { reason }),
     transfer: (id, userId, reason) => change(E.transfer(id), { userId, reason }),
+    // No schema: the API may answer 204 or with the group; the page reloads it either way.
+    resolveReport: (id, reportId, note) =>
+      http.request(E.resolveReport(id, reportId), {
+        method: 'POST',
+        authenticated: true,
+        body: { note },
+      }),
   };
 }

@@ -195,3 +195,54 @@ describe('mock groups API: detail and changes', () => {
     expect(after.history[0]?.kind).toBe('ownershipTransferred');
   });
 });
+
+describe('mock groups API: group reports', () => {
+  it('seeds reports about the group, newest first, counted while open', async () => {
+    const groups = api();
+    const group = await groupNamed(groups, 'Final NMC CBT, March 2027');
+    expect(groupDetailSchema.parse(group).groupReports).toHaveLength(2);
+    expect(group.groupReports.map((r) => r.status)).toEqual(['open', 'resolved']);
+    expect(group.groupReports[1]).toMatchObject({
+      resolvedBy: { fullName: 'Kemi Adeyemi' },
+      resolutionNote: expect.any(String),
+    });
+    expect(group.openReportCount).toBe(1);
+  });
+
+  it('resolves an open report with a note and lowers the open count', async () => {
+    const groups = api();
+    const group = await groupNamed(groups, 'Final NMC CBT, March 2027');
+    const open = group.groupReports[0]!;
+    await groups.resolveReport(group.id, open.id, '  Description changed by the owner. ');
+    const after = await groups.getGroup(group.id);
+    expect(after.openReportCount).toBe(0);
+    expect(after.groupReports[0]).toMatchObject({
+      status: 'resolved',
+      resolvedBy: { fullName: 'Daniel Ubani' },
+      resolutionNote: 'Description changed by the owner.',
+      resolvedAt: expect.any(String),
+    });
+
+    const again = await errorOf(groups.resolveReport(group.id, open.id, 'Twice'));
+    expect(again).toMatchObject({ status: 409, code: GROUPS_ERROR_CODES.alreadyResolved });
+  });
+
+  it('needs a note of 1 to 500 characters and an existing report', async () => {
+    const groups = api();
+    const group = await groupNamed(groups, 'Final NMC CBT, March 2027');
+    const open = group.groupReports[0]!;
+    expect(await errorOf(groups.resolveReport(group.id, open.id, '   '))).toMatchObject({
+      status: 400,
+      code: GROUPS_ERROR_CODES.validation,
+    });
+    expect(await errorOf(groups.resolveReport(group.id, open.id, 'x'.repeat(501)))).toMatchObject({
+      status: 400,
+    });
+    expect(await errorOf(groups.resolveReport(group.id, 'missing', 'Note'))).toMatchObject({
+      status: 404,
+    });
+    expect(await errorOf(groups.resolveReport('missing', open.id, 'Note'))).toMatchObject({
+      status: 404,
+    });
+  });
+});

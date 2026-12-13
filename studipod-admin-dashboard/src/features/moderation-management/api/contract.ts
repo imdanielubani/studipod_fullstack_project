@@ -274,6 +274,8 @@ export const caseDetailSchema = caseRowSchema.extend({
       details: z.string().nullable(),
       source: z.enum(REPORT_SOURCES),
       createdAt: iso,
+      /** The study group a message report came from. Null for anything else. */
+      group: z.object({ id: z.string(), name: z.string() }).nullable().default(null),
     }),
   ),
   subjectStats: z.object({
@@ -365,6 +367,8 @@ export const reportedFileSchema = z.object({
   width: int.nullable(),
   height: int.nullable(),
   url: z.string().nullable(),
+  /** The same file as a download, saved under its name. Expires with `url`. */
+  downloadUrl: z.string().nullable().default(null),
   urlExpiresAt: iso.nullable(),
 });
 export type ReportedFile = z.infer<typeof reportedFileSchema>;

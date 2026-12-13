@@ -32,10 +32,12 @@ Escalated reports are decided or sent back by a **Super Admin** only. Without
 - **Private messages stay hidden.** The Evidence tab shows how many messages were reported and
   when, not what they say. To read them, choose **Ask for access**, give a reason and enter the
   code we email you. Access lasts **30 minutes**, covers only the reported messages, is written
-  to the audit log, and every other Super Admin is emailed. You can't select, copy or download
-  the text, and each message carries your name as a watermark. **End access** hides them again
-  straight away. A message the sender edited shows **Edited** and what it said before; one they
-  deleted for everyone still shows its text, marked **Deleted by the sender**.
+  to the audit log, and every other Super Admin is emailed. You can't select or copy the text,
+  and each message carries your name as a watermark. A photo or PDF sent with a reported
+  message has **Open** (a new tab) and **Download** (saved under its name); both links stop
+  working when access ends, so download a file only when the review needs it. **End access**
+  hides them again straight away. A message the sender edited shows **Edited** and what it said
+  before; one they deleted for everyone still shows its text, marked **Deleted by the sender**.
 - **The person reported sees only the outcome** and the reason category, never your note or
   your name.
 
@@ -59,8 +61,10 @@ Overdue and escalated reports come first, then by severity, then by due time. Us
 ## A report
 
 Reports come from Find partners, Messages and the chats of **Study groups**; each report on a
-case says where it was made. A group's page (**Study groups › a group › Reports**) links to the
-cases about its chat.
+case says where it was made. A report from a group chat names the group on the Evidence tab
+("From study group" and its name, with how many reports came from its chat). With
+`groups.view` the name links to the group's page; without it, it's plain text. A group's page
+(**Study groups › a group › Chat reports**) links back to the cases about its chat.
 
 A report moves through **Submitted** (no one assigned), **Under review** (someone is handling
 it), **Escalated** (waiting for a Super Admin), **Decided** and **Closed**. The **Progress**

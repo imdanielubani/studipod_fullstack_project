@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Eye, FileText, Lock, TriangleAlert } from 'lucide-react';
+import { Clock, Download, ExternalLink, Eye, FileText, Lock, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Alert } from '@/components/ui/alert';
@@ -152,7 +152,7 @@ export function AskAccessFlow({ item, onClose }: { item: CaseDetail; onClose: ()
         items={[
           'Super Admins are told now.',
           'Every message you open is recorded.',
-          'You can’t copy, download or share them.',
+          'You can’t copy or share the text. Photos and PDFs can be downloaded while access lasts.',
         ]}
       />
       <TextAreaField
@@ -252,7 +252,7 @@ export function OpenMessages({
     <>
       <Alert tone="warning" title="You’re reading private messages">
         This is recorded. Only the {messagesLabel(item.evidence.messages?.count ?? 0)} are shown,
-        and you can’t copy or download them.
+        and you can’t copy the text. Download photos and PDFs only when the review needs them.
       </Alert>
       <SettingsCard
         index={index}
@@ -422,11 +422,32 @@ function fileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const FILE_ACTION =
+  'inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-caption font-medium text-fg transition-colors hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none';
+
 /**
- * A reported message's photo (shown inline, not draggable) or PDF (opened in a new tab).
- * Links are short-lived: they stop working when message access ends.
+ * Saves the file under its name. Uses the API's download link, or the plain link with the
+ * download attribute when there's none. Both stop working when message access ends.
  */
-function ReportedFileView({ file }: { file: ReportedFile }) {
+export function FileDownload({ file, url }: { file: ReportedFile; url: string }) {
+  return (
+    <a
+      href={file.downloadUrl ?? url}
+      download={file.name}
+      aria-label={`Download ${file.name}`}
+      className={FILE_ACTION}
+    >
+      <Download aria-hidden className="size-3.5 shrink-0 text-fg-secondary" />
+      Download
+    </a>
+  );
+}
+
+/**
+ * A reported message's photo (shown inline, not draggable) or PDF, each with Open (a new
+ * tab) and Download. Links are short-lived: they stop working when message access ends.
+ */
+export function ReportedFileView({ file }: { file: ReportedFile }) {
   if (!file.url) {
     return (
       <p className="relative mt-2 text-caption text-fg-tertiary">
@@ -436,27 +457,46 @@ function ReportedFileView({ file }: { file: ReportedFile }) {
   }
   if (file.kind === 'image') {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- short-lived signed link
-      <img
-        src={file.url}
-        alt={`Photo sent with the message: ${file.name}`}
-        draggable={false}
-        className="relative mt-2 max-h-72 w-auto max-w-full rounded-md border border-line object-contain motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0"
-      />
+      <div className="relative mt-2 flex flex-col items-start gap-2 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0">
+        {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed link */}
+        <img
+          src={file.url}
+          alt={`Photo sent with the message: ${file.name}`}
+          draggable={false}
+          className="max-h-72 w-auto max-w-full rounded-md border border-line object-contain"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={file.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${file.name}`}
+            className={FILE_ACTION}
+          >
+            <ExternalLink aria-hidden className="size-3.5 shrink-0 text-fg-secondary" />
+            Open
+          </a>
+          <FileDownload file={file} url={file.url} />
+        </div>
+      </div>
     );
   }
   return (
-    <a
-      href={file.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="relative mt-2 inline-flex max-w-full items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-body-sm text-fg transition-colors hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
-    >
-      <FileText aria-hidden className="size-4 shrink-0 text-fg-secondary" />
-      <span className="truncate">{file.name}</span>
-      <span className="shrink-0 text-caption text-fg-secondary">
-        PDF · {fileSize(file.sizeBytes)}
-      </span>
-    </a>
+    <div className="relative mt-2 flex max-w-full flex-wrap items-center gap-2 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0">
+      <a
+        href={file.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Open ${file.name}`}
+        className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-body-sm text-fg transition-colors hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        <FileText aria-hidden className="size-4 shrink-0 text-fg-secondary" />
+        <span className="truncate">{file.name}</span>
+        <span className="shrink-0 text-caption text-fg-secondary">
+          PDF · {fileSize(file.sizeBytes)}
+        </span>
+      </a>
+      <FileDownload file={file} url={file.url} />
+    </div>
   );
 }

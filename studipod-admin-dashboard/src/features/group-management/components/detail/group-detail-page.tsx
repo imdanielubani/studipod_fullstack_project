@@ -35,6 +35,7 @@ import {
   STATE_BOX,
 } from '../groups-ui';
 import { HistoryCard, MembersCard, OverviewCard, ReportsCard } from './detail-sections';
+import { GroupReportsCard } from './group-reports-card';
 
 type Dialog = { action: GroupAction; member: GroupMember | null } | null;
 
@@ -79,9 +80,9 @@ function statusActions(group: GroupDetail, open: (action: GroupAction) => void):
 }
 
 /**
- * Study groups › one group: overview, members with roles, reports about its chat and its
- * history. With groups.manage: suspend or restore, delete, remove a member and change the
- * owner, each with a reason.
+ * Study groups › one group: overview, members with roles, reports about its chat, reports
+ * about the group itself and its history. With groups.manage: suspend or restore, delete,
+ * remove a member and change the owner, each with a reason, and resolve a report with a note.
  */
 export function GroupDetailPage({ id }: { id: string }) {
   const { canView, canManage } = useGroupPermissions();
@@ -191,7 +192,8 @@ function StatusNotice({ group, canManage }: { group: GroupDetail; canManage: boo
   if (!canManage) {
     return (
       <Alert tone="info" title="You can view this group">
-        Suspending, restoring, deleting and changing members need the groups.manage permission.
+        Suspending, restoring, deleting, changing members and resolving reports need the
+        groups.manage permission.
       </Alert>
     );
   }
@@ -230,7 +232,8 @@ function GroupBody({
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <ReportsCard group={group} index={1} />
-          <HistoryCard group={group} index={2} />
+          <GroupReportsCard group={group} index={2} canManage={canManage} />
+          <HistoryCard group={group} index={3} />
         </div>
       </div>
     </div>

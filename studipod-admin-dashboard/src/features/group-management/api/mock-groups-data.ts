@@ -1,6 +1,8 @@
 import type {
   GroupDetail,
   GroupEventKind,
+  GroupFlag,
+  GroupReportReason,
   GroupPerson,
   GroupReport,
   GroupRole,
@@ -91,6 +93,14 @@ type Seed = {
   updated?: { daysAgo: number; by: number };
   removed?: { daysAgo: number; person: number; reason: string };
   reports?: ReadonlyArray<Omit<GroupReport, 'createdAt'> & { hoursAgo: number }>;
+  /** Reports about the group itself. */
+  flags?: ReadonlyArray<{
+    reason: GroupReportReason;
+    details: string | null;
+    reporter: number;
+    hoursAgo: number;
+    resolved?: { hoursAgo: number; by: keyof typeof ADMINISTRATORS; note: string };
+  }>;
 };
 
 const SEEDS: ReadonlyArray<Seed> = [
@@ -109,6 +119,25 @@ const SEEDS: ReadonlyArray<Seed> = [
     daysOld: 3,
     invitations: 2,
     updated: { daysAgo: 1, by: 0 },
+    flags: [
+      {
+        reason: 'harassment',
+        details: 'The group description makes fun of nurses who failed the exam before.',
+        reporter: 5,
+        hoursAgo: 5,
+      },
+      {
+        reason: 'spam',
+        details: null,
+        reporter: 11,
+        hoursAgo: 40,
+        resolved: {
+          hoursAgo: 30,
+          by: 'kemi',
+          note: 'The owner removed the course advert from the description.',
+        },
+      },
+    ],
   },
   {
     name: 'PLAB 1 Lagos circle',
@@ -203,6 +232,14 @@ const SEEDS: ReadonlyArray<Seed> = [
     ],
     daysOld: 41,
     invitations: 3,
+    flags: [
+      {
+        reason: 'offensive',
+        details: 'The group name is a rude joke about another exam board.',
+        reporter: 2,
+        hoursAgo: 14,
+      },
+    ],
   },
   {
     name: 'Night shift nurses revision',
@@ -251,6 +288,11 @@ const SEEDS: ReadonlyArray<Seed> = [
 /** The id of the sample group at this index (UUID shaped, like the backend's). */
 export const groupIdAt = (index: number) =>
   `0193a0b4-6f1e-7c3a-9d2e-${(0x5b8f1a2c + index * 0x101).toString(16).padStart(12, '0')}`;
+
+/** A sample group's id and name, for the moderation mock's study group reports. */
+export function groupRefAt(index: number): { id: string; name: string } {
+  return { id: groupIdAt(index), name: SEEDS[index]?.name ?? 'Study group' };
+}
 
 const ago = (now: number, ms: number) => new Date(now - ms).toISOString();
 
@@ -332,6 +374,24 @@ export function seedGroups(now: number): GroupDetail[] {
       ...report,
       createdAt: ago(now, hoursAgo * HOUR_MS),
     }));
+    const groupReports = (seed.flags ?? [])
+      .map((flag, position): GroupFlag => ({
+        id: `${id}-flag-${position}`,
+        reason: flag.reason,
+        details: flag.details,
+        status: flag.resolved ? 'resolved' : 'open',
+        createdAt: ago(now, flag.hoursAgo * HOUR_MS),
+        reporter: plain(personAt(flag.reporter)),
+        resolvedAt: flag.resolved ? ago(now, flag.resolved.hoursAgo * HOUR_MS) : null,
+        resolvedBy: flag.resolved
+          ? {
+              id: ADMINISTRATORS[flag.resolved.by].id,
+              fullName: ADMINISTRATORS[flag.resolved.by].fullName,
+            }
+          : null,
+        resolutionNote: flag.resolved?.note ?? null,
+      }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const lastChange = history.at(-1)?.at ?? createdAt;
     return {
       id,
@@ -343,7 +403,9 @@ export function seedGroups(now: number): GroupDetail[] {
       owner: owner ? plain(owner) : null,
       memberCount: members.length,
       memberLimit: MEMBER_LIMIT,
-      openReportCount: reports.filter((report) => report.status !== 'closed').length,
+      openReportCount:
+        reports.filter((report) => report.status !== 'closed').length +
+        groupReports.filter((flag) => flag.status === 'open').length,
       createdAt,
       description: seed.description,
       members,
@@ -355,6 +417,7 @@ export function seedGroups(now: number): GroupDetail[] {
       deletedAt: seed.deleted ? ago(now, seed.deleted.daysAgo * DAY_MS) : null,
       history: [...history].reverse(),
       reports: [...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      groupReports,
     };
   });
 }

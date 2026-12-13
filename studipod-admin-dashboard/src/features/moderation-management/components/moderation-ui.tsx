@@ -31,6 +31,7 @@ export const MODERATION_CRUMB = { label: 'Moderation', href: '/moderation' };
 
 export const userHref = (id: string) => `/users/${encodeURIComponent(id)}` as Route;
 export const caseHref = (id: string) => `/moderation/${encodeURIComponent(id)}` as Route;
+export const groupHref = (id: string) => `/groups/${encodeURIComponent(id)}` as Route;
 
 /** "Tunde Bakare" → "TB". */
 export function initialsOf(fullName: string): string {

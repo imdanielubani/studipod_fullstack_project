@@ -29,6 +29,20 @@ function fail(status: number, code: string, message: string): never {
 const invalidState = (message: string) => fail(409, CODES.invalidState, message);
 const groupNotFound = () => fail(404, CODES.notFound, 'We couldn’t find this group.');
 
+function checkNote(note: string): string {
+  const trimmed = note.trim();
+  if (!trimmed || trimmed.length > GROUPS_LIMITS.resolutionNote) {
+    throw new ApiError({
+      status: 400,
+      code: CODES.validation,
+      message: 'Some fields are missing or invalid.',
+      requestId: 'mock_req',
+      fieldErrors: [{ field: 'note', issue: trimmed ? 'tooLong' : 'required' }],
+    });
+  }
+  return trimmed;
+}
+
 function checkReason(reason: string): string {
   const trimmed = reason.trim();
   if (!trimmed || trimmed.length > GROUPS_LIMITS.reason) {
@@ -235,6 +249,31 @@ export function createMockGroupsApi({
         why,
         userId,
       );
+    },
+
+    async resolveReport(id, reportId, note) {
+      await wait();
+      const why = checkNote(note);
+      const group = find(id);
+      const flag =
+        group.groupReports.find((r) => r.id === reportId) ??
+        fail(404, CODES.notFound, 'We couldn’t find this report.');
+      if (flag.status === 'resolved') {
+        fail(409, CODES.alreadyResolved, 'This report was already resolved.');
+      }
+      const resolved = {
+        ...flag,
+        status: 'resolved' as const,
+        resolvedAt: new Date().toISOString(),
+        resolvedBy: { id: ME.id, fullName: ME.fullName },
+        resolutionNote: why,
+      };
+      const next: GroupDetail = {
+        ...group,
+        openReportCount: Math.max(0, group.openReportCount - 1),
+        groupReports: group.groupReports.map((r) => (r.id === reportId ? resolved : r)),
+      };
+      groups = groups.map((g) => (g.id === id ? next : g));
     },
   };
 }

@@ -168,11 +168,11 @@ export function MembersCard({
 
 /** Moderation cases about messages in the group chat; each opens in Moderation. */
 export function ReportsCard({ group, index }: { group: GroupDetail; index: number }) {
-  const open = group.openReportCount;
+  const open = group.reports.filter((report) => report.status !== 'closed').length;
   return (
     <SettingsCard
       index={index}
-      title="Reports"
+      title="Chat reports"
       subtitle={
         group.reports.length === 0
           ? 'About messages in the group chat.'

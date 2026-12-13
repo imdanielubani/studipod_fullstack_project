@@ -6,6 +6,7 @@ import {
   MessageSquare,
   Quote as QuoteIcon,
   UserRound,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -13,6 +14,8 @@ import { useCallback, useState, type ReactNode } from 'react';
 
 import { Alert } from '@/components/ui/alert';
 import { TextButton } from '@/components/ui/button';
+import { hasPermission } from '@/config/navigation';
+import { useDisplayedSession } from '@/features/authentication/session/displayed-session';
 
 import type { CaseDetail } from '../../api/contract';
 import {
@@ -24,7 +27,7 @@ import {
   reasonLabel,
 } from '../../lib/format';
 import { useModerationPermissions } from '../../lib/permissions';
-import { SettingsCard, caseHref, userHref } from '../moderation-ui';
+import { SettingsCard, caseHref, groupHref, userHref } from '../moderation-ui';
 import {
   AskAccessFlow,
   NoMessagesPermissionDialog,
@@ -69,6 +72,60 @@ function EvidenceRow({
       </div>
     </li>
   );
+}
+
+type ReportGroup = { id: string; name: string };
+
+/** The study groups the reports came from, each once with how many reports. */
+function groupsOf(item: CaseDetail): Array<{ group: ReportGroup; count: number }> {
+  const found = new Map<string, { group: ReportGroup; count: number }>();
+  for (const report of item.reports) {
+    if (!report.group) continue;
+    const seen = found.get(report.group.id);
+    found.set(report.group.id, { group: report.group, count: (seen?.count ?? 0) + 1 });
+  }
+  return [...found.values()];
+}
+
+/** "From study group <name>": a link to the group with groups.view, plain text otherwise. */
+export function StudyGroupSource({
+  group,
+  canViewGroups,
+}: {
+  group: ReportGroup;
+  canViewGroups: boolean;
+}) {
+  return (
+    <>
+      From study group{' '}
+      {canViewGroups ? (
+        <Link
+          href={groupHref(group.id)}
+          className="rounded-sm text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          {group.name}
+        </Link>
+      ) : (
+        <span>{group.name}</span>
+      )}
+    </>
+  );
+}
+
+const NO_PERMISSIONS: ReadonlyArray<string> = [];
+
+/** One evidence row per study group the reports came from. */
+function StudyGroupRows({ item }: { item: CaseDetail }) {
+  const permissions = useDisplayedSession().administrator?.permissions ?? NO_PERMISSIONS;
+  const canViewGroups = hasPermission(permissions, 'groups.view');
+  return groupsOf(item).map(({ group, count }) => (
+    <EvidenceRow
+      key={group.id}
+      icon={UsersRound}
+      title={<StudyGroupSource group={group} canViewGroups={canViewGroups} />}
+      detail={`${plural(count, 'report')} from its group chat`}
+    />
+  ));
 }
 
 /** "20 to 22 Nov" or "22 Nov". */
@@ -137,6 +194,7 @@ export function EvidenceSection({ item, index = 0 }: { item: CaseDetail; index?:
               }
             />
           ) : null}
+          <StudyGroupRows item={item} />
           {item.kind === 'user' ? (
             <EvidenceRow
               icon={UserRound}
@@ -161,7 +219,11 @@ export function EvidenceSection({ item, index = 0 }: { item: CaseDetail; index?:
               }
               detail={[
                 reasonLabel(report.reason),
-                report.source === 'admin' ? null : `from ${REPORT_SOURCE_LABELS[report.source]}`,
+                report.source === 'admin'
+                  ? null
+                  : report.group
+                    ? `from study group ${report.group.name}`
+                    : `from ${REPORT_SOURCE_LABELS[report.source]}`,
                 formatWhenInSentence(report.createdAt),
               ]
                 .filter(Boolean)

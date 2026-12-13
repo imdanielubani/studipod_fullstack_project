@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { isApiError } from '@/services/http/api-error';
 
-import { MODERATION_ERROR_CODES as CODES, type ModerationApi } from './contract';
+import { MODERATION_ERROR_CODES as CODES, caseDetailSchema, type ModerationApi } from './contract';
 import { MOCK_MODERATION_CODE, createMockModerationApi } from './mock-moderation-api';
 
 const make = () => createMockModerationApi({ latencyMs: 0 });
@@ -121,6 +121,7 @@ describe('createMockModerationApi', () => {
     expect(read.messages[2]?.attachment).toMatchObject({
       kind: 'image',
       name: 'exam-timetable.png',
+      downloadUrl: null,
       urlExpiresAt: result.access.expiresAt,
     });
     expect((await api.getCase(target.id)).access).not.toBeNull();
@@ -208,5 +209,27 @@ describe('createMockModerationApi', () => {
       page: 1,
     });
     expect(page.items.map((item) => item.number)).toContain('RPT-2059');
+  });
+});
+
+describe('study group reports', () => {
+  it('names the study group a group chat report came from, and null otherwise', async () => {
+    const api = make();
+    const fromGroup = await caseByNumber(api, 'RPT-2057');
+    expect(fromGroup.reports[0]).toMatchObject({
+      source: 'groups',
+      group: { id: expect.any(String), name: 'AWS Solutions Architect weekend sprint' },
+    });
+    const privateMessages = await caseByNumber(api, 'RPT-2059');
+    expect(privateMessages.reports.every((report) => report.group === null)).toBe(true);
+  });
+
+  it('reads reports from older responses without a group', async () => {
+    const item = await caseByNumber(make(), 'RPT-2057');
+    const older = {
+      ...item,
+      reports: item.reports.map(({ group: _group, ...report }) => report),
+    };
+    expect(caseDetailSchema.parse(older).reports[0]?.group).toBeNull();
   });
 });

@@ -33,6 +33,9 @@ describe('GROUPS_ENDPOINTS', () => {
     expect(GROUPS_ENDPOINTS.removeMember('g/1', 'u 2')).toBe(
       'admin/groups/g%2F1/members/u%202/remove',
     );
+    expect(GROUPS_ENDPOINTS.resolveReport('g/1', 'r 2')).toBe(
+      'admin/groups/g%2F1/reports/r%202/resolve',
+    );
   });
 });
 
@@ -73,5 +76,35 @@ describe('createHttpGroupsApi', () => {
       ['admin/groups/g1/members/u1/remove', post({ reason: 'r4' })],
       ['admin/groups/g1/transfer', post({ userId: 'u2', reason: 'r5' })],
     ]);
+  });
+
+  it('resolves a report with its note, without reading the body (200 or 204)', async () => {
+    const { http, request } = client();
+    await createHttpGroupsApi(http).resolveReport('g1', 'r1', 'Name changed');
+    expect(request).toHaveBeenCalledWith('admin/groups/g1/reports/r1/resolve', {
+      method: 'POST',
+      authenticated: true,
+      body: { note: 'Name changed' },
+    });
+  });
+});
+
+describe('groupDetailSchema', () => {
+  it('reads group reports, and older responses without them as none', () => {
+    const shape = groupDetailSchema.shape;
+    expect(shape.groupReports.parse(undefined)).toEqual([]);
+    const report = {
+      id: 'r1',
+      reason: 'spam',
+      details: null,
+      status: 'resolved',
+      createdAt: '2026-12-10T10:00:00.000Z',
+      reporter: { id: 'u1', fullName: 'Aisha Khan', initials: 'AK', reference: 'usr_1' },
+      resolvedAt: '2026-12-11T10:00:00.000Z',
+      resolvedBy: { id: 'adm_1', fullName: 'Daniel Ubani' },
+      resolutionNote: 'Advert removed.',
+    };
+    expect(shape.groupReports.parse([report])).toEqual([report]);
+    expect(() => shape.groupReports.parse([{ ...report, reason: 'fake' }])).toThrow();
   });
 });

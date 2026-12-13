@@ -29,6 +29,8 @@ export const useGroup = (id: string, enabled = true) =>
     enabled,
   });
 
+export type ResolveGroupReport = { groupId: string; reportId: string; note: string };
+
 /** What an administrator can change, with the reason the audit log keeps. */
 export type GroupChange =
   | { kind: 'suspend' | 'restore' | 'delete'; groupId: string; reason: string }
@@ -62,5 +64,22 @@ export function useChangeGroup() {
       void queryClient.invalidateQueries({ queryKey: groupsKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
+  });
+}
+
+/**
+ * Resolves a report about the group with a note. The group reloads afterwards (the API may
+ * answer without a body), and so do the lists, whose open report counts change.
+ */
+export function useResolveGroupReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ groupId, reportId, note }: ResolveGroupReport) =>
+      (await loadGroupsApi()).resolveReport(groupId, reportId, note),
+    onSuccess: (_result, { groupId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: groupsKeys.group(groupId) }),
+        queryClient.invalidateQueries({ queryKey: groupsKeys.lists() }),
+      ]),
   });
 }

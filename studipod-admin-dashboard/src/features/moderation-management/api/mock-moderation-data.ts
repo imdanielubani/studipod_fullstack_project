@@ -1,3 +1,5 @@
+import { groupRefAt } from '@/features/group-management/api/mock-groups-data';
+
 import {
   SEVERITY_OF_REASON,
   type AdminRef,
@@ -7,6 +9,7 @@ import {
   type ModerationPerson,
   type PersonStatus,
   type ReasonCategory,
+  type ReportSource,
   type Severity,
 } from './contract';
 
@@ -71,6 +74,26 @@ const SAMPLE_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#eef2f7"/><rect x="40" y="40" width="400" height="44" rx="6" fill="#c9d3e0"/><rect x="40" y="110" width="300" height="20" rx="4" fill="#dbe2ec"/><rect x="40" y="150" width="340" height="20" rx="4" fill="#dbe2ec"/><rect x="40" y="190" width="260" height="20" rx="4" fill="#dbe2ec"/></svg>',
 )}`;
 
+/** A one-page sample PDF for a reported message (inline, like the photo). */
+const SAMPLE_PDF = `data:application/pdf;base64,${btoa(
+  [
+    '%PDF-1.4',
+    '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj',
+    '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj',
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj',
+    'trailer<</Root 1 0 R>>',
+    '%%EOF',
+  ].join('\n'),
+)}`;
+
+/** The sample study group each group chat report came from (index in the groups mock). */
+const GROUP_OF_CASE: Record<string, number> = { 'RPT-2053': 1, 'RPT-2056': 2, 'RPT-2057': 3 };
+
+const groupOf = (number: string, source: ReportSource) => {
+  const index = GROUP_OF_CASE[number];
+  return source === 'groups' && index !== undefined ? groupRefAt(index) : null;
+};
+
 export type MockCase = Omit<CaseDetail, 'can' | 'access' | 'isOverdue'>;
 export type MockMessage = {
   id: string;
@@ -81,7 +104,14 @@ export type MockMessage = {
   /** Deleted for everyone by the sender this long ago. */
   deletedHoursAgo?: number;
   /** A photo or PDF sent with it. */
-  file?: { kind: 'image' | 'pdf'; name: string; sizeBytes: number; url: string };
+  file?: {
+    kind: 'image' | 'pdf';
+    name: string;
+    sizeBytes: number;
+    url: string;
+    /** Null like a backend without download links: the console falls back to `url`. */
+    downloadUrl: string | null;
+  };
 };
 
 type OpenSeed = {
@@ -133,7 +163,18 @@ const OPEN: OpenSeed[] = [
         text: 'Can you lend me 200 for the exam fee? I pay back Friday.',
         hoursAgo: 40,
       },
-      { id: 'msg_2047_2', text: 'Send it today please, the booking closes tonight.', hoursAgo: 34 },
+      {
+        id: 'msg_2047_2',
+        text: 'Send it today please, the booking closes tonight.',
+        hoursAgo: 34,
+        file: {
+          kind: 'pdf',
+          name: 'exam-fee-invoice.pdf',
+          sizeBytes: 96_256,
+          url: SAMPLE_PDF,
+          downloadUrl: SAMPLE_PDF,
+        },
+      },
     ],
   },
   {
@@ -171,6 +212,7 @@ const OPEN: OpenSeed[] = [
           name: 'exam-timetable.png',
           sizeBytes: 184_320,
           url: SAMPLE_PHOTO,
+          downloadUrl: null,
         },
       },
     ],
@@ -479,6 +521,7 @@ export function seedCases(now: number): {
           details: null,
           source: seed.source ?? (seed.kind === 'messages' ? 'messages' : 'partners'),
           createdAt,
+          group: groupOf(seed.number, seed.source ?? 'messages'),
         },
       ],
       subjectStats: {
@@ -537,6 +580,7 @@ export function seedCases(now: number): {
         source:
           seed.source ?? (seed.kind === 'messages' ? ('messages' as const) : ('partners' as const)),
         createdAt: ago(now, report.hoursAgo),
+        group: groupOf(seed.number, seed.source ?? 'messages'),
       }),
     );
     if (seed.messages) messages.set(id, seed.messages);

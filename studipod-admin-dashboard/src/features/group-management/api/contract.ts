@@ -42,14 +42,22 @@ export type GroupEventKind = (typeof GROUP_EVENT_KINDS)[number];
 export const GROUP_ACTIONS = ['suspend', 'restore', 'delete', 'removeMember', 'transfer'] as const;
 export type GroupAction = (typeof GROUP_ACTIONS)[number];
 
+/** Why a candidate reported a whole study group (its name, description or purpose). */
+export const GROUP_REPORT_REASONS = ['spam', 'harassment', 'offensive', 'other'] as const;
+export type GroupReportReason = (typeof GROUP_REPORT_REASONS)[number];
+
+export const GROUP_REPORT_STATUSES = ['open', 'resolved'] as const;
+export type GroupReportStatus = (typeof GROUP_REPORT_STATUSES)[number];
+
 /** Limits the backend applies. */
-export const GROUPS_LIMITS = { reason: 1000, search: 100 } as const;
+export const GROUPS_LIMITS = { reason: 1000, search: 100, resolutionNote: 500 } as const;
 
 /** Error codes the group screens branch on. */
 export const GROUPS_ERROR_CODES = {
   notFound: 'NOT_FOUND',
   validation: 'VALIDATION_FAILED',
   invalidState: 'admin_groups.invalid_state',
+  alreadyResolved: 'admin_groups.already_resolved',
 } as const;
 
 export type GroupListQuery = {
@@ -90,6 +98,8 @@ export const GROUPS_ENDPOINTS = {
   removeMember: (id: string, userId: string) =>
     `admin/groups/${enc(id)}/members/${enc(userId)}/remove`,
   transfer: (id: string) => `admin/groups/${enc(id)}/transfer`,
+  resolveReport: (id: string, reportId: string) =>
+    `admin/groups/${enc(id)}/reports/${enc(reportId)}/resolve`,
 } as const;
 
 const iso = z.string();
@@ -161,6 +171,20 @@ export const groupReportSchema = z.object({
 });
 export type GroupReport = z.infer<typeof groupReportSchema>;
 
+/** A candidate's report about the group itself (not about a message in its chat). */
+export const groupFlagSchema = z.object({
+  id: z.string(),
+  reason: z.enum(GROUP_REPORT_REASONS),
+  details: z.string().nullable(),
+  status: z.enum(GROUP_REPORT_STATUSES),
+  createdAt: iso,
+  reporter: groupPersonSchema,
+  resolvedAt: iso.nullable(),
+  resolvedBy: z.object({ id: z.string(), fullName: z.string() }).nullable(),
+  resolutionNote: z.string().nullable(),
+});
+export type GroupFlag = z.infer<typeof groupFlagSchema>;
+
 export const groupDetailSchema = groupRowSchema.extend({
   description: z.string().nullable(),
   /** Owner first, then moderators, then members, each by when they joined. */
@@ -173,6 +197,11 @@ export const groupDetailSchema = groupRowSchema.extend({
   history: z.array(groupEventSchema),
   /** Moderation cases about messages in the group chat, newest first. */
   reports: z.array(groupReportSchema),
+  /**
+   * Reports about the group itself, newest first. Open ones count in openReportCount.
+   * Older responses don't send it.
+   */
+  groupReports: z.array(groupFlagSchema).default([]),
 });
 export type GroupDetail = z.infer<typeof groupDetailSchema>;
 
@@ -184,4 +213,9 @@ export interface GroupsApi {
   deleteGroup(id: string, reason: string): Promise<GroupDetail>;
   removeMember(id: string, userId: string, reason: string): Promise<GroupDetail>;
   transfer(id: string, userId: string, reason: string): Promise<GroupDetail>;
+  /**
+   * Needs groups.manage. The API answers with the group or with 204; either way the caller
+   * reloads the group, so the body isn't read.
+   */
+  resolveReport(id: string, reportId: string, note: string): Promise<void>;
 }

@@ -242,6 +242,73 @@ describe('GroupDetailPage', () => {
     );
   });
 
+  it('lists reports about the group and resolves an open one with a note', async () => {
+    const id = await idOf('Final NMC CBT, March 2027');
+    renderPage(<GroupDetailPage id={id} />);
+    const section = await screen.findByRole('region', { name: 'Group reports' });
+    expect(within(section).getByText('1 open · about the group itself.')).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'Fatima Bello' })).toBeInTheDocument();
+    expect(within(section).getByText(/Resolved by Kemi Adeyemi/)).toBeInTheDocument();
+    const resolveButtons = within(section).getAllByRole('button', { name: /^Resolve/ });
+    expect(resolveButtons).toHaveLength(1);
+
+    fireEvent.click(resolveButtons[0]!);
+    const dialog = screen.getByRole('dialog', { name: 'Resolve this report?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve report' }));
+    expect(await within(dialog).findByText('Enter a note before you resolve it.')).toBeVisible();
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Note/ }), {
+      target: { value: 'The owner rewrote the description.' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve report' }));
+    await waitFor(() =>
+      expect(notifySuccess).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Report resolved' }),
+      ),
+    );
+    expect(await within(section).findByText('None open · about the group itself.')).toBeVisible();
+    expect(within(section).getByText(/The owner rewrote the description\./)).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: /^Resolve/ })).toBeNull();
+  });
+
+  it('explains when someone already resolved the report', async () => {
+    const id = await idOf('Final NMC CBT, March 2027');
+    vi.spyOn(api, 'resolveReport').mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'admin_groups.already_resolved',
+        message: 'Already resolved.',
+        requestId: 'r1',
+      }),
+    );
+    renderPage(<GroupDetailPage id={id} />);
+    const section = await screen.findByRole('region', { name: 'Group reports' });
+    fireEvent.click(within(section).getByRole('button', { name: /^Resolve/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Resolve this report?' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Note/ }), {
+      target: { value: 'Checked' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resolve report' }));
+    expect(await within(dialog).findByText(/Someone already resolved this report/)).toBeVisible();
+    expect(notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('shows group reports without Resolve to someone without groups.manage', async () => {
+    signInWith(['groups.view']);
+    const id = await idOf('Final NMC CBT, March 2027');
+    renderPage(<GroupDetailPage id={id} />);
+    const section = await screen.findByRole('region', { name: 'Group reports' });
+    expect(within(section).getAllByText(/Harassment|Spam/).length).toBe(2);
+    expect(within(section).queryByRole('button', { name: /^Resolve/ })).toBeNull();
+  });
+
+  it('says when no one has reported the group', async () => {
+    const id = await idOf('Morning study hall');
+    renderPage(<GroupDetailPage id={id} />);
+    const section = await screen.findByRole('region', { name: 'Group reports' });
+    expect(within(section).getByText('No one has reported this group.')).toBeInTheDocument();
+  });
+
   it('says when the group does not exist', async () => {
     renderPage(<GroupDetailPage id="missing" />);
     expect(await screen.findByText('We couldn’t find this group')).toBeInTheDocument();
