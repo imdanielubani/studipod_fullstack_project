@@ -43,7 +43,9 @@ export interface CandidateCardView extends PersonSummary {
   readonly isOnline: boolean;
   readonly sessions: number;
   readonly joinedAt: string;
+  /** The exam they were matched on: the chosen one, or under "All my exams" the best shared one. */
   readonly examId: string;
+  readonly examName: string;
   readonly reasons: readonly MatchReason[];
   readonly relation: Relation;
 }
@@ -176,6 +178,7 @@ export function cardView(
     sessions: stats.sessions,
     joinedAt: user.createdAt.toISOString(),
     examId: result.examId,
+    examName: ctx.catalogue.exam(result.examId)?.name ?? result.examId,
     reasons: reasonsFor(result.factors, ctx.settings.weights, answers),
     relation,
   };

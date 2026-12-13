@@ -3,9 +3,9 @@ import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -17,10 +17,8 @@ import {
 } from 'class-validator';
 import {
   SORT_OPTIONS,
-  TIMEZONE_RANGES,
   WEEKDAYS,
   type SortOption,
-  type TimezoneRange,
   type Weekday,
 } from '../../../matching/matching.constants';
 import {
@@ -52,14 +50,6 @@ export class MatchingRatingsDto {
   @ApiProperty({ example: 60 }) @IsInt() good!: number;
 }
 
-export class DiscoverDefaultsDto {
-  @ApiProperty({ example: true }) @IsBoolean() matchSchedule!: boolean;
-  @ApiProperty({ enum: TIMEZONE_RANGES, example: 'near' })
-  @IsIn(TIMEZONE_RANGES)
-  timezone!: TimezoneRange;
-  @ApiProperty({ example: true }) @IsBoolean() onlyMyCountry!: boolean;
-}
-
 export class MatchingSettingsDto {
   @ApiProperty({ type: MatchingWeightsDto, description: 'Whole numbers adding up to 100.' })
   @ValidateNested()
@@ -77,11 +67,6 @@ export class MatchingSettingsDto {
   @ApiProperty({ example: 40, description: 'Lower scores never appear in Discover. Below Good.' })
   @IsInt()
   minimumScore!: number;
-
-  @ApiProperty({ type: DiscoverDefaultsDto })
-  @ValidateNested()
-  @Type(() => DiscoverDefaultsDto)
-  discoverDefaults!: DiscoverDefaultsDto;
 
   @ApiProperty({ example: 2, minimum: 1, maximum: 6 }) @IsInt() nearTimezoneHours!: number;
 
@@ -108,6 +93,23 @@ export class MatchingSettingsDto {
   @ApiProperty({ example: 30, minimum: 0, maximum: 90 }) @IsInt() reaskCooldownDays!: number;
 }
 
+/**
+ * The rules as the dashboard sends them. `discoverDefaults` was removed: Discover now opens
+ * with no filters for everyone. Older dashboards still send it, so it is accepted and ignored
+ * rather than refused; it is never stored or returned.
+ */
+export class MatchingSettingsBodyDto extends MatchingSettingsDto {
+  @ApiPropertyOptional({
+    deprecated: true,
+    type: Object,
+    description:
+      'Removed. Accepted from older dashboards and ignored: Discover starts with no filters.',
+  })
+  @IsOptional()
+  @IsObject()
+  discoverDefaults?: object;
+}
+
 export class MatchCheckDto {
   @ApiProperty({ example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e' })
   @IsUUID()
@@ -118,13 +120,13 @@ export class MatchCheckDto {
   secondUserId!: string;
 
   @ApiPropertyOptional({
-    type: MatchingSettingsDto,
+    type: MatchingSettingsBodyDto,
     description: 'Unsaved settings to preview; the saved ones when left out.',
   })
   @IsOptional()
   @ValidateNested()
-  @Type(() => MatchingSettingsDto)
-  settings?: MatchingSettingsDto;
+  @Type(() => MatchingSettingsBodyDto)
+  settings?: MatchingSettingsBodyDto;
 }
 
 export class ActivityQueryDto {

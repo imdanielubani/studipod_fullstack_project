@@ -43,9 +43,14 @@ const toList = ({ value }: TransformFnParams): unknown => {
 
 /** Discover's filters, search, order and page. */
 export class DiscoverQueryDto {
-  @ApiProperty({ example: 'gb-final-frca', description: 'One of the candidate’s exams.' })
+  @ApiPropertyOptional({
+    example: 'gb-final-frca',
+    description:
+      'One of the candidate’s exams. Leave it out for “All my exams” (where the webapp starts): everyone preparing for any of the candidate’s exams, each person once, scored on the shared exam that matches best (`examId` and `examName` on the card say which).',
+  })
+  @IsOptional()
   @Matches(ID)
-  examId!: string;
+  examId?: string;
 
   @ApiPropertyOptional({
     example: true,
@@ -80,7 +85,8 @@ export class DiscoverQueryDto {
 
   @ApiPropertyOptional({
     example: 'en',
-    description: 'A language they study in. `facets.languages` lists the ones on this exam.',
+    description:
+      'A language they study in. `facets.languages` lists the ones on this exam (or on all of the candidate’s exams).',
   })
   @IsOptional()
   @Matches(/^[a-z]{2,3}$/)
@@ -89,7 +95,7 @@ export class DiscoverQueryDto {
   @ApiPropertyOptional({
     example: 'GB',
     description:
-      'Their home country (ISO code); the candidate’s own for “My country”. Wins over `onlyMyCountry` when both are sent. `facets.countries` lists the ones on this exam.',
+      'Their home country (ISO code); the candidate’s own for “My country”. Wins over `onlyMyCountry` when both are sent. `facets.countries` lists the ones on this exam (or on all of the candidate’s exams).',
   })
   @IsOptional()
   @Matches(/^[A-Z]{2}$/)

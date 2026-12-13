@@ -49,7 +49,6 @@ export interface PartnersOverviewView {
   readonly rules: {
     readonly pageSize: number;
     readonly sortOptions: readonly string[];
-    readonly discoverDefaults: ViewContext['settings']['discoverDefaults'];
     readonly nearTimezoneHours: number;
     readonly noteMaxLength: number;
     readonly requestExpiryDays: number;
@@ -116,7 +115,6 @@ export class PartnersDiscoverService {
       rules: {
         pageSize: settings.pageSize,
         sortOptions: settings.sortOptions,
-        discoverDefaults: settings.discoverDefaults,
         nearTimezoneHours: settings.nearTimezoneHours,
         noteMaxLength: settings.noteMaxLength,
         requestExpiryDays: settings.requestExpiryDays,
@@ -129,14 +127,17 @@ export class PartnersDiscoverService {
   async discover(userId: string, query: DiscoverQueryDto): Promise<DiscoverPageView> {
     const ctx = await this.context.view();
     const { user, answers } = await this.context.viewer(userId);
-    if (!(answers.exam?.exams ?? []).some((exam) => exam.examId === query.examId)) {
+    const myExamIds = (answers.exam?.exams ?? []).map((exam) => exam.examId);
+    if (query.examId !== undefined && !myExamIds.includes(query.examId)) {
       throw invalidField('examId', 'not_yours', 'Choose one of your exams.');
     }
+    // No exam chosen: "All my exams". The pool holds each person once, however many they share.
+    const examIds = query.examId === undefined ? myExamIds : [query.examId];
     await this.recordDiscoverView(userId, ctx.now);
     const { settings } = ctx;
     const viewer = viewerOf(answers, ctx.now);
     const filters = filtersFrom(query, settings);
-    const members = await this.pool.eligible(userId, [query.examId]);
+    const members = await this.pool.eligible(userId, examIds);
     const relations = await this.context.relations(
       userId,
       members.map((m) => m.user.id),
@@ -177,12 +178,15 @@ export class PartnersDiscoverService {
     };
   }
 
-  /** Everyone on the exam who isn't a partner, scored and at or above the minimum score. */
+  /**
+   * Everyone on the exam who isn't a partner, scored and at or above the minimum score.
+   * Without an exam, each person is scored on the shared exam that matches them best.
+   */
   private scored(
     members: readonly PoolMember[],
     relations: Map<string, RelationInfo>,
     answers: CandidateAnswers,
-    examId: string,
+    examId: string | undefined,
     viewerShowsOnline: boolean,
     ctx: ViewContext,
   ): DiscoverEntry[] {

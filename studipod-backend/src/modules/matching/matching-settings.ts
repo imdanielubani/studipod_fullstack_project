@@ -3,7 +3,6 @@ import {
   FACTOR_KEYS,
   MATCHING_LIMITS,
   SORT_OPTIONS,
-  TIMEZONE_RANGES,
   WEEKDAYS,
   type MatchingSettings,
 } from './matching.constants';
@@ -80,9 +79,6 @@ export function checkMatchingSettings(settings: MatchingSettings): SettingsProbl
     problems.push({ field: 'minimumScore', issue: 'below_good' });
   }
   problems.push(...sortProblems(settings));
-  if (!TIMEZONE_RANGES.includes(settings.discoverDefaults.timezone)) {
-    problems.push({ field: 'discoverDefaults.timezone', issue: 'invalid' });
-  }
   if (!WEEKDAYS.includes(settings.limitResetDay)) {
     problems.push({ field: 'limitResetDay', issue: 'invalid' });
   }
@@ -95,7 +91,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Stored rules over the defaults. Anything unreadable, or a result that breaks a rule,
- * falls back to the defaults so Find partners always works.
+ * falls back to the defaults so Find partners always works. Keys no longer used (such as
+ * the old `discoverDefaults`) are dropped by `pickSettings`.
  */
 export function settingsFromStored(stored: unknown): MatchingSettings {
   if (!isRecord(stored)) return DEFAULT_MATCHING_SETTINGS;
@@ -105,10 +102,6 @@ export function settingsFromStored(stored: unknown): MatchingSettings {
     ...stored,
     weights: { ...base.weights, ...(isRecord(stored.weights) ? stored.weights : {}) },
     ratings: { ...base.ratings, ...(isRecord(stored.ratings) ? stored.ratings : {}) },
-    discoverDefaults: {
-      ...base.discoverDefaults,
-      ...(isRecord(stored.discoverDefaults) ? stored.discoverDefaults : {}),
-    },
   } as MatchingSettings;
   if (!Array.isArray(merged.sortOptions)) return base;
   return checkMatchingSettings(merged).length === 0 ? pickSettings(merged) : base;
@@ -126,11 +119,6 @@ export function pickSettings(settings: MatchingSettings): MatchingSettings {
       good: settings.ratings.good,
     },
     minimumScore: settings.minimumScore,
-    discoverDefaults: {
-      matchSchedule: settings.discoverDefaults.matchSchedule,
-      timezone: settings.discoverDefaults.timezone,
-      onlyMyCountry: settings.discoverDefaults.onlyMyCountry,
-    },
     nearTimezoneHours: settings.nearTimezoneHours,
     sortOptions: [...settings.sortOptions],
     pageSize: settings.pageSize,

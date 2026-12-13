@@ -143,7 +143,7 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Admin matching',
-          'Sidebar › Matching: Configuration (match score weights, rating thresholds, the lowest score shown, Discover defaults and request rules) with the Match checker, Activity (requests, connections, the funnel and supply per exam) and the Matching tab of a user’s profile. Request notes are never returned. Reading needs matching.view; changes need matching.manage and are audited.',
+          'Sidebar › Matching: Configuration (match score weights, rating thresholds, the lowest score shown, Discover settings and request rules) with the Match checker, Activity (requests, connections, the funnel and supply per exam) and the Matching tab of a user’s profile. Request notes are never returned. Reading needs matching.view; changes need matching.manage and are audited.',
         )
         .addTag(
           'Home',

@@ -245,6 +245,8 @@ describe('Find partners', () => {
       counts: { partners: 0, received: 0 },
     });
     expect(overview.options.countries.map((c) => c.code)).toEqual(['GB']);
+    // Discover has no admin defaults any more: it opens with no filters.
+    expect(overview.rules).not.toHaveProperty('discoverDefaults');
 
     const page = data<{
       total: number;
@@ -432,6 +434,85 @@ describe('Find partners', () => {
     );
     // And others now leave them out of “Same timezone”.
     expect(names(await discover(sarah.token, '&timezone=same'))).toEqual(['Tom Walker']);
+  });
+
+  it('lists everyone on any of the viewer’s exams once, on their best exam, without an exam', async () => {
+    const PRIMARY = 'gb-primary-frca';
+    const twoExams = {
+      exams: [
+        { examId: EXAM, month: '2027-09' },
+        { examId: PRIMARY, month: null },
+      ],
+    };
+    await candidate('Chidi', 'Obi');
+    await candidate('Priya', 'Sharma', { exam: { exams: [{ examId: PRIMARY, month: null }] } });
+    // On both exams: the same month on the Final FRCA scores better there.
+    await candidate('Grace', 'Adeyemi', { exam: twoExams });
+    await candidate('Other', 'Exam', {
+      exam: { exams: [{ examId: 'gb-fficm-final', month: null }] },
+    });
+    const amara = await candidate('Amara', 'Okafor', { exam: twoExams });
+
+    type Card = { name: string; examId: string; examName: string; match: number };
+    type Page = {
+      total: number;
+      items: Card[];
+      facets: { languages: { code: string; count: number }[] };
+    };
+    const all = data<Page>(await call('GET', '/partners/discover', amara.token));
+    expect(all.total).toBe(3);
+    expect(all.items.map((item) => item.name).sort()).toEqual([
+      'Chidi Obi',
+      'Grace Adeyemi',
+      'Priya Sharma',
+    ]);
+    const byName = new Map(all.items.map((item) => [item.name, item]));
+    expect(byName.get('Grace Adeyemi')).toMatchObject({ examId: EXAM, examName: 'Final FRCA' });
+    expect(byName.get('Priya Sharma')).toMatchObject({
+      examId: PRIMARY,
+      examName: 'Primary FRCA',
+    });
+    // The best exam's score: higher than Grace's score on the Primary FRCA alone.
+    const onPrimary = data<Page>(
+      await call('GET', `/partners/discover?examId=${PRIMARY}`, amara.token),
+    );
+    expect(onPrimary.items.map((item) => item.name).sort()).toEqual([
+      'Grace Adeyemi',
+      'Priya Sharma',
+    ]);
+    const graceOnPrimary = onPrimary.items.find((item) => item.name === 'Grace Adeyemi');
+    expect(graceOnPrimary?.examId).toBe(PRIMARY);
+    expect(byName.get('Grace Adeyemi')?.match).toBeGreaterThan(graceOnPrimary?.match ?? 100);
+    // Facets, filters and the search work the same over all the exams.
+    expect(all.facets.languages).toEqual([{ code: 'en', label: 'English', count: 3 }]);
+    expect(names(await call('GET', '/partners/discover?q=priya', amara.token))).toEqual([
+      'Priya Sharma',
+    ]);
+    expect(data<Page>(await call('GET', '/partners/discover?country=FR', amara.token)).total).toBe(
+      0,
+    );
+
+    // The minimum score still applies: Priya (78) drops out, the 85s stay.
+    expect(byName.get('Priya Sharma')?.match).toBe(78);
+    const token = await admin();
+    const stricter = await settingsWith(token, {
+      ratings: { excellent: 98, veryGood: 97, good: 96 },
+      minimumScore: 80,
+    });
+    expect(stricter.statusCode).toBe(200);
+    t.app.get(MatchingSettingsService).invalidate();
+    expect(names(await call('GET', '/partners/discover', amara.token)).sort()).toEqual([
+      'Chidi Obi',
+      'Grace Adeyemi',
+    ]);
+
+    // Someone without exams sees nobody, with or without an exam.
+    const noExams = await candidate('Ngozi', 'Eze');
+    await patchAnswers(noExams.id, (answers) => ({ ...answers, exam: { exams: [] } }));
+    expect(data<Page>(await call('GET', '/partners/discover', noExams.token)).total).toBe(0);
+    expect((await call('GET', `/partners/discover?examId=${EXAM}`, noExams.token)).statusCode).toBe(
+      400,
+    );
   });
 
   it('shows online only as Messages does and sorts by completed sessions', async () => {
@@ -669,6 +750,44 @@ describe('Admin matching', () => {
         await call('GET', '/partners/overview', amara.token),
       ).rules.sortOptions,
     ).toEqual(['best', 'online']);
+  });
+
+  it('accepts and ignores the removed Discover defaults from older dashboards', async () => {
+    const token = await admin();
+    const current = data<{ settings: Record<string, unknown>; defaults: Record<string, unknown> }>(
+      await call('GET', '/admin/matching/settings', token),
+    );
+    expect(current.settings).not.toHaveProperty('discoverDefaults');
+    expect(current.defaults).not.toHaveProperty('discoverDefaults');
+    const old = { matchSchedule: true, timezone: 'near', onlyMyCountry: true };
+    const saved = await call('PUT', '/admin/matching/settings', token, {
+      ...current.settings,
+      pageSize: 12,
+      discoverDefaults: old,
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(data<{ settings: object }>(saved).settings).not.toHaveProperty('discoverDefaults');
+    const row = await t.prisma.matchingSettings.findUniqueOrThrow({ where: { id: 1 } });
+    expect(row.rules).not.toHaveProperty('discoverDefaults');
+    const audit = await t.prisma.auditLog.findFirstOrThrow({
+      where: { action: 'admin.matching.settings_updated' },
+    });
+    expect(audit.metadata).toEqual({ changed: ['pageSize'] });
+    // Still a type check: it must be an object when sent.
+    const wrong = await call('PUT', '/admin/matching/settings', token, {
+      ...current.settings,
+      discoverDefaults: 'near',
+    });
+    expect(wrong.statusCode).toBe(400);
+
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const draft = await call('POST', '/admin/matching/check', token, {
+      firstUserId: amara.id,
+      secondUserId: chidi.id,
+      settings: { ...current.settings, discoverDefaults: old },
+    });
+    expect(draft.statusCode).toBe(200);
   });
 
   it('needs matching.manage to change the rules', async () => {

@@ -25,7 +25,7 @@ export const PERMISSION_CATALOGUE = [
   {
     key: 'matching.manage',
     description:
-      'Change the matching rules: score weights, ratings, Discover defaults and request limits',
+      'Change the matching rules: score weights, ratings, Discover settings and request limits',
   },
   { key: 'bookings.view', description: 'See study sessions and bookings' },
   {

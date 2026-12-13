@@ -53,7 +53,7 @@ import { AdminUserMatchingService, type UserMatchingView } from './admin-user-ma
 import {
   ActivityQueryDto,
   MatchCheckDto,
-  MatchingSettingsDto,
+  MatchingSettingsBodyDto,
   RequestsExportQueryDto,
   RequestsQueryDto,
 } from './dto/admin-matching.dto';
@@ -101,12 +101,12 @@ export class AdminMatchingController {
   @ApiOperation({
     summary: 'Change the matching rules',
     description:
-      'Send every rule. Weights add up to 100; Excellent > Very good > Good; the minimum score is below Good. Find partners uses them within 30 seconds. Audited.',
+      'Send every rule. Weights add up to 100; Excellent > Very good > Good; the minimum score is below Good. Find partners uses them within 30 seconds. Audited. `discoverDefaults` was removed (Discover opens with no filters); older dashboards that still send it are accepted and it is ignored.',
   })
   @ApiErrorResponses(E.unauthenticated, E.forbidden, E.rateLimited, E.validation)
   @ApiDataResponse(HttpStatus.OK, MatchingSettingsViewDoc, 'The saved rules.')
   saveSettings(
-    @Body() body: MatchingSettingsDto,
+    @Body() body: MatchingSettingsBodyDto,
     @CurrentAdministrator() admin: AuthenticatedAdministrator,
     @Req() request: FastifyRequest,
   ): Promise<MatchingSettingsView> {

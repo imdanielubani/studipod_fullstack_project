@@ -67,6 +67,16 @@ describe('settingsFromStored', () => {
     expect(settings).not.toHaveProperty('extra');
   });
 
+  it('drops the removed Discover defaults from older stored rules, valid or not', () => {
+    const old = { minimumScore: 35, discoverDefaults: { matchSchedule: true, timezone: 'near' } };
+    expect(settingsFromStored(old)).not.toHaveProperty('discoverDefaults');
+    expect(settingsFromStored(old).minimumScore).toBe(35);
+    const broken = { discoverDefaults: { timezone: 'somewhere' } };
+    expect(settingsFromStored(broken)).not.toHaveProperty('discoverDefaults');
+    expect(settingsFromStored(broken)).toEqual(DEFAULT_MATCHING_SETTINGS);
+    expect(DEFAULT_MATCHING_SETTINGS).not.toHaveProperty('discoverDefaults');
+  });
+
   it('falls back to the defaults when the stored rules break a rule', () => {
     expect(settingsFromStored({ weights: { exam: 90 } })).toBe(DEFAULT_MATCHING_SETTINGS);
     expect(settingsFromStored('nonsense')).toBe(DEFAULT_MATCHING_SETTINGS);

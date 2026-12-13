@@ -1,10 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  FACTOR_KEYS,
-  RATINGS,
-  SORT_OPTIONS,
-  TIMEZONE_RANGES,
-} from '../../../modules/matching/matching.constants';
+import { FACTOR_KEYS, RATINGS, SORT_OPTIONS } from '../../../modules/matching/matching.constants';
 import { BLOCK_SOURCES } from '../partners.constants';
 
 // Swagger shapes of the Find partners responses.
@@ -51,15 +46,6 @@ class ViewerDoc {
   })
   hasSchedule!: boolean;
 }
-class DiscoverDefaultsDoc {
-  @ApiProperty({ example: true }) matchSchedule!: boolean;
-  @ApiProperty({ enum: TIMEZONE_RANGES, example: 'near' }) timezone!: string;
-  @ApiProperty({
-    example: true,
-    description: 'The Country filter starts at “My country” (when the candidate has one).',
-  })
-  onlyMyCountry!: boolean;
-}
 class PartnersRulesDoc {
   @ApiProperty({ example: 6 }) pageSize!: number;
   @ApiProperty({
@@ -68,7 +54,6 @@ class PartnersRulesDoc {
     example: ['best', 'online', 'sessions', 'newest'],
   })
   sortOptions!: string[];
-  @ApiProperty({ type: DiscoverDefaultsDoc }) discoverDefaults!: DiscoverDefaultsDoc;
   @ApiProperty({ example: 2, description: '“Near” timezone means within this many hours.' })
   nearTimezoneHours!: number;
   @ApiProperty({ example: 300 }) noteMaxLength!: number;
@@ -136,7 +121,13 @@ export class CandidateCardDoc extends PersonSummaryDoc {
   @ApiProperty({ example: 12, description: 'Study sessions they completed.' })
   sessions!: number;
   @ApiProperty({ format: 'date-time' }) joinedAt!: string;
-  @ApiProperty({ example: 'gb-final-frca' }) examId!: string;
+  @ApiProperty({
+    example: 'gb-final-frca',
+    description:
+      'The exam they were matched on: the chosen one, or under “All my exams” the shared exam with the best score. Send it with a connection request.',
+  })
+  examId!: string;
+  @ApiProperty({ example: 'Final FRCA', description: 'That exam’s name.' }) examName!: string;
   @ApiProperty({ type: [ReasonDoc] }) reasons!: ReasonDoc[];
   @ApiProperty({ enum: ['none', 'requested', 'received', 'connected'] }) relation!: string;
 }
@@ -161,7 +152,7 @@ export class DiscoverPageDoc {
   @ApiProperty({
     type: DiscoverFacetsDoc,
     description:
-      'The Language and Country choices for the chosen exam: people passing the schedule, timezone and education filters, before the language and country filters and the search. Values with no one are left out.',
+      'The Language and Country choices for the chosen exam (or all of the candidate’s exams): people passing the schedule, timezone and education filters, before the language and country filters and the search. Values with no one are left out.',
   })
   facets!: DiscoverFacetsDoc;
 }
