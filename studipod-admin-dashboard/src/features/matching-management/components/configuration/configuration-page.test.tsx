@@ -49,6 +49,18 @@ describe('MatchingConfigurationPage', () => {
     expect(screen.getByText('All changes saved. Using the default rules.')).toBeTruthy();
   });
 
+  it('has no starting filters for Discover: it always opens with none', async () => {
+    renderWithQueries(<MatchingConfigurationPage />);
+    const discover = await screen.findByRole('region', { name: 'Discover' });
+
+    expect(within(discover).getByRole('spinbutton', { name: 'Near means within' })).toHaveValue(2);
+    expect(within(discover).getByRole('spinbutton', { name: 'Cards per page' })).toHaveValue(6);
+    expect(within(discover).queryByText('Match my schedule')).toBeNull();
+    expect(within(discover).queryByText('Start at My country')).toBeNull();
+    expect(within(discover).queryByText('Timezone filter')).toBeNull();
+    expect(within(discover).queryByRole('switch')).toBeNull();
+  });
+
   it('keeps Reset to defaults inactive until a rule differs from the defaults', async () => {
     renderWithQueries(<MatchingConfigurationPage />);
     await screen.findByRole('region', { name: 'Match score' });

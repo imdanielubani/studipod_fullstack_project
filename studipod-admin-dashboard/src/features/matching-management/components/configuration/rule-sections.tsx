@@ -3,22 +3,17 @@
 import { Check, Lock } from 'lucide-react';
 
 import { FieldMessage } from '@/components/ui/text-field';
-import {
-  SelectField,
-  SwitchField,
-} from '@/features/examination-management/components/shared/controls';
+import { SelectField } from '@/features/examination-management/components/shared/controls';
 import { cn } from '@/lib/utils';
 
 import {
   SORT_OPTIONS,
-  TIMEZONE_RANGES,
   WEEKDAYS,
   type MatchingSettings,
   type SortOption,
-  type TimezoneRange,
   type Weekday,
 } from '../../api/contract';
-import { FIXED_RULES, SORT_LABELS, TIMEZONE_LABELS, WEEKDAY_LABELS } from '../../lib/rules';
+import { FIXED_RULES, SORT_LABELS, WEEKDAY_LABELS } from '../../lib/rules';
 import { NumberField, SettingsCard } from '../matching-ui';
 import type { DraftUpdate } from './score-section';
 
@@ -55,14 +50,11 @@ export function FixedRulesSection({ index }: { index: number }) {
   );
 }
 
-/** Discover defaults: the filters a candidate starts with, sorting and list size. */
+/**
+ * Discover: what "near" means, sorting, list size and online. There are no starting filters
+ * to set: Discover always opens with none, and candidates choose their own.
+ */
 export function DiscoverSection({ draft, update, errors, canManage, index }: SectionProps) {
-  const defaults = draft.discoverDefaults;
-  const setDefault = (change: Partial<MatchingSettings['discoverDefaults']>) =>
-    update((current) => ({
-      ...current,
-      discoverDefaults: { ...current.discoverDefaults, ...change },
-    }));
   const toggleSort = (option: SortOption) =>
     update((current) => {
       const isOn = current.sortOptions.includes(option);
@@ -71,42 +63,14 @@ export function DiscoverSection({ draft, update, errors, canManage, index }: Sec
         : SORT_OPTIONS.filter((item) => item === option || current.sortOptions.includes(item));
       return { ...current, sortOptions: next };
     });
-  const hours = Number.isFinite(draft.nearTimezoneHours) ? draft.nearTimezoneHours : 2;
 
   return (
     <SettingsCard
       index={index}
       title="Discover"
-      subtitle="What candidates see first in Find partners. They can still change the filters themselves."
+      subtitle="How the list works in Find partners. It always opens with no filters: everyone on any of the candidate’s exams. Candidates choose their own filters."
     >
-      <div className="flex flex-col gap-4 rounded-lg border border-line p-4">
-        <SwitchField
-          label="Match my schedule"
-          description="Starts with people who share at least one of their exam days and times. Off for candidates who picked none."
-          checked={defaults.matchSchedule}
-          onChange={(matchSchedule) => setDefault({ matchSchedule })}
-          disabled={!canManage}
-        />
-        <SwitchField
-          label="Start at My country"
-          description="The Country filter starts at the candidate’s own country. They can choose another or All countries."
-          checked={defaults.onlyMyCountry}
-          onChange={(onlyMyCountry) => setDefault({ onlyMyCountry })}
-          disabled={!canManage}
-        />
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          label="Timezone filter"
-          value={defaults.timezone}
-          onChange={(value) => setDefault({ timezone: value as TimezoneRange })}
-          options={TIMEZONE_RANGES.map((range) => ({
-            value: range,
-            label: TIMEZONE_LABELS[range](hours),
-          }))}
-          disabled={!canManage}
-        />
         <NumberField
           label="Near means within"
           value={draft.nearTimezoneHours}

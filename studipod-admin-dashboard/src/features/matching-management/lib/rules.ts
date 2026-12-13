@@ -10,7 +10,6 @@ import {
   type Rating,
   type RequestStatus,
   type SortOption,
-  type TimezoneRange,
   type Visibility,
   type Weekday,
 } from '../api/contract';
@@ -57,12 +56,6 @@ export const SORT_LABELS: Record<SortOption, string> = {
   newest: 'Newest members',
 };
 
-export const TIMEZONE_LABELS: Record<TimezoneRange, (hours: number) => string> = {
-  any: () => 'Any',
-  near: (hours) => `± ${hours} ${hours === 1 ? 'hour' : 'hours'}`,
-  same: () => 'Same',
-};
-
 export const WEEKDAY_LABELS: Record<Weekday, string> = {
   monday: 'Monday',
   tuesday: 'Tuesday',
@@ -98,8 +91,9 @@ export const VISIBILITY_LABELS: Record<Visibility, string> = {
 /** Rules the backend always applies. Shown for reference; they can't be changed. */
 export const FIXED_RULES: ReadonlyArray<{ title: string; detail: string }> = [
   {
-    title: 'Same exam only',
-    detail: 'Discover lists people preparing for the exam the candidate chose.',
+    title: 'Shared exams only',
+    detail:
+      'Discover lists people preparing for the candidate’s exams: all of them at first, or the one they choose.',
   },
   {
     title: 'Visibility is respected',

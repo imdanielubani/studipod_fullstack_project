@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { HttpClient } from '@/services/http/http-client';
 
+import { settingsSchema } from './contract';
 import { createHttpMatchingApi } from './http-matching-api';
 import { DEFAULT_SETTINGS } from './mock-matching-api';
 
@@ -25,6 +26,15 @@ describe('createHttpMatchingApi', () => {
       authenticated: true,
       body: DEFAULT_SETTINGS,
     });
+  });
+
+  it('drops the removed Discover defaults if an older API still sends them', () => {
+    const parsed = settingsSchema.parse({
+      ...DEFAULT_SETTINGS,
+      discoverDefaults: { matchSchedule: true, timezone: 'near', onlyMyCountry: true },
+    });
+    expect(parsed).toEqual(DEFAULT_SETTINGS);
+    expect(parsed).not.toHaveProperty('discoverDefaults');
   });
 
   it('sends the draft rules with a check', async () => {

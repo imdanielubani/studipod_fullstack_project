@@ -26,9 +26,11 @@ the audit log ("Changed the matching rules") with the fields that changed.
 
 Find partners has three tabs in the webapp:
 
-- **Discover**: candidates preparing for the same exam, best match first. The candidate
-  chooses one of their exams first, then can filter by schedule, timezone, educational
-  level, language and country, and sort the list.
+- **Discover**: candidates preparing for the same exams, best match first. It opens with
+  nothing filtered: everyone preparing for any of the candidate's exams ("All my exams"),
+  each person once, scored on the exam they match best (the card says which). The
+  candidate can then pick one exam, filter by schedule, timezone, educational level,
+  language and country, and sort the list. Reset goes back to no filters.
 - **My partners**: people they're connected with. They can message, book a session,
   remove the connection, block or report.
 - **Requests**: requests they received (accept or decline) and sent (withdraw).
@@ -73,13 +75,12 @@ minimum must be below Good.
 
 ### Discover
 
-What candidates see first. They can still change the filters themselves.
+Discover always opens with no filters: the candidate chooses any filter themselves. (The
+old "Discover defaults", which started candidates on a matched schedule, a timezone range
+and their own country, were removed.)
 
 | Setting                        | Meaning                                                          | Default |
 | ------------------------------ | ---------------------------------------------------------------- | ------- |
-| Match my onboarding schedule   | Starts with people whose exam days and times overlap             | On      |
-| Only my country                | Starts with people in the candidate's own country                | On      |
-| Timezone filter                | Where the timezone filter starts: Any, near or same              | ± 2 hrs |
 | Near means within              | How many hours counts as "near" (1 to 6)                         | 2 hours |
 | Cards per page                 | How many candidates load before "Show more" (6 to 24)            | 6       |
 | Online now means active within | Minutes since last activity that still count as online (1 to 60) | 5       |
@@ -103,7 +104,8 @@ limit applies to everyone.
 
 These rules keep Discover safe and can't be changed:
 
-- Only people preparing for the exam the candidate chose.
+- Only people preparing for the exam the candidate chose, or any of their exams under
+  "All my exams".
 - Visibility from onboarding is respected: people who chose **invite only** never appear,
   though they can still send requests.
 - If either person blocked the other, neither sees the other anywhere.

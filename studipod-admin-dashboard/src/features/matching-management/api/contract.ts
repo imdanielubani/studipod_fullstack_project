@@ -23,9 +23,6 @@ export type FactorKey = (typeof FACTOR_KEYS)[number];
 export const SORT_OPTIONS = ['best', 'online', 'sessions', 'newest'] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
-export const TIMEZONE_RANGES = ['any', 'near', 'same'] as const;
-export type TimezoneRange = (typeof TIMEZONE_RANGES)[number];
-
 export const WEEKDAYS = [
   'monday',
   'tuesday',
@@ -148,11 +145,6 @@ export const settingsSchema = z.object({
   weights: weightsSchema,
   ratings: z.object({ excellent: int, veryGood: int, good: int }),
   minimumScore: int,
-  discoverDefaults: z.object({
-    matchSchedule: z.boolean(),
-    timezone: z.enum(TIMEZONE_RANGES),
-    onlyMyCountry: z.boolean(),
-  }),
   nearTimezoneHours: int,
   sortOptions: z.array(z.enum(SORT_OPTIONS)),
   pageSize: int,

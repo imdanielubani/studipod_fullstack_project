@@ -44,7 +44,6 @@ export const DEFAULT_SETTINGS: MatchingSettings = {
   },
   ratings: { excellent: 85, veryGood: 75, good: 60 },
   minimumScore: 40,
-  discoverDefaults: { matchSchedule: true, timezone: 'near', onlyMyCountry: true },
   nearTimezoneHours: 2,
   sortOptions: ['best', 'online', 'sessions', 'newest'],
   pageSize: 6,
