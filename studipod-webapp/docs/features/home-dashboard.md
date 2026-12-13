@@ -69,6 +69,9 @@ window, so a collapsed or expanded sidebar is handled for free.
 
 ## New-candidate intro
 
+Home only opens once onboarding is finished (it is required; see
+[Onboarding](onboarding.md#rules)), so it has no "finish setting up" prompt.
+
 The first time a candidate opens Home after onboarding, a welcome popup explains the three things
 StudiPod does (find a partner, book sessions, stay in touch) with **Skip for now** and
 **Take a quick tour**. The tour lights up Find partners, Sessions and Messages in turn (in

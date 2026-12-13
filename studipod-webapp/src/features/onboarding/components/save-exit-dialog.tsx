@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -8,24 +7,31 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { IconBadge } from '@/components/ui/icon-badge';
-import { ROUTES } from '@/constants/routes';
+import { FailureAlert } from '@/features/authentication/components/failure-alert';
+import { useLogOut } from '@/features/authentication/hooks/use-log-out';
 
 import { useSaveOpenStep } from '../hooks/use-exit-draft';
 
 /**
  * "Save and finish later?". Save & exit saves the step that is open (when it is complete
- * enough to save) and then leaves for Home; every earlier step was saved on Continue. If
- * that save fails, the popup says so and offers to leave without it.
+ * enough to save) and then logs the candidate out: onboarding is required, so there is no
+ * app to leave for. Every earlier step was saved on Continue, and logging in again resumes
+ * where they stopped. If that save fails, the popup says so and offers to log out without
+ * it; if logging out fails, it says why.
  * Tablet and desktop: 460px popup with the save badge. Phones: sheet without the badge.
  */
 export function SaveExitDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations('Onboarding.SaveExit');
-  const router = useRouter();
   const saveOpenStep = useSaveOpenStep();
   const [isSaving, setIsSaving] = useState(false);
   const [hasError, setHasError] = useState(false);
 
-  const leave = () => router.push(ROUTES.home);
+  const { logOut, isLoggingOut, failure } = useLogOut();
+  const leave = () => {
+    setHasError(false);
+    void logOut({ allDevices: false });
+  };
+  const isBusy = isSaving || isLoggingOut;
 
   const saveAndLeave = async () => {
     setIsSaving(true);
@@ -37,6 +43,7 @@ export function SaveExitDialog({ open, onClose }: { open: boolean; onClose: () =
       setHasError(true);
       return;
     }
+    setIsSaving(false);
     leave();
   };
 
@@ -50,7 +57,7 @@ export function SaveExitDialog({ open, onClose }: { open: boolean; onClose: () =
       open={open}
       labelledBy="save-exit-title"
       describedBy="save-exit-body"
-      onDismiss={close}
+      onDismiss={isBusy ? undefined : close}
       className="md:w-[460px]"
     >
       <IconBadge
@@ -72,16 +79,21 @@ export function SaveExitDialog({ open, onClose }: { open: boolean; onClose: () =
           {t('errorBody')}
         </Alert>
       ) : null}
+      {failure ? <FailureAlert failure={failure} /> : null}
       <DialogActions>
-        <Button variant="secondary" onClick={close} disabled={isSaving}>
+        <Button variant="secondary" onClick={close} disabled={isBusy}>
           {t('keepGoing')}
         </Button>
         {hasError ? (
-          <Button variant="secondary" onClick={leave}>
+          <Button variant="secondary" onClick={leave} disabled={isBusy}>
             {t('leaveWithoutSaving')}
           </Button>
         ) : null}
-        <Button isLoading={isSaving} loadingLabel={t('saving')} onClick={() => void saveAndLeave()}>
+        <Button
+          isLoading={isBusy}
+          loadingLabel={isLoggingOut ? t('loggingOut') : t('saving')}
+          onClick={() => void saveAndLeave()}
+        >
           {hasError ? t('tryAgain') : t('confirm')}
         </Button>
       </DialogActions>

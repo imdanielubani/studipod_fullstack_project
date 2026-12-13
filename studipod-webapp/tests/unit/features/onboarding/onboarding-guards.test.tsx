@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { loadAuthApi } from '@/features/authentication/api';
 import { loadOnboardingApi, type OnboardingProgress } from '@/features/onboarding/api';
 import { OnboardingStepView } from '@/features/onboarding/components/onboarding-step-view';
 import { ResumeView } from '@/features/onboarding/components/resume-view';
@@ -138,8 +139,16 @@ function SubjectsDraft({ subjects }: { subjects: readonly string[] }) {
   return null;
 }
 
+const LOGGED_OUT = '/login?reason=signed-out';
+
+async function stubLogOut() {
+  const auth = await loadAuthApi();
+  return vi.spyOn(auth, 'logOut').mockResolvedValue(undefined);
+}
+
 describe('Save & exit', () => {
-  it('saves the step that is open, then goes Home', async () => {
+  it('saves the step that is open, then logs out (the app waits until set-up is done)', async () => {
+    const logOut = await stubLogOut();
     const api = await loadOnboardingApi();
     const saveStep = vi.spyOn(api, 'saveStep').mockResolvedValue(EMPTY);
     renderWith(
@@ -150,7 +159,8 @@ describe('Save & exit', () => {
     );
 
     expect(screen.queryByText(/remind you by email/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    expect(screen.getByText(/then log you out/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save & log out' }));
 
     await waitFor(() =>
       expect(saveStep).toHaveBeenCalledWith('subjects', {
@@ -158,10 +168,13 @@ describe('Save & exit', () => {
         weakAreas: [],
       }),
     );
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(LOGGED_OUT));
+    expect(logOut).toHaveBeenCalledWith({ allDevices: false });
+    expect(push).not.toHaveBeenCalledWith('/home');
   });
 
-  it('leaves without saving when the open step has nothing complete', async () => {
+  it('logs out without saving when the open step has nothing complete', async () => {
+    await stubLogOut();
     const api = await loadOnboardingApi();
     const saveStep = vi.spyOn(api, 'saveStep');
     renderWith(
@@ -171,13 +184,14 @@ describe('Save & exit', () => {
       </ExitDraftProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & log out' }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(LOGGED_OUT));
     expect(saveStep).not.toHaveBeenCalled();
   });
 
-  it('says when the save failed and offers to leave without it', async () => {
+  it('says when the save failed and offers to log out without it', async () => {
+    await stubLogOut();
     const api = await loadOnboardingApi();
     vi.spyOn(api, 'saveStep').mockRejectedValue(new Error('offline'));
     renderWith(
@@ -187,11 +201,11 @@ describe('Save & exit', () => {
       </ExitDraftProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & log out' }));
 
     expect(await screen.findByText('We couldn’t save this step')).toBeTruthy();
-    expect(push).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
-    expect(push).toHaveBeenCalledWith('/home');
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Log out without saving' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(LOGGED_OUT));
   });
 });

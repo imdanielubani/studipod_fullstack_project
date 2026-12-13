@@ -39,7 +39,7 @@ style → Visibility → Finding partners → All set (or No matches yet) → op
   other step can be skipped. Skipping marks the step done without an answer. A step after
   one of these can't be saved or skipped until it is answered (`ONBOARDING_INCOMPLETE`,
   `meta.missingSteps`).
-- **Save & exit** saves the step on screen when it is complete, then leaves; returning shows "Welcome back" with the saved answers
+- **Save & exit** saves the step on screen when it is complete, then logs out (the app stays closed until onboarding is finished); logging in again shows "Welcome back" with the saved answers
   and continues at the first unfinished step. "Start again" clears every answer.
 
 ## Operations

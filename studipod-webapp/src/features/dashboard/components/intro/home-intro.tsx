@@ -38,7 +38,7 @@ export function HomeIntro({ isForced, firstName, exam }: HomeIntroProps) {
     retry: SAVE_RETRIES,
   });
 
-  // "Your profile is ready" waits until set-up is finished (Save & exit lands here early).
+  // "Your profile is ready" waits until set-up is finished.
   const isDue =
     isForced ||
     (candidate !== undefined && candidate.onboardingCompleted && !candidate.homeIntroSeen);

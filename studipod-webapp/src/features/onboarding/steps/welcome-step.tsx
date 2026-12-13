@@ -7,6 +7,7 @@ import { useSessionStore } from '@/stores/session-store';
 
 import type { StepProps } from '../components/onboarding-step-view';
 import { StepFrame } from '../components/step-frame';
+import { VerifiedNote } from '../components/verified-note';
 import { useSaveStep } from '../hooks/use-onboarding';
 
 const FEATURES = [
@@ -19,8 +20,11 @@ const FEATURES = [
   },
 ] as const;
 
-/** 01 Welcome: what the candidate will set up, and how long it takes. */
-export function WelcomeStep(_props: StepProps) {
+/**
+ * 01 Welcome: what the candidate will set up, and how long it takes. A first visit opens
+ * with a note that their email is verified (and how they signed in).
+ */
+export function WelcomeStep({ progress }: StepProps) {
   const t = useTranslations('Onboarding.Welcome');
   const firstName = useSessionStore((state) => state.session?.candidate.firstName);
   const { save, isSaving, hasError } = useSaveStep('welcome');
@@ -34,6 +38,7 @@ export function WelcomeStep(_props: StepProps) {
       isSaving={isSaving}
       hasSaveError={hasError}
     >
+      <VerifiedNote isWelcomeDone={progress.completedSteps.includes('welcome')} />
       <ul aria-label={t('listLabel')} className="flex enter-stagger flex-col gap-5">
         {FEATURES.map((feature) => (
           <li key={feature.title} className="flex items-start gap-4">

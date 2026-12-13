@@ -15,6 +15,7 @@ import { afterLogInPath, LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { readRememberedEmail, useSessionStore, type SsoNotice } from '@/stores/session-store';
 import { focusWithoutKeyboard } from '@/lib/utilities/focus';
+import { rememberReturnPath } from '@/features/onboarding/lib/return-path';
 
 import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
 import { useSso } from '../hooks/use-sso';
@@ -46,8 +47,12 @@ function wholeMinutesUntil(at: number): number {
   return Math.max(1, Math.ceil((at - Date.now()) / 60_000));
 }
 
-/** A closed account reopened by logging in shows "Welcome back" first. */
+/**
+ * A closed account reopened by logging in shows "Welcome back" first. Onboarding still to
+ * finish comes before the requested page, which is kept for when it is done.
+ */
 function pathAfterLogIn(session: Session, next: string | null): Route {
+  if (!session.candidate.onboardingCompleted) rememberReturnPath(session.candidate.id, next);
   return session.accountRestored ? ROUTES.accountRestored : afterLogInPath(session.candidate, next);
 }
 

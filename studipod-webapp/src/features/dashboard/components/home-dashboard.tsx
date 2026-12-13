@@ -3,8 +3,6 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-import { Alert, AlertAction } from '@/components/ui/alert';
-import { ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
 import { sessionsSource } from '@/features/sessions/api';
@@ -127,16 +125,6 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
   return (
     <div className="@container/home flex enter-stagger flex-col gap-4 md:gap-6">
       <SessionsSync />
-      {/* Left set-up early (Save & exit): the way back, where they land. */}
-      {candidate && !candidate.onboardingCompleted ? (
-        <Alert
-          tone="info"
-          title={t('setupTitle')}
-          actions={<AlertAction href={ROUTES.onboarding}>{t('setupAction')}</AlertAction>}
-        >
-          {t('setupBody')}
-        </Alert>
-      ) : null}
       {isLiveData ? (
         <LiveWelcomeBand {...band} upcomingCount={upcoming.length} />
       ) : (

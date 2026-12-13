@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 
 import { ExitDraftProvider } from '../hooks/use-exit-draft';
 import { useOnboardingProgress } from '../hooks/use-onboarding';
-import { ROUTES } from '@/constants/routes';
+import { useAfterOnboardingPath } from '../hooks/use-return-path';
 import Link from 'next/link';
 
 import {
@@ -38,6 +38,7 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: progress } = useOnboardingProgress();
   const [isSaveExitOpen, setIsSaveExitOpen] = useState(false);
+  const after = useAfterOnboardingPath();
 
   // Finding partners and All set: every step is done and the bars are full.
   const isSetupComplete =
@@ -55,8 +56,11 @@ export function OnboardingShell({ children }: { children: ReactNode }) {
 
   const saveExit = (tone: 'light' | 'band') =>
     isSetupComplete ? (
-      <Link href={ROUTES.home} className={linkClass(tone)}>
-        {tone === 'band' ? (
+      <Link href={after.href} onClick={after.onLeave} className={linkClass(tone)}>
+        {/* Going back to the page they wanted rather than the dashboard: just "Skip". */}
+        {after.isReturning ? (
+          t('Shell.skip')
+        ) : tone === 'band' ? (
           <>
             <span className="md:hidden">{t('Shell.skip')}</span>
             <span className="hidden md:inline">{t('Shell.skipToDashboard')}</span>

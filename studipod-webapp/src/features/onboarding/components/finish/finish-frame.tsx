@@ -9,7 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 type FinishFrameProps = {
   children: ReactNode;
   /** The single primary action ("See my matches"); Finding your study partners has none. */
-  action?: { label: ReactNode; href: Route };
+  action?: { label: ReactNode; href: Route; onClick?: () => void };
   className?: string;
 };
 
@@ -45,6 +45,7 @@ export function FinishFrame({ children, action, className }: FinishFrameProps) {
             >
               <Link
                 href={action.href}
+                onClick={action.onClick}
                 className={cn(buttonVariants({ variant: 'primary' }), 'flex-1 md:flex-none')}
               >
                 {action.label}

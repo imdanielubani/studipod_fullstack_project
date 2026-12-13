@@ -6,11 +6,11 @@ import { useState } from 'react';
 
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { OnboardingProgress, PartnerMatch } from '../../api';
 import { useOnboardingProgress } from '../../hooks/use-onboarding';
+import { useAfterOnboardingPath } from '../../hooks/use-return-path';
 import { CompletionRing } from './completion-ring';
 import { useMatches, useRequiredStepsDone, usePrimaryExamName } from './finish-data';
 import { FinishFrame } from './finish-frame';
@@ -92,6 +92,7 @@ function MatchesView({ progress, matches, examName }: MatchesViewProps) {
   const [photoSession, setPhotoSession] = useState(0);
   const [isPhotoOpen, setIsPhotoOpen] = useState(false);
   const isComplete = progress.completion >= 100;
+  const after = useAfterOnboardingPath();
 
   const title = isComplete
     ? t('completeTitle')
@@ -104,7 +105,13 @@ function MatchesView({ progress, matches, examName }: MatchesViewProps) {
 
   return (
     <>
-      <FinishFrame action={{ label: t('seeMatches'), href: ROUTES.home }}>
+      <FinishFrame
+        action={{
+          label: after.isReturning ? t('continue') : t('seeMatches'),
+          href: after.href,
+          onClick: after.onLeave,
+        }}
+      >
         <CompletionRing percent={progress.completion} />
         <h1 className="text-h2 font-semibold text-fg md:text-h1 md:font-bold">{title}</h1>
         <p className="text-body-lg text-fg-secondary">{subtitle}</p>

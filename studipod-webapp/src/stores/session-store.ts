@@ -22,6 +22,36 @@ function rememberEmail(email: string): void {
   }
 }
 
+/**
+ * How the candidate signed in, when it was Google or Apple: the session itself doesn't say,
+ * but the webapp knows at the moment of signing in. Kept for this tab only, with the
+ * candidate's id, so a reload during onboarding still knows. Cleared when the session ends.
+ */
+const SIGN_IN_PROVIDER_KEY = 'studipod.sign-in-provider';
+
+type StoredProvider = { candidateId: string; provider: SsoProvider };
+
+function storeSignInProvider(value: StoredProvider | null): void {
+  try {
+    if (value) window.sessionStorage.setItem(SIGN_IN_PROVIDER_KEY, JSON.stringify(value));
+    else window.sessionStorage.removeItem(SIGN_IN_PROVIDER_KEY);
+  } catch {
+    // Storage blocked: the in-memory copy still works until a reload.
+  }
+}
+
+function storedSignInProvider(candidateId: string): SsoProvider | null {
+  try {
+    const raw = window.sessionStorage.getItem(SIGN_IN_PROVIDER_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<StoredProvider>;
+    const isKnown = value.provider === 'google' || value.provider === 'apple';
+    return isKnown && value.candidateId === candidateId ? (value.provider ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The email remembered for this tab, if any. */
 export function readRememberedEmail(): string | null {
   try {
@@ -37,11 +67,17 @@ type SessionState = {
   /** Last email used on this device, to prefill Log in after the session expires. */
   lastEmail: string | null;
   ssoNotice: SsoNotice | null;
+  /** Google or Apple when the candidate signed in with one in this tab; null otherwise. */
+  signInProvider: SsoProvider | null;
   /** Set when a session ends, so signed-in pages know whether to say it expired. */
   endReason: SessionEndReason | null;
   /** Counts session endings, so a page can tell an ending that happened while it was open. */
   endings: number;
-  setSession: (session: Session) => void;
+  /**
+   * Keeps the session. `provider` is given when the candidate has just signed in with Google
+   * or Apple; without it (a restored session) the provider remembered for this tab is kept.
+   */
+  setSession: (session: Session, provider?: SsoProvider) => void;
   updateCandidate: (candidate: Candidate) => void;
   /** Onboarding finished: later log-ins go straight to Home. */
   markOnboardingCompleted: () => void;
@@ -55,11 +91,19 @@ export const useSessionStore = create<SessionState>()((set) => ({
   session: null,
   lastEmail: null,
   ssoNotice: null,
+  signInProvider: null,
   endReason: null,
   endings: 0,
-  setSession: (session) => {
+  setSession: (session, provider) => {
     rememberEmail(session.candidate.email);
-    set({ session, lastEmail: session.candidate.email, endReason: null });
+    const candidateId = session.candidate.id;
+    if (provider) storeSignInProvider({ candidateId, provider });
+    set({
+      session,
+      lastEmail: session.candidate.email,
+      endReason: null,
+      signInProvider: provider ?? storedSignInProvider(candidateId),
+    });
   },
   updateCandidate: (candidate) =>
     set((state) => (state.session ? { session: { ...state.session, candidate } } : state)),
@@ -85,7 +129,14 @@ export const useSessionStore = create<SessionState>()((set) => ({
           }
         : state,
     ),
-  clearSession: (reason) =>
-    set((state) => ({ session: null, endReason: reason ?? null, endings: state.endings + 1 })),
+  clearSession: (reason) => {
+    storeSignInProvider(null);
+    set((state) => ({
+      session: null,
+      signInProvider: null,
+      endReason: reason ?? null,
+      endings: state.endings + 1,
+    }));
+  },
   setSsoNotice: (ssoNotice) => set({ ssoNotice }),
 }));

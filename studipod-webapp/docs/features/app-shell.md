@@ -8,6 +8,11 @@ The shell is UI only for now. The signed-in candidate comes from the session sto
 navigation counts, notifications, search results and plan usage are labelled sample data
 (`lib/shell-data.ts`, `lib/search.ts`) until those services exist. No endpoints are assumed.
 
+The candidate layout wraps the shell in `SessionGate` (signed in) and `OnboardingRequired`:
+until onboarding is finished, every page here leads to onboarding, except Help & support
+and the account settings (see [Onboarding](onboarding.md#rules)). Nothing of the shell shows
+while it leaves.
+
 ## Layout by width
 
 | Width       | Sidebar                                                         | Top                                             | Content padding        |

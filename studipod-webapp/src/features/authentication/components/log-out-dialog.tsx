@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
@@ -8,11 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { IconBadge } from '@/components/ui/icon-badge';
-import { LOGIN_REASONS, ROUTES } from '@/constants/routes';
-import { useSessionStore } from '@/stores/session-store';
 
-import { loadAuthApi } from '../api';
-import { classifyAuthError, type AuthFailure } from '../lib/errors';
+import { useLogOut } from '../hooks/use-log-out';
 import { FailureAlert } from './failure-alert';
 
 type LogOutDialogProps = { open: boolean; onClose: () => void };
@@ -23,27 +19,11 @@ type LogOutDialogProps = { open: boolean; onClose: () => void };
  */
 export function LogOutDialog({ open, onClose }: LogOutDialogProps) {
   const t = useTranslations('Auth.LogOut');
-  const router = useRouter();
   const titleId = useId();
   const bodyId = useId();
-  const clearSession = useSessionStore((state) => state.clearSession);
   const [allDevices, setAllDevices] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [failure, setFailure] = useState<AuthFailure | null>(null);
-
-  const logOut = async () => {
-    setIsLoggingOut(true);
-    setFailure(null);
-    try {
-      const api = await loadAuthApi();
-      await api.logOut({ allDevices });
-      clearSession('log-out');
-      router.replace(`${ROUTES.login}?reason=${LOGIN_REASONS.signedOut}` as typeof ROUTES.login);
-    } catch (error: unknown) {
-      setFailure(classifyAuthError(error));
-      setIsLoggingOut(false);
-    }
-  };
+  const { logOut: endSession, isLoggingOut, failure } = useLogOut();
+  const logOut = () => endSession({ allDevices });
 
   return (
     <Dialog

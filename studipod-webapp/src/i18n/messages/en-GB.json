@@ -290,7 +290,13 @@
       "visibilityTitle": "Who can find you",
       "visibilityBody": "Choose who sees your profile. You can change it any time.",
       "note": "Takes about 3 minutes. Only your location and exam are required. You can skip the rest and finish later.",
-      "start": "Let’s get started"
+      "start": "Let’s get started",
+      "Verified": {
+        "title": "Your email <address>{email}</address> is verified",
+        "google": "Signed in with Google",
+        "apple": "Signed in with Apple",
+        "dismiss": "Dismiss"
+      }
     },
     "Resume": {
       "title": "Welcome back, {name}",
@@ -310,13 +316,14 @@
     },
     "SaveExit": {
       "title": "Save and finish later?",
-      "body": "We’ll save this step and everything before it. Until you finish setting up, we can only suggest a few partners.",
+      "body": "We’ll save this step and everything before it, then log you out. When you log in again, you’ll pick up where you left off.",
       "keepGoing": "Keep going",
-      "confirm": "Save & exit",
+      "confirm": "Save & log out",
       "errorTitle": "We couldn’t save this step",
-      "errorBody": "Check your connection and try again, or leave without saving this step. Earlier steps are already saved.",
-      "leaveWithoutSaving": "Leave without saving",
+      "errorBody": "Check your connection and try again, or log out without saving this step. Earlier steps are already saved.",
+      "leaveWithoutSaving": "Log out without saving",
       "saving": "Saving…",
+      "loggingOut": "Logging out…",
       "tryAgain": "Try again"
     }
   }

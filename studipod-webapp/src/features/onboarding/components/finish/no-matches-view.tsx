@@ -5,8 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
-import { ROUTES } from '@/constants/routes';
-
+import { useAfterOnboardingPath } from '../../hooks/use-return-path';
 import { editFromSetupRoute } from '../../lib/steps';
 import { FinishFrame } from './finish-frame';
 
@@ -16,10 +15,11 @@ type Suggestion = { icon: string; label: string; href: Route };
  * No matches yet (design: empty All set): a users badge that pops in, the explanation, and
  * two ways to get matched sooner. Each opens its step with the saved answers; saving there
  * runs the matching again and comes back here, and Back returns without changes. The
- * dashboard is the only action.
+ * dashboard (or the page they wanted before set-up) is the only action.
  */
 export function NoMatchesView({ examName }: { examName: string | null }) {
   const t = useTranslations('Onboarding.Finish.Empty');
+  const after = useAfterOnboardingPath();
 
   const suggestions: Suggestion[] = [
     {
@@ -35,7 +35,13 @@ export function NoMatchesView({ examName }: { examName: string | null }) {
   ];
 
   return (
-    <FinishFrame action={{ label: t('dashboard'), href: ROUTES.home }}>
+    <FinishFrame
+      action={{
+        label: after.isReturning ? t('continue') : t('dashboard'),
+        href: after.href,
+        onClick: after.onLeave,
+      }}
+    >
       {/* The wrapper takes part in the stagger; the badge itself pops. */}
       <span aria-hidden className="shrink-0">
         <span className="grid size-20 animate-pop place-items-center rounded-full bg-brand-soft">

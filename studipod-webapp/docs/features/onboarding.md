@@ -30,6 +30,31 @@ Visibility. Study days follows the exam it belongs to.
 
 ## Rules
 
+- **Onboarding is required:** until `candidate.onboardingCompleted` is true, every page
+  under the app shell (`src/app/(candidate)`) leads to `/onboarding`, which resumes
+  where the candidate stopped (Welcome on a first visit, Welcome back otherwise). That holds
+  however the page is opened: a typed URL, a bookmark, an email link or Back.
+  `OnboardingRequired` (in the candidate layout, inside `SessionGate`) shows nothing while
+  it leaves, uses `router.replace` so Back doesn't loop, and remembers the page they wanted
+  (`lib/return-path.ts`, this tab only, with the candidate's id). Log in with `?next=`
+  remembers it the same way. Once Finding your study partners marks onboarding finished
+  (`markOnboardingCompleted`), the app opens with no reload, and All set's action (and
+  Skip) reads Continue and goes to that page when it is a safe path (`safeNextPath`),
+  otherwise Home.
+- **Open during onboarding** (`isOpenDuringOnboarding` in `lib/required-onboarding.ts`):
+  Help & support (`/help` and below) and the account settings: `/settings` itself,
+  Personal information, Security, Connected accounts, Account standing, Your data, Delete
+  account (delete or deactivate) and Terms & privacy. Outside the shell, `(auth)` pages
+  (Verify email included) and onboarding are never affected. Logging out is always there:
+  from the avatar menu on those pages, and from Save & exit.
+- **Email verified note (Welcome):** a first visit to Welcome opens with a small success
+  note, "Your email … is verified", plus "Signed in with Google" or "Signed in with
+  Apple" when the candidate just used one. Shown only for a verified email, only on
+  Welcome and only until Welcome is done or the note is dismissed (remembered on the
+  device by candidate id). The session doesn't say how the candidate signed in, so
+  `useSso` passes the provider to `setSession`; the session store keeps it for this tab
+  (sessionStorage, with the candidate id) so a reload still knows, and forgets it when the
+  session ends.
 - **Required steps:** Location and Your exam (marked "Required"). Opening any later step
   before they're answered, by its address or otherwise, goes to the first one missing
   (`blockingStep` in `lib/steps.ts`). Finding partners does the same.
@@ -40,10 +65,10 @@ Visibility. Study days follows the exam it belongs to.
   for what is missing; Skip leaves the step for later.
 - **Study days:** Continue with no days asks "Skip study days?", the same as Skip.
 - **Save & exit:** saves the open step when it is complete enough to save (each step
-  registers its answer with `useExitDraft`), then goes to Home. If that save fails, the
-  popup offers Try again or Leave without saving. Home shows "Finish setting up your
-  profile · Continue setup" until set-up is finished, and the Home welcome popup waits
-  until then too.
+  registers its answer with `useExitDraft`), then logs out ("Save & log out"): the app
+  stays closed until set-up is finished, and logging in again resumes where they stopped.
+  If that save fails, the popup offers Try again or Log out without saving; if logging out
+  fails, it says why. The Home welcome popup waits until set-up is finished.
 - **Start again (Welcome back):** a link under the saved summary, not the Back button,
   and it asks before clearing every answer.
 
@@ -83,6 +108,9 @@ again from Location (the step guard sends you there). To try the failure states:
 - Typing a subject containing "fail" makes saving fail once.
 - An exam other than Final FRCA or USMLE Step 2 CK finds no partners.
 - Photos over 5 MB are refused.
+- The seeded account (daniel.ubani@nhs.net / Password123, or Google, which signs in the same
+  account) has onboarding still to do: any app page leads to onboarding, and Google shows
+  "Signed in with Google" on Welcome.
 
 ## Flags
 

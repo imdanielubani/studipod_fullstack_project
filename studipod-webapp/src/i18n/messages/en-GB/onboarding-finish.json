@@ -26,6 +26,7 @@
       "matchPercent": "{percent}% match",
       "addPhoto": "Add a profile photo to reach 100%",
       "seeMatches": "See my matches",
+      "continue": "Continue",
       "loadErrorTitle": "We couldn’t load your matches",
       "loadErrorBody": "Check your connection, then try again."
     },
@@ -36,7 +37,8 @@
       "soonerTitle": "Get matched sooner",
       "changeDays": "Change your study days",
       "everyone": "Let everyone on StudiPod find you",
-      "dashboard": "Go to my dashboard"
+      "dashboard": "Go to my dashboard",
+      "continue": "Continue"
     },
     "Photo": {
       "title": "Add a profile photo",

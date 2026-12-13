@@ -45,7 +45,8 @@ export function useSso({ onSuccess, onProblem }: UseSsoOptions) {
       });
       // Cancelled or left the page while the provider finished: ignore the result.
       if (controller.signal.aborted) return;
-      setSession(session);
+      // Remembered so onboarding can say "Signed in with Google".
+      setSession(session, selected);
       onSuccess(session);
     } catch (error: unknown) {
       if (isAbort(error) || controller.signal.aborted) return;
