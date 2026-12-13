@@ -28,6 +28,8 @@ export interface PoolUser {
   readonly lastName: string;
   readonly photoKey: string | null;
   readonly lastActiveAt: Date | null;
+  /** Messages' "Show my online status" (Settings › Privacy); off hides them as online. */
+  readonly showOnlineStatus: boolean;
   readonly createdAt: Date;
 }
 
@@ -45,6 +47,7 @@ const USER_FIELDS = {
   lastName: true,
   photoKey: true,
   lastActiveAt: true,
+  showOnlineStatus: true,
   createdAt: true,
 } as const;
 

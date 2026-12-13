@@ -6,6 +6,7 @@ import { scoreMatch, type MatchResult } from '../../modules/matching/match-score
 import { conversationPair } from '../../modules/conversations/conversation-pair';
 import { sharesActiveGroup } from '../../modules/groups/group-membership';
 import { acceptsRequests } from '../../modules/messaging/message-policy';
+import { completedSessionCounts } from '../../modules/bookings/completed-sessions';
 import {
   MatchingPoolService,
   type CandidateAnswers,
@@ -13,18 +14,22 @@ import {
 } from '../../modules/matching/matching-pool.service';
 import type { DiscoverQueryDto } from './dto/partners.dto';
 import {
+  facetsOf,
   matchesSearch,
-  passesFilters,
+  passesCoreFilters,
+  passesPlaceFilters,
   sortEntries,
+  viewerOf,
   type DiscoverEntry,
+  type DiscoverFacets,
   type DiscoverFilters,
 } from './discover-filters';
 import { invalidField, partnerNotFound, type AllowanceView } from './partners.errors';
 import { PartnersContextService, type RelationInfo } from './partners-context.service';
 import {
   cardView,
-  isOnline,
   profileView,
+  visibleOnline,
   type CandidateCardView,
   type CandidateProfileView,
   type ViewContext,
@@ -33,6 +38,8 @@ import {
 export interface PartnersOverviewView {
   readonly emailVerified: boolean;
   readonly homeCountry: string;
+  /** What the viewer gave that some filters need; without it the API ignores that filter. */
+  readonly viewer: { readonly hasTimezone: boolean; readonly hasSchedule: boolean };
   readonly myExams: readonly { id: string; name: string }[];
   readonly options: {
     readonly educationLevels: readonly { id: string; label: string }[];
@@ -54,6 +61,8 @@ export interface PartnersOverviewView {
 export interface DiscoverPageView {
   readonly total: number;
   readonly items: readonly CandidateCardView[];
+  /** Language and country choices for this exam, before those two filters (and the search). */
+  readonly facets: DiscoverFacets;
 }
 
 /** Someone the viewer may see, scored, with how they stand. */
@@ -89,9 +98,11 @@ export class PartnersDiscoverService {
     ]);
     const { settings, catalogue } = ctx;
     const homeCountry = answers.location?.homeCountry ?? '';
+    const viewer = viewerOf(answers, ctx.now);
     return {
       emailVerified: user.emailVerifiedAt !== null,
       homeCountry,
+      viewer: { hasTimezone: viewer.offset !== null, hasSchedule: viewer.slots.size > 0 },
       myExams: examIds.map((id) => ({ id, name: catalogue.exam(id)?.name ?? id })),
       options: {
         educationLevels: catalogue
@@ -117,43 +128,40 @@ export class PartnersDiscoverService {
 
   async discover(userId: string, query: DiscoverQueryDto): Promise<DiscoverPageView> {
     const ctx = await this.context.view();
-    const { answers } = await this.context.viewer(userId);
+    const { user, answers } = await this.context.viewer(userId);
     if (!(answers.exam?.exams ?? []).some((exam) => exam.examId === query.examId)) {
       throw invalidField('examId', 'not_yours', 'Choose one of your exams.');
     }
     await this.recordDiscoverView(userId, ctx.now);
     const { settings } = ctx;
+    const viewer = viewerOf(answers, ctx.now);
+    const filters = filtersFrom(query, settings);
     const members = await this.pool.eligible(userId, [query.examId]);
     const relations = await this.context.relations(
       userId,
       members.map((m) => m.user.id),
     );
-    const scoring = scoreContext(ctx.catalogue, ctx.now);
-    const filters = filtersFrom(query, settings);
-    const entries = members
-      .filter(
-        (member) => this.context.relationOf(relations, member.user.id).relation !== 'connected',
-      )
-      .map((member) => ({
-        member,
-        result: scoreMatch(answers, member.answers, settings.weights, scoring, query.examId),
-      }))
-      .filter(
-        (item): item is { member: PoolMember; result: MatchResult } =>
-          item.result !== null && item.result.percent >= settings.minimumScore,
-      )
-      .map((item): DiscoverEntry => ({
-        ...item,
-        online: isOnline(item.member.user.lastActiveAt, ctx),
-      }))
-      .filter((entry) => passesFilters(entry, answers, filters, ctx.now))
+    const core = this.scored(
+      members,
+      relations,
+      answers,
+      query.examId,
+      user.showOnlineStatus,
+      ctx,
+    ).filter((entry) => passesCoreFilters(entry, viewer, filters, ctx.now));
+    const entries = core
+      .filter((entry) => passesPlaceFilters(entry, viewer, filters))
       .filter((entry) => matchesSearch(entry, query.q ?? '', ctx.catalogue));
     const sort = query.sort && settings.sortOptions.includes(query.sort) ? query.sort : 'best';
+    // Sorting by sessions needs everyone's count; otherwise only the page's.
+    const allCounts =
+      sort === 'sessions' ? await this.sessionCounts(entries, ctx.now) : new Map<string, number>();
     const offset = query.offset ?? 0;
-    const page = sortEntries(entries, sort).slice(
+    const page = sortEntries(entries, sort, allCounts).slice(
       offset,
       offset + (query.limit ?? settings.pageSize),
     );
+    const counts = sort === 'sessions' ? allCounts : await this.sessionCounts(page, ctx.now);
     return {
       total: entries.length,
       items: page.map((entry) =>
@@ -161,21 +169,73 @@ export class PartnersDiscoverService {
           entry.member,
           entry.result,
           this.context.relationOf(relations, entry.member.user.id).relation,
+          { online: entry.online, sessions: counts.get(entry.member.user.id) ?? 0 },
           ctx,
         ),
       ),
+      facets: facetsOf(core, ctx.catalogue),
     };
+  }
+
+  /** Everyone on the exam who isn't a partner, scored and at or above the minimum score. */
+  private scored(
+    members: readonly PoolMember[],
+    relations: Map<string, RelationInfo>,
+    answers: CandidateAnswers,
+    examId: string,
+    viewerShowsOnline: boolean,
+    ctx: ViewContext,
+  ): DiscoverEntry[] {
+    const { settings } = ctx;
+    const scoring = scoreContext(ctx.catalogue, ctx.now);
+    return members
+      .filter(
+        (member) => this.context.relationOf(relations, member.user.id).relation !== 'connected',
+      )
+      .map((member) => ({
+        member,
+        result: scoreMatch(answers, member.answers, settings.weights, scoring, examId),
+      }))
+      .filter(
+        (item): item is { member: PoolMember; result: MatchResult } =>
+          item.result !== null && item.result.percent >= settings.minimumScore,
+      )
+      .map((item) => ({
+        ...item,
+        online: visibleOnline(item.member.user, viewerShowsOnline, ctx),
+      }));
+  }
+
+  private sessionCounts(entries: readonly DiscoverEntry[], now: Date) {
+    return completedSessionCounts(
+      this.prisma,
+      entries.map((entry) => entry.member.user.id),
+      now,
+    );
   }
 
   async profile(userId: string, otherId: string): Promise<CandidateProfileView> {
     const ctx = await this.context.view();
-    const { answers } = await this.context.viewer(userId);
+    const { user, answers } = await this.context.viewer(userId);
     const found = await this.reachable(userId, answers, otherId, ctx);
     await this.prisma.matchingEvent.create({ data: { userId, kind: 'PROFILE_VIEWED' } });
-    const canMessage =
-      found.relation.relation === 'connected' || (await this.canRequest(userId, otherId));
+    const [canMessage, sessions] = await Promise.all([
+      found.relation.relation === 'connected' ? true : this.canRequest(userId, otherId),
+      completedSessionCounts(this.prisma, [otherId], ctx.now),
+    ]);
+    const stats = {
+      online: visibleOnline(found.member.user, user.showOnlineStatus, ctx),
+      sessions: sessions.get(otherId) ?? 0,
+    };
     return {
-      ...profileView(found.member, found.result, found.relation.relation, found.relation, ctx),
+      ...profileView(
+        found.member,
+        found.result,
+        found.relation.relation,
+        found.relation,
+        stats,
+        ctx,
+      ),
       canMessage,
     };
   }

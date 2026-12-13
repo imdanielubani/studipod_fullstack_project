@@ -38,7 +38,12 @@ export class PartnersContextService {
   async viewer(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { id: true, emailVerifiedAt: true, onboarding: { select: { answers: true } } },
+      select: {
+        id: true,
+        emailVerifiedAt: true,
+        showOnlineStatus: true,
+        onboarding: { select: { answers: true } },
+      },
     });
     return { user, answers: (user.onboarding?.answers ?? {}) as CandidateAnswers };
   }

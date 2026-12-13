@@ -30,7 +30,8 @@ export interface PersonSummary {
   readonly photoUrl: string | null;
   readonly profession: string;
   readonly city: string;
-  readonly gmtOffset: number;
+  /** Hours from UTC now; null when they haven't given a timezone. */
+  readonly gmtOffset: number | null;
   readonly match: number;
 }
 
@@ -92,6 +93,14 @@ export interface ViewContext {
   photoUrl(key: string | null): string | null;
 }
 
+/** What a card shows that depends on the viewer or on other tables. */
+export interface CardStats {
+  /** Online, as the viewer may see it (see `visibleOnline`). */
+  readonly online: boolean;
+  /** Study sessions they completed. */
+  readonly sessions: number;
+}
+
 export function initialsOf(user: { firstName: string; lastName: string }): string {
   return `${user.firstName.trim().charAt(0)}${user.lastName.trim().charAt(0)}`.toUpperCase();
 }
@@ -109,13 +118,28 @@ export function cityOf(answers: CandidateAnswers, catalogue: CatalogueSnapshot):
   return region?.name ?? catalogue.countryName(location.homeCountry);
 }
 
-export function offsetOf(answers: CandidateAnswers, now: Date): number {
-  return answers.location ? (utcOffsetHours(answers.location.timezone, now) ?? 0) : 0;
+/** Hours from UTC now, or null when they have no (known) timezone. Never a made-up GMT+0. */
+export function offsetOf(answers: CandidateAnswers, now: Date): number | null {
+  const timezone = answers.location?.timezone;
+  return timezone ? utcOffsetHours(timezone, now) : null;
 }
 
 export function isOnline(lastActiveAt: Date | null, ctx: ViewContext): boolean {
   if (!lastActiveAt) return false;
   return ctx.now.getTime() - lastActiveAt.getTime() <= ctx.settings.onlineWindowMinutes * 60_000;
+}
+
+/**
+ * Online as Messages shows it: only between two people who both share their online status
+ * ("Show my online status" off hides yours and everyone else's from you). Blocked people never
+ * reach Find partners. Hidden means offline, never "online".
+ */
+export function visibleOnline(
+  user: { readonly lastActiveAt: Date | null; readonly showOnlineStatus: boolean },
+  viewerShowsOnline: boolean,
+  ctx: ViewContext,
+): boolean {
+  return viewerShowsOnline && user.showOnlineStatus && isOnline(user.lastActiveAt, ctx);
 }
 
 export function personSummary(member: PoolMember, match: number, ctx: ViewContext): PersonSummary {
@@ -137,6 +161,7 @@ export function cardView(
   member: PoolMember,
   result: MatchResult,
   relation: Relation,
+  stats: CardStats,
   ctx: ViewContext,
 ): CandidateCardView {
   const { user, answers } = member;
@@ -147,8 +172,8 @@ export function cardView(
     countryLabel: country ? ctx.catalogue.countryName(country) : '',
     localTime: answers.location ? localTime(answers.location.timezone, ctx.now) : '',
     rating: ratingFor(result.percent, ctx.settings.ratings),
-    isOnline: isOnline(user.lastActiveAt, ctx),
-    sessions: 0,
+    isOnline: stats.online,
+    sessions: stats.sessions,
     joinedAt: user.createdAt.toISOString(),
     examId: result.examId,
     reasons: reasonsFor(result.factors, ctx.settings.weights, answers),
@@ -166,6 +191,7 @@ export function profileView(
   result: MatchResult,
   relation: Relation,
   extras: ProfileExtras,
+  stats: CardStats,
   ctx: ViewContext,
 ): ProfileDetailsView {
   const { user, answers } = member;
@@ -175,7 +201,7 @@ export function profileView(
   const choice = answers.exam?.exams.find((exam) => exam.examId === result.examId);
   const { subjects, weakAreas } = examSubjects(answers, result.examId);
   return {
-    ...cardView(member, result, relation, ctx),
+    ...cardView(member, result, relation, stats, ctx),
     specialty: '',
     educationLevel:
       levelId && visibility?.showEducationLevel !== false

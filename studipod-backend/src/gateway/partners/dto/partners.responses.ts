@@ -25,17 +25,40 @@ class ExamOptionDoc {
 }
 class FilterOptionsDoc {
   @ApiProperty({ type: [OptionDoc] }) educationLevels!: OptionDoc[];
-  @ApiProperty({ type: [CodeOptionDoc] }) languages!: CodeOptionDoc[];
   @ApiProperty({
     type: [CodeOptionDoc],
-    description: 'Home countries of people on the candidate’s exams, and their own.',
+    description: 'Every catalogue language. Discover’s `facets.languages` narrows it to one exam.',
+  })
+  languages!: CodeOptionDoc[];
+  @ApiProperty({
+    type: [CodeOptionDoc],
+    description:
+      'Home countries of people on the candidate’s exams, and their own. Discover’s `facets.countries` narrows it to one exam.',
   })
   countries!: CodeOptionDoc[];
+}
+class ViewerDoc {
+  @ApiProperty({
+    example: true,
+    description:
+      'The candidate has a timezone. When false the timezone filter is ignored, so the webapp turns it off.',
+  })
+  hasTimezone!: boolean;
+  @ApiProperty({
+    example: true,
+    description:
+      'The candidate picked exam days. When false “Match my schedule” is ignored, so the webapp turns it off.',
+  })
+  hasSchedule!: boolean;
 }
 class DiscoverDefaultsDoc {
   @ApiProperty({ example: true }) matchSchedule!: boolean;
   @ApiProperty({ enum: TIMEZONE_RANGES, example: 'near' }) timezone!: string;
-  @ApiProperty({ example: true }) onlyMyCountry!: boolean;
+  @ApiProperty({
+    example: true,
+    description: 'The Country filter starts at “My country” (when the candidate has one).',
+  })
+  onlyMyCountry!: boolean;
 }
 class PartnersRulesDoc {
   @ApiProperty({ example: 6 }) pageSize!: number;
@@ -64,7 +87,9 @@ class CountsDoc {
 
 export class PartnersOverviewDoc {
   @ApiProperty({ example: true }) emailVerified!: boolean;
-  @ApiProperty({ example: 'GB' }) homeCountry!: string;
+  @ApiProperty({ example: 'GB', description: 'Empty when the candidate has none.' })
+  homeCountry!: string;
+  @ApiProperty({ type: ViewerDoc }) viewer!: ViewerDoc;
   @ApiProperty({ type: [ExamOptionDoc] }) myExams!: ExamOptionDoc[];
   @ApiProperty({ type: FilterOptionsDoc }) options!: FilterOptionsDoc;
   @ApiProperty({ type: PartnersRulesDoc }) rules!: PartnersRulesDoc;
@@ -86,17 +111,29 @@ export class PersonSummaryDoc {
   @ApiProperty({ example: 'Medical doctor', description: 'Empty when they hide it.' })
   profession!: string;
   @ApiProperty({ example: 'London' }) city!: string;
-  @ApiProperty({ example: 0, description: 'Hours from UTC now.' }) gmtOffset!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 0,
+    description: 'Hours from UTC now; null when they gave no timezone.',
+  })
+  gmtOffset!: number | null;
   @ApiProperty({ example: 88, description: 'Match score, 0 to 99.' }) match!: number;
 }
 
 export class CandidateCardDoc extends PersonSummaryDoc {
   @ApiProperty({ example: 'GB' }) countryCode!: string;
   @ApiProperty({ example: 'United Kingdom' }) countryLabel!: string;
-  @ApiProperty({ example: '19:05' }) localTime!: string;
+  @ApiProperty({ example: '19:05', description: 'Empty when they gave no timezone.' })
+  localTime!: string;
   @ApiProperty({ enum: RATINGS, example: 'excellent' }) rating!: string;
-  @ApiProperty({ example: true }) isOnline!: boolean;
-  @ApiProperty({ example: 0, description: 'Study sessions completed; 0 until bookings exist.' })
+  @ApiProperty({
+    example: true,
+    description:
+      'Active within `onlineWindowMinutes`, shown as in Messages: false when they hide their online status, or when the candidate hides theirs.',
+  })
+  isOnline!: boolean;
+  @ApiProperty({ example: 12, description: 'Study sessions they completed.' })
   sessions!: number;
   @ApiProperty({ format: 'date-time' }) joinedAt!: string;
   @ApiProperty({ example: 'gb-final-frca' }) examId!: string;
@@ -104,9 +141,29 @@ export class CandidateCardDoc extends PersonSummaryDoc {
   @ApiProperty({ enum: ['none', 'requested', 'received', 'connected'] }) relation!: string;
 }
 
+class FacetOptionDoc extends CodeOptionDoc {
+  @ApiProperty({
+    example: 9,
+    description: 'Candidates with this value who pass every other filter (not the search).',
+  })
+  count!: number;
+}
+class DiscoverFacetsDoc {
+  @ApiProperty({ type: [FacetOptionDoc], description: 'Languages they study in, by name.' })
+  languages!: FacetOptionDoc[];
+  @ApiProperty({ type: [FacetOptionDoc], description: 'Their home countries, by name.' })
+  countries!: FacetOptionDoc[];
+}
+
 export class DiscoverPageDoc {
   @ApiProperty({ example: 14, description: 'Everyone matching the filters.' }) total!: number;
   @ApiProperty({ type: [CandidateCardDoc] }) items!: CandidateCardDoc[];
+  @ApiProperty({
+    type: DiscoverFacetsDoc,
+    description:
+      'The Language and Country choices for the chosen exam: people passing the schedule, timezone and education filters, before the language and country filters and the search. Values with no one are left out.',
+  })
+  facets!: DiscoverFacetsDoc;
 }
 
 class FactorDoc {

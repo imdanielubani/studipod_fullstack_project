@@ -47,13 +47,22 @@ export class DiscoverQueryDto {
   @Matches(ID)
   examId!: string;
 
-  @ApiPropertyOptional({ example: true, description: 'Only people free on the same exam days.' })
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Match my schedule: only people who share at least one exam day and part of the day with the candidate. People who picked none are left out. Ignored when the candidate picked none (`viewer.hasSchedule` in the overview is false).',
+  })
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
   matchSchedule?: boolean;
 
-  @ApiPropertyOptional({ enum: TIMEZONE_RANGES, default: 'any' })
+  @ApiPropertyOptional({
+    enum: TIMEZONE_RANGES,
+    default: 'any',
+    description:
+      '`same`: the same UTC offset now; `near`: within `rules.nearTimezoneHours`. People without a timezone are left out of both. Ignored when the candidate has no timezone (`viewer.hasTimezone` in the overview is false).',
+  })
   @IsOptional()
   @IsIn(TIMEZONE_RANGES)
   timezone?: TimezoneRange;
@@ -69,19 +78,27 @@ export class DiscoverQueryDto {
   @Matches(ID, { each: true })
   education?: string[];
 
-  @ApiPropertyOptional({ example: 'en', description: 'A language they study in.' })
+  @ApiPropertyOptional({
+    example: 'en',
+    description: 'A language they study in. `facets.languages` lists the ones on this exam.',
+  })
   @IsOptional()
   @Matches(/^[a-z]{2,3}$/)
   language?: string;
 
-  @ApiPropertyOptional({ example: 'GB', description: 'Their home country (ISO code).' })
+  @ApiPropertyOptional({
+    example: 'GB',
+    description:
+      'Their home country (ISO code); the candidate’s own for “My country”. Wins over `onlyMyCountry` when both are sent. `facets.countries` lists the ones on this exam.',
+  })
   @IsOptional()
   @Matches(/^[A-Z]{2}$/)
   country?: string;
 
   @ApiPropertyOptional({
     example: true,
-    description: 'Only people from the candidate’s home country.',
+    description:
+      'Only people from the candidate’s home country. Kept for older clients: the webapp sends `country` instead. Ignored when `country` is set or the candidate has no home country.',
   })
   @IsOptional()
   @Transform(toBoolean)
@@ -95,7 +112,12 @@ export class DiscoverQueryDto {
   @MaxLength(PARTNERS_RULES.searchMaxLength)
   q?: string;
 
-  @ApiPropertyOptional({ enum: SORT_OPTIONS, default: 'best' })
+  @ApiPropertyOptional({
+    enum: SORT_OPTIONS,
+    default: 'best',
+    description:
+      '`best`: match score. `online`: online first (people who hide their online status, or everyone when the candidate hides theirs, count as offline). `sessions`: most study sessions completed. `newest`: newest members. Ties: best match, then id. An order not allowed in Matching › Configuration falls back to `best`.',
+  })
   @IsOptional()
   @IsIn(SORT_OPTIONS)
   sort?: SortOption;

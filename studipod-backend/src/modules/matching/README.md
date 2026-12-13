@@ -16,6 +16,17 @@
 | `matching-pool.service.ts` | Who may be shown: finished onboarding, active, email verified, sharing the exam, not blocked either way, not invite only. |
 | `timezones.ts` | UTC offsets and local times from IANA time zones. |
 
+## Discover rules
+
+The filters, facets and orders are pure functions in `src/gateway/partners/discover-filters.ts` (the webapp's development mock copies them):
+
+- **Timezone** `same`/`near` compares UTC offsets now with the candidate's own. People without a timezone are left out; a candidate without one has the filter ignored (`viewer.hasTimezone: false` in the overview). Cards show `gmtOffset: null` and an empty `localTime` for people without a timezone, never a made-up GMT+0.
+- **Match my schedule** (`matchSchedule`) keeps people sharing at least one exam day and part of the day (`answers['exam-days']`). People with none are left out; a candidate with none has it ignored (`viewer.hasSchedule: false`). Weekly availability isn't stored yet: when it is, add its windows in `scheduleSlots`.
+- **Country**: `country` wins over `onlyMyCountry` when both are sent; `onlyMyCountry` is ignored without a home country. The admin `discoverDefaults.onlyMyCountry` makes the webapp's Country menu start at "My country".
+- **Facets**: `facets.languages` and `facets.countries` in the Discover response list the values among people passing the schedule, timezone and education filters (before language, country and the search), with counts.
+- **Online** follows Messages: only when both people have `show_online_status` on (and active within `onlineWindowMinutes`). Hidden people sort as offline.
+- **Most sessions completed** counts each person's completed study sessions (`completedSessionCounts` in `src/modules/bookings/completed-sessions.ts`: an accepted seat they kept, in a session completed or confirmed and past its end), one grouped query; ties go to the better match, then id. Cards and the profile show the same count.
+
 ## Who uses it
 
 - `src/gateway/partners/`: Find partners (Discover, profiles, connection requests, My partners, blocks, reports). Tag “Find partners”.

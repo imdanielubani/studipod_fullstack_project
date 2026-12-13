@@ -72,7 +72,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'Find partners: set-up',
     description:
-      'The candidate’s exams, filter choices, the rules from Matching › Configuration, this week’s request allowance and the counts on the tabs.',
+      'The candidate’s exams, filter choices, the rules from Matching › Configuration, this week’s request allowance and the counts on the tabs. `viewer` says whether the candidate has a timezone and exam days: without them the timezone filter and “Match my schedule” are ignored.',
   })
   @ApiDataResponse(HttpStatus.OK, PartnersOverviewDoc, 'Everything the page needs before listing.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
@@ -84,7 +84,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'Discover candidates',
     description:
-      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Partners are left out; people with a pending request show it in `relation`.',
+      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Partners are left out; people with a pending request show it in `relation`. `facets` lists the languages and countries on this exam for the Language and Country choices. `country` wins over `onlyMyCountry` when both are sent.',
   })
   @ApiDataResponse(HttpStatus.OK, DiscoverPageDoc, 'One page of cards and the total.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)

@@ -1,5 +1,6 @@
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { LightMyRequestResponse } from 'fastify';
+import type { Prisma } from '../../src/database/prisma/generated/client';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
 import { MatchingSettingsService } from '../../src/modules/matching/matching-settings.service';
 import {
@@ -143,6 +144,45 @@ async function settingsWith(token: string, changes: Record<string, unknown>) {
     await call('GET', '/admin/matching/settings', token),
   );
   return call('PUT', '/admin/matching/settings', token, { ...current.settings, ...changes });
+}
+
+/** Changes stored onboarding answers directly (for answers the API won't save). */
+async function patchAnswers(
+  userId: string,
+  change: (answers: Record<string, unknown>) => Record<string, unknown>,
+): Promise<void> {
+  const row = await t.prisma.candidateOnboarding.findUniqueOrThrow({ where: { userId } });
+  await t.prisma.candidateOnboarding.update({
+    where: { userId },
+    data: { answers: change(row.answers as Record<string, unknown>) as Prisma.InputJsonValue },
+  });
+}
+
+/** A two-person study session between them. */
+async function session(
+  organiser: Person,
+  invitee: Person,
+  startsAt: Date,
+  status: 'COMPLETED' | 'CONFIRMED' | 'CANCELLED',
+): Promise<void> {
+  await t.prisma.studySession.create({
+    data: {
+      organiserId: organiser.id,
+      title: 'Pharmacology practice',
+      subject: 'Pharmacology',
+      examId: EXAM,
+      status,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 3_600_000),
+      minutes: 60,
+      participants: {
+        create: [
+          { userId: organiser.id, role: 'ORGANISER', response: 'ACCEPTED' },
+          { userId: invitee.id, role: 'INVITEE', response: 'ACCEPTED' },
+        ],
+      },
+    },
+  });
 }
 
 const names = (response: LightMyRequestResponse) =>
@@ -300,6 +340,145 @@ describe('Find partners', () => {
     expect((await call('DELETE', `/partners/${chidi.id}`, amara.token)).statusCode).toBe(204);
     expect(names(await call('GET', '/partners', chidi.token))).toEqual([]);
     expect((await call('DELETE', `/partners/${chidi.id}`, amara.token)).statusCode).toBe(404);
+  });
+
+  it('filters by timezone, schedule and country with the viewer’s own answers', async () => {
+    const sarah = await candidate('Sarah', 'King');
+    const noZone = await candidate('Ngozi', 'Eze');
+    await patchAnswers(noZone.id, (answers) => ({
+      ...answers,
+      location: { ...(answers.location as object), timezone: '' },
+    }));
+    const otherDays = await candidate('Tom', 'Walker', {
+      'exam-days': {
+        days: [{ date: '2027-09-20', slot: 'morning', start: '08:00', end: '12:00' }],
+      },
+    });
+    await patchAnswers(otherDays.id, (answers) => ({ ...answers, 'exam-days': { days: [] } }));
+    const lucas = await candidate('Lucas', 'Moreau', {
+      'study-style': { languages: ['fr'], sessionMinutes: 60, partnerLevel: 'any' },
+    });
+    await patchAnswers(lucas.id, (answers) => ({
+      ...answers,
+      location: { ...(answers.location as object), homeCountry: 'FR', timezone: 'Europe/Paris' },
+    }));
+    await candidate('Other', 'Exam', {
+      exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+      'study-style': { languages: ['es'], sessionMinutes: 60, partnerLevel: 'any' },
+    });
+    const amara = await candidate('Amara', 'Okafor');
+
+    type Page = {
+      total: number;
+      items: { name: string; gmtOffset: number | null; localTime: string }[];
+      facets: {
+        languages: { code: string; count: number }[];
+        countries: { code: string; label: string; count: number }[];
+      };
+    };
+    const all = data<Page>(await discover(amara.token));
+    expect(all.total).toBe(4);
+    expect(all.items.find((item) => item.name === 'Ngozi Eze')).toMatchObject({
+      gmtOffset: null,
+      localTime: '',
+    });
+    expect(all.items.find((item) => item.name === 'Sarah King')?.gmtOffset).toBe(0);
+    // Options come from this exam only: Spanish is only spoken on the other exam.
+    expect(all.facets.languages).toEqual([
+      { code: 'en', label: 'English', count: 3 },
+      { code: 'fr', label: 'French', count: 1 },
+    ]);
+    expect(all.facets.countries).toEqual([
+      { code: 'FR', label: 'France', count: 1 },
+      { code: 'GB', label: 'United Kingdom', count: 3 },
+    ]);
+
+    // No timezone means left out of same and near; Paris is an hour away.
+    expect(names(await discover(amara.token, '&timezone=same')).sort()).toEqual([
+      'Sarah King',
+      'Tom Walker',
+    ]);
+    expect(names(await discover(amara.token, '&timezone=near')).sort()).toEqual([
+      'Lucas Moreau',
+      'Sarah King',
+      'Tom Walker',
+    ]);
+    // Match my schedule: a shared exam day slot; people who picked none are left out.
+    expect(names(await discover(amara.token, '&matchSchedule=true')).sort()).toEqual([
+      'Lucas Moreau',
+      'Ngozi Eze',
+      'Sarah King',
+    ]);
+    // Country wins over only my country; facets ignore the place filters.
+    const clash = data<Page>(await discover(amara.token, '&country=FR&onlyMyCountry=true'));
+    expect(clash.items.map((item) => item.name)).toEqual(['Lucas Moreau']);
+    expect(clash.facets.countries).toHaveLength(2);
+    expect(names(await discover(amara.token, '&onlyMyCountry=true'))).toHaveLength(3);
+    expect(names(await discover(amara.token, '&language=fr'))).toEqual(['Lucas Moreau']);
+
+    type Overview = { viewer: { hasTimezone: boolean; hasSchedule: boolean } };
+    const overview = async (token: string) =>
+      data<Overview>(await call('GET', '/partners/overview', token)).viewer;
+    expect(await overview(amara.token)).toEqual({ hasTimezone: true, hasSchedule: true });
+    // Without a timezone or exam days of their own, those filters are ignored.
+    await patchAnswers(amara.id, (answers) => ({
+      ...answers,
+      location: { ...(answers.location as object), timezone: '' },
+      'exam-days': { days: [] },
+    }));
+    expect(await overview(amara.token)).toEqual({ hasTimezone: false, hasSchedule: false });
+    expect(data<Page>(await discover(amara.token, '&timezone=same&matchSchedule=true')).total).toBe(
+      4,
+    );
+    // And others now leave them out of “Same timezone”.
+    expect(names(await discover(sarah.token, '&timezone=same'))).toEqual(['Tom Walker']);
+  });
+
+  it('shows online only as Messages does and sorts by completed sessions', async () => {
+    const chidi = await candidate('Chidi', 'Obi');
+    const sarah = await candidate('Sarah', 'King');
+    const grace = await candidate('Grace', 'Adeyemi');
+    const amara = await candidate('Amara', 'Okafor');
+    await t.prisma.user.updateMany({
+      where: { id: { in: [chidi.id, sarah.id] } },
+      data: { lastActiveAt: new Date() },
+    });
+    await t.prisma.user.update({ where: { id: sarah.id }, data: { showOnlineStatus: false } });
+
+    type Card = { id: string; isOnline: boolean; sessions: number };
+    const cards = async (query = '') =>
+      data<{ items: Card[] }>(await discover(amara.token, query)).items;
+    const onlineOf = (list: Card[]) =>
+      Object.fromEntries(list.map((card) => [card.id, card.isOnline]));
+    expect(onlineOf(await cards())).toEqual({
+      [chidi.id]: true,
+      [sarah.id]: false,
+      [grace.id]: false,
+    });
+    expect((await cards('&sort=online'))[0]?.id).toBe(chidi.id);
+    const profile = (id: string) =>
+      call('GET', `/partners/candidates/${id}`, amara.token).then((r) => data<Card>(r));
+    expect((await profile(sarah.id)).isOnline).toBe(false);
+    expect((await profile(chidi.id)).isOnline).toBe(true);
+    // Hiding your own status hides everyone else's from you too.
+    await t.prisma.user.update({ where: { id: amara.id }, data: { showOnlineStatus: false } });
+    expect(Object.values(onlineOf(await cards()))).toEqual([false, false, false]);
+    expect((await profile(chidi.id)).isOnline).toBe(false);
+
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    await session(grace, chidi, ago(48), 'COMPLETED');
+    await session(grace, sarah, ago(24), 'CONFIRMED');
+    await session(grace, chidi, ago(-24), 'CONFIRMED');
+    await session(sarah, chidi, ago(72), 'CANCELLED');
+    const sorted = await cards('&sort=sessions');
+    expect(sorted.map((card) => [card.id, card.sessions])).toEqual([
+      [grace.id, 2],
+      ...[
+        [chidi.id, 1],
+        [sarah.id, 1],
+      ].sort(([a], [b]) => String(a).localeCompare(String(b))),
+    ]);
+    expect((await profile(grace.id)).sessions).toBe(2);
   });
 
   it('keeps the note limit, the cooldown after a decline and the weekly allowance', async () => {
