@@ -69,11 +69,13 @@ export function CandidateCard({
             </button>
           </h3>
           <p className="text-caption text-fg-secondary">
-            {t('details', {
-              profession: candidate.profession,
-              city: candidate.city,
-              gmt: gmtLabel(candidate.gmtOffset),
-            })}
+            {candidate.gmtOffset === null
+              ? t('detailsNoTimezone', { profession: candidate.profession, city: candidate.city })
+              : t('details', {
+                  profession: candidate.profession,
+                  city: candidate.city,
+                  gmt: gmtLabel(candidate.gmtOffset),
+                })}
           </p>
         </div>
       </div>

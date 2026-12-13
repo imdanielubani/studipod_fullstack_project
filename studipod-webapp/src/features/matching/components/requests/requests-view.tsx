@@ -108,11 +108,16 @@ export function RequestsView({
                       </span>
                     </p>
                     <p className="text-caption text-fg-secondary">
-                      {t('details', {
-                        profession: request.candidate.profession,
-                        city: request.candidate.city,
-                        gmt: gmtLabel(request.candidate.gmtOffset),
-                      })}
+                      {request.candidate.gmtOffset === null
+                        ? t('detailsNoTimezone', {
+                            profession: request.candidate.profession,
+                            city: request.candidate.city,
+                          })
+                        : t('details', {
+                            profession: request.candidate.profession,
+                            city: request.candidate.city,
+                            gmt: gmtLabel(request.candidate.gmtOffset),
+                          })}
                     </p>
                     {request.note ? (
                       <blockquote className="mt-1 rounded-lg bg-canvas px-3 py-2 text-body-sm break-words text-fg-secondary">

@@ -154,6 +154,7 @@ beforeEach(() => {
   partnersApi.overview.mockResolvedValue(OVERVIEW);
   partnersApi.discover.mockResolvedValue({
     total: 3,
+    facets: null,
     items: [
       card('u-1', 'Ifeoma Nwosu'),
       card('u-2', 'Tom Walker', { relation: 'requested' }),

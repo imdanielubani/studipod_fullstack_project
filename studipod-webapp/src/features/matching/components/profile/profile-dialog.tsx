@@ -192,17 +192,19 @@ function ProfileBody({
     profile.replyTime ? { value: profile.replyTime, label: t('profile.reply') } : null,
   ].filter((stat): stat is { value: string; label: string } => stat !== null);
 
-  const local = t('profile.localTime', {
-    time: profile.localTime,
-    gmt: gmtLabel(profile.gmtOffset),
-  });
+  // Without a timezone there is no local time or GMT offset to show.
+  const local = !profile.localTime
+    ? null
+    : profile.gmtOffset === null
+      ? t('profile.localTimeShort', { time: profile.localTime })
+      : t('profile.localTime', { time: profile.localTime, gmt: gmtLabel(profile.gmtOffset) });
   const place = [profile.city, profile.countryLabel].filter(Boolean).join(', ');
   const headline = [profile.profession, profile.specialty, place, local].filter(Boolean);
   const headlineShort = [
     profile.profession,
     profile.specialty,
     profile.city,
-    t('profile.localTimeShort', { time: profile.localTime }),
+    profile.localTime ? t('profile.localTimeShort', { time: profile.localTime }) : null,
   ].filter(Boolean);
   const meta = [
     profile.educationLevel,

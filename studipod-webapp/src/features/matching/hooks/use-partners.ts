@@ -68,12 +68,17 @@ export function useDiscover(query: DiscoverQuery | null) {
   });
 }
 
-/** How many candidates a set of filters would show ("Show 24 candidates"). */
+/**
+ * How many candidates a set of filters would show ("Show 24 candidates"), with that exam's
+ * language and country choices.
+ */
 export function useDiscoverCount(query: DiscoverQuery | null) {
   return useQuery({
-    queryKey: partnersKeys.count(query),
-    queryFn: async () =>
-      (await (await api()).discover({ ...(query as DiscoverQuery), limit: 1 })).total,
+    queryKey: [...partnersKeys.count(query), 'page'] as const,
+    queryFn: async (): Promise<Pick<DiscoverPage, 'total' | 'facets'>> => {
+      const page = await (await api()).discover({ ...(query as DiscoverQuery), limit: 1 });
+      return { total: page.total, facets: page.facets };
+    },
     placeholderData: keepPreviousData,
     staleTime: STALE_MS,
     retry: 1,

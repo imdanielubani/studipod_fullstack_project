@@ -59,7 +59,7 @@ const cardSchema = z.object({
   city: z.string(),
   countryCode: z.string(),
   countryLabel: z.string(),
-  gmtOffset: z.number(),
+  gmtOffset: z.number().nullable(),
   localTime: z.string(),
   match: z.number(),
   rating: z.enum(RATINGS),
@@ -129,10 +129,15 @@ export const partnerSchema = z.object({
 
 const option = z.object({ id: z.string(), label: z.string() });
 const codeOption = z.object({ code: z.string(), label: z.string() });
+const facetOption = codeOption.extend({ count: z.number().int().nonnegative() });
 
 export const overviewSchema = z.object({
   emailVerified: z.boolean(),
   homeCountry: z.string(),
+  // Older APIs leave it out: then every filter is offered.
+  viewer: z
+    .object({ hasTimezone: z.boolean(), hasSchedule: z.boolean() })
+    .default({ hasTimezone: true, hasSchedule: true }),
   myExams: z.array(z.object({ id: z.string(), name: z.string() })),
   options: z.object({
     educationLevels: z.array(option),
@@ -160,12 +165,16 @@ export const overviewSchema = z.object({
     partners: z.number().int().nonnegative(),
     received: z.number().int().nonnegative(),
   }),
-}) satisfies z.ZodType<PartnersOverview>;
+}) satisfies z.ZodType<PartnersOverview, unknown>;
 
 const discoverSchema = z.object({
   total: z.number().int().nonnegative(),
   items: z.array(cardSchema),
-}) satisfies z.ZodType<DiscoverPage>;
+  facets: z
+    .object({ languages: z.array(facetOption), countries: z.array(facetOption) })
+    .nullable()
+    .default(null),
+}) satisfies z.ZodType<DiscoverPage, unknown>;
 
 const requestsSchema = z.object({
   received: z.array(receivedRequestSchema),
@@ -181,13 +190,15 @@ const blockSchema = z.object({
   source: looseEnum(BLOCK_SOURCES),
 }) satisfies z.ZodType<BlockedUser, unknown>;
 
-/** Only the filters in use go into the URL; lists are comma-separated. */
+/**
+ * Only the filters in use go into the URL; lists are comma-separated. "My country" is sent
+ * as `country` (never `onlyMyCountry` as well, so the two can't clash).
+ */
 export function discoverSearch(query: DiscoverQuery): string {
   const params = new URLSearchParams({
     examId: query.examId,
     matchSchedule: String(query.matchSchedule),
     timezone: query.timezone,
-    onlyMyCountry: String(query.onlyMyCountry),
     sort: query.sort,
     offset: String(query.offset),
     limit: String(query.limit),

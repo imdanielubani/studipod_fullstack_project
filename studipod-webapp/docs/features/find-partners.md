@@ -13,8 +13,16 @@ their toasts; nothing is sent. A reload starts again from the sample account.
 
 - Discover only shows candidates for the chosen exam, and only exams in My exams can be
   chosen. Best match is the default order.
-- Sort: Best match, Online now, Most sessions completed, Newest members.
-- "Match my onboarding schedule" is on by default.
+- Sort: Best match, Online now, Most sessions completed (each person's completed study
+  sessions), Newest members. Ties go to the better match.
+- "Match my schedule" is on by default: people who share at least one of the candidate's
+  exam days and times (day and morning, afternoon or evening). People who picked no exam
+  days are left out while it is on. Weekly availability isn't stored yet; when it is, an
+  overlapping weekly window will count too.
+- "Online" (the dot, the pill, the profile and the "Online now" order) follows Messages: it
+  shows only when both people share their online status (Settings › Privacy). Someone who
+  hides theirs is never shown online and sorts as offline; turning yours off hides everyone
+  else's from you too.
 - The score uses exam, availability overlap, subjects, weak areas, profession and timezone;
   the profile shows each one under "Why you match".
 - Requests expire after 7 days. Declining is private, and so are removing and blocking.
@@ -42,11 +50,39 @@ are pinned under the top bar: scrolling the cards never moves them.
 | Phone                   | "Filters · 3" opens a full screen; chips   | 1 column  |
 
 The panel keeps a draft until "Show N candidates", so the list doesn't move while
-choosing. Filters: exam, onboarding schedule, timezone (Any, ± 2 hours, Same), educational
-level, language, country and "Only my country". The search matches names, cities and
-subjects; the count line is announced when it changes. Show more adds six cards.
+choosing; N counts the draft with the search and order in use. Filters: exam, Match my
+schedule, timezone (Any, ± 2 hours, Same), educational level, language and country. The
+search matches names, cities and subjects; the count line is announced when it changes.
+Show more adds six cards.
 
-Each card: avatar with the online dot, profession, city and timezone, match and online
+- **Starting point and Reset.** The filters start on the main exam with the Discover
+  defaults from the admin dashboard (Matching › Configuration). Reset goes back there (it
+  never clears the exam) and is off while the filters are already there and nothing is
+  searched.
+- **Country.** One menu: "All countries", then "My country (United Kingdom)" when the
+  candidate has a home country, then the other countries. The admin "Start at My country"
+  default makes it start on My country. "My country" is sent as `country`, never together
+  with `onlyMyCountry`. A chosen country counts in "Filters · N" and shows as a chip on
+  phones.
+- **Language and Country choices** come from the chosen exam (`facets` in the Discover
+  response: people passing the schedule, timezone and education filters, before language,
+  country and the search), with how many people each in grey. The chosen value stays in
+  the list even when nobody has it right now. Until the first page arrives the overview's
+  lists are used.
+- **Timezone.** Same and ± N hours compare with the candidate's own offset; people without
+  a timezone are left out of both and their cards show no GMT offset. A candidate without
+  a timezone sees the range turned off on Any, with "Add your timezone in Settings to use
+  this." (link to Settings › Location).
+- **Match my schedule** is turned off for a candidate who picked no exam days, with "Add
+  your exam days in My exams to use this." (exam days are changed in My exams; there is no
+  Availability page yet).
+
+The development mock (`NEXT_PUBLIC_AUTH_MOCK=true`) filters with the same rules, using the
+sample candidate's own timezone (GMT+0), home country (United Kingdom) and exam days.
+`?preview=no-timezone` and `?preview=no-schedule` show the turned-off states.
+
+Each card: avatar with the online dot, profession, city and timezone (left out when they
+gave none), match and online
 pills, why you match, usual times and Connect (then "Requested"). The name opens the
 profile.
 
@@ -104,5 +140,4 @@ it stops or becomes a plain fade with reduced motion.
 ## Open questions
 
 - The free plan's weekly request limit (5 is an example).
-- Whether "Online now" is shown to everyone or only to partners.
 - Whether blocking is reported to the admin team.

@@ -27,9 +27,11 @@
       "examFirst": "Choose an exam first. The other filters open once you do.",
       "chooseExamFirst": "Choose an exam first",
       "availability": "Availability",
-      "matchSchedule": "Match my onboarding schedule",
-      "matchScheduleHint": "Uses the exam days and times you picked in onboarding.",
+      "matchSchedule": "Match my schedule",
+      "matchScheduleHint": "People who share at least one of your exam days and times.",
+      "matchScheduleOff": "Add your exam days in <link>My exams</link> to use this.",
       "timezone": "Timezone",
+      "timezoneOff": "Add your timezone in <link>Settings</link> to use this.",
       "timezones": {
         "any": "Any",
         "near": "± {hours, plural, one {# hour} other {# hours}}",
@@ -44,11 +46,11 @@
       "country": "Country",
       "countrySheet": "Choose a country",
       "countries": {
-        "all": "All countries"
+        "all": "All countries",
+        "mine": "My country ({country})"
       },
-      "onlyMyCountry": "Only my country ({country})",
       "chips": "Applied filters",
-      "overlapping": "Overlapping times",
+      "overlapping": "My schedule",
       "showResults": "Show candidates"
     },
     "search": {
@@ -85,6 +87,7 @@
     },
     "card": {
       "details": "{profession} · {city} · {gmt}",
+      "detailsNoTimezone": "{profession} · {city}",
       "match": "{percent}% match",
       "online": "Online now",
       "onlineLabel": "{name} is online now",
@@ -269,6 +272,7 @@
       "sent": "Sent",
       "meta": "{percent}% match",
       "details": "{profession} · {city} · {gmt}",
+      "detailsNoTimezone": "{profession} · {city}",
       "viewProfile": "View profile",
       "decline": "Decline",
       "accept": "Accept",

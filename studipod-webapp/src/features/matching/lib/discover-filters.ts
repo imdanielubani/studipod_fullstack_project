@@ -1,9 +1,17 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
 
-import type { DiscoverQuery, PartnersOverview, SortOption, TimezoneRange } from '../api/contract';
+import type {
+  CodeOption,
+  DiscoverFacets,
+  DiscoverQuery,
+  FacetOption,
+  PartnersOverview,
+  SortOption,
+  TimezoneRange,
+} from '../api/contract';
 
 export type DiscoverFilters = {
-  /** Chosen first: nothing is listed, and no other filter can be set, until there is one. */
+  /** The main exam to start with; nothing is listed, and no filter can be set, without one. */
   exam: string | null;
   matchSchedule: boolean;
   timezone: TimezoneRange;
@@ -11,26 +19,34 @@ export type DiscoverFilters = {
   education: readonly string[];
   /** Language code, or null for any language. */
   language: string | null;
-  /** Country code, or null for every country. */
+  /** Country code, or null for every country. "My country" is the candidate's own code. */
   country: string | null;
-  onlyMyCountry: boolean;
 };
 
-/** Where the filters start: the main exam and the defaults set on the admin dashboard. */
-export function defaultFilters(overview: PartnersOverview): DiscoverFilters {
+/**
+ * Where the filters start, and where Reset goes back to: the main exam and the defaults set
+ * on the admin dashboard. Filters the candidate can't use (no timezone, no exam days, no
+ * home country) start off.
+ */
+export function defaultFilters(
+  overview: Pick<PartnersOverview, 'myExams' | 'rules' | 'homeCountry' | 'viewer'>,
+): DiscoverFilters {
+  const { matchSchedule, timezone, onlyMyCountry } = overview.rules.discoverDefaults;
+  const viewer = overview.viewer ?? { hasTimezone: true, hasSchedule: true };
   return {
     exam: overview.myExams[0]?.id ?? null,
-    ...overview.rules.discoverDefaults,
+    matchSchedule: matchSchedule && viewer.hasSchedule,
+    timezone: viewer.hasTimezone ? timezone : 'any',
     education: [],
     language: null,
-    country: null,
+    country: onlyMyCountry && overview.homeCountry ? overview.homeCountry : null,
   };
 }
 
-/** What Reset goes back to: the usual filters, with the exam to choose again first. */
+/** What Reset goes back to: the starting filters (main exam and admin defaults). */
 export const resetFilters = (defaults: DiscoverFilters): DiscoverFilters => ({
   ...defaults,
-  exam: null,
+  education: [...defaults.education],
 });
 
 function sameFilters(a: DiscoverFilters, b: DiscoverFilters): boolean {
@@ -40,29 +56,24 @@ function sameFilters(a: DiscoverFilters, b: DiscoverFilters): boolean {
     a.timezone === b.timezone &&
     a.language === b.language &&
     a.country === b.country &&
-    a.onlyMyCountry === b.onlyMyCountry &&
     a.education.length === b.education.length &&
     a.education.every((id) => b.education.includes(id))
   );
 }
 
-/**
- * True while there is nothing to reset: the filters are where they start (or where Reset
- * left them) and nothing is typed in the search.
- */
+/** True while there is nothing to reset: the starting filters and nothing typed in the search. */
 export function isAtStart(
   filters: DiscoverFilters,
   defaults: DiscoverFilters,
   query = '',
 ): boolean {
-  if (query.trim() !== '') return false;
-  return sameFilters(filters, defaults) || sameFilters(filters, resetFilters(defaults));
+  return query.trim() === '' && sameFilters(filters, resetFilters(defaults));
 }
 
 /**
  * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: the exam
- * (once chosen), the schedule, the timezone range, each level, a language and a country.
- * "Only my country" is a standing preference, so it isn't counted.
+ * (once chosen), the schedule, the timezone range, each level, a language and a country
+ * ("My country" included).
  */
 export function activeFilterCount(filters: DiscoverFilters): number {
   return (
@@ -91,7 +102,6 @@ export function discoverQuery(
     education: [...filters.education],
     language: filters.language,
     country: filters.country,
-    onlyMyCountry: filters.onlyMyCountry,
     q: q.trim(),
     sort,
     offset,
@@ -99,7 +109,49 @@ export function discoverQuery(
   };
 }
 
-export function gmtLabel(offset: number): string {
+/** A menu choice; `count` is how many candidates have it, when the exam's facets are known. */
+export type PlaceOption = CodeOption & { count?: number };
+
+const byLabel = (a: CodeOption, b: CodeOption) => a.label.localeCompare(b.label, 'en-GB');
+
+/**
+ * A Language or Country menu: the exam's own values when known (`facet`), else every value
+ * from the overview. The chosen value stays in the list even when nobody has it right now.
+ */
+export function placeOptions(
+  facet: readonly FacetOption[] | null | undefined,
+  fallback: readonly CodeOption[],
+  selected: string | null,
+): PlaceOption[] {
+  const list: PlaceOption[] = facet
+    ? facet.map(({ code, label, count }) => ({ code, label, count }))
+    : fallback.map(({ code, label }) => ({ code, label }));
+  if (!selected || list.some((entry) => entry.code === selected)) return list;
+  const label = fallback.find((entry) => entry.code === selected)?.label ?? selected;
+  return [...list, { code: selected, label, ...(facet ? { count: 0 } : {}) }].sort(byLabel);
+}
+
+/** Country menu after "All countries": "My country" first (when they have one), then the rest. */
+export function countryOptions(
+  facets: DiscoverFacets | null | undefined,
+  overview: Pick<PartnersOverview, 'homeCountry' | 'options'>,
+  selected: string | null,
+): { home: PlaceOption | null; others: PlaceOption[] } {
+  const list = placeOptions(facets?.countries, overview.options.countries, selected);
+  const code = overview.homeCountry;
+  if (!code) return { home: null, others: list };
+  // Always offered as "My country", even when nobody else on the exam is from there.
+  const home = list.find((entry) => entry.code === code) ?? {
+    code,
+    label: overview.options.countries.find((entry) => entry.code === code)?.label ?? code,
+    ...(facets ? { count: 0 } : {}),
+  };
+  return { home, others: list.filter((entry) => entry.code !== code) };
+}
+
+/** "GMT+1"; empty when they gave no timezone. */
+export function gmtLabel(offset: number | null): string {
+  if (offset === null) return '';
   if (offset === 0) return 'GMT+0';
   return offset > 0 ? `GMT+${offset}` : `GMT${offset}`;
 }

@@ -1,25 +1,47 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
+import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { settingsHref } from '@/features/settings/lib/sections';
 import { cn } from '@/lib/utilities/cn';
 
-import { TIMEZONE_RANGES, type PartnersOverview } from '../../api/contract';
-import type { DiscoverFilters } from '../../lib/discover-filters';
+import { TIMEZONE_RANGES, type DiscoverFacets, type PartnersOverview } from '../../api/contract';
+import {
+  countryOptions,
+  placeOptions,
+  type DiscoverFilters,
+  type PlaceOption,
+} from '../../lib/discover-filters';
 
 type FilterFieldsProps = {
   filters: DiscoverFilters;
   onChange: (patch: Partial<DiscoverFilters>) => void;
   /** My exams, the filter options and the rules, from the backend. */
   overview: PartnersOverview;
+  /** The chosen exam's languages and countries; null until known (the overview's are used). */
+  facets: DiscoverFacets | null;
 };
 
 /** "Any" in the language and country menus. */
 const ANY = 'any';
+
+const HINT = 'text-caption text-fg-tertiary';
+const OFF_HINT = 'animate-fade-in text-caption text-fg-secondary';
+const HINT_LINK =
+  'rounded-sm font-medium text-link underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none';
+
+/** A menu row; the count of candidates shows in grey on the right once the exam's are known. */
+const toOption = (entry: PlaceOption, label = entry.label) => ({
+  value: entry.code,
+  label,
+  ...(entry.count === undefined ? {} : { meta: String(entry.count) }),
+});
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -34,20 +56,24 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * The filter controls (design "Filters"): exam (from My exams), the onboarding schedule,
- * timezone range, educational level, language and country. Shared by the desktop column
+ * The filter controls (design "Filters"): exam (from My exams), my schedule, timezone range,
+ * educational level, language and country ("My country" first). Shared by the desktop column
  * and the tablet and phone panel. The exam comes first: until one is chosen, the other
- * filters are greyed out and can't be changed.
+ * filters are greyed out and can't be changed. A filter that needs something the candidate
+ * hasn't given (a timezone, exam days) is turned off with a link to where they add it.
  */
-export function FilterFields({ filters, onChange, overview }: FilterFieldsProps) {
+export function FilterFields({ filters, onChange, overview, facets }: FilterFieldsProps) {
   const t = useTranslations('Partners.filters');
   const common = useTranslations('Partners');
   const timezoneLabelId = useId();
+  const timezoneHintId = useId();
+  const scheduleHintId = useId();
   const examHintId = useId();
   const hasExam = filters.exam !== null;
-  const { myExams, options, rules, homeCountry } = overview;
-  const homeLabel =
-    options.countries.find((entry) => entry.code === homeCountry)?.label ?? homeCountry;
+  const { myExams, options, rules } = overview;
+  const { hasTimezone, hasSchedule } = overview.viewer;
+  const languages = placeOptions(facets?.languages, options.languages, filters.language);
+  const countries = countryOptions(facets, overview, filters.country);
 
   const toggleEducation = (level: string) =>
     onChange({
@@ -90,10 +116,22 @@ export function FilterFields({ filters, onChange, overview }: FilterFieldsProps)
         <Group title={t('availability')}>
           <Checkbox
             label={t('matchSchedule')}
-            checked={filters.matchSchedule}
+            checked={filters.matchSchedule && hasSchedule}
+            disabled={!hasSchedule}
+            aria-describedby={scheduleHintId}
             onChange={(event) => onChange({ matchSchedule: event.target.checked })}
           />
-          <p className="text-caption text-fg-tertiary">{t('matchScheduleHint')}</p>
+          <p id={scheduleHintId} className={hasSchedule ? HINT : OFF_HINT}>
+            {hasSchedule
+              ? t('matchScheduleHint')
+              : t.rich('matchScheduleOff', {
+                  link: (chunks) => (
+                    <Link href={SHELL_ROUTES.myExams} className={HINT_LINK}>
+                      {chunks}
+                    </Link>
+                  ),
+                })}
+          </p>
         </Group>
 
         <div className="flex flex-col gap-2.5">
@@ -106,9 +144,21 @@ export function FilterFields({ filters, onChange, overview }: FilterFieldsProps)
               value,
               label: t(`timezones.${value}`, { hours: rules.nearTimezoneHours }),
             }))}
-            value={filters.timezone}
+            value={hasTimezone ? filters.timezone : 'any'}
+            disabled={!hasTimezone}
             onChange={(value) => onChange({ timezone: value })}
           />
+          {hasTimezone ? null : (
+            <p id={timezoneHintId} className={OFF_HINT}>
+              {t.rich('timezoneOff', {
+                link: (chunks) => (
+                  <Link href={settingsHref('location')} className={HINT_LINK}>
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
+          )}
         </div>
 
         <Group title={t('education')}>
@@ -130,32 +180,28 @@ export function FilterFields({ filters, onChange, overview }: FilterFieldsProps)
           isCentredOnPhone
           options={[
             { value: ANY, label: t('languages.any') },
-            ...options.languages.map((entry) => ({ value: entry.code, label: entry.label })),
+            ...languages.map((entry) => toOption(entry)),
           ]}
           value={filters.language ?? ANY}
           onChange={(value) => onChange({ language: value === ANY ? null : value })}
         />
 
-        <div className="flex flex-col gap-3">
-          <SelectField
-            label={t('country')}
-            placeholder={t('country')}
-            sheetTitle={t('countrySheet')}
-            closeLabel={common('close')}
-            isCentredOnPhone
-            options={[
-              { value: ANY, label: t('countries.all') },
-              ...options.countries.map((entry) => ({ value: entry.code, label: entry.label })),
-            ]}
-            value={filters.country ?? ANY}
-            onChange={(value) => onChange({ country: value === ANY ? null : value })}
-          />
-          <Checkbox
-            label={t('onlyMyCountry', { country: homeLabel })}
-            checked={filters.onlyMyCountry}
-            onChange={(event) => onChange({ onlyMyCountry: event.target.checked })}
-          />
-        </div>
+        <SelectField
+          label={t('country')}
+          placeholder={t('country')}
+          sheetTitle={t('countrySheet')}
+          closeLabel={common('close')}
+          isCentredOnPhone
+          options={[
+            { value: ANY, label: t('countries.all') },
+            ...(countries.home
+              ? [toOption(countries.home, t('countries.mine', { country: countries.home.label }))]
+              : []),
+            ...countries.others.map((entry) => toOption(entry)),
+          ]}
+          value={filters.country ?? ANY}
+          onChange={(value) => onChange({ country: value === ANY ? null : value })}
+        />
       </fieldset>
     </div>
   );

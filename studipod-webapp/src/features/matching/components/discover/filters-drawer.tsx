@@ -25,7 +25,7 @@ const COUNT_DELAY_MS = 250;
 type FiltersDrawerProps = {
   open: boolean;
   filters: DiscoverFilters;
-  /** What Reset goes back to (with the exam cleared). */
+  /** What Reset goes back to: the main exam and the admin defaults. */
   defaults: DiscoverFilters;
   overview: PartnersOverview;
   /** The search and order in use: the count matches what Show will list. */
@@ -41,8 +41,9 @@ const ICON_BUTTON =
 /**
  * Filters below desktop (design "filters (panel)"): a 380px panel from the right edge on
  * tablet, a full screen on phones. Changes stay in a draft until "Show N candidates", so
- * the list behind doesn't jump while choosing; closing throws the draft away. Reset clears
- * the exam too, and nothing can be shown until an exam is chosen again.
+ * the list behind doesn't jump while choosing; closing throws the draft away. Reset puts the
+ * draft back to the starting filters (main exam and admin defaults) and is off while there.
+ * "Show N candidates" counts the draft with the search and order in use.
  *
  * Motion: the panel slides in from the right (phones: from the bottom) over 260ms on the
  * drawer curve and leaves faster; reduced motion only fades.
@@ -93,7 +94,9 @@ export function FiltersDrawer({
 
   const counted = useDebouncedValue(draft, COUNT_DELAY_MS);
   const countQuery = useDiscoverCount(open ? discoverQuery(counted, search, sort, 1) : null);
-  const count = countQuery.data;
+  const count = countQuery.data?.total;
+  // The draft exam's languages and countries, so the menus fit the exam being chosen.
+  const facets = countQuery.data?.facets ?? null;
   const isCounting = count === undefined || countQuery.isFetching || counted !== draft;
 
   return (
@@ -159,6 +162,7 @@ export function FiltersDrawer({
           <div className="flex-1 overflow-y-auto px-4 py-5 md:px-5">
             <FilterFields
               overview={overview}
+              facets={facets}
               filters={draft}
               onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
             />

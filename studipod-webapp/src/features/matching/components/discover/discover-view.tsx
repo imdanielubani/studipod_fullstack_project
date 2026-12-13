@@ -24,9 +24,11 @@ import type {
 import { useDiscover, useDiscoverCounts } from '../../hooks/use-partners';
 import {
   activeFilterCount,
+  countryOptions,
   defaultFilters,
   discoverQuery,
   isAtStart,
+  placeOptions,
   resetFilters,
   type DiscoverFilters,
 } from '../../lib/discover-filters';
@@ -93,6 +95,8 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   const pages = discover.data?.pages ?? [];
   const results = pages.flatMap((page) => page.items);
   const total = pages.at(-1)?.total ?? 0;
+  // The chosen exam's languages and countries (the overview's until the first page arrives).
+  const facets = pages[0]?.facets ?? null;
   const filterCount = activeFilterCount(filters);
   const isLoading = listQuery !== null && discover.isPending;
   const hasFailed = discover.isError && results.length === 0;
@@ -100,12 +104,9 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   const applyFilters = (next: DiscoverFilters) => setFilters(next);
   const patchFilters = (patch: Partial<DiscoverFilters>) => applyFilters({ ...filters, ...patch });
   const canReset = !isAtStart(filters, defaults, query);
+  // Back to where the page started: the main exam and the admin defaults, no search.
   const reset = () => {
     applyFilters(resetFilters(defaults));
-    setQuery('');
-  };
-  const clearAll = () => {
-    applyFilters(defaults);
     setQuery('');
   };
 
@@ -122,11 +123,11 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
       nextQuery: search,
     });
   }
-  if (filters.onlyMyCountry || filters.country !== null) {
+  if (filters.country !== null) {
     loosenings.push({
       id: 'country',
       label: t('empty.allowAnyCountry'),
-      next: { ...filters, onlyMyCountry: false, country: null },
+      next: { ...filters, country: null },
       nextQuery: search,
     });
   }
@@ -226,6 +227,13 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   const examName = overview.myExams.find((exam) => exam.id === filters.exam)?.name ?? '';
   const labelOf = (list: readonly { code: string; label: string }[], code: string | null) =>
     list.find((entry) => entry.code === code)?.label ?? null;
+  const countries = countryOptions(facets, overview, filters.country);
+  const countryChip =
+    filters.country === null
+      ? null
+      : countries.home?.code === filters.country
+        ? t('filters.countries.mine', { country: countries.home.label })
+        : labelOf(countries.others, filters.country);
   const chips = [
     examName,
     filters.matchSchedule ? t('filters.overlapping') : null,
@@ -235,8 +243,11 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
     ...filters.education.map(
       (id) => overview.options.educationLevels.find((level) => level.id === id)?.label ?? null,
     ),
-    labelOf(overview.options.languages, filters.language),
-    labelOf(overview.options.countries, filters.country),
+    labelOf(
+      placeOptions(facets?.languages, overview.options.languages, filters.language),
+      filters.language,
+    ),
+    countryChip,
   ].filter((chip): chip is string => Boolean(chip));
 
   const resultsContent = (() => {
@@ -252,7 +263,7 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
       );
     }
     if (isLoading) return <CandidateGridSkeleton className={GRID} />;
-    if (results.length === 0) return <DiscoverEmpty suggestions={suggestions} onClear={clearAll} />;
+    if (results.length === 0) return <DiscoverEmpty suggestions={suggestions} onClear={reset} />;
     return (
       <>
         <ul
@@ -326,7 +337,12 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
             {t('filters.reset')}
           </button>
         </div>
-        <FilterFields overview={overview} filters={filters} onChange={patchFilters} />
+        <FilterFields
+          overview={overview}
+          facets={facets}
+          filters={filters}
+          onChange={patchFilters}
+        />
       </aside>
 
       <div className="@container/results flex min-w-0 flex-1 flex-col gap-4 md:min-h-0 md:gap-5">

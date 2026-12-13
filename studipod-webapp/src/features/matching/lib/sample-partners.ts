@@ -27,6 +27,8 @@ export const PARTNERS_PREVIEWS = [
   'unverified',
   'limit',
   'no-partners',
+  'no-timezone',
+  'no-schedule',
 ] as const;
 export type PartnersPreview = (typeof PARTNERS_PREVIEWS)[number];
 
@@ -53,6 +55,23 @@ export const SAMPLE_EXAMS = [
 ];
 
 export const SAMPLE_HOME_COUNTRY = 'GB';
+
+export type SampleSlot = 'morning' | 'afternoon' | 'evening';
+export type SampleExamDay = { date: string; slot: SampleSlot };
+
+/** The exam days the signed-in sample candidate picked, and everyone's unless set. */
+export const SAMPLE_EXAM_DAYS: readonly SampleExamDay[] = [
+  { date: '2027-09-14', slot: 'evening' },
+  { date: '2027-09-16', slot: 'evening' },
+];
+
+/** The signed-in sample candidate, as the backend's filters see them. */
+export const SAMPLE_VIEWER = {
+  homeCountry: SAMPLE_HOME_COUNTRY,
+  /** Europe/London in winter. */
+  gmtOffset: 0 as number | null,
+  examDays: SAMPLE_EXAM_DAYS,
+};
 
 export const SAMPLE_OPTIONS: {
   educationLevels: Option[];
@@ -100,9 +119,14 @@ export type SampleSeed = {
   city: string;
   match: number;
   countryCode?: string;
-  gmtOffset?: number;
+  /** Hours from GMT; 0 when left out, null for someone who gave no timezone. */
+  gmtOffset?: number | null;
   localTime?: string;
   isOnline?: boolean;
+  /** They turned off "Show my online status": never shown online. */
+  hidesOnline?: boolean;
+  /** Their exam days; SAMPLE_EXAM_DAYS when left out. */
+  examDays?: readonly SampleExamDay[];
   sessions?: number;
   attendance?: { attended: number; booked: number };
   education?: string;
@@ -157,6 +181,7 @@ const joinedAt = (order: number) => new Date(Date.UTC(2026, 2, 1 + order * 7)).t
 
 export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): CandidateCard {
   const countryCode = seed.countryCode ?? 'GB';
+  const gmtOffset = seed.gmtOffset === undefined ? 0 : seed.gmtOffset;
   return {
     id: seed.id,
     name: seed.name,
@@ -167,11 +192,11 @@ export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): Candi
     city: seed.city,
     countryCode,
     countryLabel: countryLabel(countryCode),
-    gmtOffset: seed.gmtOffset ?? 0,
-    localTime: seed.localTime ?? '16:45',
+    gmtOffset,
+    localTime: gmtOffset === null ? '' : (seed.localTime ?? '16:45'),
     match: seed.match,
     rating: ratingOf(seed.match),
-    isOnline: seed.isOnline ?? false,
+    isOnline: (seed.isOnline ?? false) && !seed.hidesOnline,
     sessions: seed.sessions ?? 12,
     joinedAt: joinedAt(seed.joined ?? 0),
     examId: seed.examId ?? 'final-frca',
@@ -213,7 +238,7 @@ export function sampleProfile(
     subjects: seed.subjects ?? SUBJECTS,
     weakAreas: seed.weakAreas ?? ['Intensive care medicine'],
     factors,
-    examDays: EXAM_WEEK,
+    examDays: seed.examDays ? [...new Set(seed.examDays.map((day) => day.date))] : [...EXAM_WEEK],
     attendance: seed.attendance ?? { attended: 11, booked: 12 },
     replyTime: '< 1 h',
     connectedSince: link.connectedSince ?? null,
@@ -263,6 +288,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
     city: 'Bristol',
     match: 90,
     isOnline: true,
+    hidesOnline: true,
     sessions: 9,
     joined: 6,
     subjects: ['Pharmacology', 'Physiology', 'Clinical anaesthesia'],
@@ -321,6 +347,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
     localTime: '17:45',
     match: 82,
     sessions: 5,
+    examDays: [],
     joined: 8,
     languages: ['en', 'yo'],
     reasons: [
@@ -334,6 +361,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
     id: 'mei',
     name: 'Mei Chen',
     city: 'London',
+    gmtOffset: null,
     match: 80,
     sessions: 3,
     joined: 9,
@@ -343,6 +371,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
       { kind: 'check', text: 'Same subject: Physics & clinical measurement' },
       { kind: 'time', text: 'Wed evenings · Sat afternoons' },
     ],
+    factors: { timezone: 'Timezone not shared' },
   },
   {
     id: 'niamh',
@@ -351,6 +380,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
     countryCode: 'IE',
     match: 78,
     sessions: 11,
+    examDays: [{ date: '2027-09-20', slot: 'morning' }],
     education: 'doctorate',
     joined: 4,
     reasons: [

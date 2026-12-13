@@ -9,13 +9,16 @@ import {
   SAMPLE_OPTIONS,
   SAMPLE_PARTNER_SEEDS,
   SAMPLE_REQUEST_SEEDS,
+  SAMPLE_EXAM_DAYS,
   SAMPLE_RULES,
+  SAMPLE_VIEWER,
   SAMPLE_WEEKLY_LIMIT,
   sampleCard,
   samplePartner,
   sampleProfile,
   initialsOf,
   type PartnersPreview,
+  type SampleExamDay,
   type SampleSeed,
 } from '../lib/sample-partners';
 import {
@@ -23,7 +26,10 @@ import {
   type BlockSource,
   type BlockedUser,
   type CandidateCard,
+  type CodeOption,
+  type DiscoverFacets,
   type DiscoverQuery,
+  type FacetOption,
   type Partner,
   type PartnersApi,
   type ReceivedRequest,
@@ -38,7 +44,11 @@ import {
  * pending request per pair, blocks hiding people both ways.
  *
  * `?preview=` on the page picks a design state: loading (never answers), error (Discover
- * fails), empty (nothing until a filter is widened), unverified, limit and no-partners.
+ * fails), empty (nothing until a filter is widened), unverified, limit, no-partners, and
+ * no-timezone / no-schedule (the candidate gave none, so those filters are turned off).
+ *
+ * Discover filters exactly as studipod-backend does (src/gateway/partners/discover-filters.ts),
+ * with the sample candidate's own timezone, home country and exam days.
  */
 
 const DEFAULT_LATENCY_MS = 500;
@@ -105,9 +115,84 @@ function seedState(preview: PartnersPreview): State {
 const SORTERS: Record<SortOption, (a: CandidateCard, b: CandidateCard) => number> = {
   best: (a, b) => b.match - a.match,
   online: (a, b) => Number(b.isOnline) - Number(a.isOnline) || b.match - a.match,
-  sessions: (a, b) => b.sessions - a.sessions,
+  sessions: (a, b) => b.sessions - a.sessions || b.match - a.match,
   newest: (a, b) => b.joinedAt.localeCompare(a.joinedAt),
 };
+
+const bySort = (sort: SortOption) => (a: CandidateCard, b: CandidateCard) =>
+  SORTERS[sort](a, b) || a.id.localeCompare(b.id);
+
+/** The signed-in sample candidate, as the filters see them. */
+type MockViewer = { offset: number | null; homeCountry: string; slots: ReadonlySet<string> };
+
+const slotsOf = (days: readonly SampleExamDay[]) =>
+  new Set(days.map((day) => `${day.date}|${day.slot}`));
+
+function viewerFor(preview: PartnersPreview): MockViewer {
+  return {
+    offset: preview === 'no-timezone' ? null : SAMPLE_VIEWER.gmtOffset,
+    homeCountry: SAMPLE_VIEWER.homeCountry,
+    slots: slotsOf(preview === 'no-schedule' ? [] : SAMPLE_VIEWER.examDays),
+  };
+}
+
+const offsetOf = (seed: SampleSeed) => (seed.gmtOffset === undefined ? 0 : seed.gmtOffset);
+
+/** The exam, schedule, timezone and education: everything but language and country. */
+function passesCore(seed: SampleSeed, query: DiscoverQuery, viewer: MockViewer): boolean {
+  if ((seed.examId ?? 'final-frca') !== query.examId) return false;
+  if (query.matchSchedule && viewer.slots.size > 0) {
+    const theirs = slotsOf(seed.examDays ?? SAMPLE_EXAM_DAYS);
+    if (![...theirs].some((slot) => viewer.slots.has(slot))) return false;
+  }
+  if (query.timezone !== 'any' && viewer.offset !== null) {
+    const offset = offsetOf(seed);
+    if (offset === null) return false;
+    const distance = Math.abs(offset - viewer.offset);
+    if (query.timezone === 'same' && distance !== 0) return false;
+    if (query.timezone === 'near' && distance > SAMPLE_RULES.nearTimezoneHours) return false;
+  }
+  return query.education.length === 0 || query.education.includes(seed.education ?? 'postgraduate');
+}
+
+function passesPlace(seed: SampleSeed, query: DiscoverQuery): boolean {
+  if (query.language && !(seed.languages ?? ['en']).includes(query.language)) return false;
+  return !query.country || (seed.countryCode ?? 'GB') === query.country;
+}
+
+function matchesSearch(seed: SampleSeed, q: string): boolean {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return [seed.name, seed.city, ...(seed.subjects ?? [])].some((value) =>
+    value.toLowerCase().includes(needle),
+  );
+}
+
+function facet(codes: readonly string[], options: readonly CodeOption[]): FacetOption[] {
+  const counts = new Map<string, number>();
+  for (const code of codes) counts.set(code, (counts.get(code) ?? 0) + 1);
+  return [...counts]
+    .map(([code, count]) => ({
+      code,
+      label: options.find((entry) => entry.code === code)?.label ?? code,
+      count,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
+}
+
+/** Languages and countries among the people passing every filter but those two. */
+function facetsOf(seeds: readonly SampleSeed[]): DiscoverFacets {
+  return {
+    languages: facet(
+      seeds.flatMap((seed) => [...new Set(seed.languages ?? ['en'])]),
+      SAMPLE_OPTIONS.languages,
+    ),
+    countries: facet(
+      seeds.map((seed) => seed.countryCode ?? 'GB'),
+      SAMPLE_OPTIONS.countries,
+    ),
+  };
+}
 
 function nextMonday(): string {
   const date = new Date();
@@ -118,25 +203,6 @@ function nextMonday(): string {
 
 function fail(status: number, code: string, message: string, meta?: Record<string, unknown>) {
   return new ApiError({ status, code, message, ...(meta ? { meta } : {}) });
-}
-
-function matches(seed: SampleSeed, query: DiscoverQuery): boolean {
-  const country = seed.countryCode ?? 'GB';
-  const offset = seed.gmtOffset ?? 0;
-  if ((seed.examId ?? 'final-frca') !== query.examId) return false;
-  if (query.timezone === 'same' && offset !== 0) return false;
-  if (query.timezone === 'near' && Math.abs(offset) > SAMPLE_RULES.nearTimezoneHours) return false;
-  if (query.education.length > 0 && !query.education.includes(seed.education ?? 'postgraduate')) {
-    return false;
-  }
-  if (query.language && !(seed.languages ?? ['en']).includes(query.language)) return false;
-  if (query.onlyMyCountry && country !== SAMPLE_HOME_COUNTRY) return false;
-  if (query.country && country !== query.country) return false;
-  const needle = query.q.trim().toLowerCase();
-  if (!needle) return true;
-  return [seed.name, seed.city, ...(seed.subjects ?? [])].some((value) =>
-    value.toLowerCase().includes(needle),
-  );
 }
 
 export function createMockPartnersApi({
@@ -205,6 +271,10 @@ export function createMockPartnersApi({
       return {
         emailVerified: current !== 'unverified',
         homeCountry: SAMPLE_HOME_COUNTRY,
+        viewer: {
+          hasTimezone: viewerFor(current).offset !== null,
+          hasSchedule: viewerFor(current).slots.size > 0,
+        },
         myExams: SAMPLE_EXAMS,
         options: SAMPLE_OPTIONS,
         rules: SAMPLE_RULES,
@@ -218,15 +288,26 @@ export function createMockPartnersApi({
       if (current === 'error') {
         throw fail(0, CLIENT_ERROR_CODES.network, 'Could not reach the server.');
       }
-      const isNarrowed = query.onlyMyCountry && query.timezone !== 'any' && !query.q.trim();
-      if (current === 'empty' && isNarrowed) return { total: 0, items: [] };
-      const list = SAMPLE_CANDIDATES.filter(
+      const isNarrowed = query.country !== null && query.timezone !== 'any' && !query.q.trim();
+      if (current === 'empty' && isNarrowed) {
+        return { total: 0, items: [], facets: { languages: [], countries: [] } };
+      }
+      const viewer = viewerFor(current);
+      const core = SAMPLE_CANDIDATES.filter(
         (seed) =>
-          !isBlocked(seed.id) && relationOf(seed.id) !== 'connected' && matches(seed, query),
-      )
+          !isBlocked(seed.id) &&
+          relationOf(seed.id) !== 'connected' &&
+          passesCore(seed, query, viewer),
+      );
+      const list = core
+        .filter((seed) => passesPlace(seed, query) && matchesSearch(seed, query.q))
         .map((seed) => sampleCard(seed, relationOf(seed.id)))
-        .sort(SORTERS[query.sort]);
-      return { total: list.length, items: list.slice(query.offset, query.offset + query.limit) };
+        .sort(bySort(query.sort));
+      return {
+        total: list.length,
+        items: list.slice(query.offset, query.offset + query.limit),
+        facets: facetsOf(core),
+      };
     },
 
     async profile(id) {

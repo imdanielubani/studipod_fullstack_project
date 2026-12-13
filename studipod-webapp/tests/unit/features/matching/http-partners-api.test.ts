@@ -39,7 +39,6 @@ const QUERY = {
   education: ['postgraduate', 'doctorate'],
   language: null,
   country: null,
-  onlyMyCountry: true,
   q: '  Leeds ',
   sort: 'best',
   offset: 6,
@@ -70,6 +69,12 @@ describe('discoverSearch', () => {
     expect(params.has('language')).toBe(false);
     expect(params.has('country')).toBe(false);
   });
+
+  it('sends My country as the country and never onlyMyCountry as well', () => {
+    const params = new URLSearchParams(discoverSearch({ ...QUERY, education: [], country: 'GB' }));
+    expect(params.get('country')).toBe('GB');
+    expect(params.has('onlyMyCountry')).toBe(false);
+  });
 });
 
 describe('createHttpPartnersApi', () => {
@@ -81,7 +86,51 @@ describe('createHttpPartnersApi', () => {
     });
     expect(page.total).toBe(7);
     expect(page.items[0]?.name).toBe('Ifeoma Nwosu');
+    // An older API without facets: the overview's options are used instead.
+    expect(page.facets).toBeNull();
     expect(call(fetch)[0]).toMatch(`${BASE}/partners/discover?examId=final-frca`);
+  });
+
+  it('reads the exam’s facets and a card without a timezone', async () => {
+    const facets = {
+      languages: [{ code: 'en', label: 'English', count: 3 }],
+      countries: [{ code: 'GB', label: 'United Kingdom', count: 3 }],
+    };
+    serve(200, {
+      data: { total: 1, items: [{ ...CARD, gmtOffset: null, localTime: '' }], facets },
+    });
+    const page = await createHttpPartnersApi(BASE).discover({ ...QUERY, education: [] });
+    expect(page.facets).toEqual(facets);
+    expect(page.items[0]?.gmtOffset).toBeNull();
+  });
+
+  it('reads what the candidate is missing from the overview, offering everything if absent', async () => {
+    const overview = {
+      emailVerified: true,
+      homeCountry: 'GB',
+      myExams: [{ id: 'final-frca', name: 'Final FRCA' }],
+      options: { educationLevels: [], languages: [], countries: [] },
+      rules: {
+        pageSize: 6,
+        sortOptions: ['best'],
+        discoverDefaults: { matchSchedule: true, timezone: 'near', onlyMyCountry: true },
+        nearTimezoneHours: 2,
+        noteMaxLength: 300,
+        requestExpiryDays: 7,
+      },
+      allowance: { limit: 5, used: 0, resetsAt: '2026-12-14T00:00:00.000Z' },
+      counts: { partners: 0, received: 0 },
+    };
+    serve(200, { data: { ...overview, viewer: { hasTimezone: false, hasSchedule: true } } });
+    expect((await createHttpPartnersApi(BASE).overview()).viewer).toEqual({
+      hasTimezone: false,
+      hasSchedule: true,
+    });
+    serve(200, { data: overview });
+    expect((await createHttpPartnersApi(BASE).overview()).viewer).toEqual({
+      hasTimezone: true,
+      hasSchedule: true,
+    });
   });
 
   it('sends a connection request as JSON', async () => {

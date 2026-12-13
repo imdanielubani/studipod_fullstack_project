@@ -42,10 +42,16 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export type Option = { id: string; label: string };
 export type CodeOption = { code: string; label: string };
+/** A Language or Country choice with how many candidates have it. */
+export type FacetOption = CodeOption & { count: number };
+
+/** The Language and Country choices for one exam (people passing the other filters). */
+export type DiscoverFacets = { languages: FacetOption[]; countries: FacetOption[] };
 
 export type DiscoverDefaults = {
   matchSchedule: boolean;
   timezone: TimezoneRange;
+  /** The Country choice starts at "My country". */
   onlyMyCountry: boolean;
 };
 
@@ -65,8 +71,10 @@ export type Allowance = { limit: number; used: number; resetsAt: string };
 
 export type PartnersOverview = {
   emailVerified: boolean;
-  /** ISO 3166 alpha-2. */
+  /** ISO 3166 alpha-2; empty when the candidate has none. */
   homeCountry: string;
+  /** Without a timezone or exam days, the timezone filter and "Match my schedule" do nothing. */
+  viewer: { hasTimezone: boolean; hasSchedule: boolean };
   myExams: { id: string; name: string }[];
   options: {
     educationLevels: Option[];
@@ -90,9 +98,9 @@ export type CandidateCard = {
   city: string;
   countryCode: string;
   countryLabel: string;
-  /** Whole hours from GMT, right now. */
-  gmtOffset: number;
-  /** Their local time, "HH:mm". */
+  /** Hours from GMT right now; null when they gave no timezone. */
+  gmtOffset: number | null;
+  /** Their local time, "HH:mm"; empty without a timezone. */
   localTime: string;
   match: number;
   rating: Rating;
@@ -190,16 +198,20 @@ export type DiscoverQuery = {
   education: string[];
   /** Language code, or null for any. */
   language: string | null;
-  /** Country code, or null for every country. */
+  /** Country code (the candidate's own for "My country"), or null for every country. */
   country: string | null;
-  onlyMyCountry: boolean;
   q: string;
   sort: SortOption;
   offset: number;
   limit: number;
 };
 
-export type DiscoverPage = { total: number; items: CandidateCard[] };
+export type DiscoverPage = {
+  total: number;
+  items: CandidateCard[];
+  /** Null from an API that doesn't send them: the overview's options are used instead. */
+  facets: DiscoverFacets | null;
+};
 
 export type NewRequest = { recipientId: string; examId: string; note?: string };
 
