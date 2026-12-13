@@ -19,6 +19,7 @@ const api = {
   confirmAction: vi.fn<UsersApi['confirmAction']>(),
   hideContact: vi.fn<UsersApi['hideContact']>(),
   declineDeactivation: vi.fn<UsersApi['declineDeactivation']>(),
+  changePlan: vi.fn<UsersApi['changePlan']>(),
 };
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof UsersApiModule>()),
@@ -175,6 +176,59 @@ describe('UserProfilePage', () => {
     await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
     expect(screen.queryByRole('button', { name: 'Block' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change plan' })).toBeNull();
+  });
+
+  it('moves someone to Plus with a reason and no emailed code', async () => {
+    api.getUser.mockResolvedValue(buildProfile());
+    api.changePlan.mockResolvedValue({
+      userId: 'u1',
+      plan: 'plus',
+      planUpdatedAt: '2026-12-13T10:00:00.000Z',
+    });
+    renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+    expect(screen.getByText('Can join only')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change plan' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change Chiamaka Eze’s plan?' });
+    expect(within(dialog).getByRole('radio', { name: /^Plus/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(
+      within(dialog).getByText('They can create study groups (up to 10 at a time)'),
+    ).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Plus' }));
+    expect(await within(dialog).findByText('Enter a reason before you continue.')).toBeTruthy();
+    expect(api.changePlan).not.toHaveBeenCalled();
+
+    api.getUser.mockResolvedValue(buildProfile({ plan: 'plus' }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'Pilot group organiser' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move to Plus' }));
+    await waitFor(() =>
+      expect(api.changePlan).toHaveBeenCalledWith(expect.any(String), {
+        plan: 'plus',
+        reason: 'Pilot group organiser',
+      }),
+    );
+    expect(await screen.findByText('Can create and join')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Change Chiamaka Eze’s plan?' })).toBeNull();
+  });
+
+  it('can’t move someone to the plan they already have', async () => {
+    api.getUser.mockResolvedValue(buildProfile({ plan: 'plus' }));
+    renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+    fireEvent.click(screen.getByRole('button', { name: 'Change plan' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change Chiamaka Eze’s plan?' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Plus/ }));
+    expect(within(dialog).getByRole('button', { name: 'Move to Plus' })).toBeDisabled();
+    expect(within(dialog).getByText(/They’re on Plus already/)).toBeTruthy();
   });
 
   it('switches between the views', async () => {

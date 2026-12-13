@@ -95,6 +95,8 @@ type OpenSeed = {
   escalated?: { by: AdminRef; hoursAgo: number; reason: string };
   decided?: { kind: DecisionKind; hoursAgo: number; note: string };
   messages?: MockMessage[];
+  /** Reported from a study group's chat instead of a private conversation. */
+  source?: 'groups';
 };
 
 type ClosedSeed = {
@@ -107,6 +109,8 @@ type ClosedSeed = {
   decision: DecisionKind;
   note: string;
   days?: number;
+  /** Reported from a study group's chat instead of a private conversation. */
+  source?: 'groups';
 };
 
 const OPEN: OpenSeed[] = [
@@ -189,6 +193,7 @@ const OPEN: OpenSeed[] = [
     number: 'RPT-2056',
     kind: 'messages',
     reason: 'spam',
+    source: 'groups',
     person: 11,
     hoursAgo: 8,
     assignee: null,
@@ -204,6 +209,7 @@ const OPEN: OpenSeed[] = [
     number: 'RPT-2057',
     kind: 'messages',
     reason: 'offensive',
+    source: 'groups',
     person: 9,
     hoursAgo: 6,
     assignee: TOBI,
@@ -267,6 +273,7 @@ const CLOSED: ClosedSeed[] = [
     number: 'RPT-2053',
     kind: 'messages',
     reason: 'spam',
+    source: 'groups',
     person: 5,
     hoursAgo: 25,
     by: KEMI,
@@ -470,7 +477,7 @@ export function seedCases(now: number): {
           id: `rep_${seed.number}`,
           reason: seed.reason,
           details: null,
-          source: seed.kind === 'messages' ? 'messages' : 'partners',
+          source: seed.source ?? (seed.kind === 'messages' ? 'messages' : 'partners'),
           createdAt,
         },
       ],
@@ -527,7 +534,8 @@ export function seedCases(now: number): {
         id: `rep_${seed.number}_${index}`,
         reason: seed.reason,
         details: report.details,
-        source: seed.kind === 'messages' ? ('messages' as const) : ('partners' as const),
+        source:
+          seed.source ?? (seed.kind === 'messages' ? ('messages' as const) : ('partners' as const)),
         createdAt: ago(now, report.hoursAgo),
       }),
     );

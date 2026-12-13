@@ -20,8 +20,8 @@ describe('usersFooter', () => {
       'Showing 1–8 of 41 suspended users · suspended automatically by the safety rules',
     );
     expect(usersFooter('blocked', 2, 8, 4, 12, [])).toBe('Showing 9–12 of 12 blocked users');
-    expect(usersFooter('all', 1, 8, 1, 1, ['Bulgaria', 'USMLE Step 1', 'Pro'])).toBe(
-      'Showing 1 of 1 user · Bulgaria, USMLE Step 1, Pro',
+    expect(usersFooter('all', 1, 8, 1, 1, ['Bulgaria', 'USMLE Step 1', 'Plus'])).toBe(
+      'Showing 1 of 1 user · Bulgaria, USMLE Step 1, Plus',
     );
   });
 });
@@ -29,7 +29,7 @@ describe('usersFooter', () => {
 describe('activeFilterLabels', () => {
   it('names the filters that are on, in the popup’s order', () => {
     const labels = activeFilterLabels(
-      { ...NO_FILTERS, status: 'suspended', plan: 'pro', country: 'BG' },
+      { ...NO_FILTERS, status: 'suspended', plan: 'plus', country: 'BG' },
       {
         countries: [{ value: 'BG', label: 'Bulgaria' }],
         exams: [],
@@ -38,6 +38,6 @@ describe('activeFilterLabels', () => {
         blockReasons: [],
       },
     );
-    expect(labels).toEqual(['Bulgaria', 'Pro', 'Suspended']);
+    expect(labels).toEqual(['Bulgaria', 'Plus', 'Suspended']);
   });
 });

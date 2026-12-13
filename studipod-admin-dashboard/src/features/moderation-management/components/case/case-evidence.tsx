@@ -20,6 +20,7 @@ import {
   formatDay,
   formatWhenInSentence,
   plural,
+  REPORT_SOURCE_LABELS,
   reasonLabel,
 } from '../../lib/format';
 import { useModerationPermissions } from '../../lib/permissions';
@@ -158,7 +159,13 @@ export function EvidenceSection({ item, index = 0 }: { item: CaseDetail; index?:
               title={
                 report.source === 'admin' ? 'Note from an admin' : 'Note from the person reporting'
               }
-              detail={`${reasonLabel(report.reason)} · ${formatWhenInSentence(report.createdAt)}`}
+              detail={[
+                reasonLabel(report.reason),
+                report.source === 'admin' ? null : `from ${REPORT_SOURCE_LABELS[report.source]}`,
+                formatWhenInSentence(report.createdAt),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             >
               <p className="rounded-lg bg-canvas px-3.5 py-2.5 text-body-sm break-words whitespace-pre-line text-fg">
                 “{report.details}”

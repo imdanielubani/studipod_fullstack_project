@@ -58,6 +58,10 @@ Overdue and escalated reports come first, then by severity, then by due time. Us
 
 ## A report
 
+Reports come from Find partners, Messages and the chats of **Study groups**; each report on a
+case says where it was made. A group's page (**Study groups › a group › Reports**) links to the
+cases about its chat.
+
 A report moves through **Submitted** (no one assigned), **Under review** (someone is handling
 it), **Escalated** (waiting for a Super Admin), **Decided** and **Closed**. The **Progress**
 card on the right shows where it is.

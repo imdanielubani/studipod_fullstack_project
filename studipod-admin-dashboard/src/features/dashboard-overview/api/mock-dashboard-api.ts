@@ -27,6 +27,7 @@ export function sampleOverview(now: Date = new Date()): DashboardOverview {
       monthlyRecurringRevenue: UNTRACKED,
       studySessions: UNTRACKED,
       videoMinutes: UNTRACKED,
+      studyGroups: { tracked: true, value: 7, suspended: 1 },
       openTickets: { tracked: true, value: 18, overdue: 3 },
     },
     pendingTickets: {

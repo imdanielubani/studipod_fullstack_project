@@ -57,6 +57,8 @@ export type DashboardOverview = {
     monthlyRecurringRevenue?: Untracked;
     studySessions?: Untracked | Count;
     videoMinutes?: Untracked;
+    /** Study groups that exist now (active or suspended). Needs groups.view. */
+    studyGroups?: Count & { suspended: number };
     openTickets?: Count & { overdue: number };
   };
   pendingTickets?: { tracked: true; total: number; items: PendingTicket[] };

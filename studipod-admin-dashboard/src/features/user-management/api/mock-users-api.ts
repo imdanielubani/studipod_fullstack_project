@@ -29,6 +29,18 @@ const RESEND_SECONDS = 45;
 const REVEAL_MINUTES = 10;
 const ADMIN_MASKED_EMAIL = 'd••••@studipod.com';
 const ADMIN_NAME = 'Daniel Ubani';
+const REASON_MAX = 1000;
+/** Granted Plus by an administrator: they own the sample study groups. */
+const PLUS_EMAILS: ReadonlySet<string> = new Set([
+  'chiamaka.eze@gmail.com',
+  'rahul.menon@outlook.com',
+  'sofia.alvarez@gmail.com',
+  'aisha.khan@yahoo.com',
+  'tunde.bakare@gmail.com',
+  'grace.wanjiru@gmail.com',
+  'yuki.kato@gmail.com',
+  'kwame.asante@gmail.com',
+]);
 
 const iso = (date: Date) => date.toISOString();
 const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
@@ -242,7 +254,7 @@ function seed(now: Date): MockUser[] {
         educationLevel: LEVELS[level] ?? null,
         levelId: level,
         country: { code: country, name: COUNTRY_NAMES[country] ?? country },
-        plan: 'free',
+        plan: PLUS_EMAILS.has(email) ? 'plus' : 'free',
         status,
         examId: exam,
         lastActiveAt: hours === null ? null : iso(subHours(now, hours)),
@@ -290,6 +302,7 @@ export function createMockUsersApi(): UsersApi {
   let users = seed(now());
   let challenge: Challenge | null = null;
   const reveals = new Map<string, Date>();
+  const planChangedAt = new Map<string, string>();
 
   const find = (id: string) => {
     const user = users.find((u) => u.id === id);
@@ -597,6 +610,29 @@ export function createMockUsersApi(): UsersApi {
       await wait();
       find(userId);
       reveals.delete(userId);
+    },
+
+    async changePlan(userId, { plan, reason }) {
+      await wait();
+      const trimmed = reason.trim();
+      if (!trimmed || trimmed.length > REASON_MAX) {
+        throw new ApiError({
+          status: 400,
+          code: CODES.validation,
+          message: 'Some fields are missing or invalid.',
+          requestId: 'mock_req',
+          fieldErrors: [{ field: 'reason', issue: trimmed ? 'tooLong' : 'required' }],
+        });
+      }
+      const user = find(userId);
+      // The same plan again changes nothing (and isn't audited).
+      if (user.plan === plan) {
+        return { userId, plan, planUpdatedAt: planChangedAt.get(userId) ?? null };
+      }
+      const at = iso(now());
+      planChangedAt.set(userId, at);
+      update(userId, { plan });
+      return { userId, plan, planUpdatedAt: at };
     },
 
     async declineDeactivation(userId) {

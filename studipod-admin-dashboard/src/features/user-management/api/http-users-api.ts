@@ -8,6 +8,7 @@ import {
   challengeSchema,
   codeResentSchema,
   deactivationRequestSchema,
+  planChangeSchema,
   userFilterOptionsSchema,
   userListSchema,
   userProfileSchema,
@@ -40,5 +41,12 @@ export function createHttpUsersApi(http: HttpClient): UsersApi {
         body: { message },
       });
     },
+    changePlan: (userId, input) =>
+      http.request(E.plan(userId), {
+        method: 'PATCH',
+        authenticated: true,
+        body: input,
+        schema: planChangeSchema,
+      }),
   };
 }

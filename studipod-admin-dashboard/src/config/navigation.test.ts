@@ -13,7 +13,7 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 5 sections, 14 groups, 39 pages', () => {
+  it('matches the designed structure: 5 sections, 15 groups, 40 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
       'Intelligence',
@@ -21,14 +21,14 @@ describe('navigation config', () => {
       'Business',
       'Platform',
     ]);
-    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(14);
-    expect(allPages).toHaveLength(39);
-    // Dashboard, Users and Analytics are single links in the sidebar.
+    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(15);
+    expect(allPages).toHaveLength(40);
+    // Dashboard, Users, Study groups and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)
         .filter((group) => group.isDirectLink)
         .map((group) => group.key),
-    ).toEqual(['dashboard', 'users', 'analytics']);
+    ).toEqual(['dashboard', 'users', 'groups', 'analytics']);
   });
 
   it('gives every page a unique key and address', () => {
@@ -70,6 +70,8 @@ describe('catchAllAddresses', () => {
     expect(addresses).not.toContain('/notifications');
     expect(addresses).not.toContain('/notifications/delivery-log');
     expect(addresses).not.toContain('/notifications/reminders');
+    // Study groups has its own screen.
+    expect(addresses).not.toContain('/groups');
   });
 });
 
@@ -105,7 +107,7 @@ describe('filterNavigation', () => {
 
   it('does not change the source configuration', () => {
     filterNavigation([]);
-    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(14);
+    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(15);
   });
 });
 

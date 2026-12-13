@@ -30,6 +30,7 @@ export const overviewSchema = z.object({
     monthlyRecurringRevenue: untracked.optional(),
     studySessions: z.union([untracked, count]).optional(),
     videoMinutes: untracked.optional(),
+    studyGroups: count.extend({ suspended: z.number().int().min(0) }).optional(),
     openTickets: count.extend({ overdue: z.number().int().min(0) }).optional(),
   }),
   pendingTickets: z

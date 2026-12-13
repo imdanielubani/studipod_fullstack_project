@@ -5,7 +5,8 @@ import { z } from 'zod';
  * /api/v1/admin/users. Reading needs users.view; changes need users.manage too.
  * Sensitive changes (reactivate, block, unblock, show contact details, approve a
  * deactivation) take two calls: start (with a reason) emails the administrator a
- * 6-digit code, and confirm with that code makes the change.
+ * 6-digit code, and confirm with that code makes the change. Changing the plan takes one
+ * call with a reason and no code.
  */
 const enc = encodeURIComponent;
 
@@ -22,7 +23,8 @@ export const USER_STATUSES = [
 ] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const PLANS = ['free', 'pro'] as const;
+/** Free or Plus. Administrators set it until billing exists; Plus lets someone create study groups. */
+export const PLANS = ['free', 'plus'] as const;
 export type Plan = (typeof PLANS)[number];
 
 export const USER_ACTIONS = [
@@ -83,11 +85,13 @@ export const USERS_ENDPOINTS = {
   confirmAction: (challengeId: string) => `admin/users/actions/${enc(challengeId)}/confirm`,
   hideContact: (id: string) => `admin/users/${enc(id)}/contact`,
   declineDeactivation: (id: string) => `admin/users/${enc(id)}/deactivation-request/decline`,
+  plan: (id: string) => `admin/users/${enc(id)}/plan`,
 } as const;
 
 /** Error codes the user screens branch on. */
 export const USERS_ERROR_CODES = {
   notFound: 'NOT_FOUND',
+  validation: 'VALIDATION_FAILED',
   actionNotAllowed: 'USER_ACTION_NOT_ALLOWED',
   deactivationBlocked: 'DEACTIVATION_BLOCKED',
   noDeactivationRequest: 'NO_DEACTIVATION_REQUEST',
@@ -279,6 +283,20 @@ export const actionResultSchema = z.object({
 });
 export type ActionResult = z.infer<typeof actionResultSchema>;
 
+export const planChangeSchema = z.object({
+  userId: z.string(),
+  plan: planSchema,
+  /** When an administrator last changed it; null if never. */
+  planUpdatedAt: iso.nullable(),
+});
+export type PlanChange = z.infer<typeof planChangeSchema>;
+
+export type ChangePlanInput = {
+  plan: Plan;
+  /** Recorded in the audit log. */
+  reason: string;
+};
+
 export type StartActionInput = {
   action: UserAction;
   /** Block reason category (block only). */
@@ -297,4 +315,6 @@ export interface UsersApi {
   confirmAction(challengeId: string, code: string): Promise<ActionResult>;
   hideContact(userId: string): Promise<void>;
   declineDeactivation(userId: string, message: string): Promise<void>;
+  /** Free or Plus, with a reason (audited). No emailed code. */
+  changePlan(userId: string, input: ChangePlanInput): Promise<PlanChange>;
 }

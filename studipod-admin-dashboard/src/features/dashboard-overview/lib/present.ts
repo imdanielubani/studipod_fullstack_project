@@ -75,6 +75,15 @@ export function kpiCards({ kpis }: DashboardOverview): KpiCard[] {
     }
   }
   if (kpis.videoMinutes) cards.push(untrackedCard('videoMinutes', 'Video minutes'));
+  if (kpis.studyGroups) {
+    const { value, suspended } = kpis.studyGroups;
+    count(
+      'studyGroups',
+      'Study groups',
+      value,
+      suspended === 0 ? 'None suspended' : `${formatCount(suspended)} suspended`,
+    );
+  }
   if (kpis.openTickets) {
     const { value, overdue } = kpis.openTickets;
     const detail =
@@ -108,6 +117,7 @@ export function isNewPlatform(overview: DashboardOverview): boolean {
     overview.now.activeNow?.value,
     overview.now.openTickets?.value,
     overview.kpis.totalUsers?.value,
+    overview.kpis.studyGroups?.value,
     overview.kpis.openTickets?.value,
   ].filter((value): value is number => value !== undefined);
   const lists = [overview.pendingTickets?.items.length, overview.activity?.items.length].filter(

@@ -11,6 +11,10 @@ import { z } from 'zod';
 const enc = encodeURIComponent;
 
 export const CASE_KINDS = ['messages', 'user'] as const;
+
+/** Where a report was made. `groups`: messages reported from a study group's chat. */
+export const REPORT_SOURCES = ['partners', 'messages', 'groups', 'admin'] as const;
+export type ReportSource = (typeof REPORT_SOURCES)[number];
 export type CaseKind = (typeof CASE_KINDS)[number];
 
 export const SEVERITIES = ['high', 'medium', 'low'] as const;
@@ -268,7 +272,7 @@ export const caseDetailSchema = caseRowSchema.extend({
       id: z.string(),
       reason: z.string(),
       details: z.string().nullable(),
-      source: z.enum(['partners', 'messages', 'admin']),
+      source: z.enum(REPORT_SOURCES),
       createdAt: iso,
     }),
   ),

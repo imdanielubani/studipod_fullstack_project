@@ -105,9 +105,9 @@ export function FiltersDialog({
           disabled={isLoadingOptions}
         />
         <SelectField
-          label="Subscription"
+          label="Plan"
           options={withAny(
-            'Any subscription',
+            'Any plan',
             PLANS.map((plan) => ({ value: plan, label: PLAN_LABELS[plan] })),
           )}
           value={draft.plan ?? ''}

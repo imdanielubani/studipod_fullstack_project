@@ -10,6 +10,7 @@ import {
   type CaseRow,
   type CaseStatus,
   type CaseTimelineEntry,
+  type ReportSource,
   type Decision,
   type DecisionKind,
   type ReasonCategory,
@@ -64,6 +65,14 @@ export function formatCountdown(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+
+/** Where a report was made, as the case shows it. */
+export const REPORT_SOURCE_LABELS: Record<ReportSource, string> = {
+  partners: 'Find partners',
+  messages: 'Messages',
+  groups: 'Study groups',
+  admin: 'Opened by an admin',
+};
 
 const REASON_LABELS: Record<string, string> = {
   harassment: 'Harassment',

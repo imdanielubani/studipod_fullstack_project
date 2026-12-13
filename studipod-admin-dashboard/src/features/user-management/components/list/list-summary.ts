@@ -25,7 +25,7 @@ export function showingLine(
   return [`Showing ${range} of ${plural(total, noun)}`, ...notes].join(' · ');
 }
 
-/** The footer of a users tab, with the filters that are on ("· Bulgaria, USMLE Step 1, Pro"). */
+/** The footer of a users tab, with the filters that are on ("· Bulgaria, USMLE Step 1, Plus"). */
 export function usersFooter(
   tab: UserTab,
   page: number,

@@ -29,9 +29,29 @@ describe('dashboard presentation', () => {
       'Monthly recurring revenue',
       'Study sessions',
       'Video minutes',
+      'Study groups',
       'Open tickets',
     ]);
     expect(cards[3]).toMatchObject({ value: 'Not yet', detail: 'Not tracked yet' });
+  });
+
+  it('shows study groups with how many are suspended', () => {
+    const card = (value: number, suspended: number) =>
+      kpiCards({
+        generatedAt: NOW.toISOString(),
+        now: {},
+        kpis: { studyGroups: { tracked: true, value, suspended } },
+      })[0];
+    expect(card(7, 1)).toMatchObject({ label: 'Study groups', value: '7', detail: '1 suspended' });
+    expect(card(12, 0)).toMatchObject({ detail: 'None suspended' });
+    expect(card(0, 0)).toMatchObject({ value: '0', detail: 'Nothing yet' });
+    expect(
+      overviewSchema.safeParse({
+        generatedAt: NOW.toISOString(),
+        now: {},
+        kpis: { studyGroups: { tracked: true, value: 3, suspended: 1 } },
+      }).success,
+    ).toBe(true);
   });
 
   it('describes registrations against the previous 30 days', () => {

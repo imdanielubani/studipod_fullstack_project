@@ -1,18 +1,18 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Flag } from '@/components/ui/flag';
 
 import type { UserProfile } from '../../api/contract';
 import { useHideContact } from '../../api/queries';
-import { PLAN_LABELS, STATUS_LABELS, formatDay, formatTime } from '../../lib/format';
+import { PLAN_LABELS, PLAN_TONES, STATUS_LABELS, formatDay, formatTime } from '../../lib/format';
+import { PLAN_SUMMARIES } from './change-plan-dialog';
 import {
   NOT_GIVEN,
-  NO_VALUE,
   formatOpenSessions,
   formatSignIn,
   formatStudyTimes,
@@ -109,15 +109,17 @@ function ContactCard({
   );
 }
 
-/** Profile view: About and Contact details, then Account and Subscription. */
+/** Profile view: About and Contact details, then Account and Plan. */
 export function ProfileTab({
   profile,
   canManage,
   onShowContact,
+  onChangePlan,
 }: {
   profile: UserProfile;
   canManage: boolean;
   onShowContact: () => void;
+  onChangePlan: () => void;
 }) {
   const { about, account } = profile;
   return (
@@ -164,19 +166,31 @@ export function ProfileTab({
               ]}
             />
           </ProfileCard>
-          <ProfileCard index={3} title="Subscription">
+          <ProfileCard
+            index={3}
+            title="Plan"
+            subtitle="Set by administrators until billing exists."
+            action={
+              canManage && profile.status !== 'deactivated' ? (
+                <Button variant="secondary" onClick={onChangePlan} aria-haspopup="dialog">
+                  Change plan
+                </Button>
+              ) : null
+            }
+          >
             <Facts
               rows={[
-                { label: 'Plan', value: PLAN_LABELS[profile.plan] },
-                { label: 'Renews', value: NO_VALUE },
+                {
+                  label: 'Plan',
+                  value: <Badge tone={PLAN_TONES[profile.plan]}>{PLAN_LABELS[profile.plan]}</Badge>,
+                },
+                {
+                  label: 'Study groups',
+                  value: profile.plan === 'plus' ? 'Can create and join' : 'Can join only',
+                },
               ]}
             />
-            <Link
-              href="/billing"
-              className="w-fit rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-            >
-              Open in Billing
-            </Link>
+            <p className="text-caption text-fg-secondary">{PLAN_SUMMARIES[profile.plan]}</p>
           </ProfileCard>
         </>
       }

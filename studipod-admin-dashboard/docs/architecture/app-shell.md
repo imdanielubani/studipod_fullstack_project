@@ -50,7 +50,7 @@ The sidebar toggle overrides the default; the choice is remembered in this brows
 
 ## Navigation and permissions
 
-- `NAVIGATION` lists 4 sections, 13 groups and 37 pages. Each page names the permission key
+- `NAVIGATION` lists 5 sections, 15 groups and 40 pages. Each page names the permission key
   (from the Roles & Permissions matrix) needed to see it; groups with no visible pages are
   hidden. This is presentation only: the backend authorises every request.
 - One group is open at a time. Navigating opens the current page's group.

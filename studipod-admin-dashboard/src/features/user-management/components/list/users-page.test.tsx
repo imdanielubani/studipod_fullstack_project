@@ -43,6 +43,7 @@ const api: { [K in keyof UsersApi]: ReturnType<typeof vi.fn<UsersApi[K]>> } = {
   confirmAction: vi.fn(),
   hideContact: vi.fn(),
   declineDeactivation: vi.fn(),
+  changePlan: vi.fn(),
 };
 vi.mock('../../api/index', async (importOriginal) => ({
   ...(await importOriginal<typeof UsersApiModule>()),

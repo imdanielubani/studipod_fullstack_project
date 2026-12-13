@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Shuffle,
   Users,
+  UsersRound,
   Video,
   type LucideIcon,
 } from 'lucide-react';
@@ -181,6 +182,21 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             label: 'Booking settings',
             href: '/scheduling',
             permission: 'bookings.view',
+            hasDedicatedPage: true,
+          },
+        ],
+      },
+      {
+        key: 'groups',
+        label: 'Study groups',
+        icon: UsersRound,
+        isDirectLink: true,
+        pages: [
+          {
+            key: 'study-groups',
+            label: 'Study groups',
+            href: '/groups',
+            permission: 'groups.view',
             hasDedicatedPage: true,
           },
         ],

@@ -96,6 +96,7 @@ Empty folders are kept with `.gitkeep` until they receive code.
 | Matching guide (for admins)      | [docs/guides/matching.md](docs/guides/matching.md)                                         |
 | Bookings guide (for admins)      | [docs/guides/bookings.md](docs/guides/bookings.md)                                         |
 | Moderation guide (for admins)    | [docs/guides/moderation.md](docs/guides/moderation.md)                                     |
+| Study groups guide (for admins)  | [docs/guides/study-groups.md](docs/guides/study-groups.md)                                 |
 | Notifications guide (for admins) | [docs/guides/notifications.md](docs/guides/notifications.md)                               |
 | Dokploy deployment               | [infrastructure/dokploy/README.md](infrastructure/dokploy/README.md)                       |
 | Cloudflare and Access            | [infrastructure/cloudflare/README.md](infrastructure/cloudflare/README.md)                 |
