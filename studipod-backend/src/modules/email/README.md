@@ -13,17 +13,20 @@
 
 Every email is editable on the admin dashboard (Settings › Email templates, `emails.view` and `emails.manage`). Candidates (webapp) and staff (admin dashboard) have their own emails and their own branding.
 
-| Path                             | Contents                                                                                                                      |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `content/candidate-templates.ts` | The 13 candidate emails: fields an administrator can edit (with default wording), `{{placeholders}}`, sample data, and blocks |
-| `content/staff-templates.ts`     | The 8 staff emails                                                                                                            |
-| `content/template-registry.ts`   | Lookup, placeholder filling, and the checks on edited wording                                                                 |
-| `content/branding-defaults.ts`   | Colours, the Need help card (support email, Contact Center number, button) and footer before anyone changes them              |
-| `content/render-template.ts`     | Wording + branding + data → subject, HTML and plain text                                                                      |
-| `templates/email-layout.tsx`     | The design: logo bar, banner, label and heading, blocks, Need help card, footer with social links                             |
-| `templates/brand.ts`             | Fixed colours and fonts, the branding types, and automatic text colours for readability                                       |
-| `email-content.service.ts`       | Reads saved wording and branding (cached for a minute; defaults when the database can't be read) and composes each email      |
-| `../admin/emails/`               | The dashboard API: wording, preview, test email, branding, logo and banner uploads                                            |
+| Path                                      | Contents                                                                                                                                                                                                                           |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content/candidate-templates.ts`          | The candidate account emails (verify email, verification reminders, email verified, password, account and moderation emails): fields an administrator can edit (with default wording), `{{placeholders}}`, sample data, and blocks |
+| `content/notification-email-templates.ts` | The candidate emails for messages, sessions and reminders (sent through Notifications)                                                                                                                                             |
+| `content/staff-templates.ts`              | The staff emails                                                                                                                                                                                                                   |
+| `content/template-registry.ts`            | Lookup, placeholder filling, and the checks on edited wording                                                                                                                                                                      |
+| `content/branding-defaults.ts`            | Colours, the Need help card (support email, Contact Center number, button) and footer before anyone changes them                                                                                                                   |
+| `content/render-template.ts`              | Wording + branding + data → subject, HTML and plain text                                                                                                                                                                           |
+| `templates/email-layout.tsx`              | The design: logo bar, banner, label and heading, blocks, Need help card, footer with social links                                                                                                                                  |
+| `templates/brand.ts`                      | Fixed colours and fonts, the branding types, and automatic text colours for readability                                                                                                                                            |
+| `email-content.service.ts`                | Reads saved wording and branding (cached for a minute; defaults when the database can't be read) and composes each email                                                                                                           |
+| `../admin/emails/`                        | The dashboard API: wording, preview, test email, branding, logo and banner uploads                                                                                                                                                 |
+
+Sign-up emails: **Verify email** (`candidate.verify-email`, the code, at sign-up and on resend), **Verify email reminder** (`candidate.verify-email-reminder`, a new code about 24 hours and 3 days after an unverified email sign-up, `which` = `first` or `final`, sent by the worker) and **Email verified** (`candidate.account-verified`, once, `setUp` = `unfinished` opens set-up, `finished` opens Home). All three say how long a code lasts and where to get a new one in the same words. Rules: [`src/gateway/README.md`](../../gateway/README.md).
 
 Only wording that differs from the default is stored, so defaults changed in code still reach emails nobody edited. Codes, links and detail rows always come from the code, so an edit can't remove them; the plain-text version is built from the same blocks as the HTML.
 

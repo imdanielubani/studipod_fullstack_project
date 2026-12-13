@@ -19,6 +19,8 @@ const BY_KEY = new Map(EMAIL_TEMPLATES.map((template) => [template.key, template
 
 export type EmailTemplateKey =
   | 'candidate.verify-email'
+  | 'candidate.verify-email-reminder'
+  | 'candidate.account-verified'
   | 'candidate.password-reset'
   | 'candidate.password-changed'
   | 'candidate.deactivation-requested'

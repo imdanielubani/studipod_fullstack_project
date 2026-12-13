@@ -4,28 +4,29 @@
 
 ## Components
 
-| Component         | Location                 | Role                                                                     |
-| ----------------- | ------------------------ | ------------------------------------------------------------------------ |
-| Queue definitions | `src/queues/jobs/`       | Queue names, job names, typed payloads (ids only) and job options        |
-| Producers         | `src/queues/producers/`  | `NotificationsProducer`, used by the API and the worker to enqueue jobs  |
-| Processors        | `src/queues/processors/` | `NotificationsProcessor` and the BullMQ `Worker`; run only in the worker |
-| Schedules         | BullMQ job schedulers    | Daily repeatable jobs, registered when the worker starts (UTC)           |
+| Component         | Location                 | Role                                                                      |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------- |
+| Queue definitions | `src/queues/jobs/`       | Queue names, job names, typed payloads (ids only) and job options         |
+| Producers         | `src/queues/producers/`  | `NotificationsProducer`, used by the API and the worker to enqueue jobs   |
+| Processors        | `src/queues/processors/` | `NotificationsProcessor` and the BullMQ `Worker`; run only in the worker  |
+| Schedules         | BullMQ job schedulers    | Daily and hourly repeatable jobs, registered when the worker starts (UTC) |
 
 The API only **produces** jobs. Only the worker **consumes** them. Enqueueing never fails a request: it times out after 3 seconds and is logged.
 
 ## The `notifications` queue
 
-| Job                | Payload                                         | When                                                                                         | Options                                                    |
-| ------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `deliver`          | `{notificationKey, userId, ref, channels?, deliveryId?}` | Any notification with push or email                                                 | 5 attempts, exponential backoff from 10 s                  |
-| `message-email`    | `{userId, conversationId}`                      | 15 minutes after a message; emails only if still unread (once per unread stretch)            | job id `message-email:<conversationId>:<userId>`           |
-| `session-reminder` | `{sessionId, userId, which, startsAt}`          | `firstBefore` and `secondBefore` from the session rule, planned when a session is booked or moved | job id `session-reminder[-second]:<sessionId>:<userId>`, removed on cancel or move |
-| `room-open`        | `{sessionId, userId, startsAt}`                 | 10 minutes before the session when `roomOpen` is on                                          | job id `room-open:<sessionId>:<userId>`                    |
-| `purge`            | `{}`                                            | Daily 03:00 UTC: deliveries older than 30 days, notifications older than 90 days             | scheduler `notifications-purge`                            |
-| `come-back`        | `{}`                                            | Daily 09:00 UTC, only when the inactivity rule's `comeBack` is on                            | scheduler `notifications-come-back`                        |
-| `exam-day`         | `{}`                                            | Daily 06:00 UTC, only when `examDays` is on                                                  | scheduler `notifications-exam-day`                         |
+| Job                | Payload                                                  | When                                                                                                            | Options                                                                            |
+| ------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `deliver`          | `{notificationKey, userId, ref, channels?, deliveryId?}` | Any notification with push or email                                                                             | 5 attempts, exponential backoff from 10 s                                          |
+| `message-email`    | `{userId, conversationId}`                               | 15 minutes after a message; emails only if still unread (once per unread stretch)                               | job id `message-email:<conversationId>:<userId>`                                   |
+| `session-reminder` | `{sessionId, userId, which, startsAt}`                   | `firstBefore` and `secondBefore` from the session rule, planned when a session is booked or moved               | job id `session-reminder[-second]:<sessionId>:<userId>`, removed on cancel or move |
+| `room-open`        | `{sessionId, userId, startsAt}`                          | 10 minutes before the session when `roomOpen` is on                                                             | job id `room-open:<sessionId>:<userId>`                                            |
+| `purge`            | `{}`                                                     | Daily 03:00 UTC: deliveries older than 30 days, notifications older than 90 days                                | scheduler `notifications-purge`                                                    |
+| `come-back`        | `{}`                                                     | Daily 09:00 UTC, only when the inactivity rule's `comeBack` is on                                               | scheduler `notifications-come-back`                                                |
+| `exam-day`         | `{}`                                                     | Daily 06:00 UTC, only when `examDays` is on                                                                     | scheduler `notifications-exam-day`                                                 |
+| `verify-reminders` | `{}`                                                     | Hourly at :20 UTC: reminders to verify an email, about 24 hours and 3 days after an email sign-up, pages of 200 | scheduler `candidate-verify-reminders`                                             |
 
-A `deliver` job for several channels is split into one job per channel, so a retry never sends a channel twice. Each channel writes one `NotificationDelivery` row (the Delivery log) and updates it on every attempt; the last failed attempt marks it `failed` and sends `notifications:failed` to admins. Reminders re-check the session (still confirmed, same start, person still in it) before sending. In-app notifications are written by the API synchronously (reminders by the worker), so the bell works even when the worker is down.
+A `deliver` job for several channels is split into one job per channel, so a retry never sends a channel twice. Each channel writes one `NotificationDelivery` row (the Delivery log) and updates it on every attempt; the last failed attempt marks it `failed` and sends `notifications:failed` to admins. Verification reminders are claimed with a conditional update of `users.verify_reminders` in the same transaction as the new code, so overlapping runs or several workers send each one once (at most once: a failed send is not repeated). Reminders re-check the session (still confirmed, same start, person still in it) before sending. In-app notifications are written by the API synchronously (reminders by the worker), so the bell works even when the worker is down.
 
 ## Reliability rules
 

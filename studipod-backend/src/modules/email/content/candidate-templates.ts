@@ -22,40 +22,37 @@ const SAMPLE_LINK = 'https://app.studipod.com/login';
 const firstName = variable('firstName', 'First name', 'Chiamaka');
 const closing = () => text('closing', 'Closing line', SUPPORT_LINE);
 
+const code = variable('code', 'Verification code', '482913');
+const hours = variable('hours', 'Hours the code lasts', '24');
+const VERIFY_LINK = 'https://app.studipod.com/verify-email';
+const codeNote = (lasts: string) =>
+  `${lasts}. If it runs out, ask for a new one on the Verify email screen. StudiPod will never ask you for it by phone or chat.`;
+
 const verifyEmail: TemplateDefinition = {
   key: 'candidate.verify-email',
   audience: 'candidate',
   group: 'Sign-up and sign-in',
   name: 'Verify email',
   description: 'Sent when someone signs up with email, and when they ask for a new code.',
-  variables: [
-    firstName,
-    variable('code', 'Verification code', '482913'),
-    variable('hours', 'Hours the code lasts', '24'),
-  ],
+  variables: [firstName, code, hours],
   fields: [
     common.subject('{{code}} is your StudiPod verification code'),
-    common.preview('Your StudiPod verification code is {{code}}.'),
+    common.preview('Your StudiPod verification code is {{code}}. It lasts {{hours}} hours.'),
     common.eyebrow('Welcome to StudiPod'),
     common.heading('Verify your email'),
     common.greeting(),
-    text('intro', 'Message', 'Enter this code in StudiPod to confirm your email address.'),
-    line('buttonLabel', 'Button', 'Open StudiPod', { hint: 'Opens the Verify email screen.' }),
     text(
-      'note',
-      'Note under the code',
-      'The code expires in {{hours}} hours. StudiPod will never ask you for it by phone or chat.',
+      'intro',
+      'Message',
+      'Thanks for signing up. Enter this code in StudiPod to verify your email address.',
     ),
+    line('buttonLabel', 'Button', 'Verify my email', { hint: 'Opens the Verify email screen.' }),
+    text('note', 'Note under the code', codeNote('This code lasts {{hours}} hours')),
     line('noticeTitle', 'Warning title', 'Didn’t create an account?'),
     text('noticeText', 'Warning', 'You can ignore this email.'),
     common.reason(REASON),
   ],
-  sample: {
-    firstName: 'Chiamaka',
-    code: '482913',
-    hours: '24',
-    link: 'https://app.studipod.com/verify-email',
-  },
+  sample: { firstName: 'Chiamaka', code: '482913', hours: '24', link: VERIFY_LINK },
   build: (c, d) => ({
     ...frame(c),
     blocks: [
@@ -67,6 +64,126 @@ const verifyEmail: TemplateDefinition = {
       ...notice(c.noticeTitle ?? '', c.noticeText ?? ''),
     ],
   }),
+};
+
+/** The verification reminders: `which` is "first" (about a day after sign-up) or "final". */
+const verifyEmailReminder: TemplateDefinition = {
+  key: 'candidate.verify-email-reminder',
+  audience: 'candidate',
+  group: 'Sign-up and sign-in',
+  name: 'Verify email reminder',
+  description:
+    'Sent to people who signed up with email and haven’t verified it: about 24 hours after sign-up, and a final time about 3 days after. Each reminder has a new code.',
+  variables: [firstName, code, hours],
+  fields: [
+    line('subjectFirst', 'Subject of the first reminder', 'Verify your StudiPod email: {{code}}', {
+      required: true,
+    }),
+    line(
+      'subjectFinal',
+      'Subject of the final reminder',
+      'Last reminder to verify your StudiPod email: {{code}}',
+      { required: true },
+    ),
+    common.preview('Your new StudiPod verification code is {{code}}. It lasts {{hours}} hours.'),
+    common.eyebrow('Reminder'),
+    common.heading('Verify your email'),
+    common.greeting(),
+    text(
+      'intro',
+      'Message',
+      'You signed up for StudiPod but haven’t verified your email address yet. Enter this new code in StudiPod to verify it.',
+    ),
+    line('buttonLabel', 'Button', 'Verify my email', { hint: 'Opens the Verify email screen.' }),
+    text(
+      'note',
+      'Note under the code',
+      codeNote('This code lasts {{hours}} hours and replaces any code we sent before'),
+    ),
+    text(
+      'finalNote',
+      'Line in the final reminder',
+      'This is the last reminder we’ll send about verifying your email.',
+    ),
+    line('noticeTitle', 'Warning title', 'Didn’t create an account?'),
+    text('noticeText', 'Warning', 'You can ignore this email.'),
+    common.reason(REASON),
+  ],
+  sample: { firstName: 'Chiamaka', code: '482913', hours: '24', link: VERIFY_LINK, which: 'first' },
+  build: (c, d) => {
+    const final = d.which === 'final';
+    return {
+      ...frame(c),
+      subject: (final ? c.subjectFinal : c.subjectFirst) ?? '',
+      blocks: [
+        ...paragraphs(c.greeting ?? ''),
+        ...paragraphs(c.intro ?? ''),
+        { type: 'code', code: d.code ?? '' },
+        ...button(c.buttonLabel ?? '', d.link),
+        ...paragraphs(c.note ?? '', 'note'),
+        ...(final ? paragraphs(c.finalNote ?? '', 'note') : []),
+        ...notice(c.noticeTitle ?? '', c.noticeText ?? ''),
+      ],
+    };
+  },
+};
+
+/** Sent once, when the email is first verified; `setUp` is "unfinished" or "finished". */
+const accountVerified: TemplateDefinition = {
+  key: 'candidate.account-verified',
+  audience: 'candidate',
+  group: 'Sign-up and sign-in',
+  name: 'Email verified',
+  description:
+    'Sent once, the first time a candidate’s email is verified: after they enter the code, or when they sign in with Google or Apple.',
+  variables: [firstName, variable('email', 'Email address', 'chiamaka.okafor@example.com')],
+  fields: [
+    common.subject('Your StudiPod email is verified'),
+    common.preview('Your email address is verified. Here’s what to do next.'),
+    common.eyebrow('Welcome to StudiPod'),
+    common.heading('Your email is verified'),
+    common.greeting(),
+    text('intro', 'Message', 'Good news: {{email}} is now verified on your StudiPod account.', {
+      required: true,
+    }),
+    text(
+      'nextSetUp',
+      'Next step while set-up isn’t finished',
+      'Next, finish setting up your profile. It takes a few minutes and helps StudiPod suggest study partners for your exams.',
+    ),
+    line('buttonSetUp', 'Button while set-up isn’t finished', 'Finish setting up', {
+      hint: 'Opens profile set-up.',
+    }),
+    text(
+      'nextReady',
+      'Next step when set-up is finished',
+      'You’re all set. Find study partners, book sessions and keep track of your exams.',
+    ),
+    line('buttonReady', 'Button when set-up is finished', 'Go to StudiPod', {
+      hint: 'Opens Home.',
+    }),
+    closing(),
+    common.reason(REASON),
+  ],
+  sample: {
+    firstName: 'Chiamaka',
+    email: 'chiamaka.okafor@example.com',
+    setUp: 'unfinished',
+    link: 'https://app.studipod.com/onboarding',
+  },
+  build: (c, d) => {
+    const ready = d.setUp === 'finished';
+    return {
+      ...frame(c),
+      blocks: [
+        ...paragraphs(c.greeting ?? ''),
+        ...paragraphs(c.intro ?? ''),
+        ...paragraphs((ready ? c.nextReady : c.nextSetUp) ?? ''),
+        ...button((ready ? c.buttonReady : c.buttonSetUp) ?? '', d.link),
+        ...paragraphs(c.closing ?? ''),
+      ],
+    };
+  },
 };
 
 const passwordReset: TemplateDefinition = {
@@ -516,6 +633,8 @@ const appealAnswered = moderationEmail({
 
 export const CANDIDATE_TEMPLATES: readonly TemplateDefinition[] = [
   verifyEmail,
+  verifyEmailReminder,
+  accountVerified,
   passwordReset,
   passwordChanged,
   deactivationRequested,

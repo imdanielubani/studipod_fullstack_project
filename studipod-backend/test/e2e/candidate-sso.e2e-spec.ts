@@ -207,6 +207,53 @@ describe('POST /api/v1/auth/oauth/google', () => {
   });
 });
 
+describe('"email verified" email after Google or Apple', () => {
+  const verifiedEmails = async (count: number) => {
+    for (let tries = 0; tries < 50; tries += 1) {
+      const sent = t.email
+        .to(EMAIL)
+        .filter((message) => message.tracking?.templateKey === 'candidate.account-verified');
+      if (sent.length >= count) return sent;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    return [];
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+  it('is sent once when Google creates the account, and not on later log ins', async () => {
+    expect((await withGoogle(googleCode('first'))).statusCode).toBe(200);
+    const [email] = await verifiedEmails(1);
+    expect(email?.subject).toBe('Your StudiPod email is verified');
+    expect(email?.text).toContain('http://localhost:3100/onboarding');
+
+    await withGoogle(googleCode('again'));
+    await withApple(appleToken('apple'));
+    await settle();
+    expect(
+      t.email.to(EMAIL).filter((m) => m.tracking?.templateKey === 'candidate.account-verified'),
+    ).toHaveLength(1);
+  });
+
+  it('is sent once when Apple verifies an existing unverified account, even in parallel', async () => {
+    await t.prisma.user.create({
+      data: { email: EMAIL, firstName: 'Amara', lastName: 'Okafor', emailVerifiedAt: null },
+    });
+    const responses = await Promise.all([
+      withApple(appleToken('one')),
+      withApple(appleToken('two')),
+    ]);
+    expect(responses.some((response) => response.statusCode === 200)).toBe(true);
+    await verifiedEmails(1);
+    await settle();
+    expect(
+      t.email.to(EMAIL).filter((m) => m.tracking?.templateKey === 'candidate.account-verified'),
+    ).toHaveLength(1);
+    expect(
+      (await t.prisma.user.findUniqueOrThrow({ where: { email: EMAIL } })).emailVerifiedAt,
+    ).not.toBeNull();
+  });
+});
+
 describe('POST /api/v1/auth/oauth/firebase (Apple)', () => {
   it('creates an account on the first Apple log in, using the email as the first name', async () => {
     const response = await withApple(appleToken('apple'));

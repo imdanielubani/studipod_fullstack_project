@@ -40,12 +40,7 @@ export class CandidateEmailVerificationService {
   async createFirstCode(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<string> {
     const code = generateNumericCode(RULES.verificationCodeLength);
     await tx.userEmailVerification.create({
-      data: {
-        userId,
-        codeDigest: this.digest(userId, code),
-        expiresAt: new Date(now.getTime() + RULES.verificationCodeTtlMs),
-        sentAt: now,
-      },
+      data: { userId, ...this.codeData(userId, code, now) },
     });
     return code;
   }
@@ -88,11 +83,45 @@ export class CandidateEmailVerificationService {
       throw codeIncorrect(RULES.maxVerificationAttempts - attempts, 'INCORRECT');
     }
 
-    const [verified] = await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: userId }, data: { emailVerifiedAt: now } }),
+    // Only the request that moves the account from unverified to verified sends the
+    // "email verified" email, so two parallel correct codes still send it once.
+    const [{ count: newlyVerified }] = await this.prisma.$transaction([
+      this.prisma.user.updateMany({
+        where: { id: userId, emailVerifiedAt: null },
+        data: { emailVerifiedAt: now },
+      }),
       this.prisma.userEmailVerification.deleteMany({ where: { userId } }),
     ]);
+    const verified = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (newlyVerified > 0) this.sendVerified(verified);
     return candidateView(verified);
+  }
+
+  /** The one-time "email verified" email, without delaying the response. */
+  sendVerified(user: Pick<User, 'email' | 'firstName' | 'onboardingCompletedAt'>): void {
+    this.emails.deliverLater(this.emails.accountVerified(user));
+  }
+
+  /**
+   * A new code for a reminder, inside the caller's transaction, under the same rules as
+   * "resend": valid 24 hours, it replaces the old code, wrong-code counts and any lock are
+   * kept, and it is refused (null) while the 60-second resend cooldown runs.
+   */
+  async issueCode(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<string | null> {
+    const code = generateNumericCode(RULES.verificationCodeLength);
+    const data = this.codeData(userId, code, now);
+    const { count } = await tx.userEmailVerification.updateMany({
+      where: { userId, sentAt: { lte: this.cooldownStart(now) } },
+      data,
+    });
+    if (count > 0) return code;
+    const existing = await tx.userEmailVerification.findUnique({
+      where: { userId },
+      select: { userId: true },
+    });
+    if (existing) return null;
+    await tx.userEmailVerification.create({ data: { userId, ...data } });
+    return code;
   }
 
   async resend(userId: string): Promise<VerificationChallengeView> {
@@ -105,11 +134,7 @@ export class CandidateEmailVerificationService {
 
     const now = new Date();
     const code = generateNumericCode(RULES.verificationCodeLength);
-    const data = {
-      codeDigest: this.digest(userId, code),
-      expiresAt: new Date(now.getTime() + RULES.verificationCodeTtlMs),
-      sentAt: now,
-    };
+    const data = this.codeData(userId, code, now);
     const existing = user.emailVerification;
     if (existing) {
       // Only one resend per cooldown, even under parallel requests. Wrong-code counts and
@@ -141,6 +166,14 @@ export class CandidateEmailVerificationService {
       data: { lockedUntil, failedAttempts: 0 },
     });
     return codeAttemptsExceeded(lockedUntil);
+  }
+
+  private codeData(userId: string, code: string, now: Date) {
+    return {
+      codeDigest: this.digest(userId, code),
+      expiresAt: new Date(now.getTime() + RULES.verificationCodeTtlMs),
+      sentAt: now,
+    };
   }
 
   private cooldownStart(now: Date): Date {

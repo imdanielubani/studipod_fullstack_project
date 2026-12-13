@@ -13,6 +13,7 @@ export const NOTIFICATION_JOBS = {
   purge: 'purge',
   comeBack: 'come-back',
   examDay: 'exam-day',
+  verifyReminders: 'verify-reminders',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
 
@@ -82,6 +83,8 @@ export const SCHEDULES = {
   purge: '0 3 * * *',
   comeBack: '0 9 * * *',
   examDay: '0 6 * * *',
+  /** Hourly: reminders to verify an email, about 24 hours and 3 days after sign-up. */
+  verifyReminders: '20 * * * *',
 } as const;
 
 export const WORKER_CONCURRENCY = 10;

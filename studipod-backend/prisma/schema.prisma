@@ -335,6 +335,11 @@ model User {
   passwordHash          String?       @map("password_hash")
   status                UserStatus    @default(ACTIVE)
   emailVerifiedAt       DateTime?     @map("email_verified_at") @db.Timestamptz(3)
+  /// Reminders to verify the email sent so far (0, 1 or 2): about 24 hours and 3 days
+  /// after sign-up. The worker claims each with a conditional update, so it goes once.
+  verifyReminders       Int           @default(0) @map("verify_reminders") @db.SmallInt
+  /// When the last of those reminders was sent.
+  verifyRemindedAt      DateTime?     @map("verify_reminded_at") @db.Timestamptz(3)
   /// When the candidate accepted the Terms and Privacy Policy at sign-up.
   termsAcceptedAt       DateTime?     @map("terms_accepted_at") @db.Timestamptz(3)
   passwordChangedAt     DateTime?     @map("password_changed_at") @db.Timestamptz(3)

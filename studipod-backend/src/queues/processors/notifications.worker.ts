@@ -22,11 +22,16 @@ const REPEATABLE = [
   { id: 'notifications-purge', name: NOTIFICATION_JOBS.purge, pattern: SCHEDULES.purge },
   { id: 'notifications-come-back', name: NOTIFICATION_JOBS.comeBack, pattern: SCHEDULES.comeBack },
   { id: 'notifications-exam-day', name: NOTIFICATION_JOBS.examDay, pattern: SCHEDULES.examDay },
+  {
+    id: 'candidate-verify-reminders',
+    name: NOTIFICATION_JOBS.verifyReminders,
+    pattern: SCHEDULES.verifyReminders,
+  },
 ] as const;
 
 /**
- * The BullMQ worker of the "notifications" queue, and the daily jobs (purge, come-back,
- * exam-day) registered as job schedulers. Runs only in the worker process.
+ * The BullMQ worker of the "notifications" queue, and the repeatable jobs (daily purge,
+ * come-back and exam-day; hourly verification reminders) registered as job schedulers. Runs only in the worker process.
  */
 @Injectable()
 export class NotificationsWorker implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -78,7 +83,7 @@ export class NotificationsWorker implements OnApplicationBootstrap, OnApplicatio
         );
       }
     } catch (error: unknown) {
-      this.logger.error(`Daily notification jobs could not be scheduled: ${String(error)}`);
+      this.logger.error(`Repeatable jobs could not be scheduled: ${String(error)}`);
     } finally {
       await queue.close();
     }

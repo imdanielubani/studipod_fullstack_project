@@ -11,6 +11,13 @@ interface Person {
   readonly firstName: string;
 }
 
+interface VerifiedPerson extends Person {
+  readonly onboardingCompletedAt: Date | null;
+}
+
+/** The first reminder (about a day after sign-up) or the final one (about 3 days after). */
+export type VerificationReminder = 'first' | 'final';
+
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 /** Renders the candidate emails, with links into this environment's webapp (WEBAPP_URL). */
@@ -40,11 +47,28 @@ export class CandidateAuthEmails {
   }
 
   verificationCode(to: Person, code: string): Promise<EmailMessage> {
-    return this.content.compose('candidate.verify-email', to.email, {
+    return this.content.compose('candidate.verify-email', to.email, this.codeData(to, code));
+  }
+
+  verificationReminder(
+    to: Person,
+    code: string,
+    which: VerificationReminder,
+  ): Promise<EmailMessage> {
+    return this.content.compose('candidate.verify-email-reminder', to.email, {
+      ...this.codeData(to, code),
+      which,
+    });
+  }
+
+  /** "Your email is verified": the button opens set-up while it isn't finished, else Home. */
+  accountVerified(to: VerifiedPerson): Promise<EmailMessage> {
+    const finished = to.onboardingCompletedAt !== null;
+    return this.content.compose('candidate.account-verified', to.email, {
       firstName: to.firstName,
-      code,
-      hours: String(Math.round(RULES.verificationCodeTtlMs / MS_PER_HOUR)),
-      link: `${this.webappUrl}/verify-email`,
+      email: to.email,
+      setUp: finished ? 'finished' : 'unfinished',
+      link: `${this.webappUrl}/${finished ? 'home' : 'onboarding'}`,
     });
   }
 
@@ -62,5 +86,14 @@ export class CandidateAuthEmails {
       when: formatUtc(at),
       scope: loggedOutEverywhere ? 'everywhere' : 'stayed',
     });
+  }
+
+  private codeData(to: Person, code: string): Record<string, string> {
+    return {
+      firstName: to.firstName,
+      code,
+      hours: String(Math.round(RULES.verificationCodeTtlMs / MS_PER_HOUR)),
+      link: `${this.webappUrl}/verify-email`,
+    };
   }
 }

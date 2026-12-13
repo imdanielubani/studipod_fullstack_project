@@ -107,6 +107,8 @@ Rules and routes: [`src/gateway/README.md`](../../src/gateway/README.md). Differ
 - Wrong passwords: 5 per email, then a 15-minute pause (in Valkey, the same atomic counting as administrators), on top of the per-IP rate limit.
 - Reset links last 1 hour (design), single use, digests only; resetting logs out every device unless the candidate unticks it.
 - Email verification uses a 6-digit code (24 hours; 5 wrong codes lock it for 10 minutes and a resend does not lift the lock). The email links to the Verify email screen.
+- Unverified email sign-ups get two reminders from the worker, about 24 hours and 3 days after sign-up, each with a new code issued under the resend rules (the 60-second cooldown and any lock apply). Each is claimed with a conditional update of `users.verify_reminders`, so it is sent once. Google and Apple accounts, and accounts that aren't active, never get them.
+- The "email verified" email is sent once, by the request that moves `email_verified_at` from null to set (`updateMany ... where email_verified_at is null`): entering the code, or a Google or Apple log in that creates or verifies the account.
 - "Keep me logged in" off gives a browser-session cookie (no `Max-Age`).
 
 ## Password hashing

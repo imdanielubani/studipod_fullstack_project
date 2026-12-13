@@ -17,13 +17,12 @@ import { AccountDeactivationService } from './account-deactivation/account-deact
 import { EmailModule } from '../modules/email/email.module';
 import { CandidateAccountsService } from './candidate-auth/candidate-accounts.service';
 import { CandidateAuthController } from './candidate-auth/candidate-auth.controller';
-import { CandidateAuthEmails } from './candidate-auth/candidate-auth.emails';
 import { CandidateAuthGuard } from './candidate-auth/candidate-auth.guard';
-import { CandidateEmailVerificationService } from './candidate-auth/candidate-email-verification.service';
 import { CandidateLoginLockout } from './candidate-auth/candidate-login-lockout.service';
 import { CandidatePasswordService } from './candidate-auth/candidate-password.service';
 import { CandidateSessionService } from './candidate-auth/candidate-session.service';
 import { CandidateSsoService } from './candidate-auth/candidate-sso.service';
+import { CandidateVerificationModule } from './candidate-auth/candidate-verification.module';
 import { CandidateExamsService } from './exams/candidate-exams.service';
 import { ExamsController } from './exams/exams.controller';
 import { MyExamsController } from './exams/my-exams.controller';
@@ -73,6 +72,7 @@ import { SupportController } from './support/support.controller';
     JwtModule.register({}),
     AuthenticationModule,
     EmailModule,
+    CandidateVerificationModule,
     GoogleModule,
     FirebaseModule,
     CloudflareR2Module,
@@ -104,7 +104,6 @@ import { SupportController } from './support/support.controller';
   providers: [
     CandidateSessionService,
     CandidateAccountsService,
-    CandidateEmailVerificationService,
     CandidatePasswordService,
     CandidateSsoService,
     OnboardingService,
@@ -132,7 +131,6 @@ import { SupportController } from './support/support.controller';
     ChatPresence,
     ModerationService,
     CandidateLoginLockout,
-    CandidateAuthEmails,
     CandidateAuthGuard,
     TrustedOriginGuard,
   ],

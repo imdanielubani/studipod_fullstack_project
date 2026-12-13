@@ -90,7 +90,19 @@ accounts can't log in (`ACCOUNT_BLOCKED`, 403) and their email can't sign up aga
   they need the webapp's Origin and `X-Request-Id` (`TrustedOriginGuard`).
 - `email/verify` and `email/resend` need `Authorization: Bearer
 <accessToken>` (`CandidateAuthGuard`): candidate audience, live session, active account.
-- Emails (code, reset link, password changed) link to `WEBAPP_URL`.
+- Emails (code, reset link, password changed, email verified, verification reminders) link to
+  `WEBAPP_URL`.
+- "Email verified" (`candidate.account-verified`) goes once, the first time the email becomes
+  verified: after the code, or when Google or Apple creates the account or verifies an
+  unverified one. Only the request whose conditional update set `email_verified_at` sends it.
+  Its button opens `/onboarding` while set-up isn't finished, else `/home`. (Verifying through
+  a password reset link sends the password changed email only.)
+- Verification reminders (`candidate.verify-email-reminder`) are sent by the worker only
+  (`VerificationRemindersService`, hourly job `verify-reminders`): about 24 hours and about 3
+  days after an email and password sign-up that is still unverified, then none (nothing from
+  4 days on). Each carries a new code issued like a resend; the claim on
+  `users.verify_reminders` and the new code are one transaction, so overlapping runs send each
+  reminder once. `CandidateVerificationModule` shares the code service with the worker.
 - Google sign-in: the webapp opens Google's own pop-up and sends the one-time code to
   `oauth/google`. Apple sign-in: the webapp signs in with Firebase and sends the ID token to
   `oauth/firebase`. See `docs/integrations/integrations.md` for the rules and set-up.

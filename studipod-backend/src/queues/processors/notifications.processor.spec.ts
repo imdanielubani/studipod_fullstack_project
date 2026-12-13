@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../database/prisma.service';
+import type { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
 import {
   RetryableDeliveryError,
   type NotificationDispatcher,
@@ -18,6 +19,7 @@ function setup(session: unknown = null) {
   };
   const notifications = { create: jest.fn(() => Promise.resolve(null)) };
   const producer = { deliver: jest.fn(() => Promise.resolve(true)) };
+  const verifyReminders = { run: jest.fn(() => Promise.resolve({ sent: 1, skipped: 0 })) };
   const prisma = {
     studySession: { findUnique: jest.fn(() => Promise.resolve(session)) },
     notificationDelivery: { deleteMany: jest.fn(() => Promise.resolve({ count: 3 })) },
@@ -31,8 +33,9 @@ function setup(session: unknown = null) {
       rules: () => Promise.resolve(REMINDER_RULE_DEFAULTS),
     } as unknown as NotificationSettingsStore,
     producer as unknown as NotificationsProducer,
+    verifyReminders as unknown as VerificationRemindersService,
   );
-  return { processor, dispatcher, notifications, producer, prisma };
+  return { processor, dispatcher, notifications, producer, prisma, verifyReminders };
 }
 
 function job(
@@ -120,6 +123,17 @@ describe('NotificationsProcessor', () => {
       }),
     ).resolves.toEqual({ status: 'skipped' });
     expect(moved.notifications.create).not.toHaveBeenCalled();
+  });
+
+  it('runs the hourly verification reminders', async () => {
+    const { processor, verifyReminders } = setup();
+    const now = new Date('2026-12-12T03:20:00Z');
+    const result = await processor.process(
+      { name: 'verify-reminders', data: {}, attemptsMade: 0, opts: {}, updateData: jest.fn() },
+      now,
+    );
+    expect(result).toEqual({ sent: 1, skipped: 0 });
+    expect(verifyReminders.run).toHaveBeenCalledWith(now);
   });
 
   it('purges old deliveries and notifications', async () => {

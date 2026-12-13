@@ -31,10 +31,10 @@ function brand(audience: EmailAudience, settings?: Partial<EmailBrandingSettings
 }
 
 describe('email template catalogue', () => {
-  it('has 29 candidate and 9 staff emails with unique keys', () => {
+  it('has 31 candidate and 9 staff emails with unique keys', () => {
     const keys = EMAIL_TEMPLATES.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'candidate')).toHaveLength(29);
+    expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'candidate')).toHaveLength(31);
     expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'staff')).toHaveLength(9);
     for (const template of EMAIL_TEMPLATES) {
       expect(template.key.startsWith(`${template.audience}.`)).toBe(true);
@@ -122,6 +122,81 @@ describe('email template catalogue', () => {
       scope: 'other-devices',
     });
     expect(signedIn.text).toContain('signed out on your other devices');
+  });
+});
+
+describe('verification emails', () => {
+  async function render(key: Parameters<typeof getTemplate>[0], data: Record<string, string>) {
+    const template = getTemplate(key);
+    return renderTemplate(template, resolveCopy(template, {}), brand('candidate'), {
+      ...template.sample,
+      ...data,
+    });
+  }
+
+  it('verify email: shows the code, how long it lasts and the button', async () => {
+    const email = await render('candidate.verify-email', { code: '731904' });
+    expect(email.subject).toBe('731904 is your StudiPod verification code');
+    expect(email.previewText).toBe('Your StudiPod verification code is 731904. It lasts 24 hours.');
+    expect(email.text).toContain('731904');
+    expect(email.text).toContain('This code lasts 24 hours.');
+    expect(email.text).toContain('Verify my email');
+    expect(email.html).toContain('https://app.studipod.com/verify-email');
+  });
+
+  it('reminder: a new code, with the first or final wording', async () => {
+    const first = await render('candidate.verify-email-reminder', {
+      code: '552018',
+      which: 'first',
+    });
+    expect(first.subject).toBe('Verify your StudiPod email: 552018');
+    expect(first.previewText).toContain('Your new StudiPod verification code is 552018.');
+    expect(first.text).toContain('haven’t verified your email address yet');
+    expect(first.text).toContain('This code lasts 24 hours and replaces any code we sent before.');
+    expect(first.text).not.toContain('last reminder');
+    expect(first.html).toContain('https://app.studipod.com/verify-email');
+
+    const final = await render('candidate.verify-email-reminder', {
+      code: '552018',
+      which: 'final',
+    });
+    expect(final.subject).toBe('Last reminder to verify your StudiPod email: 552018');
+    expect(final.text).toContain('This is the last reminder we’ll send');
+  });
+
+  it('email verified: sends people to set-up until it is finished, then Home', async () => {
+    const setUp = await render('candidate.account-verified', {
+      email: 'amara.okafor@example.com',
+      setUp: 'unfinished',
+      link: 'https://app.studipod.com/onboarding',
+    });
+    expect(setUp.subject).toBe('Your StudiPod email is verified');
+    expect(setUp.text).toContain('amara.okafor@example.com is now verified');
+    expect(setUp.text).toContain('finish setting up your profile');
+    expect(setUp.text).toContain('Finish setting up');
+    expect(setUp.html).toContain('https://app.studipod.com/onboarding');
+    expect(setUp.text).not.toContain('Go to StudiPod');
+
+    const ready = await render('candidate.account-verified', {
+      setUp: 'finished',
+      link: 'https://app.studipod.com/home',
+    });
+    expect(ready.text).toContain('You’re all set.');
+    expect(ready.text).toContain('Go to StudiPod');
+    expect(ready.html).toContain('https://app.studipod.com/home');
+    expect(ready.text).not.toContain('Finish setting up');
+  });
+
+  it('uses no long dashes anywhere in the defaults', () => {
+    for (const key of [
+      'candidate.verify-email',
+      'candidate.verify-email-reminder',
+      'candidate.account-verified',
+    ] as const) {
+      const template = getTemplate(key);
+      const words = [template.name, template.description, ...template.fields.map((f) => f.label)];
+      for (const word of words) expect(word).not.toMatch(/[—–]/);
+    }
   });
 });
 

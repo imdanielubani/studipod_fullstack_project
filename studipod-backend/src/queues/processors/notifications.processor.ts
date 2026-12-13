@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
 import {
   NotificationDispatcher,
   RetryableDeliveryError,
@@ -34,7 +35,7 @@ const BATCH_SIZE = 500;
 /**
  * Runs the jobs of the "notifications" queue in the worker: deliveries (push and email),
  * the unread-message email, session reminders, "room is open", the daily come-back and
- * exam-day messages, and the daily purge.
+ * exam-day messages, the daily purge, and the hourly reminders to verify an email.
  */
 @Injectable()
 export class NotificationsProcessor {
@@ -46,6 +47,7 @@ export class NotificationsProcessor {
     private readonly notifications: NotificationsService,
     private readonly settings: NotificationSettingsStore,
     private readonly producer: NotificationsProducer,
+    private readonly verifyReminders: VerificationRemindersService,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -64,6 +66,8 @@ export class NotificationsProcessor {
         return this.comeBack(now);
       case NOTIFICATION_JOBS.examDay:
         return this.examDay(now);
+      case NOTIFICATION_JOBS.verifyReminders:
+        return this.verifyReminders.run(now);
       default:
         this.logger.warn(`Unknown job "${job.name}" ignored`);
         return null;

@@ -12,6 +12,7 @@ import { GoogleSignInVerifier } from '../../integrations/google/google-sign-in';
 import type { SignInIdentity, SignInVerification } from '../../integrations/sign-in-identity';
 import { AccountReopenService } from '../../modules/users/account-reopen.service';
 import { normaliseEmail } from './candidate-accounts.service';
+import { CandidateAuthEmails } from './candidate-auth.emails';
 import {
   accountUnavailable,
   ssoEmailHasPassword,
@@ -26,6 +27,12 @@ const PROVIDERS: Readonly<Record<SignInIdentity['provider'], IdentityProvider>> 
 };
 const UNIQUE_VIOLATION = 'P2002';
 const MAX_NAME_LENGTH = 100;
+
+interface FoundAccount {
+  readonly user: User;
+  /** This log in verified the email for the first time (a new account, or an unverified one). */
+  readonly newlyVerified: boolean;
+}
 
 /** "Amara Ngozi Okafor" → Amara / Ngozi Okafor; no name → the email's local part. */
 export function namesFrom(name: string | null, email: string): { first: string; last: string } {
@@ -46,6 +53,9 @@ export function namesFrom(name: string | null, email: string): { first: string; 
  * - An email with a password account: SSO_EMAIL_HAS_PASSWORD, as designed (log in with the
  *   password instead), so a provider account can never take over a password account.
  * - An account created through the other provider (no password): links this one too.
+ *
+ * The first time an account's email becomes verified here, the "email verified" email is
+ * sent once (only the request that made the change sends it).
  */
 @Injectable()
 export class CandidateSsoService {
@@ -55,6 +65,7 @@ export class CandidateSsoService {
     private readonly firebase: FirebaseAuthVerifier,
     private readonly sessions: CandidateSessionService,
     private readonly reopen: AccountReopenService,
+    private readonly emails: CandidateAuthEmails,
   ) {}
 
   /** Google: the one-time code from Google's pop-up. */
@@ -83,18 +94,21 @@ export class CandidateSsoService {
     const { identity } = verification;
     if (!identity.emailVerified) throw ssoFailed('EMAIL_NOT_VERIFIED');
 
-    const user = await this.findOrCreate(identity).catch(async (error: unknown) => {
+    const found = await this.findOrCreate(identity).catch(async (error: unknown) => {
       // Two first log-ins at once: the other request created the account; use it.
       if (isUniqueViolation(error)) return this.findOrCreate(identity);
       throw error;
     });
     // Logging in within 30 days of an approved deactivation keeps the account.
-    const { user: current, reopened } = await this.reopen.reopenIfClosed(user);
+    const { user: current, reopened } = await this.reopen.reopenIfClosed(found.user);
     if (current.status !== UserStatus.ACTIVE) throw accountUnavailable(current.status);
+    if (found.newlyVerified) {
+      this.emails.deliverLater(this.emails.accountVerified(current));
+    }
     return this.sessions.start(current, context, { persistent: true, accountRestored: reopened });
   }
 
-  private async findOrCreate(identity: SignInIdentity): Promise<User> {
+  private async findOrCreate(identity: SignInIdentity): Promise<FoundAccount> {
     const provider = PROVIDERS[identity.provider];
     const email = normaliseEmail(identity.email);
     const now = new Date();
@@ -108,7 +122,7 @@ export class CandidateSsoService {
         where: { id: linked.id },
         data: { lastUsedAt: now },
       });
-      return linked.user;
+      return { user: linked.user, newlyVerified: false };
     }
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
@@ -123,13 +137,11 @@ export class CandidateSsoService {
           lastUsedAt: now,
         },
       });
-      return existing.emailVerifiedAt
-        ? existing
-        : this.prisma.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: now } });
+      return this.markVerified(existing, now);
     }
 
     const names = namesFrom(identity.name, email);
-    return this.prisma.user.create({
+    const user = await this.prisma.user.create({
       data: {
         email,
         firstName: names.first,
@@ -140,6 +152,18 @@ export class CandidateSsoService {
         },
       },
     });
+    return { user, newlyVerified: true };
+  }
+
+  /** Google or Apple confirmed the email; only a change from unverified counts. */
+  private async markVerified(user: User, now: Date): Promise<FoundAccount> {
+    if (user.emailVerifiedAt) return { user, newlyVerified: false };
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: user.id, emailVerifiedAt: null },
+      data: { emailVerifiedAt: now },
+    });
+    const current = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    return { user: current, newlyVerified: count > 0 };
   }
 }
 

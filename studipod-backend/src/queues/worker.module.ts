@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { RootConfigModule } from '../config/root-config.module';
 import { DatabaseModule } from '../database/database.module';
+import { CandidateVerificationModule } from '../gateway/candidate-auth/candidate-verification.module';
+import { VerificationRemindersService } from '../gateway/candidate-auth/verification-reminders.service';
+import { EmailModule } from '../modules/email/email.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
 import { RedisModule } from '../shared/redis/redis.module';
 import { RealtimeModule } from '../websocket/realtime-publisher';
@@ -10,7 +13,8 @@ import { QueuesModule } from './producers/notifications.producer';
 
 /**
  * The worker process (src/worker.main.ts): BullMQ processors in a Nest application context,
- * no HTTP. Sends push and email, plans reminders and runs the daily jobs.
+ * no HTTP. Sends push and email, plans reminders and runs the daily and hourly jobs (among
+ * them the reminders to verify an email, which only the worker sends).
  */
 @Module({
   imports: [
@@ -20,7 +24,9 @@ import { QueuesModule } from './producers/notifications.producer';
     RealtimeModule,
     QueuesModule,
     NotificationsModule,
+    EmailModule,
+    CandidateVerificationModule,
   ],
-  providers: [NotificationsProcessor, NotificationsWorker],
+  providers: [NotificationsProcessor, NotificationsWorker, VerificationRemindersService],
 })
 export class WorkerModule {}

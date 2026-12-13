@@ -1,5 +1,8 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { CandidateAuthEmails } from '../../src/gateway/candidate-auth/candidate-auth.emails';
+import { CandidateEmailVerificationService } from '../../src/gateway/candidate-auth/candidate-email-verification.service';
+import { VerificationRemindersService } from '../../src/gateway/candidate-auth/verification-reminders.service';
+import { EmailService } from '../../src/modules/email/email.service';
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
 
 const AUTH = '/api/v1/auth';
@@ -369,6 +372,170 @@ describe('email verification', () => {
   });
 });
 
+describe('"email verified" email', () => {
+  const verifiedEmails = () =>
+    t.email.to(EMAIL).filter((sent) => sent.subject === 'Your StudiPod email is verified');
+
+  it('is sent once after the code, with a button to finish setting up', async () => {
+    const { accessToken } = await signUp();
+    const code = await latestCode(EMAIL);
+    const [first, second] = await Promise.all([
+      call('email/verify', { bearer: accessToken, body: { code } }),
+      call('email/verify', { bearer: accessToken, body: { code } }),
+    ]);
+    expect([first.statusCode, second.statusCode]).toEqual([200, 200]);
+    const sent = await emailsTo(EMAIL, 2);
+    const again = await call('email/verify', { bearer: accessToken, body: { code } });
+    expect(again.statusCode).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(verifiedEmails()).toHaveLength(1);
+    const email = sent.find((message) => message.subject === 'Your StudiPod email is verified');
+    expect(email?.text).toContain(`${EMAIL} is now verified`);
+    expect(email?.text).toContain('http://localhost:3100/onboarding');
+    expect(
+      t.email.to(EMAIL).filter((m) => m.tracking?.templateKey === 'candidate.account-verified'),
+    ).toHaveLength(1);
+  });
+
+  it('links to Home once set-up is finished', async () => {
+    const { accessToken, userId } = await signUp();
+    const code = await latestCode(EMAIL);
+    await t.prisma.user.update({
+      where: { id: userId },
+      data: { onboardingCompletedAt: new Date() },
+    });
+    await call('email/verify', { bearer: accessToken, body: { code } });
+    const sent = await emailsTo(EMAIL, 2);
+    expect(sent.at(-1)?.text).toContain('Go to StudiPod');
+    expect(sent.at(-1)?.text).toContain('http://localhost:3100/home');
+  });
+});
+
+describe('verification reminders (worker)', () => {
+  const HOUR = 60 * 60 * 1000;
+  let reminders: VerificationRemindersService;
+
+  beforeAll(() => {
+    reminders = new VerificationRemindersService(
+      t.prisma,
+      t.app.get(CandidateEmailVerificationService),
+      t.app.get(CandidateAuthEmails),
+      t.app.get(EmailService),
+    );
+  });
+
+  const ageAccount = (userId: string, hours: number, extra: object = {}) =>
+    t.prisma.user.update({
+      where: { id: userId },
+      data: { createdAt: new Date(Date.now() - hours * HOUR), ...extra },
+    });
+  const reminderEmails = () =>
+    t.email
+      .to(EMAIL)
+      .filter((sent) => sent.tracking?.templateKey === 'candidate.verify-email-reminder');
+  const codeIn = (text: string) => /verification code is (\d{6})/.exec(text)?.[1] ?? '';
+
+  it('sends a first and a final reminder with a new code, then none', async () => {
+    const { accessToken, userId } = await signUp();
+    await latestCode(EMAIL);
+    await ageAccount(userId, 25);
+    await t.prisma.userEmailVerification.update({
+      where: { userId },
+      data: { sentAt: new Date(Date.now() - 25 * HOUR) },
+    });
+
+    await expect(reminders.run()).resolves.toEqual({ sent: 1, skipped: 0 });
+    await expect(reminders.run()).resolves.toEqual({ sent: 0, skipped: 0 });
+    const [first] = reminderEmails();
+    expect(first?.subject).toMatch(/^Verify your StudiPod email: \d{6}$/);
+    expect(first?.text).toContain('http://localhost:3100/verify-email');
+    expect(first?.text).toContain('This code lasts 24 hours and replaces any code we sent before.');
+
+    await ageAccount(userId, 73, { verifyRemindedAt: new Date(Date.now() - 48 * HOUR) });
+    await t.prisma.userEmailVerification.update({
+      where: { userId },
+      data: { sentAt: new Date(Date.now() - 48 * HOUR) },
+    });
+    await expect(reminders.run()).resolves.toEqual({ sent: 1, skipped: 0 });
+    const final = reminderEmails()[1];
+    expect(final?.subject).toMatch(/^Last reminder to verify your StudiPod email: \d{6}$/);
+    expect(final?.text).toContain('This is the last reminder');
+    expect(await t.prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({
+      verifyReminders: 2,
+    });
+
+    await ageAccount(userId, 90);
+    await expect(reminders.run()).resolves.toEqual({ sent: 0, skipped: 0 });
+    expect(reminderEmails()).toHaveLength(2);
+
+    // The newest reminder's code verifies the email.
+    const ok = await call('email/verify', {
+      bearer: accessToken,
+      body: { code: codeIn(final?.text ?? '') },
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('sends each reminder once even when runs overlap', async () => {
+    const { userId } = await signUp();
+    await latestCode(EMAIL);
+    await ageAccount(userId, 30);
+    await t.prisma.userEmailVerification.update({
+      where: { userId },
+      data: { sentAt: new Date(Date.now() - 30 * HOUR) },
+    });
+    const runs = await Promise.all([reminders.run(), reminders.run(), reminders.run()]);
+    expect(runs.reduce((total, run) => total + run.sent, 0)).toBe(1);
+    expect(reminderEmails()).toHaveLength(1);
+  });
+
+  it('waits while a code was just resent (the resend rules apply)', async () => {
+    const { userId } = await signUp();
+    await latestCode(EMAIL);
+    await ageAccount(userId, 30);
+    await expect(reminders.run()).resolves.toEqual({ sent: 0, skipped: 1 });
+    expect(await t.prisma.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({
+      verifyReminders: 0,
+      verifyRemindedAt: null,
+    });
+  });
+
+  it('never reminds verified, suspended, deactivated or Google and Apple accounts', async () => {
+    const { userId } = await signUp();
+    await latestCode(EMAIL);
+    const old = { sentAt: new Date(Date.now() - 30 * HOUR) };
+    await t.prisma.userEmailVerification.update({ where: { userId }, data: old });
+
+    for (const status of ['SUSPENDED', 'BLOCKED', 'DEACTIVATED'] as const) {
+      await ageAccount(userId, 30, { status });
+      await expect(reminders.run()).resolves.toEqual({ sent: 0, skipped: 0 });
+    }
+    await ageAccount(userId, 30, { status: 'ACTIVE', emailVerifiedAt: new Date() });
+    await expect(reminders.run()).resolves.toEqual({ sent: 0, skipped: 0 });
+
+    const sso = await t.prisma.user.create({
+      data: {
+        email: 'apple.person@example.com',
+        firstName: 'Apple',
+        lastName: 'Person',
+        createdAt: new Date(Date.now() - 30 * HOUR),
+        identities: {
+          create: {
+            provider: 'APPLE',
+            providerSubject: 'apple-sub-9',
+            email: 'apple.person@example.com',
+            lastUsedAt: new Date(),
+          },
+        },
+      },
+    });
+    await expect(reminders.run()).resolves.toEqual({ sent: 0, skipped: 0 });
+    expect(t.email.to(sso.email)).toHaveLength(0);
+    expect(reminderEmails()).toHaveLength(0);
+  });
+});
+
 describe('log out', () => {
   it('ends this session only, or every session with allDevices', async () => {
     const first = await signUp();
@@ -462,7 +629,8 @@ describe('password reset', () => {
       200,
     );
     await call('password/forgot', { body: { email: EMAIL } });
-    await emailsTo(EMAIL, 2);
+    // The code, "email verified", then the reset link.
+    await emailsTo(EMAIL, 3);
     const token = t.email.lastLinkTokenFor(EMAIL);
     await call('password/reset', {
       body: { token, password: NEW_PASSWORD, logOutOtherDevices: false },
