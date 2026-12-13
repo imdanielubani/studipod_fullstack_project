@@ -93,12 +93,24 @@ export class DecisionDoc {
   @ApiProperty({ type: String, nullable: true, example: null }) reversedAt!: string | null;
 }
 
+class ReportGroupDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'Final FRCA, Sep 2027' }) name!: string;
+}
+
 class ReportDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ enum: REPORT_REASONS }) reason!: string;
   @ApiProperty({ type: String, nullable: true }) details!: string | null;
   @ApiProperty({ enum: REPORT_SOURCES }) source!: string;
   @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({
+    type: ReportGroupDoc,
+    nullable: true,
+    description:
+      'The study group whose chat the reported messages came from (source "groups"), also when it was deleted since. Null for other reports, or when the group is gone for good.',
+  })
+  group!: ReportGroupDoc | null;
 }
 
 class SubjectStatsDoc {

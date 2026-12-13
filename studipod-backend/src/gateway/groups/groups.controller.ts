@@ -19,6 +19,7 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { StrictRateLimit } from '../../common/decorators/strict-rate-limit.decorator';
 import { ApiDataResponse, ApiErrorResponses } from '../../common/swagger/api-docs';
 import { CandidateAuthGuard, CurrentCandidate } from '../candidate-auth/candidate-auth.guard';
 import type { AuthenticatedCandidate } from '../candidate-auth/candidate-session.service';
@@ -27,6 +28,7 @@ import {
   CreateGroupDto,
   DiscoverGroupsQueryDto,
   InviteToGroupDto,
+  ReportGroupDto,
   TransferGroupDto,
   UpdateGroupDto,
 } from './dto/groups.dto';
@@ -38,6 +40,7 @@ import {
   MyGroupsDoc,
 } from './dto/groups.responses';
 import { GroupMembersService } from './group-members.service';
+import { GroupReportsService } from './group-reports.service';
 import type {
   DiscoverPageView,
   GroupDetailView,
@@ -65,6 +68,7 @@ export class GroupsController {
   constructor(
     private readonly groups: GroupsService,
     private readonly members: GroupMembersService,
+    private readonly reports: GroupReportsService,
   ) {}
 
   @Get()
@@ -270,6 +274,32 @@ export class GroupsController {
   )
   leave(@CurrentCandidate() candidate: Candidate, @Param('id', UUID) id: string): Promise<void> {
     return this.groups.leave(candidate.id, id);
+  }
+
+  @Post(':id/report')
+  @GROUP_ID
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @StrictRateLimit()
+  @ApiOperation({
+    summary: 'Report a group',
+    description:
+      'Reports the whole group to StudiPod (spam, harassment, offensive or other; other needs `details`). Members other than the owner can report it, and so can anyone who could find it in Discover (an active open group, no block either way with its owner); everyone else gets a 404. Confidential: the group never learns who reported it. One open report per candidate per group. `alsoLeave` also takes a member out of the group and its chat, as Leave does.',
+  })
+  @ApiNoContentResponse({ description: 'Reported (and left, with `alsoLeave`).' })
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.notFound,
+    E.ownerCannotReport,
+    E.alreadyReported,
+    E.rateLimited,
+  )
+  report(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Body() body: ReportGroupDto,
+  ): Promise<void> {
+    return this.reports.report(candidate.id, id, body);
   }
 
   @Post(':id/invitations')

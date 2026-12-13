@@ -10,7 +10,7 @@ export const GROUPS_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: 'VALIDATION_FAILED',
     message: 'Some fields are missing or invalid.',
-    when: 'A field is missing or not allowed: a name under 3 or over 60 characters, an about over 500, an exam not in the directory, an open group without an exam, or a role that isn’t `moderator` or `member`. `details[]` names the field.',
+    when: 'A field is missing or not allowed: a name under 3 or over 60 characters, an about over 500, an exam not in the directory, an open group without an exam, a role that isn’t `moderator` or `member`, or a report reason that isn’t spam, harassment, offensive or other (other needs `details`, at most 500 characters). `details[]` names the field.',
   },
   unauthenticated: ONBOARDING_DOC_ERRORS.unauthenticated,
   rateLimited: ONBOARDING_DOC_ERRORS.rateLimited,
@@ -94,5 +94,17 @@ export const GROUPS_DOC_ERRORS = {
     message: `You can be in up to ${GROUP_RULES.maxMemberships} study groups. Leave one first.`,
     when: `The candidate is already in ${GROUP_RULES.maxMemberships} groups (owned ones included). Also applies to creating a group.`,
     meta: { limit: GROUP_RULES.maxMemberships },
+  },
+  ownerCannotReport: {
+    status: HttpStatus.CONFLICT,
+    code: CODES.ownerCannotReport,
+    message: 'You own this group, so you can’t report it. You can edit or delete it instead.',
+    when: 'The owner reports their own group.',
+  },
+  alreadyReported: {
+    status: HttpStatus.CONFLICT,
+    code: CODES.alreadyReported,
+    message: 'You already reported this group. We’re looking into it.',
+    when: 'The candidate’s earlier report about this group is still open (StudiPod hasn’t resolved it yet).',
   },
 } as const satisfies Record<string, DocumentedError>;

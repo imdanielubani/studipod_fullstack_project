@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   GROUP_EVENT_KINDS,
+  GROUP_REPORT_STATUSES,
   GROUP_ROLES,
   GROUP_RULES,
   GROUP_STATUSES,
@@ -8,6 +9,7 @@ import {
 } from '../../../groups/groups.constants';
 import {
   CASE_STATUSES,
+  MESSAGE_REPORT_REASONS,
   REPORT_REASONS,
   SEVERITIES,
 } from '../../../moderation/moderation.constants';
@@ -39,7 +41,8 @@ export class AdminGroupRowDoc {
   @ApiProperty({ example: GROUP_RULES.memberLimit }) memberLimit!: number;
   @ApiProperty({
     example: 1,
-    description: 'Moderation cases still open about messages in the group chat.',
+    description:
+      'Moderation cases still open about messages in the group chat, plus open reports about the group itself (`groupReports` with status "open").',
   })
   openReportCount!: number;
   @ApiProperty({ example: AT }) createdAt!: string;
@@ -108,6 +111,24 @@ class AdminGroupReportDoc {
   @ApiProperty({ example: AT }) createdAt!: string;
 }
 
+class AdminGroupReportItemDoc {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: MESSAGE_REPORT_REASONS, example: 'spam' }) reason!: string;
+  @ApiProperty({ type: String, nullable: true, example: 'The group only advertises paid courses.' })
+  details!: string | null;
+  @ApiProperty({ enum: GROUP_REPORT_STATUSES, example: 'open' }) status!: string;
+  @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({
+    type: AdminGroupPersonDoc,
+    description: 'The candidate who reported it. The group is never told.',
+  })
+  reporter!: AdminGroupPersonDoc;
+  @ApiProperty({ type: String, nullable: true, example: null }) resolvedAt!: string | null;
+  @ApiProperty({ type: AdminGroupAdministratorDoc, nullable: true })
+  resolvedBy!: AdminGroupAdministratorDoc | null;
+  @ApiProperty({ type: String, nullable: true, example: null }) resolutionNote!: string | null;
+}
+
 class AdminGroupSuspensionDoc {
   @ApiProperty({ example: AT }) at!: string;
   @ApiProperty({ type: String, nullable: true }) reason!: string | null;
@@ -135,4 +156,9 @@ export class AdminGroupDetailDoc extends AdminGroupRowDoc {
     description: 'Moderation cases about messages in the group chat, newest first.',
   })
   reports!: AdminGroupReportDoc[];
+  @ApiProperty({
+    type: [AdminGroupReportItemDoc],
+    description: `Candidates’ reports about the group itself, newest first (at most ${GROUP_RULES.adminHistoryLimit}).`,
+  })
+  groupReports!: AdminGroupReportItemDoc[];
 }

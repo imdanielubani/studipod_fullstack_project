@@ -462,7 +462,8 @@ export class GroupsService {
     return memberships < GROUP_RULES.maxMemberships && (hasInvitation || removal === null);
   }
 
-  private async ownerBlocksEitherWay(userId: string, groupId: string): Promise<boolean> {
+  /** Whether this person and the group's owner blocked each other, either way. */
+  async ownerBlocksEitherWay(userId: string, groupId: string): Promise<boolean> {
     const blocked = await blockedIdsOf(this.prisma, userId);
     if (blocked.length === 0) return false;
     const owner = await this.prisma.groupMember.findFirst({

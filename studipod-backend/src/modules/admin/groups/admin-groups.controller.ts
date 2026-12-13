@@ -32,6 +32,7 @@ import { AdminGroupsService } from './admin-groups.service';
 import {
   AdminGroupReasonDto,
   AdminGroupsQueryDto,
+  AdminResolveGroupReportDto,
   AdminTransferGroupDto,
 } from './dto/admin-groups.dto';
 import { AdminGroupDetailDoc, AdminGroupPageDoc } from './dto/admin-groups.responses';
@@ -91,12 +92,41 @@ export class AdminGroupsController {
   @GROUP_ID
   @view(
     'A study group',
-    'Members with roles, the owner, pending invitations, suspension, status history and Moderation cases about messages in its chat. Never message contents.',
+    'Members with roles, the owner, pending invitations, suspension, status history, Moderation cases about messages in its chat and candidates’ reports about the group itself. Never message contents.',
     E.notFound,
   )
   @ApiDataResponse(HttpStatus.OK, AdminGroupDetailDoc, 'The group.')
   detail(@Param('id') id: string): Promise<AdminGroupDetail> {
     return this.groups.detail(id);
+  }
+
+  @Post(':id/reports/:reportId/resolve')
+  @RequirePermissions('groups.view', 'groups.manage')
+  @HttpCode(HttpStatus.OK)
+  @GROUP_ID
+  @ApiParam({ name: 'reportId', example: EXAMPLE_ID, description: 'A report about the group.' })
+  @ApiOperation({
+    summary: 'Resolve a group report',
+    description:
+      'Closes a candidate’s report about the group with a note on what was done (also for a deleted group). The reporter and the group aren’t told. Audited.',
+  })
+  @ApiDataResponse(HttpStatus.OK, AdminGroupDetailDoc, 'The group.')
+  @ApiErrorResponses(
+    E.unauthenticated,
+    E.forbidden,
+    E.rateLimited,
+    E.validation,
+    E.notFound,
+    E.alreadyResolved,
+  )
+  resolveReport(
+    @Param('id') id: string,
+    @Param('reportId') reportId: string,
+    @Body() body: AdminResolveGroupReportDto,
+    @CurrentAdministrator() admin: Admin,
+    @Req() req: FastifyRequest,
+  ): Promise<AdminGroupDetail> {
+    return this.groups.resolveReport(admin, id, reportId, body.note, requestContext(req));
   }
 
   @Post(':id/suspend')

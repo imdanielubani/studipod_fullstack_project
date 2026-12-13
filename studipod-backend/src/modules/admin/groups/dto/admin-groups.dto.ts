@@ -75,3 +75,18 @@ export class AdminTransferGroupDto extends AdminGroupReasonDto {
   @IsUUID('all')
   userId!: string;
 }
+
+export class AdminResolveGroupReportDto {
+  @ApiProperty({
+    example: 'Spoke to the owner; the group name was changed.',
+    minLength: 1,
+    maxLength: GROUP_RULES.resolutionNoteMax,
+    description:
+      'What was done. Recorded on the report and in the audit log; never shown to candidates.',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(GROUP_RULES.resolutionNoteMax)
+  note!: string;
+}

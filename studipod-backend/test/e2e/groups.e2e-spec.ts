@@ -737,7 +737,15 @@ describe('Groups: the group chat in Messages', () => {
     });
     expect(reported.statusCode).toBe(204);
     const report = await t.prisma.userReport.findFirstOrThrow({ where: { reporterId: owner.id } });
-    expect(report).toMatchObject({ reportedId: member.id, source: 'groups' });
+    expect(report).toMatchObject({ reportedId: member.id, source: 'groups', groupId: group.id });
+
+    // Moderation shows which group the report came from.
+    const token = await admin(SUPER, 'Grace', 'Hopper');
+    const caseDetail = await dash('GET', `/admin/moderation/cases/${report.caseId ?? ''}`, token);
+    expect(caseDetail.statusCode).toBe(200);
+    expect(data<{ reports: { group: unknown }[] }>(caseDetail).reports).toEqual([
+      expect.objectContaining({ source: 'groups', group: { id: group.id, name: group.name } }),
+    ]);
   });
 
   it('lets people who share a group write under "Partners and study group members"', async () => {
@@ -990,6 +998,169 @@ describe('Groups: privacy, removals, caps and races', () => {
   });
 });
 
+describe('Groups: reporting a group', () => {
+  const report = (person: Person, groupId: string, body: object) =>
+    call('POST', `/groups/${groupId}/report`, person.token, body);
+
+  it('lets members and Discover visitors report once, never the owner', async () => {
+    const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
+    const member = await candidate('Chidi', 'Okafor');
+    const visitor = await candidate('Amara', 'Nwosu');
+    const group = await createGroup(owner);
+    await join(member, group.id);
+
+    expect((await call('POST', `/groups/${group.id}/report`, undefined, {})).statusCode).toBe(401);
+    const byOwner = await report(owner, group.id, { reason: 'spam' });
+    expect(byOwner.statusCode).toBe(409);
+    expect(errorOf(byOwner).code).toBe('groups.owner_cannot_report');
+
+    const notForGroups = await report(member, group.id, { reason: 'fake' });
+    expect(notForGroups.statusCode).toBe(400);
+    expect(errorOf(notForGroups).details?.[0]?.field).toBe('reason');
+    const noDetails = await report(member, group.id, { reason: 'other', details: '  ' });
+    expect(noDetails.statusCode).toBe(400);
+    expect(errorOf(noDetails).details?.[0]?.field).toBe('details');
+    const tooLong = await report(member, group.id, { reason: 'spam', details: 'x'.repeat(501) });
+    expect(tooLong.statusCode).toBe(400);
+
+    const sent = await report(member, group.id, {
+      reason: 'other',
+      details: '  The group only advertises paid courses.  ',
+    });
+    expect(sent.statusCode).toBe(204);
+    const again = await report(member, group.id, { reason: 'spam' });
+    expect(again.statusCode).toBe(409);
+    expect(errorOf(again).code).toBe('groups.already_reported');
+    expect(
+      await t.prisma.groupReport.findFirstOrThrow({ where: { reporterId: member.id } }),
+    ).toMatchObject({
+      groupId: group.id,
+      reason: 'OTHER',
+      details: 'The group only advertises paid courses.',
+      status: 'OPEN',
+    });
+    // Still a member: reporting alone doesn't leave.
+    expect(data<GroupDetail>(await call('GET', `/groups/${group.id}`, member.token)).myRole).toBe(
+      'member',
+    );
+
+    // Someone who found it in Discover.
+    expect((await report(visitor, group.id, { reason: 'offensive' })).statusCode).toBe(204);
+    // Confidential: nobody in the group is told.
+    expect(await t.prisma.notification.count({ where: { userId: owner.id } })).toBe(0);
+    expect(
+      JSON.stringify(data<GroupDetail>(await call('GET', `/groups/${group.id}`, owner.token))),
+    ).not.toContain(visitor.id);
+  });
+
+  it('gives a 404 when the candidate can’t see the group', async () => {
+    const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
+    const outsider = await candidate('Chidi', 'Okafor');
+    const blocked = await candidate('Amara', 'Nwosu');
+    const blocker = await candidate('Tunde', 'Bakare');
+    const open = await createGroup(owner);
+    const closed = await createGroup(owner, {
+      name: 'Anatomy crew',
+      visibility: 'inviteOnly',
+      examId: undefined,
+    });
+    await t.prisma.userBlock.create({
+      data: { blockerId: owner.id, blockedId: blocked.id, source: 'MESSAGES' },
+    });
+    await t.prisma.userBlock.create({
+      data: { blockerId: blocker.id, blockedId: owner.id, source: 'MESSAGES' },
+    });
+
+    const inviteOnly = await report(outsider, closed.id, { reason: 'spam' });
+    expect(inviteOnly.statusCode).toBe(404);
+    expect(errorOf(inviteOnly).code).toBe('groups.not_found');
+    for (const person of [blocked, blocker]) {
+      expect((await report(person, open.id, { reason: 'spam' })).statusCode).toBe(404);
+    }
+    const unknown = await report(outsider, '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e', {
+      reason: 'spam',
+    });
+    expect(unknown.statusCode).toBe(404);
+    expect((await report(outsider, 'not-a-uuid', { reason: 'spam' })).statusCode).toBe(400);
+
+    // Suspended: no longer in Discover.
+    await t.prisma.studyGroup.update({ where: { id: open.id }, data: { status: 'SUSPENDED' } });
+    expect((await report(outsider, open.id, { reason: 'spam' })).statusCode).toBe(404);
+    expect(await t.prisma.groupReport.count()).toBe(0);
+  });
+
+  it('leaves the group in the same request with alsoLeave, and reports again once resolved', async () => {
+    const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
+    const member = await candidate('Chidi', 'Okafor');
+    const group = await createGroup(owner);
+    await join(member, group.id);
+
+    const left = await report(member, group.id, { reason: 'harassment', alsoLeave: true });
+    expect(left.statusCode).toBe(204);
+    expect(await t.prisma.groupMember.count({ where: { groupId: group.id } })).toBe(1);
+    expect(await conversations(member)).toEqual([]);
+    // Still visible in Discover, but the open report stands.
+    const again = await report(member, group.id, { reason: 'spam', alsoLeave: true });
+    expect(errorOf(again).code).toBe('groups.already_reported');
+
+    await t.prisma.groupReport.updateMany({
+      data: { status: 'RESOLVED', resolvedAt: new Date(), resolutionNote: 'Checked.' },
+    });
+    expect((await report(member, group.id, { reason: 'spam' })).statusCode).toBe(204);
+    expect(await t.prisma.groupReport.count({ where: { reporterId: member.id } })).toBe(2);
+  });
+});
+
+describe('Groups: messages from someone you blocked', () => {
+  it('marks only the messages of senders the reader blocked, in the thread and the list', async () => {
+    const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
+    const member = await candidate('Chidi', 'Okafor');
+    const other = await candidate('Amara', 'Nwosu');
+    const group = await createGroup(owner);
+    await join(member, group.id);
+    await join(other, group.id);
+    const conversationId = group.conversationId ?? '';
+    await send(owner, conversationId, 'Mock exam on Saturday.');
+    await send(other, conversationId, 'Count me in.');
+    await send(member, conversationId, 'Buy my notes.');
+    await t.prisma.userBlock.create({
+      data: { blockerId: owner.id, blockedId: member.id, source: 'MESSAGES' },
+    });
+
+    type Flagged = Message & { senderBlockedByYou: boolean };
+    const thread = async (person: Person) =>
+      data<{ items: Flagged[] }>(
+        await call('GET', `/messages/conversations/${conversationId}/messages`, person.token),
+      ).items.map((m) => [m.sender?.id, m.senderBlockedByYou]);
+    expect(await thread(owner)).toEqual([
+      [owner.id, false],
+      [other.id, false],
+      [member.id, true],
+    ]);
+    // The blocked person never learns of the block.
+    expect(await thread(member)).toEqual([
+      [owner.id, false],
+      [other.id, false],
+      [member.id, false],
+    ]);
+    expect((await thread(other)).every(([, flagged]) => flagged === false)).toBe(true);
+
+    const lastOf = async (person: Person) =>
+      (await conversations(person))[0]?.lastMessage as { senderBlockedByYou: boolean } | null;
+    expect(await lastOf(owner)).toMatchObject({ senderBlockedByYou: true });
+    expect(await lastOf(member)).toMatchObject({ senderBlockedByYou: false });
+    expect(await lastOf(other)).toMatchObject({ senderBlockedByYou: false });
+
+    const sent = await call(
+      'POST',
+      `/messages/conversations/${conversationId}/messages`,
+      member.token,
+      { text: 'Last chance.' },
+    );
+    expect(data<Flagged>(sent).senderBlockedByYou).toBe(false);
+  });
+});
+
 describe('Admin groups', () => {
   it('lists, filters and shows groups without message contents', async () => {
     const token = await admin(SUPER, 'Grace', 'Hopper');
@@ -1187,6 +1358,109 @@ describe('Admin groups', () => {
   });
 });
 
+describe('Admin groups: group reports', () => {
+  interface GroupReportItem {
+    id: string;
+    reason: string;
+    details: string | null;
+    status: string;
+    reporter: { id: string; fullName: string; reference: string };
+    resolvedAt: string | null;
+    resolvedBy: { id: string; fullName: string } | null;
+    resolutionNote: string | null;
+  }
+
+  it('lists reports about the group, counts the open ones and resolves them once', async () => {
+    const token = await admin(SUPER, 'Grace', 'Hopper');
+    const viewerRole = await roleWith('groups-viewer', ['groups.view']);
+    const viewer = await admin(VIEWER, 'Dorothy', 'Vaughan', [viewerRole]);
+    const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
+    const member = await candidate('Chidi', 'Okafor');
+    const visitor = await candidate('Amara', 'Nwosu');
+    const group = await createGroup(owner);
+    await join(member, group.id);
+    const summary = jest.spyOn(t.app.get(RealtimePublisher), 'groupsSummary');
+    await call('POST', `/groups/${group.id}/report`, member.token, { reason: 'spam' });
+    expect(summary).toHaveBeenLastCalledWith(1);
+    await call('POST', `/groups/${group.id}/report`, visitor.token, {
+      reason: 'other',
+      details: 'Advertises paid courses.',
+    });
+    expect(summary).toHaveBeenLastCalledWith(2);
+
+    const row = data<{ items: { id: string; openReportCount: number }[] }>(
+      await dash('GET', '/admin/groups', token),
+    ).items.find((item) => item.id === group.id);
+    expect(row?.openReportCount).toBe(2);
+    const detail = data<{ openReportCount: number; groupReports: GroupReportItem[] }>(
+      await dash('GET', `/admin/groups/${group.id}`, viewer),
+    );
+    expect(detail.openReportCount).toBe(2);
+    expect(detail.groupReports).toHaveLength(2);
+    expect(detail.groupReports[0]).toMatchObject({
+      reason: 'other',
+      details: 'Advertises paid courses.',
+      status: 'open',
+      reporter: { id: visitor.id, fullName: 'Amara Nwosu' },
+      resolvedAt: null,
+      resolvedBy: null,
+      resolutionNote: null,
+    });
+    expect(detail.groupReports[0]?.reporter.reference).toMatch(/^usr_/);
+    expect(detail.groupReports[1]).toMatchObject({ reason: 'spam', details: null });
+    const reportId = detail.groupReports[1]?.id ?? '';
+    const resolve = (by: string, body: object, id = reportId) =>
+      dash('POST', `/admin/groups/${group.id}/reports/${id}/resolve`, by, body);
+
+    expect((await resolve(viewer, { note: 'Looked into it.' })).statusCode).toBe(403);
+    expect((await resolve(token, { note: '   ' })).statusCode).toBe(400);
+    expect((await resolve(token, { note: 'x'.repeat(501) })).statusCode).toBe(400);
+    expect(
+      (await resolve(token, { note: 'Fine.' }, '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e')).statusCode,
+    ).toBe(404);
+    expect((await resolve(token, { note: 'Fine.' }, 'not-a-uuid')).statusCode).toBe(404);
+    const otherGroup = await createGroup(owner, { name: 'Anatomy crew' });
+    const elsewhere = await dash(
+      'POST',
+      `/admin/groups/${otherGroup.id}/reports/${reportId}/resolve`,
+      token,
+      { note: 'Fine.' },
+    );
+    expect(elsewhere.statusCode).toBe(404);
+
+    const resolved = await resolve(token, { note: '  Spoke to the owner; the name changed.  ' });
+    expect(resolved.statusCode).toBe(200);
+    const after = data<{ openReportCount: number; groupReports: GroupReportItem[] }>(resolved);
+    expect(after.openReportCount).toBe(1);
+    const item = after.groupReports.find((r) => r.id === reportId);
+    expect(item).toMatchObject({
+      status: 'resolved',
+      resolvedBy: { fullName: 'Grace Hopper' },
+      resolutionNote: 'Spoke to the owner; the name changed.',
+    });
+    expect(typeof item?.resolvedAt).toBe('string');
+    expect(summary).toHaveBeenLastCalledWith(1);
+    summary.mockRestore();
+
+    const twice = await resolve(token, { note: 'Again.' });
+    expect(twice.statusCode).toBe(409);
+    expect(errorOf(twice).code).toBe('admin_groups.already_resolved');
+    const audit = await t.prisma.auditLog.findFirstOrThrow({
+      where: { action: 'admin.groups.report_resolved' },
+    });
+    expect(audit.metadata).toMatchObject({
+      groupId: group.id,
+      reportId,
+      note: 'Spoke to the owner; the name changed.',
+    });
+    // The reporter can report the group again now that their report is resolved.
+    const again = await call('POST', `/groups/${group.id}/report`, member.token, {
+      reason: 'spam',
+    });
+    expect(again.statusCode).toBe(204);
+  });
+});
+
 describe('Account plan', () => {
   it('lets administrators set Free or Plus with a reason, and filters by plan', async () => {
     const token = await admin(SUPER, 'Grace', 'Hopper');
@@ -1240,6 +1514,17 @@ describe('Account erasure and groups', () => {
     await call('PATCH', `/groups/${group.id}/members/${moderator.id}`, owner.token, {
       role: 'moderator',
     });
+    // Their reports go with the account; reports about their groups stay.
+    await t.prisma.user.update({ where: { id: moderator.id }, data: { plan: 'PLUS' } });
+    const elsewhere = await createGroup(moderator, { name: 'Pharmacology nights' });
+    expect(
+      (await call('POST', `/groups/${elsewhere.id}/report`, owner.token, { reason: 'spam' }))
+        .statusCode,
+    ).toBe(204);
+    expect(
+      (await call('POST', `/groups/${group.id}/report`, member.token, { reason: 'spam' }))
+        .statusCode,
+    ).toBe(204);
 
     const now = new Date();
     await t.prisma.user.update({ where: { id: owner.id }, data: { status: 'DEACTIVATED' } });
@@ -1260,6 +1545,8 @@ describe('Account erasure and groups', () => {
     expect(detail.memberCount).toBe(2);
     const deleted = await t.prisma.studyGroup.findUniqueOrThrow({ where: { id: alone.id } });
     expect(deleted.status).toBe('DELETED');
+    expect(await t.prisma.groupReport.count({ where: { reporterId: owner.id } })).toBe(0);
+    expect(await t.prisma.groupReport.count({ where: { groupId: group.id } })).toBe(1);
   });
 });
 
@@ -1279,6 +1566,7 @@ describe('Groups documentation', () => {
       '/api/v1/groups/{id}/invitations/{invitationId}': ['delete'],
       '/api/v1/groups/{id}/members/{userId}': ['patch', 'delete'],
       '/api/v1/groups/{id}/transfer': ['post'],
+      '/api/v1/groups/{id}/report': ['post'],
     };
     for (const [path, methods] of Object.entries(expected)) {
       const item = document.paths[path] as Record<string, { tags?: string[] }> | undefined;
@@ -1297,6 +1585,7 @@ describe('Groups documentation', () => {
       '/api/v1/admin/groups/{id}/delete': ['post'],
       '/api/v1/admin/groups/{id}/members/{userId}/remove': ['post'],
       '/api/v1/admin/groups/{id}/transfer': ['post'],
+      '/api/v1/admin/groups/{id}/reports/{reportId}/resolve': ['post'],
     };
     for (const [path, methods] of Object.entries(expected)) {
       const item = document.paths[path] as Record<string, { tags?: string[] }> | undefined;

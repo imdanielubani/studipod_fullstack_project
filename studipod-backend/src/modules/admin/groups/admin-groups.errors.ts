@@ -9,3 +9,13 @@ export const memberNotFound = (): ApiException => groupNotFound('This person isn
 
 export const invalidState = (message: string): ApiException =>
   new ApiException({ status: HttpStatus.CONFLICT, code: CODES.invalidState, message });
+
+export const reportNotFound = (): ApiException =>
+  groupNotFound('We couldn’t find this report about the group.');
+
+export const alreadyResolved = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.alreadyResolved,
+    message: 'This report was already resolved.',
+  });

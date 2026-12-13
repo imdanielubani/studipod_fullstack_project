@@ -4,6 +4,7 @@ import {
   AuditOutcome,
   GroupInvitationStatus,
   GroupMemberRole,
+  GroupReportStatus,
   ModerationCaseStatus,
   StudyGroupEventKind,
   StudyGroupStatus,
@@ -28,13 +29,20 @@ import { AuditLogService } from '../audit-logs/audit-log.service';
 import { referenceDigits } from '../users/admin-users-present';
 import {
   adminEvent,
+  adminGroupReport,
   adminMembers,
   adminReport,
   groupRow,
   type AdminGroupDetail,
   type AdminGroupPage,
 } from './admin-group-views';
-import { groupNotFound, invalidState, memberNotFound } from './admin-groups.errors';
+import {
+  alreadyResolved,
+  groupNotFound,
+  invalidState,
+  memberNotFound,
+  reportNotFound,
+} from './admin-groups.errors';
 import type { AdminGroupsQueryDto } from './dto/admin-groups.dto';
 
 type Admin = AuthenticatedAdministrator;
@@ -46,6 +54,9 @@ const OPEN_CASES: ModerationCaseStatus[] = [
   ModerationCaseStatus.DECIDED,
 ];
 const PERSON = { select: { id: true, firstName: true, lastName: true } } as const;
+const ADMINISTRATOR = {
+  select: { id: true, firstName: true, lastName: true, displayName: true },
+} as const;
 const OWNER = {
   where: { role: GroupMemberRole.OWNER },
   select: { user: PERSON },
@@ -158,9 +169,7 @@ export class AdminGroupsService {
             createdAt: true,
             actor: PERSON,
             subject: PERSON,
-            administrator: {
-              select: { id: true, firstName: true, lastName: true, displayName: true },
-            },
+            administrator: ADMINISTRATOR,
           },
           orderBy: { createdAt: 'desc' },
           take: GROUP_RULES.adminHistoryLimit,
@@ -168,7 +177,7 @@ export class AdminGroupsService {
       },
     });
     if (!group) throw groupNotFound();
-    const [catalogue, cases] = await Promise.all([
+    const [catalogue, cases, groupReports, openGroupReports] = await Promise.all([
       this.catalogue.snapshot(),
       this.prisma.moderationCase.findMany({
         where: aboutGroup([groupId]),
@@ -182,9 +191,27 @@ export class AdminGroupsService {
         },
         orderBy: { createdAt: 'desc' },
       }),
+      this.prisma.groupReport.findMany({
+        where: { groupId },
+        select: {
+          id: true,
+          reason: true,
+          details: true,
+          status: true,
+          createdAt: true,
+          reporter: PERSON,
+          resolvedAt: true,
+          resolvedBy: ADMINISTRATOR,
+          resolutionNote: true,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: GROUP_RULES.adminHistoryLimit,
+      }),
+      this.prisma.groupReport.count({ where: { groupId, status: GroupReportStatus.OPEN } }),
     ]);
     const owner = group.members.filter((member) => member.role === GroupMemberRole.OWNER);
-    const openReportCount = cases.filter((c) => OPEN_CASES.includes(c.status)).length;
+    const openReportCount =
+      cases.filter((c) => OPEN_CASES.includes(c.status)).length + openGroupReports;
     return {
       ...groupRow({ ...group, members: owner }, catalogue, openReportCount),
       description: group.description,
@@ -197,7 +224,50 @@ export class AdminGroupsService {
       deletedAt: group.deletedAt?.toISOString() ?? null,
       history: group.events.map(adminEvent),
       reports: cases.map(adminReport),
+      groupReports: groupReports.map(adminGroupReport),
     };
+  }
+
+  /**
+   * Closes a candidate's report about the group with a note on what was done (also for a
+   * deleted group). The reporter isn't told and the group never learns of it.
+   */
+  async resolveReport(
+    admin: Admin,
+    groupId: string,
+    reportId: string,
+    note: string,
+    context: RequestContext,
+  ): Promise<AdminGroupDetail> {
+    const group = await this.find(groupId);
+    const report = isUuid(reportId)
+      ? await this.prisma.groupReport.findFirst({
+          where: { id: reportId, groupId },
+          select: { status: true },
+        })
+      : null;
+    if (!report) throw reportNotFound();
+    if (report.status !== GroupReportStatus.OPEN) throw alreadyResolved();
+    const { count } = await this.prisma.groupReport.updateMany({
+      where: { id: reportId, groupId, status: GroupReportStatus.OPEN },
+      data: {
+        status: GroupReportStatus.RESOLVED,
+        resolvedById: admin.id,
+        resolvedAt: new Date(),
+        resolutionNote: note,
+      },
+    });
+    if (count === 0) throw alreadyResolved();
+    await this.audit.record({
+      action: ADMIN_GROUPS_AUDIT.reportResolved,
+      outcome: AuditOutcome.SUCCESS,
+      administratorId: admin.id,
+      email: admin.email,
+      context,
+      metadata: { groupId: group.id, name: group.name, reportId, note },
+    });
+    await this.events.groupReportsChanged();
+    return this.detail(groupId);
   }
 
   /** Read-only for its members until restored; Discover hides it. Members are told. */
@@ -406,9 +476,29 @@ export class AdminGroupsService {
     });
   }
 
-  /** Distinct open Moderation cases per group, from reports on messages in its chat. */
+  /**
+   * Per group: distinct open Moderation cases from reports on messages in its chat, plus open
+   * reports about the group itself.
+   */
   private async openReportCounts(groupIds: readonly string[]): Promise<Map<string, number>> {
     if (groupIds.length === 0) return new Map();
+    const [cases, groupReports] = await Promise.all([
+      this.openCases(groupIds),
+      this.prisma.groupReport.groupBy({
+        by: ['groupId'],
+        where: { groupId: { in: [...groupIds] }, status: GroupReportStatus.OPEN },
+        _count: { _all: true },
+      }),
+    ]);
+    const counts = new Map(cases);
+    for (const row of groupReports) {
+      counts.set(row.groupId, (counts.get(row.groupId) ?? 0) + row._count._all);
+    }
+    return counts;
+  }
+
+  /** Distinct open Moderation cases per group, from reports on messages in its chat. */
+  private async openCases(groupIds: readonly string[]): Promise<Map<string, number>> {
     const cases = await this.prisma.moderationCase.findMany({
       where: { status: { in: OPEN_CASES }, ...aboutGroup(groupIds) },
       select: {

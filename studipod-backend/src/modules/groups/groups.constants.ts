@@ -39,6 +39,10 @@ export const GROUP_EVENT_KINDS = [
 ] as const;
 export type GroupEventKind = (typeof GROUP_EVENT_KINDS)[number];
 
+/** A report about a whole group: open until an administrator resolves it. */
+export const GROUP_REPORT_STATUSES = ['open', 'resolved'] as const;
+export type GroupReportStatus = (typeof GROUP_REPORT_STATUSES)[number];
+
 export const GROUP_RULES = {
   nameMin: 3,
   nameMax: 60,
@@ -60,6 +64,10 @@ export const GROUP_RULES = {
   reasonMax: 1000,
   /** Latest history entries and reports on the admin detail page. */
   adminHistoryLimit: 50,
+  /** A candidate's details when reporting a group. */
+  reportDetailsMax: 500,
+  /** An administrator's note when resolving a group report. */
+  resolutionNoteMax: 500,
 } as const;
 
 export const GROUPS_ERROR_CODES = {
@@ -87,6 +95,10 @@ export const GROUPS_ERROR_CODES = {
   removed: 'groups.removed',
   /** The candidate is already in the most groups allowed. */
   membershipLimit: 'groups.membership_limit',
+  /** The owner can't report their own group (they can edit or delete it). */
+  ownerCannotReport: 'groups.owner_cannot_report',
+  /** This person's earlier report about the group is still open. */
+  alreadyReported: 'groups.already_reported',
 } as const;
 
 /** Admin Group Management audit events. Each carries `metadata.groupId`. */
@@ -96,4 +108,5 @@ export const ADMIN_GROUPS_AUDIT = {
   deleted: 'admin.groups.deleted',
   memberRemoved: 'admin.groups.member_removed',
   ownershipTransferred: 'admin.groups.ownership_transferred',
+  reportResolved: 'admin.groups.report_resolved',
 } as const;

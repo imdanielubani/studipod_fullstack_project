@@ -63,6 +63,8 @@ export interface CaseDetail extends CaseRow {
     readonly details: string | null;
     readonly source: ReportSource;
     readonly createdAt: string;
+    /** The study group whose chat the reported messages came from; null otherwise. */
+    readonly group: { readonly id: string; readonly name: string } | null;
   }[];
   readonly subjectStats: {
     readonly earlierReports: number;
@@ -230,6 +232,7 @@ export class AdminModerationQueueService {
             details: true,
             source: true,
             createdAt: true,
+            group: { select: { id: true, name: true } },
             messages: {
               select: { message: { select: { id: true, conversationId: true, createdAt: true } } },
             },
@@ -276,6 +279,7 @@ export class AdminModerationQueueService {
         details: report.details,
         source: report.source as ReportSource,
         createdAt: report.createdAt.toISOString(),
+        group: report.group ? { id: report.group.id, name: report.group.name } : null,
       })),
       subjectStats: stats,
       evidence: {

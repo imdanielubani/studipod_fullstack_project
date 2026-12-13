@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -23,11 +24,20 @@ import {
   type AssignableRole,
   type GroupVisibility,
 } from '../../../modules/groups/groups.constants';
+import {
+  MESSAGE_REPORT_REASONS,
+  type MessageReportReason,
+} from '../../../modules/moderation/moderation.constants';
 
 const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 const EXAM_ID = /^[a-z0-9-]{1,120}$/;
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
+const emptyToUndefined = ({ value }: TransformFnParams): unknown => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
 
 export class DiscoverGroupsQueryDto {
   @ApiPropertyOptional({
@@ -156,4 +166,30 @@ export class TransferGroupDto {
   @ApiProperty({ example: ID, description: 'A member of the group: the new owner.' })
   @IsUUID('all')
   userId!: string;
+}
+
+export class ReportGroupDto {
+  @ApiProperty({ enum: MESSAGE_REPORT_REASONS, example: 'spam' })
+  @IsIn(MESSAGE_REPORT_REASONS)
+  reason!: MessageReportReason;
+
+  @ApiPropertyOptional({
+    example: 'The group only advertises paid courses.',
+    maxLength: GROUP_RULES.reportDetailsMax,
+    description: 'What happened. Required when the reason is "other".',
+  })
+  @IsOptional()
+  @Transform(emptyToUndefined)
+  @IsString()
+  @MaxLength(GROUP_RULES.reportDetailsMax)
+  details?: string;
+
+  @ApiPropertyOptional({
+    example: false,
+    default: false,
+    description: 'Also leave the group (members only; ignored for anyone else).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  alsoLeave?: boolean;
 }

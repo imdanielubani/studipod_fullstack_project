@@ -81,6 +81,11 @@ export interface MessageView {
   readonly editedAt: string | null;
   readonly replyTo: ReplyView | null;
   readonly reactions: ReactionView[];
+  /**
+   * In a study group's chat: this person blocked the sender. Never says whether the sender
+   * blocked them. False in one-to-one conversations and on their own messages.
+   */
+  readonly senderBlockedByYou: boolean;
 }
 
 /** The columns a message view is drawn from. */
@@ -120,6 +125,8 @@ export interface MessageDetails {
   readonly groupOf: ReadonlyMap<string, string>;
   /** Senders in group chats, keyed "groupId:userId". */
   readonly senders: ReadonlyMap<string, MessageSenderView>;
+  /** Senders this person blocked (one direction only). */
+  readonly blockedByMe: ReadonlySet<string>;
 }
 
 const NO_DETAILS: MessageDetails = {
@@ -130,6 +137,7 @@ const NO_DETAILS: MessageDetails = {
   receiptsOff: new Set(),
   groupOf: new Map(),
   senders: new Map(),
+  blockedByMe: new Set(),
 };
 
 /** Longest quoted text in a reply; the rest is cut with "…". */
@@ -204,6 +212,7 @@ export function messageView(
         }
       : null,
     reactions: gone ? [] : reactionViews(details.reactions.get(row.id) ?? [], userId),
+    senderBlockedByYou: groupId !== undefined && !fromMe && details.blockedByMe.has(row.senderId),
   };
 }
 
@@ -252,6 +261,7 @@ export async function loadDetails(
     attachments: new Map(attachments.map((row) => [row.messageId, row])),
     links,
     receiptsOff: NO_DETAILS.receiptsOff,
+    blockedByMe: NO_DETAILS.blockedByMe,
     ...(await groupSenders(prisma, storage, rows, quoted)),
   };
 }
@@ -317,14 +327,37 @@ export async function messageViews(
   rows: readonly MessageRow[],
   userId: string,
 ): Promise<MessageView[]> {
-  const [details, receiptsOff] = await Promise.all([
+  const [details, receiptsOff, blockedByMe] = await Promise.all([
     loadDetails(prisma, storage, rows),
     receiptsOffIn(
       prisma,
       rows.map((row) => row.conversationId),
     ),
+    blockedByMeIn(
+      prisma,
+      userId,
+      rows.map((row) => row.senderId),
+    ),
   ]);
-  return rows.map((row) => messageView(row, userId, { ...details, receiptsOff }));
+  return rows.map((row) => messageView(row, userId, { ...details, receiptsOff, blockedByMe }));
+}
+
+/**
+ * Of these senders, the ones this person blocked, in one query. One direction only: whether
+ * someone blocked this person is never revealed.
+ */
+export async function blockedByMeIn(
+  prisma: Pick<PrismaService, 'userBlock'>,
+  userId: string,
+  senderIds: readonly string[],
+): Promise<Set<string>> {
+  const ids = [...new Set(senderIds)].filter((id) => id !== userId);
+  if (ids.length === 0) return new Set();
+  const blocks = await prisma.userBlock.findMany({
+    where: { blockerId: userId, blockedId: { in: ids } },
+    select: { blockedId: true },
+  });
+  return new Set(blocks.map((block) => block.blockedId));
 }
 
 /**

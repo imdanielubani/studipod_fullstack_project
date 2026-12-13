@@ -248,6 +248,15 @@ describe('Realtime gateway', () => {
     expect(await summary).toEqual({ open: 0 });
   });
 
+  it('puts admins with groups.view in the groups room', async () => {
+    const token = await adminToken();
+    const admin = connect('/admin', token);
+    await connected(admin);
+    const summary = next<{ openReports: number }>(admin, 'groups:summary');
+    await t.app.get(NotificationEvents, { strict: false }).groupReportsChanged();
+    expect(await summary).toEqual({ openReports: 0 });
+  });
+
   it('passes typing to the other person only, at most every two seconds', async () => {
     const daniel = await candidate('Daniel', 'Ubani');
     const chiamaka = await candidate('Chiamaka', 'Eze');

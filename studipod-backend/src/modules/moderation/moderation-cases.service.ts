@@ -22,6 +22,8 @@ export interface CandidateReport {
   readonly source: 'partners' | 'messages' | 'groups';
   /** Reported messages; a report with messages opens or joins a "messages" case. */
   readonly messageIds: readonly string[];
+  /** The study group whose chat the messages came from (source "groups"). */
+  readonly groupId?: string | null;
 }
 
 export interface AdminReport {
@@ -55,6 +57,7 @@ export class ModerationCasesService {
         reason: REASON_TO_DB[report.reason],
         details: report.details,
         source: report.source,
+        groupId: report.groupId ?? null,
         caseId,
         createdAt: now,
         messages: {

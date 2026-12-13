@@ -436,6 +436,14 @@ export class NotificationEvents {
     });
   }
 
+  /** A group report was sent or resolved: the Groups badge of every admin with groups.view. */
+  async groupReportsChanged(): Promise<void> {
+    await this.safely('group reports summary', async () => {
+      const open = await this.prisma.groupReport.count({ where: { status: 'OPEN' } });
+      this.realtime.groupsSummary(open);
+    });
+  }
+
   private async everyConversationUpdated(userId: string): Promise<void> {
     const rows = await this.prisma.conversationMember.findMany({
       where: { userId },

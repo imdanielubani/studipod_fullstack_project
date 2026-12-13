@@ -17,6 +17,8 @@ export const ROOMS = {
   adminModeration: 'admin:moderation',
   /** Admins holding notifications.view (a subset of admin:broadcast). */
   adminNotifications: 'admin:notifications',
+  /** Admins holding groups.view. */
+  adminGroups: 'admin:groups',
 } as const;
 
 export interface MessageEventPayload {
@@ -61,6 +63,11 @@ export interface NotificationFailedPayload {
   readonly deliveryId: string;
 }
 
+/** Group reports still open, across every group (the Groups badge). */
+export interface GroupsSummaryPayload {
+  readonly openReports: number;
+}
+
 /** Every server-to-client event, by namespace. */
 export interface ChatEvents {
   'message:created': MessageEventPayload;
@@ -84,6 +91,7 @@ export interface NotificationEvents {
 export interface AdminEvents {
   'moderation:summary': ModerationSummaryPayload;
   'notifications:failed': NotificationFailedPayload;
+  'groups:summary': GroupsSummaryPayload;
 }
 
 /** The message a bad or expired token gets as connect_error. */

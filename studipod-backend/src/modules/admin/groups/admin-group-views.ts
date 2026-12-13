@@ -1,6 +1,7 @@
 import type { CatalogueSnapshot } from '../../catalogue/catalogue-snapshot';
 import {
   type GroupMemberRole,
+  type GroupReportStatus as DbGroupReportStatus,
   type ModerationCaseStatus,
   type ModerationSeverity,
   type StudyGroupEventKind,
@@ -17,6 +18,7 @@ import {
 } from '../../groups/group-rules';
 import type {
   GroupEventKind,
+  GroupReportStatus,
   GroupRole,
   GroupStatus,
   GroupVisibility,
@@ -44,7 +46,10 @@ export interface AdminGroupRow {
   readonly owner: AdminGroupPerson | null;
   readonly memberCount: number;
   readonly memberLimit: number;
-  /** Moderation cases still open about messages in the group chat. */
+  /**
+   * Moderation cases still open about messages in the group chat, plus open reports about
+   * the group itself.
+   */
   readonly openReportCount: number;
   readonly createdAt: string;
 }
@@ -85,6 +90,25 @@ export interface AdminGroupReport {
   readonly createdAt: string;
 }
 
+/** An administrator as other admins see them. */
+export interface AdminRef {
+  readonly id: string;
+  readonly fullName: string;
+}
+
+/** A candidate's report about the whole group. The group never learns who sent it. */
+export interface AdminGroupReportItem {
+  readonly id: string;
+  readonly reason: ReportReason;
+  readonly details: string | null;
+  readonly status: GroupReportStatus;
+  readonly createdAt: string;
+  readonly reporter: AdminGroupPerson;
+  readonly resolvedAt: string | null;
+  readonly resolvedBy: AdminRef | null;
+  readonly resolutionNote: string | null;
+}
+
 export interface AdminGroupDetail extends AdminGroupRow {
   readonly description: string | null;
   readonly members: readonly AdminGroupMember[];
@@ -94,6 +118,8 @@ export interface AdminGroupDetail extends AdminGroupRow {
   readonly deletedAt: string | null;
   readonly history: readonly AdminGroupEvent[];
   readonly reports: readonly AdminGroupReport[];
+  /** Reports about the group itself, newest first. */
+  readonly groupReports: readonly AdminGroupReportItem[];
 }
 
 export interface PersonRow {
@@ -161,6 +187,20 @@ export function adminMembers(
     );
 }
 
+interface NamedAdministrator {
+  readonly id: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly displayName: string | null;
+}
+
+function adminRef(admin: NamedAdministrator): AdminRef {
+  return {
+    id: admin.id,
+    fullName: admin.displayName ?? `${admin.firstName} ${admin.lastName}`.trim(),
+  };
+}
+
 export function adminEvent(row: {
   id: string;
   kind: StudyGroupEventKind;
@@ -168,25 +208,13 @@ export function adminEvent(row: {
   createdAt: Date;
   actor: PersonRow | null;
   subject: PersonRow | null;
-  administrator: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    displayName: string | null;
-  } | null;
+  administrator: NamedAdministrator | null;
 }): AdminGroupEvent {
   return {
     id: row.id,
     kind: EVENT_TO_API[row.kind],
     actor: row.actor ? adminPerson(row.actor) : null,
-    administrator: row.administrator
-      ? {
-          id: row.administrator.id,
-          fullName:
-            row.administrator.displayName ??
-            `${row.administrator.firstName} ${row.administrator.lastName}`.trim(),
-        }
-      : null,
+    administrator: row.administrator ? adminRef(row.administrator) : null,
     subject: row.subject ? adminPerson(row.subject) : null,
     reason: row.reason,
     at: row.createdAt.toISOString(),
@@ -216,5 +244,29 @@ export function adminReport(row: {
     reason: REASON_FROM_DB[row.reason],
     severity: row.severity.toLowerCase(),
     createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function adminGroupReport(row: {
+  id: string;
+  reason: UserReportReason;
+  details: string | null;
+  status: DbGroupReportStatus;
+  createdAt: Date;
+  reporter: PersonRow;
+  resolvedAt: Date | null;
+  resolvedBy: NamedAdministrator | null;
+  resolutionNote: string | null;
+}): AdminGroupReportItem {
+  return {
+    id: row.id,
+    reason: REASON_FROM_DB[row.reason],
+    details: row.details,
+    status: row.status === 'RESOLVED' ? 'resolved' : 'open',
+    createdAt: row.createdAt.toISOString(),
+    reporter: adminPerson(row.reporter),
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    resolvedBy: row.resolvedBy ? adminRef(row.resolvedBy) : null,
+    resolutionNote: row.resolutionNote,
   };
 }

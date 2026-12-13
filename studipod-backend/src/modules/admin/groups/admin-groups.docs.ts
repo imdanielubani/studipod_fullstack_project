@@ -8,7 +8,7 @@ export const ADMIN_GROUPS_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: 'VALIDATION_FAILED',
     message: 'Some fields are missing or invalid.',
-    when: 'A filter isn’t offered, the search is over 100 characters, or the reason is empty or over 1000 characters. `details[]` names the field.',
+    when: 'A filter isn’t offered, the search is over 100 characters, the reason is empty or over 1000 characters, or a resolution note is empty or over 500 characters. `details[]` names the field.',
   },
   unauthenticated: ADMIN_EMAILS_DOC_ERRORS.unauthenticated,
   rateLimited: ADMIN_EMAILS_DOC_ERRORS.rateLimited,
@@ -23,12 +23,18 @@ export const ADMIN_GROUPS_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: 'NOT_FOUND',
     message: 'We couldn’t find this group.',
-    when: 'Unknown or malformed group id, or the person isn’t in the group.',
+    when: 'Unknown or malformed group id, the person isn’t in the group, or the report isn’t about this group.',
   },
   invalidState: {
     status: HttpStatus.CONFLICT,
     code: CODES.invalidState,
     message: 'This can’t be done in the group’s current state.',
     when: 'Suspending a group that isn’t active, restoring one that isn’t suspended, changing a deleted group, removing the owner (change the owner first) or making the owner the owner again.',
+  },
+  alreadyResolved: {
+    status: HttpStatus.CONFLICT,
+    code: CODES.alreadyResolved,
+    message: 'This report was already resolved.',
+    when: 'Resolving a group report that is already resolved.',
   },
 } as const satisfies Record<string, DocumentedError>;

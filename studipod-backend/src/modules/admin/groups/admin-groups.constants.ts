@@ -7,4 +7,6 @@ export const ADMIN_GROUP_VISIBILITIES = GROUP_VISIBILITIES;
 
 export const ADMIN_GROUPS_ERROR_CODES = {
   invalidState: 'admin_groups.invalid_state',
+  /** The group report was already resolved. */
+  alreadyResolved: 'admin_groups.already_resolved',
 } as const;

@@ -90,6 +90,10 @@ export class RealtimePublisher {
     this.send(NAMESPACES.admin, [ROOMS.adminModeration], 'moderation:summary', { open });
   }
 
+  groupsSummary(openReports: number): void {
+    this.send(NAMESPACES.admin, [ROOMS.adminGroups], 'groups:summary', { openReports });
+  }
+
   notificationFailed(deliveryId: string): void {
     this.send(NAMESPACES.admin, [ROOMS.adminNotifications], 'notifications:failed', {
       deliveryId,

@@ -133,6 +133,12 @@ class LastMessageDoc {
     description: 'Who sent it, in a study group’s chat. Null in one-to-one conversations.',
   })
   sender!: MessageSenderDoc | null;
+  @ApiProperty({
+    example: false,
+    description:
+      'In a study group’s chat: the candidate blocked its sender (the app can hide or collapse it). Only ever says whether the candidate blocked them, never the other way round. False in one-to-one conversations and on the candidate’s own messages.',
+  })
+  senderBlockedByYou!: boolean;
 }
 
 class RequestDoc {
@@ -290,6 +296,12 @@ export class MessageDoc {
     description: 'Emojis on it, in the order they are offered. Empty when removed or deleted.',
   })
   reactions!: ReactionDoc[];
+  @ApiProperty({
+    example: false,
+    description:
+      'In a study group’s chat: the candidate blocked its sender (the app can hide or collapse it). Only ever says whether the candidate blocked them, never the other way round. False in one-to-one conversations and on the candidate’s own messages.',
+  })
+  senderBlockedByYou!: boolean;
 }
 
 export class MessagePageDoc {

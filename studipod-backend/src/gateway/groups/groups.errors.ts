@@ -103,3 +103,17 @@ export const membershipLimit = (): ApiException =>
     message: `You can be in up to ${GROUP_RULES.maxMemberships} study groups. Leave one first.`,
     meta: { limit: GROUP_RULES.maxMemberships },
   });
+
+export const ownerCannotReport = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.ownerCannotReport,
+    message: 'You own this group, so you can’t report it. You can edit or delete it instead.',
+  });
+
+export const alreadyReported = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.alreadyReported,
+    message: 'You already reported this group. We’re looking into it.',
+  });

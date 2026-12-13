@@ -28,7 +28,7 @@ import type {
 } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import { cityOf, initialsOf, professionOf } from '../partners/partner-views';
-import { receiptsOffIn, type MessageSenderView } from './message-views';
+import { blockedByMeIn, receiptsOffIn, type MessageSenderView } from './message-views';
 
 export interface MessagePersonView {
   readonly id: string;
@@ -73,6 +73,11 @@ export interface ConversationView {
     readonly attachment: FileSummaryView | null;
     /** Who sent it, in a study group's chat; null in one-to-one conversations. */
     readonly sender: MessageSenderView | null;
+    /**
+     * In a study group's chat: this person blocked the sender (one direction only). False in
+     * one-to-one conversations and on their own messages.
+     */
+    readonly senderBlockedByYou: boolean;
   } | null;
   readonly unreadCount: number;
   readonly isMarkedUnread: boolean;
@@ -300,6 +305,7 @@ export class ConversationViewsService {
                         fileName: last.attachmentName ?? '',
                       }),
                 sender: null,
+                senderBlockedByYou: false,
               }
             : null,
           unreadCount: unread.get(row.id) ?? 0,
@@ -356,12 +362,18 @@ export class ConversationViewsService {
     ]);
     const groupOf = new Map(groups.map((group) => [group.id, group]));
     const mine = new Map<string, MemberRow>(myMembers.map((m) => [m.conversationId, m]));
-    const senders = await this.senders(
-      [...lastMessages.values()].flatMap((last) => {
-        const row = rows.find((candidate) => candidate.id === last.conversationId);
-        return row?.groupId ? [{ groupId: row.groupId, userId: last.senderId }] : [];
-      }),
-    );
+    const lastSenders = [...lastMessages.values()].flatMap((last) => {
+      const row = rows.find((candidate) => candidate.id === last.conversationId);
+      return row?.groupId ? [{ groupId: row.groupId, userId: last.senderId }] : [];
+    });
+    const [senders, blockedByMe] = await Promise.all([
+      this.senders(lastSenders),
+      blockedByMeIn(
+        this.prisma,
+        userId,
+        lastSenders.map((pair) => pair.userId),
+      ),
+    ]);
     return rows.flatMap((row): ConversationView[] => {
       const group = row.groupId ? groupOf.get(row.groupId) : undefined;
       const state = mine.get(row.id);
@@ -404,6 +416,7 @@ export class ConversationViewsService {
                         fileName: last.attachmentName ?? '',
                       }),
                 sender: senders.get(`${group.id}:${last.senderId}`) ?? null,
+                senderBlockedByYou: last.senderId !== userId && blockedByMe.has(last.senderId),
               }
             : null,
           unreadCount: unread.get(row.id) ?? 0,

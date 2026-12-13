@@ -64,6 +64,7 @@ interface Conversation {
     status: string | null;
     isDeleted: boolean;
     attachment: { kind: string; name: string } | null;
+    senderBlockedByYou: boolean;
   } | null;
   unreadCount: number;
   isMarkedUnread: boolean;
@@ -263,7 +264,12 @@ describe('Messages', () => {
     expect(theirs.items[0]).toMatchObject({
       unreadCount: 1,
       isNewPartner: false,
-      lastMessage: { text: 'Are we still on for 7pm?', fromMe: false, status: null },
+      lastMessage: {
+        text: 'Are we still on for 7pm?',
+        fromMe: false,
+        status: null,
+        senderBlockedByYou: false,
+      },
     });
     // Chidi's app loaded the list: delivered.
     expect((await thread(amara, id)).items[0]?.status).toBe('delivered');
@@ -423,6 +429,9 @@ describe('Messages', () => {
       expect(refused.statusCode).toBe(403);
     }
     expect(JSON.stringify(await list(chidi))).not.toContain('blocked');
+    // senderBlockedByYou is for study group chats only; one-to-one chats never set it.
+    expect((await thread(amara, id)).items[0]).toMatchObject({ senderBlockedByYou: false });
+    expect((await list(amara)).items[0]?.lastMessage?.senderBlockedByYou).toBe(false);
   });
 
   it('checks the text and limits sending to 30 a minute', async () => {

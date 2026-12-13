@@ -91,6 +91,7 @@ model Administrator {
   reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
   groupEvents           StudyGroupEvent[]
   groupRemovals         GroupRemoval[]
+  groupReportsResolved  GroupReport[]
 
   @@map("administrators")
 }
@@ -416,6 +417,7 @@ model User {
   groupEventsAbout    StudyGroupEvent[]          @relation("GroupEventSubject")
   groupRemovals       GroupRemoval[]             @relation("GroupRemoved")
   groupRemovalsMade   GroupRemoval[]             @relation("GroupRemover")
+  groupReportsMade    GroupReport[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -1105,15 +1107,19 @@ model UserReport {
   status     UserReportStatus @default(OPEN)
   /// The Moderation case the report belongs to (several reports can share one).
   caseId     String?          @map("case_id") @db.Uuid
+  /// The study group whose chat the reported messages came from (source "groups").
+  groupId    String?          @map("group_id") @db.Uuid
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   reporter User?               @relation("ReportMadeBy", fields: [reporterId], references: [id], onDelete: Cascade)
   openedBy Administrator?      @relation(fields: [openedById], references: [id], onDelete: SetNull)
   reported User                @relation("ReportAgainst", fields: [reportedId], references: [id], onDelete: Cascade)
   case     ModerationCase?     @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  group    StudyGroup?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
   messages UserReportMessage[]
 
   @@index([caseId])
+  @@index([groupId])
   @@index([reportedId, status])
   @@index([reporterId])
   @@index([createdAt])
@@ -1990,6 +1996,8 @@ model StudyGroup {
   invitations  GroupInvitation[]
   events       StudyGroupEvent[]
   removals     GroupRemoval[]
+  reports      GroupReport[]
+  userReports  UserReport[]
 
   @@index([status, visibility, examId])
   @@index([createdById])
@@ -2085,4 +2093,39 @@ model StudyGroupEvent {
   @@index([administratorId])
   @@index([subjectId])
   @@map("study_group_events")
+}
+
+enum GroupReportStatus {
+  OPEN
+  /// An administrator looked into it and wrote what was done.
+  RESOLVED
+}
+
+/// A candidate reporting a whole study group (its name, about or purpose). Confidential: the
+/// group never learns who reported it. One open report per person per group.
+model GroupReport {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  groupId        String            @map("group_id") @db.Uuid
+  reporterId     String            @map("reporter_id") @db.Uuid
+  /// Spam, harassment, offensive or other only.
+  reason         UserReportReason
+  /// Required when the reason is "other".
+  details        String?           @db.VarChar(500)
+  status         GroupReportStatus @default(OPEN)
+  resolvedById   String?           @map("resolved_by_id") @db.Uuid
+  resolvedAt     DateTime?         @map("resolved_at") @db.Timestamptz(3)
+  /// The administrator's note on what was done. Never shown to candidates.
+  resolutionNote String?           @map("resolution_note") @db.VarChar(500)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group      StudyGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  reporter   User           @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy Administrator? @relation(fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([groupId, status])
+  @@index([reporterId])
+  @@index([resolvedById])
+  // Raw SQL in 20261213190000_group_reports: a partial unique index allows one OPEN report
+  // per person per group (group_reports_open_key).
+  @@map("group_reports")
 }

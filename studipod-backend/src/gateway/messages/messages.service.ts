@@ -638,6 +638,7 @@ export class MessagesService {
         details: body.details ?? null,
         source: isDirect(row) ? 'messages' : 'groups',
         messageIds,
+        groupId: row.groupId,
       });
       if (body.alsoBlock) await blockIn(tx, userId, partnerId, 'messages');
     });
