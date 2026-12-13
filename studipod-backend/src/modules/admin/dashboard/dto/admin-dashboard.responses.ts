@@ -73,6 +73,11 @@ export class DashboardNowDoc {
   openTickets?: CountDoc;
 }
 
+export class StudyGroupsDoc extends CountDoc {
+  @ApiProperty({ example: 2, description: 'Of those, suspended by StudiPod.' })
+  suspended!: number;
+}
+
 export class DashboardKpisDoc {
   @ApiPropertyOptional({ type: TotalUsersDoc, description: 'Needs users.view.' })
   totalUsers?: TotalUsersDoc;
@@ -105,6 +110,12 @@ export class DashboardKpisDoc {
 
   @ApiPropertyOptional({ type: UntrackedDoc, description: 'Needs video.view.' })
   videoMinutes?: UntrackedDoc;
+
+  @ApiPropertyOptional({
+    type: StudyGroupsDoc,
+    description: 'Study groups that exist now (active or suspended). Needs groups.view.',
+  })
+  studyGroups?: StudyGroupsDoc;
 
   @ApiPropertyOptional({ type: OpenTicketsDoc, description: 'Needs tickets.view.' })
   openTickets?: OpenTicketsDoc;

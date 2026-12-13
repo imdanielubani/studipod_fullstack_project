@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ChatPresence } from '../../websocket/presence';
-import { otherMember } from '../conversations/conversation-pair';
+import { isDirect, otherMember } from '../conversations/conversation-pair';
 
 /** Online status as Messages shows it: "Online", else "Last seen …" (null when never seen). */
 export interface PresenceView {
@@ -86,20 +86,22 @@ export class MessagePresenceService {
       },
       select: { userAId: true, userBId: true },
     });
-    return [...new Set(rows.map((row) => otherMember(row, userId)))];
+    // Study group chats show no online status, so their members aren't told.
+    return [...new Set(rows.filter(isDirect).map((row) => otherMember(row, userId)))];
   }
 
   /**
    * Who hears that `userId` is typing in `conversationId`: the other person, when both are in
    * it, they are still partners (or accepted a message request) and neither blocked the
-   * other. Null otherwise, so a request waiting for an answer shows no typing.
+   * other. Null otherwise, so a request waiting for an answer shows no typing. Study group
+   * chats have no typing (they have no pair).
    */
   async typingRecipient(userId: string, conversationId: string): Promise<string | null> {
     const row = await this.prisma.conversation.findFirst({
       where: { id: conversationId, OR: [{ userAId: userId }, { userBId: userId }] },
       select: { userAId: true, userBId: true, acceptedAt: true },
     });
-    if (!row) return null;
+    if (!row || !isDirect(row)) return null;
     const otherId = otherMember(row, userId);
     const [partnership, blocks] = await Promise.all([
       this.prisma.partnership.findFirst({

@@ -107,6 +107,7 @@ describe('POST /api/v1/auth/refresh (splash screen)', () => {
       emailVerified: true,
       onboardingCompleted: false,
       homeIntroSeen: false,
+      plan: 'free',
     });
     expect(new Date(data.accessTokenExpiresAt).getTime()).toBeGreaterThan(Date.now());
 

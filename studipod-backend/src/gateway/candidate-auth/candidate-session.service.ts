@@ -8,6 +8,7 @@ import { generateOpaqueToken, hmacDigest } from '../../common/utils/secure-token
 import { jwtConfig } from '../../config/jwt.config';
 import { PrismaService } from '../../database/prisma.service';
 import { UserStatus, type User, type UserSession } from '../../database/prisma/generated/client';
+import { PLAN_TO_API, type PlanValue } from '../../modules/users/account-plan';
 import { REDIS_CLIENT } from '../../shared/redis/redis.module';
 import {
   CANDIDATE_AUTH_RULES,
@@ -24,6 +25,8 @@ export interface CandidateView {
   readonly emailVerified: boolean;
   readonly onboardingCompleted: boolean;
   readonly homeIntroSeen: boolean;
+  /** Free or Plus (set by administrators until billing exists). */
+  readonly plan: PlanValue;
 }
 
 export function candidateView(user: User): CandidateView {
@@ -35,6 +38,7 @@ export function candidateView(user: User): CandidateView {
     emailVerified: user.emailVerifiedAt !== null,
     onboardingCompleted: user.onboardingCompletedAt !== null,
     homeIntroSeen: user.homeIntroSeenAt !== null,
+    plan: PLAN_TO_API[user.plan],
   };
 }
 

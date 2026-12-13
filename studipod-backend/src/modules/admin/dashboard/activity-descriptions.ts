@@ -52,7 +52,24 @@ const USER_LINES: Record<string, string> = {
   'admin.users.contact_shown': 'Viewed the contact details of',
   'admin.users.deactivation_approved': 'Closed the account of',
   'admin.users.deactivation_declined': 'Declined the deactivation request of',
+  'admin.users.plan_changed': 'Changed the plan of',
 };
+
+const GROUP_LINES: Record<string, string> = {
+  'admin.groups.suspended': 'Suspended the study group',
+  'admin.groups.restored': 'Restored the study group',
+  'admin.groups.deleted': 'Deleted the study group',
+  'admin.groups.member_removed': 'Removed a member from the study group',
+  'admin.groups.ownership_transferred': 'Changed the owner of the study group',
+};
+
+/** "Suspended the study group Final FRCA, Sep 2027". */
+function groupLine(action: string, metadata: Metadata): string | null {
+  const doing = GROUP_LINES[action];
+  if (!doing) return null;
+  const name = text(metadata, 'name');
+  return name ? `${doing} ${name}` : doing;
+}
 
 const EMAIL_IMAGE_LINES: Record<string, string> = {
   'admin.emails.logo_updated': 'Changed the email logo',
@@ -163,6 +180,7 @@ export function describeActivity(
   const booking = BOOKING_LINES[action];
   if (booking) return booking;
   if (action.startsWith('admin.moderation.')) return moderationLine(action, metadata);
+  if (action.startsWith('admin.groups.')) return groupLine(action, metadata);
   return null;
 }
 
@@ -180,4 +198,5 @@ export const ACTIVITY_ACTIONS = [
   'admin.matching.settings_updated',
   ...Object.keys(BOOKING_LINES),
   ...Object.keys(MODERATION_LINES),
+  ...Object.keys(GROUP_LINES),
 ] as const;

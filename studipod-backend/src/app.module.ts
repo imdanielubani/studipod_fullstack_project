@@ -16,6 +16,7 @@ import { AdminCatalogueModule } from './modules/admin/catalogue/admin-catalogue.
 import { AdminDashboardModule } from './modules/admin/dashboard/admin-dashboard.module';
 import { AdminEmailsModule } from './modules/admin/emails/admin-emails.module';
 import { AdminBookingsModule } from './modules/admin/bookings/admin-bookings.module';
+import { AdminGroupsModule } from './modules/admin/groups/admin-groups.module';
 import { AdminModerationModule } from './modules/admin/moderation/admin-moderation.module';
 import { AdminNotificationsModule } from './modules/admin/notifications/admin-notifications.module';
 import { AdminMatchingModule } from './modules/admin/matching/admin-matching.module';
@@ -59,6 +60,7 @@ const MS_PER_SECOND = 1000;
     AdminEmailsModule,
     AdminMatchingModule,
     AdminBookingsModule,
+    AdminGroupsModule,
     AdminModerationModule,
     AdminNotificationsModule,
     AuthenticationModule,

@@ -41,6 +41,8 @@ export interface ContentLookups {
   readonly sessions: ReadonlyMap<string, SessionFacts>;
   readonly messages: ReadonlyMap<string, MessageFacts>;
   readonly timeZones: ReadonlyMap<string, string | null>;
+  /** Study group names by id. */
+  readonly groups?: ReadonlyMap<string, string>;
 }
 
 const PERSON_SELECT = {
@@ -99,7 +101,10 @@ export class NotificationContentService {
     const people = new Set<string>();
     const sessions = new Set<string>();
     const messages = new Set<string>();
+    const groups = new Set<string>();
     for (const item of items) {
+      const groupId = str(item.data.groupId);
+      if (groupId) groups.add(groupId);
       people.add(item.userId);
       const actorId = str(item.data.actorId);
       if (actorId) people.add(actorId);
@@ -109,7 +114,7 @@ export class NotificationContentService {
       if (messageId) messages.add(messageId);
     }
     const readers = [...new Set(items.map((item) => item.userId))];
-    const [personRows, sessionRows, messageRows, onboarding] = await Promise.all([
+    const [personRows, sessionRows, messageRows, onboarding, groupRows] = await Promise.all([
       this.prisma.user.findMany({ where: { id: { in: [...people] } }, select: PERSON_SELECT }),
       sessions.size === 0
         ? Promise.resolve([])
@@ -133,12 +138,19 @@ export class NotificationContentService {
         where: { userId: { in: readers } },
         select: { userId: true, answers: true },
       }),
+      groups.size === 0
+        ? Promise.resolve([])
+        : this.prisma.studyGroup.findMany({
+            where: { id: { in: [...groups] } },
+            select: { id: true, name: true },
+          }),
     ]);
     return {
       people: new Map(personRows.map((row) => [row.id, row])),
       sessions: new Map(sessionRows.map((row) => [row.id, row])),
       messages: new Map(messageRows.map((row) => [row.id, row])),
       timeZones: new Map(onboarding.map((row) => [row.userId, timeZoneOf(row.answers)])),
+      groups: new Map(groupRows.map((row) => [row.id, row.name])),
     };
   }
 
@@ -177,6 +189,9 @@ export class NotificationContentService {
           ? ''
           : messagePreview(previewText(message), NOTIFICATION_RULES.messagePreviewMax);
     }
+    const groupId = str(item.data.groupId);
+    const groupName = groupId ? lookups.groups?.get(groupId) : undefined;
+    if (groupName) data.groupName = groupName;
     const count = item.data.count;
     if (typeof count === 'number' || typeof count === 'string') data.count = String(count);
     return { data, actor };

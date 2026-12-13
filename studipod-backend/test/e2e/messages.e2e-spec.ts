@@ -837,6 +837,8 @@ describe('Messages', () => {
     expect(reply.replyTo).toEqual({
       id: question.id,
       fromMe: false,
+      // Only study group chats name the sender.
+      sender: null,
       text: 'Shall we do Physiology next?',
       attachment: null,
       isRemoved: false,
@@ -862,6 +864,7 @@ describe('Messages', () => {
     expect((await thread(amara, id)).items.at(-1)?.replyTo).toEqual({
       id: question.id,
       fromMe: false,
+      sender: null,
       text: null,
       attachment: null,
       isRemoved: false,

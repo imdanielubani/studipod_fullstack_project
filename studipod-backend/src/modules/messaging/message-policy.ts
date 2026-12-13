@@ -16,7 +16,10 @@ export const POLICY_FROM_API: Record<MessagePolicyValue, MessagePolicy> = {
   partners: MessagePolicy.PARTNERS,
 };
 
-/** Whether someone's setting lets a non-partner send them a request (no study groups yet). */
-export function acceptsRequests(policy: MessagePolicy): boolean {
-  return policyAllowsRequest(POLICY_TO_API[policy], { studyGroup: false });
+/**
+ * Whether someone's setting lets a non-partner send them a request. `sharesGroup`: the two
+ * are both members of an active study group (only `partnersGroups` looks at it).
+ */
+export function acceptsRequests(policy: MessagePolicy, sharesGroup = false): boolean {
+  return policyAllowsRequest(POLICY_TO_API[policy], { studyGroup: sharesGroup });
 }

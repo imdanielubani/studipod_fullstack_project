@@ -9,6 +9,9 @@ import {
   type AttachmentView,
   type FileSummaryView,
 } from '../../modules/messaging/message-attachment-views';
+import { ROLE_TO_API } from '../../modules/groups/group-rules';
+import type { GroupRole } from '../../modules/groups/groups.constants';
+import { fullName } from '../../modules/matching/matching-pool.service';
 import { deliveryStatus } from '../../modules/messaging/message-rules';
 import {
   MESSAGING_RULES as RULES,
@@ -25,10 +28,23 @@ export {
   type FileSummaryView,
 };
 
+/** Who sent a message in a study group's chat, with their role there now. */
+export interface MessageSenderView {
+  readonly id: string;
+  readonly fullName: string;
+  readonly firstName: string;
+  readonly initials: string;
+  readonly avatarUrl: string | null;
+  /** Null when they are no longer in the group. */
+  readonly role: GroupRole | null;
+}
+
 /** The message a reply quotes. Its text is null when it was removed or deleted for everyone. */
 export interface ReplyView {
   readonly id: string;
   readonly fromMe: boolean;
+  /** Who wrote it, in a study group's chat; null in one-to-one conversations. */
+  readonly sender: MessageSenderView | null;
   readonly text: string | null;
   /** The file it carried; null when it had none or is gone. */
   readonly attachment: FileSummaryView | null;
@@ -46,6 +62,8 @@ export interface ReactionView {
 export interface MessageView {
   readonly id: string;
   readonly fromMe: boolean;
+  /** Who sent it, in a study group's chat; null in one-to-one conversations. */
+  readonly sender: MessageSenderView | null;
   /**
    * Null when StudiPod removed it or the sender deleted it for everyone. Empty when it is a
    * file without a caption.
@@ -98,6 +116,10 @@ export interface MessageDetails {
   readonly links: ReadonlyMap<string, SignedLink>;
   /** Conversations where "Seen" isn't shown: either person turned read receipts off. */
   readonly receiptsOff: ReadonlySet<string>;
+  /** Study group chats among the messages' conversations: conversation id to group id. */
+  readonly groupOf: ReadonlyMap<string, string>;
+  /** Senders in group chats, keyed "groupId:userId". */
+  readonly senders: ReadonlyMap<string, MessageSenderView>;
 }
 
 const NO_DETAILS: MessageDetails = {
@@ -106,6 +128,8 @@ const NO_DETAILS: MessageDetails = {
   attachments: new Map(),
   links: new Map(),
   receiptsOff: new Set(),
+  groupOf: new Map(),
+  senders: new Map(),
 };
 
 /** Longest quoted text in a reply; the rest is cut with "…". */
@@ -147,15 +171,24 @@ export function messageView(
   const quoted = row.replyToId ? details.quoted.get(row.replyToId) : undefined;
   const file = gone ? undefined : details.attachments.get(row.id);
   const quotedFile = quoted && !isGone(quoted) ? details.attachments.get(quoted.id) : undefined;
+  const groupId = details.groupOf.get(row.conversationId);
+  const senderOf = (senderId: string): MessageSenderView | null =>
+    groupId ? (details.senders.get(`${groupId}:${senderId}`) ?? null) : null;
   return {
     id: row.id,
     fromMe,
+    sender: senderOf(row.senderId),
     text: gone ? null : row.body,
     attachment: file ? attachmentView(file, details.links.get(row.id) ?? null) : null,
     at: row.createdAt.toISOString(),
-    status: fromMe
-      ? deliveryStatus(details.receiptsOff.has(row.conversationId) ? { ...row, seenAt: null } : row)
-      : null,
+    // Study groups show "sent" only: no delivered or seen ticks.
+    status: !fromMe
+      ? null
+      : groupId
+        ? 'sent'
+        : deliveryStatus(
+            details.receiptsOff.has(row.conversationId) ? { ...row, seenAt: null } : row,
+          ),
     isRemoved: row.removedAt !== null,
     isDeleted: row.removedAt === null && row.deletedAt !== null,
     editedAt: gone || !row.editedAt ? null : row.editedAt.toISOString(),
@@ -163,6 +196,7 @@ export function messageView(
       ? {
           id: quoted.id,
           fromMe: quoted.senderId === userId,
+          sender: senderOf(quoted.senderId),
           text: isGone(quoted) ? null : preview(quoted.body),
           attachment: quotedFile ? fileSummary(quotedFile) : null,
           isRemoved: quoted.removedAt !== null,
@@ -218,7 +252,62 @@ export async function loadDetails(
     attachments: new Map(attachments.map((row) => [row.messageId, row])),
     links,
     receiptsOff: NO_DETAILS.receiptsOff,
+    ...(await groupSenders(prisma, storage, rows, quoted)),
   };
+}
+
+/** For messages in study group chats: which conversations are groups, and their senders. */
+async function groupSenders(
+  prisma: PrismaService,
+  storage: ObjectStorage,
+  rows: readonly MessageRow[],
+  quoted: readonly QuotedRow[],
+): Promise<Pick<MessageDetails, 'groupOf' | 'senders'>> {
+  const conversations = await prisma.conversation.findMany({
+    where: {
+      id: { in: [...new Set(rows.map((row) => row.conversationId))] },
+      groupId: { not: null },
+    },
+    select: { id: true, groupId: true },
+  });
+  const groupOf = new Map(
+    conversations.flatMap((c) => (c.groupId ? [[c.id, c.groupId] as const] : [])),
+  );
+  if (groupOf.size === 0) return { groupOf, senders: NO_DETAILS.senders };
+  const userIds = [
+    ...new Set([
+      ...rows.filter((row) => groupOf.has(row.conversationId)).map((row) => row.senderId),
+      ...quoted.map((row) => row.senderId),
+    ]),
+  ];
+  const groupIds = [...new Set(groupOf.values())];
+  const [people, roles] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, firstName: true, lastName: true, photoKey: true },
+    }),
+    prisma.groupMember.findMany({
+      where: { groupId: { in: groupIds }, userId: { in: userIds } },
+      select: { groupId: true, userId: true, role: true },
+    }),
+  ]);
+  const roleOf = new Map(roles.map((r) => [`${r.groupId}:${r.userId}`, ROLE_TO_API[r.role]]));
+  const senders = new Map<string, MessageSenderView>();
+  for (const groupId of groupIds) {
+    for (const person of people) {
+      const key = `${groupId}:${person.id}`;
+      senders.set(key, {
+        id: person.id,
+        fullName: fullName(person),
+        firstName: person.firstName.trim(),
+        initials:
+          `${person.firstName.trim().charAt(0)}${person.lastName.trim().charAt(0)}`.toUpperCase(),
+        avatarUrl: storage.publicUrlOrNull(person.photoKey),
+        role: roleOf.get(key) ?? null,
+      });
+    }
+  }
+  return { groupOf, senders };
 }
 
 /** Message views with their replies, reactions and files. */

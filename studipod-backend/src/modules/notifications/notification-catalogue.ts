@@ -25,6 +25,10 @@ export const NOTIFICATION_KEYS = [
   'moderation.appeal-answered',
   'account.come-back',
   'account.exam-day',
+  'group.message',
+  'group.invited',
+  'group.suspended',
+  'group.restored',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
@@ -37,6 +41,7 @@ export const NOTIFICATION_FIELDS = [
   { key: 'sessionLength', label: 'Session length', example: '60 minutes' },
   { key: 'messagePreview', label: 'Message preview', example: 'Shall we go through receptors?' },
   { key: 'count', label: 'Count', example: '3' },
+  { key: 'groupName', label: 'Group name', example: 'Final FRCA, Sep 2027' },
   { key: 'link', label: 'Link', example: 'https://app.studipod.com/sessions' },
 ] as const;
 export type NotificationFieldKey = (typeof NOTIFICATION_FIELDS)[number]['key'];
@@ -263,6 +268,58 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
     },
     fallbackBody: 'Good luck today.',
   },
+  {
+    key: 'group.message',
+    group: 'messages',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'New group message',
+    sentWhen:
+      'Someone writes in a study group you are in. One in-app notice per group until you read it. Muted groups get nothing.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} in {{groupName}}', '{{messagePreview}}', {
+      title: '{{groupName}}',
+      body: '{{partnerName}}: {{messagePreview}}',
+    }),
+    fallbackBody: 'Open the group to read it.',
+  },
+  {
+    key: 'group.invited',
+    group: 'messages',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Group invitation',
+    sentWhen: 'The owner or a moderator of a study group invites you to join it.',
+    emailTemplate: null,
+    defaults: both('Study group invitation', '{{partnerName}} invited you to join {{groupName}}.'),
+    fallbackBody: 'Open Groups to answer.',
+  },
+  {
+    key: 'group.suspended',
+    group: 'messages',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Group suspended',
+    sentWhen:
+      'StudiPod suspends a study group you are in. Its chat is read-only until it is restored.',
+    emailTemplate: null,
+    defaults: both(
+      'Group suspended',
+      '{{groupName}} was suspended by StudiPod. You can read it but not write.',
+    ),
+    fallbackBody: 'A study group you are in was suspended.',
+  },
+  {
+    key: 'group.restored',
+    group: 'messages',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Group restored',
+    sentWhen: 'StudiPod restores a study group you are in after a suspension.',
+    emailTemplate: null,
+    defaults: both('Group restored', '{{groupName}} is open again. You can write in it.'),
+    fallbackBody: 'A study group you are in is open again.',
+  },
 ];
 
 const BY_KEY = new Map<string, CatalogueEntry>(NOTIFICATION_CATALOGUE.map((e) => [e.key, e]));
@@ -368,6 +425,13 @@ export function messagePreview(text: string, max = 80): string {
 export function hrefFor(key: string, data: Readonly<Record<string, unknown>>): string {
   if (key === 'message.received' && typeof data.conversationId === 'string') {
     return `/messages/${data.conversationId}`;
+  }
+  if (key === 'group.message' && typeof data.conversationId === 'string') {
+    return `/messages/${data.conversationId}`;
+  }
+  if (key === 'group.invited') return '/groups?tab=invitations';
+  if (key.startsWith('group.') && typeof data.groupId === 'string') {
+    return `/groups/${data.groupId}`;
   }
   if (key === 'session.requested') return '/sessions?tab=requests';
   if (key.startsWith('session.')) return '/sessions';

@@ -13,9 +13,15 @@ import {
 import { TEMPLATE_LIMITS } from './notifications.constants';
 
 describe('notification catalogue', () => {
-  it('has the 14 contract keys, each once', () => {
+  it('has the 18 contract keys, each once', () => {
     expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
-    expect(new Set(NOTIFICATION_KEYS).size).toBe(14);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(18);
+  });
+
+  it('opens group notifications on the group chat, the invitations or the group', () => {
+    expect(hrefFor('group.message', { conversationId: 'c1' })).toBe('/messages/c1');
+    expect(hrefFor('group.invited', { groupId: 'g1' })).toBe('/groups?tab=invitations');
+    expect(hrefFor('group.suspended', { groupId: 'g1' })).toBe('/groups/g1');
   });
 
   it('keeps every default within the channel limits and uses only known fields', () => {

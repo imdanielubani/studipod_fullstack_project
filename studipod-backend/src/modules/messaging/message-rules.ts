@@ -71,8 +71,8 @@ export function requestState(
 }
 
 /**
- * Whether someone's "Who can message you" lets a non-partner send them a request. Study
- * groups don't exist yet, so nobody shares one.
+ * Whether someone's "Who can message you" lets a non-partner send them a request.
+ * `studyGroup`: they share an active study group.
  */
 export function policyAllowsRequest(
   policy: MessagePolicyValue,

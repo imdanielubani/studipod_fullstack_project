@@ -1,7 +1,11 @@
-// Webapp Messages: one-to-one conversations between partners, and message requests.
+// Webapp Messages: one-to-one conversations between partners, message requests, and the
+// chats of study groups.
 
-/** `requests`: message requests others sent you (they never show in the other lists). */
-export const CONVERSATION_FILTERS = ['all', 'unread', 'archived', 'requests'] as const;
+/**
+ * `requests`: message requests others sent you (they never show in the other lists).
+ * `groups`: study group chats that aren't archived.
+ */
+export const CONVERSATION_FILTERS = ['all', 'unread', 'groups', 'archived', 'requests'] as const;
 export type ConversationFilter = (typeof CONVERSATION_FILTERS)[number];
 
 export const DELIVERY_STATUSES = ['sent', 'delivered', 'seen'] as const;
@@ -10,18 +14,24 @@ export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 /**
  * `requestPending`: a message request is waiting for an answer. The person who sent it can't
  * write again until it is accepted; the person who received it answers first.
+ * `groupSuspended`: StudiPod suspended the study group; its chat is read-only.
  */
 export const CANT_MESSAGE_REASONS = [
   'notConnected',
   'unavailable',
   'restricted',
   'requestPending',
+  'groupSuspended',
 ] as const;
+
+/** One-to-one conversations, or the chat of a study group. */
+export const CONVERSATION_KINDS = ['direct', 'group'] as const;
+export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 export type CantMessageReason = (typeof CANT_MESSAGE_REASONS)[number];
 
 /**
- * Settings › Privacy › Who can message you. `partnersGroups` also admits members of a study
- * group you share; until groups exist it admits partners only.
+ * Settings › Privacy › Who can message you. `partnersGroups` also admits people who share an
+ * active study group with you.
  */
 export const MESSAGE_POLICIES = ['everyone', 'partnersGroups', 'partners'] as const;
 export type MessagePolicyValue = (typeof MESSAGE_POLICIES)[number];

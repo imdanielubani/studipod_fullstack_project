@@ -159,7 +159,15 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Messages',
-          'Webapp Messages: one-to-one conversations between partners (former partners stay readable), delivery ticks, read, mute, archive, delete for me, and reporting from chat. Only connected partners can write; a block either way or a messaging restriction stops sending. Needs the candidate access token.',
+          'Webapp Messages: one-to-one conversations between partners (former partners stay readable) and study group chats, delivery ticks, read, mute, archive, delete for me, and reporting from chat. Only connected partners can write one-to-one; any member writes in an active group. A block either way or a messaging restriction stops sending. Groups have no typing indicator and show "sent" only. Needs the candidate access token.',
+        )
+        .addTag(
+          'Groups',
+          'Webapp Groups: study groups for an exam. My groups, Discover (open groups for My exams), creating (Plus plan and a confirmed email, up to 10 owned), editing, deleting, joining and leaving, invitations to partners, roles (owner, moderator, member), removing members and handing a group on. Each group has one chat in Messages. Needs the candidate access token.',
+        )
+        .addTag(
+          'Admin groups',
+          'Sidebar › Groups: every study group with its owner, members, reports and history (message contents are never returned). Reading needs groups.view. Suspend, restore, delete, removing a member and changing the owner need groups.manage and a reason, and are audited. Members are told when a group is suspended or restored.',
         )
         .addTag(
           'Moderation',

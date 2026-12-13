@@ -89,6 +89,8 @@ model Administrator {
   notificationTemplates NotificationTemplate[]     @relation("NotificationTemplateEditor")
   notificationSwitches  NotificationSwitch[]       @relation("NotificationSwitchEditor")
   reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
+  groupEvents           StudyGroupEvent[]
+  groupRemovals         GroupRemoval[]
 
   @@map("administrators")
 }
@@ -303,6 +305,12 @@ model AdminSignInReport {
 // administrators: separate tables, secrets, cookie and token audience.
 // -----------------------------------------------------------------------------
 
+/// A candidate's plan. Creating a study group needs Plus.
+enum Plan {
+  FREE
+  PLUS
+}
+
 enum UserStatus {
   ACTIVE
   /// Set automatically after upheld reports (Moderation); an administrator can reactivate.
@@ -346,6 +354,10 @@ model User {
   whoCanMessage         MessagePolicy @default(EVERYONE) @map("who_can_message")
   /// Messages: when their last app connection opened or closed (the "Last seen" time).
   lastSeenAt            DateTime?     @map("last_seen_at") @db.Timestamptz(3)
+  /// Free or Plus. Billing doesn't exist yet: administrators change it in Users.
+  plan                  Plan          @default(FREE)
+  /// When an administrator last changed the plan; null while it was never changed.
+  planUpdatedAt         DateTime?     @map("plan_updated_at") @db.Timestamptz(3)
   /// When the status last changed to SUSPENDED or BLOCKED; null while ACTIVE.
   restrictedAt          DateTime?     @map("restricted_at") @db.Timestamptz(3)
   /// Why: a block reason key (see admin-users.constants.ts) or the suspension trigger.
@@ -396,8 +408,17 @@ model User {
   notificationSetting NotificationSettings?
   pushSubscriptions   PushSubscription[]
   deliveries          NotificationDelivery[]
+  groupsCreated       StudyGroup[]               @relation("GroupCreator")
+  groupMemberships    GroupMember[]
+  groupInvitesGot     GroupInvitation[]          @relation("GroupInvitee")
+  groupInvitesSent    GroupInvitation[]          @relation("GroupInviter")
+  groupEvents         StudyGroupEvent[]          @relation("GroupEventActor")
+  groupEventsAbout    StudyGroupEvent[]          @relation("GroupEventSubject")
+  groupRemovals       GroupRemoval[]             @relation("GroupRemoved")
+  groupRemovalsMade   GroupRemoval[]             @relation("GroupRemover")
 
   @@index([status, createdAt])
+  @@index([plan])
   @@map("users")
 }
 
@@ -548,6 +569,7 @@ model CatalogueExam {
 
   group     CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
   updatedBy Administrator?            @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  groups    StudyGroup[]
 
   @@unique([countryCode, name])
   @@index([countryCode, status])
@@ -1345,10 +1367,16 @@ model BookingRestriction {
 
 /// A one-to-one conversation between two candidates. user_a_id < user_b_id. Only connected
 /// partners can write; the conversation stays readable after they stop being partners.
+/// A conversation: one-to-one between two people (user A and B, lower id first), or the chat
+/// of a study group (`groupId` set, no pair; its people are the conversation members).
 model Conversation {
   id            String    @id @default(uuid(7)) @db.Uuid
-  userAId       String    @map("user_a_id") @db.Uuid
-  userBId       String    @map("user_b_id") @db.Uuid
+  /// One-to-one only; null for a study group's chat.
+  userAId       String?   @map("user_a_id") @db.Uuid
+  /// One-to-one only; null for a study group's chat.
+  userBId       String?   @map("user_b_id") @db.Uuid
+  /// The study group this is the chat of; null for one-to-one conversations.
+  groupId       String?   @unique @map("group_id") @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
   /// A message request: the member (user A or B) who wrote first without being partners.
@@ -1360,8 +1388,9 @@ model Conversation {
   /// The other member deleted the request: it is gone for them; the requester isn't told.
   declinedAt    DateTime? @map("declined_at") @db.Timestamptz(3)
 
-  userA    User                 @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
-  userB    User                 @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  userA    User?                @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User?                @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  group    StudyGroup?          @relation(fields: [groupId], references: [id], onDelete: Cascade)
   members  ConversationMember[]
   messages Message[]
 
@@ -1373,6 +1402,7 @@ model Conversation {
 }
 
 /// Each person's own view of a conversation: read up to, marked unread, muted, archived.
+/// In a study group's chat a row exists exactly while the person is a member.
 model ConversationMember {
   conversationId String    @map("conversation_id") @db.Uuid
   userId         String    @map("user_id") @db.Uuid
@@ -1881,4 +1911,178 @@ model ReminderRule {
 
   @@index([updatedById])
   @@map("reminder_rules")
+}
+
+// -----------------------------------------------------------------------------
+// Study groups: created by verified Plus candidates, joined directly (open groups, shown in
+// Discover for their exam) or by invitation. Each group owns one conversation in Messages.
+// -----------------------------------------------------------------------------
+
+/// Who can join a study group.
+enum StudyGroupVisibility {
+  /// Shown in Discover for its exam; any verified candidate can join.
+  OPEN
+  /// Only people invited by the owner or a moderator can join.
+  INVITE_ONLY
+}
+
+enum StudyGroupStatus {
+  ACTIVE
+  /// Suspended by an administrator: read-only, hidden from Discover, until restored.
+  SUSPENDED
+  /// Deleted by its owner or an administrator (or when its last member left). Kept for
+  /// Moderation; members no longer see it.
+  DELETED
+}
+
+enum GroupMemberRole {
+  /// Exactly one per group: edits, deletes, invites, manages members and roles.
+  OWNER
+  /// Edits, invites and removes members (not the owner or other moderators).
+  MODERATOR
+  MEMBER
+}
+
+enum GroupInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  /// Withdrawn by the group, or ended because the group was deleted or the person joined.
+  CANCELLED
+}
+
+enum StudyGroupEventKind {
+  CREATED
+  UPDATED
+  SUSPENDED
+  RESTORED
+  DELETED
+  OWNERSHIP_TRANSFERRED
+  MEMBER_REMOVED
+}
+
+/// A study group. Its chat is the conversation with this `groupId`.
+model StudyGroup {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  /// 3 to 60 characters.
+  name             String               @db.VarChar(60)
+  /// "About": up to 500 characters.
+  description      String?              @db.VarChar(500)
+  /// The catalogue exam it prepares for; Discover lists open groups by exam.
+  examId           String?              @map("exam_id") @db.VarChar(120)
+  visibility       StudyGroupVisibility
+  status           StudyGroupStatus     @default(ACTIVE)
+  /// Members plus pending invitations can't go past this.
+  memberLimit      Int                  @default(50) @map("member_limit")
+  /// Who created it (the first owner); null once their account is erased.
+  createdById      String?              @map("created_by_id") @db.Uuid
+  suspendedAt      DateTime?            @map("suspended_at") @db.Timestamptz(3)
+  /// The administrator's reason. Never shown to candidates.
+  suspensionReason String?              @map("suspension_reason") @db.VarChar(1000)
+  deletedAt        DateTime?            @map("deleted_at") @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam         CatalogueExam?    @relation(fields: [examId], references: [id], onDelete: SetNull)
+  createdBy    User?             @relation("GroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  conversation Conversation?
+  members      GroupMember[]
+  invitations  GroupInvitation[]
+  events       StudyGroupEvent[]
+  removals     GroupRemoval[]
+
+  @@index([status, visibility, examId])
+  @@index([createdById])
+  @@index([examId])
+  @@index([createdAt])
+  @@map("study_groups")
+}
+
+/// A person in a study group, with their role.
+model GroupMember {
+  groupId  String          @map("group_id") @db.Uuid
+  userId   String          @map("user_id") @db.Uuid
+  role     GroupMemberRole @default(MEMBER)
+  joinedAt DateTime        @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  // Raw SQL in 20261213170000_study_groups: a partial unique index keeps one OWNER per group
+  // (group_members_one_owner_key). Prisma can't declare partial indexes.
+  @@map("group_members")
+}
+
+/// Someone an owner, a moderator or an administrator removed from a group. They can't join it
+/// again from Discover; a new invitation from a current owner or moderator clears it.
+model GroupRemoval {
+  groupId         String   @map("group_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  /// The owner or moderator who removed them; null when an administrator did.
+  removedById     String?  @map("removed_by_id") @db.Uuid
+  administratorId String?  @map("administrator_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group         StudyGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user          User           @relation("GroupRemoved", fields: [userId], references: [id], onDelete: Cascade)
+  removedBy     User?          @relation("GroupRemover", fields: [removedById], references: [id], onDelete: SetNull)
+  administrator Administrator? @relation(fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@index([removedById])
+  @@index([administratorId])
+  @@map("group_removals")
+}
+
+/// An invitation to a study group (one pending per person per group).
+model GroupInvitation {
+  id          String                @id @default(uuid(7)) @db.Uuid
+  groupId     String                @map("group_id") @db.Uuid
+  inviteeId   String                @map("invitee_id") @db.Uuid
+  /// The owner or moderator who invited; null once their account is erased.
+  inviterId   String?               @map("inviter_id") @db.Uuid
+  status      GroupInvitationStatus @default(PENDING)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  respondedAt DateTime?             @map("responded_at") @db.Timestamptz(3)
+
+  group   StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  invitee User       @relation("GroupInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  inviter User?      @relation("GroupInviter", fields: [inviterId], references: [id], onDelete: SetNull)
+
+  @@index([inviteeId, status])
+  @@index([groupId, status])
+  @@index([inviterId])
+  // Raw SQL in 20261213170000_study_groups: a partial unique index allows one PENDING
+  // invitation per person per group (group_invitations_pending_key).
+  @@map("group_invitations")
+}
+
+/// A step in a group's history, for Group Management (status changes, ownership, removals).
+model StudyGroupEvent {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  groupId         String              @map("group_id") @db.Uuid
+  kind            StudyGroupEventKind
+  /// The candidate who did it; null when an administrator or StudiPod did.
+  actorId         String?             @map("actor_id") @db.Uuid
+  /// The administrator who did it.
+  administratorId String?             @map("administrator_id") @db.Uuid
+  /// Who it was about (the new owner, the person removed).
+  subjectId       String?             @map("subject_id") @db.Uuid
+  /// The administrator's reason.
+  reason          String?             @db.VarChar(1000)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  group         StudyGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  actor         User?          @relation("GroupEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  administrator Administrator? @relation(fields: [administratorId], references: [id], onDelete: SetNull)
+  subject       User?          @relation("GroupEventSubject", fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([actorId])
+  @@index([administratorId])
+  @@index([subjectId])
+  @@map("study_group_events")
 }

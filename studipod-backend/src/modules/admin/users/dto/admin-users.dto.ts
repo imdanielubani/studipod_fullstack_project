@@ -55,7 +55,7 @@ export class ListUsersQueryDto {
   @Matches(ID)
   exam?: string;
 
-  @ApiPropertyOptional({ enum: PLANS, description: 'Everyone is on Free until billing exists.' })
+  @ApiPropertyOptional({ enum: PLANS, description: 'Free or Plus (set by administrators).' })
   @IsOptional()
   @IsIn(PLANS)
   plan?: Plan;
@@ -101,6 +101,23 @@ export class StartUserActionDto {
     example: 'Asked other candidates for money (RPT-2057).',
     maxLength: ADMIN_USERS_RULES.reasonMaxLength,
     description: 'The reason (details, when blocking). Recorded in the audit log.',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(ADMIN_USERS_RULES.reasonMaxLength)
+  reason!: string;
+}
+
+export class ChangePlanDto {
+  @ApiProperty({ enum: PLANS, example: 'plus' })
+  @IsIn(PLANS)
+  plan!: Plan;
+
+  @ApiProperty({
+    example: 'Early access to study groups for the Final FRCA cohort.',
+    maxLength: ADMIN_USERS_RULES.reasonMaxLength,
+    description: 'Why. Recorded in the audit log.',
   })
   @Transform(trim)
   @IsString()

@@ -69,8 +69,8 @@ const CONVERSATION_ID = ApiParam({ name: 'id', example: EXAMPLE_ID });
 const UUID = new ParseUUIDPipe();
 
 /**
- * Webapp Messages: one-to-one conversations between partners, message requests from anyone
- * else, delivery ticks, read, mute, archive, files, replies, edit, delete for me (with undo)
+ * Webapp Messages: one-to-one conversations between partners, study group chats, message
+ * requests from anyone else, delivery ticks, read, mute, archive, files, replies, edit, delete for me (with undo)
  * and for everyone, reactions, search, online status and who can message you, and reporting
  * from chat. Blocking from chat uses POST /v1/partners/blocks with source "messages". Every
  * route needs the candidate access token.
@@ -91,7 +91,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'My conversations',
     description:
-      'Every current partner (new partners included), every conversation with messages, and message requests the candidate opened but hasn’t sent yet, newest first. `all` hides archived chats, `unread` shows chats with unread messages or marked unread (archived included), `archived` only archived ones, `requests` only message requests waiting for the candidate’s answer (they show in no other list, and `requestsCount` counts them). Loading the list marks the other people’s messages delivered, except in message requests.',
+      'Every current partner (new partners included), every conversation with messages, the chat of every study group the candidate is in (`kind: "group"`, with `group` and `partner: null`), and message requests the candidate opened but hasn’t sent yet, newest first. `all` hides archived chats, `unread` shows chats with unread messages or marked unread (archived included), `groups` only study group chats that aren’t archived, `archived` only archived ones, `requests` only message requests waiting for the candidate’s answer (they show in no other list, and `requestsCount` counts them). Loading the list marks the other people’s messages delivered, except in message requests and groups (groups show "sent" only).',
   })
   @ApiDataResponse(HttpStatus.OK, ConversationListDoc, 'The conversations.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -488,7 +488,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Report from chat',
     description:
-      'Reports the other person, or some of their messages, to Moderation. Confidential: they never learn who reported them. `alsoBlock` blocks them too (source "messages").',
+      'Reports the other person, or some of their messages, to Moderation. Confidential: they never learn who reported them. `alsoBlock` blocks them too (source "messages"). In a study group’s chat choose messages from one member (source "groups"); that member is reported, and `alsoBlock` blocks them.',
   })
   @ApiNoContentResponse({ description: 'Reported.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)

@@ -259,9 +259,10 @@ describe('Admin users', () => {
     expect(await search(userReference(chiamaka.id).toUpperCase())).toBe(1);
     expect(await search('chiamaka.eze@gmail.com')).toBe(1);
     expect(await search('chiamaka.eze@gmail')).toBe(0);
-    expect(data<{ total: number }>(await call('GET', '/admin/users?plan=pro', admin)).total).toBe(
+    expect(data<{ total: number }>(await call('GET', '/admin/users?plan=plus', admin)).total).toBe(
       0,
     );
+    expect((await call('GET', '/admin/users?plan=pro', admin)).statusCode).toBe(400);
     expect(
       data<{ total: number }>(await call('GET', '/admin/users?status=pending', admin)).total,
     ).toBe(1);

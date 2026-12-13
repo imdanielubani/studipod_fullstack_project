@@ -37,7 +37,8 @@ export function likePattern(words: string): string {
 }
 
 /**
- * Search in Messages: the candidate's own conversations, newest match first, by text or file
+ * Search in Messages: the candidate's own conversations (and study group chats they are in),
+ * newest match first, by text or file
  * name. Messages they deleted for themselves, messages deleted for everyone, messages StudiPod
  * removed and message requests they deleted are never found. Edited messages match their
  * current text.
@@ -56,7 +57,13 @@ export class MessageSearchService {
       const before = await this.prisma.message.findFirst({
         where: {
           id: query.before,
-          conversation: { OR: [{ userAId: userId }, { userBId: userId }] },
+          conversation: {
+            OR: [
+              { userAId: userId },
+              { userBId: userId },
+              { groupId: { not: null }, members: { some: { userId } } },
+            ],
+          },
         },
         select: { id: true, createdAt: true },
       });
@@ -70,7 +77,21 @@ export class MessageSearchService {
              m.delivered_at, m.seen_at, m.removed_at, m.edited_at, m.deleted_at, m.reply_to_id
       FROM messages m
       JOIN conversations c ON c.id = m.conversation_id
-      WHERE (c.user_a_id = ${userId}::uuid OR c.user_b_id = ${userId}::uuid)
+      WHERE (
+          c.user_a_id = ${userId}::uuid
+          OR c.user_b_id = ${userId}::uuid
+          -- Study group chats they are in, of groups that weren't deleted.
+          OR (
+            c.group_id IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM conversation_members cm
+              WHERE cm.conversation_id = c.id AND cm.user_id = ${userId}::uuid
+            )
+            AND EXISTS (
+              SELECT 1 FROM study_groups g WHERE g.id = c.group_id AND g.status <> 'DELETED'
+            )
+          )
+        )
         AND m.removed_at IS NULL
         AND m.deleted_at IS NULL
         AND (

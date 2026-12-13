@@ -1,7 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { GROUP_ROLES } from '../../../modules/groups/groups.constants';
 import {
   ATTACHMENT_KINDS,
   CANT_MESSAGE_REASONS,
+  CONVERSATION_KINDS,
   DELIVERY_STATUSES,
   MESSAGE_POLICIES,
   MESSAGING_RULES,
@@ -39,6 +41,36 @@ export class MessagePersonDoc {
       'Null when either person turned off their online status, or one of them blocked the other.',
   })
   presence!: PresenceDoc | null;
+}
+
+export class MessageSenderDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'Chidi Okafor' }) fullName!: string;
+  @ApiProperty({ example: 'Chidi' }) firstName!: string;
+  @ApiProperty({ example: 'CO' }) initials!: string;
+  @ApiProperty({ type: String, nullable: true }) avatarUrl!: string | null;
+  @ApiProperty({
+    enum: GROUP_ROLES,
+    nullable: true,
+    example: 'moderator',
+    description: 'Their role in the group now; null when they are no longer in it.',
+  })
+  role!: string | null;
+}
+
+export class ConversationGroupDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'Final FRCA, Sep 2027' }) name!: string;
+  @ApiProperty({ example: 'FF' }) initials!: string;
+  @ApiProperty({ example: 6 }) memberCount!: number;
+  @ApiProperty({ enum: GROUP_ROLES, example: 'member', description: 'The candidate’s role.' })
+  myRole!: string;
+  @ApiProperty({
+    enum: ['active', 'suspended'],
+    example: 'active',
+    description: 'Suspended by StudiPod: read-only until restored.',
+  })
+  status!: string;
 }
 
 export class FileSummaryDoc {
@@ -95,6 +127,12 @@ class LastMessageDoc {
     description: 'Its file (the text is empty when sent without a caption).',
   })
   attachment!: FileSummaryDoc | null;
+  @ApiProperty({
+    type: MessageSenderDoc,
+    nullable: true,
+    description: 'Who sent it, in a study group’s chat. Null in one-to-one conversations.',
+  })
+  sender!: MessageSenderDoc | null;
 }
 
 class RequestDoc {
@@ -108,7 +146,25 @@ class RequestDoc {
 
 export class ConversationDoc {
   @ApiProperty({ example: ID }) id!: string;
-  @ApiProperty({ type: MessagePersonDoc }) partner!: MessagePersonDoc;
+  @ApiProperty({
+    enum: CONVERSATION_KINDS,
+    example: 'direct',
+    description:
+      '`direct`: one-to-one (see `partner`). `group`: a study group’s chat (see `group`).',
+  })
+  kind!: string;
+  @ApiProperty({
+    type: MessagePersonDoc,
+    nullable: true,
+    description: 'The other person. Null for a study group’s chat.',
+  })
+  partner!: MessagePersonDoc | null;
+  @ApiProperty({
+    type: ConversationGroupDoc,
+    nullable: true,
+    description: 'The study group. Null for one-to-one conversations.',
+  })
+  group!: ConversationGroupDoc | null;
   @ApiProperty({ type: LastMessageDoc, nullable: true }) lastMessage!: LastMessageDoc | null;
   @ApiProperty({ example: 2 }) unreadCount!: number;
   @ApiProperty({ example: false }) isMarkedUnread!: boolean;
@@ -121,7 +177,7 @@ export class ConversationDoc {
     enum: CANT_MESSAGE_REASONS,
     nullable: true,
     description:
-      '"unavailable" covers a block either way and an account that isn’t active; the blocked person is never told. "requestPending": a message request waits for an answer.',
+      '"unavailable" covers a block either way and an account that isn’t active; the blocked person is never told. "requestPending": a message request waits for an answer. "groupSuspended": the study group is suspended and read-only.',
   })
   cantMessageReason!: string | null;
   @ApiProperty({
@@ -160,6 +216,12 @@ class ReplyDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: false }) fromMe!: boolean;
   @ApiProperty({
+    type: MessageSenderDoc,
+    nullable: true,
+    description: 'Who wrote it, in a study group’s chat. Null in one-to-one conversations.',
+  })
+  sender!: MessageSenderDoc | null;
+  @ApiProperty({
     type: String,
     nullable: true,
     example: 'Shall we do Physiology next?',
@@ -182,6 +244,13 @@ export class MessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: true }) fromMe!: boolean;
   @ApiProperty({
+    type: MessageSenderDoc,
+    nullable: true,
+    description:
+      'Who sent it, in a study group’s chat ("Chidi Okafor · Moderator"). Null in one-to-one conversations.',
+  })
+  sender!: MessageSenderDoc | null;
+  @ApiProperty({
     type: String,
     nullable: true,
     example: 'See you at 7',
@@ -200,7 +269,7 @@ export class MessageDoc {
     enum: DELIVERY_STATUSES,
     nullable: true,
     description:
-      'Only on the candidate’s own messages. A message request stays "sent" until it is accepted.',
+      'Only on the candidate’s own messages. A message request stays "sent" until it is accepted. Study group messages are always "sent" (no delivered or seen in groups).',
   })
   status!: string | null;
   @ApiProperty({ example: false, description: 'Removed by StudiPod: the text is null.' })

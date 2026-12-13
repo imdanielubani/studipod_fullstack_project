@@ -22,6 +22,7 @@ import { EmailContentService } from '../../email/email-content.service';
 import { UNRESOLVED_STATUSES, ticketReference } from '../../support/support-tickets';
 import { DEACTIVATION_RULES, addDays } from '../../users/account-deactivation';
 import { AccountEmails } from '../../users/account-emails';
+import { PLAN_FROM_API, PLAN_TO_API, type PlanValue } from '../../users/account-plan';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { fullName } from './admin-users-present';
 import {
@@ -42,6 +43,13 @@ import {
   userNotFound,
 } from './admin-users.errors';
 import type { StartUserActionDto } from './dto/admin-users.dto';
+
+export interface UserPlanView {
+  readonly userId: string;
+  readonly plan: PlanValue;
+  /** When an administrator last changed it; null if never. */
+  readonly planUpdatedAt: string | null;
+}
 
 export interface UserActionChallengeView {
   readonly challengeId: string;
@@ -283,6 +291,46 @@ export class AdminUserActionsService {
       metadata: { userId: user.id, message: message.trim() },
     });
     this.accountEmails.deactivationDeclined(user, message.trim());
+  }
+
+  /**
+   * Users › a profile › Plan: Free or Plus (billing doesn't exist yet). No emailed code; the
+   * reason goes to the audit log. Setting the same plan again changes nothing and isn't audited.
+   */
+  async changePlan(
+    admin: AuthenticatedAdministrator,
+    userId: string,
+    change: { readonly plan: PlanValue; readonly reason: string },
+    context: RequestContext,
+  ): Promise<UserPlanView> {
+    const user = await this.findUser(userId);
+    const plan = PLAN_FROM_API[change.plan];
+    if (user.plan === plan) {
+      return {
+        userId: user.id,
+        plan: change.plan,
+        planUpdatedAt: user.planUpdatedAt?.toISOString() ?? null,
+      };
+    }
+    const now = new Date();
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { plan, planUpdatedAt: now },
+    });
+    await this.audit.record({
+      action: ADMIN_USERS_AUDIT.planChanged,
+      outcome: AuditOutcome.SUCCESS,
+      administratorId: admin.id,
+      email: admin.email,
+      context,
+      metadata: {
+        userId: user.id,
+        from: PLAN_TO_API[user.plan],
+        to: change.plan,
+        reason: change.reason.trim(),
+      },
+    });
+    return { userId: user.id, plan: change.plan, planUpdatedAt: now.toISOString() };
   }
 
   private async apply(

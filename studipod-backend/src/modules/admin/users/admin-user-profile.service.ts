@@ -6,6 +6,7 @@ import { CatalogueStore } from '../../catalogue/catalogue-store.service';
 import { STATUS_FROM_DB, TOPIC_FROM_DB, ticketReference } from '../../support/support-tickets';
 import type { SupportStatus, SupportTopic } from '../../support/support-tickets';
 import { DEACTIVATION_AUDIT } from '../../users/account-deactivation';
+import { PLAN_TO_API } from '../../users/account-plan';
 import { isUuid } from '../../authentication/admin/account/uuid';
 import {
   deviceName,
@@ -137,6 +138,7 @@ const ADMIN_ACTION_TITLES: Record<string, string> = {
   [ADMIN_USERS_AUDIT.reactivated]: 'Reactivated by StudiPod',
   [ADMIN_USERS_AUDIT.deactivationDeclined]: 'Deactivation request declined',
   [ADMIN_USERS_AUDIT.deactivationApproved]: 'Account closed on request',
+  [ADMIN_USERS_AUDIT.planChanged]: 'Plan changed by StudiPod',
 };
 
 const currentMonth = (now: Date): string =>
@@ -292,7 +294,7 @@ export class AdminUserProfileService {
       isOnline:
         lastSession !== null &&
         lastSession.lastUsedAt.getTime() >= now.getTime() - RULES.onlineWindowMs,
-      plan: 'free',
+      plan: PLAN_TO_API[user.plan],
       about: {
         country: countryOf(answers),
         timezone: answers.location?.timezone ?? null,

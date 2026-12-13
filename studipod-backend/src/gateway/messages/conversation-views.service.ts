@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { CatalogueStore } from '../../modules/catalogue/catalogue-store.service';
-import { otherMember } from '../../modules/conversations/conversation-pair';
+import { isDirect, otherMember } from '../../modules/conversations/conversation-pair';
+import { groupmatesOf } from '../../modules/groups/group-membership';
+import { groupInitials, ROLE_TO_API } from '../../modules/groups/group-rules';
+import type { GroupRole } from '../../modules/groups/groups.constants';
 import { MatchingPoolService, fullName } from '../../modules/matching/matching-pool.service';
 import {
   fileSummary,
@@ -20,11 +23,12 @@ import {
 } from '../../modules/messaging/message-rules';
 import type {
   CantMessageReason,
+  ConversationKind,
   DeliveryStatus,
 } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import { cityOf, initialsOf, professionOf } from '../partners/partner-views';
-import { receiptsOffIn } from './message-views';
+import { receiptsOffIn, type MessageSenderView } from './message-views';
 
 export interface MessagePersonView {
   readonly id: string;
@@ -38,9 +42,25 @@ export interface MessagePersonView {
   readonly presence: PresenceView | null;
 }
 
+/** A study group's chat as its member sees it in the list. */
+export interface ConversationGroupView {
+  readonly id: string;
+  readonly name: string;
+  readonly initials: string;
+  readonly memberCount: number;
+  /** This person's role in the group. */
+  readonly myRole: GroupRole;
+  /** Suspended: read-only until StudiPod restores it. */
+  readonly status: 'active' | 'suspended';
+}
+
 export interface ConversationView {
   readonly id: string;
-  readonly partner: MessagePersonView;
+  readonly kind: ConversationKind;
+  /** The other person of a one-to-one conversation; null for a study group's chat. */
+  readonly partner: MessagePersonView | null;
+  /** The study group of a group chat; null for one-to-one conversations. */
+  readonly group: ConversationGroupView | null;
   readonly lastMessage: {
     readonly id: string;
     readonly text: string | null;
@@ -51,6 +71,8 @@ export interface ConversationView {
     readonly isDeleted: boolean;
     /** The file it carries (its text is empty when sent without a caption). */
     readonly attachment: FileSummaryView | null;
+    /** Who sent it, in a study group's chat; null in one-to-one conversations. */
+    readonly sender: MessageSenderView | null;
   } | null;
   readonly unreadCount: number;
   readonly isMarkedUnread: boolean;
@@ -70,8 +92,11 @@ export interface ConversationView {
 
 export interface ConversationRow {
   readonly id: string;
-  readonly userAId: string;
-  readonly userBId: string;
+  /** Null for a study group's chat (see `groupId`). */
+  readonly userAId: string | null;
+  readonly userBId: string | null;
+  /** The study group whose chat this is; null for one-to-one conversations. */
+  readonly groupId: string | null;
   readonly createdAt: Date;
   readonly lastMessageAt: Date | null;
   readonly requesterId: string | null;
@@ -102,10 +127,12 @@ interface LastMessageRow {
   readonly attachmentName: string | null;
 }
 
+type DirectRow = ConversationRow & { readonly userAId: string; readonly userBId: string };
+
 /**
- * The conversation list as one person sees it: the other person, the last message, unread
- * counts, mute and archive, and whether (and why not) they can write. A message request
- * the person deleted is left out.
+ * The conversation list as one person sees it: the other person (or the study group), the
+ * last message, unread counts, mute and archive, and whether (and why not) they can write.
+ * A message request the person deleted is left out.
  */
 @Injectable()
 export class ConversationViewsService {
@@ -123,49 +150,77 @@ export class ConversationViewsService {
     rows: readonly ConversationRow[],
     now: Date,
   ): Promise<ConversationView[]> {
+    const direct = rows.filter(isDirect);
+    const groups = rows.filter((row) => !isDirect(row) && row.groupId !== null);
+    const [directViews, groupViews] = await Promise.all([
+      this.directViews(userId, direct, now),
+      this.groupViews(userId, groups, now),
+    ]);
+    const byId = new Map([...directViews, ...groupViews].map((view) => [view.id, view]));
+    return rows.flatMap((row) => {
+      const view = byId.get(row.id);
+      return view ? [view] : [];
+    });
+  }
+
+  private async directViews(
+    userId: string,
+    rows: readonly DirectRow[],
+    now: Date,
+  ): Promise<ConversationView[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((row) => row.id);
     const others = [...new Set(rows.map((row) => otherMember(row, userId)))];
-    const [catalogue, members, people, myMembers, partnerships, blocks, restriction, receiptsOff] =
-      await Promise.all([
-        this.catalogue.snapshot(),
-        this.pool.members(others),
-        this.prisma.user.findMany({
-          where: { id: { in: others } },
-          select: {
-            id: true,
-            status: true,
-            showOnlineStatus: true,
-            lastSeenAt: true,
-            whoCanMessage: true,
-          },
-        }),
-        this.prisma.conversationMember.findMany({
-          where: { conversationId: { in: ids }, userId },
-          select: {
-            conversationId: true,
-            lastReadAt: true,
-            markedUnread: true,
-            mutedAt: true,
-            archivedAt: true,
-          },
-        }),
-        this.prisma.partnership.findMany({
-          where: { endedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
-          select: { userAId: true, userBId: true, createdAt: true },
-        }),
-        this.prisma.userBlock.findMany({
-          where: {
-            OR: [
-              { blockerId: userId, blockedId: { in: others } },
-              { blockedId: userId, blockerId: { in: others } },
-            ],
-          },
-          select: { blockerId: true, blockedId: true },
-        }),
-        this.cases.activeRestriction(userId, now),
-        receiptsOffIn(this.prisma, ids),
-      ]);
+    const [
+      catalogue,
+      members,
+      people,
+      myMembers,
+      partnerships,
+      blocks,
+      restriction,
+      receiptsOff,
+      groupmates,
+    ] = await Promise.all([
+      this.catalogue.snapshot(),
+      this.pool.members(others),
+      this.prisma.user.findMany({
+        where: { id: { in: others } },
+        select: {
+          id: true,
+          status: true,
+          showOnlineStatus: true,
+          lastSeenAt: true,
+          whoCanMessage: true,
+        },
+      }),
+      this.prisma.conversationMember.findMany({
+        where: { conversationId: { in: ids }, userId },
+        select: {
+          conversationId: true,
+          lastReadAt: true,
+          markedUnread: true,
+          mutedAt: true,
+          archivedAt: true,
+        },
+      }),
+      this.prisma.partnership.findMany({
+        where: { endedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
+        select: { userAId: true, userBId: true, createdAt: true },
+      }),
+      this.prisma.userBlock.findMany({
+        where: {
+          OR: [
+            { blockerId: userId, blockedId: { in: others } },
+            { blockedId: userId, blockerId: { in: others } },
+          ],
+        },
+        select: { blockerId: true, blockedId: true },
+      }),
+      this.cases.activeRestriction(userId, now),
+      receiptsOffIn(this.prisma, ids),
+      groupmatesOf(this.prisma, userId),
+    ]);
     const memberOf = new Map(members.map((m) => [m.user.id, m]));
     const statusOf = new Map(people.map((p) => [p.id, p.status]));
     const policyOf = new Map(people.map((p) => [p.id, p.whoCanMessage]));
@@ -204,7 +259,8 @@ export class ConversationViewsService {
             : {
                 fromMe: request === 'sent',
                 isSent: row.requestedAt !== null,
-                isAllowed: policy !== undefined && acceptsRequests(policy),
+                isAllowed:
+                  policy !== undefined && acceptsRequests(policy, groupmates.has(partnerId)),
               },
       });
       const { user, answers } = member;
@@ -212,6 +268,8 @@ export class ConversationViewsService {
       return [
         {
           id: row.id,
+          kind: 'direct' as const,
+          group: null,
           partner: {
             id: user.id,
             fullName: fullName(user),
@@ -241,6 +299,7 @@ export class ConversationViewsService {
                         kind: last.attachmentKind,
                         fileName: last.attachmentName ?? '',
                       }),
+                sender: null,
               }
             : null,
           unreadCount: unread.get(row.id) ?? 0,
@@ -255,6 +314,146 @@ export class ConversationViewsService {
         },
       ];
     });
+  }
+
+  /**
+   * Study group chats: the group (name, members, this person's role, suspended or not), the
+   * last message with its sender, unread counts, mute and archive. Their own messages show
+   * "sent" only (no delivered or seen in groups). A suspended group is read-only.
+   */
+  private async groupViews(
+    userId: string,
+    rows: readonly ConversationRow[],
+    now: Date,
+  ): Promise<ConversationView[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((row) => row.id);
+    const groupIds = rows.flatMap((row) => (row.groupId ? [row.groupId] : []));
+    const [groups, myMembers, restriction, lastMessages, unread] = await Promise.all([
+      this.prisma.studyGroup.findMany({
+        where: { id: { in: groupIds }, status: { not: 'DELETED' } },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          _count: { select: { members: true } },
+          members: { where: { userId }, select: { role: true } },
+        },
+      }),
+      this.prisma.conversationMember.findMany({
+        where: { conversationId: { in: ids }, userId },
+        select: {
+          conversationId: true,
+          lastReadAt: true,
+          markedUnread: true,
+          mutedAt: true,
+          archivedAt: true,
+        },
+      }),
+      this.cases.activeRestriction(userId, now),
+      this.lastMessages(userId, ids),
+      this.unreadCounts(userId, ids),
+    ]);
+    const groupOf = new Map(groups.map((group) => [group.id, group]));
+    const mine = new Map<string, MemberRow>(myMembers.map((m) => [m.conversationId, m]));
+    const senders = await this.senders(
+      [...lastMessages.values()].flatMap((last) => {
+        const row = rows.find((candidate) => candidate.id === last.conversationId);
+        return row?.groupId ? [{ groupId: row.groupId, userId: last.senderId }] : [];
+      }),
+    );
+    return rows.flatMap((row): ConversationView[] => {
+      const group = row.groupId ? groupOf.get(row.groupId) : undefined;
+      const state = mine.get(row.id);
+      const role = group?.members[0]?.role;
+      // Not (or no longer) a member, or the group was deleted: not shown.
+      if (!group || !state || !role) return [];
+      const last = lastMessages.get(row.id) ?? null;
+      const isSuspended = group.status === 'SUSPENDED';
+      const reason: CantMessageReason | null = restriction
+        ? 'restricted'
+        : isSuspended
+          ? 'groupSuspended'
+          : null;
+      return [
+        {
+          id: row.id,
+          kind: 'group',
+          partner: null,
+          group: {
+            id: group.id,
+            name: group.name,
+            initials: groupInitials(group.name),
+            memberCount: group._count.members,
+            myRole: ROLE_TO_API[role],
+            status: isSuspended ? 'suspended' : 'active',
+          },
+          lastMessage: last
+            ? {
+                id: last.id,
+                text: last.removedAt || last.deletedAt ? null : last.body,
+                at: last.createdAt.toISOString(),
+                fromMe: last.senderId === userId,
+                status: last.senderId === userId ? 'sent' : null,
+                isDeleted: last.removedAt === null && last.deletedAt !== null,
+                attachment:
+                  last.removedAt || last.deletedAt || !last.attachmentKind
+                    ? null
+                    : fileSummary({
+                        kind: last.attachmentKind,
+                        fileName: last.attachmentName ?? '',
+                      }),
+                sender: senders.get(`${group.id}:${last.senderId}`) ?? null,
+              }
+            : null,
+          unreadCount: unread.get(row.id) ?? 0,
+          isMarkedUnread: state.markedUnread,
+          isMuted: Boolean(state.mutedAt),
+          isArchived: Boolean(state.archivedAt),
+          isNewPartner: false,
+          canMessage: reason === null,
+          cantMessageReason: reason,
+          request: null,
+          updatedAt: (row.lastMessageAt ?? row.createdAt).toISOString(),
+        },
+      ];
+    });
+  }
+
+  /** Senders of group messages with their role in that group, keyed "groupId:userId". */
+  private async senders(
+    pairs: readonly { groupId: string; userId: string }[],
+  ): Promise<Map<string, MessageSenderView>> {
+    if (pairs.length === 0) return new Map();
+    const userIds = [...new Set(pairs.map((pair) => pair.userId))];
+    const groupIds = [...new Set(pairs.map((pair) => pair.groupId))];
+    const [people, roles] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, firstName: true, lastName: true, photoKey: true },
+      }),
+      this.prisma.groupMember.findMany({
+        where: { groupId: { in: groupIds }, userId: { in: userIds } },
+        select: { groupId: true, userId: true, role: true },
+      }),
+    ]);
+    const personOf = new Map(people.map((person) => [person.id, person]));
+    const roleOf = new Map(roles.map((r) => [`${r.groupId}:${r.userId}`, ROLE_TO_API[r.role]]));
+    const views = new Map<string, MessageSenderView>();
+    for (const pair of pairs) {
+      const person = personOf.get(pair.userId);
+      if (!person) continue;
+      const key = `${pair.groupId}:${pair.userId}`;
+      views.set(key, {
+        id: person.id,
+        fullName: fullName(person),
+        firstName: person.firstName.trim(),
+        initials: initialsOf(person),
+        avatarUrl: this.storage.publicUrlOrNull(person.photoKey),
+        role: roleOf.get(key) ?? null,
+      });
+    }
+    return views;
   }
 
   /** The newest message each conversation shows this person (their hidden ones skipped). */

@@ -81,6 +81,7 @@ export class NotificationsProcessor {
       }
       return { fannedOut: channels };
     }
+    if (await this.leftTheGroup(job.data)) return { status: 'skipped' };
     const [channel] = channels as [(typeof channels)[number]];
     const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     try {
@@ -103,6 +104,29 @@ export class NotificationsProcessor {
     }
   }
 
+  /**
+   * Group notices (other than invitations) are only for current members: someone removed or
+   * gone since the job was queued, or a deleted group, gets nothing.
+   */
+  private async leftTheGroup(job: DeliverJob): Promise<boolean> {
+    const { notificationKey: key, userId, ref } = job;
+    if (!key.startsWith('group.') || key === 'group.invited') return false;
+    if (key === 'group.message') {
+      if (!ref.conversationId) return true;
+      const member = await this.prisma.conversationMember.findUnique({
+        where: { conversationId_userId: { conversationId: ref.conversationId, userId } },
+        select: { userId: true },
+      });
+      return member === null;
+    }
+    if (!ref.groupId) return true;
+    const member = await this.prisma.groupMember.findFirst({
+      where: { groupId: ref.groupId, userId, group: { status: { not: 'DELETED' } } },
+      select: { userId: true },
+    });
+    return member === null;
+  }
+
   /** A message request this person deleted, or a conversation with someone blocked either way. */
   private async isUnwanted(userId: string, conversationId: string): Promise<boolean> {
     const row = await this.prisma.conversation.findUnique({
@@ -115,7 +139,8 @@ export class NotificationsProcessor {
         acceptedAt: true,
       },
     });
-    if (!row) return true;
+    // Study group chats have no unread-message email.
+    if (!row || row.userAId === null || row.userBId === null) return true;
     const declined =
       row.requesterId !== null &&
       row.requesterId !== userId &&

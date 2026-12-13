@@ -9,6 +9,7 @@ import type { CatalogueSnapshot } from '../../catalogue/catalogue-snapshot';
 import { CatalogueStore } from '../../catalogue/catalogue-store.service';
 import { countryName } from '../../catalogue/countries';
 import { UNRESOLVED_STATUSES, ticketReference } from '../../support/support-tickets';
+import { PLAN_FROM_API, PLAN_TO_API } from '../../users/account-plan';
 import {
   DEACTIVATION_REASON_LABELS,
   DEACTIVATION_RULES,
@@ -169,7 +170,7 @@ export class AdminUsersService {
         maskedEmail: maskEmail(user.email),
         ...professionOf(answers, catalogue),
         country: countryOf(answers),
-        plan: 'free',
+        plan: PLAN_TO_API[user.plan],
         status: listStatus({
           status: user.status,
           emailVerifiedAt: user.emailVerifiedAt,
@@ -207,6 +208,7 @@ export class AdminUsersService {
             firstName: true,
             lastName: true,
             email: true,
+            plan: true,
             supportTickets: {
               where: { status: { in: [...UNRESOLVED_STATUSES] } },
               orderBy: { number: 'asc' },
@@ -229,7 +231,7 @@ export class AdminUsersService {
           ? DEACTIVATION_REASON_LABELS[request.reason]
           : DEACTIVATION_REASON_LABELS.other,
         details: request.details,
-        plan: 'free',
+        plan: PLAN_TO_API[user.plan],
         requestedAt: request.requestedAt.toISOString(),
         answerBy: request.dueAt.toISOString(),
         daysLeft: left,
@@ -244,8 +246,7 @@ export class AdminUsersService {
     if (query.tab === 'suspended') and.push({ status: UserStatus.SUSPENDED });
     if (query.tab === 'blocked') and.push({ status: UserStatus.BLOCKED });
     if (query.status) and.push(STATUS_FILTERS[query.status]);
-    // Nobody pays for Pro yet: billing isn't built, so everyone is on Free.
-    if (query.plan === 'pro') and.push({ id: { in: [] } });
+    if (query.plan) and.push({ plan: PLAN_FROM_API[query.plan] });
     if (query.country) and.push(answerIs(['location', 'homeCountry'], query.country));
     if (query.profession) and.push(answerIs(['profession', 'professionId'], query.profession));
     if (query.educationLevel) {

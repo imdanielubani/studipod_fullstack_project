@@ -34,6 +34,9 @@ import { MessageChangesService } from './messages/message-changes.service';
 import { MessageFilesService } from './messages/message-files.service';
 import { MessageSearchService } from './messages/message-search.service';
 import { MessagesController } from './messages/messages.controller';
+import { GroupMembersService } from './groups/group-members.service';
+import { GroupsController } from './groups/groups.controller';
+import { GroupsService } from './groups/groups.service';
 import { MessagesService } from './messages/messages.service';
 import { ModerationController } from './moderation/moderation.controller';
 import { ModerationService } from './moderation/moderation.service';
@@ -90,6 +93,7 @@ import { SupportController } from './support/support.controller';
     PartnersController,
     SessionsController,
     MessagesController,
+    GroupsController,
     ModerationController,
     NotificationsController,
   ],
@@ -113,6 +117,8 @@ import { SupportController } from './support/support.controller';
     SessionActionsService,
     MessagesService,
     MessageSearchService,
+    GroupsService,
+    GroupMembersService,
     MessageChangesService,
     ConversationViewsService,
     MessageFilesService,

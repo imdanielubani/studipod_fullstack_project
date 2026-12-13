@@ -33,7 +33,11 @@ export const PERMISSION_CATALOGUE = [
     description:
       'Cancel sessions, reverse no-shows, clear late cancellations, resolve disputes, restrict booking and change the booking rules',
   },
-  { key: 'groups.view', description: 'See study groups' },
+  { key: 'groups.view', description: 'See study groups, their members and reports' },
+  {
+    key: 'groups.manage',
+    description: 'Suspend, restore and delete study groups, remove members and change owners',
+  },
   { key: 'video.view', description: 'See video session records' },
   { key: 'moderation.view', description: 'See reports and moderation queues' },
   {
@@ -103,6 +107,7 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'emails.manage',
   'matching.manage',
   'bookings.manage',
+  'groups.manage',
   'moderation.manage',
   'moderation.messages',
   'notifications.manage',

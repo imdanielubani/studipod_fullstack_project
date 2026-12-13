@@ -44,6 +44,9 @@ export interface CreatedNotification {
 type Data = Record<string, string | number | boolean>;
 
 const MESSAGE_KEY: NotificationKey = 'message.received';
+const GROUP_MESSAGE_KEY: NotificationKey = 'group.message';
+/** Notices that stand for a conversation: reading it reads them. */
+const CONVERSATION_KEYS: readonly string[] = [MESSAGE_KEY, GROUP_MESSAGE_KEY];
 
 /**
  * In-app notifications (the bell and the Notifications page). Written synchronously by the
@@ -88,11 +91,12 @@ export class NotificationsService {
    */
   async messageReceived(
     userId: string,
-    message: { conversationId: string; messageId: string; actorId: string },
+    message: { conversationId: string; messageId: string; actorId: string; groupId?: string },
+    key: 'message.received' | 'group.message' = 'message.received',
   ): Promise<CreatedNotification | null> {
     const now = new Date();
     const unread = await this.prisma.notification.findFirst({
-      where: { userId, type: MESSAGE_KEY, threadKey: message.conversationId, readAt: null },
+      where: { userId, type: key, threadKey: message.conversationId, readAt: null },
       orderBy: { createdAt: 'desc' },
       select: { id: true, data: true },
     });
@@ -105,11 +109,11 @@ export class NotificationsService {
       });
       return this.announce(userId, unread.id, false, previous.emailPlanned === true);
     }
-    if (!(await this.enabled(userId, MESSAGE_KEY, message))) return null;
+    if (!(await this.enabled(userId, key, message))) return null;
     const row = await this.prisma.notification.create({
       data: {
         userId,
-        type: MESSAGE_KEY,
+        type: key,
         threadKey: message.conversationId,
         data: { ...message, count: 1 },
         createdAt: now,
@@ -117,7 +121,7 @@ export class NotificationsService {
       select: { id: true },
     });
     await this.log.open({
-      key: MESSAGE_KEY,
+      key,
       channel: 'inApp',
       userId,
       ref: { conversationId: message.conversationId, messageId: message.messageId },
@@ -139,10 +143,15 @@ export class NotificationsService {
     });
   }
 
-  /** Reading a conversation reads its message notification. */
+  /** Reading a conversation reads its message notification (one-to-one or group). */
   async readConversation(userId: string, conversationId: string): Promise<void> {
     const { count } = await this.prisma.notification.updateMany({
-      where: { userId, type: MESSAGE_KEY, threadKey: conversationId, readAt: null },
+      where: {
+        userId,
+        type: { in: [...CONVERSATION_KEYS] },
+        threadKey: conversationId,
+        readAt: null,
+      },
       data: { readAt: new Date() },
     });
     if (count > 0) this.realtime.notificationRead(userId, await this.unreadCount(userId));

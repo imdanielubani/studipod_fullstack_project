@@ -267,6 +267,7 @@ describe('Admin dashboard', () => {
       studySessions: { tracked: true, value: 0 },
       videoMinutes: { tracked: false },
       openTickets: { tracked: true, value: 3, overdue: 1 },
+      studyGroups: { tracked: true, value: 0, suspended: 0 },
     });
     expect(view.pendingTickets.total).toBe(2);
     expect(view.pendingTickets.items[0]).toMatchObject({

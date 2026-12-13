@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
-import { otherMember } from '../../modules/conversations/conversation-pair';
 import { MESSAGING_RULES as RULES } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
@@ -18,12 +17,14 @@ import { MessagesService, type ConversationRow } from './messages.service';
 interface Target {
   readonly conversation: ConversationRow;
   readonly message: MessageRow;
-  readonly partnerId: string;
+  /** Everyone whose app reloads the message: both people, or the group chat's members. */
+  readonly audience: readonly string[];
 }
 
 /**
  * Changes to sent messages: the sender edits the text (15 minutes) or deletes it for everyone
- * (24 hours), and either person reacts with one emoji. Both people's apps are told.
+ * (24 hours), and anyone in the conversation reacts with one emoji. Everyone's apps are told
+ * (both people, or every member of a study group's chat).
  * Earlier texts and deleted messages are kept for Moderation, never shown to candidates.
  */
 @Injectable()
@@ -42,7 +43,7 @@ export class MessageChangesService {
     messageId: string,
     text: string,
   ): Promise<MessageView> {
-    const { conversation, message, partnerId } = await this.target(
+    const { conversation, message, audience } = await this.target(
       userId,
       conversationId,
       messageId,
@@ -70,13 +71,13 @@ export class MessageChangesService {
       return true;
     });
     if (!changed) throw notEditable('This message changed meanwhile. Try again.');
-    this.events.messageChanged([userId, partnerId], conversationId, message.id);
+    this.events.messageChanged(audience, conversationId, message.id);
     return this.reload(message.id, userId);
   }
 
   /** Neither person sees the text any more; doing it twice changes nothing. */
   async deleteForEveryone(userId: string, conversationId: string, messageId: string) {
-    const { message, partnerId } = await this.target(userId, conversationId, messageId);
+    const { message, audience } = await this.target(userId, conversationId, messageId);
     if (message.senderId === userId && message.deletedAt && !message.removedAt) return;
     const now = new Date();
     this.ownChange(message, userId, now, RULES.deleteForEveryoneWindowMs, 'delete');
@@ -87,7 +88,7 @@ export class MessageChangesService {
       }),
       this.prisma.messageReaction.deleteMany({ where: { messageId: message.id } }),
     ]);
-    this.events.messageChanged([userId, partnerId], conversationId, message.id);
+    this.events.messageChanged(audience, conversationId, message.id);
   }
 
   /** Sets this person's reaction (it replaces their earlier one). */
@@ -97,7 +98,7 @@ export class MessageChangesService {
     messageId: string,
     emoji: string,
   ): Promise<MessageView> {
-    const { conversation, message, partnerId } = await this.target(
+    const { conversation, message, audience } = await this.target(
       userId,
       conversationId,
       messageId,
@@ -111,17 +112,17 @@ export class MessageChangesService {
       create: { messageId: message.id, userId, emoji },
       update: { emoji, createdAt: new Date() },
     });
-    this.events.messageChanged([userId, partnerId], conversationId, message.id);
+    this.events.messageChanged(audience, conversationId, message.id);
     return this.reload(message.id, userId);
   }
 
   /** Takes this person's reaction away (nothing changes if there was none). */
   async unreact(userId: string, conversationId: string, messageId: string): Promise<void> {
-    const { message, partnerId } = await this.target(userId, conversationId, messageId);
+    const { message, audience } = await this.target(userId, conversationId, messageId);
     const { count } = await this.prisma.messageReaction.deleteMany({
       where: { messageId: message.id, userId },
     });
-    if (count > 0) this.events.messageChanged([userId, partnerId], conversationId, message.id);
+    if (count > 0) this.events.messageChanged(audience, conversationId, message.id);
   }
 
   // Helpers
@@ -132,7 +133,7 @@ export class MessageChangesService {
       where: { id: messageId, conversationId },
     });
     if (!message) throw messageNotFound();
-    return { conversation, message, partnerId: otherMember(conversation, userId) };
+    return { conversation, message, audience: await this.messages.audience(userId, conversation) };
   }
 
   /** Only the sender, only while the message shows, only within the window. */
@@ -178,7 +179,9 @@ export class MessageChangesService {
     if (!reason) return;
     const isOwnRequest = conversation.requesterId === userId && reason === 'requestPending';
     if (options.allowOwnRequest && isOwnRequest) return;
-    throw notAllowed();
+    throw reason === 'groupSuspended'
+      ? notAllowed('This group is suspended. You can read it but not write in it.')
+      : notAllowed();
   }
 
   private async reload(messageId: string, userId: string): Promise<MessageView> {

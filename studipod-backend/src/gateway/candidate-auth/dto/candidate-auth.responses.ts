@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PLANS } from '../../../modules/users/account-plan';
 
 // Swagger shapes of the candidate authentication responses (the webapp's `Session`).
 
@@ -35,6 +36,14 @@ export class CandidateDoc {
       'The Home welcome and tour were seen on any device. While false, Home shows them once; see `POST /onboarding/home-intro/seen`.',
   })
   homeIntroSeen!: boolean;
+
+  @ApiProperty({
+    enum: PLANS,
+    example: 'free',
+    description:
+      'The candidate’s plan. Everyone starts on Free; StudiPod sets Plus (billing comes later). Creating a study group needs Plus.',
+  })
+  plan!: string;
 }
 
 export class CandidateSessionDoc {

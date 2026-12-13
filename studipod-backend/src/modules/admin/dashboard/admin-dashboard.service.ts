@@ -86,6 +86,8 @@ export interface DashboardView {
     readonly studySessions?: CountView;
     readonly videoMinutes?: UntrackedView;
     readonly openTickets?: CountView & { readonly overdue: number };
+    /** Study groups that exist now (active or suspended). */
+    readonly studyGroups?: CountView & { readonly suspended: number };
   };
   readonly pendingTickets?: {
     readonly tracked: true;
@@ -107,11 +109,12 @@ export class AdminDashboardService {
 
   async overview(admin: AuthenticatedAdministrator, now = new Date()): Promise<DashboardView> {
     const can = (permission: string) => admin.permissions.includes(permission);
-    const [users, tickets, activity, bookings] = await Promise.all([
+    const [users, tickets, activity, bookings, groups] = await Promise.all([
       can('users.view') ? this.users(now) : null,
       can('tickets.view') ? this.tickets(now) : null,
       can('audit.view') ? this.activity() : null,
       can('bookings.view') ? this.sessions(now) : null,
+      can('groups.view') ? this.groups() : null,
     ]);
     const billing = can('billing.view');
     const video = can('video.view');
@@ -146,6 +149,15 @@ export class AdminDashboardService {
         ...(tickets
           ? { openTickets: { tracked: true, value: tickets.open, overdue: tickets.overdue } }
           : {}),
+        ...(groups
+          ? {
+              studyGroups: {
+                tracked: true,
+                value: groups.active + groups.suspended,
+                suspended: groups.suspended,
+              },
+            }
+          : {}),
       },
       ...(tickets
         ? { pendingTickets: { tracked: true, total: tickets.pending, items: tickets.items } }
@@ -154,6 +166,15 @@ export class AdminDashboardService {
       ...(video ? { failedVideoSessions: UNTRACKED } : {}),
       ...(activity ? { activity: { tracked: true, items: activity } } : {}),
     };
+  }
+
+  /** Study groups that exist now, and how many of them are suspended. */
+  private async groups() {
+    const [active, suspended] = await Promise.all([
+      this.prisma.studyGroup.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.studyGroup.count({ where: { status: 'SUSPENDED' } }),
+    ]);
+    return { active, suspended };
   }
 
   /** Study sessions under way now, and held (completed) in the last 30 days. */

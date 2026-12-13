@@ -21,6 +21,13 @@ export interface SentMessage {
   readonly isRequest?: boolean;
 }
 
+/** A message in a study group's chat. */
+export interface SentGroupMessage {
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly senderId: string;
+}
+
 export type SessionNoticeKey = Extract<
   NotificationKey,
   | 'session.requested'
@@ -101,6 +108,118 @@ export class NotificationEvents {
       );
       if (planned && notice) await this.notifications.markEmailPlanned(notice.id);
     });
+  }
+
+  /**
+   * A message in a study group's chat: every member's app loads it; the others (not the
+   * sender, nobody who muted the group, nobody blocked either way with the sender) get one
+   * in-app notice per group until they read it, and a push (their settings and quiet hours
+   * apply in the worker). No email for group messages.
+   */
+  async groupMessageSent(message: SentGroupMessage): Promise<void> {
+    await this.safely('group message sent', async () => {
+      const { conversationId, messageId, senderId } = message;
+      const [conversation, members] = await Promise.all([
+        this.prisma.conversation.findUnique({
+          where: { id: conversationId },
+          select: { groupId: true },
+        }),
+        this.prisma.conversationMember.findMany({
+          where: { conversationId },
+          select: { userId: true, mutedAt: true },
+        }),
+      ]);
+      const groupId = conversation?.groupId;
+      if (!groupId) return;
+      this.realtime.messageCreated([senderId, ...members.map((member) => member.userId)], {
+        conversationId,
+        messageId,
+      });
+      const others = members.filter((m) => m.userId !== senderId && m.mutedAt === null);
+      if (others.length === 0) return;
+      const blocks = await this.prisma.userBlock.findMany({
+        where: {
+          OR: [
+            { blockerId: senderId, blockedId: { in: others.map((m) => m.userId) } },
+            { blockedId: senderId, blockerId: { in: others.map((m) => m.userId) } },
+          ],
+        },
+        select: { blockerId: true, blockedId: true },
+      });
+      const blocked = new Set(blocks.flatMap((b) => [b.blockerId, b.blockedId]));
+      const ref = { conversationId, messageId, actorId: senderId, groupId };
+      // In parallel: a group of 50 shouldn't wait on 49 notices in a row.
+      await Promise.all(
+        others
+          .filter(({ userId }) => !blocked.has(userId))
+          .map(async ({ userId }) => {
+            await this.notifications.messageReceived(userId, ref, 'group.message');
+            await this.producer.deliver({
+              notificationKey: 'group.message',
+              userId,
+              ref,
+              channels: ['push'],
+            });
+          }),
+      );
+    });
+  }
+
+  /** Someone was invited to a study group: an in-app notice and a push. */
+  async groupInvited(invitation: {
+    readonly inviteeId: string;
+    readonly inviterId: string;
+    readonly groupId: string;
+    readonly invitationId: string;
+  }): Promise<void> {
+    await this.safely('group invited', async () => {
+      const ref = {
+        groupId: invitation.groupId,
+        invitationId: invitation.invitationId,
+        actorId: invitation.inviterId,
+      };
+      await this.notifications.create(invitation.inviteeId, 'group.invited', ref);
+      await this.producer.deliver({
+        notificationKey: 'group.invited',
+        userId: invitation.inviteeId,
+        ref,
+      });
+    });
+  }
+
+  /**
+   * A study group was suspended or restored by StudiPod: every member hears it (in-app and
+   * push), and their apps reload the group chat.
+   */
+  async groupStatusChanged(
+    groupId: string,
+    key: 'group.suspended' | 'group.restored',
+  ): Promise<void> {
+    await this.safely(key, async () => {
+      const members = await this.prisma.groupMember.findMany({
+        where: { groupId },
+        select: { userId: true },
+      });
+      const conversation = await this.prisma.conversation.findUnique({
+        where: { groupId },
+        select: { id: true },
+      });
+      for (const { userId } of members) {
+        if (conversation) {
+          this.realtime.conversationUpdated(userId, { conversationId: conversation.id });
+        }
+        await this.notifications.create(userId, key, { groupId });
+        await this.producer.deliver({ notificationKey: key, userId, ref: { groupId } });
+      }
+    });
+  }
+
+  /** Membership or the group itself changed: these people's apps reload the group chat. */
+  groupChanged(userIds: readonly string[], conversationId: string | null): void {
+    if (!conversationId) return;
+    for (const userId of new Set(userIds)) {
+      this.realtime.conversationUpdated(userId, { conversationId });
+    }
   }
 
   /** The other person's app loaded these messages: their senders see the delivered tick. */

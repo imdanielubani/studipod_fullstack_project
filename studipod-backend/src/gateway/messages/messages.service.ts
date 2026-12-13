@@ -3,7 +3,12 @@ import { Injectable } from '@nestjs/common';
 import { MessagePolicy } from '../../database/prisma/generated/client';
 import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
-import { conversationPair, otherMember } from '../../modules/conversations/conversation-pair';
+import {
+  conversationPair,
+  isDirect,
+  otherMember,
+} from '../../modules/conversations/conversation-pair';
+import { sharesActiveGroup } from '../../modules/groups/group-membership';
 import { MatchingPoolService } from '../../modules/matching/matching-pool.service';
 import { MessagePresenceService } from '../../modules/messaging/message-presence.service';
 import {
@@ -89,6 +94,9 @@ export type {
   MessagePersonView,
 } from './conversation-views.service';
 
+/** A one-to-one conversation (both people set). */
+type DirectRow = ConversationRow & { readonly userAId: string; readonly userBId: string };
+
 /** Why someone can't write, and the request between them as they see it. */
 interface WriteState {
   readonly reason: CantMessageReason | null;
@@ -99,6 +107,7 @@ const CONVERSATION_FIELDS = {
   id: true,
   userAId: true,
   userBId: true,
+  groupId: true,
   createdAt: true,
   lastMessageAt: true,
   requesterId: true,
@@ -179,16 +188,22 @@ export class MessagesService {
     const partnerConversations = await this.ensurePartnerConversations(userId);
     const rows = await this.prisma.conversation.findMany({
       where: {
-        OR: [{ userAId: userId }, { userBId: userId }],
-        AND: {
-          OR: [
-            { lastMessageAt: { not: null } },
-            { id: { in: partnerConversations } },
-            { acceptedAt: { not: null } },
-            // A request this person opened and hasn't sent yet: they are writing it.
-            { requesterId: userId, requestedAt: null, acceptedAt: null },
-          ],
-        },
+        OR: [
+          {
+            OR: [{ userAId: userId }, { userBId: userId }],
+            AND: {
+              OR: [
+                { lastMessageAt: { not: null } },
+                { id: { in: partnerConversations } },
+                { acceptedAt: { not: null } },
+                // A request this person opened and hasn't sent yet: they are writing it.
+                { requesterId: userId, requestedAt: null, acceptedAt: null },
+              ],
+            },
+          },
+          // The chats of the study groups they are in (always listed, even before a message).
+          GROUP_CHAT_OF(userId),
+        ],
       },
       select: CONVERSATION_FIELDS,
     });
@@ -196,7 +211,9 @@ export class MessagesService {
     // A request's messages aren't marked delivered: its sender gets no ticks.
     await this.markDelivered(
       userId,
-      views.filter((view) => !isReceivedRequest(view)).map((view) => view.id),
+      views
+        .filter((view) => view.kind === 'direct' && !isReceivedRequest(view))
+        .map((view) => view.id),
       now,
     );
     const unreadTotal = views.filter(
@@ -276,17 +293,19 @@ export class MessagesService {
       where: { userAId_userBId: { userAId, userBId } },
       select: CONVERSATION_FIELDS,
     });
-    if (existing) {
+    if (existing && isDirect(existing)) {
       return this.one(userId, await this.reopen(userId, existing, other.whoCanMessage, now));
     }
-    if (!acceptsRequests(other.whoCanMessage)) throw notAllowed(PARTNERS_ONLY);
+    if (!(await this.acceptsRequestFrom(userId, otherId, other.whoCanMessage))) {
+      throw notAllowed(PARTNERS_ONLY);
+    }
     await this.checkRequestLimit(userId, now);
     return this.one(userId, await this.openConversation(userId, otherId, userId));
   }
 
   /** Request: accept. They become able to write to each other (without becoming partners). */
   async acceptRequest(userId: string, conversationId: string): Promise<ConversationView> {
-    const row = await this.member(userId, conversationId);
+    const row = await this.directMember(userId, conversationId);
     const requesterId = await this.receivedRequestFrom(userId, row);
     const { count } = await this.prisma.conversation.updateMany({
       where: { id: row.id, acceptedAt: null },
@@ -303,7 +322,7 @@ export class MessagesService {
    * sent it isn't told and still sees it waiting.
    */
   async declineRequest(userId: string, conversationId: string, alsoBlock: boolean): Promise<void> {
-    const row = await this.member(userId, conversationId);
+    const row = await this.directMember(userId, conversationId);
     const requesterId = await this.receivedRequestFrom(userId, row);
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -329,7 +348,9 @@ export class MessagesService {
     const now = new Date();
     const [view] = await this.conversationViews.views(userId, [row], now);
     if (!view) throw conversationNotFound();
-    if (!isReceivedRequest(view)) await this.markDelivered(userId, [row.id], now);
+    if (view.kind === 'direct' && !isReceivedRequest(view)) {
+      await this.markDelivered(userId, [row.id], now);
+    }
     return view;
   }
 
@@ -348,7 +369,8 @@ export class MessagesService {
       });
       if (!cursor) throw messageNotFound();
     }
-    if (!(await this.receivesRequest(userId, row))) {
+    // Study groups have no delivered ticks.
+    if (isDirect(row) && !(await this.receivesRequest(userId, row))) {
       await this.markDelivered(userId, [conversationId], new Date());
     }
     const rows = await this.prisma.message.findMany({
@@ -403,7 +425,6 @@ export class MessagesService {
       const oldest = recent[0]?.createdAt ?? now;
       throw sendRateLimited(new Date(oldest.getTime() + RULES.minuteMs));
     }
-    const partnerId = otherMember(row, userId);
     const { reason, request } = await this.writeState(userId, row, now);
     if (reason) throw notAllowed(notAllowedMessage(reason, request));
     // Allowed with a request waiting: this is the request's one message.
@@ -475,13 +496,21 @@ export class MessagesService {
       if (stored) await this.storage.deletePrivateObjectSafely(stored.storageKey);
       throw error;
     }
-    await this.events.messageSent({
-      conversationId,
-      messageId: message.id,
-      senderId: userId,
-      recipientId: partnerId,
-      isRequest,
-    });
+    if (isDirect(row)) {
+      await this.events.messageSent({
+        conversationId,
+        messageId: message.id,
+        senderId: userId,
+        recipientId: otherMember(row, userId),
+        isRequest,
+      });
+    } else {
+      await this.events.groupMessageSent({
+        conversationId,
+        messageId: message.id,
+        senderId: userId,
+      });
+    }
     const [view] = await messageViews(this.prisma, this.storage, [message], userId);
     if (!view) throw messageNotFound();
     return view;
@@ -494,7 +523,8 @@ export class MessagesService {
   async read(userId: string, conversationId: string): Promise<void> {
     const row = await this.member(userId, conversationId);
     const now = new Date();
-    if (await this.receivesRequest(userId, row)) {
+    // Message requests and study groups: only this person's own unread state changes.
+    if (!isDirect(row) || (await this.receivesRequest(userId, row))) {
       await this.prisma.conversationMember.update({
         where: { conversationId_userId: { conversationId, userId } },
         data: { lastReadAt: now, markedUnread: false },
@@ -575,8 +605,10 @@ export class MessagesService {
   /** Confidential: opens or joins a Moderation case; the person never learns who reported. */
   async report(userId: string, body: ReportMessagesDto): Promise<void> {
     const row = await this.member(userId, body.conversationId);
-    const partnerId = otherMember(row, userId);
     const messageIds = [...new Set(body.messageIds ?? [])];
+    const partnerId = isDirect(row)
+      ? otherMember(row, userId)
+      : await this.groupSenderOf(userId, row.id, messageIds);
     if (
       messageIds.length > 0 &&
       !(MESSAGE_REPORT_REASONS as readonly ReportReason[]).includes(body.reason)
@@ -604,7 +636,7 @@ export class MessagesService {
         reportedId: partnerId,
         reason: body.reason,
         details: body.details ?? null,
-        source: 'messages',
+        source: isDirect(row) ? 'messages' : 'groups',
         messageIds,
       });
       if (body.alsoBlock) await blockIn(tx, userId, partnerId, 'messages');
@@ -615,16 +647,20 @@ export class MessagesService {
 
   // Helpers
 
-  /** The conversation, when this person is in it (404 otherwise). */
+  /**
+   * The conversation, when this person is in it (404 otherwise). A study group's chat needs
+   * a current membership of a group that wasn't deleted.
+   */
   async member(userId: string, conversationId: string): Promise<ConversationRow> {
     const row = await this.prisma.conversation.findFirst({
       where: {
         id: conversationId,
-        OR: [{ userAId: userId }, { userBId: userId }],
+        OR: [{ userAId: userId }, { userBId: userId }, GROUP_CHAT_OF(userId)],
       },
       select: CONVERSATION_FIELDS,
     });
     if (!row) throw conversationNotFound();
+    if (!isDirect(row)) return row;
     // The other person sees nothing of a request until its message is sent, and a request
     // they deleted is gone for them (unless they became partners since).
     const isHidden =
@@ -640,6 +676,52 @@ export class MessagesService {
       skipDuplicates: true,
     });
     return row;
+  }
+
+  /** A one-to-one conversation this person is in (404 for anything else). */
+  private async directMember(userId: string, conversationId: string): Promise<DirectRow> {
+    const row = await this.member(userId, conversationId);
+    if (!isDirect(row)) throw noRequest();
+    return row;
+  }
+
+  /**
+   * Reporting in a study group: the messages (at least one) must all be from one other
+   * member. That person is the one reported.
+   */
+  private async groupSenderOf(
+    userId: string,
+    conversationId: string,
+    messageIds: readonly string[],
+  ): Promise<string> {
+    if (messageIds.length === 0) {
+      throw invalidField('messageIds', 'required', 'Choose the messages you want to report.');
+    }
+    const rows = await this.prisma.message.findMany({
+      where: { id: { in: [...messageIds] }, conversationId, senderId: { not: userId } },
+      select: { senderId: true },
+    });
+    const senders = new Set(rows.map((row) => row.senderId));
+    const [senderId] = [...senders];
+    if (rows.length !== messageIds.length || senders.size !== 1 || !senderId) {
+      throw invalidField(
+        'messageIds',
+        'one-sender',
+        'Report messages from one person at a time, and not your own.',
+      );
+    }
+    return senderId;
+  }
+
+  /** Whether `otherId`'s "Who can message you" admits a request from this person. */
+  private async acceptsRequestFrom(
+    userId: string,
+    otherId: string,
+    policy: MessagePolicy,
+  ): Promise<boolean> {
+    if (acceptsRequests(policy)) return true;
+    if (policy !== MessagePolicy.PARTNERS_GROUPS) return false;
+    return acceptsRequests(policy, await sharesActiveGroup(this.prisma, userId, otherId));
   }
 
   /** `requesterId`: set when it starts as a message request. */
@@ -681,10 +763,10 @@ export class MessagesService {
     });
     const conversations = await this.prisma.conversation.findMany({
       where: { OR: partnerships.map(({ userAId, userBId }) => ({ userAId, userBId })) },
-      select: { id: true, userAId: true, userBId: true },
+      select: { id: true, userAId: true, userBId: true, groupId: true },
     });
     await this.prisma.conversationMember.createMany({
-      data: conversations.flatMap((c) => [
+      data: conversations.filter(isDirect).flatMap((c) => [
         { conversationId: c.id, userId: c.userAId },
         { conversationId: c.id, userId: c.userBId },
       ]),
@@ -700,7 +782,7 @@ export class MessagesService {
    */
   private async reopen(
     userId: string,
-    row: ConversationRow,
+    row: DirectRow,
     policy: MessagePolicy,
     now: Date,
   ): Promise<string> {
@@ -725,7 +807,9 @@ export class MessagesService {
       this.events.conversationChanged(otherMember(row, userId), row.id);
       return row.id;
     }
-    if (!acceptsRequests(policy)) throw notAllowed(PARTNERS_ONLY);
+    if (!(await this.acceptsRequestFrom(userId, otherMember(row, userId), policy))) {
+      throw notAllowed(PARTNERS_ONLY);
+    }
     await this.checkRequestLimit(userId, now);
     await this.prisma.conversation.updateMany({
       where: { id: row.id, acceptedAt: null, OR: [{ requesterId: null }, { requesterId: userId }] },
@@ -752,13 +836,13 @@ export class MessagesService {
   }
 
   /** Whether this conversation is a request waiting for this person's answer. */
-  private async receivesRequest(userId: string, row: ConversationRow): Promise<boolean> {
+  private async receivesRequest(userId: string, row: DirectRow): Promise<boolean> {
     if (requestState(row, userId, false) !== 'received') return false;
     return !(await this.pool.activePartnership(userId, otherMember(row, userId)));
   }
 
   /** The person whose request waits for this person's answer (409 when none does). */
-  private async receivedRequestFrom(userId: string, row: ConversationRow): Promise<string> {
+  private async receivedRequestFrom(userId: string, row: DirectRow): Promise<string> {
     if (!(await this.receivesRequest(userId, row)) || !row.requesterId) throw noRequest();
     return row.requesterId;
   }
@@ -821,6 +905,8 @@ export class MessagesService {
   }
 
   private async writeState(userId: string, row: ConversationRow, now: Date): Promise<WriteState> {
+    if (!isDirect(row))
+      return { reason: await this.groupWriteReason(userId, row, now), request: null };
     const otherId = otherMember(row, userId);
     const [partnership, blocked, other, restriction] = await Promise.all([
       this.pool.activePartnership(userId, otherId),
@@ -844,14 +930,57 @@ export class MessagesService {
           : {
               fromMe: request === 'sent',
               isSent: row.requestedAt !== null,
-              isAllowed: other ? acceptsRequests(other.whoCanMessage) : false,
+              isAllowed: other
+                ? await this.acceptsRequestFrom(userId, otherId, other.whoCanMessage)
+                : false,
             },
     });
     return { reason, request };
   }
+
+  /**
+   * Writing in a study group's chat: any member (membership was checked) of an active group,
+   * unless Moderation restricted their messaging. A suspended group is read-only.
+   */
+  private async groupWriteReason(
+    userId: string,
+    row: ConversationRow,
+    now: Date,
+  ): Promise<CantMessageReason | null> {
+    const [restriction, group] = await Promise.all([
+      this.cases.activeRestriction(userId, now),
+      row.groupId
+        ? this.prisma.studyGroup.findUnique({
+            where: { id: row.groupId },
+            select: { status: true },
+          })
+        : null,
+    ]);
+    if (restriction) return 'restricted';
+    if (group?.status !== 'ACTIVE') return 'groupSuspended';
+    return null;
+  }
+
+  /** Everyone who sees this conversation: both people, or a group chat's members. */
+  async audience(userId: string, row: ConversationRow): Promise<string[]> {
+    if (isDirect(row)) return [userId, otherMember(row, userId)];
+    const members = await this.prisma.conversationMember.findMany({
+      where: { conversationId: row.id },
+      select: { userId: true },
+    });
+    return [...new Set([userId, ...members.map((member) => member.userId)])];
+  }
 }
 
 const PARTNERS_ONLY = 'This person only takes messages from their partners.';
+const GROUP_SUSPENDED = 'This group is suspended. You can read it but not write in it.';
+
+/** A study group chat this person is a member of (the group not deleted). */
+const GROUP_CHAT_OF = (userId: string) => ({
+  groupId: { not: null },
+  members: { some: { userId } },
+  group: { is: { status: { not: 'DELETED' as const } } },
+});
 
 function isUnread(view: ConversationView): boolean {
   return view.unreadCount > 0 || view.isMarkedUnread;
@@ -867,12 +996,14 @@ function matchesFilter(view: ConversationView, filter: ConversationFilter): bool
   if (filter === 'requests') return isReceivedRequest(view);
   if (isReceivedRequest(view)) return false;
   if (filter === 'archived') return view.isArchived;
+  if (filter === 'groups') return view.kind === 'group' && !view.isArchived;
   if (filter === 'unread') return isUnread(view);
   return !view.isArchived;
 }
 
 /** What a refused message says, for a request waiting either way. */
 function notAllowedMessage(reason: CantMessageReason, request: RequestState): string | undefined {
+  if (reason === 'groupSuspended') return GROUP_SUSPENDED;
   if (reason !== 'requestPending') return undefined;
   return request === 'sent'
     ? 'You can send more once they accept your message request.'

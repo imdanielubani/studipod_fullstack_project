@@ -10,7 +10,7 @@ export const MESSAGES_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: 'VALIDATION_FAILED',
     message: 'Some fields are missing or invalid.',
-    when: 'A field is missing or not allowed: empty or too long text (a caption may be empty), no file in a file message, a reply to a message that was removed or deleted, an emoji not offered, a reason not offered for this kind of report, details missing for "other", or a message that isn’t the other person’s in this conversation. `details[]` names the field.',
+    when: 'A field is missing or not allowed: empty or too long text (a caption may be empty), no file in a file message, a reply to a message that was removed or deleted, an emoji not offered, a reason not offered for this kind of report, details missing for "other", a message that isn’t the other person’s in this conversation, or a study group report without messages or with messages from more than one member. `details[]` names the field.',
   },
   unauthenticated: ONBOARDING_DOC_ERRORS.unauthenticated,
   rateLimited: ONBOARDING_DOC_ERRORS.rateLimited,
@@ -24,7 +24,7 @@ export const MESSAGES_DOC_ERRORS = {
     status: HttpStatus.FORBIDDEN,
     code: CODES.notAllowed,
     message: 'You can’t message this person.',
-    when: 'They aren’t partners (and no accepted message request), one of them blocked the other, the other account isn’t active, their "Who can message you" doesn’t allow a request, or a message request waits for an answer (its sender can’t write again until it is accepted; its receiver accepts first).',
+    when: 'They aren’t partners (and no accepted message request), one of them blocked the other, the other account isn’t active, their "Who can message you" doesn’t allow a request, a message request waits for an answer (its sender can’t write again until it is accepted; its receiver accepts first), or the study group is suspended (read-only).',
   },
   requestLimited: {
     status: HttpStatus.TOO_MANY_REQUESTS,

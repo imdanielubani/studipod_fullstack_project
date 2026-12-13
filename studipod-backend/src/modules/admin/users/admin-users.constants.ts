@@ -63,8 +63,7 @@ export type UserListStatus = (typeof USER_LIST_STATUSES)[number];
 export const USER_TABS = ['all', 'suspended', 'blocked'] as const;
 export type UserTab = (typeof USER_TABS)[number];
 
-export const PLANS = ['free', 'pro'] as const;
-export type Plan = (typeof PLANS)[number];
+export { PLANS, type PlanValue as Plan } from '../../users/account-plan';
 
 /** Sensitive changes that need a reason and the emailed code. */
 export const USER_ACTIONS = [
@@ -86,4 +85,5 @@ export const ADMIN_USERS_AUDIT = {
   contactShown: 'admin.users.contact_shown',
   deactivationApproved: 'admin.users.deactivation_approved',
   deactivationDeclined: 'admin.users.deactivation_declined',
+  planChanged: 'admin.users.plan_changed',
 } as const;

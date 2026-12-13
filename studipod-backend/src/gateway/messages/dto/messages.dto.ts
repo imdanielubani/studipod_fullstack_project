@@ -42,7 +42,7 @@ export class ConversationsQueryDto {
     enum: CONVERSATION_FILTERS,
     default: 'all',
     description:
-      '`requests`: message requests waiting for the candidate’s answer (they show nowhere else).',
+      '`requests`: message requests waiting for the candidate’s answer (they show nowhere else). `groups`: study group chats that aren’t archived.',
   })
   @IsOptional()
   @IsIn(CONVERSATION_FILTERS)
@@ -146,7 +146,7 @@ export class ReportMessagesDto {
     type: [String],
     example: [ID],
     description:
-      'The other person’s messages in this conversation (at most 20). Leave empty to report the person.',
+      'The other person’s messages in this conversation (at most 20). Leave empty to report the person. In a study group’s chat at least one is required, all from the same member: that member is reported.',
   })
   @IsOptional()
   @IsArray()
@@ -222,7 +222,7 @@ export class PresenceSettingsDto {
     enum: MESSAGE_POLICIES,
     example: 'everyone',
     description:
-      'Who can send the candidate a message request: `everyone` (any candidate), `partnersGroups` (partners and study group members; partners only until groups exist) or `partners` (partners only). Requests already sent stay.',
+      'Who can send the candidate a message request: `everyone` (any candidate), `partnersGroups` (partners and people who share an active study group with them) or `partners` (partners only). Requests already sent stay.',
   })
   @IsOptional()
   @IsIn(MESSAGE_POLICIES)

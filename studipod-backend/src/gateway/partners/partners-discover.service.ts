@@ -4,6 +4,7 @@ import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapsh
 import { scoreContext } from '../../modules/matching/match-reasons';
 import { scoreMatch, type MatchResult } from '../../modules/matching/match-score';
 import { conversationPair } from '../../modules/conversations/conversation-pair';
+import { sharesActiveGroup } from '../../modules/groups/group-membership';
 import { acceptsRequests } from '../../modules/messaging/message-policy';
 import {
   MatchingPoolService,
@@ -194,7 +195,13 @@ export class PartnersDiscoverService {
       this.prisma.user.findUnique({ where: { id: otherId }, select: { whoCanMessage: true } }),
     ]);
     if (conversation?.acceptedAt || conversation?.requesterId) return true;
-    return other !== null && acceptsRequests(other.whoCanMessage);
+    if (!other) return false;
+    if (acceptsRequests(other.whoCanMessage)) return true;
+    // "Partners and study group members": a shared active group lets them write.
+    return (
+      other.whoCanMessage === 'PARTNERS_GROUPS' &&
+      (await sharesActiveGroup(this.prisma, userId, otherId))
+    );
   }
 
   /**

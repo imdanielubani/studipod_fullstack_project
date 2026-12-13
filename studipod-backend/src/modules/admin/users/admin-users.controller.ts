@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -30,7 +31,11 @@ import {
   RequirePermissions,
 } from '../../authentication/admin/guards/admin-auth.guard';
 import { AdminUserActionsService } from './admin-user-actions.service';
-import type { UserActionChallengeView, UserActionResultView } from './admin-user-actions.service';
+import type {
+  UserActionChallengeView,
+  UserActionResultView,
+  UserPlanView,
+} from './admin-user-actions.service';
 import { AdminUserProfileService, type UserProfileView } from './admin-user-profile.service';
 import { ADMIN_USERS_DOC_ERRORS as E } from './admin-users.docs';
 import {
@@ -40,6 +45,7 @@ import {
   type UserListView,
 } from './admin-users.service';
 import {
+  ChangePlanDto,
   ConfirmUserActionDto,
   DeclineDeactivationDto,
   ListUsersQueryDto,
@@ -52,6 +58,7 @@ import {
   AdminUserCodeResentDoc,
   AdminUserFiltersDoc,
   AdminUserListDoc,
+  AdminUserPlanDoc,
   AdminUserProfileDoc,
 } from './dto/admin-users.responses';
 
@@ -189,6 +196,23 @@ export class AdminUsersController {
     @Req() req: FastifyRequest,
   ): Promise<UserActionChallengeView> {
     return this.actions.start(admin, id, body, requestContext(req));
+  }
+
+  @Patch(':id/plan')
+  @change(
+    'Change the plan',
+    'Free or Plus (billing doesn’t exist yet, so StudiPod sets it here). Plus lets the candidate create study groups. No emailed code; the reason is audited. Setting the plan they already have changes nothing.',
+    E.validation,
+    E.notFound,
+  )
+  @ApiDataResponse(HttpStatus.OK, AdminUserPlanDoc, 'The plan.')
+  changePlan(
+    @Param('id') id: string,
+    @Body() body: ChangePlanDto,
+    @CurrentAdministrator() admin: Admin,
+    @Req() req: FastifyRequest,
+  ): Promise<UserPlanView> {
+    return this.actions.changePlan(admin, id, body, requestContext(req));
   }
 
   @Delete(':id/contact')

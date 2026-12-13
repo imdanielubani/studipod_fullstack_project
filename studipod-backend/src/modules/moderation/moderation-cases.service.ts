@@ -19,7 +19,7 @@ export interface CandidateReport {
   readonly reportedId: string;
   readonly reason: ReportReason;
   readonly details: string | null;
-  readonly source: 'partners' | 'messages';
+  readonly source: 'partners' | 'messages' | 'groups';
   /** Reported messages; a report with messages opens or joins a "messages" case. */
   readonly messageIds: readonly string[];
 }

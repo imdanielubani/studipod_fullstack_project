@@ -29,7 +29,7 @@ export class AdminUserRowDoc {
   @ApiProperty({
     enum: PLANS,
     example: 'free',
-    description: 'Free for everyone until billing exists.',
+    description: 'Free or Plus. Administrators set it until billing exists.',
   })
   plan!: string;
   @ApiProperty(STATUS) status!: string;
@@ -213,6 +213,18 @@ export class AdminUserProfileDoc {
   })
   activity!: ActivityDoc[];
   @ApiProperty({ type: [TicketDoc] }) support!: TicketDoc[];
+}
+
+export class AdminUserPlanDoc {
+  @ApiProperty({ format: 'uuid' }) userId!: string;
+  @ApiProperty({ enum: PLANS, example: 'plus' }) plan!: string;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When an administrator last changed it; null if never.',
+  })
+  planUpdatedAt!: string | null;
 }
 
 export class AdminUserChallengeDoc {
