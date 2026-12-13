@@ -36,6 +36,7 @@ export const GROUPS_ENDPOINTS = {
   member: (id: string, userId: string) =>
     `/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
   transfer: (id: string) => `/groups/${encodeURIComponent(id)}/transfer`,
+  report: (id: string) => `/groups/${encodeURIComponent(id)}/report`,
 } as const;
 
 const isoDate = z.iso.datetime({ offset: true });
@@ -150,8 +151,8 @@ export function createHttpGroupsApi(baseUrl: string): GroupsApi {
     withAccessToken(baseUrl, (accessToken) =>
       apiRequest(baseUrl, path, { ...init, schema, accessToken }),
     );
-  const none = async (path: string, method: 'POST' | 'DELETE') => {
-    await call(path, null, { method });
+  const none = async (path: string, method: 'POST' | 'DELETE', body?: unknown) => {
+    await call(path, null, body === undefined ? { method } : { method, body });
   };
 
   return {
@@ -187,5 +188,6 @@ export function createHttpGroupsApi(baseUrl: string): GroupsApi {
         method: 'POST',
         body: { userId },
       }),
+    report: (id, report) => none(GROUPS_ENDPOINTS.report(id), 'POST', report),
   };
 }

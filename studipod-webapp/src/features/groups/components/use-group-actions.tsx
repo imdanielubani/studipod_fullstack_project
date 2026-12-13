@@ -24,10 +24,11 @@ import { ConfirmDialog, type Confirmation } from './confirm-dialog';
 import { useGroupToasts } from './group-bits';
 import { GroupFormDialog } from './group-form-dialog';
 import { InviteDialog } from './invite-dialog';
+import { useReportGroupFlow } from './report-group-dialog';
 
 /**
  * Everything the group page can do, with the popups that ask first (Leave, Delete, Remove,
- * Make owner) and the toasts that confirm each change. A refusal from the API says why.
+ * Make owner), Report group, and the toasts that confirm each change. A refusal from the API says why.
  */
 export function useGroupActions(group: GroupDetail) {
   const t = useTranslations('Groups');
@@ -46,6 +47,8 @@ export function useGroupActions(group: GroupDetail) {
   const [isEditing, setIsEditing] = useState(false);
   const [isInviting, setIsInviting] = useState(false);
   const close = () => setConfirmation(null);
+  // Reporting and leaving in one step takes the candidate back to Groups.
+  const reportFlow = useReportGroupFlow({ onLeft: () => router.push(SHELL_ROUTES.groups) });
 
   const explainTransfer = () =>
     setConfirmation({
@@ -235,6 +238,7 @@ export function useGroupActions(group: GroupDetail) {
         onDone={() => setIsEditing(false)}
       />
       <InviteDialog group={isInviting ? group : null} onClose={() => setIsInviting(false)} />
+      {reportFlow.dialog}
     </>
   );
 
@@ -243,6 +247,8 @@ export function useGroupActions(group: GroupDetail) {
     onDelete,
     onEdit: () => setIsEditing(true),
     onInvite: () => setIsInviting(true),
+    onReport: () =>
+      reportFlow.open({ id: group.id, name: group.name, isMember: group.myRole !== null }),
     onMemberAction,
     onCancelInvitation,
     onJoin,

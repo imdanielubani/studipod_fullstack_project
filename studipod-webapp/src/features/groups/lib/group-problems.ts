@@ -16,6 +16,8 @@ export type GroupProblem =
   | 'invitationClosed'
   | 'removed'
   | 'membershipLimit'
+  | 'alreadyReported'
+  | 'ownerCannotReport'
   | 'notFound'
   | 'offline'
   | 'other';
@@ -33,6 +35,8 @@ const BY_CODE: Record<string, GroupProblem> = {
   [CODES.invitationClosed]: 'invitationClosed',
   [CODES.removed]: 'removed',
   [CODES.membershipLimit]: 'membershipLimit',
+  [CODES.alreadyReported]: 'alreadyReported',
+  [CODES.ownerCannotReport]: 'ownerCannotReport',
   [CODES.notFound]: 'notFound',
 };
 

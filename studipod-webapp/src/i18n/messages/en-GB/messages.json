@@ -62,7 +62,8 @@
       "requestsTitle": "Message requests",
       "requestsBack": "Back to conversations",
       "requestsNote": "People who aren’t your partners can send you one message. They won’t know you’ve seen it until you accept.",
-      "requestsEmpty": "No message requests"
+      "requestsEmpty": "No message requests",
+      "blockedSender": "Message from someone you blocked"
     },
     "empty": {
       "title": "No conversations yet",
@@ -107,7 +108,10 @@
       "olderFailed": "We couldn’t load older messages. Try again.",
       "edited": "Edited",
       "deleted": "This message was deleted.",
-      "deletedMine": "You deleted this message."
+      "deletedMine": "You deleted this message.",
+      "blockedSender": "You blocked {name}.",
+      "showBlocked": "Show message",
+      "showBlockedLabel": "Show message from {name}"
     },
     "invite": {
       "label": "Session invitation",
@@ -227,7 +231,6 @@
       "reportedUserBody": "Thanks. Our team will review it. {name} won’t know it was you.",
       "reportedMessageBody": "Thanks. Our team will review it.",
       "reportedBlockedBody": "Thanks. Our team will review it. {name} is blocked and can’t message you.",
-      "reportedGroupBody": "Thanks. Our team will review {name}.",
       "acceptedTitle": "Session confirmed",
       "acceptedBody": "{title} with {name} · {short}. Added to your calendar.",
       "declinedTitle": "Invitation declined",
@@ -307,7 +310,6 @@
       "report": "Report group",
       "view": "View group page",
       "ownedBy": "owned by {name}",
-      "leaving": "Leaving…",
       "membersFailed": "We couldn’t load the members. Open the group page to see them.",
       "loadingMembers": "Loading members"
     },

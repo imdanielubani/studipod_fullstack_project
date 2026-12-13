@@ -38,6 +38,7 @@ import {
 } from '../lib/sample-messages';
 import type { ActionMenuItem, ReactionPicker } from './action-menu';
 import { DeleteEveryoneDialog, type DeletedMessage } from './delete-everyone-dialog';
+import { useGroupChatActions } from './group-chat-actions';
 import { GroupInfoDialog } from './group-info-dialog';
 import {
   ReportMessageDialog,
@@ -191,14 +192,18 @@ export function useConversationActions(
     }
   };
 
-  /** Left the group (live: the Groups API said so): its chat goes from Messages. */
-  const leftGroup = () => {
+  /**
+   * Left the group (live: the Groups API said so): its chat goes from Messages. `quiet` when
+   * another toast (Report group with Also leave) already said so.
+   */
+  const leftGroup = (quiet = false) => {
     setIsGroupInfoOpen(false);
     const title = titleOf(conversation);
     router.push(SHELL_ROUTES.messages);
     store().remove(conversation.id);
-    toast('left', t('toasts.leftTitle', { name: title }), t('toasts.leftBody'));
+    if (!quiet) toast('left', t('toasts.leftTitle', { name: title }), t('toasts.leftBody'));
   };
+  const groupChat = useGroupChatActions(conversation, leftGroup);
 
   const conversationMenu: ActionMenuItem<ConversationAction>[] = isGroup
     ? [
@@ -540,15 +545,14 @@ export function useConversationActions(
         onToggleMute={setMuted}
         onReport={() => {
           setIsGroupInfoOpen(false);
-          toast(
-            'report',
-            t('toasts.reportedTitle'),
-            t('toasts.reportedGroupBody', { name: titleOf(conversation) }),
-          );
+          groupChat.askReport();
         }}
-        onLeave={leftGroup}
-        onLeft={leftGroup}
+        onLeave={(detail) => {
+          setIsGroupInfoOpen(false);
+          groupChat.askLeave(detail);
+        }}
       />
+      {groupChat.dialogs}
     </>
   );
 

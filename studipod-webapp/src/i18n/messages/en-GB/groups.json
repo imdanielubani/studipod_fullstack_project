@@ -153,7 +153,8 @@
       "makeModerator": "Make moderator",
       "removeModerator": "Remove as moderator",
       "makeOwner": "Make owner",
-      "removeMember": "Remove from group"
+      "removeMember": "Remove from group",
+      "report": "Report group"
     },
     "confirm": {
       "cancel": "Cancel",
@@ -217,7 +218,12 @@
       "removedBody": "They’re no longer in the group.",
       "cancelledTitle": "Invitation cancelled",
       "cancelledBody": "{name} can’t join with it any more.",
-      "failedTitle": "That didn’t work"
+      "failedTitle": "That didn’t work",
+      "reportedTitle": "Report sent",
+      "reportedBody": "Thanks. Our team will review {name}.",
+      "reportedLeftBody": "Thanks. Our team will review {name}. You left the group and its chat.",
+      "alreadyReportedTitle": "Already reported",
+      "alreadyReportedBody": "You’ve already reported {name}. Our team is looking into it."
     },
     "problems": {
       "emailNotVerified": "Confirm your email address first, then try again.",
@@ -235,7 +241,9 @@
       "membershipLimit": "You’re in {limit} groups, the most you can join. Leave one to join another.",
       "notFound": "This group isn’t available any more.",
       "offline": "You’re offline. Check your connection and try again.",
-      "other": "Something went wrong on our side. Try again in a moment."
+      "other": "Something went wrong on our side. Try again in a moment.",
+      "alreadyReported": "You’ve already reported this group. Our team is looking into it.",
+      "ownerCannotReport": "You own this group, so you can’t report it."
     },
     "states": {
       "loading": "Loading groups",
@@ -244,6 +252,26 @@
       "panelError": "We couldn’t load this list.",
       "tryAgain": "Try again",
       "errorReference": "Reference: {reference}"
+    },
+    "report": {
+      "title": "Report this group",
+      "body": "Tell us what’s wrong with {name}. Our team reviews every report, and the group won’t know it was you.",
+      "reason": "What’s wrong with it?",
+      "reasons": {
+        "spam": "Spam, scams or asking for login details",
+        "harassment": "Harassment or bullying",
+        "offensive": "Inappropriate or offensive",
+        "other": "Something else"
+      },
+      "reasonRequired": "Choose what’s wrong with it.",
+      "details": "Tell us what’s wrong",
+      "detailsRequired": "Tell us what’s wrong with this group.",
+      "counter": "{count}/{max}",
+      "alsoLeave": "Also leave this group",
+      "note": "Our team sees the group’s details and recent messages. Reports are confidential.",
+      "cancel": "Cancel",
+      "send": "Send report",
+      "sending": "Sending…"
     }
   }
 }

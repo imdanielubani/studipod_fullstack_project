@@ -17,10 +17,12 @@ import { conversationView, messageView } from './message-fixtures';
 
 const notifySuccess = vi.fn();
 const notifyError = vi.fn();
+const notifyInfo = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
   notify: {
     success: (content: unknown) => notifySuccess(content),
     error: (content: unknown) => notifyError(content),
+    info: (content: unknown) => notifyInfo(content),
     dismiss: vi.fn(),
   },
 }));
@@ -135,6 +137,9 @@ function groupChat(parts: Partial<ConversationView> = {}): ConversationView {
 const region = () => screen.findByRole('region', { name: /Final FRCA, Sep 2027/ });
 
 beforeEach(() => {
+  notifySuccess.mockClear();
+  notifyError.mockClear();
+  notifyInfo.mockClear();
   for (const fn of Object.values(api)) fn.mockReset();
   partners.listBlocks.mockReset().mockResolvedValue([]);
   resetMockGroupsState();
@@ -239,6 +244,147 @@ describe('a live study group chat', () => {
     expect(within(dialog).getByRole('link', { name: 'View group page' }).getAttribute('href')).toBe(
       '/groups/g-final-frca-sep-2027',
     );
-    expect(within(dialog).queryByRole('button', { name: 'Report group' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Report group' })).toBeTruthy();
+  });
+});
+
+const lastSuccess = () =>
+  notifySuccess.mock.calls.at(-1)?.[0] as { title: string; description: string };
+
+async function openGroupInfo() {
+  const thread = await region();
+  await within(thread).findByText('Chidi Okafor · Moderator');
+  fireEvent.click(within(thread).getByRole('button', { name: 'Group info' }));
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText('Sarah Kelly');
+  return dialog;
+}
+
+// Each test opens two or three popups over all of Messages: slow on a busy machine.
+describe('leaving and reporting a group from Group info', { timeout: 20_000 }, () => {
+  it('asks before leaving, and Cancel keeps the chat', async () => {
+    const leave = vi.fn(() => Promise.resolve());
+    groupsApi = { ...createMockGroupsApi({ latencyMs: 0 }), leave };
+    renderMessages({ conversationId: 'c-group-final-frca' });
+    fireEvent.click(within(await openGroupInfo()).getByRole('button', { name: 'Leave group' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Leave Final FRCA, Sep 2027?' });
+    expect(leave).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(leave).not.toHaveBeenCalled();
+
+    fireEvent.click(within(await openGroupInfo()).getByRole('button', { name: 'Leave group' }));
+    const again = await screen.findByRole('alertdialog', { name: 'Leave Final FRCA, Sep 2027?' });
+    fireEvent.click(within(again).getByRole('button', { name: 'Leave group' }));
+    await waitFor(() => expect(leave).toHaveBeenCalledWith('g-final-frca-sep-2027'));
+    await waitFor(() => expect(lastSuccess()?.title).toBe('You left Final FRCA, Sep 2027'));
+  });
+
+  it('reports the group, and can leave it in the same step', async () => {
+    const report = vi.fn(() => Promise.resolve());
+    groupsApi = { ...createMockGroupsApi({ latencyMs: 0 }), report };
+    renderMessages({ conversationId: 'c-group-final-frca' });
+    fireEvent.click(within(await openGroupInfo()).getByRole('button', { name: 'Report group' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Report this group' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Inappropriate or offensive' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also leave this group' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    await waitFor(() =>
+      expect(report).toHaveBeenCalledWith('g-final-frca-sep-2027', {
+        reason: 'offensive',
+        alsoLeave: true,
+      }),
+    );
+    await waitFor(() => expect(lastSuccess()?.title).toBe('Report sent'));
+    expect(lastSuccess().description).toBe(
+      'Thanks. Our team will review Final FRCA, Sep 2027. You left the group and its chat.',
+    );
+  });
+
+  it('says kindly that the group was already reported', async () => {
+    await groupsApi.report('g-final-frca-sep-2027', { reason: 'spam' });
+    renderMessages({ conversationId: 'c-group-final-frca' });
+    fireEvent.click(within(await openGroupInfo()).getByRole('button', { name: 'Report group' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Report this group' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Harassment or bullying' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    await waitFor(() => expect(notifyInfo).toHaveBeenCalled());
+    expect(notifyInfo.mock.calls[0]?.[0]).toMatchObject({ title: 'Already reported' });
+    expect(notifyError).not.toHaveBeenCalled();
+  });
+});
+
+const OLIVIA = {
+  id: 'u-olivia',
+  fullName: 'Olivia Grant',
+  firstName: 'Olivia',
+  initials: 'OG',
+  avatarUrl: null,
+  role: 'member' as const,
+};
+
+describe('messages from someone you blocked', () => {
+  it('shows them collapsed, with no options, until Show message', async () => {
+    api.messages.mockResolvedValue({
+      items: [
+        messageView({
+          id: 'gm-1',
+          fromMe: false,
+          status: null,
+          text: 'Mock viva on Sunday?',
+          sender: CHIDI,
+        }),
+        messageView({
+          id: 'gm-olivia',
+          fromMe: false,
+          status: null,
+          text: 'Paid answers here',
+          sender: OLIVIA,
+          senderBlockedByYou: true,
+        }),
+      ],
+      hasMore: false,
+    });
+    renderMessages({ conversationId: 'c-group-final-frca' });
+    const thread = await region();
+    expect(await within(thread).findByText('You blocked Olivia Grant.')).toBeTruthy();
+    expect(within(thread).queryByText('Paid answers here')).toBeNull();
+    const row = thread.querySelector('[data-message-id="gm-olivia"]') as HTMLElement;
+    expect(within(row).queryByRole('button', { name: 'Actions for this message' })).toBeNull();
+    fireEvent.click(within(thread).getByRole('button', { name: 'Show message from Olivia Grant' }));
+    expect(await within(thread).findByText('Paid answers here')).toBeTruthy();
+    expect(within(thread).queryByText('You blocked Olivia Grant.')).toBeNull();
+  });
+
+  it('previews it in the list without its words', async () => {
+    api.conversations.mockImplementation((filter) =>
+      Promise.resolve({
+        items:
+          filter === 'archived'
+            ? []
+            : [
+                groupChat({
+                  lastMessage: {
+                    id: 'gm-olivia',
+                    text: 'Paid answers here',
+                    at: '2026-12-12T14:00:00.000Z',
+                    fromMe: false,
+                    status: null,
+                    isDeleted: false,
+                    attachment: null,
+                    sender: OLIVIA,
+                    senderBlockedByYou: true,
+                  },
+                }),
+              ],
+        unreadTotal: 0,
+        restriction: null,
+        requestsCount: 0,
+      }),
+    );
+    renderMessages();
+    const list = await screen.findByRole('list', { name: 'Conversations' });
+    expect(await within(list).findByText('Message from someone you blocked')).toBeTruthy();
+    expect(within(list).queryByText(/Paid answers/)).toBeNull();
   });
 });

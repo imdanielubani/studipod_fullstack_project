@@ -2,11 +2,13 @@ import { ApiError } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
 
 import {
+  GROUP_REPORT_REASONS,
   GROUP_RULES,
   GROUPS_ERROR_CODES as CODES,
   type CantCreateReason,
   type GroupAbilities,
   type GroupDetail,
+  type GroupReport,
   type GroupRole,
   type GroupsApi,
   type GroupSummary,
@@ -257,6 +259,12 @@ export function createMockGroupsApi({
     state.groups = state.groups.filter((entry) => entry.id !== group.id);
   };
 
+  /** The candidate leaves; the last member leaving deletes the group. */
+  const removeMe = (group: StoredGroup) => {
+    group.members = group.members.filter((entry) => entry.userId !== MOCK_ME_ID);
+    if (group.members.length === 0) deleteGroup(group);
+  };
+
   return {
     mine: () =>
       respond(() => {
@@ -348,6 +356,7 @@ export function createMockGroupsApi({
           members: [{ userId: MOCK_ME_ID, role: 'owner', joinedAt: now() }],
           invitations: [],
           removedIds: new Set(),
+          reportedBy: new Set(),
           conversationId: newMockId('c-group'),
           seedMessages: [],
         };
@@ -448,8 +457,7 @@ export function createMockGroupsApi({
             'Hand the group to another member before you leave, or delete it.',
           );
         }
-        group.members = group.members.filter((entry) => entry.userId !== MOCK_ME_ID);
-        if (group.members.length === 0) deleteGroup(group);
+        removeMe(group);
       }),
 
     invite: (id, userIds) =>
@@ -540,5 +548,36 @@ export function createMockGroupsApi({
         target.role = 'owner';
         return detailOf(group);
       }),
+
+    report: (id, report) =>
+      respond(() => {
+        const group = visible(id);
+        const role = roleOf(group);
+        if (role === 'owner') {
+          throw fail(403, CODES.ownerCannotReport, 'You can’t report a group you own.');
+        }
+        // Visitors can only report an open group that is active.
+        if (!role && (group.visibility !== 'open' || group.status !== 'active')) throw notFound();
+        checkReport(report);
+        if (group.reportedBy.has(MOCK_ME_ID)) {
+          throw fail(409, CODES.alreadyReported, 'You’ve already reported this group.');
+        }
+        group.reportedBy.add(MOCK_ME_ID);
+        if (report.alsoLeave && role) removeMe(group);
+      }),
   };
+}
+
+/** The same checks as the API: a known reason, and details for Something else (500 at most). */
+function checkReport(report: GroupReport): void {
+  if (!(GROUP_REPORT_REASONS as readonly string[]).includes(report.reason)) {
+    throw invalid('reason', 'invalid', 'Choose why you’re reporting this group.');
+  }
+  const details = report.details?.trim() ?? '';
+  if (report.reason === 'other' && !details) {
+    throw invalid('details', 'required', 'Tell us what’s wrong with this group.');
+  }
+  if (details.length > GROUP_RULES.reportDetailsMax) {
+    throw invalid('details', 'tooLong', 'Keep the details to 500 characters.');
+  }
 }

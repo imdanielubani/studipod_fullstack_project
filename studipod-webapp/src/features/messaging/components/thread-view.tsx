@@ -1,7 +1,6 @@
 'use client';
 
 import { useNow, useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
@@ -9,13 +8,11 @@ import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
-import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
-import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 
 import { useFindMessage } from '../hooks/use-find-message';
 import { useLiveMessages } from '../hooks/use-live-messages';
@@ -45,8 +42,15 @@ import { GroupAvatars } from './group-info-dialog';
 import { InviteCard } from './invite-card';
 import { RequestBar, RequestDraftIntro } from './request-parts';
 import { useProblemText } from './send-problems';
-import { NewPartnerIntro, ThreadBanner, ThreadHeader } from './thread-parts';
 import {
+  longDate,
+  NewPartnerIntro,
+  RestrictionNote,
+  ThreadBanner,
+  ThreadHeader,
+} from './thread-parts';
+import {
+  BlockedMessageRow,
   BubbleRow,
   DateDivider,
   NewMessagesDivider,
@@ -159,6 +163,10 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // Unread when it was opened: "2 NEW MESSAGES" stays where it was while reading.
   const [unreadAtOpen] = useState(conversation.unread);
   const [renderedIds] = useState(() => new Set(conversation.items.map((item) => item.id)));
+  // Messages from people you blocked that you chose to show, for as long as this view lasts.
+  const [shownBlocked, setShownBlocked] = useState<ReadonlySet<string>>(() => new Set());
+  const isCollapsed = (item: ThreadItem) =>
+    item.kind === 'text' && item.isFromBlocked === true && !shownBlocked.has(item.id);
   const person = conversation.personId ? personOf(conversation.personId) : null;
   const isGroup = conversation.kind === 'group';
   const signalTyping = useTypingSignal(
@@ -494,7 +502,20 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const renderMessage = (item: MessageItem, index: number) => {
     const previous = conversation.items[index - 1];
     const isContinued =
-      previous !== undefined && isMessage(previous) && previous.from === item.from;
+      previous !== undefined &&
+      isMessage(previous) &&
+      previous.from === item.from &&
+      !isCollapsed(previous);
+    if (isCollapsed(item)) {
+      return (
+        <BlockedMessageRow
+          key={item.id}
+          item={item}
+          isNew={!renderedIds.has(item.id)}
+          onShow={() => setShownBlocked((shown) => new Set([...shown, item.id]))}
+        />
+      );
+    }
     const isMine = item.from === ME;
     const quote = textOf(item);
     const isGone = item.kind === 'text' && (item.isRemoved === true || item.isDeleted === true);
@@ -551,7 +572,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
         isContinued={isContinued}
         isHighlighted={item.id === highlightId}
         isFocused={item.id === focusId}
-        isNew={!renderedIds.has(item.id)}
+        isNew={!renderedIds.has(item.id) || shownBlocked.has(item.id)}
         reactions={
           item.kind === 'text' && !isGone && item.reactions && item.reactions.length > 0 ? (
             <ReactionChips
@@ -752,42 +773,5 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       )}
       {actions.dialogs}
     </section>
-  );
-}
-
-/** "Friday 19 December": restriction ends. */
-function longDate(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date(iso));
-}
-
-/** Where the composer was: sending is paused by a moderation decision until a date. */
-function RestrictionNote({ until }: { until: string | null }) {
-  const t = useTranslations('Messages.restriction');
-  return (
-    <div
-      role="status"
-      className={cn(
-        'flex animate-fade-in items-start gap-3 border-t border-line bg-warning-bg px-4 py-3 md:px-5',
-        'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:pb-[calc(12px+env(safe-area-inset-bottom))]',
-      )}
-    >
-      <ShellIcon name="clock" size={18} className="mt-0.5 shrink-0 text-warning-fg" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body-sm font-medium text-fg">{t('title')}</p>
-        <p className="text-body-sm text-fg-secondary">
-          {t('body', { date: until ? longDate(until) : '' })}
-        </p>
-      </div>
-      <Link
-        href={ACCOUNT_STANDING_HREF}
-        className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-      >
-        {t('action')}
-      </Link>
-    </div>
   );
 }

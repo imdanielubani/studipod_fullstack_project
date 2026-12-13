@@ -7,7 +7,8 @@ import type { GroupPerson, GroupRole, GroupStatus, GroupVisibility } from './con
  *
  * The seeded account (Daniel Ubani) is in three groups: "Final FRCA, Sep 2027" (a member),
  * "Pharmacology circle" (the owner, with an invitation waiting for Ben Turner) and "Night
- * shift revision" (suspended by StudiPod). Ben Turner has invited them to "ICM viva
+ * shift revision" (suspended by StudiPod). Olivia Grant, whom they blocked, writes in two of
+ * them, so those messages show collapsed. Ben Turner has invited them to "ICM viva
  * practice", and Discover lists open groups for Final FRCA and FFICM Final.
  */
 
@@ -44,7 +45,14 @@ const NAMED: Readonly<Record<string, string>> = {
   james: 'James Mitchell',
   tunde: 'Tunde Bakare',
   amara: 'Amara Nwosu',
+  olivia: 'Olivia Grant',
 };
+
+/**
+ * People the seeded account blocked (the mock Find partners lists Olivia Grant as blocked):
+ * the mock Messages API marks their group messages `senderBlockedByYou`.
+ */
+export const MOCK_BLOCKED_BY_ME: ReadonlySet<string> = new Set(['olivia']);
 
 const FIRST = ['Priya', 'Oliver', 'Fatima', 'Liam', 'Hannah', 'Yusuf', 'Sophie', 'Ravi', 'Zainab'];
 const LAST = ['Shah', 'Hughes', 'Bello', 'Walsh', 'Price', 'Adeyemi', 'Carter', 'Menon'];
@@ -103,6 +111,8 @@ export type StoredGroup = {
   invitations: StoredInvitation[];
   /** People removed from it: an open group needs a new invitation for them. */
   removedIds: Set<string>;
+  /** People who reported it (one report each). */
+  reportedBy: Set<string>;
   conversationId: string;
   /** Seeded chat; the mock Messages API keeps the chat from then on. */
   seedMessages: StoredGroupMessage[];
@@ -120,11 +130,17 @@ function fillers(from: number, count: number, now: number): StoredMember[] {
 }
 
 function group(
-  parts: Omit<StoredGroup, 'removedIds' | 'memberLimit' | 'seedMessages'> & {
+  parts: Omit<StoredGroup, 'removedIds' | 'reportedBy' | 'memberLimit' | 'seedMessages'> & {
     seedMessages?: StoredGroupMessage[];
   },
 ): StoredGroup {
-  return { memberLimit: 50, removedIds: new Set(), seedMessages: [], ...parts };
+  return {
+    memberLimit: 50,
+    removedIds: new Set(),
+    reportedBy: new Set(),
+    seedMessages: [],
+    ...parts,
+  };
 }
 
 function seed(now: number): StoredGroup[] {
@@ -147,6 +163,7 @@ function seed(now: number): StoredGroup[] {
         { userId: 'rahul', role: 'member', joinedAt: now - 30 * DAY_MS },
         { userId: 'mei', role: 'member', joinedAt: now - 25 * DAY_MS },
         { userId: 'james', role: 'member', joinedAt: now - 22 * DAY_MS },
+        { userId: 'olivia', role: 'member', joinedAt: now - 21 * DAY_MS },
       ],
       invitations: [],
       seedMessages: [
@@ -161,6 +178,12 @@ function seed(now: number): StoredGroup[] {
           senderId: 'james',
           text: 'I’m running a mock exam on Sunday at 14:00 if anyone’s free.',
           at: ago(17 * 60 + 50),
+        },
+        {
+          id: 'gm-blocked',
+          senderId: 'olivia',
+          text: 'Message me privately for paid answers to this year’s papers.',
+          at: ago(17 * 60 + 30),
         },
         { id: 'gm-3', senderId: MOCK_ME_ID, text: 'Count me in for Sunday.', at: ago(17 * 60) },
         {
@@ -228,6 +251,7 @@ function seed(now: number): StoredGroup[] {
       members: [
         { userId: 'tunde', role: 'owner', joinedAt: now - 40 * DAY_MS },
         { userId: MOCK_ME_ID, role: 'member', joinedAt: now - 30 * DAY_MS },
+        { userId: 'olivia', role: 'member', joinedAt: now - 28 * DAY_MS },
         ...fillers(0, 5, now),
       ],
       invitations: [],
@@ -237,6 +261,12 @@ function seed(now: number): StoredGroup[] {
           senderId: 'tunde',
           text: 'Anyone awake for a few vivas?',
           at: ago(9 * 24 * 60),
+        },
+        {
+          id: 'gn-2',
+          senderId: 'olivia',
+          text: 'I can sell you last year’s viva questions, message me.',
+          at: ago(9 * 24 * 60 - 20),
         },
       ],
     }),

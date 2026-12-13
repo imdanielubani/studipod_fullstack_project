@@ -13,6 +13,7 @@ import {
   type AssignableRole,
   type GroupChange,
   type GroupDetail,
+  type GroupReport,
   type NewGroup,
 } from '../api';
 
@@ -166,4 +167,11 @@ export function useCancelInvitation(id: string) {
 
 export function useRemoveMember(id: string) {
   return useGroupAction(async (userId: string) => (await api()).removeMember(id, userId));
+}
+
+/** Report group; with `alsoLeave` the candidate leaves it too, so everything loads again. */
+export function useReportGroup() {
+  return useGroupAction(async ({ id, report }: { id: string; report: GroupReport }) =>
+    (await api()).report(id, report),
+  );
 }

@@ -243,3 +243,90 @@ describe('a group’s page', () => {
     expect(await screen.findByText('Page not found')).toBeTruthy();
   });
 });
+
+describe('Report group on a group’s page', () => {
+  const openReport = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Group options' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Report group' }));
+    return screen.findByRole('dialog', { name: 'Report this group' });
+  };
+
+  it('asks why, needs details for Something else, and thanks the member', async () => {
+    const report = vi.fn(() => Promise.resolve());
+    api = { ...createMockGroupsApi({ latencyMs: 0 }), report };
+    renderWith(<GroupDetailScreen groupId="g-final-frca-sep-2027" />);
+    const dialog = await openReport();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    expect(await within(dialog).findByText('Choose what’s wrong with it.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Something else' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    expect(await within(dialog).findByText('Tell us what’s wrong with this group.')).toBeTruthy();
+    expect(within(dialog).getByText('0/500')).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tell us what’s wrong' }), {
+      target: { value: 'Selling exam answers' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    await waitFor(() =>
+      expect(report).toHaveBeenCalledWith('g-final-frca-sep-2027', {
+        reason: 'other',
+        details: 'Selling exam answers',
+        alsoLeave: false,
+      }),
+    );
+    await waitFor(() => expect(notifySuccess).toHaveBeenCalled());
+    expect(notifySuccess.mock.calls.at(-1)?.[0]).toMatchObject({
+      title: 'Report sent',
+      description: 'Thanks. Our team will review Final FRCA, Sep 2027.',
+    });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('can leave the group in the same step', async () => {
+    renderWith(<GroupDetailScreen groupId="g-final-frca-sep-2027" />);
+    const dialog = await openReport();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Harassment or bullying' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also leave this group' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/groups'));
+    expect(notifySuccess.mock.calls.at(-1)?.[0]).toMatchObject({
+      description:
+        'Thanks. Our team will review Final FRCA, Sep 2027. You left the group and its chat.',
+    });
+  });
+
+  it('says so kindly when the group was already reported', async () => {
+    renderWith(<GroupDetailScreen groupId="g-final-frca-sep-2027" />);
+    await api.report('g-final-frca-sep-2027', { reason: 'spam' });
+    const dialog = await openReport();
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Spam/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+    await waitFor(() => expect(notifyInfo).toHaveBeenCalled());
+    expect(notifyInfo.mock.calls[0]?.[0]).toMatchObject({
+      title: 'Already reported',
+      description: 'You’ve already reported Final FRCA, Sep 2027. Our team is looking into it.',
+    });
+    expect(notifyError).not.toHaveBeenCalled();
+  });
+
+  it('lets a visitor to an open group report it, without Also leave', async () => {
+    renderWith(<GroupDetailScreen groupId="g-physics-club" />);
+    const dialog = await openReport();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Also leave this group' })).toBeNull();
+  });
+
+  it('isn’t offered to the owner', async () => {
+    renderWith(<GroupDetailScreen groupId="g-pharmacology-circle" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Group options' }));
+    await screen.findByRole('menuitem', { name: 'Leave group' });
+    expect(screen.queryByRole('menuitem', { name: 'Report group' })).toBeNull();
+  });
+
+  it('asks before leaving', async () => {
+    renderWith(<GroupDetailScreen groupId="g-final-frca-sep-2027" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Group options' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Leave group' }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Leave Final FRCA, Sep 2027?' }),
+    ).toBeTruthy();
+  });
+});

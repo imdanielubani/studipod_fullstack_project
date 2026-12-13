@@ -97,6 +97,43 @@ export function TypingIndicator({ personId }: { personId: PersonId }) {
   );
 }
 
+/**
+ * A group message from someone you blocked, collapsed to one line: who sent it and Show
+ * message. No menu, reactions or reply while it is collapsed.
+ */
+export function BlockedMessageRow({
+  item,
+  isNew,
+  onShow,
+}: {
+  item: MessageItem;
+  isNew: boolean;
+  onShow: () => void;
+}) {
+  const t = useTranslations('Messages.thread');
+  const name = nameOf(item.from);
+  return (
+    <div
+      data-message-id={item.id}
+      data-blocked-message
+      className={cn('flex min-w-0 md:pl-9', isNew ? 'animate-enter' : 'animate-fade-in')}
+    >
+      <p className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-2xl border border-dashed border-line bg-subtle px-3 py-1.5 text-caption text-fg-secondary">
+        <ShellIcon name="user" size={14} className="shrink-0 text-fg-tertiary" />
+        <span className="min-w-0 break-words">{t('blockedSender', { name })}</span>
+        <button
+          type="button"
+          onClick={onShow}
+          aria-label={t('showBlockedLabel', { name })}
+          className="-my-1 min-h-8 cursor-pointer rounded-sm px-0.5 font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:min-h-11"
+        >
+          {t('showBlocked')}
+        </button>
+      </p>
+    </div>
+  );
+}
+
 type BubbleRowProps = {
   item: MessageItem;
   isGroup: boolean;

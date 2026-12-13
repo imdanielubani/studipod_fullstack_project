@@ -450,6 +450,8 @@ function usePreviewText() {
         return t('requestDraft');
       case 'removed':
         return t('removed');
+      case 'fromBlocked':
+        return t('blockedSender');
       case 'deleted':
         return preview.byMe ? t('deletedMine') : t('deleted');
       default:

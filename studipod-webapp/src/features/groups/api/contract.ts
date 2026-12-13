@@ -31,6 +31,10 @@ export const INVITE_SKIP_REASONS = [
 ] as const;
 export type InviteSkipReason = (typeof INVITE_SKIP_REASONS)[number];
 
+/** Why a group is reported; Something else needs details. */
+export const GROUP_REPORT_REASONS = ['spam', 'harassment', 'offensive', 'other'] as const;
+export type GroupReportReason = (typeof GROUP_REPORT_REASONS)[number];
+
 export const GROUP_RULES = {
   nameMin: 3,
   nameMax: 60,
@@ -39,6 +43,7 @@ export const GROUP_RULES = {
   maxOwnedGroups: 10,
   maxInvitesPerRequest: 20,
   discoverPageSize: 20,
+  reportDetailsMax: 500,
 } as const;
 
 export type GroupPerson = {
@@ -150,6 +155,17 @@ export type GroupChange = {
   visibility?: GroupVisibility;
 };
 
+/**
+ * A report about a whole group. Members who aren't the owner can send one, and so can
+ * visitors to an open, active group. `details` is required for Something else; `alsoLeave`
+ * (members only) leaves the group in the same step.
+ */
+export type GroupReport = {
+  reason: GroupReportReason;
+  details?: string;
+  alsoLeave?: boolean;
+};
+
 export interface GroupsApi {
   mine(): Promise<MyGroups>;
   discover(query?: DiscoverGroupsQuery): Promise<DiscoverGroupsPage>;
@@ -167,6 +183,7 @@ export interface GroupsApi {
   removeMember(id: string, userId: string): Promise<void>;
   changeRole(id: string, userId: string, role: AssignableRole): Promise<GroupDetail>;
   transfer(id: string, userId: string): Promise<GroupDetail>;
+  report(id: string, report: GroupReport): Promise<void>;
 }
 
 export const GROUPS_ERROR_CODES = {
@@ -185,6 +202,10 @@ export const GROUPS_ERROR_CODES = {
   removed: 'groups.removed',
   /** In the most groups one candidate can join (`meta.limit`). */
   membershipLimit: 'groups.membership_limit',
+  /** This candidate has reported the group already. */
+  alreadyReported: 'groups.already_reported',
+  /** Owners can't report their own group. */
+  ownerCannotReport: 'groups.owner_cannot_report',
   validationFailed: 'common.validation_failed',
   /** Client-side: this build has no API. */
   unavailable: 'groups.unavailable',

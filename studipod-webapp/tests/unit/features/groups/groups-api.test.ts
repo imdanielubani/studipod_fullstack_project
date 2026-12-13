@@ -6,6 +6,7 @@ import { GROUPS_ERROR_CODES, type GroupDetail, type GroupsApi } from '@/features
 import {
   discoverSearch,
   groupDetailSchema,
+  GROUPS_ENDPOINTS,
   myGroupsSchema,
 } from '@/features/groups/api/http-groups-api';
 import { createMockGroupsApi } from '@/features/groups/api/mock-groups-api';
@@ -16,7 +17,11 @@ import {
   resetMockGroupsState,
 } from '@/features/groups/api/mock-groups-state';
 import { validateGroupForm } from '@/features/groups/components/group-form-dialog';
-import { memberActions, mustTransferBeforeLeaving } from '@/features/groups/lib/group-abilities';
+import {
+  canReportGroup,
+  memberActions,
+  mustTransferBeforeLeaving,
+} from '@/features/groups/lib/group-abilities';
 import {
   fieldIssues,
   groupProblemOf,
@@ -387,5 +392,76 @@ describe('the mock Groups API', () => {
         { userId: 'ben', reason: 'alreadyInvited' },
       ]),
     );
+  });
+});
+
+describe('Report group', () => {
+  let api: GroupsApi;
+
+  beforeEach(() => {
+    resetMockGroupsState();
+    signIn('plus');
+    api = createMockGroupsApi({ latencyMs: 0 });
+  });
+
+  afterEach(() => {
+    useSessionStore.setState({ session: null } as never);
+  });
+
+  it('is offered to members who aren’t the owner and to visitors of an open, active group', () => {
+    const base = { visibility: 'open', status: 'active' } as const;
+    expect(canReportGroup({ ...base, myRole: 'member' })).toBe(true);
+    expect(canReportGroup({ ...base, myRole: 'moderator' })).toBe(true);
+    expect(canReportGroup({ ...base, myRole: 'owner' })).toBe(false);
+    expect(canReportGroup({ ...base, myRole: null })).toBe(true);
+    expect(canReportGroup({ ...base, myRole: null, visibility: 'inviteOnly' })).toBe(false);
+    expect(canReportGroup({ ...base, myRole: null, status: 'suspended' })).toBe(false);
+    expect(canReportGroup({ ...base, myRole: 'member', status: 'suspended' })).toBe(true);
+  });
+
+  it('posts to the group’s report route', () => {
+    expect(GROUPS_ENDPOINTS.report('g 1')).toBe('/groups/g%201/report');
+  });
+
+  it('names an earlier report and the owner’s refusal', () => {
+    const error = (code: string) => new ApiError({ status: 409, code, message: 'No' });
+    expect(groupProblemOf(error(GROUPS_ERROR_CODES.alreadyReported))).toBe('alreadyReported');
+    expect(groupProblemOf(error(GROUPS_ERROR_CODES.ownerCannotReport))).toBe('ownerCannotReport');
+  });
+
+  it('takes one report per candidate, then answers already reported', async () => {
+    await api.report('g-final-frca-sep-2027', { reason: 'spam' });
+    expect(await codeOf(api.report('g-final-frca-sep-2027', { reason: 'offensive' }))).toBe(
+      GROUPS_ERROR_CODES.alreadyReported,
+    );
+    expect((await api.detail('g-final-frca-sep-2027')).myRole).toBe('member');
+  });
+
+  it('refuses the owner, and visitors to an invite-only group', async () => {
+    expect(await codeOf(api.report('g-pharmacology-circle', { reason: 'spam' }))).toBe(
+      GROUPS_ERROR_CODES.ownerCannotReport,
+    );
+    expect(await codeOf(api.report('g-icm-viva', { reason: 'spam' }))).toBe(
+      GROUPS_ERROR_CODES.notFound,
+    );
+    expect(await codeOf(api.report('g-physics-club', { reason: 'harassment' }))).toBe('resolved');
+  });
+
+  it('needs details for Something else, up to 500 characters', async () => {
+    expect(await codeOf(api.report('g-physics-club', { reason: 'other', details: '  ' }))).toBe(
+      GROUPS_ERROR_CODES.validationFailed,
+    );
+    expect(
+      await codeOf(api.report('g-physics-club', { reason: 'other', details: 'x'.repeat(501) })),
+    ).toBe(GROUPS_ERROR_CODES.validationFailed);
+    expect(
+      await codeOf(api.report('g-physics-club', { reason: 'other', details: 'Selling answers' })),
+    ).toBe('resolved');
+  });
+
+  it('leaves the group too when asked', async () => {
+    await api.report('g-final-frca-sep-2027', { reason: 'harassment', alsoLeave: true });
+    const group = mockGroupsState().groups.find((entry) => entry.id === 'g-final-frca-sep-2027');
+    expect(group?.members.some((member) => member.userId === MOCK_ME_ID)).toBe(false);
   });
 });

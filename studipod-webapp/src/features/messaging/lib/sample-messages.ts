@@ -134,6 +134,19 @@ export const PEOPLE: Readonly<Record<string, Person>> = {
     hasPresence: true,
     profileId: 'mei',
   },
+  olivia: {
+    id: 'olivia',
+    name: 'Olivia Grant',
+    firstName: 'Olivia',
+    initials: 'OG',
+    tone: 'green',
+    profession: 'Medical doctor',
+    city: 'York',
+    isOnline: false,
+    lastSeen: 'yesterday',
+    hasPresence: true,
+    profileId: 'olivia',
+  },
   james: {
     id: 'james',
     name: 'James Mitchell',
@@ -249,6 +262,8 @@ export type ThreadItem =
       file?: File;
       /** Live: written here and not yet confirmed by the API. */
       isPending?: boolean;
+      /** Group chats: you blocked the sender, so it shows collapsed until you choose Show. */
+      isFromBlocked?: boolean;
     }
   | {
       kind: 'invite';
@@ -343,6 +358,8 @@ export type Conversation = {
     attachment?: FileSummary;
     /** Group chats: who sent it ("Chidi: …"). */
     senderFirstName?: string;
+    /** Group chats: you blocked who sent it, so the preview doesn't show it. */
+    isFromBlocked?: boolean;
   } | null;
   /** Live: why new messages can't be sent; null when they can. */
   cantMessage?: CantMessageReason | null;
@@ -436,7 +453,7 @@ const GROUP: Conversation = {
     name: 'Final FRCA, Sep 2027',
     initials: 'FG',
     tone: 'amber',
-    memberIds: ['chidi', 'sarah', 'rahul', 'mei', 'james'],
+    memberIds: ['chidi', 'sarah', 'rahul', 'mei', 'james', 'olivia'],
     moderatorId: 'chidi',
     about:
       'Candidates sitting the Final FRCA in September 2027. Weekly mocks, shared notes and moral support.',
@@ -457,6 +474,14 @@ const GROUP: Conversation = {
       from: 'james',
       text: 'I’m running a mock exam on Sunday at 14:00 if anyone’s free.',
       time: '21:20',
+    },
+    {
+      kind: 'text',
+      id: 'g-blocked',
+      from: 'olivia',
+      text: 'Message me privately for paid answers to this year’s papers.',
+      time: '21:22',
+      isFromBlocked: true,
     },
     {
       kind: 'text',
@@ -758,6 +783,8 @@ export type Preview =
   | { kind: 'accepted'; short: string }
   | { kind: 'declined'; short: string }
   | { kind: 'blocked'; name: string }
+  /** A group message from someone you blocked: its words aren't shown. */
+  | { kind: 'fromBlocked' }
   | { kind: 'removed' }
   | { kind: 'deleted'; byMe: boolean }
   | { kind: 'none' };
@@ -783,6 +810,7 @@ export function previewOf(conversation: Conversation): Preview {
     return { kind: 'invite', byMe: last.from === ME, short: last.invite.short };
   if (last.kind === 'text' && last.isDeleted) return { kind: 'deleted', byMe: last.from === ME };
   if (last.kind === 'text' && last.isRemoved) return { kind: 'removed' };
+  if (last.kind === 'text' && last.isFromBlocked) return { kind: 'fromBlocked' };
   const text = last.kind === 'resource' ? last.title : last.text;
   if (last.from === ME) return { kind: 'text', by: 'me', text };
   if (conversation.kind === 'group') {
@@ -800,6 +828,7 @@ function livePreviewOf(conversation: Conversation): Preview {
   }
   if (summary.isDeleted) return { kind: 'deleted', byMe: summary.fromMe };
   if (summary.text === null) return { kind: 'removed' };
+  if (summary.isFromBlocked && !summary.fromMe) return { kind: 'fromBlocked' };
   const isMember = conversation.kind === 'group' && !summary.fromMe && summary.senderFirstName;
   const by = summary.fromMe ? 'me' : isMember ? 'member' : 'other';
   const firstName = isMember ? { firstName: summary.senderFirstName } : {};
@@ -851,6 +880,8 @@ export function searchMessages(
   const messages = sorted.flatMap((conversation) =>
     conversation.items
       .filter(isMessage)
+      // Messages from people you blocked stay out of search.
+      .filter((message) => !(message.kind === 'text' && message.isFromBlocked))
       .map((message) => ({
         conversation,
         message,

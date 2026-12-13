@@ -115,6 +115,7 @@ export const conversationSchema = z
         isDeleted: z.boolean().default(false),
         attachment: fileSummarySchema.nullable().default(null),
         sender: senderSchema,
+        senderBlockedByYou: z.boolean().default(false),
       })
       .nullable(),
     unreadCount: z.number().int().nonnegative(),
@@ -164,6 +165,7 @@ export const messageSchema = z.object({
       }),
     )
     .default([]),
+  senderBlockedByYou: z.boolean().default(false),
 }) satisfies z.ZodType<MessageView>;
 
 export const conversationsPageSchema = z.object({

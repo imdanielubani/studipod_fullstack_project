@@ -30,6 +30,7 @@ a `conversation:updated` event on the chat socket refreshes Groups.
 | Removed members       | Can't rejoin an open group unless invited again (`groups.removed`)               |
 | Suspended by StudiPod | Members can read but not write; every change is refused                          |
 | Blocks                | A block either way with the owner makes the group "not found" for that candidate |
+| Reports               | Members who aren't the owner, and visitors to an open, active group; once each   |
 
 `GET /v1/groups` says whether the candidate can create a group (`canCreate`,
 `cantCreateReason`: `emailNotVerified`, `planRequired`, `groupLimit`). Create group always
@@ -66,7 +67,8 @@ group's page opens.
 
 - **Header card:** initials, name, exam, who can join and the date it was created; members,
   your role, Full and Suspended; Open chat (members), Invite partners, Edit, Join or Accept
-  and Decline, and ⋯ with Edit, Leave group and Delete group, each only when `can` allows it.
+  and Decline, and ⋯ with Edit, Report group, Leave group and Delete group, each only when
+  `can` allows it (Report group: see below).
 - **About:** the description, exam, who can join and members. Visitors also see who runs it.
 - **Members** (members only): owner, moderators, then members, with You. ⋯ per person: Make
   moderator or Remove as moderator and Make owner (owner), Remove from group (owner: anyone;
@@ -78,6 +80,13 @@ group's page opens.
   explains this (and so does `groups.owner_must_transfer` from the API). The last member
   leaving deletes the group.
 - **Delete** (owner) asks first; it is gone for every member.
+- **Report group** (members who aren't the owner, and visitors to an open, active group):
+  what's wrong (Spam, Harassment, Offensive, Something else), details for Something else
+  (required, up to 500 characters), and Also leave this group for members. It sends
+  `POST /groups/<id>/report` (`{ reason, details?, alsoLeave? }`, 204). Report sent says
+  thanks; reporting and leaving goes back to Groups. A second report gets
+  `groups.already_reported` and a friendly "Already reported" note; the owner can't report
+  (`groups.owner_cannot_report`).
 - **Suspended:** "This group is suspended. Members can read but not write." Actions that
   change the group are hidden by `can`.
 - A group that doesn't exist, or that the candidate can't see, is the in-shell Page not found.
@@ -94,8 +103,9 @@ Live group chats come from `/v1/messages` (`kind: "group"`, `group`, `partner: n
 each message's `sender` and their role now. See [Messages](messages.md). The chat names the
 sender ("Chidi Okafor · Moderator"), the list previews "Chidi: …", group messages are only
 ever "Sent", and there is no typing or online status. Group info shows the members from the
-Groups API, Mute, Leave group and View group page. Reporting a group message sends its
-`messageIds`.
+Groups API, Mute, Leave group (which asks first, like here), Report group and View group
+page. Reporting a group message sends its `messageIds`. Messages from people you blocked
+show collapsed until you choose Show message (`senderBlockedByYou`).
 
 ## Notifications
 
@@ -110,6 +120,6 @@ in; the header card and its initials pop. Reduced motion turns them into plain f
 ## Tests
 
 `tests/unit/features/groups/`: API schemas and errors, the mock's rules (create gate, join and
-leave, roles, removed, limits), the Groups page states and create gate, the group page's
-actions from `can`, and the visitor view. Messages mapping of group chats and senders is in
+leave, roles, removed, limits, reports), the Groups page states and create gate, the group
+page's actions from `can`, Report group, and the visitor view. Messages mapping of group chats and senders is in
 `tests/unit/features/messaging/`.

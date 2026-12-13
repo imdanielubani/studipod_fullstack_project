@@ -17,17 +17,19 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { GroupDetail } from '../api';
 import { useGroup } from '../hooks/use-groups';
+import { canReportGroup } from '../lib/group-abilities';
 import { groupProblemOf } from '../lib/group-problems';
 import { CARD, GroupAvatar, RoleBadge } from './group-bits';
 import { AboutSection, GroupBanner, MembersSection, PendingSection } from './group-sections';
 import { GroupsError } from './groups-states';
 import { useGroupActions } from './use-group-actions';
 
-type GroupMenuAction = 'edit' | 'leave' | 'delete';
+type GroupMenuAction = 'edit' | 'report' | 'leave' | 'delete';
 
 /**
  * A study group's page: what it is for, Open chat, its members (members only) and, driven by
- * the API's `can`, Invite partners, Edit, member roles, Leave and Delete. Visitors to an open
+ * the API's `can`, Invite partners, Edit, member roles, Leave and Delete. Report group is
+ * for members who aren't the owner and for visitors to an open group. Visitors to an open
  * group see Join; someone invited sees Accept and Decline. A group they can't see is the
  * in-shell Page not found.
  */
@@ -121,11 +123,23 @@ function GroupView({ group }: { group: GroupDetail }) {
   const actions = useGroupActions(group);
   const isMember = group.myRole !== null;
   const isSuspended = group.status === 'suspended';
+  const canReport = canReportGroup(group);
 
   const menu: ActionMenuItem<GroupMenuAction>[] = useMemo(
     () => [
       ...(group.can.edit
         ? [{ id: 'edit' as const, label: t('detail.edit'), icon: 'pencil' as const }]
+        : []),
+      ...(canReport
+        ? [
+            {
+              id: 'report' as const,
+              label: t('detail.report'),
+              icon: 'alert' as const,
+              isDanger: true,
+              dividerBefore: group.can.edit,
+            },
+          ]
         : []),
       ...(group.can.leave
         ? [
@@ -134,7 +148,7 @@ function GroupView({ group }: { group: GroupDetail }) {
               label: t('detail.leave'),
               icon: 'logout' as const,
               isDanger: true,
-              dividerBefore: group.can.edit,
+              dividerBefore: group.can.edit && !canReport,
             },
           ]
         : []),
@@ -149,10 +163,11 @@ function GroupView({ group }: { group: GroupDetail }) {
           ]
         : []),
     ],
-    [group.can.edit, group.can.leave, group.can.delete, t],
+    [group.can.edit, group.can.leave, group.can.delete, canReport, t],
   );
   const onMenu = (action: GroupMenuAction) => {
     if (action === 'edit') actions.onEdit();
+    if (action === 'report') actions.onReport();
     if (action === 'leave') actions.onLeave();
     if (action === 'delete') actions.onDelete();
   };

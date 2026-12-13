@@ -47,6 +47,7 @@ export function createUnavailableGroupsApi(): GroupsApi {
     removeMember: unavailable,
     changeRole: unavailable,
     transfer: unavailable,
+    report: unavailable,
   };
 }
 

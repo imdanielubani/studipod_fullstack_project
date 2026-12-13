@@ -183,6 +183,7 @@ export function mapConversations(
             ...(view.lastMessage.sender
               ? { senderFirstName: view.lastMessage.sender.firstName }
               : {}),
+            ...(view.lastMessage.senderBlockedByYou ? { isFromBlocked: true } : {}),
           }
         : null,
       cantMessage: view.cantMessageReason,
@@ -231,6 +232,7 @@ export function mapMessages(
           }
         : {}),
       ...(view.reactions.length > 0 ? { reactions: view.reactions } : {}),
+      ...(!view.fromMe && view.senderBlockedByYou ? { isFromBlocked: true } : {}),
     };
   });
   const ids = new Set(fromApi.map((item) => item.id));

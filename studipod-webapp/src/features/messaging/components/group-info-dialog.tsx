@@ -8,17 +8,14 @@ import { useId, useState } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { notify } from '@/components/ui/toast';
 import { Switch } from '@/components/ui/switch';
 import { Avatar, type AvatarTone } from '@/features/app-shell/components/avatar';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useShellData } from '@/features/app-shell/lib/shell-data';
-import { GROUP_RULES } from '@/features/groups/api/contract';
-import { useGroup, useLeaveGroup } from '@/features/groups/hooks/use-groups';
-import { mustTransferBeforeLeaving } from '@/features/groups/lib/group-abilities';
-import { useGroupToasts } from '@/features/groups/components/group-bits';
-import { groupProblemOf } from '@/features/groups/lib/group-problems';
+import { GROUP_RULES, type GroupDetail } from '@/features/groups/api/contract';
+import { useGroup } from '@/features/groups/hooks/use-groups';
+import { canReportGroup } from '@/features/groups/lib/group-abilities';
 import { toneFor } from '@/features/sessions/lib/session-mapper';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { cn } from '@/lib/utilities/cn';
@@ -30,10 +27,9 @@ type GroupInfoDialogProps = {
   conversation: Conversation | null;
   onClose: () => void;
   onToggleMute: (isMuted: boolean) => void;
-  /** Sample: Leave group. Live groups leave through the Groups API (see LiveGroupInfo). */
-  onLeave: () => void;
-  /** Live: the candidate left the group. */
-  onLeft?: () => void;
+  /** Leave group, which asks first; `group` is the live group once loaded (null in the sample). */
+  onLeave: (group: GroupDetail | null) => void;
+  /** Report group (members who aren't the owner). */
   onReport: () => void;
   onClosed?: () => void;
 };
@@ -72,14 +68,13 @@ export function GroupAvatars({
 /**
  * Group info (design "group info (popup)", 520px): who's in it, what it's for, Mute, and
  * Leave, Report or the group's page. Centred on every screen. Live group chats show the
- * group from the Groups API (members and their roles), and have no Report group.
+ * group from the Groups API (members and their roles); its owner isn't offered Report group.
  */
 export function GroupInfoDialog({
   conversation,
   onClose,
   onToggleMute,
   onLeave,
-  onLeft,
   onReport,
   onClosed,
 }: GroupInfoDialogProps) {
@@ -102,7 +97,8 @@ export function GroupInfoDialog({
           titleId={titleId}
           onClose={onClose}
           onToggleMute={onToggleMute}
-          onLeft={onLeft ?? onClose}
+          onLeave={onLeave}
+          onReport={onReport}
         />
       ) : shown?.group ? (
         <SampleGroupInfo
@@ -130,7 +126,7 @@ function SampleGroupInfo({
   titleId: string;
   onClose: () => void;
   onToggleMute: (isMuted: boolean) => void;
-  onLeave: () => void;
+  onLeave: (group: GroupDetail | null) => void;
   onReport: () => void;
 }) {
   const t = useTranslations('Messages.groupInfo');
@@ -171,7 +167,7 @@ function SampleGroupInfo({
       viewHref={SHELL_ROUTES.groups}
       onClose={onClose}
       onToggleMute={onToggleMute}
-      onLeave={onLeave}
+      onLeave={() => onLeave(null)}
       onReport={onReport}
     />
   );
@@ -184,48 +180,26 @@ function LiveGroupInfo({
   titleId,
   onClose,
   onToggleMute,
-  onLeft,
+  onLeave,
+  onReport,
 }: {
   groupId: string;
   conversation: Conversation;
   titleId: string;
   onClose: () => void;
   onToggleMute: (isMuted: boolean) => void;
-  onLeft: () => void;
+  onLeave: (group: GroupDetail | null) => void;
+  onReport: () => void;
 }) {
   const t = useTranslations('Messages.groupInfo');
   const tg = useTranslations('Groups');
   const query = useGroup(groupId);
-  const leave = useLeaveGroup();
-  const toasts = useGroupToasts();
   const detail = query.data;
   const group = conversation.group;
   if (!group) return null;
   const viewHref = `${SHELL_ROUTES.groups}/${encodeURIComponent(groupId)}` as Route;
-
-  const explainTransfer = () =>
-    notify.info({
-      id: 'groups-must-transfer',
-      title: tg('confirm.ownerMustTransferTitle'),
-      description: tg('confirm.ownerMustTransferBody'),
-      dismissLabel: tg('toastDismiss'),
-    });
-  const onLeave = () => {
-    if (detail && mustTransferBeforeLeaving(detail)) {
-      explainTransfer();
-      return;
-    }
-    leave.mutate(groupId, {
-      onSuccess: onLeft,
-      onError: (error) => {
-        if (groupProblemOf(error) === 'ownerMustTransfer') {
-          explainTransfer();
-          return;
-        }
-        toasts.failed('left', error);
-      },
-    });
-  };
+  // Until the group loads, the chat's own role decides (owners can't report their group).
+  const canReport = detail ? canReportGroup(detail) : group.myRole !== 'owner';
 
   const members: InfoMember[] | null = detail
     ? detail.members.map((member) => ({
@@ -253,10 +227,10 @@ function LiveGroupInfo({
       members={members}
       isError={query.isError}
       viewHref={viewHref}
-      isLeaving={leave.isPending}
       onClose={onClose}
       onToggleMute={onToggleMute}
-      onLeave={onLeave}
+      onLeave={() => onLeave(detail ?? null)}
+      {...(canReport ? { onReport } : {})}
     />
   );
 }
@@ -278,7 +252,6 @@ function GroupInfoLayout({
   members,
   isError = false,
   viewHref,
-  isLeaving = false,
   onClose,
   onToggleMute,
   onLeave,
@@ -293,11 +266,10 @@ function GroupInfoLayout({
   members: readonly InfoMember[] | null;
   isError?: boolean;
   viewHref: Route;
-  isLeaving?: boolean;
   onClose: () => void;
   onToggleMute: (isMuted: boolean) => void;
   onLeave: () => void;
-  /** Sample only: there is no reporting a whole group. */
+  /** Report group; left out for the group's owner. */
   onReport?: () => void;
 }) {
   const t = useTranslations('Messages.groupInfo');
@@ -384,10 +356,9 @@ function GroupInfoLayout({
         <button
           type="button"
           onClick={onLeave}
-          disabled={isLeaving}
-          className="min-h-11 cursor-pointer self-center rounded-sm text-body-md font-medium text-danger-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-default disabled:opacity-60 md:mr-auto md:min-h-0 md:self-auto"
+          className="min-h-11 cursor-pointer self-center rounded-sm text-body-md font-medium text-danger-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none md:mr-auto md:min-h-0 md:self-auto"
         >
-          {isLeaving ? t('leaving') : t('leave')}
+          {t('leave')}
         </button>
         {onReport ? (
           <Button variant="secondary" size="md" onClick={onReport} className="max-md:h-12">

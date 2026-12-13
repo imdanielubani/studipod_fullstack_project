@@ -6,7 +6,13 @@ import type { ConversationView, MessageSender } from '@/features/messaging/api';
 import { conversationSchema, messageSchema } from '@/features/messaging/api/http-messages-api';
 import { createMockMessagesApi } from '@/features/messaging/api/mock-messages-api';
 import { mapConversations, mapMessages } from '@/features/messaging/lib/message-mapper';
-import { memberCountOf, personOf, previewOf } from '@/features/messaging/lib/sample-messages';
+import {
+  memberCountOf,
+  personOf,
+  previewOf,
+  SAMPLE_CONVERSATIONS,
+  searchMessages,
+} from '@/features/messaging/lib/sample-messages';
 import { ApiError } from '@/lib/api/api-error';
 
 import { conversationView, messageView, NOW } from './message-fixtures';
@@ -183,5 +189,90 @@ describe('the mock Messages API’s group chats', () => {
     await expect(
       api.report({ conversationId: 'c-group-final-frca', reason: 'spam', details: '' } as never),
     ).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('messages from people you blocked', () => {
+  const OLIVIA: MessageSender = {
+    id: 'u-olivia',
+    fullName: 'Olivia Grant',
+    firstName: 'Olivia',
+    initials: 'OG',
+    avatarUrl: null,
+    role: 'member',
+  };
+
+  it('reads senderBlockedByYou, and false from an older API', () => {
+    const { senderBlockedByYou, ...older } = messageView({ senderBlockedByYou: true });
+    expect(messageSchema.parse({ ...older, senderBlockedByYou }).senderBlockedByYou).toBe(true);
+    expect(messageSchema.parse(older).senderBlockedByYou).toBe(false);
+    const view = groupView();
+    expect(conversationSchema.parse(view).lastMessage?.senderBlockedByYou).toBe(false);
+  });
+
+  it('marks the message to show collapsed, but never your own', () => {
+    const items = mapMessages(
+      [
+        messageView({
+          id: 'm-1',
+          fromMe: false,
+          status: null,
+          sender: OLIVIA,
+          senderBlockedByYou: true,
+        }),
+        messageView({ id: 'm-2', fromMe: false, status: null, sender: CHIDI }),
+        messageView({ id: 'm-3', fromMe: true, status: 'sent', senderBlockedByYou: true }),
+      ],
+      [],
+      '',
+    );
+    expect(items[0]).toMatchObject({ from: 'u-olivia', isFromBlocked: true });
+    expect(items[1]).not.toHaveProperty('isFromBlocked');
+    expect(items[2]).not.toHaveProperty('isFromBlocked');
+  });
+
+  it('previews a last message from someone you blocked without its words', () => {
+    const [conversation] = mapConversations(
+      [
+        groupView({
+          lastMessage: {
+            id: 'm-9',
+            text: 'Paid answers here',
+            at: '2026-12-12T14:00:00.000Z',
+            fromMe: false,
+            status: null,
+            isDeleted: false,
+            attachment: null,
+            sender: OLIVIA,
+            senderBlockedByYou: true,
+          },
+        }),
+      ],
+      [],
+      new Set(),
+      now,
+      WORDS,
+    );
+    expect(previewOf(conversation!)).toEqual({ kind: 'fromBlocked' });
+  });
+
+  it('has one in the sample group, kept out of search', () => {
+    const group = SAMPLE_CONVERSATIONS.find((entry) => entry.kind === 'group');
+    const blocked = group?.items.find((item) => item.kind === 'text' && item.isFromBlocked);
+    expect(blocked).toMatchObject({ from: 'olivia' });
+    expect(personOf('olivia').name).toBe('Olivia Grant');
+    expect(searchMessages(SAMPLE_CONVERSATIONS, 'paid answers').messages).toHaveLength(0);
+  });
+
+  it('comes from the mock for Olivia Grant’s group messages', async () => {
+    resetMockGroupsState();
+    const api = createMockMessagesApi();
+    const page = await api.messages('c-group-final-frca');
+    const fromOlivia = page.items.find((message) => message.sender?.id === 'olivia');
+    expect(fromOlivia?.senderBlockedByYou).toBe(true);
+    expect(page.items.filter((message) => message.senderBlockedByYou)).toHaveLength(1);
+    const night = await api.conversation('c-group-night-shift');
+    expect(night.lastMessage?.senderBlockedByYou).toBe(true);
+    resetMockGroupsState();
   });
 });

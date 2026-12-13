@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { newSessionHref } from '@/features/app-shell/lib/navigation';
+import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 import { cn } from '@/lib/utilities/cn';
 
 import { memberCountOf, personOf, titleOf, type Conversation } from '../lib/sample-messages';
@@ -218,6 +219,43 @@ export function NewPartnerIntro({ conversation, onStarter }: NewPartnerIntroProp
       >
         <ShellIcon name="calendar" size={18} />
         {t('invite', { firstName: person.firstName })}
+      </Link>
+    </div>
+  );
+}
+
+/** "Friday 19 December": restriction ends. */
+export function longDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(iso));
+}
+
+/** Where the composer was: sending is paused by a moderation decision until a date. */
+export function RestrictionNote({ until }: { until: string | null }) {
+  const t = useTranslations('Messages.restriction');
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex animate-fade-in items-start gap-3 border-t border-line bg-warning-bg px-4 py-3 md:px-5',
+        'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:pb-[calc(12px+env(safe-area-inset-bottom))]',
+      )}
+    >
+      <ShellIcon name="clock" size={18} className="mt-0.5 shrink-0 text-warning-fg" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-body-sm font-medium text-fg">{t('title')}</p>
+        <p className="text-body-sm text-fg-secondary">
+          {t('body', { date: until ? longDate(until) : '' })}
+        </p>
+      </div>
+      <Link
+        href={ACCOUNT_STANDING_HREF}
+        className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        {t('action')}
       </Link>
     </div>
   );

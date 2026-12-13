@@ -132,13 +132,14 @@ All popups are centred on every screen, phones included (the shared `Dialog`).
 | Message ⋯ (hover or focus) | Menu               | —             | Reactions, Reply, Copy, Edit, Report message, Delete for me, Delete for everyone |
 | Press and hold a message   | —                  | Centred popup | The message quoted, the reactions, then the same actions                         |
 
-| Popup               | Contents                                                                                                                 |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| New message         | Search, every partner (the newest marked New partner, including ones you haven't written to), groups; Start conversation |
-| Report this message | The message quoted, a reason (required), details for Something else (required), Also block                               |
-| Group info          | Members with Moderator and You, description, Mute this group, Leave, Report, View group page                             |
-| View profile        | Find partners' profile, with Book a session (no Message: you're already here)                                            |
-| Block / Report      | Find partners' popups; Block has the red alert badge from this design                                                    |
+| Popup               | Contents                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| New message         | Search, every partner (the newest marked New partner, including ones you haven't written to), groups; Start conversation            |
+| Report this message | The message quoted, a reason (required), details for Something else (required), Also block                                          |
+| Group info          | Members with Moderator and You, description, Mute this group, Leave (asks first), Report group (not for the owner), View group page |
+| Report group        | A reason (required), details for Something else (required, up to 500), Also leave this group                                        |
+| View profile        | Find partners' profile, with Book a session (no Message: you're already here)                                                       |
+| Block / Report      | Find partners' popups; Block has the red alert badge from this design                                                               |
 
 Toasts confirm each action. Archive, Delete for me and Block offer Undo or Unblock in the
 toast (the shared toast gained an optional action link). Delete for me is saved straight
@@ -156,9 +157,21 @@ can be sent like in one-to-one chats; session invitations can't.
 - **Suspended:** `cantMessageReason: "groupSuspended"` replaces the composer with "This group
   is suspended. Members can read but not write."
 - **Group info:** the members and their roles from the Groups API, who runs it, Mute, Leave
-  group (an owner with other members is told to hand it on first) and View group page
-  (`/groups/<id>`). Report group isn't offered live: report a member's message instead,
-  which sends its `messageIds`.
+  group, Report group and View group page (`/groups/<id>`).
+  - **Leave group** asks first, the same popup as the group's page ("Leave Final FRCA, Sep
+    2027?"). An owner with other members is told to hand it on first, and so is
+    `groups.owner_must_transfer` from the API.
+  - **Report group** (members who aren't the owner) opens the same popup as the group's page
+    and sends `POST /groups/<id>/report`; see [Study groups](groups.md). With Also leave this
+    group ticked, the chat goes from Messages once the report is sent. Reporting one member's
+    message still works too, and sends its `messageIds`.
+- **Blocked people:** a group message from someone you blocked (`senderBlockedByYou`) shows
+  collapsed as "You blocked Olivia Grant. Show message". Show reveals it while the
+  conversation stays open; while collapsed it has no menu, reactions or reply. The list
+  previews such a last message as "Message from someone you blocked", and search leaves these
+  messages out. Older APIs without the field read as not blocked. The mock and the sample
+  show one from Olivia Grant in Final FRCA, Sep 2027 (the mock's Night shift revision also
+  ends with one, for the list preview).
 - **Groups filter:** All · Unread · Groups · Archived, live too.
 - Joining, leaving and role changes on the Groups pages refresh Messages straight away.
 
@@ -204,7 +217,7 @@ conversations yet, Find partners). The offline banner is the shell's.
 
 Rows and members enter in a stagger; new messages rise in (the candidate's pop from the
 corner); badges pop when counts change; reaction chips pop in; a quoted message briefly
-rings when you jump to it; the reply and edit bar rises in above the composer; the typing dots rise in turn; menus pop from their
+rings when you jump to it; the reply and edit bar rises in above the composer; the typing dots rise in turn; a message from someone you blocked rises in when you choose Show message; the report popup's details field rises in; menus pop from their
 ⋯; the filter's selected item and the search field ease between states. With reduced motion
 all of it becomes a plain fade, and the typing dots stay still.
 
@@ -212,7 +225,3 @@ all of it becomes a plain fade, and the typing dots stay still.
 
 - Names are shown in full ("Sarah Kelly", "Mei Chen"), here and everywhere else in the app.
 - Message actions on phones are a centred popup (the design shows a bottom sheet).
-
-## Open questions
-
-- Whether leaving a group from Group info needs a confirmation (the group's page asks first).

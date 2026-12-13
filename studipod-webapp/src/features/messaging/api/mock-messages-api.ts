@@ -1,5 +1,6 @@
 import {
   groupInitials,
+  MOCK_BLOCKED_BY_ME,
   MOCK_ME_ID,
   mockGroupsState,
   mockPerson,
@@ -33,7 +34,8 @@ import {
  * conversations placed around the device's clock, answering the way studipod-backend does.
  * Your messages read as delivered after a second, and Sarah (online in the sample) reads
  * them after three. Tunde, who isn't a partner, has sent a message request. Study group chats
- * come from the mock Groups (join one and its chat appears; leave and it goes).
+ * come from the mock Groups (join one and its chat appears; leave and it goes); messages there
+ * from someone the candidate blocked carry `senderBlockedByYou`.
  */
 
 const MINUTE_MS = 60_000;
@@ -429,6 +431,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
                 ? null
                 : { kind: last.attachment.kind, name: last.attachment.name },
             sender: group && last.senderId ? senderOf(group, last.senderId) : null,
+            senderBlockedByYou: isFromBlocked(last),
           }
         : null,
       unreadCount,
@@ -442,6 +445,10 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
       updatedAt: new Date(last?.at ?? conversation.partnerSince).toISOString(),
     };
   };
+
+  /** A group message from someone the candidate blocked. */
+  const isFromBlocked = (message: StoredMessage) =>
+    !message.fromMe && message.senderId !== undefined && MOCK_BLOCKED_BY_ME.has(message.senderId);
 
   const reactionsOf = (message: StoredMessage) => {
     if (message.deletedAt !== undefined) return [];
@@ -489,6 +496,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           }
         : null,
       reactions: reactionsOf(message),
+      senderBlockedByYou: isFromBlocked(message),
     };
   };
 

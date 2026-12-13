@@ -88,8 +88,9 @@ export function SearchResults({
     const words = { today: td('today'), yesterday: td('yesterday') };
     return remote.matches.flatMap(({ conversationId, message }) => {
       const conversation = byId.get(conversationId);
-      // A conversation the list doesn't show (an account that's gone) can't be opened.
-      if (!conversation || message.text === null) return [];
+      // A conversation the list doesn't show (an account that's gone) can't be opened, and
+      // messages from people you blocked stay out of search.
+      if (!conversation || message.text === null || message.senderBlockedByYou) return [];
       const at = Date.parse(message.at);
       return [
         {

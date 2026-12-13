@@ -151,6 +151,8 @@ export type LastMessage = {
   attachment: FileSummary | null;
   /** Who sent it, in a group chat; null (or missing from older APIs) one-to-one. */
   sender?: MessageSender | null;
+  /** Group chats: you blocked its sender (missing from older APIs means no). */
+  senderBlockedByYou?: boolean;
 };
 
 /** A message request waiting for an answer; `fromMe` when you sent it. */
@@ -222,6 +224,11 @@ export type MessageView = {
   editedAt: string | null;
   replyTo: QuotedMessage | null;
   reactions: ReactionCount[];
+  /**
+   * Group chats: you blocked its sender, so it shows collapsed until you choose Show
+   * (missing from older APIs means no).
+   */
+  senderBlockedByYou?: boolean;
 };
 
 /** You can read but not send until then (a moderation decision). */
