@@ -135,6 +135,8 @@ export function useMessagesRealtime() {
   useRealtime('conversation:updated', ({ conversationId }) => {
     refreshThread(conversationId);
     refreshLists();
+    // A group chat changes with its group (members, roles, suspended): Groups refreshes too.
+    void queryClient.invalidateQueries({ queryKey: ['groups'] });
   });
   // Someone came online or went offline, or changed who sees it: the list carries it.
   useRealtime('presence:updated', () => {

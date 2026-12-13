@@ -51,7 +51,12 @@ export type Candidate = {
   onboardingCompleted: boolean;
   /** The Home welcome and tour were seen on any device; Home shows them once per account. */
   homeIntroSeen: boolean;
+  /** Free or Plus. Creating a study group needs Plus. Missing from older sessions: Free. */
+  plan?: CandidatePlan;
 };
+
+export const CANDIDATE_PLANS = ['free', 'plus'] as const;
+export type CandidatePlan = (typeof CANDIDATE_PLANS)[number];
 
 export type Session = {
   /** Kept in memory only; the refresh token is an HttpOnly cookie set by the API. */

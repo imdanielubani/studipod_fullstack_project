@@ -39,7 +39,7 @@ describe('messages contract', () => {
       restriction: { until: '2026-12-19T10:00:00.000Z' },
       requestsCount: 0,
     });
-    expect(parsed.items[0]?.partner.fullName).toBe('Sarah Kingsley');
+    expect(parsed.items[0]?.partner?.fullName).toBe('Sarah Kingsley');
     expect(parsed.restriction?.until).toBe('2026-12-19T10:00:00.000Z');
   });
 

@@ -158,11 +158,7 @@ export function ConversationList({
             value={filter}
             onChange={onFilterChange}
             isDisabled={!isReady}
-            filters={
-              isLive
-                ? CONVERSATION_FILTERS.filter((entry) => entry !== 'groups')
-                : CONVERSATION_FILTERS
-            }
+            filters={CONVERSATION_FILTERS}
           />
         )}
       </div>
@@ -445,6 +441,9 @@ function usePreviewText() {
       case 'file': {
         const words =
           preview.file.kind === 'image' ? t('photo') : t('pdf', { name: preview.file.name });
+        if (preview.by === 'member') {
+          return t('member', { firstName: preview.firstName ?? '', text: words });
+        }
         return preview.by === 'me' ? t('you', { text: words }) : words;
       }
       case 'requestDraft':

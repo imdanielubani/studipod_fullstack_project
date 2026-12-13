@@ -1,3 +1,10 @@
+import {
+  groupInitials,
+  MOCK_ME_ID,
+  mockGroupsState,
+  mockPerson,
+  type StoredGroup,
+} from '@/features/groups/api/mock-groups-state';
 import { SAMPLE_CANDIDATES } from '@/features/matching/lib/sample-partners';
 import { mockModerationState } from '@/features/moderation/api/mock-moderation-state';
 import { ApiError } from '@/lib/api/api-error';
@@ -13,6 +20,7 @@ import {
   type Attachment,
   type MessagePolicy,
   type MessageReaction,
+  type MessageSender,
   type ConversationView,
   type MessagesApi,
   type MessagesPerson,
@@ -24,7 +32,8 @@ import {
  * In-memory Messages API for development (NEXT_PUBLIC_AUTH_MOCK=true): a few partners and
  * conversations placed around the device's clock, answering the way studipod-backend does.
  * Your messages read as delivered after a second, and Sarah (online in the sample) reads
- * them after three. Tunde, who isn't a partner, has sent a message request.
+ * them after three. Tunde, who isn't a partner, has sent a message request. Study group chats
+ * come from the mock Groups (join one and its chat appears; leave and it goes).
  */
 
 const MINUTE_MS = 60_000;
@@ -101,11 +110,16 @@ type StoredMessage = {
   /** Reactions by "me" and by the partner. */
   reactions?: Partial<Record<'me' | 'partner', MessageReaction>>;
   attachment?: Attachment;
+  /** Group chats: who sent it (your own carry your id). */
+  senderId?: string;
 };
 
 type StoredConversation = {
   id: string;
+  /** Empty for a group chat. */
   partnerId: string;
+  /** A study group's chat: its group's id. */
+  groupId?: string;
   partnerSince: number;
   messages: StoredMessage[];
   hiddenForMe: Set<string>;
@@ -288,8 +302,8 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
   };
 
   const statusOf = (conversation: StoredConversation, message: StoredMessage): MessageStatus => {
-    // No ticks until a request is accepted.
-    if (waiting(conversation)) return 'sent';
+    // No ticks until a request is accepted, and none in group chats.
+    if (waiting(conversation) || conversation.groupId) return 'sent';
     const age = now() - message.at;
     if (!readReceipts) return age >= DELIVERED_AFTER_MS ? 'delivered' : 'sent';
     if (message.seenAt !== null && message.seenAt <= now()) return 'seen';
@@ -300,6 +314,80 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
   const restriction = () => {
     const until = mockModerationState.restrictionUntil();
     return until && Date.parse(until) > now() ? { until } : null;
+  };
+
+  /** The group behind a group chat, while the candidate is still in it (and it exists). */
+  const groupOf = (conversation: StoredConversation): StoredGroup | null => {
+    if (!conversation.groupId) return null;
+    return mockGroupsState().groups.find((entry) => entry.id === conversation.groupId) ?? null;
+  };
+  const myRoleIn = (group: StoredGroup) =>
+    group.members.find((member) => member.userId === MOCK_ME_ID)?.role ?? null;
+  /** A group chat the candidate isn't (or is no longer) in. */
+  const isOutside = (conversation: StoredConversation) =>
+    conversation.groupId !== undefined &&
+    (() => {
+      const group = groupOf(conversation);
+      return !group || myRoleIn(group) === null;
+    })();
+
+  /** Every group the candidate is in has its chat, seeded with the group's messages. */
+  const syncGroupChats = () => {
+    for (const group of mockGroupsState().groups) {
+      if (conversations.has(group.conversationId) || myRoleIn(group) === null) continue;
+      conversations.set(group.conversationId, {
+        id: group.conversationId,
+        partnerId: '',
+        groupId: group.id,
+        partnerSince: group.createdAt,
+        messages: group.seedMessages.map((message) => ({
+          id: message.id,
+          fromMe: message.senderId === MOCK_ME_ID,
+          text: message.text,
+          at: message.at,
+          seenAt: null,
+          senderId: message.senderId,
+        })),
+        hiddenForMe: new Set<string>(),
+        // The newest message is unread in the FRCA group, so its chat shows a count.
+        readUpTo:
+          group.id === 'g-final-frca-sep-2027'
+            ? (group.seedMessages.at(-2)?.at ?? 0)
+            : (group.seedMessages.at(-1)?.at ?? 0),
+        isMarkedUnread: false,
+        isMuted: false,
+        isArchived: false,
+      });
+    }
+  };
+
+  const senderOf = (group: StoredGroup, userId: string): MessageSender => {
+    return {
+      ...mockPerson(userId),
+      role: group.members.find((member) => member.userId === userId)?.role ?? null,
+    };
+  };
+
+  const groupViewOf = (group: StoredGroup) => {
+    const restricted = restriction();
+    const reason = restricted
+      ? ('restricted' as const)
+      : group.status === 'suspended'
+        ? ('groupSuspended' as const)
+        : null;
+    return {
+      kind: 'group' as const,
+      partner: null,
+      group: {
+        id: group.id,
+        name: group.name,
+        initials: groupInitials(group.name),
+        memberCount: group.members.length,
+        myRole: myRoleIn(group) ?? 'member',
+        status: group.status === 'suspended' ? ('suspended' as const) : ('active' as const),
+      },
+      reason,
+    };
   };
 
   const viewOf = (conversation: StoredConversation): ConversationView => {
@@ -314,10 +402,20 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
     const restricted = restriction();
     const request = waiting(conversation);
     const isPending = request !== null && (!request.fromMe || request.sentAt !== null);
-    const reason = restricted ? 'restricted' : isPending ? 'requestPending' : null;
+    const group = groupOf(conversation);
+    const asGroup = group ? groupViewOf(group) : null;
+    const reason = asGroup
+      ? asGroup.reason
+      : restricted
+        ? 'restricted'
+        : isPending
+          ? 'requestPending'
+          : null;
     return {
       id: conversation.id,
-      partner: partnerOf(conversation),
+      kind: asGroup ? 'group' : 'direct',
+      partner: asGroup ? null : partnerOf(conversation),
+      group: asGroup ? asGroup.group : null,
       lastMessage: last
         ? {
             id: last.id,
@@ -330,13 +428,14 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
               lastDeleted || !last.attachment
                 ? null
                 : { kind: last.attachment.kind, name: last.attachment.name },
+            sender: group && last.senderId ? senderOf(group, last.senderId) : null,
           }
         : null,
       unreadCount,
       isMarkedUnread: conversation.isMarkedUnread,
       isMuted: conversation.isMuted,
       isArchived: conversation.isArchived,
-      isNewPartner: !conversation.request && conversation.messages.length === 0,
+      isNewPartner: !group && !conversation.request && conversation.messages.length === 0,
       canMessage: reason === null,
       cantMessageReason: reason,
       request: request ? { fromMe: request.fromMe } : null,
@@ -358,9 +457,13 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
     const quoted = message.replyToId
       ? conversation.messages.find((entry) => entry.id === message.replyToId)
       : undefined;
+    const group = groupOf(conversation);
+    const senderFor = (entry: StoredMessage) =>
+      group && entry.senderId ? senderOf(group, entry.senderId) : null;
     return {
       id: message.id,
       fromMe: message.fromMe,
+      sender: senderFor(message),
       text: isDeleted ? null : message.text,
       attachment: isDeleted ? null : (message.attachment ?? null),
       at: new Date(message.at).toISOString(),
@@ -375,6 +478,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         ? {
             id: quoted.id,
             fromMe: quoted.fromMe,
+            sender: senderFor(quoted),
             text: quoted.deletedAt === undefined ? quoted.text : null,
             attachment:
               quoted.deletedAt === undefined && quoted.attachment
@@ -405,8 +509,10 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
   };
 
   const find = (id: string): StoredConversation => {
+    syncGroupChats();
     const conversation = conversations.get(id);
-    if (!conversation) throw fail(MESSAGES_ERROR_CODES.notFound, 'Conversation not found.', 404);
+    if (!conversation || isOutside(conversation))
+      throw fail(MESSAGES_ERROR_CODES.notFound, 'Conversation not found.', 404);
     return conversation;
   };
 
@@ -415,11 +521,25 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
   /** A request you deleted is gone for you. */
   const isGone = (conversation: StoredConversation) =>
     conversation.request?.fromMe === false && conversation.request.declined;
-  const listed = () =>
-    [...conversations.values()]
-      .filter((conversation) => !isGone(conversation))
+  const listed = () => {
+    syncGroupChats();
+    return [...conversations.values()]
+      .filter((conversation) => !isGone(conversation) && !isOutside(conversation))
       .map(viewOf)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  };
+
+  /** Group chats take messages from members while the group is active. */
+  const checkGroup = (conversation: StoredConversation) => {
+    const group = groupOf(conversation);
+    if (group?.status === 'suspended') {
+      throw fail(
+        MESSAGES_ERROR_CODES.notAllowed,
+        'This group is suspended. You can read it but not write in it.',
+        403,
+      );
+    }
+  };
 
   /** Refuses a message a request doesn't allow; true when this is its one message. */
   const checkRequest = (conversation: StoredConversation, hasFile: boolean): boolean => {
@@ -503,7 +623,9 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
               ? inbox.filter((view) => view.isArchived)
               : filter === 'unread'
                 ? inbox.filter(isUnread)
-                : inbox.filter((view) => !view.isArchived);
+                : filter === 'groups'
+                  ? inbox.filter((view) => view.kind === 'group' && !view.isArchived)
+                  : inbox.filter((view) => !view.isArchived);
         return {
           items,
           unreadTotal: inbox.filter((view) => !view.isArchived && isUnread(view)).length,
@@ -587,6 +709,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         if (!trimmed || trimmed.length > MESSAGE_TEXT_MAX) {
           throw fail('common.validation_failed', 'Check the message.', 400);
         }
+        checkGroup(conversation);
         const isRequest = checkRequest(conversation, false);
         if (isRequest) checkRequestLimit();
         if (options.replyToId) {
@@ -601,6 +724,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           text: trimmed,
           at: now(),
           seenAt: null,
+          ...(conversation.groupId ? { senderId: MOCK_ME_ID } : {}),
           ...(options.replyToId ? { replyToId: options.replyToId } : {}),
         };
         conversation.messages.push(message);
@@ -614,6 +738,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         if (restriction()) {
           throw fail(MESSAGES_ERROR_CODES.restricted, 'You can’t send messages yet.', 403);
         }
+        checkGroup(conversation);
         checkRequest(conversation, true);
         if (file.size > ATTACHMENT_MAX_BYTES) {
           throw fail(MESSAGES_ERROR_CODES.fileTooLarge, 'That file is too large.', 413, {
@@ -633,6 +758,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           text: caption,
           at: now(),
           seenAt: null,
+          ...(conversation.groupId ? { senderId: MOCK_ME_ID } : {}),
           ...(options.replyToId ? { replyToId: options.replyToId } : {}),
           attachment: {
             kind,
@@ -721,8 +847,9 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
     search: (query, options = {}) =>
       delay(() => {
         const needle = query.trim().toLocaleLowerCase();
+        syncGroupChats();
         const matches = [...conversations.values()]
-          .filter((conversation) => !isGone(conversation))
+          .filter((conversation) => !isGone(conversation) && !isOutside(conversation))
           .flatMap((conversation) =>
             conversation.messages
               .filter(
@@ -754,7 +881,11 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
       }),
     report: (report) =>
       delay(() => {
-        find(report.conversationId);
+        const conversation = find(report.conversationId);
+        // In a group chat the report names its messages, all from one member.
+        if (conversation.groupId && !report.messageIds?.length) {
+          throw fail('common.validation_failed', 'Choose the messages to report.', 400);
+        }
       }),
   };
 }

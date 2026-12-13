@@ -1,11 +1,21 @@
 /**
  * Messages API (studipod-backend `/v1/messages`): one-to-one conversations between connected
- * partners, message requests from anyone else, their messages and files, read and delivery
- * state, and reports from a conversation. Every time is an ISO 8601 UTC string.
+ * partners, message requests from anyone else, study group chats, their messages and files,
+ * read and delivery state, and reports from a conversation. Every time is an ISO 8601 UTC
+ * string.
  */
 
-/** `requests`: message requests waiting for your answer (they show in no other list). */
-export const CONVERSATION_LIST_FILTERS = ['all', 'unread', 'archived', 'requests'] as const;
+/**
+ * `requests`: message requests waiting for your answer (they show in no other list).
+ * `groups`: study group chats that aren't archived.
+ */
+export const CONVERSATION_LIST_FILTERS = [
+  'all',
+  'unread',
+  'groups',
+  'archived',
+  'requests',
+] as const;
 export type ConversationListFilter = (typeof CONVERSATION_LIST_FILTERS)[number];
 
 export const MESSAGE_STATUSES = ['sent', 'delivered', 'seen'] as const;
@@ -20,6 +30,8 @@ export const CANT_MESSAGE_REASONS = [
   'unavailable',
   'restricted',
   'requestPending',
+  /** StudiPod suspended the study group: its chat is read-only. */
+  'groupSuspended',
 ] as const;
 export type CantMessageReason = (typeof CANT_MESSAGE_REASONS)[number];
 
@@ -50,6 +62,35 @@ export type MessagesPerson = {
   profession: string | null;
   city: string | null;
   presence: Presence | null;
+};
+
+/** One-to-one conversations, or a study group's chat. */
+export const CONVERSATION_KINDS = ['direct', 'group'] as const;
+export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
+
+export const GROUP_MEMBER_ROLES = ['owner', 'moderator', 'member'] as const;
+export type GroupMemberRole = (typeof GROUP_MEMBER_ROLES)[number];
+
+/** A study group's chat: the group as the list shows it. */
+export type ConversationGroup = {
+  id: string;
+  name: string;
+  initials: string;
+  memberCount: number;
+  /** The candidate's role. */
+  myRole: GroupMemberRole;
+  /** Suspended by StudiPod: read-only until restored. */
+  status: 'active' | 'suspended';
+};
+
+/** Who wrote a message in a group chat, with their role now (null once they left). */
+export type MessageSender = {
+  id: string;
+  fullName: string;
+  firstName: string;
+  initials: string;
+  avatarUrl: string | null;
+  role: GroupMemberRole | null;
 };
 
 /** "Who can message you": who may send you a message request. */
@@ -108,6 +149,8 @@ export type LastMessage = {
   isDeleted: boolean;
   /** Its file (the text is empty when sent without a caption). */
   attachment: FileSummary | null;
+  /** Who sent it, in a group chat; null (or missing from older APIs) one-to-one. */
+  sender?: MessageSender | null;
 };
 
 /** A message request waiting for an answer; `fromMe` when you sent it. */
@@ -115,7 +158,11 @@ export type MessageRequest = { fromMe: boolean };
 
 export type ConversationView = {
   id: string;
-  partner: MessagesPerson;
+  kind: ConversationKind;
+  /** The other person; null for a group chat. */
+  partner: MessagesPerson | null;
+  /** The study group; null one-to-one. */
+  group: ConversationGroup | null;
   lastMessage: LastMessage | null;
   unreadCount: number;
   isMarkedUnread: boolean;
@@ -144,6 +191,8 @@ export const MESSAGE_DELETE_WINDOW_MS = 24 * 60 * 60_000;
 export type QuotedMessage = {
   id: string;
   fromMe: boolean;
+  /** Who wrote it, in a group chat. */
+  sender?: MessageSender | null;
   text: string | null;
   attachment: FileSummary | null;
   isRemoved: boolean;
@@ -156,12 +205,14 @@ export type ReactionCount = { emoji: string; count: number; isMine: boolean };
 export type MessageView = {
   id: string;
   fromMe: boolean;
+  /** Who sent it, in a group chat ("Chidi Okafor · Moderator"); null one-to-one. */
+  sender?: MessageSender | null;
   /** Null when StudiPod removed it or the sender deleted it for everyone; empty for a file without a caption. */
   text: string | null;
   /** Its file; null when removed or deleted. */
   attachment: Attachment | null;
   at: string;
-  /** Only on your own messages. */
+  /** Only on your own messages. Always "sent" in group chats (no delivered or seen). */
   status: MessageStatus | null;
   /** Removed by StudiPod. */
   isRemoved: boolean;
@@ -200,6 +251,7 @@ export type ConversationChange = {
   isMarkedUnread?: boolean;
 };
 
+/** In a group chat `messageIds` is required, all from one member: that member is reported. */
 export type MessagesReport =
   | {
       conversationId: string;

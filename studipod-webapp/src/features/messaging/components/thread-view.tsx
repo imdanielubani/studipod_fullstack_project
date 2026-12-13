@@ -88,9 +88,11 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const overview = useSessionsStore((state) => state.overview);
   const inCalendar = useSessionsStore((state) => state.inCalendar);
   // Live threads are drawn from the messages plus the session invitations with this
-  // partner, with a divider for each day.
+  // partner (group chats have none), with a divider for each day.
   const conversation = useMemo(() => {
-    if (!isLive || !stored.personId) return stored;
+    if (!isLive) return stored;
+    const words = { today: t('days.today'), yesterday: t('days.yesterday') };
+    if (!stored.personId) return { ...stored, items: buildThread(stored.items, [], words) };
     const sessions = overview
       ? [...overview.incoming, ...overview.sent, ...overview.upcoming, ...overview.history]
       : EMPTY_SESSIONS;
@@ -98,7 +100,6 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       inCalendar,
       partnerName: personOf(stored.personId).name,
     });
-    const words = { today: t('days.today'), yesterday: t('days.yesterday') };
     return { ...stored, items: buildThread(stored.items, invites, words) };
   }, [isLive, stored, overview, inCalendar, t]);
   const isWide = useMediaQuery(TABLET_UP);
@@ -106,10 +107,10 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // Edit lasts 15 minutes and delete for everyone 24 hours: the menus follow the clock.
   const now = useNow({ updateInterval: 30_000 }).getTime();
   const isGroupThread = stored.kind === 'group';
-  const canWrite =
-    !stored.isBlocked && (!isLive || (!stored.cantMessage && !restriction && !isGroupThread));
-  // A message request's one message is words only; files come once it's accepted.
-  const canAttach = canWrite && !isGroupThread && !stored.request;
+  const canWrite = !stored.isBlocked && (!isLive || (!stored.cantMessage && !restriction));
+  // A message request's one message is words only; files come once it's accepted. The
+  // sample's group chat is words only too.
+  const canAttach = canWrite && !(isGroupThread && !isLive) && !stored.request;
   const receivedRequest = isLive && stored.request?.fromMe === false;
   const router = useRouter();
   const problemTextOf = useProblemText();
@@ -595,15 +596,17 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       ? (restriction?.until ?? null)
       : null;
   const closedNote =
-    isLive && !conversation.isBlocked && person
-      ? stored.cantMessage === 'notConnected'
-        ? t('cantMessage.notConnected', { name: person.name })
-        : stored.cantMessage === 'unavailable'
-          ? t('cantMessage.unavailable', { name: person.name })
-          : stored.cantMessage === 'requestPending' && stored.request?.fromMe
-            ? t('cantMessage.requestSent', { firstName: person.firstName })
-            : null
-      : null;
+    isLive && stored.cantMessage === 'groupSuspended' && !restriction
+      ? t('cantMessage.groupSuspended')
+      : isLive && !conversation.isBlocked && person
+        ? stored.cantMessage === 'notConnected'
+          ? t('cantMessage.notConnected', { name: person.name })
+          : stored.cantMessage === 'unavailable'
+            ? t('cantMessage.unavailable', { name: person.name })
+            : stored.cantMessage === 'requestPending' && stored.request?.fromMe
+              ? t('cantMessage.requestSent', { firstName: person.firstName })
+              : null
+        : null;
 
   return (
     <section
@@ -736,7 +739,9 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             value={draft}
             onChange={editing ? setDraftState : setDraft}
             onSend={send}
-            inviteHref={stored.request ? null : newSessionHref(stored.personId)}
+            inviteHref={
+              stored.request || (isLive && isGroupThread) ? null : newSessionHref(stored.personId)
+            }
             inputRef={composerRef}
             context={composerContext}
             file={canAttach ? file : null}

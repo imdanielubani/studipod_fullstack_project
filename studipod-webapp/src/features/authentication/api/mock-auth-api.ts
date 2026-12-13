@@ -83,6 +83,8 @@ export function createMockAuthApi(): AuthApi {
         emailVerified: true,
         onboardingCompleted: false,
         homeIntroSeen: false,
+        // Plus, so Create group works; sign up a new account to see Free.
+        plan: 'plus',
         password: 'Password123',
       },
     ],
@@ -131,6 +133,7 @@ export function createMockAuthApi(): AuthApi {
         emailVerified: false,
         onboardingCompleted: false,
         homeIntroSeen: false,
+        plan: 'free',
         password,
       };
       accounts.set(key(email), account);

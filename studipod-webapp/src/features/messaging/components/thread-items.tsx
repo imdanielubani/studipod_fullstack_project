@@ -141,7 +141,10 @@ export function BubbleRow({
   const status = item.kind === 'text' ? item.status : undefined;
   const isFailed = status === 'failed';
   const isEdited = item.kind === 'text' && item.isEdited === true && item.isDeleted !== true;
-  const role = item.kind === 'invite' ? undefined : item.role;
+  const tr = useTranslations('Groups.roles');
+  const itemRole = item.kind === 'invite' ? undefined : item.role;
+  // Owners and moderators are named after the sender; plain members aren't.
+  const role = itemRole && itemRole !== 'member' ? tr(itemRole) : undefined;
 
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const startPress = (event: React.PointerEvent) => {

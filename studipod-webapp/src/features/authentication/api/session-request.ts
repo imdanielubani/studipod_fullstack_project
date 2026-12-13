@@ -4,7 +4,7 @@ import { isApiError } from '@/lib/api/api-error';
 import { apiRequest } from '@/lib/api/http-client';
 import { useSessionStore } from '@/stores/session-store';
 
-import type { Candidate, Session } from './contract';
+import { CANDIDATE_PLANS, type Candidate, type Session } from './contract';
 
 /**
  * The splash shows "Slow connection" at 8 seconds, so refresh gives up then and retries.
@@ -25,6 +25,8 @@ export const candidateSchema: z.ZodType<Candidate> = z.object({
   onboardingCompleted: z.boolean(),
   // An API from before this field existed never shows the intro rather than failing log in.
   homeIntroSeen: z.boolean().default(true),
+  // An API from before plans existed means everyone is on Free.
+  plan: z.enum(CANDIDATE_PLANS).default('free'),
 });
 
 export const sessionSchema: z.ZodType<Session> = z.object({

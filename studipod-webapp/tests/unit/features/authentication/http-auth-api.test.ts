@@ -15,6 +15,7 @@ const CANDIDATE = {
   emailVerified: false,
   onboardingCompleted: false,
   homeIntroSeen: true,
+  plan: 'free' as const,
 };
 const session = (accessToken: string): Session => ({
   accessToken,

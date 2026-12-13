@@ -52,6 +52,12 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.sessions}/`)) {
     return { backHref: SHELL_ROUTES.sessions, hasTabBar: false };
   }
+  // Groups is reached from More: Back to Home, with the tab bar. A group's page opens
+  // full-screen over Groups, with Back to it.
+  if (pathname === SHELL_ROUTES.groups) return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  if (pathname.startsWith(`${SHELL_ROUTES.groups}/`)) {
+    return { backHref: SHELL_ROUTES.groups, hasTabBar: false };
+  }
   // A conversation opens full-screen over Messages, its composer where the tab bar was.
   if (pathname.startsWith(`${SHELL_ROUTES.messages}/`)) {
     return { backHref: SHELL_ROUTES.messages, hasTabBar: false };

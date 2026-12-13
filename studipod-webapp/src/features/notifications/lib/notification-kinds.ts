@@ -68,6 +68,11 @@ const KINDS: Record<string, KindStyle> = {
   'moderation.notice': { ...ACCOUNT, icon: 'alert' },
   'moderation.report-reviewed': ACCOUNT,
   'moderation.appeal-answered': ACCOUNT,
+  // Study groups: hrefs come from the API (the chat, Groups › Invitations, the group's page).
+  'group.message': { ...MESSAGE, icon: 'groups' },
+  'group.invited': { ...REQUEST, icon: 'groups' },
+  'group.suspended': { ...ACCOUNT, icon: 'alert' },
+  'group.restored': { ...ACCOUNT, icon: 'groups' },
 };
 
 export function kindOf(type: string): KindStyle {

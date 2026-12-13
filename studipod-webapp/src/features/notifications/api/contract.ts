@@ -20,6 +20,10 @@ export const NOTIFICATION_TYPES = [
   'moderation.notice',
   'moderation.report-reviewed',
   'moderation.appeal-answered',
+  'group.message',
+  'group.invited',
+  'group.suspended',
+  'group.restored',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

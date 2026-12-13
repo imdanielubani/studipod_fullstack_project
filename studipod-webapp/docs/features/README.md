@@ -9,7 +9,8 @@ email, forgot and reset password, log out and delete account dialogs; see
 sample data) and `examinations` ([My examinations](my-examinations.md) and the
 [Exam directory](exam-directory.md), UI on sample data) and `matching`
 ([Find partners](find-partners.md), UI on sample data) and `messaging`
-([Messages](messages.md), UI on sample data) and `settings`
+([Messages](messages.md), UI on sample data) and `groups`
+([Study groups](groups.md)) and `settings`
 ([Settings & Help](settings-help.md), UI on sample data).
 The other folders are reserved.
 
@@ -45,7 +46,7 @@ Create only the subfolders a feature needs.
 | `calendar`       | Calendar view of sessions                            | `calendar`                                    | Yes                |
 | `messaging`      | Messages: conversations, groups' chats, invitations  | `messaging`                                   | Yes (real time)    |
 | `conversations`  | Conversation list and state                          | `conversations`                               | Yes (real time)    |
-| `groups`         | Group communication                                  | `groups`                                      | Yes (real time)    |
+| `groups`         | Study groups: create, join, invite, roles            | `groups`                                      | Yes (real time)    |
 | `video-sessions` | LiveKit practice sessions                            | `video-sessions`                              | Yes (real time)    |
 | `feedback`       | Post-session feedback                                | `feedback`                                    | Yes                |
 | `notifications`  | In-app inbox, push subscription, reminders           | `notifications`, `push-notifications`         | Yes                |

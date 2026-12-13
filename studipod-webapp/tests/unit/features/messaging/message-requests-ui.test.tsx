@@ -10,7 +10,7 @@ import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import { SAMPLE_CONVERSATIONS } from '@/features/messaging/lib/sample-messages';
 import { messages } from '@/i18n/messages';
 
-import { conversationView, messageView } from './message-fixtures';
+import { conversationView, messageView, SARAH_PERSON } from './message-fixtures';
 
 const notifySuccess = vi.fn();
 const notifyError = vi.fn();
@@ -129,7 +129,7 @@ afterEach(() => {
 });
 
 const TUNDE = {
-  ...conversationView().partner,
+  ...SARAH_PERSON,
   id: 'u-tunde',
   fullName: 'Tunde Bakare',
   firstName: 'Tunde',

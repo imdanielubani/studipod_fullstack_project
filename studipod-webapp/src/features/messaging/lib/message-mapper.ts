@@ -1,14 +1,22 @@
 import type { ApiSession } from '@/features/sessions/api';
 import { toneFor } from '@/features/sessions/lib/session-mapper';
 
-import type { ConversationView, MessagesPerson, MessageView } from '../api';
+import type {
+  ConversationGroup,
+  ConversationView,
+  MessageSender,
+  MessagesPerson,
+  MessageView,
+} from '../api';
 import {
   ME,
+  isKnownPerson,
   registerMessagePeople,
   type Conversation,
   type Invite,
   type InviteStatus,
   type Person,
+  type GroupDetails,
   type ThreadItem,
 } from './sample-messages';
 
@@ -89,6 +97,44 @@ export function toMessagesPerson(partner: MessagesPerson, now: number = Date.now
 }
 
 /**
+ * A group member from a message's sender. People already known (a partner, with their
+ * online status) keep what is known about them.
+ */
+export function registerSenders(senders: readonly (MessageSender | null | undefined)[]): void {
+  const people = senders.flatMap((sender) =>
+    sender && !isKnownPerson(sender.id)
+      ? [
+          toMessagesPerson({
+            ...sender,
+            profession: null,
+            city: null,
+            presence: null,
+          }),
+        ]
+      : [],
+  );
+  if (people.length > 0) registerMessagePeople(people);
+}
+
+/** A group chat's group as the Messages screens show it, keeping members already loaded. */
+function toGroupDetails(group: ConversationGroup, before: GroupDetails | undefined): GroupDetails {
+  return {
+    name: group.name,
+    initials: group.initials,
+    tone: toneFor(group.id),
+    memberIds: before?.memberIds ?? [],
+    moderatorId: before?.moderatorId ?? '',
+    about: before?.about ?? '',
+    createdBy: before?.createdBy ?? '',
+    ...(before?.roles ? { roles: before.roles } : {}),
+    groupId: group.id,
+    memberCount: group.memberCount,
+    myRole: group.myRole,
+    isSuspended: group.status === 'suspended',
+  };
+}
+
+/**
  * The list from the API. Messages already loaded for a conversation stay until its thread
  * loads again. `blockedIds`: people you blocked (Unblock shows for them).
  */
@@ -99,14 +145,20 @@ export function mapConversations(
   now: number = Date.now(),
   words: DayWords = { today: 'Today', yesterday: 'Yesterday' },
 ): Conversation[] {
-  registerMessagePeople(views.map((view) => toMessagesPerson(view.partner, now)));
+  registerMessagePeople(
+    views.flatMap((view) => (view.partner ? [toMessagesPerson(view.partner, now)] : [])),
+  );
+  registerSenders(views.map((view) => view.lastMessage?.sender));
   return views.map((view) => {
     const before = previous.find((entry) => entry.id === view.id);
     const updatedAt = Date.parse(view.updatedAt);
+    const group = view.kind === 'group' && view.group ? view.group : null;
     return {
       id: view.id,
-      kind: 'direct',
-      personId: view.partner.id,
+      kind: group ? 'group' : 'direct',
+      ...(group
+        ? { group: toGroupDetails(group, before?.group) }
+        : { personId: view.partner?.id ?? '' }),
       items: before?.items ?? [],
       isLoaded: before?.isLoaded ?? false,
       ...(before?.hasOlder ? { hasOlder: true } : {}),
@@ -121,13 +173,16 @@ export function mapConversations(
       isMarkedUnread: view.isMarkedUnread,
       isArchived: view.isArchived,
       isMuted: view.isMuted,
-      isBlocked: blockedIds.has(view.partner.id),
+      isBlocked: view.partner ? blockedIds.has(view.partner.id) : false,
       summary: view.lastMessage
         ? {
             text: view.lastMessage.text,
             fromMe: view.lastMessage.fromMe,
             ...(view.lastMessage.isDeleted ? { isDeleted: true } : {}),
             ...(view.lastMessage.attachment ? { attachment: view.lastMessage.attachment } : {}),
+            ...(view.lastMessage.sender
+              ? { senderFirstName: view.lastMessage.sender.firstName }
+              : {}),
           }
         : null,
       cantMessage: view.cantMessageReason,
@@ -145,12 +200,16 @@ export function mapMessages(
   previous: readonly ThreadItem[],
   partnerId: string,
 ): ThreadItem[] {
+  // Group chats name each message's sender; one-to-one messages are from the partner.
+  registerSenders(views.flatMap((view) => [view.sender, view.replyTo?.sender]));
   const fromApi: ThreadItem[] = views.map((view) => {
     const at = Date.parse(view.at);
+    const sender = view.sender ?? null;
     return {
       kind: 'text',
       id: view.id,
-      from: view.fromMe ? ME : partnerId,
+      from: view.fromMe ? ME : (sender?.id ?? partnerId),
+      ...(!view.fromMe && sender?.role ? { role: sender.role } : {}),
       text: view.text ?? '',
       time: clockOf(at),
       at,
@@ -163,7 +222,7 @@ export function mapMessages(
         ? {
             replyTo: {
               id: view.replyTo.id,
-              from: view.replyTo.fromMe ? ME : partnerId,
+              from: view.replyTo.fromMe ? ME : (view.replyTo.sender?.id ?? partnerId),
               text: view.replyTo.text,
               ...(view.replyTo.attachment ? { attachment: view.replyTo.attachment } : {}),
               ...(view.replyTo.isRemoved ? { isRemoved: true } : {}),

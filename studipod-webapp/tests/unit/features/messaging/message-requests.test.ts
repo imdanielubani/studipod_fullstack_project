@@ -12,7 +12,7 @@ import { mapConversations, mapMessages } from '@/features/messaging/lib/message-
 import { filterConversations, previewOf } from '@/features/messaging/lib/sample-messages';
 import { ApiError } from '@/lib/api/api-error';
 
-import { conversationView, messageView, NOW } from './message-fixtures';
+import { conversationView, messageView, NOW, SARAH_PERSON } from './message-fixtures';
 
 const BASE = 'http://api.test/api/v1';
 const WORDS = { today: 'Today', yesterday: 'Yesterday' };
@@ -248,7 +248,7 @@ describe('message requests and files › mapping', () => {
         }),
         conversationView({
           id: 'c-draft',
-          partner: { ...conversationView().partner, id: 'u-tom', fullName: 'Tom Walker' },
+          partner: { ...SARAH_PERSON, id: 'u-tom', fullName: 'Tom Walker' },
           lastMessage: null,
           request: { fromMe: true },
         }),

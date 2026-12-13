@@ -15,7 +15,7 @@ import { usePartnersList } from '@/features/matching/hooks/use-partners';
 import { cn } from '@/lib/utilities/cn';
 
 import { useLiveMessages } from '../hooks/use-live-messages';
-import { PARTNER_IDS, personOf, type Conversation } from '../lib/sample-messages';
+import { memberCountOf, PARTNER_IDS, personOf, type Conversation } from '../lib/sample-messages';
 import { OVERLINE } from './thread-items';
 
 type NewMessageDialogProps = {
@@ -154,7 +154,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
             conversationId: conversation.id,
             personId: null,
             label: conversation.group.name,
-            detail: t('members', { count: conversation.group.memberIds.length + 1 }),
+            detail: t('members', { count: memberCountOf(conversation.group) }),
             initials: conversation.group.initials,
             tone: conversation.group.tone,
             isNewPartner: false,

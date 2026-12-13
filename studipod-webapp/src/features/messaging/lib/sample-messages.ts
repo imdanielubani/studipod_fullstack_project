@@ -1,6 +1,12 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
 
-import type { Attachment, CantMessageReason, FileSummary, MessageRequest } from '../api/contract';
+import type {
+  Attachment,
+  CantMessageReason,
+  FileSummary,
+  GroupMemberRole,
+  MessageRequest,
+} from '../api/contract';
 
 /** Design states reachable with `?preview=` (UI only, on sample data). */
 export const MESSAGES_PREVIEWS = [
@@ -150,6 +156,11 @@ export function registerMessagePeople(people: readonly Person[]): void {
   for (const entry of people) registered.set(entry.id, entry);
 }
 
+/** Whether the API has told Messages about this person already. */
+export function isKnownPerson(id: PersonId): boolean {
+  return registered.has(id);
+}
+
 /** A person from the API or the sample. Unknown ids get an empty name rather than a crash. */
 export function personOf(id: PersonId): Person {
   return (
@@ -217,8 +228,8 @@ export type ThreadItem =
       text: string;
       time: string;
       status?: DeliveryStatus;
-      /** Group role shown after the name ("Moderator"). */
-      role?: string;
+      /** Group role shown after the name ("Moderator"); members show none. */
+      role?: GroupMemberRole;
       /** Live: when it was sent (ms), to place it among the days. */
       at?: number;
       /** Removed by StudiPod: the text is gone and a note shows instead. */
@@ -257,7 +268,7 @@ export type ThreadItem =
       title: string;
       detail: string;
       time: string;
-      role?: string;
+      role?: GroupMemberRole;
     }
   | {
       kind: 'system';
@@ -279,7 +290,22 @@ export type GroupDetails = {
   moderatorId: PersonId;
   about: string;
   createdBy: PersonId;
+  /** Live: the group's id; its page is /groups/<id>. */
+  groupId?: string;
+  /** Live: everyone in it, you included (the list knows it before the members load). */
+  memberCount?: number;
+  /** Live: your role in it. */
+  myRole?: GroupMemberRole;
+  /** Live: everyone's role but yours, once the group's members have loaded. */
+  roles?: Readonly<Record<PersonId, GroupMemberRole>>;
+  /** Live: suspended by StudiPod; members can read but not write. */
+  isSuspended?: boolean;
 };
+
+/** How many people are in a group, you included. */
+export function memberCountOf(group: GroupDetails): number {
+  return group.memberCount ?? group.memberIds.length + 1;
+}
 
 export type Conversation = {
   id: string;
@@ -315,6 +341,8 @@ export type Conversation = {
     fromMe: boolean;
     isDeleted?: boolean;
     attachment?: FileSummary;
+    /** Group chats: who sent it ("Chidi: …"). */
+    senderFirstName?: string;
   } | null;
   /** Live: why new messages can't be sent; null when they can. */
   cantMessage?: CantMessageReason | null;
@@ -450,7 +478,7 @@ const GROUP: Conversation = {
       kind: 'resource',
       id: 'g-5',
       from: 'chidi',
-      role: 'Moderator',
+      role: 'moderator',
       title: 'Shared revision notes',
       detail: 'Physics & clinical measurement · in Resources',
       time: '15:40',
@@ -723,7 +751,7 @@ export function avatarOf(conversation: Conversation): {
 export type Preview =
   | { kind: 'new' }
   | { kind: 'text'; by: 'me' | 'other' | 'member'; firstName?: string; text: string }
-  | { kind: 'file'; by: 'me' | 'other'; file: FileSummary }
+  | { kind: 'file'; by: 'me' | 'other' | 'member'; firstName?: string; file: FileSummary }
   /** A message request you opened and haven't sent yet. */
   | { kind: 'requestDraft' }
   | { kind: 'invite'; byMe: boolean; short: string }
@@ -772,9 +800,13 @@ function livePreviewOf(conversation: Conversation): Preview {
   }
   if (summary.isDeleted) return { kind: 'deleted', byMe: summary.fromMe };
   if (summary.text === null) return { kind: 'removed' };
-  const by = summary.fromMe ? 'me' : 'other';
-  if (!summary.text && summary.attachment) return { kind: 'file', by, file: summary.attachment };
-  return { kind: 'text', by, text: summary.text };
+  const isMember = conversation.kind === 'group' && !summary.fromMe && summary.senderFirstName;
+  const by = summary.fromMe ? 'me' : isMember ? 'member' : 'other';
+  const firstName = isMember ? { firstName: summary.senderFirstName } : {};
+  if (!summary.text && summary.attachment) {
+    return { kind: 'file', by, ...firstName, file: summary.attachment };
+  }
+  return { kind: 'text', by, ...firstName, text: summary.text };
 }
 
 /** A message request waiting for your answer: listed only under Message requests. */

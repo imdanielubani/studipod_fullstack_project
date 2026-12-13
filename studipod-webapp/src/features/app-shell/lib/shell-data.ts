@@ -1,3 +1,4 @@
+import type { CandidatePlan } from '@/features/authentication/api/contract';
 import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import { useHasUnreadNotifications } from '@/features/notifications/hooks/use-notifications';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
@@ -5,7 +6,7 @@ import { useSessionStore } from '@/stores/session-store';
 
 import type { BadgeSource } from './navigation';
 
-export type PlanId = 'free' | 'plus';
+export type PlanId = CandidatePlan;
 
 /** What the shell shows around every page: who is signed in, counts and plan usage. */
 export type ShellData = {
@@ -52,6 +53,8 @@ export function useShellData(): ShellData {
   const hasUnreadNotifications = useHasUnreadNotifications();
   return {
     ...SAMPLE_SHELL_DATA,
+    // The signed-in candidate's plan from the session (the sample's until someone signs in).
+    plan: candidate?.plan ?? SAMPLE_SHELL_DATA.plan,
     hasUnreadNotifications,
     counts: {
       ...SAMPLE_SHELL_DATA.counts,

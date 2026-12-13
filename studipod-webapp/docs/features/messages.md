@@ -1,6 +1,7 @@
 # Messages
 
-One-to-one conversations with partners and the groups a candidate has joined. Routes
+One-to-one conversations with partners and the chats of the [study groups](groups.md) a
+candidate has joined. Routes
 `/messages` and `/messages/[conversationId]`, inside the [app shell](app-shell.md). Code in
 `src/features/messaging` (`components/` and `lib/`).
 
@@ -112,11 +113,11 @@ with an optional caption:
 All three are saved by the API (`GET`/`PATCH /messages/presence`) and take effect at once;
 the people you talk to reload their list.
 
-| Setting                         | Default  | Effect                                                                                                               |
-| ------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| When you're online or last seen | On       | Off hides yours from everyone and theirs from you                                                                    |
-| Read receipts                   | On       | Off: nobody sees Seen on what they sent you, and you don't see Seen on what you send. Unread counts are not affected |
-| Who can message you             | Everyone | Everyone, Partners and study groups (partners only until groups exist), or Partners only. Requests already sent stay |
+| Setting                         | Default  | Effect                                                                                                                                     |
+| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| When you're online or last seen | On       | Off hides yours from everyone and theirs from you                                                                                          |
+| Read receipts                   | On       | Off: nobody sees Seen on what they sent you, and you don't see Seen on what you send. Unread counts are not affected                       |
+| Who can message you             | Everyone | Everyone, Partners and study groups (partners plus anyone who shares a study group with you), or Partners only. Requests already sent stay |
 
 With the sample, these switches stay on the device.
 
@@ -142,6 +143,24 @@ All popups are centred on every screen, phones included (the shared `Dialog`).
 Toasts confirm each action. Archive, Delete for me and Block offer Undo or Unblock in the
 toast (the shared toast gained an optional action link). Delete for me is saved straight
 away; Undo asks the API to show the message again, so closing the tab never loses a delete.
+
+## Live: study group chats
+
+Group chats come from the API like any conversation (`kind: "group"`, `group` with its name,
+initials, member count, your role and whether it is suspended; `partner` is null). Each
+message carries its `sender` with their role now, so the chat names them ("Chidi Okafor ·
+Moderator") and the list previews "Chidi: …". Your own group messages only ever show Sent
+(no delivered or seen), and there is no typing or online status in groups. Photos and PDFs
+can be sent like in one-to-one chats; session invitations can't.
+
+- **Suspended:** `cantMessageReason: "groupSuspended"` replaces the composer with "This group
+  is suspended. Members can read but not write."
+- **Group info:** the members and their roles from the Groups API, who runs it, Mute, Leave
+  group (an owner with other members is told to hand it on first) and View group page
+  (`/groups/<id>`). Report group isn't offered live: report a member's message instead,
+  which sends its `messageIds`.
+- **Groups filter:** All · Unread · Groups · Archived, live too.
+- Joining, leaving and role changes on the Groups pages refresh Messages straight away.
 
 ## Live: search, online status and typing
 
@@ -196,4 +215,4 @@ all of it becomes a plain fade, and the typing dots stay still.
 
 ## Open questions
 
-- Whether leaving a group needs a confirmation.
+- Whether leaving a group from Group info needs a confirmation (the group's page asks first).

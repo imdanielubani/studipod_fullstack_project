@@ -66,6 +66,15 @@ const SEEDS: readonly Seed[] = [
     agoMs: 2 * HOUR_MS,
   },
   {
+    type: 'group.invited',
+    title: 'Ben Turner invited you to ICM viva practice',
+    body: 'Accept to join the group and its chat.',
+    href: '/groups?tab=invitations',
+    isUnread: true,
+    actor: person('u-ben-turner', 'Ben Turner'),
+    agoMs: 3 * HOUR_MS,
+  },
+  {
     type: 'session.room-open',
     title: 'Your room is open',
     body: 'Pharmacology practice with Sarah Kelly starts in 10 minutes.',

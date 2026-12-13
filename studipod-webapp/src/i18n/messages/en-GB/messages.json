@@ -305,13 +305,18 @@
       "mute": "Mute this group",
       "leave": "Leave group",
       "report": "Report group",
-      "view": "View group page"
+      "view": "View group page",
+      "ownedBy": "owned by {name}",
+      "leaving": "Leaving…",
+      "membersFailed": "We couldn’t load the members. Open the group page to see them.",
+      "loadingMembers": "Loading members"
     },
     "cantMessage": {
       "notConnected": "You’re no longer partners with {name}, so you can’t send new messages.",
       "unavailable": "You can’t message {name} right now.",
       "requestSent": "Message request sent. You can write again once {firstName} accepts it.",
-      "requestReceived": "Accept {firstName}’s message request to reply."
+      "requestReceived": "Accept {firstName}’s message request to reply.",
+      "groupSuspended": "This group is suspended. Members can read but not write."
     },
     "restriction": {
       "title": "Sending messages is paused",

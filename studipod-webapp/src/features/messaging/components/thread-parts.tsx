@@ -9,7 +9,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { newSessionHref } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
-import { personOf, titleOf, type Conversation } from '../lib/sample-messages';
+import { memberCountOf, personOf, titleOf, type Conversation } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
 
 /** "Online · Medical doctor · Manchester", "6 members · Chidi Okafor, Sarah Kelly, Rahul Patel and 3 more". */
@@ -17,7 +17,12 @@ export function useConversationStatus(conversation: Conversation) {
   const t = useTranslations('Messages.thread');
   if (conversation.group) {
     const members = conversation.group.memberIds;
-    const count = members.length + 1;
+    const count = memberCountOf(conversation.group);
+    // Live group chats know how many are in them; their names are on the group's page.
+    if (members.length === 0) {
+      const phoneLine = t('membersPhone', { count });
+      return { isOnline: false, line: phoneLine, phoneLine };
+    }
     return {
       isOnline: false,
       line: t('members', {

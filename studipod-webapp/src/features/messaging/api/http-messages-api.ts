@@ -6,10 +6,13 @@ import { apiRequest } from '@/lib/api/http-client';
 import {
   ATTACHMENT_KINDS,
   CANT_MESSAGE_REASONS,
+  CONVERSATION_KINDS,
+  GROUP_MEMBER_ROLES,
   MESSAGE_POLICIES,
   MESSAGE_STATUSES,
   type Attachment,
   type FileSummary,
+  type MessageSender,
   type QuotedMessage,
   type ConversationListFilter,
   type ConversationsPage,
@@ -73,34 +76,66 @@ const personSchema = z.object({
   presence: z.object({ isOnline: z.boolean(), lastSeenAt: isoDate.nullable() }).nullable(),
 });
 
-export const conversationSchema = z.object({
+/** Who wrote a group message; one-to-one conversations (and older APIs) send none. */
+const senderSchema = z
+  .object({
+    id: z.string().min(1),
+    fullName: z.string(),
+    firstName: z.string(),
+    initials: z.string(),
+    avatarUrl: z.string().nullable(),
+    role: z.enum(GROUP_MEMBER_ROLES).nullable(),
+  })
+  .nullable()
+  .default(null) satisfies z.ZodType<MessageSender | null>;
+
+const groupSchema = z.object({
   id: z.string().min(1),
-  partner: personSchema,
-  lastMessage: z
-    .object({
-      id: z.string().min(1),
-      text: z.string().nullable(),
-      at: isoDate,
-      fromMe: z.boolean(),
-      status,
-      isDeleted: z.boolean().default(false),
-      attachment: fileSummarySchema.nullable().default(null),
-    })
-    .nullable(),
-  unreadCount: z.number().int().nonnegative(),
-  isMarkedUnread: z.boolean(),
-  isMuted: z.boolean(),
-  isArchived: z.boolean(),
-  isNewPartner: z.boolean(),
-  canMessage: z.boolean(),
-  cantMessageReason: z.enum(CANT_MESSAGE_REASONS).nullable(),
-  request: z.object({ fromMe: z.boolean() }).nullable().default(null),
-  updatedAt: isoDate,
-}) satisfies z.ZodType<ConversationView>;
+  name: z.string(),
+  initials: z.string(),
+  memberCount: z.number().int().nonnegative(),
+  myRole: z.enum(GROUP_MEMBER_ROLES),
+  status: z.enum(['active', 'suspended']),
+});
+
+// `kind` and `group` came with study groups: an older API's conversations are one-to-one.
+export const conversationSchema = z
+  .object({
+    id: z.string().min(1),
+    kind: z.enum(CONVERSATION_KINDS).default('direct'),
+    partner: personSchema.nullable(),
+    group: groupSchema.nullable().default(null),
+    lastMessage: z
+      .object({
+        id: z.string().min(1),
+        text: z.string().nullable(),
+        at: isoDate,
+        fromMe: z.boolean(),
+        status,
+        isDeleted: z.boolean().default(false),
+        attachment: fileSummarySchema.nullable().default(null),
+        sender: senderSchema,
+      })
+      .nullable(),
+    unreadCount: z.number().int().nonnegative(),
+    isMarkedUnread: z.boolean(),
+    isMuted: z.boolean(),
+    isArchived: z.boolean(),
+    isNewPartner: z.boolean(),
+    canMessage: z.boolean(),
+    cantMessageReason: z.enum(CANT_MESSAGE_REASONS).nullable(),
+    request: z.object({ fromMe: z.boolean() }).nullable().default(null),
+    updatedAt: isoDate,
+  })
+  // A one-to-one conversation always names the other person; a group chat its group.
+  .refine((view) => (view.kind === 'group' ? view.group !== null : view.partner !== null), {
+    message: 'A conversation names its partner or its group.',
+  }) satisfies z.ZodType<ConversationView>;
 
 const quotedSchema = z.object({
   id: z.string().min(1),
   fromMe: z.boolean(),
+  sender: senderSchema,
   text: z.string().nullable(),
   attachment: fileSummarySchema.nullable().default(null),
   isRemoved: z.boolean(),
@@ -111,6 +146,7 @@ const quotedSchema = z.object({
 export const messageSchema = z.object({
   id: z.string().min(1),
   fromMe: z.boolean(),
+  sender: senderSchema,
   text: z.string().nullable(),
   attachment: attachmentSchema.nullable().default(null),
   at: isoDate,

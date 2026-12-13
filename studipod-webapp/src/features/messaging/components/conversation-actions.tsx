@@ -191,6 +191,15 @@ export function useConversationActions(
     }
   };
 
+  /** Left the group (live: the Groups API said so): its chat goes from Messages. */
+  const leftGroup = () => {
+    setIsGroupInfoOpen(false);
+    const title = titleOf(conversation);
+    router.push(SHELL_ROUTES.messages);
+    store().remove(conversation.id);
+    toast('left', t('toasts.leftTitle', { name: title }), t('toasts.leftBody'));
+  };
+
   const conversationMenu: ActionMenuItem<ConversationAction>[] = isGroup
     ? [
         { id: 'groupInfo', label: t('menu.groupInfo'), icon: 'info' },
@@ -537,13 +546,8 @@ export function useConversationActions(
             t('toasts.reportedGroupBody', { name: titleOf(conversation) }),
           );
         }}
-        onLeave={() => {
-          setIsGroupInfoOpen(false);
-          const title = titleOf(conversation);
-          router.push(SHELL_ROUTES.messages);
-          store().remove(conversation.id);
-          toast('left', t('toasts.leftTitle', { name: title }), t('toasts.leftBody'));
-        }}
+        onLeave={leftGroup}
+        onLeft={leftGroup}
       />
     </>
   );

@@ -14,7 +14,7 @@ import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
 import { dispatchRealtime } from '@/lib/realtime';
 
-import { conversationView, messageView } from './message-fixtures';
+import { conversationView, messageView, SARAH_PERSON } from './message-fixtures';
 
 const notifySuccess = vi.fn();
 const notifyError = vi.fn();
@@ -134,12 +134,12 @@ afterEach(() => {
 });
 
 describe('Messages with the API', () => {
-  it('lists conversations from the API without groups or online status', async () => {
+  it('lists conversations from the API, with the Groups filter and no online status', async () => {
     renderMessages();
     const list = await screen.findByRole('list', { name: 'Conversations' });
     expect(within(list).getByText('Sarah Kingsley')).toBeTruthy();
     expect(within(list).getByText('See you at seven')).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: /Groups/ })).toBeNull();
+    expect(screen.getByRole('radio', { name: /Groups/ })).toBeTruthy();
     expect(api.conversations).toHaveBeenCalledWith('all');
     expect(api.conversations).toHaveBeenCalledWith('archived');
   });
@@ -356,7 +356,7 @@ describe('Messages with the API', () => {
             : [
                 conversationView({
                   partner: {
-                    ...conversationView().partner,
+                    ...SARAH_PERSON,
                     presence: { isOnline: true, lastSeenAt: null },
                   },
                 }),
