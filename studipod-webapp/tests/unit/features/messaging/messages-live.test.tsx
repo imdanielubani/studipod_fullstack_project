@@ -91,6 +91,13 @@ function renderMessages(next: typeof route = {}) {
   );
 }
 
+/** The first message after an element in the thread (day dividers are skipped). */
+function messageAfter(element: Element): string | undefined {
+  let next = element.nextElementSibling;
+  while (next && !next.hasAttribute('data-message-id')) next = next.nextElementSibling;
+  return next?.textContent ?? undefined;
+}
+
 const thread = () => screen.getByRole('region', { name: 'Conversation with Sarah Kingsley' });
 
 beforeEach(() => {
@@ -226,6 +233,55 @@ describe('Messages with the API', () => {
     );
   });
 
+  it('still sends in an archived conversation when moving it back to All fails', async () => {
+    const archived = conversationView({ isArchived: true });
+    api.conversations.mockImplementation((filter) =>
+      Promise.resolve({
+        items: filter === 'archived' ? [archived] : [],
+        unreadTotal: 0,
+        restriction: null,
+        requestsCount: 0,
+      }),
+    );
+    api.update.mockRejectedValue(new Error('offline'));
+    api.send.mockResolvedValue(
+      messageView({ id: 'm-new', text: 'On my way', status: 'sent', at: new Date().toISOString() }),
+    );
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      renderMessages({ conversationId: 'c-1' });
+      const box = await screen.findByLabelText('Message to Sarah Kingsley');
+      fireEvent.change(box, { target: { value: 'On my way' } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      await waitFor(() => expect(api.send).toHaveBeenCalledWith('c-1', 'On my way'));
+      await waitFor(() => expect(api.update).toHaveBeenCalledWith('c-1', { isArchived: false }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
+  it('keeps "1 new message" where the unread part started after you send', async () => {
+    api.send.mockResolvedValue(
+      messageView({ id: 'm-new', text: 'On my way', status: 'sent', at: new Date().toISOString() }),
+    );
+    renderMessages({ conversationId: 'c-1' });
+    const divider = await within(await screen.findByRole('log')).findByRole('separator', {
+      name: '1 new message',
+    });
+    expect(messageAfter(divider)).toContain('See you at seven');
+    const box = screen.getByLabelText('Message to Sarah Kingsley');
+    fireEvent.change(box, { target: { value: 'On my way' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(api.send).toHaveBeenCalled());
+    const after = within(screen.getByRole('log')).getByRole('separator', { name: '1 new message' });
+    expect(messageAfter(after)).toContain('See you at seven');
+  });
+
   it('says when sending is paused, until when, and offers Retry', async () => {
     api.send.mockRejectedValue(
       new ApiError({
@@ -287,6 +343,33 @@ describe('Messages with the API', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Conversation options' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive conversation' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('c-1', { isArchived: true }));
+  });
+
+  it('keeps the open conversation unread after Mark as unread (it is not read again)', async () => {
+    let isMarkedUnread = false;
+    api.conversations.mockImplementation((filter) =>
+      Promise.resolve({
+        items: filter === 'archived' ? [] : [conversationView({ unreadCount: 0, isMarkedUnread })],
+        unreadTotal: 0,
+        restriction: null,
+        requestsCount: 0,
+      }),
+    );
+    api.update.mockImplementation((_id, change) => {
+      isMarkedUnread = change.isMarkedUnread ?? isMarkedUnread;
+      return Promise.resolve(conversationView({ unreadCount: 0, isMarkedUnread }));
+    });
+    renderMessages({ conversationId: 'c-1' });
+    await screen.findByLabelText('Message to Sarah Kingsley');
+    fireEvent.click(screen.getByRole('button', { name: 'Conversation options' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark as unread' }));
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith('c-1', { isMarkedUnread: true }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(api.read).not.toHaveBeenCalled();
+    const stored = useMessagesStore.getState().conversations.find((entry) => entry.id === 'c-1');
+    expect(stored?.isMarkedUnread).toBe(true);
   });
 
   it('blocks through Find partners with the Messages source', async () => {
@@ -608,6 +691,50 @@ describe('Messages › edit, delete for everyone, reactions and replies', () => 
         name: 'Show the message from Sarah Kingsley this replies to',
       }),
     ).toBeTruthy();
+  });
+
+  it('scrolls to the quoted message, and the thread does not then jump back to the bottom', async () => {
+    const reply = mine({
+      id: 'm-3',
+      text: 'Seven works',
+      replyTo: {
+        id: 'm-2',
+        fromMe: false,
+        text: 'See you at seven',
+        isRemoved: false,
+        isDeleted: false,
+        attachment: null,
+      },
+    });
+    api.messages.mockResolvedValue({ items: [theirs, reply], hasMore: false });
+    const scrolls: string[] = [];
+    // jsdom has neither: the thread calls them only when they exist.
+    Element.prototype.scrollTo = vi.fn(() => scrolls.push('bottom'));
+    Element.prototype.scrollIntoView = vi.fn(function scrollIntoView(this: Element) {
+      scrolls.push(`into:${this.getAttribute('data-message-id') ?? ''}`);
+    });
+    try {
+      renderMessages({ conversationId: 'c-1' });
+      await within(await screen.findByRole('region', { name: /Sarah Kingsley/ })).findByText(
+        'Seven works',
+      );
+      scrolls.length = 0;
+      fireEvent.click(
+        within(thread()).getByRole('button', {
+          name: 'Show the message from Sarah Kingsley this replies to',
+        }),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(scrolls).toContain('into:m-2');
+      expect(scrolls.at(-1)).toBe('into:m-2');
+    } finally {
+      // @ts-expect-error jsdom has no scrollTo: put it back as it was.
+      delete Element.prototype.scrollTo;
+      // @ts-expect-error jsdom has no scrollIntoView: put it back as it was.
+      delete Element.prototype.scrollIntoView;
+    }
   });
 
   it('shows what the API says: Edited, deleted for everyone, quotes and reactions', async () => {

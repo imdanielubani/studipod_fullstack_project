@@ -207,6 +207,38 @@ describe('Messages › message requests', () => {
     );
   });
 
+  it('goes back to the conversations once the last request is answered', async () => {
+    const request = withRequest();
+    const accepted = { ...request, request: null, canMessage: true, cantMessageReason: null };
+    api.accept.mockImplementation(() => {
+      api.conversations.mockImplementation((filter) =>
+        Promise.resolve({
+          items:
+            filter === 'requests' || filter === 'archived' ? [] : [conversationView(), accepted],
+          unreadTotal: 1,
+          requestsCount: 0,
+          restriction: null,
+        }),
+      );
+      return Promise.resolve(accepted);
+    });
+    const view = renderMessages();
+    fireEvent.click(await screen.findByRole('button', { name: /Message requests/ }));
+    await screen.findByRole('list', { name: 'Message requests' });
+    // The request is chosen from its list.
+    route = { conversationId: 'c-tunde' };
+    view.rerender(
+      <Providers>
+        <MessagesFrame />
+      </Providers>,
+    );
+    const bar = await screen.findByRole('region', { name: 'Tunde Bakare wants to message you' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Accept' }));
+    await screen.findByLabelText('Message to Tunde Bakare');
+    expect(await screen.findByRole('list', { name: 'Conversations' })).toBeTruthy();
+    expect(screen.queryByText('No message requests')).toBeNull();
+  });
+
   it('deletes and blocks after asking, then goes back to the list', async () => {
     withRequest();
     api.decline.mockResolvedValue(undefined);

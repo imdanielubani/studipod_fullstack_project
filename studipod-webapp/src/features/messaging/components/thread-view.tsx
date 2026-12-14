@@ -10,7 +10,7 @@ import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
-import { focusWithoutKeyboard } from '@/lib/utilities/focus';
+import { focusWithoutKeyboard, TOUCH_SCREEN_QUERY } from '@/lib/utilities/focus';
 
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 
@@ -65,6 +65,15 @@ import {
   TypingIndicator,
 } from './thread-items';
 
+/** Smooth scrolling, unless the person asked for reduced motion. */
+function scrollBehavior(): ScrollBehavior {
+  const isReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  return isReduced ? 'instant' : 'smooth';
+}
+
+/** Phones: this close to the end of the thread counts as reading the newest messages. */
+const NEAR_END_PX = 80;
+
 /** How long a message stays ringed after its reply's quote was chosen. */
 const FOCUS_RING_MS = 1600;
 
@@ -109,6 +118,8 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     return { ...stored, items: buildThread(stored.items, invites, words) };
   }, [isLive, stored, overview, inCalendar, t]);
   const isWide = useMediaQuery(TABLET_UP);
+  // Touch screens hold a message for its actions at every width (no hover shows its ⋯).
+  const isTouch = useMediaQuery(TOUCH_SCREEN_QUERY);
   const isOnline = useOnlineStatus();
   // Edit lasts 15 minutes and delete for everyone 24 hours: the menus follow the clock.
   const now = useNow({ updateInterval: 30_000 }).getTime();
@@ -164,6 +175,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   const [popupMessageId, setPopupMessageId] = useState<string | null>(null);
   // Unread when it was opened: "2 NEW MESSAGES" stays where it was while reading.
   const [unreadAtOpen] = useState(conversation.unread);
+  const [firstNewId, setFirstNewId] = useState<string | null | undefined>(undefined);
   const [renderedIds] = useState(() => new Set(conversation.items.map((item) => item.id)));
   // Messages from people you blocked that you chose to show, for as long as this view lasts.
   const [shownBlocked, setShownBlocked] = useState<ReadonlySet<string>>(() => new Set());
@@ -201,16 +213,24 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // Opening reads it. Waits for the frame to start the sample account (its effect runs after
   // this one), so the read isn't undone by the start.
   const seed = useMessagesStore((state) => state.seed);
-  const hasUnread = conversation.unread > 0 || conversation.isMarkedUnread;
+  // Opening reads it, marked unread or not; while open, only new messages are read. Mark as
+  // unread from this conversation's ⋯ stays until it is opened again.
+  const hasNewMessages = conversation.unread > 0;
+  const readOnOpen = useRef<string | null>(null);
   useEffect(() => {
     if (!seed) return;
+    const isOpening = readOnOpen.current !== conversation.id;
+    readOnOpen.current = conversation.id;
     if (isLive) {
-      // New messages that arrive while it's open are read too.
-      if (hasUnread) void live.read(conversation.id);
+      const current = useMessagesStore
+        .getState()
+        .conversations.find((entry) => entry.id === conversation.id);
+      const isUnread = (current?.unread ?? 0) > 0 || (isOpening && current?.isMarkedUnread);
+      if (isUnread) void live.read(conversation.id);
       return;
     }
-    useMessagesStore.getState().open(conversation.id);
-  }, [conversation.id, seed, isLive, hasUnread, live]);
+    if (isOpening) useMessagesStore.getState().open(conversation.id);
+  }, [conversation.id, seed, isLive, hasNewMessages, live]);
   useEffect(() => {
     const timers = timersRef.current;
     return () => timers.forEach(clearTimeout);
@@ -240,12 +260,16 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       scrolledTo.current = messageId;
       document
         .querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
-        ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        ?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
     }
   };
+  // What the thread was last scrolled to the bottom for: only a new last message (or another
+  // scroller after a resize) scrolls there again, not a jump to a quote or a search match.
+  const scrolledForNewest = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (targetId && isMatchShown && scrolledTo.current !== targetId) {
       scrolledTo.current = targetId;
+      scrolledForNewest.current = `${lastItemId ?? ''}|${isWide}`;
       isFirstScroll.current = false;
       document
         .querySelector(`[data-message-id="${CSS.escape(targetId)}"]`)
@@ -253,7 +277,10 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       return;
     }
     if (targetId && scrolledTo.current !== targetId && !isFirstScroll.current) return;
-    const behavior = isFirstScroll.current ? 'instant' : 'smooth';
+    const newest = `${lastItemId ?? ''}|${isWide}`;
+    if (!isFirstScroll.current && scrolledForNewest.current === newest) return;
+    scrolledForNewest.current = newest;
+    const behavior = isFirstScroll.current ? 'instant' : scrollBehavior();
     isFirstScroll.current = false;
     if (isWide) {
       scrollRef.current?.scrollTo?.({ top: scrollRef.current.scrollHeight, behavior });
@@ -261,6 +288,31 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       document.documentElement.scrollTo?.({ top: document.documentElement.scrollHeight, behavior });
     }
   }, [lastItemId, targetId, isMatchShown, isWide]);
+
+  // Phones pin the composer over the page: the thread keeps room for all of it, so a reply
+  // bar, a file or more lines never cover the newest messages. On every screen, newest
+  // messages that were in view stay in view as the composer grows.
+  const [composerHeight, setComposerHeight] = useState<number | null>(null);
+  const lastComposerHeight = useRef<number | null>(null);
+  const keepsNewest = useRef<HTMLElement | null>(null);
+  const onComposerHeight = useCallback((height: number) => {
+    const grew = Math.max(0, height - (lastComposerHeight.current ?? height));
+    lastComposerHeight.current = height;
+    const pane = scrollRef.current;
+    // Tablet and desktop scroll the thread's pane (already shorter by now); phones the page.
+    const scroller =
+      pane && getComputedStyle(pane).overflowY === 'auto' ? pane : document.documentElement;
+    const fromEnd = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+    const shown = scroller === pane ? fromEnd - grew : fromEnd;
+    keepsNewest.current = shown <= NEAR_END_PX ? scroller : null;
+    setComposerHeight(height);
+  }, []);
+  useLayoutEffect(() => {
+    const scroller = keepsNewest.current;
+    if (!scroller) return;
+    keepsNewest.current = null;
+    scroller.scrollTo?.({ top: scroller.scrollHeight });
+  }, [composerHeight]);
 
   const getScroller = useCallback(
     () => (isWide ? scrollRef.current : document.documentElement),
@@ -337,7 +389,10 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     focusWithoutKeyboard(composerRef.current);
     if (isLive) {
       // Writing in an archived conversation brings it back to All, as the banner says.
-      if (stored.isArchived) void live.update(conversation.id, { isArchived: false });
+      // If that fails, the list loads again and shows it archived; the message still sends.
+      if (stored.isArchived) {
+        live.update(conversation.id, { isArchived: false }).catch(() => undefined);
+      }
       void live.send(conversation.id, text, !isOnline, quoted, sentFile).then(explain);
       return;
     }
@@ -492,8 +547,13 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   };
 
   const messages = conversation.items.filter(isMessage);
-  const firstNewId =
-    unreadAtOpen > 0 ? messages.at(-Math.min(unreadAtOpen, messages.length))?.id : undefined;
+  // The first unread message is chosen once the thread's messages have loaded (live threads
+  // show their session invitations before that), so the divider stays put while you write
+  // and new messages arrive.
+  const hasLoaded = !isLive || stored.isLoaded === true;
+  if (firstNewId === undefined && unreadAtOpen > 0 && hasLoaded && messages.length > 0) {
+    setFirstNewId(messages.at(-Math.min(unreadAtOpen, messages.length))?.id ?? null);
+  }
   // "2 NEW MESSAGES" goes above the day they arrived on, when they start a new day.
   const firstNewIndex = conversation.items.findIndex((item) => item.id === firstNewId);
   const dividerBeforeId =
@@ -585,7 +645,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           ) : undefined
         }
         onRetry={() => retry(item.id)}
-        onLongPress={isWide ? undefined : () => setPopupMessageId(item.id)}
+        onLongPress={isWide && !isTouch ? undefined : () => setPopupMessageId(item.id)}
         actions={
           <ActionMenu
             label={t('messageActions.open')}
@@ -757,9 +817,11 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
               onAction={actions.unarchive}
             />
           ) : null}
-          {/* Phones: room for the pinned composer. */}
+          {/* Phones: room for the pinned composer, as tall as it is now. */}
           <div
             aria-hidden
+            data-composer-room
+            style={composerHeight === null ? undefined : { height: composerHeight }}
             className="h-[calc(64px+env(safe-area-inset-bottom))] shrink-0 md:hidden"
           />
           <Composer
@@ -775,6 +837,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             file={canAttach ? file : null}
             onFileChange={setFile}
             canAttach={canAttach}
+            onHeightChange={onComposerHeight}
           />
         </>
       )}

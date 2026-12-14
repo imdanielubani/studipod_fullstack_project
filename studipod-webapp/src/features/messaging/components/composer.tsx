@@ -48,6 +48,8 @@ type ComposerProps = {
   onFileChange?: (file: PickedFile | null) => void;
   /** Files can be sent (not in a message request's one message). */
   canAttach?: boolean;
+  /** Its height whenever it changes (phones pin it over the thread, which keeps room for it). */
+  onHeightChange?: (height: number) => void;
 };
 
 /** Tallest the message box grows before it scrolls (five lines). */
@@ -71,12 +73,14 @@ export function Composer({
   file = null,
   onFileChange,
   canAttach = false,
+  onHeightChange,
 }: ComposerProps) {
   const t = useTranslations('Messages.composer');
   const hintId = useId();
   const isWide = useMediaQuery(TABLET_UP);
   const errorId = useId();
   const pickerRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [fileProblem, setFileProblem] = useState<FileProblem | null>(null);
   const isTooLong = value.length > MESSAGE_MAX;
   const isEditing = context?.kind === 'edit';
@@ -97,6 +101,17 @@ export function Composer({
     box.style.height = `${Math.min(box.scrollHeight, MAX_HEIGHT)}px`;
   }, [value, inputRef]);
 
+  // A reply or edit bar, a file, an error or more lines make it taller.
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (!form || !onHeightChange) return undefined;
+    onHeightChange(form.offsetHeight);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => onHeightChange(form.offsetHeight));
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, [onHeightChange]);
+
   const send = () => {
     if (!canSend) return;
     setFileProblem(null);
@@ -105,6 +120,7 @@ export function Composer({
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

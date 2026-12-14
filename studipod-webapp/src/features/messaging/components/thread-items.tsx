@@ -117,7 +117,8 @@ export function BlockedMessageRow({
     <div
       data-message-id={item.id}
       data-blocked-message
-      className={cn('flex min-w-0 md:pl-9', isNew ? 'animate-enter' : 'animate-fade-in')}
+      // In line with the bubbles, past the 28px avatar and its gap, on every screen.
+      className={cn('flex min-w-0 pl-9', isNew ? 'animate-enter' : 'animate-fade-in')}
     >
       <p className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-2xl border border-dashed border-line bg-subtle px-3 py-1.5 text-caption text-fg-secondary">
         <ShellIcon name="user" size={14} className="shrink-0 text-fg-tertiary" />

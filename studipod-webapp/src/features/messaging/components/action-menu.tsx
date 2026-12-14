@@ -9,6 +9,7 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import { handleMenuKeyDown, useDropdown } from '@/features/app-shell/hooks/use-dropdown';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { TOUCH_SCREEN_QUERY } from '@/lib/utilities/focus';
 
 export type ActionMenuItem<TAction extends string> = {
   id: TAction;
@@ -37,7 +38,7 @@ type ActionMenuProps<TAction extends string> = {
   onSelect: (action: TAction) => void;
   /** The ⋯ button's look; the menu itself is the same everywhere. */
   triggerClassName?: string;
-  /** Phones: open the popup from outside (a long press on the message). */
+  /** Open the popup from outside (a long press on the message, on any touch screen). */
   isPopupOpen?: boolean;
   onPopupOpenChange?: (isOpen: boolean) => void;
   /** Which edge of the ⋯ the menu lines up with: end (default) or start. */
@@ -59,7 +60,8 @@ const EDGE = 16;
  * that end something) held to the button with fixed positioning, so a scrolling thread can't
  * clip it; it opens upwards near the bottom of the screen and closes on scroll. The first item
  * takes focus; arrows, Home and End move; Escape and Tab return to the button.
- * Phones: the same actions in a centred popup with a close button.
+ * Phones: the same actions in a centred popup with a close button. Touch tablets keep the
+ * menu for the ⋯ and use the popup for a press and hold.
  */
 export function ActionMenu<TAction extends string>({
   label,
@@ -76,6 +78,9 @@ export function ActionMenu<TAction extends string>({
 }: ActionMenuProps<TAction>) {
   const t = useTranslations('Messages');
   const isWide = useMediaQuery(TABLET_UP);
+  // Touch tablets have no hover for the ⋯: a press and hold opens the popup there too.
+  const isTouch = useMediaQuery(TOUCH_SCREEN_QUERY);
+  const hasPopup = !isWide || isTouch;
   const { isOpen, toggle, close, triggerRef, panelRef, panelId } = useDropdown();
   const [ownPopupOpen, setOwnPopupOpen] = useState(false);
   const popupOpen = isPopupOpen ?? ownPopupOpen;
@@ -225,7 +230,7 @@ export function ActionMenu<TAction extends string>({
         </div>
       ) : null}
 
-      {isWide ? null : (
+      {hasPopup ? (
         <ActionPopup
           open={popupOpen}
           onOpenChange={setPopupOpen}
@@ -236,7 +241,7 @@ export function ActionMenu<TAction extends string>({
           reactions={reactions}
           onReturnFocus={() => triggerRef.current?.focus()}
         />
-      )}
+      ) : null}
     </>
   );
 }

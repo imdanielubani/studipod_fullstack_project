@@ -30,7 +30,9 @@ conversations change.
 On phones a conversation's top bar has Back, the name and ⋯ (the page header's new
 `trailing` slot). A status strip sits under it ("Online · Pharmacology practice today at
 19:00"; for a group, "6 members · tap for group info"). The composer is pinned to the
-bottom. New message floats above the tab bar on the list.
+bottom and the thread keeps room for all of it, so a reply or edit bar, a file or more lines
+never cover the newest messages. New message floats above the tab bar on the list, with room
+under the last conversation so it never covers it.
 
 ## The list
 
@@ -48,7 +50,9 @@ session, Mute, Mark as unread, Archive, Block and Report, or for a group Group i
 Mark as unread and Archive group. A tap still opens the chat; a hold doesn't (the click the
 browser may send after it is swallowed), it never selects text or shows the browser's link
 menu, and moving the finger more than 10 px (scrolling) cancels it (`hooks/use-long-press.ts`).
-Keyboard and mouse users have the ⋯ in the open conversation.
+Keyboard and mouse users have the ⋯ in the open conversation. Mark as unread from the open
+conversation's ⋯ keeps it unread until it is opened again; only new messages arriving while
+it's open are read.
 
 A row shows the avatar with the online dot, the name, the time (blue when
 unread), the last message ("You: …", "Chidi: …", "Session invitation · Sun 6 Dec, 14:00")
@@ -97,7 +101,8 @@ Someone who isn't your partner can send you **one message**, if your "Who can me
 setting allows it. It waits under Message requests, not in All, with no ticks for the
 sender ("Message request sent"). They can't write again, or send files, until you accept.
 
-- **Accept:** the conversation moves to All and both of you can write as normal.
+- **Accept:** the conversation moves to All and both of you can write as normal. Once the
+  last request is accepted or deleted, the list goes back to the conversations.
 - **Delete:** it disappears for you; the sender isn't told. **Delete and block** blocks them
   too.
 - Each person can send up to 10 requests a day; the limit says when they can try again.
@@ -143,7 +148,7 @@ All popups are centred on every screen, phones included (the shared `Dialog`).
 | Conversation ⋯             | Menu                  | Centred popup | View profile, Book a session, Mute, Mark as unread, Archive, Block, Report       |
 | Group ⋯                    | Menu                  | Centred popup | Group info, Mute, Mark as unread, Archive group                                  |
 | Message ⋯ (hover or focus) | Menu                  | —             | Reactions, Reply, Copy, Edit, Report message, Delete for me, Delete for everyone |
-| Press and hold a message   | —                     | Centred popup | The message quoted, the reactions, then the same actions                         |
+| Press and hold a message   | Centred popup (touch) | Centred popup | The message quoted, the reactions, then the same actions                         |
 | Press and hold a list row  | Centred popup (touch) | Centred popup | The conversation's or group's ⋯ actions                                          |
 
 | Popup               | Contents                                                                                                                            |
@@ -247,7 +252,8 @@ filter badges pop when their count changes; a held row's actions pop in like any
 corner); badges pop when counts change; reaction chips pop in; a quoted message briefly
 rings when you jump to it; the reply and edit bar rises in above the composer; the typing dots rise in turn; a message from someone you blocked rises in when you choose Show message; the report popup's details field rises in; menus pop from their
 ⋯; the filter's selected item and the search field ease between states. With reduced motion
-all of it becomes a plain fade, and the typing dots stay still.
+all of it becomes a plain fade, the typing dots stay still, and jumping to a new message,
+a quote or a search match scrolls without easing.
 
 ## Differences from the design
 

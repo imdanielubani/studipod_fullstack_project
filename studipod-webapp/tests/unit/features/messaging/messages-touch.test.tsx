@@ -324,3 +324,83 @@ describe('the on-screen keyboard in Messages', { timeout: 20_000 }, () => {
     expect(document.activeElement).toBe(dialog);
   });
 });
+
+describe('the pinned composer on phones', { timeout: 20_000 }, () => {
+  it('keeps room for all of it, so a reply bar never covers the newest messages', async () => {
+    globalThis.__mediaMatches = false;
+    let height = 64;
+    let resized: (() => void) | null = null;
+    const offsetHeight = vi
+      .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function offsetHeightOf(this: HTMLElement) {
+        return this.tagName === 'FORM' ? height : 0;
+      });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      renderMessages({ conversationId: 'sarah' });
+      const room = () => document.querySelector<HTMLElement>('[data-composer-room]');
+      expect(room()?.style.height).toBe('64px');
+      fireEvent.contextMenu(screen.getByText('See you at 19:00!', { selector: 'p' }));
+      const dialog = await screen.findByRole('dialog', { name: /Sarah Kelly/ });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Reply' }));
+      await screen.findByText('Replying to Sarah Kelly');
+      height = 124;
+      act(() => resized?.());
+      expect(room()?.style.height).toBe('124px');
+    } finally {
+      offsetHeight.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('New message on the phone list', { timeout: 20_000 }, () => {
+  it('leaves room under the list so the floating button never covers the last conversation', () => {
+    globalThis.__mediaMatches = false;
+    renderMessages();
+    const room = document.querySelector('[data-new-message-room]');
+    expect(room).not.toBeNull();
+    // The room comes after the list, at the end of the page.
+    const list = screen.getByRole('list', { name: 'Conversations' });
+    expect(list.compareDocumentPosition(room!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('press and hold a message on a touch tablet', { timeout: 20_000 }, () => {
+  /** A finger held on a message's bubble for the hold time, then lifted. */
+  function holdMessage(text: string) {
+    const bubble = screen.getByText(text, { selector: 'p' });
+    touch('pointerDown', bubble);
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    touch('pointerUp', bubble);
+  }
+
+  it('opens the message actions in the centred popup (the ⋯ only shows on hover)', () => {
+    globalThis.__touchScreen = true;
+    vi.useFakeTimers();
+    renderMessages({ conversationId: 'sarah' });
+    holdMessage('See you at 19:00!');
+    const dialog = screen.getByRole('dialog', { name: 'Message from Sarah Kelly' });
+    expect(within(dialog).getByRole('button', { name: 'Reply' })).toBeTruthy();
+  });
+
+  it('leaves a mouse with the ⋯ menu: a right click keeps the browser menu', () => {
+    renderMessages({ conversationId: 'sarah' });
+    const bubble = screen.getByText('See you at 19:00!', { selector: 'p' });
+    const menu = createEvent.contextMenu(bubble);
+    fireEvent(bubble, menu);
+    expect(menu.defaultPrevented).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Message from Sarah Kelly' })).toBeNull();
+  });
+});

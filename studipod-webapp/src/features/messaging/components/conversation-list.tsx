@@ -87,6 +87,8 @@ export function ConversationList({
     requestsChoice ??
     conversations.some((entry) => entry.id === selectedId && isReceivedRequest(entry));
   const requestsCount = conversations.filter(isReceivedRequest).length;
+  // Once the last request is accepted or deleted, the list goes back to the conversations.
+  if (requestsChoice === true && isReady && requestsCount === 0) setIsRequestsOpen(null);
   const showsRequests = isRequestsOpen && !isSearching;
   // The conversation held on a touch screen: its actions popup, then any popup they open.
   const [held, setHeld] = useState<{ id: string; isOpen: boolean } | null>(null);

@@ -211,6 +211,11 @@ export function MessagesFrame() {
         </div>
       </div>
 
+      {/* Phones: room under the list, so New message never covers the last conversation. */}
+      {isThreadOnPhone || !isReady ? null : (
+        <div aria-hidden data-new-message-room className="h-16 shrink-0 md:hidden" />
+      )}
+
       {/* Phones: New message floats above the tab bar. */}
       {isThreadOnPhone || !isReady ? null : (
         <button
