@@ -19,6 +19,37 @@
     "loadErrorTitle": "We couldn’t load your study days",
     "loadErrorBody": "Check your connection and try again.",
     "tryAgain": "Try again",
-    "loading": "Loading your study days"
+    "loading": "Loading your study days",
+    "view": "View",
+    "views": {
+      "month": "Month",
+      "week": "Week"
+    },
+    "weekListTitle": "Study days this week",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "weekRange": "{start} – {end}",
+    "weekDayLabel": "{date}{isToday, select, true {, today} other {}}{time, select, none {} other {, {time}}}",
+    "slotTime": "{slot} {start}–{end}",
+    "range": "{start}–{end}",
+    "add": "Add",
+    "Repeat": {
+      "button": "Repeat every {weekday}",
+      "title": "Repeat every {weekday}",
+      "body": "{slot}, {start}–{end}, every {weekday} from {date}. Days that already have a study time keep their own.",
+      "howLong": "For how long",
+      "weeks": "{count} weeks, until {date}",
+      "exam": "Until your exam month ends, {date}",
+      "adds": "{count, plural, =0 {Each of these days already has a study time.} one {Adds # day.} other {Adds # days.}}",
+      "cancel": "Cancel",
+      "confirm": "Repeat"
+    },
+    "Patterns": {
+      "title": "Every week",
+      "row": "Every {weekday}, {slot} {start}–{end}",
+      "meta": "{count} days, {first} to {last}",
+      "remove": "Remove",
+      "removeLabel": "Remove every {weekday}, {first} to {last}"
+    }
   }
 }

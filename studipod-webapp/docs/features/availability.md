@@ -28,11 +28,40 @@ Because it is one shared answer, a change here also shows in onboarding (for exa
 - Save changes (off until something changes). With changes on screen: "You have changes
   that aren’t saved yet." and Discard changes, which puts back what is saved.
 
+## Month and Week
+
+A Month / Week switch sits above the calendar.
+
+- **Month** (the default): the onboarding calendar beside the full list of days ahead.
+- **Week**: Monday to Sunday for one week, each study day showing its part of the day and
+  times, with "+ Add" on free days. Seven columns from 768px, one row per day on phones.
+  Previous week and Next week move between weeks; weeks before this one can't be opened.
+  The list below shows only that week's days, under "Study days this week".
+
+## Repeating every week
+
+Each day in the list has "Repeat every {weekday}". It opens a popup to copy that day's part
+of the day and times to the same weekday:
+
+- for 4, 8 or 12 weeks, counting the day itself, or
+- until the end of the exam month (offered only when the exam month is known and ends at
+  least a week later; chosen first when offered, otherwise 8 weeks).
+
+It shows how many days it adds. Days that already have a study time keep theirs. Copies are
+ordinary single days: each can be changed or removed on its own, and nothing is saved until
+Save changes.
+
+"Every week" sums up each run of three or more days on the same weekday with the same
+times, one week apart ("Every Tuesday, evening 18:00–21:00 · 12 days, Tue 15 Dec 2026 to
+Tue 2 Mar 2027"), with Remove to take the whole run off. It is worked out from the days, so
+nothing extra is stored and the server and Find partners see only dates.
+
 ## Rules
 
 - Only today and later are listed. Earlier days stay saved as they were and are sent back
   unchanged when saving.
-- Saving with an end before its start is refused and focus moves to that end time.
+- Saving with an end before its start is refused and focus moves to that end time (in the
+  week view, the week with that day opens first).
 - Saving uses the existing `PUT /onboarding/steps/exam-days`. It is allowed after onboarding
   is finished, and an empty list is allowed (removes every day).
 - After saving: the onboarding answers are replaced with the response, Find partners is

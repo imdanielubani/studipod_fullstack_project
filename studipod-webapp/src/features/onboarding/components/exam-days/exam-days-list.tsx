@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import type { ExamDay } from '../../api';
 import { ExamDayCard } from './exam-day-card';
@@ -12,6 +12,10 @@ type ExamDaysListProps = {
   timeZone: string;
   onChange: (day: ExamDay) => void;
   onRemove: (date: string) => void;
+  /** Heading in place of "Your study days" (Availability's week view: "Study days this week"). */
+  title?: string;
+  /** Extra controls under a day's times (Availability: "Repeat every week"). */
+  renderDayFooter?: (day: ExamDay) => ReactNode;
 };
 
 /**
@@ -19,7 +23,14 @@ type ExamDaysListProps = {
  * (sorted by date), or the "No exam days yet" box; the timezone footnote sits right under
  * them.
  */
-export function ExamDaysList({ days, timeZone, onChange, onRemove }: ExamDaysListProps) {
+export function ExamDaysList({
+  days,
+  timeZone,
+  onChange,
+  onRemove,
+  title,
+  renderDayFooter,
+}: ExamDaysListProps) {
   const t = useTranslations('Onboarding.ExamDays');
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -32,7 +43,7 @@ export function ExamDaysList({ days, timeZone, onChange, onRemove }: ExamDaysLis
           tabIndex={-1}
           className="rounded-sm text-body-md font-medium text-fg focus-visible:shadow-focus focus-visible:outline-none"
         >
-          {t('listTitle')}
+          {title ?? t('listTitle')}
         </h2>
         <span aria-live="polite" className="text-caption text-fg-tertiary">
           {t('count', { count: days.length })}
@@ -51,6 +62,7 @@ export function ExamDaysList({ days, timeZone, onChange, onRemove }: ExamDaysLis
               key={day.date}
               day={day}
               onChange={onChange}
+              footer={renderDayFooter?.(day)}
               onRemove={() => {
                 onRemove(day.date);
                 // The card (and its button) is gone: keep focus in the list.

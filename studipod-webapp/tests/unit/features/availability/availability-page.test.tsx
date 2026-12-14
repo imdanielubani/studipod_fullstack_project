@@ -203,4 +203,87 @@ describe('AvailabilityPage', () => {
 
     expect(await screen.findByText('Thu 17 Dec 2026')).toBeTruthy();
   });
+
+  it('shows one week at a time in the week view, with only that week’s days listed', async () => {
+    await withProgress([THURSDAY, { ...SATURDAY, date: '2026-12-26' }]);
+    renderPage();
+    await screen.findByText('Thu 17 Dec 2026');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+    expect(screen.getByText('14 Dec – 20 Dec 2026')).toBeTruthy();
+    expect(day('Thursday 17 December 2026, evening 18:00–21:00').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(day('Monday 14 December 2026, today').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('heading', { name: 'Study days this week' })).toBeTruthy();
+    expect(screen.queryByText('Sat 26 Dec 2026')).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'Previous week' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.getByText('21 Dec – 27 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Sat 26 Dec 2026')).toBeTruthy();
+    expect(screen.queryByText('Thu 17 Dec 2026')).toBeNull();
+
+    fireEvent.click(day('Tuesday 22 December 2026'));
+    expect(screen.getByText('Tue 22 Dec 2026')).toBeTruthy();
+    expect(
+      screen.getByText('3 study days ahead · mostly mornings · next Thu 17 Dec, 18:00–21:00'),
+    ).toBeTruthy();
+  });
+
+  it('repeats a day every week, sums it up, and saves every copy', async () => {
+    const { saveStep } = await withProgress([THURSDAY]);
+    renderPage();
+    await screen.findByText('Thu 17 Dec 2026');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Repeat every Thursday' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Repeat every Thursday' });
+    // The exam is in September 2027, so "until your exam" is offered and chosen first.
+    expect(
+      (
+        within(dialog).getByRole('radio', {
+          name: 'Until your exam month ends, Thu 30 Sep 2027',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    fireEvent.click(within(dialog).getByRole('radio', { name: '4 weeks, until Thu 7 Jan 2027' }));
+    expect(within(dialog).getByText('Adds 3 days.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Repeat' }));
+
+    expect(await screen.findByText('Thu 7 Jan 2027')).toBeTruthy();
+    expect(screen.getByText('Every Thursday, evening 18:00–21:00')).toBeTruthy();
+    expect(screen.getByText('4 days, Thu 17 Dec 2026 to Thu 7 Jan 2027')).toBeTruthy();
+
+    fireEvent.click(saveButton());
+    await waitFor(() =>
+      expect(saveStep).toHaveBeenCalledWith('exam-days', {
+        days: ['2026-12-17', '2026-12-24', '2026-12-31', '2027-01-07'].map((date) => ({
+          ...THURSDAY,
+          date,
+        })),
+      }),
+    );
+  });
+
+  it('removes every day of a weekly run at once', async () => {
+    const weekly = ['2026-12-17', '2026-12-24', '2026-12-31'].map((date) => ({
+      ...THURSDAY,
+      date,
+    }));
+    await withProgress([...weekly, SATURDAY]);
+    renderPage();
+    await screen.findByText('Every Thursday, evening 18:00–21:00');
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove every Thursday, Thu 17 Dec 2026 to Thu 31 Dec 2026',
+      }),
+    );
+    expect(screen.queryByText('Thu 24 Dec 2026')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Every week' })).toBeNull();
+    expect(screen.getByText('Sat 19 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('You have changes that aren’t saved yet.')).toBeTruthy();
+  });
 });

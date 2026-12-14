@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { FieldMessage } from '@/components/ui/field-message';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -16,6 +16,8 @@ type ExamDayCardProps = {
   day: ExamDay;
   onChange: (day: ExamDay) => void;
   onRemove: () => void;
+  /** Extra controls under the times, e.g. Availability's "Repeat every week". */
+  footer?: ReactNode;
 };
 
 /**
@@ -25,7 +27,7 @@ type ExamDayCardProps = {
  * it (Morning 06:00 – 12:00, Afternoon 12:00 – 18:00, Evening 18:00 – 23:30). Enters with a
  * fade and an 8px rise when the day is picked; the times crossfade when the part changes.
  */
-export function ExamDayCard({ day, onChange, onRemove }: ExamDayCardProps) {
+export function ExamDayCard({ day, onChange, onRemove, footer }: ExamDayCardProps) {
   const t = useTranslations('Onboarding.ExamDays');
   const { cardDate } = useExamDayFormat();
   const label = cardDate(day.date);
@@ -62,6 +64,7 @@ export function ExamDayCard({ day, onChange, onRemove }: ExamDayCardProps) {
         onChange={changeSlot}
       />
       <DayTimes key={day.slot} day={day} label={label} onChange={onChange} />
+      {footer}
     </li>
   );
 }
@@ -70,7 +73,7 @@ function DayTimes({
   day,
   label,
   onChange,
-}: Omit<ExamDayCardProps, 'onRemove'> & { label: string }) {
+}: Pick<ExamDayCardProps, 'day' | 'onChange'> & { label: string }) {
   const t = useTranslations('Onboarding.ExamDays');
   const id = useId();
   const isValid = isTimeRangeValid(day);
