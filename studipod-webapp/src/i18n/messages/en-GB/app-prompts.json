@@ -1,0 +1,36 @@
+{
+  "AppPrompts": {
+    "notNow": "Not now",
+    "dismiss": "Dismiss",
+    "Push": {
+      "title": "Turn on notifications",
+      "body": "Get told when a partner messages you or a session is about to start.",
+      "turnOn": "Turn on",
+      "turningOn": "Turning on…",
+      "onTitle": "Notifications are on",
+      "onBody": "We’ll tell you on this device when a partner messages you or a session is about to start.",
+      "failedTitle": "We couldn’t turn on notifications",
+      "failedBody": "Try again in a moment, or from Settings › Notifications."
+    },
+    "Blocked": {
+      "title": "Notifications are blocked",
+      "body": "Your browser is blocking notifications from StudiPod. Open the site settings (the icon beside the address, or this app’s settings on your device), set Notifications to Allow, then turn them on in Settings › Notifications.",
+      "settings": "Notification settings",
+      "gotIt": "Got it"
+    },
+    "Install": {
+      "title": "Install StudiPod",
+      "body": "Open StudiPod from your home screen and get notifications.",
+      "install": "Install",
+      "doneTitle": "StudiPod is installed",
+      "doneBody": "Open it from your home screen or app list."
+    },
+    "Ios": {
+      "title": "Add StudiPod to your Home Screen",
+      "body": "On iPhone and iPad, notifications only work once StudiPod is on your Home Screen.",
+      "stepShare": "Tap the Share button <icon></icon> in Safari.",
+      "stepAdd": "Choose Add to Home Screen <icon></icon>, then open StudiPod from there.",
+      "gotIt": "Got it"
+    }
+  }
+}

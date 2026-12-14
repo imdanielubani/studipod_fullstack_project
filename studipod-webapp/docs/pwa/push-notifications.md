@@ -10,6 +10,13 @@
 > this browser. `pushsubscriptionchange` is not handled in the worker (it holds no access
 > token): the Settings page sends this browser's current subscription to the API again on
 > every visit instead.
+>
+> **Asking in the app:** besides Settings, the app shell shows a "Turn on notifications"
+> card at the right moment (installed app: first open; browser tab: after the first
+> conversation or booked session; never in an iPhone or iPad tab, where the install card
+> explains the Home Screen step). Rules, results and snoozing are in [Install and push
+> invitations](install.md). The browser's push state is shared through the query cache, so
+> Settings, the bell's page and the card always agree.
 
 ## Backend side (already planned)
 

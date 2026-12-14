@@ -26,6 +26,8 @@ export const notificationsKeys = {
   feed: ['notifications', 'feed'] as const,
   unread: ['notifications', 'unread'] as const,
   preferences: ['notifications', 'preferences'] as const,
+  /** Push in this browser (no request: read from the browser itself). */
+  browserPush: ['notifications', 'browser-push'] as const,
 };
 
 /**
@@ -145,11 +147,12 @@ export function useNotificationsRealtime() {
   });
 }
 
-export function usePreferences() {
+export function usePreferences({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: notificationsKeys.preferences,
     queryFn: async () => (await notificationsApi()).preferences(),
     retry: 1,
+    enabled,
   });
 }
 

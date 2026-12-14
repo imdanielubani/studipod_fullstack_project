@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
 
-import { notificationsApi } from './use-notifications';
+import { notificationsApi, notificationsKeys } from './use-notifications';
 import {
   browserPushState,
   turnOffPush,
@@ -14,27 +15,24 @@ import {
 /**
  * Push in this browser: its state (null while checking), Turn on (asks for permission, then
  * subscribes with the API's public key), Turn off, and a fresh check after the person allowed
- * notifications in the browser's own settings.
+ * notifications in the browser's own settings. The state is shared through the query cache,
+ * so Settings › Notifications, the bell's page and the push banner always agree, and it is
+ * read again when the window regains focus (the person may have changed the site settings).
  */
 export function useBrowserPush() {
-  const [state, setState] = useState<BrowserPushState | null>(null);
+  const queryClient = useQueryClient();
   const [isBusy, setIsBusy] = useState(false);
+  const query = useQuery({
+    queryKey: notificationsKeys.browserPush,
+    queryFn: browserPushState,
+    retry: false,
+  });
 
   const recheck = useCallback(async (): Promise<BrowserPushState> => {
     const next = await browserPushState();
-    setState(next);
+    queryClient.setQueryData(notificationsKeys.browserPush, next);
     return next;
-  }, []);
-
-  useEffect(() => {
-    let isCurrent = true;
-    void browserPushState().then((next) => {
-      if (isCurrent) setState(next);
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
+  }, [queryClient]);
 
   const turnOn = async (publicKey: string): Promise<TurnOnResult> => {
     setIsBusy(true);
@@ -60,5 +58,5 @@ export function useBrowserPush() {
     }
   };
 
-  return { state, isBusy, turnOn, turnOff, recheck };
+  return { state: query.data ?? null, isBusy, turnOn, turnOff, recheck };
 }

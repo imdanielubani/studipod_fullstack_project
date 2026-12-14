@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
+import { AppPromptBanner } from '@/features/app-prompts/components/app-prompt-banner';
 import { LogOutDialog } from '@/features/authentication/components/log-out-dialog';
 import { MessagesBadgeSync } from '@/features/messaging/components/messages-sync';
 import { ModerationBanner } from '@/features/moderation/components/moderation-banner';
@@ -24,7 +25,7 @@ import { setSidebarPreference, useSidebarPreference } from '../lib/sidebar-prefe
 import { markInAppNavigation, MobileTopBar, TabBar } from './mobile-bars';
 import { MoreSheet, UserSheet } from './mobile-sheets';
 import { SearchPalette } from './search-palette';
-import { ShellBanner } from './shell-banner';
+import { isMinutesLow, ShellBanner } from './shell-banner';
 import { Sidebar } from './sidebar';
 import { SidebarDrawer } from './sidebar-drawer';
 import { TopBar } from './top-bar';
@@ -238,6 +239,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 data={data}
                 isEmailVerified={isEmailVerified}
                 hasAccountNotice={hasAccountNotice && isOnline}
+              />
+            )}
+            {/* Install or push invitation: waits while a banner above applies. */}
+            {pushedPage ? null : (
+              <AppPromptBanner
+                isHeld={!isOnline || hasAccountNotice || !isEmailVerified || isMinutesLow(data)}
               />
             )}
             {children}

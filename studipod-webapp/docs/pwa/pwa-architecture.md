@@ -12,6 +12,7 @@
 | Offline fallback      | `public/offline.html`                             | Static, self-contained, precached                         |
 | Icons                 | `public/icons/`, `public/favicon.ico`             | See [icons](icons.md)                                     |
 | Apple metadata        | Root layout `metadata.appleWebApp`, `icons.apple` | Standalone mode and home-screen icon on iOS/iPadOS        |
+| Install detection     | `src/features/app-prompts/lib/install-state.ts`   | Installed check, platform, `beforeinstallprompt` capture  |
 
 **Why Serwist:** it is the maintained successor of `next-pwa`/Workbox for Next.js. Its
 configurator mode (`@serwist/next/config` + `@serwist/cli`) builds the worker with esbuild
@@ -46,8 +47,9 @@ Planned: an "update available" prompt (listen for the waiting worker) once there
 | Windows (Edge, Chrome)                         | Address bar install icon or menu → Apps → Install | Manifest, icons, service worker                                |
 | macOS (Chrome, Edge; Safari 17+ "Add to Dock") | Address bar install icon / File → Add to Dock     | Manifest, icons                                                |
 
-iOS has no install prompt event, so an in-app hint ("Add to Home Screen") is planned for
-Safari users. Splash screens on iOS fall back to the background colour; dedicated
+iOS has no install prompt event, so Safari users get in-app steps ("Add to Home Screen");
+Chromium's `beforeinstallprompt` is captured for an in-app Install button. See
+[Install and push invitations](install.md). Splash screens on iOS fall back to the background colour; dedicated
 `apple-touch-startup-image` assets can be added later.
 
 `start_url` is `/`. Once the `(marketing)` and `(candidate)` routes exist, `/` decides where

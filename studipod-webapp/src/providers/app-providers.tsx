@@ -6,6 +6,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
+import { InstallPromptCapture } from '@/features/app-prompts/components/install-prompt-capture';
 import { createQueryClient } from '@/lib/api/query-client';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -42,6 +43,7 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
       options={{ scope: '/', type: 'classic' }}
     >
       <QueryClientProvider client={queryClient}>
+        <InstallPromptCapture />
         {children}
         {isProduction ? null : <ReactQueryDevtools initialIsOpen={false} />}
         <Toaster />

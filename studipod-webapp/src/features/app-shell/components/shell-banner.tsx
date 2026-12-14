@@ -53,6 +53,17 @@ const KIND_STYLE: Record<
 /** Video minutes left at which the "minutes low" banner shows. */
 export const MINUTES_LOW_THRESHOLD = 10;
 
+function minutesLeftOf(data: ShellData): number | null {
+  const minutes = data.videoMinutes;
+  return minutes ? Math.max(minutes.limit - minutes.used, 0) : null;
+}
+
+/** The Free plan is running out of video minutes (the "minutes low" banner applies). */
+export function isMinutesLow(data: ShellData): boolean {
+  const minutesLeft = minutesLeftOf(data);
+  return data.plan === 'free' && minutesLeft !== null && minutesLeft <= MINUTES_LOW_THRESHOLD;
+}
+
 type BannerProps = {
   kind: BannerKind;
   message: string;
@@ -134,15 +145,13 @@ export function ShellBanner({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [dismissed, setDismissed] = useState<ReadonlySet<BannerKind>>(new Set());
-  const minutes = data.videoMinutes;
-  const minutesLeft = minutes ? Math.max(minutes.limit - minutes.used, 0) : null;
+  const minutesLeft = minutesLeftOf(data);
 
   const applies: Record<BannerKind, boolean> = {
     error: false,
     offline: !isOnline,
     verifyEmail: data.user !== null && !isEmailVerified,
-    minutesLow:
-      data.plan === 'free' && minutesLeft !== null && minutesLeft <= MINUTES_LOW_THRESHOLD,
+    minutesLow: isMinutesLow(data),
   };
   const kind = BANNER_PRIORITY.find(
     (value) =>

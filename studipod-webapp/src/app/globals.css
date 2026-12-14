@@ -246,6 +246,8 @@
   /* Something appearing in place (logo, success tick): fade and grow from 96%. */
   --animate-pop: motion-pop 260ms var(--motion-ease-out) backwards;
   --animate-fade-in: motion-fade-in 200ms var(--motion-ease-out) backwards;
+  /* Something dismissed in place (an invitation banner): fade and a 4px lift, faster than entering. */
+  --animate-leave: motion-leave 160ms var(--motion-ease-out) forwards;
 
   /* Messages: the dots of "Sarah is typing…" rise in turn. */
   @keyframes typing-dot {
@@ -304,6 +306,10 @@
     .enter-stagger > :not([class*='animate-']) {
       animation-name: motion-fade-in !important;
       animation-duration: 200ms !important;
+    }
+    .animate-leave {
+      animation-name: motion-fade-out !important;
+      animation-duration: 160ms !important;
     }
   }
 }
@@ -453,6 +459,17 @@
 }
 @keyframes motion-fade-in {
   from {
+    opacity: 0;
+  }
+}
+@keyframes motion-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes motion-fade-out {
+  to {
     opacity: 0;
   }
 }

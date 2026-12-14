@@ -1,4 +1,5 @@
 import core from './en-GB.json';
+import appPrompts from './en-GB/app-prompts.json';
 import appShell from './en-GB/app-shell.json';
 import availability from './en-GB/availability.json';
 import calendar from './en-GB/calendar.json';
@@ -24,7 +25,7 @@ import sessionsRequests from './en-GB/sessions-requests.json';
 /**
  * British English messages. Shared and authentication copy lives in en-GB.json; each group
  * of onboarding steps keeps its copy in its own file under en-GB/, merged into the
- * "Onboarding" namespace here. The app shell ("Shell"), Home ("Home"), My examinations
+ * "Onboarding" namespace here. The app shell ("Shell") and its install and push invitations ("AppPrompts"), Home ("Home"), My examinations
  * ("Exams"), the Exam directory ("ExamDirectory"), Find partners ("Partners"), Messages
  * ("Messages"), Groups ("Groups"), account standing and appeals ("Moderation"), the bell and notification
  * settings ("Notifications"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
@@ -34,6 +35,7 @@ import sessionsRequests from './en-GB/sessions-requests.json';
 export const messages = {
   ...core,
   ...appShell,
+  ...appPrompts,
   ...home,
   ...exams,
   ...examDirectory,
