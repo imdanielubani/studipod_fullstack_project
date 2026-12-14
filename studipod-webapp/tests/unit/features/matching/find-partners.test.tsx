@@ -658,7 +658,7 @@ describe('Filters: country, schedule and timezone', () => {
     ]);
   });
 
-  it('turns off Match my schedule, with a link to add exam days, when there are none', async () => {
+  it('turns off Match my schedule, with a link to add study days, when there are none', async () => {
     renderPage('no-schedule');
     await findCards();
     const column = screen.getByRole('complementary', { name: 'Filters' });
@@ -666,10 +666,10 @@ describe('Filters: country, schedule and timezone', () => {
     expect((schedule as HTMLInputElement).disabled).toBe(true);
     expect((schedule as HTMLInputElement).checked).toBe(false);
     expect(within(column).getByText(/to use this\./).textContent).toBe(
-      'Add your exam days in My exams to use this.',
+      'Add your study days in Availability to use this.',
     );
-    expect(within(column).getByRole('link', { name: 'My exams' }).getAttribute('href')).toBe(
-      '/my-exams',
+    expect(within(column).getByRole('link', { name: 'Availability' }).getAttribute('href')).toBe(
+      '/availability',
     );
   });
 

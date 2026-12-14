@@ -260,7 +260,7 @@ describe('ExamDaysStep', () => {
     const dialog = screen.getByRole('dialog', { name: 'Skip study days?' });
     expect(
       within(dialog).getByText(
-        'We match you with people who are free to study at the same times, so matches are less accurate without your study days. You can add them later in My exams.',
+        'We match you with people who are free to study at the same times, so matches are less accurate without your study days. You can add them later in Availability.',
       ),
     ).toBeTruthy();
 
@@ -278,7 +278,7 @@ describe('ExamDaysStep', () => {
     const dialog = screen.getByRole('dialog', { name: 'Skip study days?' });
     expect(
       within(dialog).getByText(
-        'Matches are less accurate without your study days. You can add them later in My exams.',
+        'Matches are less accurate without your study days. You can add them later in Availability.',
       ),
     ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Go back' }));

@@ -1,0 +1,24 @@
+{
+  "Availability": {
+    "title": "Availability",
+    "subtitle": "The days you’re free to study for {exam}, and a time for each. Find partners matches you on these.",
+    "examFallback": "your exam",
+    "summary": "{count, plural, =0 {No study days ahead} one {# study day ahead} other {# study days ahead}}",
+    "mostly": "{slot, select, morning {mostly mornings} afternoon {mostly afternoons} other {mostly evenings}}",
+    "next": "next {date}, {start}–{end}",
+    "separator": " · ",
+    "changeTimezone": "Change your timezone in Settings",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "discard": "Discard changes",
+    "unsaved": "You have changes that aren’t saved yet.",
+    "savedTitle": "Study days saved",
+    "savedBody": "Find partners now uses these days and times.",
+    "saveErrorTitle": "We couldn’t save your study days",
+    "saveErrorBody": "Your changes are still here. Check your connection and try again.",
+    "loadErrorTitle": "We couldn’t load your study days",
+    "loadErrorBody": "Check your connection and try again.",
+    "tryAgain": "Try again",
+    "loading": "Loading your study days"
+  }
+}

@@ -29,8 +29,8 @@
       "addExamFirst": "Add an exam first",
       "availability": "Availability",
       "matchSchedule": "Match my schedule",
-      "matchScheduleHint": "People who share at least one of your exam days and times.",
-      "matchScheduleOff": "Add your exam days in <link>My exams</link> to use this.",
+      "matchScheduleHint": "People who share at least one of your study days and times.",
+      "matchScheduleOff": "Add your study days in <link>Availability</link> to use this.",
       "timezone": "Timezone",
       "timezoneOff": "Add your timezone in <link>Settings</link> to use this.",
       "timezones": {

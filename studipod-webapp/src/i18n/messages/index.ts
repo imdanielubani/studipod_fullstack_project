@@ -1,5 +1,6 @@
 import core from './en-GB.json';
 import appShell from './en-GB/app-shell.json';
+import availability from './en-GB/availability.json';
 import calendar from './en-GB/calendar.json';
 import examDirectory from './en-GB/exam-directory.json';
 import exams from './en-GB/exams.json';
@@ -28,7 +29,7 @@ import sessionsRequests from './en-GB/sessions-requests.json';
  * ("Messages"), Groups ("Groups"), account standing and appeals ("Moderation"), the bell and notification
  * settings ("Notifications"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
  * Sessions ("Sessions") is split by area: the page and Upcoming, Requests and History, and
- * New session. Calendar ("Calendar") has its own file.
+ * New session. Calendar ("Calendar") and Availability ("Availability") have their own files.
  */
 export const messages = {
   ...core,
@@ -45,6 +46,7 @@ export const messages = {
   ...help,
   Sessions: { ...sessions.Sessions, ...sessionsRequests, ...sessionsNew },
   ...calendar,
+  ...availability,
   Onboarding: {
     ...core.Onboarding,
     ...onboardingLocation,

@@ -21,9 +21,9 @@ account sees them. The unit tests bring their own made-up people in
 - Sort: Best match, Online now, Most sessions completed (each person's completed study
   sessions), Newest members. Ties go to the better match.
 - "Match my schedule" (off until picked): people who share at least one of the candidate's
-  exam days and times (day and morning, afternoon or evening). People who picked no exam
-  days are left out while it is on. Weekly availability isn't stored yet; when it is, an
-  overlapping weekly window will count too.
+  study days and times (day and morning, afternoon or evening), as picked in onboarding or
+  on the [Availability](availability.md) page. People who picked no study days are left out
+  while it is on. Saving on Availability refreshes Find partners.
 - "Online" (the dot, the pill, the profile and the "Online now" order) follows Messages: it
   shows only when both people share their online status (Settings › Privacy). Someone who
   hides theirs is never shown online and sorts as offline; turning yours off hides everyone
@@ -82,9 +82,8 @@ Show more adds six cards.
   a timezone are left out of both and their cards show no GMT offset. A candidate without
   a timezone sees the range turned off on Any, with "Add your timezone in Settings to use
   this." (link to Settings › Location).
-- **Match my schedule** is turned off for a candidate who picked no exam days, with "Add
-  your exam days in My exams to use this." (exam days are changed in My exams; there is no
-  Availability page yet).
+- **Match my schedule** is turned off for a candidate who picked no study days, with "Add
+  your study days in Availability to use this." (link to `/availability`).
 
 When nothing matches, the empty state offers to loosen one thing at a time (clear the
 search, any level, other countries, any timezone, any schedule, All my exams) with how many

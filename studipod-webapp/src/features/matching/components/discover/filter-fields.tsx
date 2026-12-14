@@ -138,7 +138,7 @@ export function FilterFields({ filters, onChange, overview, facets }: FilterFiel
               ? t('matchScheduleHint')
               : t.rich('matchScheduleOff', {
                   link: (chunks) => (
-                    <Link href={SHELL_ROUTES.myExams} className={HINT_LINK}>
+                    <Link href={SHELL_ROUTES.availability} className={HINT_LINK}>
                       {chunks}
                     </Link>
                   ),

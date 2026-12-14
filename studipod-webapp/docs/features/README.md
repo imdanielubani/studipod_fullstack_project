@@ -11,7 +11,8 @@ sample data) and `examinations` ([My examinations](my-examinations.md) and the
 ([Find partners](find-partners.md), UI on sample data) and `messaging`
 ([Messages](messages.md), UI on sample data) and `groups`
 ([Study groups](groups.md)) and `settings`
-([Settings & Help](settings-help.md), UI on sample data).
+([Settings & Help](settings-help.md), UI on sample data) and `availability`
+([Availability](availability.md)).
 The other folders are reserved.
 
 ## Module layout
@@ -41,7 +42,7 @@ Create only the subfolders a feature needs.
 | `examinations`   | My examinations and the Exam directory               | `examinations`                                | Yes                |
 | `subjects`       | Subject management                                   | `subjects`                                    | Yes                |
 | `matching`       | Discovery, recommendations, partner requests         | `study-preferences`, `matching`               | Yes                |
-| `availability`   | Weekly availability                                  | `availability`                                | Yes                |
+| `availability`   | Study days and times (Availability page)             | `availability`                                | Yes                |
 | `bookings`       | Study session bookings                               | `bookings`, `scheduling`                      | Yes                |
 | `calendar`       | Calendar view of sessions                            | `calendar`                                    | Yes                |
 | `messaging`      | Messages: conversations, groups' chats, invitations  | `messaging`                                   | Yes (real time)    |

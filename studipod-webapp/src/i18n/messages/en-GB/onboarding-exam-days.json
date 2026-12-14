@@ -100,8 +100,8 @@
     },
     "Skip": {
       "title": "Skip study days?",
-      "body": "We match you with people who are free to study at the same times, so matches are less accurate without your study days. You can add them later in My exams.",
-      "bodyShort": "Matches are less accurate without your study days. You can add them later in My exams.",
+      "body": "We match you with people who are free to study at the same times, so matches are less accurate without your study days. You can add them later in Availability.",
+      "bodyShort": "Matches are less accurate without your study days. You can add them later in Availability.",
       "goBack": "Go back",
       "confirm": "Skip for now"
     },
