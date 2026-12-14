@@ -5,21 +5,32 @@ import { useTranslations } from 'next-intl';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { useOnboardingProgress } from '@/features/onboarding/hooks/use-onboarding';
+import { useMediaQuery } from '@/hooks/use-media-query';
 
 import { StudyDaysEditor } from './study-days-editor';
+
+/** From here the page fits the window and the study days list scrolls inside it. */
+const LAPTOP_UP = '(min-width: 1024px)';
 
 /**
  * `/availability`: the study days and times from onboarding ("When are you available to
  * study?"), kept up to date after setup. Waits for the saved answers, then hands them to the
  * editor; while loading a calendar-shaped skeleton holds the space, and a failed load offers
- * Try again.
+ * Try again. The page always reaches the bottom of the window (Save changes sits there);
+ * from 1024px it fits the window exactly and the list scrolls inside its own panel.
  */
 export function AvailabilityPage() {
   const t = useTranslations('Availability');
   const progress = useOnboardingProgress();
+  const isFitted = useMediaQuery(LAPTOP_UP, false);
 
   return (
-    <section aria-labelledby="availability-title" className="flex animate-fade-in flex-col gap-5">
+    <section
+      aria-labelledby="availability-title"
+      // The shell lets a page marked data-fill-height fit the window and scroll inside.
+      data-fill-height={isFitted || undefined}
+      className="flex flex-1 animate-fade-in flex-col gap-5 lg:min-h-0"
+    >
       <h1
         id="availability-title"
         className="sr-only md:not-sr-only md:text-h1 md:font-bold md:text-fg"

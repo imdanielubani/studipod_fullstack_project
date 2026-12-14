@@ -145,6 +145,7 @@ export function StudyDaysEditor({ progress }: StudyDaysEditorProps) {
 
   const next = days[0];
   const slot = mainSlot(days);
+  const patterns = weeklyPatterns(days);
   const summary = [
     t('summary', { count: days.length }),
     slot ? t('mostly', { slot }) : null,
@@ -164,30 +165,10 @@ export function StudyDaysEditor({ progress }: StudyDaysEditorProps) {
     </button>
   );
 
-  const list = (
-    <div className="flex min-w-0 flex-1 flex-col gap-4">
-      <WeeklyPatterns patterns={weeklyPatterns(days)} onRemove={removePattern} />
-      <div className="flex flex-col gap-2">
-        <ExamDaysList
-          days={listed}
-          timeZone={timeZone}
-          onChange={updateDay}
-          onRemove={toggleDay}
-          title={view === 'week' ? t('weekListTitle') : undefined}
-          renderDayFooter={repeatButton}
-        />
-        <Link
-          href={settingsHref('location')}
-          className="self-start rounded-sm text-caption font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-        >
-          {t('changeTimezone')}
-        </Link>
-      </div>
-    </div>
-  );
+  const hasSide = view === 'month' || patterns.length > 0;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5 lg:min-h-0">
       <div className="flex flex-col gap-1">
         <p className="text-body-sm text-fg-secondary md:text-body-md">
           {t('subtitle', { exam: examName })}
@@ -207,22 +188,9 @@ export function StudyDaysEditor({ progress }: StudyDaysEditorProps) {
         />
       </div>
 
-      <div
-        ref={contentRef}
-        className={
-          view === 'month'
-            ? 'flex flex-col gap-5 lg:flex-row lg:items-start'
-            : 'flex flex-col gap-5'
-        }
-      >
-        {view === 'month' ? (
-          <ExamCalendar
-            selected={selected}
-            onToggle={toggleDay}
-            initialMonth={initialMonth}
-            today={today}
-          />
-        ) : (
+      {/* From 1024px this area takes the rest of the window (at least 360px). */}
+      <div ref={contentRef} className="flex flex-1 flex-col gap-5 lg:min-h-[360px]">
+        {view === 'week' ? (
           <StudyWeek
             weekStart={weekStart}
             today={today}
@@ -230,8 +198,38 @@ export function StudyDaysEditor({ progress }: StudyDaysEditorProps) {
             onToggle={toggleDay}
             onWeekChange={setWeekStart}
           />
-        )}
-        {list}
+        ) : null}
+        <div className="flex flex-1 flex-col gap-5 lg:min-h-0 lg:flex-row">
+          {hasSide ? (
+            <div className="flex flex-col gap-4 lg:w-[338px] lg:shrink-0 lg:overflow-y-auto">
+              {view === 'month' ? (
+                <ExamCalendar
+                  selected={selected}
+                  onToggle={toggleDay}
+                  initialMonth={initialMonth}
+                  today={today}
+                />
+              ) : null}
+              <WeeklyPatterns patterns={patterns} onRemove={removePattern} />
+            </div>
+          ) : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border border-line bg-surface p-3 md:p-4 lg:min-h-0 lg:overflow-y-auto">
+            <ExamDaysList
+              days={listed}
+              timeZone={timeZone}
+              onChange={updateDay}
+              onRemove={toggleDay}
+              title={view === 'week' ? t('weekListTitle') : undefined}
+              renderDayFooter={repeatButton}
+            />
+            <Link
+              href={settingsHref('location')}
+              className="self-start rounded-sm text-caption font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              {t('changeTimezone')}
+            </Link>
+          </div>
+        </div>
       </div>
 
       {saveDays.isError ? (
@@ -249,7 +247,7 @@ export function StudyDaysEditor({ progress }: StudyDaysEditorProps) {
         </Alert>
       ) : null}
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-end">
+      <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-center md:justify-end">
         {isChanged ? (
           <p className="animate-fade-in text-body-sm text-fg-secondary md:mr-auto">
             {t('unsaved')}

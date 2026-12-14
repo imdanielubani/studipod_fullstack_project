@@ -18,6 +18,11 @@ Because it is one shared answer, a change here also shows in onboarding (for exa
 
 ## Layout
 
+- The page always reaches the bottom of the window, with Save changes at the bottom. From
+  1024px it fits the window exactly (the shell's `data-fill-height`): the calendar and
+  "Every week" in a 338px column on the left, and "Your study days" in a white panel on the
+  right that fills the height and scrolls inside. The area keeps at least 360px, so a very
+  short window scrolls the page instead. Below 1024px the page scrolls as usual.
 - Title, then "The days you’re free to study for {exam}, and a time for each", and a summary:
   how many study days are ahead, "mostly mornings / afternoons / evenings" when one part
   leads, and the next day with its time.
