@@ -264,9 +264,12 @@ export function FormActions({ onCancel, isSaving, isPristine = false }: FormActi
 export function SaveErrorBanner({
   onRetry,
   isRetrying,
+  reference = SAVE_ERROR_REFERENCE,
 }: {
   onRetry: () => void;
   isRetrying: boolean;
+  /** The design's sample reference; null where a real save failed (there is none to show). */
+  reference?: string | null;
 }) {
   const t = useTranslations('Settings.Common');
   return (
@@ -278,7 +281,7 @@ export function SaveErrorBanner({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-body-md font-medium text-danger-fg">{t('errorTitle')}</p>
         <p className="text-body-sm text-fg">
-          {t('errorBody', { reference: SAVE_ERROR_REFERENCE })}
+          {reference ? t('errorBody', { reference }) : t('errorBodyPlain')}
         </p>
       </div>
       <Button size="md" onClick={onRetry} isLoading={isRetrying} className="gap-1.5">

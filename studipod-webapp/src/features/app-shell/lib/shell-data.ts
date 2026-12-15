@@ -3,6 +3,7 @@ import { useMessagesStore } from '@/features/messaging/lib/messages-store';
 import { sessionsSource } from '@/features/sessions/api';
 import { useHasUnreadNotifications } from '@/features/notifications/hooks/use-notifications';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
+import { useOwnPhoto } from '@/features/settings/hooks/use-own-profile';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { BadgeSource } from './navigation';
@@ -11,7 +12,8 @@ export type PlanId = CandidatePlan;
 
 /** What the shell shows around every page: who is signed in, counts and plan usage. */
 export type ShellData = {
-  user: { name: string; email: string; initials: string } | null;
+  /** `photoUrl`: their own photo (Settings › Profile photo); initials show without one. */
+  user: { name: string; email: string; initials: string; photoUrl?: string | null } | null;
   counts: Record<BadgeSource, number>;
   /** The bell's dot: anything unread in Notifications. */
   hasUnreadNotifications: boolean;
@@ -39,11 +41,14 @@ export function initialsOf(firstName: string, lastName: string): string {
 
 export function useShellData(): ShellData {
   const candidate = useSessionStore((state) => state.session?.candidate ?? null);
+  // The same photo as Settings, so a new one shows around the app straight away.
+  const { photoUrl } = useOwnPhoto();
   const user = candidate
     ? {
         name: `${candidate.firstName} ${candidate.lastName}`.trim(),
         email: candidate.email,
         initials: initialsOf(candidate.firstName, candidate.lastName),
+        photoUrl,
       }
     : null;
   // Requests waiting for your answer, from the same store as Sessions, Calendar and Home,

@@ -10,7 +10,7 @@ import { LogOutDialog } from '@/features/authentication/components/log-out-dialo
 import { cn } from '@/lib/utilities/cn';
 
 import { PHONE_MENU, settingsHref } from '../lib/sections';
-import { profileCompletion, useSettingsStore } from '../lib/settings-store';
+import { useOwnPhoto } from '../hooks/use-own-profile';
 import { ListCard, ListRow, Overline, useAccountSummary } from './settings-frame';
 
 /**
@@ -20,13 +20,14 @@ import { ListCard, ListRow, Overline, useAccountSummary } from './settings-frame
 export function SettingsMenu({ className }: { className?: string }) {
   const t = useTranslations('Settings');
   const summary = useAccountSummary();
-  const profile = useSettingsStore((state) => state.profile);
+  // The saved photo and completion with an API; the sample's otherwise.
+  const { photoUrl, completion } = useOwnPhoto();
   const [isLogOutOpen, setIsLogOutOpen] = useState(false);
   const initials = `${summary.name.split(' ')[0]?.[0] ?? ''}${summary.name.split(' ')[1]?.[0] ?? ''}`;
-  const profileLine = t('Menu.profileSummary', {
-    plan: summary.plan,
-    percent: profileCompletion(profile),
-  });
+  const profileLine =
+    completion === null
+      ? summary.plan
+      : t('Menu.profileSummary', { plan: summary.plan, percent: completion });
 
   return (
     <div className={cn('flex enter-stagger flex-col gap-4', className)}>
@@ -38,17 +39,7 @@ export function SettingsMenu({ className }: { className?: string }) {
           'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:bg-subtle',
         )}
       >
-        {profile.photoUrl ? (
-          // A local preview of the chosen photo (object URL), not an optimisable asset.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={profile.photoUrl}
-            alt=""
-            className="size-12 shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <Avatar initials={initials} size={48} />
-        )}
+        <Avatar initials={initials} photoUrl={photoUrl} size={48} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-body-lg font-semibold text-fg">{summary.name}</span>
           <span className="truncate text-body-sm text-fg-secondary">{profileLine}</span>

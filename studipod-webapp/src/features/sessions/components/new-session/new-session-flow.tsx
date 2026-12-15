@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import type { OnboardingProgress } from '@/features/onboarding/api';
+import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 
 import type { ApiSession } from '../../api/contract';
@@ -76,7 +78,16 @@ export function NewSessionFlow({
   const showProblem = useSessionsProblemToast();
   const rules = useBookingRules();
   const exams = useSessionsStore((state) => state.exams);
-  const [draft, setDraft] = useState(() => initialDraft(inviteeId, startingTime, sessionType));
+  // Starts at the candidate's usual session length (Settings › Profile), when already loaded.
+  const [draft, setDraft] = useState(() =>
+    initialDraft(
+      inviteeId,
+      startingTime,
+      sessionType,
+      queryClient?.getQueryData<OnboardingProgress>(onboardingKeys.progress)?.answers['study-style']
+        ?.sessionMinutes ?? null,
+    ),
+  );
   const [instant, setInstant] = useState<ApiSession | null>(null);
   const [step, setStep] = useState<NewSessionStep>('details');
   const [showErrors, setShowErrors] = useState(false);

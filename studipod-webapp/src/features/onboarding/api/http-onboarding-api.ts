@@ -62,6 +62,7 @@ const progressSchema: z.ZodType<OnboardingProgress> = z.object({
   answers: z.record(z.string(), z.unknown()).transform((value) => value as OnboardingAnswers),
   isFinished: z.boolean(),
   hasPhoto: z.boolean(),
+  photoUrl: z.string().nullable().optional(),
 });
 
 const matchSchema: z.ZodType<PartnerMatch> = z.object({
@@ -122,7 +123,11 @@ const languageSchema: z.ZodType<Language> = z.object({ code: z.string(), name: z
 export function createHttpOnboardingApi(baseUrl: string): OnboardingApi {
   const authorized = <T>(
     path: string,
-    options: { method: 'GET' | 'POST' | 'PUT'; schema: z.ZodType<T> | null; body?: unknown },
+    options: {
+      method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+      schema: z.ZodType<T> | null;
+      body?: unknown;
+    },
     timeoutMs?: number,
   ) =>
     withAccessToken(baseUrl, (accessToken) =>
@@ -205,5 +210,8 @@ export function createHttpOnboardingApi(baseUrl: string): OnboardingApi {
         PHOTO_TIMEOUT_MS,
       );
     },
+
+    removePhoto: () =>
+      authorized(ONBOARDING_ENDPOINTS.photo, { method: 'DELETE', schema: progressSchema }),
   };
 }

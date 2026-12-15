@@ -16,6 +16,7 @@ API. Development can still use the built-in mock (`NEXT_PUBLIC_AUTH_MOCK=true`).
 | Finish                | `POST onboarding/finish`                                             | Access token |
 | Home intro seen       | `POST onboarding/home-intro/seen` (no body, 204)                     | Access token |
 | Upload photo          | `PUT onboarding/photo` (multipart, field `photo`)                    | Access token |
+| Remove photo          | `DELETE onboarding/photo` (Settings › Profile photo, no body)        | Access token |
 | List countries        | `GET catalogue/countries`                                            | None         |
 | List regions          | `GET catalogue/countries/{code}/regions`                             | None         |
 | Profession categories | `GET catalogue/profession-categories`                                | None         |
@@ -62,6 +63,10 @@ style → Visibility → Finding partners → All set (or No matches yet) → op
 | Request exam          | country, exam name, details (optional) | none                                     |
 | List languages        | none                                   | languages                                |
 | Upload photo          | JPG or PNG, up to 5 MB                 | `OnboardingProgress` (`hasPhoto`)        |
+| Remove photo          | none                                   | `OnboardingProgress` (`hasPhoto` false)  |
+
+`OnboardingProgress` also has `photoUrl`, the candidate's own photo (null without one), which
+the app shell, Settings and the Settings menu show.
 
 `OnboardingProgress` carries the current step, the completed steps, every saved answer, a
 **server-formatted summary per step** for the sidebar ("United Kingdom · London",
@@ -73,15 +78,15 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 
 ## Answers
 
-| Step                  | Answer                                                                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Where you are         | the one country the candidate lives in (sent as `countries: [code]` and `homeCountry`), region id, IANA timezone                       |
-| Profession            | profession id, education level id (both optional); the category is chosen first on screen and comes from the profession                |
-| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary; or none, with `requestedExams`, when the exam is not listed |
-| Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                                  |
-| Study style           | languages (first is main), session length 30/45/60/90 or a custom 5 to 180 minutes, partner level similar or any                       |
-| Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day                |
-| Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                                        |
+| Step                  | Answer                                                                                                                                                                                                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where you are         | the one country the candidate lives in (sent as `countries: [code]` and `homeCountry`), region id, IANA timezone                                                                                                                                                                                                                            |
+| Profession            | profession id, education level id (both optional); the category is chosen first on screen and comes from the profession. Settings › Profile also sends `about` ("About you": plain text, trimmed, up to 300 characters, HTML tags and entities refused; null clears it). The onboarding step leaves `about` out, which keeps the saved text |
+| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary; or none, with `requestedExams`, when the exam is not listed                                                                                                                                                                                                      |
+| Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                                                                                                                                                                                                                                       |
+| Study style           | languages (first is main), session length 30/45/60/90 or a custom 5 to 180 minutes, partner level similar or any                                                                                                                                                                                                                            |
+| Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day                                                                                                                                                                                                                     |
+| Visibility            | same-exam (default), everyone or invite-only; show profession, level, exam date                                                                                                                                                                                                                                                             |
 
 ## Decisions agreed with the backend
 

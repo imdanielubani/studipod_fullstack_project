@@ -187,10 +187,27 @@ export function offeredDate(label: string | null): string | null {
   return label && calendarDays().some((day) => day.label === label) ? label : null;
 }
 
+/** The length a new session starts with when none is preferred. */
+export const DEFAULT_SESSION_MINUTES = 60;
+
+/**
+ * The candidate's usual session length (Settings › Profile) when the booking rules allow it:
+ * one of the lengths offered, or a custom length within the custom range. Otherwise 60.
+ */
+export function startingMinutes(preferred: number | null | undefined): number {
+  if (!preferred || !Number.isInteger(preferred)) return DEFAULT_SESSION_MINUTES;
+  const { sessionLengths, customLength } = rules();
+  if (sessionLengths.includes(preferred)) return preferred;
+  const isCustomAllowed =
+    customLength.enabled && preferred >= customLength.min && preferred <= customLength.max;
+  return isCustomAllowed ? preferred : DEFAULT_SESSION_MINUTES;
+}
+
 export function initialDraft(
   inviteeId: string | null,
   startingTime: StartingTime = { date: null, start: null },
   type: SessionType = 'scheduled',
+  preferredMinutes: number | null = null,
 ): NewSessionDraft {
   const isChosen = Boolean(startingTime.date || startingTime.start);
   const { status, exams } = useSessionsStore.getState();
@@ -198,7 +215,7 @@ export function initialDraft(
     type,
     exam: exams?.[0]?.name ?? EXAM,
     subject: null,
-    minutes: 60,
+    minutes: startingMinutes(preferredMinutes),
     visibility: 'private',
     // Partners from the API may still be loading: keep the id, it shows once they arrive.
     invitees: inviteeId && (hasPerson(inviteeId) || status !== 'sample') ? [inviteeId] : [],

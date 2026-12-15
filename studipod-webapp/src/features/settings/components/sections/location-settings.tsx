@@ -16,6 +16,7 @@ import {
   timezonesOf,
   type SettingsPreview,
 } from '../../lib/sample-settings';
+import { isLiveProfile } from '../../hooks/use-own-profile';
 import { useSettingsStore } from '../../lib/settings-store';
 import {
   FormActions,
@@ -26,12 +27,20 @@ import {
   SettingsCard,
   useSaveFlow,
 } from '../settings-ui';
+import { LiveLocationSettings } from './location-settings-live';
 
 /**
  * Location & timezone (design "Settings — location & timezone"): country, then state or
- * region. The timezone follows the region and can't be picked by hand.
+ * region. The timezone follows the region and can't be picked by hand (a region with
+ * several, like Florida, offers its own). With an API the place is the candidate's onboarding
+ * location answer (`LiveLocationSettings`); the built-in sample keeps an example in memory.
  */
 export function LocationSettings({ preview }: { preview: SettingsPreview }) {
+  return isLiveProfile() ? <LiveLocationSettings /> : <SampleLocationSettings preview={preview} />;
+}
+
+/** The built-in sample (no API): the design's country list, kept for this visit. */
+function SampleLocationSettings({ preview }: { preview: SettingsPreview }) {
   const t = useTranslations('Settings.Location');
   const tc = useTranslations('Settings.Common');
   const titleId = useId();

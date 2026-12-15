@@ -2,21 +2,16 @@ import { create } from 'zustand';
 
 import { readCookieChoices, writeCookieChoices } from './cookie-choices';
 
-import {
-  DEVICES,
-  SAMPLE_PASSWORD_CHANGED,
-  type Device,
-  type PartnerLevel,
-} from './sample-settings';
+import type { PartnerLevel } from './sample-settings';
 
+/**
+ * The name and email the menu's profile card shows. Personal information itself reads and
+ * saves the account (`useAccount`), and copies a saved name here.
+ */
 export type Personal = {
   firstName: string;
   lastName: string;
   email: string;
-  /** A new address waiting for its confirmation link. */
-  pendingEmail: string | null;
-  mobile: string;
-  registration: string;
 };
 
 export type Profile = {
@@ -60,9 +55,8 @@ export type SettingsState = {
   privacy: Privacy;
   /** Shared by Privacy & visibility and Cookie settings. Off until the candidate opts in. */
   cookies: { analytics: boolean; preferences: boolean };
-  security: { passwordChangedOn: string; isTwoStepOn: boolean; devices: readonly Device[] };
-  connected: { apple: boolean; google: boolean };
-  dataExport: { status: 'idle' | 'preparing'; requestedAt: string | null };
+  /** Two-step verification is sample only; the password and devices come from the account. */
+  security: { isTwoStepOn: boolean };
 };
 
 export const INITIAL_SETTINGS: SettingsState = {
@@ -70,9 +64,6 @@ export const INITIAL_SETTINGS: SettingsState = {
     firstName: 'Daniel',
     lastName: 'Ubani',
     email: 'daniel.ubani@nhs.net',
-    pendingEmail: null,
-    mobile: '',
-    registration: '',
   },
   profile: {
     photoUrl: null,
@@ -101,9 +92,7 @@ export const INITIAL_SETTINGS: SettingsState = {
     useActivity: true,
   },
   cookies: { analytics: false, preferences: true },
-  security: { passwordChangedOn: SAMPLE_PASSWORD_CHANGED, isTwoStepOn: false, devices: DEVICES },
-  connected: { apple: false, google: false },
-  dataExport: { status: 'idle', requestedAt: null },
+  security: { isTwoStepOn: false },
 };
 
 type Slice = keyof SettingsState;

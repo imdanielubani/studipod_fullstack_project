@@ -3,7 +3,10 @@
     "metaTitle": "Settings",
     "title": "Settings",
     "summary": "{name} · {email} · {plan}",
-    "plans": { "free": "Free plan", "plus": "Plus plan" },
+    "plans": {
+      "free": "Free plan",
+      "plus": "Plus plan"
+    },
     "Nav": {
       "label": "Settings sections",
       "groups": {
@@ -54,11 +57,14 @@
       "passwordPlaceholder": "Enter your password",
       "passwordRequired": "Enter your password.",
       "show": "Show",
-      "hide": "Hide"
+      "hide": "Hide",
+      "errorBodyPlain": "Your edits are still here. Check your connection and try again.",
+      "loadFailedTitle": "We couldn’t load your details",
+      "loadFailedBody": "Check your connection and try again. Nothing has changed."
     },
     "Personal": {
       "title": "Personal information",
-      "subtitle": "Only your first name and last initial are shown to other candidates.",
+      "subtitle": "Others see your full name. Your email and mobile number are never shown to them.",
       "firstName": "First name",
       "lastName": "Last name",
       "firstNameRequired": "Enter your first name.",
@@ -74,12 +80,8 @@
       "resend": "Resend link",
       "cancelChange": "Cancel change",
       "mobile": "Mobile number (optional)",
-      "mobilePlaceholder": "Add a number for session reminders by text",
-      "mobileHint": "Coming later. Not used yet.",
-      "registration": "Professional registration number (optional)",
-      "registrationPlaceholder": "e.g. GMC, NMC, bar or chartered number",
-      "registrationHint": "Never shown to partners. It may be used for verification badges later.",
-      "registrationHintShort": "Never shown to partners.",
+      "mobilePlaceholder": "+44 7700 900123",
+      "mobileHint": "Optional. Include your country code. Never shown to other candidates.",
       "ChangeEmail": {
         "title": "Change your email",
         "body": "We’ll send a link to your new address. Your current email keeps working until you confirm.",
@@ -94,8 +96,22 @@
         "resentTitle": "Link sent again",
         "resentBody": "We sent another link to {email}.",
         "cancelledTitle": "Email change cancelled",
-        "cancelledBody": "Keep logging in with {email}."
-      }
+        "cancelledBody": "Keep logging in with {email}.",
+        "taken": "This email already has an account.",
+        "passwordWrong": "That password isn’t right.",
+        "locked": "Too many wrong passwords. Try again in 15 minutes.",
+        "failed": "We couldn’t send the link. Check your connection and try again.",
+        "ssoTitle": "Set a password first",
+        "ssoBody": "You log in with Google or Apple. To change your email, first set a password: we’ll email a link to {email}.",
+        "ssoSend": "Email me a link",
+        "ssoSending": "Sending…",
+        "ssoSentTitle": "Check your inbox",
+        "ssoSentBody": "We sent a link to set your password to {email}. It works for 10 minutes."
+      },
+      "notVerified": "Not verified",
+      "mobileHintHome": "Optional. Without a country code we read it as a {country} number. Never shown to other candidates.",
+      "mobileInvalid": "Enter a mobile number with its country code, for example +44 7700 900123.",
+      "resendTooSoon": "Wait a minute before sending another link."
     },
     "Profile": {
       "completion": "{percent}%",
@@ -141,7 +157,22 @@
       "partnerLevels": {
         "similar": "Similar level to me",
         "any": "Anyone preparing for my exam"
-      }
+      },
+      "uploading": "Saving photo…",
+      "removing": "Removing…",
+      "photoTooSmall": "Choose a photo at least 128 × 128 pixels.",
+      "photoUploadFailed": "We couldn’t save your photo. Check your connection and try again.",
+      "photoRemoveFailed": "We couldn’t remove your photo. Check your connection and try again.",
+      "photoSavedBody": "Partners see it now. Your profile is {percent}% complete.",
+      "photoRemovedTitle": "Photo removed",
+      "photoRemovedBody": "Your initials show until you add a new one.",
+      "categoryFirst": "Choose a category first",
+      "educationPlaceholder": "Choose your level",
+      "examNone": "No exam yet",
+      "aboutPlainText": "Use plain text, without HTML tags or codes.",
+      "aboutRefused": "This text can’t be saved. Use plain text of up to 300 characters.",
+      "studyLanguagePlaceholder": "Choose a language",
+      "studyLanguageRequired": "Choose a study language."
     },
     "Location": {
       "title": "Location & timezone",
@@ -159,7 +190,14 @@
       "autoLabel": "Set automatically",
       "timezoneHintDst": "Set from {region} · now {time}. Updates for daylight saving.",
       "timezoneHintNoDst": "Set from {region} · now {time}. No daylight saving in {country}.",
-      "note": "Changing your state or region moves your availability and calendar to the new timezone. Booked sessions keep their real time, so your partners won’t see a change."
+      "note": "Changing your state or region moves your availability and calendar to the new timezone. Booked sessions keep their real time, so your partners won’t see a change.",
+      "countryPlaceholder": "Choose your country",
+      "countryRequired": "Choose your country.",
+      "state": "State",
+      "regionPlaceholder": "Choose your state or region",
+      "regionLoading": "Loading regions…",
+      "regionRequired": "Choose your state or region.",
+      "timezonePending": "Set from your state or region"
     },
     "Security": {
       "passwordTitle": "Password",
@@ -178,23 +216,24 @@
       "thisDevice": "This device",
       "logOutDevice": "Log out",
       "logOutDeviceLabel": "Log out of {device}",
-      "footer": "We email you when someone logs in from a new device.",
+      "footer": "Times are approximate. If you don’t recognise a device, log it out and change your password.",
       "ChangePassword": {
         "title": "Change your password",
         "current": "Current password",
         "currentRequired": "Enter your current password.",
         "new": "New password",
-        "newHint": "At least 10 characters, not used before",
-        "strong": "Strong · at least 10 characters, not used before",
-        "tooShort": "Use at least 10 characters.",
-        "reused": "Choose a password you haven’t used before.",
+        "reused": "Choose a password you aren’t using now.",
         "confirm": "Confirm new password",
         "mismatch": "The passwords don’t match.",
         "note": "You’ll stay logged in here. Other devices will be logged out.",
         "submit": "Change password",
         "submitting": "Changing…",
         "doneTitle": "Password changed",
-        "doneBody": "Other devices have been logged out."
+        "doneBody": "Other devices have been logged out.",
+        "weak": "Use 8 or more characters with a letter, a number and a special character.",
+        "currentWrong": "That password isn’t right.",
+        "locked": "Too many wrong passwords. Try again in 15 minutes.",
+        "failed": "We couldn’t change your password. Check your connection and try again."
       },
       "TwoStep": {
         "title": "Turn on two-step verification",
@@ -232,7 +271,20 @@
         "submit": "Log out others",
         "doneTitle": "Logged out everywhere else",
         "doneBody": "Only this device is logged in now."
-      }
+      },
+      "passwordNeverChanged": "Set when you made your account",
+      "noPasswordBody": "You log in with Google or Apple. Set a password to log in with your email too.",
+      "setPassword": "Set a password",
+      "setPasswordSending": "Sending…",
+      "setPasswordSentTitle": "Check your inbox",
+      "setPasswordSentBody": "We sent a link to set your password to {email}. It works for 10 minutes.",
+      "setPasswordFailed": "We couldn’t send the link. Try again.",
+      "activeNowNoPlace": "Active now",
+      "lastActiveNoPlace": "Last active {when}",
+      "whenToday": "today {time}",
+      "whenYesterday": "yesterday",
+      "loggingOut": "Logging out…",
+      "logOutFailed": "We couldn’t log that device out. Try again."
     },
     "Connected": {
       "loginTitle": "Log-in methods",
@@ -257,7 +309,7 @@
       "disconnectLabel": "Disconnect {provider}",
       "connecting": "Connecting…",
       "calendarsTitle": "Calendars",
-      "calendarsSubtitle": "Sync sessions and use busy times. Set up from Calendar.",
+      "calendarsSubtitle": "Syncing your sessions with a calendar is on its way.",
       "googleCalendar": "Google Calendar",
       "outlook": "Microsoft Outlook",
       "footer": "We only read what each connection needs. Disconnecting never deletes your StudiPod data.",
@@ -269,8 +321,20 @@
         "body": "You won’t be able to log in with {provider}. You can still log in with your email and password.",
         "submit": "Disconnect",
         "doneTitle": "{provider} disconnected",
-        "doneBody": "Log in with your email and password."
-      }
+        "doneBody": "You can connect it again at any time.",
+        "bodyOther": "You won’t be able to log in with {provider}. You can still log in with {other}."
+      },
+      "connectedSince": "Connected {date} · {email}",
+      "passwordNotSet": "No password yet. Set one in Password & security.",
+      "onlyWay": "Only way to log in",
+      "onlyWayBody": "This is your only way to log in. Set a password or connect another account first.",
+      "identityInUse": "That {provider} account already logs in to another StudiPod account.",
+      "providerAlreadyLinked": "Another {provider} account is already connected. Disconnect it first.",
+      "connectFailed": "We couldn’t connect {provider}. Try again.",
+      "disconnecting": "Disconnecting…",
+      "disconnectFailed": "We couldn’t disconnect it. Try again.",
+      "calendarSoon": "Not available yet",
+      "comingSoon": "Coming soon"
     },
     "Language": {
       "title": "Language & region",
@@ -283,7 +347,11 @@
       "time24": "24-hour ({example})",
       "time12": "12-hour ({example})",
       "weekStart": "Week starts on",
-      "weekStarts": { "monday": "Monday", "sunday": "Sunday", "saturday": "Saturday" },
+      "weekStarts": {
+        "monday": "Monday",
+        "sunday": "Sunday",
+        "saturday": "Saturday"
+      },
       "timezone": "Timezone: {zone} (automatic from your state or region).",
       "changeRegion": "Change region"
     },
@@ -382,26 +450,37 @@
     },
     "Data": {
       "title": "Download your data",
-      "subtitle": "Get a copy of everything StudiPod holds about you.",
+      "subtitle": "Get a copy of what StudiPod holds about you.",
       "items": {
-        "profile": "Profile, exams, availability and settings",
-        "sessions": "Sessions, bookings and calendar history",
-        "messages": "Messages you sent and received",
-        "notes": "Your private notes",
-        "payments": "Payments and invoices"
+        "account": "Your account, profile answers and exams",
+        "partners": "Partners, partner requests and people you blocked",
+        "sessions": "Sessions you booked or joined",
+        "messages": "Messages you sent and the chats you’re in",
+        "other": "Groups, notifications, support tickets and reports you sent"
       },
-      "format": "You’ll get a ZIP file with a readable PDF summary and machine-readable JSON.",
+      "format": "You’ll get one JSON file you can open in any text editor. Other people appear only by the name you already see.",
       "request": "Request my data",
       "requesting": "Requesting…",
       "preparingTitle": "Preparing your file",
-      "preparingBody": "Requested today at {time}. We’ll email {email} within 48 hours.",
+      "preparingBody": "Requested {when}. We’ll email {email} a download link, usually within a few minutes.",
       "requestedTitle": "Request received",
-      "requestedBody": "We’ll email you a download link within 48 hours.",
+      "requestedBody": "We’ll email you a download link when it’s ready.",
       "readyTitle": "Your data is ready",
-      "readyBody": "{file} · 4.2 MB · link expires {date}",
+      "readyBody": "{file} · {size} · link expires {date}",
       "download": "Download",
       "downloadTitle": "Download started",
-      "downloadBody": "{file} is on its way to your downloads."
+      "downloadBody": "{file} is on its way to your downloads.",
+      "failedTitle": "We couldn’t prepare your file",
+      "failedBody": "Nothing was shared. Ask again and we’ll try once more.",
+      "expiredTitle": "Your last file has expired",
+      "expiredBody": "Download links last 7 days. Ask again for a new copy.",
+      "nextRequest": "You can ask again {when}.",
+      "whenToday": "today at {time}",
+      "whenYesterday": "yesterday",
+      "whenTomorrow": "tomorrow at {time}",
+      "tooSoon": "You can ask for your data once a day.",
+      "unavailable": "Downloading your data isn’t available right now. Try again later.",
+      "requestFailed": "We couldn’t send your request. Check your connection and try again."
     },
     "Delete": {
       "title": "Delete account",
@@ -521,6 +600,22 @@
       "restoredBody": "Your account is open again and won’t be deleted. Sessions cancelled when it closed aren’t brought back. Book them again from Sessions.",
       "home": "Go to Home",
       "restoredSentTo": "We’ve emailed a confirmation to {email}."
+    },
+    "ConfirmEmail": {
+      "metaTitle": "Confirm your new email",
+      "checkingTitle": "Confirming your new email",
+      "checkingBody": "This only takes a moment.",
+      "doneTitle": "Your email is changed",
+      "doneBody": "Log in with {email} from now on. Every other device was logged out.",
+      "expiredTitle": "This link has expired",
+      "expiredBody": "Links work once and last 24 hours. Ask for a new one in Settings, then Personal information.",
+      "takenTitle": "That email is already in use",
+      "takenBody": "Another StudiPod account uses this address now, so your email wasn’t changed.",
+      "failedTitle": "We couldn’t confirm your email",
+      "failedBody": "Check your connection and try again. Your email hasn’t changed.",
+      "retry": "Try again",
+      "toSettings": "Go to Settings",
+      "logIn": "Log in"
     }
   }
 }

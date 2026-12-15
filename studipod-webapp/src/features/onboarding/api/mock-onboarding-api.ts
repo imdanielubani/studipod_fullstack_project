@@ -2,6 +2,7 @@ import { ApiError } from '@/lib/api/api-error';
 
 import { STEP_IDS, type StepId } from '../lib/steps';
 import {
+  ABOUT_MAX,
   ONBOARDING_ERROR_CODES,
   type AnswerFor,
   type Country,
@@ -31,13 +32,17 @@ import {
  *   ("We couldn’t save this step"); Try again then succeeds.
  * - A primary exam other than Final FRCA or USMLE Step 2 CK finds no partners
  *   ("No matches yet").
- * - Photos over 5 MB, or not JPG/PNG, are refused.
+ * - Photos over 5 MB, or not JPG/PNG, are refused. A saved photo shows from this browser
+ *   (an object URL) and can be removed.
+ * - "About you" with HTML or over 300 characters is refused, like the API.
  */
 
 const LATENCY_MS = 700;
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 const MATCHED_EXAMS = new Set(['gb-final-frca', 'us-usmle-step-2-ck']);
+/** An HTML tag or entity, as the API refuses in "About you". */
+const HTML = /<\/?[a-z!?][^>]*>|&(?:#\d+|#x[\da-f]+|[a-z]+);/i;
 
 /** Completion weights (design: 0 → 10 → 40 → 55 → 65 → 75 → 85 → 90, photo → 100%). */
 const WEIGHTS: Record<StepId, number> = {
@@ -86,6 +91,13 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function fail(status: number, code: string, message: string): ApiError {
   return new ApiError({ status, code, message });
+}
+
+/** The page session's own link to the chosen file (a stand-in where object URLs don't exist). */
+function previewUrlOf(file: File): string {
+  return typeof URL.createObjectURL === 'function'
+    ? URL.createObjectURL(file)
+    : `data:${file.type};name=${encodeURIComponent(file.name)},`;
 }
 
 const regionNames = new Intl.DisplayNames(['en-GB'], { type: 'region' });
@@ -192,8 +204,11 @@ function summarise(answers: OnboardingAnswers): Partial<Record<StepId, string>> 
 function checkedAnswer<S extends StepId>(
   step: S,
   answer: AnswerFor<S>,
-  saved?: OnboardingAnswers['visibility'],
+  saved: OnboardingAnswers,
 ): AnswerFor<S> {
+  if (step === 'profession') {
+    return checkedProfession(answer as AnswerFor<'profession'>, saved) as AnswerFor<S>;
+  }
   if (step !== 'visibility') return answer;
   const sent = answer as AnswerFor<'visibility'>;
   const visibility: AnswerFor<'visibility'> = {
@@ -201,23 +216,48 @@ function checkedAnswer<S extends StepId>(
     showProfession: sent.showProfession,
     showEducationLevel: sent.showEducationLevel,
     showExamDate: sent.showExamDate,
-    showAvailability: sent.showAvailability ?? saved?.showAvailability ?? true,
-    useActivity: sent.useActivity ?? saved?.useActivity ?? true,
+    showAvailability: sent.showAvailability ?? saved.visibility?.showAvailability ?? true,
+    useActivity: sent.useActivity ?? saved.visibility?.useActivity ?? true,
   };
   return visibility as AnswerFor<S>;
+}
+
+/**
+ * Like the API: "About you" left out keeps the saved text, null or empty clears it; the text
+ * is trimmed, and HTML or more than 300 characters is refused.
+ */
+function checkedProfession(
+  sent: AnswerFor<'profession'>,
+  saved: OnboardingAnswers,
+): AnswerFor<'profession'> {
+  const about =
+    sent.about === undefined ? (saved.profession?.about ?? '') : (sent.about ?? '').trim();
+  if (about.length > ABOUT_MAX || HTML.test(about)) {
+    throw new ApiError({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      message: 'Some fields are missing or invalid.',
+      fieldErrors: [{ field: 'about', issue: HTML.test(about) ? 'plainText' : 'maxLength' }],
+    });
+  }
+  return {
+    professionId: sent.professionId,
+    educationLevelId: sent.educationLevelId,
+    ...(about ? { about } : {}),
+  };
 }
 
 export function createMockOnboardingApi(): OnboardingApi {
   let answers: OnboardingAnswers = {};
   let saved = new Set<StepId>();
   let done = new Set<StepId>();
-  let hasPhoto = false;
+  let photoUrl: string | null = null;
   let isFinished = false;
   const failedOnce = new Set<StepId>();
 
   const progress = (): OnboardingProgress => {
     const completion =
-      [...saved].reduce((total, step) => total + WEIGHTS[step], 0) + (hasPhoto ? PHOTO_WEIGHT : 0);
+      [...saved].reduce((total, step) => total + WEIGHTS[step], 0) + (photoUrl ? PHOTO_WEIGHT : 0);
     return {
       currentStep: STEP_IDS.find((step) => !done.has(step)) ?? 'visibility',
       completedSteps: STEP_IDS.filter((step) => done.has(step)),
@@ -225,7 +265,8 @@ export function createMockOnboardingApi(): OnboardingApi {
       completion: Math.min(100, completion),
       answers: structuredClone(answers),
       isFinished,
-      hasPhoto,
+      hasPhoto: photoUrl !== null,
+      photoUrl,
     };
   };
 
@@ -251,7 +292,7 @@ export function createMockOnboardingApi(): OnboardingApi {
         throw fail(422, ONBOARDING_ERROR_CODES.invalidAnswer, 'A region is required.');
       }
       if (step !== 'welcome')
-        answers = { ...answers, [step]: checkedAnswer(step, answer, answers.visibility) };
+        answers = { ...answers, [step]: checkedAnswer(step, answer, answers) };
       saved = new Set(saved).add(step);
       done = new Set(done).add(step);
       return progress();
@@ -366,7 +407,15 @@ export function createMockOnboardingApi(): OnboardingApi {
       if (file.size > PHOTO_MAX_BYTES) {
         throw fail(413, ONBOARDING_ERROR_CODES.photoTooLarge, 'That photo is too large.');
       }
-      hasPhoto = true;
+      if (photoUrl?.startsWith('blob:')) URL.revokeObjectURL(photoUrl);
+      photoUrl = previewUrlOf(file);
+      return progress();
+    },
+
+    async removePhoto() {
+      await delay(LATENCY_MS);
+      if (photoUrl?.startsWith('blob:')) URL.revokeObjectURL(photoUrl);
+      photoUrl = null;
       return progress();
     },
   };

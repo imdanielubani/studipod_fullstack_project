@@ -47,7 +47,7 @@ export function UserMenu({ id, data, panelRef, onClose, onLogOut }: UserMenuProp
       className="absolute top-[calc(100%+10px)] right-0 z-40 flex w-[280px] origin-top-right animate-in flex-col gap-0.5 rounded-lg border border-line bg-surface p-2 shadow-elevation-md ease-out animation-duration-150 fade-in-0 zoom-in-96"
     >
       <div className="flex items-center gap-3 p-3">
-        <Avatar initials={data.user?.initials} size={40} />
+        <Avatar initials={data.user?.initials} photoUrl={data.user?.photoUrl} size={40} />
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="truncate text-body-md font-medium text-fg">{data.user?.name}</p>
           <p className="truncate text-caption text-fg-tertiary">{data.user?.email}</p>

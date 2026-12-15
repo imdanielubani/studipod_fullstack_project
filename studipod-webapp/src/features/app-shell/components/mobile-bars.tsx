@@ -118,7 +118,7 @@ export function MobileTopBar(props: MobileTopBarProps) {
         }
         className="-mr-1.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:shadow-focus focus-visible:outline-none"
       >
-        <Avatar initials={data.user?.initials} size={32} />
+        <Avatar initials={data.user?.initials} photoUrl={data.user?.photoUrl} size={32} />
       </button>
     </header>
   );

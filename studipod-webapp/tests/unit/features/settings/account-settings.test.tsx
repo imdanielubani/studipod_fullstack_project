@@ -1,0 +1,334 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { AccountApi } from '@/features/settings/api/account';
+import {
+  createMockAccountApi,
+  mockE164,
+  type MockAccountOptions,
+} from '@/features/settings/api/account/mock-account-api';
+import { ConfirmEmail } from '@/features/settings/components/confirm-email';
+import { ConnectedAccounts } from '@/features/settings/components/sections/connected-accounts';
+import { DownloadData } from '@/features/settings/components/sections/download-data';
+import { PersonalInformation } from '@/features/settings/components/sections/personal-information';
+import { SecuritySettings } from '@/features/settings/components/sections/security-settings';
+import { formatBytes, formatWhen, placeOf } from '@/features/settings/lib/account-format';
+import { useSettingsStore } from '@/features/settings/lib/settings-store';
+import { messages } from '@/i18n/messages';
+import { useSessionStore } from '@/stores/session-store';
+
+const notifySuccess = vi.fn();
+vi.mock('@/components/ui/toast', () => ({
+  notify: { success: (content: unknown) => notifySuccess(content), dismiss: vi.fn() },
+}));
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/settings',
+}));
+
+// The account API is the in-memory mock, answering at once; each test starts a fresh account.
+let api: AccountApi;
+function freshAccount(options: MockAccountOptions = {}): AccountApi {
+  api = createMockAccountApi({ latencyMs: 0, popupMs: 0, ...options });
+  return api;
+}
+vi.mock('@/features/settings/api/account', async (importOriginal) => {
+  const actual = await importOriginal<object>();
+  return { ...actual, loadAccountApi: () => Promise.resolve(api) };
+});
+
+function renderWithIntl(ui: ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const lastToast = () =>
+  notifySuccess.mock.calls.at(-1)?.[0] as { title: string; description?: string } | undefined;
+
+beforeEach(() => {
+  freshAccount();
+  useSettingsStore.getState().reset();
+  useSessionStore.getState().clearSession();
+  notifySuccess.mockClear();
+  push.mockClear();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('Personal information', () => {
+  it('saves the names to the account and shows them across the app', async () => {
+    renderWithIntl(<PersonalInformation preview="default" />);
+    const first = await screen.findByLabelText('First name');
+    fireEvent.change(first, { target: { value: 'Danny' } });
+    expect(screen.getByText('Shown as “Danny Ubani”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Changes saved'));
+    expect((await api.getAccount()).firstName).toBe('Danny');
+    expect(useSettingsStore.getState().personal.firstName).toBe('Danny');
+  });
+
+  it('has no registration number field', async () => {
+    renderWithIntl(<PersonalInformation preview="default" />);
+    await screen.findByLabelText('First name');
+    expect(screen.queryByText(/registration/i)).toBeNull();
+    expect(screen.getByLabelText('Mobile number (optional)')).toBeTruthy();
+  });
+
+  it('asks for a first name', async () => {
+    renderWithIntl(<PersonalInformation preview="default" />);
+    fireEvent.change(await screen.findByLabelText('First name'), { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByText('Enter your first name.')).toBeTruthy();
+    expect(notifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('stores a mobile number in international form and explains one it can’t read', async () => {
+    renderWithIntl(<PersonalInformation preview="default" />);
+    const mobile = await screen.findByLabelText('Mobile number (optional)');
+    expect(screen.getByText(/read it as a United Kingdom number/)).toBeTruthy();
+    fireEvent.change(mobile, { target: { value: 'call me' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/Enter a mobile number with its country code/)).toBeTruthy();
+
+    fireEvent.change(mobile, { target: { value: '07700 900123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect((mobile as HTMLInputElement).value).toBe('+447700900123'));
+  });
+
+  it('fails the first save in the error preview, then Try again works', async () => {
+    renderWithIntl(<PersonalInformation preview="error" />);
+    fireEvent.change(await screen.findByLabelText('Last name'), {
+      target: { value: 'Ubani-Smith' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(/3ST9-25/)).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Changes saved'));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('changes the email only after the link, with Resend and Cancel meanwhile', async () => {
+    renderWithIntl(<PersonalInformation preview="default" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change email' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change your email' });
+    fireEvent.change(within(dialog).getByLabelText('New email'), { target: { value: 'nope' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send link' }));
+    expect(within(dialog).getByText('Enter a valid email address.')).toBeTruthy();
+    expect(within(dialog).getByText('Enter your password.')).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText('New email'), {
+      target: { value: 'daniel.ubani@gmail.com' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'wrong' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send link' }));
+    expect(await within(dialog).findByText('That password isn’t right.')).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'Password123' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send link' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Check your new inbox'));
+    expect((await api.getAccount()).email).toBe('daniel.ubani@nhs.net');
+    expect(await screen.findByText('Waiting')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resend link' }));
+    expect(await screen.findByText('Wait a minute before sending another link.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Email change cancelled'));
+    expect((await api.getAccount()).pendingEmail).toBeNull();
+  });
+
+  it('asks Google or Apple accounts to set a password before changing the email', async () => {
+    freshAccount({ hasPassword: false });
+    renderWithIntl(<PersonalInformation preview="default" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change email' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set a password first' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Email me a link' }));
+    expect(await within(dialog).findByText('Check your inbox')).toBeTruthy();
+  });
+});
+
+describe('Password & security', () => {
+  it('lists the devices from the account and logs one out', async () => {
+    renderWithIntl(<SecuritySettings />);
+    expect(await screen.findByText('Chrome on macOS')).toBeTruthy();
+    expect(screen.getByText('This device')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Log out of Safari on iPhone' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Log out of Safari on iPhone?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Log out' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Logged out of Safari on iPhone'));
+    expect((await api.listDevices()).map((device) => device.device)).toEqual([
+      'Chrome on macOS',
+      'Edge on Windows',
+    ]);
+  });
+
+  it('logs out everywhere else', async () => {
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out everywhere else' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Log out everywhere else?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Log out others' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Logged out everywhere else'));
+    expect(await api.listDevices()).toHaveLength(1);
+  });
+
+  it('changes the password with the sign-up rules and says when the current one is wrong', async () => {
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change password' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change your password' });
+    const fill = (label: string, value: string) =>
+      fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    fill('Current password', 'nope');
+    fill('New password', 'longenough');
+    fill('Confirm new password', 'longenough');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change password' }));
+    expect(
+      within(dialog).getByText(
+        'Use 8 or more characters with a letter, a number and a special character.',
+      ),
+    ).toBeTruthy();
+
+    fill('New password', 'Copper!Meadow47');
+    fill('Confirm new password', 'Copper!Meadow47');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change password' }));
+    expect(await within(dialog).findByText('That password isn’t right.')).toBeTruthy();
+
+    fill('Current password', 'Password123');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change password' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Password changed'));
+    expect(await api.listDevices()).toHaveLength(1);
+  });
+
+  it('offers to set a password to accounts that log in with Google or Apple', async () => {
+    freshAccount({ hasPassword: false });
+    renderWithIntl(<SecuritySettings />);
+    expect(await screen.findByText(/You log in with Google or Apple/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Set a password' }));
+    expect(await screen.findByText(/We sent a link to set your password/)).toBeTruthy();
+  });
+
+  it('turns on two-step verification with a 6-digit code', async () => {
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Turn on two-step verification' });
+    const code = within(dialog).getByLabelText('6-digit code from the app');
+    fireEvent.change(code, { target: { value: '48a2' } });
+    expect((code as HTMLInputElement).value).toBe('482');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and turn on' }));
+    expect(within(dialog).getByText('Enter the 6-digit code from the app.')).toBeTruthy();
+  });
+});
+
+describe('Connected accounts', () => {
+  it('connects Google, then disconnects it', async () => {
+    renderWithIntl(<ConnectedAccounts />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Google' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Google connected'));
+    expect(await screen.findByText(/daniel\.ubani@gmail\.com/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect Google?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Google disconnected'));
+    expect((await api.signInMethods()).linked).toHaveLength(0);
+  });
+
+  it('keeps the only way to log in', async () => {
+    freshAccount({ hasPassword: false });
+    renderWithIntl(<ConnectedAccounts />);
+    expect(await screen.findByText('Only way to log in')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
+    expect(screen.getByText('No password yet. Set one in Password & security.')).toBeTruthy();
+  });
+
+  it('says calendars are coming soon instead of offering a connection', async () => {
+    renderWithIntl(<ConnectedAccounts />);
+    expect(await screen.findAllByText('Coming soon')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /Google Calendar/ })).toBeNull();
+  });
+});
+
+describe('Download your data', () => {
+  it('requests the file once a day and shows it is being prepared', async () => {
+    renderWithIntl(<DownloadData preview="default" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Request my data' }));
+    expect(await screen.findByText('Preparing your file')).toBeTruthy();
+    expect(lastToast()?.title).toBe('Request received');
+    await expect(api.requestDataExport()).rejects.toMatchObject({ code: 'DATA_EXPORT_TOO_SOON' });
+  });
+
+  it('offers the file once it is ready, and when another can be asked for', async () => {
+    const requested = new Date();
+    let now = requested;
+    freshAccount({ now: () => now });
+    await api.requestDataExport();
+    now = new Date(requested.getTime() + 5 * 60_000);
+    renderWithIntl(<DownloadData preview="default" />);
+    expect(await screen.findByText('Your data is ready')).toBeTruthy();
+    const download = screen.getByRole('link', { name: 'Download' });
+    expect(download.getAttribute('download')).toBe('studipod-data.json');
+    expect(screen.getByText(/studipod-data\.json · 47 KB · link expires/)).toBeTruthy();
+    expect(screen.getByText(/You can ask again/)).toBeTruthy();
+  });
+
+  it('shows the ready file in the ready preview', () => {
+    renderWithIntl(<DownloadData preview="ready" />);
+    expect(screen.getByText(/studipod-data\.json · 4\.2 MB/)).toBeTruthy();
+  });
+});
+
+describe('Confirm your new email', () => {
+  it('confirms a link and offers to log in when signed out', async () => {
+    renderWithIntl(<ConfirmEmail token="sample" />);
+    expect(await screen.findByText('Your email is changed')).toBeTruthy();
+    expect(screen.getByText(/daniel\.ubani@gmail\.com/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(push).toHaveBeenCalledWith('/login');
+  });
+
+  it('explains an expired link', async () => {
+    renderWithIntl(<ConfirmEmail token="expired" />);
+    expect(await screen.findByText('This link has expired')).toBeTruthy();
+  });
+});
+
+describe('account helpers', () => {
+  it('reads mobile numbers like the API does', () => {
+    expect(mockE164('+44 7700 900123', null)).toBe('+447700900123');
+    expect(mockE164('07700 900123', 'GB')).toBe('+447700900123');
+    expect(mockE164('call me', 'GB')).toBeNull();
+  });
+
+  it('words times, sizes and places', () => {
+    const now = new Date('2026-12-15T12:00:00');
+    expect(formatWhen('2026-12-15T08:12:00', now)).toEqual({ kind: 'today', text: '08:12' });
+    expect(formatWhen('2026-12-14T08:12:00', now).kind).toBe('yesterday');
+    expect(formatWhen('2026-11-23T08:12:00', now)).toEqual({ kind: 'day', text: 'Mon 23 Nov' });
+    expect(formatBytes(48_213)).toBe('47 KB');
+    expect(formatBytes(4_404_019)).toBe('4.2 MB');
+    expect(formatBytes(10)).toBe('1 KB');
+    expect(placeOf('London, GB')).toBe('London');
+    expect(placeOf('NG')).toBe('Nigeria');
+    expect(placeOf(null)).toBeNull();
+  });
+});

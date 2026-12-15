@@ -148,7 +148,7 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
               'focus-visible:shadow-focus focus-visible:outline-none',
             )}
           >
-            <Avatar initials={data.user?.initials} size={36} />
+            <Avatar initials={data.user?.initials} photoUrl={data.user?.photoUrl} size={36} />
             {/* Laptops and desktops show the name and email; tablets only the avatar. */}
             <span className="hidden items-center gap-3 lg:flex">
               <span className="flex max-w-[180px] min-w-0 flex-col">

@@ -91,9 +91,17 @@ export type Profession = {
   categoryId: string;
 };
 
+/** Settings › Profile "About you": plain text, trimmed, no HTML (checked by the API too). */
+export const ABOUT_MAX = 300;
+
 export type ProfessionAnswer = {
   professionId: string | null;
   educationLevelId: string | null;
+  /**
+   * Settings › Profile "About you", shown on the candidate's Find partners profile. The
+   * onboarding step leaves it out, which keeps the saved text; null or empty clears it.
+   */
+  about?: string | null;
 };
 
 export type ExamChoice = {
@@ -198,6 +206,8 @@ export type OnboardingProgress = {
   /** The candidate finished onboarding (they may still add a photo). */
   isFinished: boolean;
   hasPhoto: boolean;
+  /** The candidate's own photo (512 px WebP), for the app shell and Settings; null without one. */
+  photoUrl?: string | null;
 };
 
 export type PartnerMatch = {
@@ -246,4 +256,6 @@ export type OnboardingApi = {
   listLanguages(): Promise<readonly Language[]>;
 
   uploadPhoto(file: File): Promise<OnboardingProgress>;
+  /** Settings › Profile photo › Remove: back to initials everywhere. */
+  removePhoto(): Promise<OnboardingProgress>;
 };

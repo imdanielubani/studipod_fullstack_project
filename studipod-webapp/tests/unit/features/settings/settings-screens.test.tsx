@@ -7,11 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as PartnersApiModule from '@/features/matching/api';
 import { BlockedUsers } from '@/features/settings/components/sections/blocked-users';
 import { DeleteAccount } from '@/features/settings/components/sections/delete-account';
-import { DownloadData } from '@/features/settings/components/sections/download-data';
-import { PersonalInformation } from '@/features/settings/components/sections/personal-information';
 import { PrivacySettings } from '@/features/settings/components/sections/privacy-settings';
 import { ProfileSettings } from '@/features/settings/components/sections/profile-settings';
-import { SecuritySettings } from '@/features/settings/components/sections/security-settings';
 import { TermsSettings } from '@/features/settings/components/sections/terms-settings';
 import { SettingsHome } from '@/features/settings/components/settings-page';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
@@ -63,63 +60,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('Personal information', () => {
-  it('saves the names and shows the toast', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
-    const save = screen.getByRole('button', { name: 'Save changes' });
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Danny' } });
-    expect(screen.getByText('Shown as “Danny Ubani”')).toBeTruthy();
-    fireEvent.click(save);
-    await waitFor(() => expect(lastToast()?.title).toBe('Changes saved'));
-    expect(useSettingsStore.getState().personal.firstName).toBe('Danny');
-  });
-
-  it('asks for a first name', () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: '  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(screen.getByText('Enter your first name.')).toBeTruthy();
-    expect(notifySuccess).not.toHaveBeenCalled();
-  });
-
-  it('fails the first save in the error preview, then Try again works', async () => {
-    renderWithIntl(<PersonalInformation preview="error" />);
-    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Ubani-Smith' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/3ST9-25/)).toBeTruthy();
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(lastToast()?.title).toBe('Changes saved'));
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('changes the email only after confirmation', async () => {
-    renderWithIntl(<PersonalInformation preview="default" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change your email' });
-    fireEvent.change(within(dialog).getByLabelText('New email'), { target: { value: 'nope' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send link' }));
-    expect(within(dialog).getByText('Enter a valid email address.')).toBeTruthy();
-    expect(within(dialog).getByText('Enter your password.')).toBeTruthy();
-
-    fireEvent.change(within(dialog).getByLabelText('New email'), {
-      target: { value: 'daniel.ubani@gmail.com' },
-    });
-    fireEvent.change(within(dialog).getByLabelText('Your password'), {
-      target: { value: 'secret' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send link' }));
-    await waitFor(() => expect(lastToast()?.title).toBe('Check your new inbox'));
-    expect(useSettingsStore.getState().personal.email).toBe('daniel.ubani@nhs.net');
-    expect(screen.getByText('Waiting')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }));
-    expect(useSettingsStore.getState().personal.pendingEmail).toBeNull();
-  });
-});
-
 describe('Profile', () => {
-  it('clears the profession when the category changes', async () => {
+  it('clears the profession when the category changes (built-in sample)', async () => {
+    // Without an API Settings keeps the sample; with one it reads the saved answers
+    // (profile-location-live.test.tsx).
+    vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', '');
+    vi.stubEnv('NEXT_PUBLIC_API_URL', '');
     renderWithIntl(<ProfileSettings preview="default" />);
     expect(screen.getByText('Your profile is 90% complete')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Category/ }));
@@ -131,37 +77,6 @@ describe('Profile', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(screen.getByText('Choose a profession.')).toBeTruthy();
-  });
-});
-
-describe('Password & security', () => {
-  it('logs out one device', async () => {
-    renderWithIntl(<SecuritySettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'Log out of StudiPod app on iPhone' }));
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Log out of StudiPod app on iPhone?',
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log out' }));
-    await waitFor(() => expect(lastToast()?.title).toBe('Logged out of iPhone'));
-    expect(useSettingsStore.getState().security.devices.map((device) => device.id)).toEqual([
-      'chrome-mac',
-      'edge-windows',
-    ]);
-  });
-
-  it('turns on two-step verification with a 6-digit code', async () => {
-    renderWithIntl(<SecuritySettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Turn on two-step verification' });
-    const code = within(dialog).getByLabelText('6-digit code from the app');
-    fireEvent.change(code, { target: { value: '48a2' } });
-    expect((code as HTMLInputElement).value).toBe('482');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and turn on' }));
-    expect(within(dialog).getByText('Enter the 6-digit code from the app.')).toBeTruthy();
-    fireEvent.change(code, { target: { value: '482913' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and turn on' }));
-    await waitFor(() => expect(lastToast()?.title).toBe('Two-step verification is on'));
-    expect(useSettingsStore.getState().security.isTwoStepOn).toBe(true);
   });
 });
 
@@ -207,20 +122,6 @@ describe('Blocked users', () => {
   it('shows the empty state', () => {
     renderWithIntl(<BlockedUsers preview="empty" />);
     expect(screen.getByText('You haven’t blocked anyone')).toBeTruthy();
-  });
-});
-
-describe('Download your data', () => {
-  it('requests the file, then shows it is being prepared', async () => {
-    renderWithIntl(<DownloadData preview="default" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Request my data' }));
-    expect(await screen.findByText('Preparing your file')).toBeTruthy();
-    expect(lastToast()?.title).toBe('Request received');
-  });
-
-  it('offers the ready file in the ready preview', () => {
-    renderWithIntl(<DownloadData preview="ready" />);
-    expect(screen.getByText(/studipod-data-daniel-ubani\.zip · 4\.2 MB/)).toBeTruthy();
   });
 });
 

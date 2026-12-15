@@ -293,7 +293,9 @@ function ProfileBody({
 
           {profile.about ? (
             <Section title={t('profile.about')}>
-              <p className="text-body-md text-fg-secondary">{profile.about}</p>
+              <p className="text-body-md break-words whitespace-pre-line text-fg-secondary">
+                {profile.about}
+              </p>
             </Section>
           ) : null}
 

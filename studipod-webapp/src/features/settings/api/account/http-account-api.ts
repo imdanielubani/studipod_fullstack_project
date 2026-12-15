@@ -1,0 +1,161 @@
+import { z } from 'zod';
+
+import { signInWithApple } from '@/features/authentication/api/firebase-sign-in';
+import { signInWithGoogle } from '@/features/authentication/api/google-sign-in';
+import { candidateSchema, withAccessToken } from '@/features/authentication/api/session-request';
+import type { SsoProvider } from '@/features/authentication/api/contract';
+import { apiRequest } from '@/lib/api/http-client';
+import { useSessionStore } from '@/stores/session-store';
+
+import {
+  DATA_EXPORT_STATES,
+  type Account,
+  type AccountApi,
+  type DataExport,
+  type DeviceSession,
+  type PendingEmail,
+  type SignInMethods,
+} from './contract';
+
+/** Account settings routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
+export const ACCOUNT_ENDPOINTS = {
+  account: '/account',
+  emailChange: '/account/email-change',
+  resendEmailChange: '/account/email-change/resend',
+  confirmEmailChange: '/account/email-change/confirm',
+  password: '/account/password',
+  forgotPassword: '/auth/password/forgot',
+  sessions: '/account/sessions',
+  session: (id: string) => `/account/sessions/${encodeURIComponent(id)}`,
+  signOutOthers: '/account/sessions/sign-out-others',
+  signInMethods: '/account/sign-in-methods',
+  link: (provider: SsoProvider) => `/account/sign-in-methods/${provider}`,
+  identity: (id: string) => `/account/sign-in-methods/${encodeURIComponent(id)}`,
+  dataExport: '/account/data-export',
+} as const;
+
+const iso = z.iso.datetime({ offset: true });
+
+const pendingEmailSchema: z.ZodType<PendingEmail> = z.object({
+  email: z.string(),
+  sentAt: iso,
+  expiresAt: iso,
+  resendAvailableAt: iso,
+});
+
+export const accountSchema: z.ZodType<Account> = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string(),
+  emailVerified: z.boolean(),
+  mobile: z.string().nullable(),
+  homeCountry: z.string().nullable(),
+  pendingEmail: pendingEmailSchema.nullable(),
+  hasPassword: z.boolean(),
+  passwordChangedAt: iso.nullable(),
+  candidate: candidateSchema,
+});
+
+const deviceSchema: z.ZodType<DeviceSession> = z.object({
+  id: z.string().min(1),
+  device: z.string(),
+  kind: z.enum(['DESKTOP', 'MOBILE', 'TABLET']),
+  location: z.string().nullable(),
+  signedInAt: iso,
+  lastActiveAt: iso,
+  isActiveNow: z.boolean(),
+  isCurrent: z.boolean(),
+});
+
+export const signInMethodsSchema: z.ZodType<SignInMethods> = z.object({
+  email: z.string(),
+  hasPassword: z.boolean(),
+  linked: z.array(
+    z.object({
+      id: z.string().min(1),
+      provider: z.enum(['google', 'apple']),
+      email: z.string(),
+      linkedAt: iso,
+      lastUsedAt: iso,
+    }),
+  ),
+});
+
+export const dataExportSchema: z.ZodType<DataExport> = z.object({
+  status: z.enum(DATA_EXPORT_STATES),
+  requestedAt: iso.nullable(),
+  readyAt: iso.nullable(),
+  expiresAt: iso.nullable(),
+  sizeBytes: z.number().int().nonnegative().nullable(),
+  nextRequestAt: iso.nullable(),
+  download: z.object({ url: z.url(), expiresAt: iso }).nullable(),
+});
+
+/** Opens a provider's pop-up and returns what the API verifies (the same as log in). */
+export type ProviderProof = (provider: SsoProvider, signal: AbortSignal) => Promise<string>;
+
+const PROVIDER_PROOF: ProviderProof = (provider, signal) =>
+  provider === 'google' ? signInWithGoogle(signal) : signInWithApple(signal);
+
+export function createHttpAccountApi(
+  baseUrl: string,
+  proof: ProviderProof = PROVIDER_PROOF,
+): AccountApi {
+  const send = <T>(
+    path: string,
+    schema: z.ZodType<T> | null,
+    options: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
+  ) =>
+    withAccessToken(baseUrl, (accessToken) =>
+      apiRequest(baseUrl, path, { schema, accessToken, ...options }),
+    ) as Promise<T>;
+
+  return {
+    getAccount: () => send(ACCOUNT_ENDPOINTS.account, accountSchema),
+    updateAccount: (change) =>
+      send(ACCOUNT_ENDPOINTS.account, accountSchema, { method: 'PATCH', body: change }),
+    requestEmailChange: (input) =>
+      send(ACCOUNT_ENDPOINTS.emailChange, pendingEmailSchema, { method: 'POST', body: input }),
+    resendEmailChange: () =>
+      send(ACCOUNT_ENDPOINTS.resendEmailChange, pendingEmailSchema, { method: 'POST' }),
+    cancelEmailChange: () => send(ACCOUNT_ENDPOINTS.emailChange, null, { method: 'DELETE' }),
+    // Works signed out too; a signed-in device sends its token so it stays logged in.
+    confirmEmailChange: (token) =>
+      apiRequest(baseUrl, ACCOUNT_ENDPOINTS.confirmEmailChange, {
+        method: 'POST',
+        schema: z.object({ email: z.string(), sessionsEnded: z.number() }),
+        body: { token },
+        accessToken: useSessionStore.getState().session?.accessToken,
+      }),
+    changePassword: (input) =>
+      send(
+        ACCOUNT_ENDPOINTS.password,
+        z.object({ passwordChangedAt: iso, sessionsEnded: z.number() }),
+        { method: 'POST', body: input },
+      ),
+    sendSetPasswordLink: (email) =>
+      apiRequest(baseUrl, ACCOUNT_ENDPOINTS.forgotPassword, {
+        method: 'POST',
+        schema: null,
+        body: { email },
+      }),
+    listDevices: () => send(ACCOUNT_ENDPOINTS.sessions, z.array(deviceSchema)),
+    logOutDevice: (id) => send(ACCOUNT_ENDPOINTS.session(id), null, { method: 'DELETE' }),
+    logOutOtherDevices: () =>
+      send(ACCOUNT_ENDPOINTS.signOutOthers, z.object({ ended: z.number() }), { method: 'POST' }),
+    signInMethods: () => send(ACCOUNT_ENDPOINTS.signInMethods, signInMethodsSchema),
+    connect: async (provider, signal) => {
+      const token = await proof(provider, signal);
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      return send(ACCOUNT_ENDPOINTS.link(provider), signInMethodsSchema, {
+        method: 'POST',
+        body: provider === 'google' ? { code: token } : { idToken: token },
+      });
+    },
+    disconnect: (id) =>
+      send(ACCOUNT_ENDPOINTS.identity(id), signInMethodsSchema, { method: 'DELETE' }),
+    dataExport: () => send(ACCOUNT_ENDPOINTS.dataExport, dataExportSchema),
+    requestDataExport: () =>
+      send(ACCOUNT_ENDPOINTS.dataExport, dataExportSchema, { method: 'POST' }),
+  };
+}

@@ -119,7 +119,7 @@ export function UserSheet({ open, onClose, onLogOut, data }: SheetProps & { data
       contentClassName="gap-3 px-4 pb-[max(32px,env(safe-area-inset-bottom))]"
     >
       <div className="flex h-12 items-center gap-3">
-        <Avatar initials={data.user?.initials} size={48} />
+        <Avatar initials={data.user?.initials} photoUrl={data.user?.photoUrl} size={48} />
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 id={titleId} className="truncate text-h4 font-semibold text-fg">
             {data.user?.name || t('Account.menuLabel')}

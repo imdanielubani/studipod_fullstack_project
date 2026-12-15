@@ -6,73 +6,75 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
-import { formatDay, isoDay, parseDay, type Device } from '../../lib/sample-settings';
+import type { Account, DeviceSession } from '../../api/account';
+import {
+  useAccount,
+  useDevices,
+  useLogOutDevice,
+  useLogOutOtherDevices,
+  useSendSetPasswordLink,
+} from '../../hooks/use-account';
+import { formatWhen, placeOf } from '../../lib/account-format';
+import { formatDay } from '../../lib/sample-settings';
 import { useSettingsStore } from '../../lib/settings-store';
+import { AsyncConfirmPopup } from '../dialogs/async-confirm-popup';
 import { ChangePasswordDialog } from '../dialogs/change-password-dialog';
-import { ConfirmPopup, useLastValue } from '../dialogs/popup';
+import { useLastValue } from '../dialogs/popup';
 import { TurnOffTwoStepDialog } from '../dialogs/turn-off-two-step-dialog';
 import { TwoStepDialog } from '../dialogs/two-step-dialog';
-import { Hint, Pill, SettingRow, SettingsCard, TextButton, useSettingsToast } from '../settings-ui';
+import {
+  Hint,
+  Note,
+  Pill,
+  SettingRow,
+  SettingsCard,
+  SettingsSkeleton,
+  TextButton,
+  useSettingsToast,
+} from '../settings-ui';
+import { LoadFailed } from './load-failed';
 
 type Open = 'password' | 'two-step' | 'two-step-off' | 'others' | null;
 
 /**
- * Password & security (design "Settings — password & security"): the password, two-step
- * verification, and every device that is logged in, each with Log out.
+ * Password & security (design "Settings — password & security"): the password (or, for
+ * accounts that log in with Google or Apple, a link to set one), two-step verification, and
+ * every device that is logged in, each with Log out. Devices come from the account's sessions.
  */
 export function SecuritySettings() {
   const t = useTranslations('Settings.Security');
-  const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
-  const security = useSettingsStore((state) => state.security);
+  const account = useAccount();
+  const isTwoStepOn = useSettingsStore((state) => state.security.isTwoStepOn);
   const update = useSettingsStore((state) => state.update);
-  const devicesTitleId = useId();
   const [open, setOpen] = useState<Open>(null);
-  const [deviceToLogOut, setDeviceToLogOut] = useState<Device | null>(null);
-  const shownDevice = useLastValue(deviceToLogOut);
   const close = () => setOpen(null);
-  const others = security.devices.filter((device) => device.lastActive !== null);
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsCard>
-        <SettingRow
-          title={t('passwordTitle')}
-          description={t('passwordChanged', {
-            date: formatDay(parseDay(security.passwordChangedOn), {
-              withYear: true,
-              withWeekday: false,
-            }),
-          })}
-          action={
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setOpen('password')}
-              aria-haspopup="dialog"
-            >
-              {t('changePassword')}
-            </Button>
-          }
-          className="max-sm:flex-wrap"
-        />
-      </SettingsCard>
+      {account.isPending ? (
+        <SettingsSkeleton />
+      ) : account.isError ? (
+        <LoadFailed onRetry={() => void account.refetch()} />
+      ) : (
+        <PasswordCard account={account.data} onChange={() => setOpen('password')} />
+      )}
 
       <SettingsCard>
         <SettingRow
           title={
             <span className="flex flex-wrap items-center gap-2">
               {t('twoStepTitle')}
-              {security.isTwoStepOn ? (
+              {isTwoStepOn ? (
                 <Pill tone="success" icon="check">
                   {t('on')}
                 </Pill>
               ) : null}
             </span>
           }
-          description={security.isTwoStepOn ? t('twoStepOn') : t('twoStepOff')}
+          description={isTwoStepOn ? t('twoStepOn') : t('twoStepOff')}
           action={
-            security.isTwoStepOn ? (
+            isTwoStepOn ? (
               <Button
                 variant="secondary"
                 size="md"
@@ -91,34 +93,17 @@ export function SecuritySettings() {
         />
       </SettingsCard>
 
-      <SettingsCard
-        title={t('devicesTitle')}
-        titleId={devicesTitleId}
-        aside={
-          others.length > 0 ? (
-            <TextButton tone="danger" onClick={() => setOpen('others')} aria-haspopup="dialog">
-              {t('logOutOthers')}
-            </TextButton>
-          ) : null
-        }
-      >
-        <ul aria-labelledby={devicesTitleId} className="-my-1 flex flex-col">
-          {security.devices.map((device) => (
-            <DeviceRow key={device.id} device={device} onLogOut={() => setDeviceToLogOut(device)} />
-          ))}
-        </ul>
-        <Hint className="border-t border-line pt-3">{t('footer')}</Hint>
-      </SettingsCard>
+      <DevicesCard
+        isLogOutOthersOpen={open === 'others'}
+        onLogOutOthers={() => setOpen('others')}
+        onClose={close}
+      />
 
       <ChangePasswordDialog
         open={open === 'password'}
         onCancel={close}
         onChanged={() => {
           close();
-          update('security', {
-            passwordChangedOn: isoDay(new Date()),
-            devices: security.devices.filter((device) => device.lastActive === null),
-          });
           toast('settings-password', t('ChangePassword.doneTitle'), t('ChangePassword.doneBody'));
         }}
       />
@@ -140,72 +125,237 @@ export function SecuritySettings() {
           toast('settings-two-step', t('TurnOff.doneTitle'), t('TurnOff.doneBody'));
         }}
       />
-      <ConfirmPopup
-        open={open === 'others'}
-        title={t('LogOutOthers.title')}
-        description={t('LogOutOthers.body')}
-        cancelLabel={tc('cancel')}
-        confirmLabel={t('LogOutOthers.submit')}
-        tone="danger"
-        onCancel={close}
-        onConfirm={() => {
-          close();
-          update('security', {
-            devices: security.devices.filter((device) => device.lastActive === null),
-          });
-          toast('settings-devices', t('LogOutOthers.doneTitle'), t('LogOutOthers.doneBody'));
-        }}
-      />
-      <ConfirmPopup
-        open={deviceToLogOut !== null}
-        title={t('LogOutDevice.title', { device: shownDevice?.name ?? '' })}
-        description={t('LogOutDevice.body')}
-        cancelLabel={tc('cancel')}
-        confirmLabel={t('LogOutDevice.submit')}
-        tone="danger"
-        onCancel={() => setDeviceToLogOut(null)}
-        onConfirm={() => {
-          const device = deviceToLogOut;
-          setDeviceToLogOut(null);
-          if (!device) return;
-          update('security', {
-            devices: security.devices.filter((entry) => entry.id !== device.id),
-          });
-          toast(
-            'settings-devices',
-            t('LogOutDevice.doneTitle', { device: device.shortName }),
-            t('LogOutDevice.doneBody'),
-          );
-        }}
-      />
     </div>
   );
 }
 
-function DeviceRow({ device, onLogOut }: { device: Device; onLogOut: () => void }) {
+function PasswordCard({ account, onChange }: { account: Account; onChange: () => void }) {
   const t = useTranslations('Settings.Security');
-  const isCurrent = device.lastActive === null;
+  const setLink = useSendSetPasswordLink();
+  const [isSent, setIsSent] = useState(false);
+
+  if (!account.hasPassword) {
+    return (
+      <SettingsCard>
+        <SettingRow
+          title={t('passwordTitle')}
+          description={t('noPasswordBody')}
+          action={
+            <Button
+              variant="secondary"
+              size="md"
+              isLoading={setLink.isPending}
+              loadingLabel={t('setPasswordSending')}
+              disabled={isSent}
+              onClick={() => setLink.mutate(account.email, { onSuccess: () => setIsSent(true) })}
+            >
+              {t('setPassword')}
+            </Button>
+          }
+          className="max-sm:flex-wrap"
+        />
+        {isSent ? (
+          <Note tone="success" icon="check-circle" title={t('setPasswordSentTitle')}>
+            <span role="status">{t('setPasswordSentBody', { email: account.email })}</span>
+          </Note>
+        ) : setLink.isError ? (
+          <Note tone="warning" icon="alert">
+            <span role="alert">{t('setPasswordFailed')}</span>
+          </Note>
+        ) : null}
+      </SettingsCard>
+    );
+  }
+
   return (
-    <li className="flex animate-fade-in items-center gap-3 border-line py-3 not-first:border-t">
+    <SettingsCard>
+      <SettingRow
+        title={t('passwordTitle')}
+        description={
+          account.passwordChangedAt
+            ? t('passwordChanged', {
+                date: formatDay(new Date(account.passwordChangedAt), {
+                  withYear: true,
+                  withWeekday: false,
+                }),
+              })
+            : t('passwordNeverChanged')
+        }
+        action={
+          <Button variant="secondary" size="md" onClick={onChange} aria-haspopup="dialog">
+            {t('changePassword')}
+          </Button>
+        }
+        className="max-sm:flex-wrap"
+      />
+    </SettingsCard>
+  );
+}
+
+function DevicesCard({
+  isLogOutOthersOpen,
+  onLogOutOthers,
+  onClose,
+}: {
+  isLogOutOthersOpen: boolean;
+  onLogOutOthers: () => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations('Settings.Security');
+  const tc = useTranslations('Settings.Common');
+  const toast = useSettingsToast();
+  const devicesTitleId = useId();
+  const devices = useDevices();
+  const logOutOne = useLogOutDevice();
+  const logOutOthers = useLogOutOtherDevices();
+  const [deviceToLogOut, setDeviceToLogOut] = useState<DeviceSession | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const shownDevice = useLastValue(deviceToLogOut);
+  const others = (devices.data ?? []).filter((device) => !device.isCurrent);
+
+  return (
+    <>
+      <SettingsCard
+        title={t('devicesTitle')}
+        titleId={devicesTitleId}
+        aside={
+          others.length > 0 ? (
+            <TextButton tone="danger" onClick={onLogOutOthers} aria-haspopup="dialog">
+              {t('logOutOthers')}
+            </TextButton>
+          ) : null
+        }
+      >
+        {devices.isPending ? (
+          <span
+            aria-hidden
+            className="block h-[132px] w-full rounded-xl bg-subtle motion-safe:animate-pulse"
+          />
+        ) : devices.isError ? (
+          <LoadFailed onRetry={() => void devices.refetch()} />
+        ) : (
+          <ul aria-labelledby={devicesTitleId} className="-my-1 flex flex-col">
+            {devices.data.map((device, index) => (
+              <DeviceRow
+                key={device.id}
+                device={device}
+                index={index}
+                onLogOut={() => {
+                  setProblem(null);
+                  setDeviceToLogOut(device);
+                }}
+              />
+            ))}
+          </ul>
+        )}
+        <Hint className="border-t border-line pt-3">{t('footer')}</Hint>
+      </SettingsCard>
+
+      <AsyncConfirmPopup
+        open={isLogOutOthersOpen}
+        title={t('LogOutOthers.title')}
+        description={t('LogOutOthers.body')}
+        cancelLabel={tc('cancel')}
+        confirmLabel={t('LogOutOthers.submit')}
+        confirmingLabel={t('loggingOut')}
+        tone="danger"
+        isBusy={logOutOthers.isPending}
+        problem={problem}
+        onCancel={() => {
+          setProblem(null);
+          onClose();
+        }}
+        onConfirm={() =>
+          logOutOthers.mutate(undefined, {
+            onSuccess: () => {
+              onClose();
+              toast('settings-devices', t('LogOutOthers.doneTitle'), t('LogOutOthers.doneBody'));
+            },
+            onError: () => setProblem(t('logOutFailed')),
+          })
+        }
+      />
+      <AsyncConfirmPopup
+        open={deviceToLogOut !== null}
+        title={t('LogOutDevice.title', { device: shownDevice?.device ?? '' })}
+        description={t('LogOutDevice.body')}
+        cancelLabel={tc('cancel')}
+        confirmLabel={t('LogOutDevice.submit')}
+        confirmingLabel={t('loggingOut')}
+        tone="danger"
+        isBusy={logOutOne.isPending}
+        problem={problem}
+        onCancel={() => setDeviceToLogOut(null)}
+        onConfirm={() => {
+          const device = deviceToLogOut;
+          if (!device) return;
+          logOutOne.mutate(device.id, {
+            onSuccess: () => {
+              setDeviceToLogOut(null);
+              toast(
+                'settings-devices',
+                t('LogOutDevice.doneTitle', { device: device.device }),
+                t('LogOutDevice.doneBody'),
+              );
+            },
+            onError: () => setProblem(t('logOutFailed')),
+          });
+        }}
+      />
+    </>
+  );
+}
+
+/** "London · active now", "London · last active today 08:12", "Last active Mon 23 Nov". */
+function useDeviceStatus(device: DeviceSession): string {
+  const t = useTranslations('Settings.Security');
+  const place = placeOf(device.location);
+  if (device.isCurrent || device.isActiveNow) {
+    return place ? t('activeNow', { place }) : t('activeNowNoPlace');
+  }
+  const when = formatWhen(device.lastActiveAt);
+  const phrase =
+    when.kind === 'today'
+      ? t('whenToday', { time: when.text })
+      : when.kind === 'yesterday'
+        ? t('whenYesterday')
+        : when.text;
+  return place
+    ? t('lastActive', { place, when: phrase })
+    : t('lastActiveNoPlace', { when: phrase });
+}
+
+function DeviceRow({
+  device,
+  index,
+  onLogOut,
+}: {
+  device: DeviceSession;
+  index: number;
+  onLogOut: () => void;
+}) {
+  const t = useTranslations('Settings.Security');
+  const status = useDeviceStatus(device);
+  return (
+    <li
+      className="flex animate-enter items-center gap-3 border-line py-3 not-first:border-t"
+      style={{ animationDelay: `${Math.min(index, 5) * 40}ms` }}
+    >
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle text-icon-strong">
-        <ShellIcon name="video" size={18} />
+        <ShellIcon name={device.kind === 'DESKTOP' ? 'video' : 'message'} size={18} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex flex-wrap items-center gap-2 text-body-md font-medium text-fg">
-          {device.name}
-          {isCurrent ? <Pill tone="brand">{t('thisDevice')}</Pill> : null}
+          {device.device}
+          {device.isCurrent ? <Pill tone="brand">{t('thisDevice')}</Pill> : null}
         </p>
-        <p className="text-body-sm text-fg-secondary">
-          {isCurrent
-            ? t('activeNow', { place: device.place })
-            : t('lastActive', { place: device.place, when: device.lastActive ?? '' })}
-        </p>
+        <p className="text-body-sm text-fg-secondary">{status}</p>
       </div>
-      {isCurrent ? null : (
+      {device.isCurrent ? null : (
         <TextButton
           tone="danger"
           onClick={onLogOut}
-          aria-label={t('logOutDeviceLabel', { device: device.name })}
+          aria-label={t('logOutDeviceLabel', { device: device.device })}
           aria-haspopup="dialog"
         >
           {t('logOutDevice')}

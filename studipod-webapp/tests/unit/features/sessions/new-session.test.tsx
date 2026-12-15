@@ -10,6 +10,7 @@ import {
   findClash,
   initialDraft,
   parseCustomMinutes,
+  startingMinutes,
 } from '@/features/sessions/components/new-session/new-session-data';
 import { PartnerPicker } from '@/features/sessions/components/new-session/partner-picker';
 import { whoWhenProblems } from '@/features/sessions/components/new-session/who-when-step';
@@ -73,6 +74,19 @@ describe('new session helpers', () => {
     expect(parseCustomMinutes('4')).toBeNull();
     expect(parseCustomMinutes('200')).toBeNull();
     expect(parseCustomMinutes('')).toBeNull();
+  });
+
+  it('starts at the usual session length from Settings when the rules allow it', () => {
+    expect(startingMinutes(45)).toBe(45);
+    expect(startingMinutes(75)).toBe(75);
+    expect(startingMinutes(null)).toBe(60);
+    expect(startingMinutes(200)).toBe(60);
+    expect(initialDraft(null, undefined, 'scheduled', 90).minutes).toBe(90);
+    useSessionsStore.setState({
+      rules: { ...DEFAULT_BOOKING_RULES, customLength: { enabled: false, min: 5, max: 180 } },
+    });
+    expect(startingMinutes(75)).toBe(60);
+    expect(startingMinutes(30)).toBe(30);
   });
 
   it('adds minutes to a clock time', () => {

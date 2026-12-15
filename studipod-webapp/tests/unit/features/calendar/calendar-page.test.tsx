@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -381,37 +382,33 @@ describe('Calendar follows the device clock', () => {
   });
 });
 
-describe('Settings shows the Calendar’s Google connection', () => {
+describe('Settings › Connected accounts and Calendar sync', () => {
   function renderSettings() {
     return render(
-      <NextIntlClientProvider locale="en-GB" messages={messages}>
-        <ConnectedAccounts />
-      </NextIntlClientProvider>,
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <NextIntlClientProvider locale="en-GB" messages={messages}>
+          <ConnectedAccounts />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
     );
   }
 
-  it('offers Connect until Google Calendar is connected', () => {
+  // Calendar sync isn't built: Settings says Coming soon instead of a connection, whatever the
+  // Calendar sample shows.
+  it('says Google Calendar and Outlook are coming soon', () => {
     renderSettings();
-    expect(screen.getByRole('link', { name: 'Connect Google Calendar' }).getAttribute('href')).toBe(
-      '/calendar',
-    );
+    expect(screen.getAllByText('Coming soon')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'Connect Google Calendar' })).toBeNull();
   });
 
-  it('shows Connected with Manage once Calendar has connected it', () => {
+  it('never offers Manage or Reconnect, even when the Calendar sample is connected', () => {
     useCalendarStore.getState().connect(DEFAULT_SYNC_SETTINGS);
     renderSettings();
-    expect(screen.getByText('Connected · syncing your sessions')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Manage Google Calendar' }).getAttribute('href')).toBe(
-      '/calendar/sync',
-    );
-    expect(screen.getByRole('link', { name: 'Connect Microsoft Outlook' })).toBeTruthy();
-  });
-
-  it('asks to reconnect when sync has stopped', () => {
+    expect(screen.queryByRole('link', { name: 'Manage Google Calendar' })).toBeNull();
     useCalendarStore.getState().applyPreview('sync-stopped');
-    renderSettings();
-    expect(screen.getByText('Sync stopped. Reconnect to keep syncing.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Reconnect Google Calendar' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Reconnect Google Calendar' })).toBeNull();
   });
 });
 

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { phoneHeaderForPath } from '@/features/app-shell/lib/page-header';
 import { passwordErrors } from '@/features/settings/components/dialogs/change-password-dialog';
-import { exportFileName } from '@/features/settings/components/sections/download-data';
 import { formatWith } from '@/features/settings/components/sections/language-settings';
 import { photoProblem } from '@/features/settings/components/sections/profile-photo';
 import {
@@ -124,19 +123,20 @@ describe('form rules', () => {
     expect(professionsFor('tech').map((entry) => entry.label)).toContain('Software engineer');
   });
 
-  it('checks new passwords', () => {
+  it('checks new passwords against the sign-up rule', () => {
     expect(passwordErrors({ current: '', next: 'short', confirm: 'x' })).toEqual({
       current: 'currentRequired',
-      next: 'tooShort',
+      next: 'weak',
       confirm: 'mismatch',
     });
+    // Long enough but without a number or a special character.
+    expect(passwordErrors({ current: 'old', next: 'longenough', confirm: 'longenough' }).next).toBe(
+      'weak',
+    );
     expect(
-      passwordErrors({ current: 'same-password', next: 'same-password', confirm: 'same-password' })
-        .next,
+      passwordErrors({ current: 'Same#pass1', next: 'Same#pass1', confirm: 'Same#pass1' }).next,
     ).toBe('reused');
-    expect(
-      passwordErrors({ current: 'old', next: 'a-long-new-one', confirm: 'a-long-new-one' }),
-    ).toEqual({
+    expect(passwordErrors({ current: 'old', next: 'New#pass22', confirm: 'New#pass22' })).toEqual({
       current: null,
       next: null,
       confirm: null,
@@ -147,11 +147,6 @@ describe('form rules', () => {
     expect(photoProblem({ type: 'image/png', size: 1000 })).toBeNull();
     expect(photoProblem({ type: 'image/gif', size: 1000 })).toBe('type');
     expect(photoProblem({ type: 'image/jpeg', size: PHOTO_MAX_BYTES + 1 })).toBe('size');
-  });
-
-  it('names the export file after the candidate', () => {
-    expect(exportFileName('Daniel Ubani')).toBe('studipod-data-daniel-ubani.zip');
-    expect(exportFileName('  ')).toBe('studipod-data.zip');
   });
 });
 
@@ -210,8 +205,8 @@ describe('settings store', () => {
   });
 
   it('resets to the sample', () => {
-    useSettingsStore.getState().update('connected', { google: true });
+    useSettingsStore.getState().update('security', { isTwoStepOn: true });
     useSettingsStore.getState().reset();
-    expect(useSettingsStore.getState().connected).toEqual(INITIAL_SETTINGS.connected);
+    expect(useSettingsStore.getState().security).toEqual(INITIAL_SETTINGS.security);
   });
 });

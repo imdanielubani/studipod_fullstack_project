@@ -36,6 +36,7 @@ function createUnavailableOnboardingApi(): OnboardingApi {
     requestExam: unavailable,
     listLanguages: unavailable,
     uploadPhoto: unavailable,
+    removePhoto: unavailable,
   };
 }
 

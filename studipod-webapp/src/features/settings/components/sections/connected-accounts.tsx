@@ -1,30 +1,40 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import type { SsoProvider } from '@/features/authentication/api/contract';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { isApiError } from '@/lib/api/api-error';
 
-import { CALENDAR_ROUTES } from '@/features/calendar/lib/sample-calendar';
-import { useCalendarStore, type SyncStatus } from '@/features/calendar/lib/calendar-store';
-
-import { useSettingsStore } from '../../lib/settings-store';
-import { ConfirmPopup, useLastValue } from '../dialogs/popup';
+import {
+  ACCOUNT_ERROR_CODES as CODES,
+  type LinkedAccount,
+  type SignInMethods,
+} from '../../api/account';
+import {
+  useConnectProvider,
+  useDisconnectProvider,
+  useSignInMethods,
+} from '../../hooks/use-account';
+import { formatDay } from '../../lib/sample-settings';
+import { AsyncConfirmPopup } from '../dialogs/async-confirm-popup';
+import { useLastValue } from '../dialogs/popup';
 import {
   Hint,
+  Note,
   Pill,
   SettingRow,
   SettingsCard,
+  SettingsSkeleton,
   TextButton,
-  useSampleRequest,
   useSettingsToast,
 } from '../settings-ui';
+import { LoadFailed } from './load-failed';
 
-type Provider = 'apple' | 'google';
-const PROVIDER_NAMES: Record<Provider, string> = { apple: 'Apple', google: 'Google' };
+const PROVIDER_NAMES: Record<SsoProvider, string> = { apple: 'Apple', google: 'Google' };
+const PROVIDER_ICONS: Record<SsoProvider, ShellIconName> = { apple: 'user', google: 'search' };
 
 function Badge({ icon }: { icon: ShellIconName }) {
   return (
@@ -42,71 +52,160 @@ function Rows({ labelledBy, children }: { labelledBy: string; children: ReactNod
   );
 }
 
-function Row({ children }: { children: ReactNode }) {
-  return <li className="border-line py-3 not-first:border-t">{children}</li>;
+function Row({ index = 0, children }: { index?: number; children: ReactNode }) {
+  return (
+    <li
+      className="animate-enter border-line py-3 not-first:border-t"
+      style={{ animationDelay: `${index * 40}ms` }}
+    >
+      {children}
+    </li>
+  );
+}
+
+/** True while the account can still log in once this connection is removed. */
+export function canDisconnect(methods: SignInMethods, identityId: string): boolean {
+  return methods.hasPassword || methods.linked.some((entry) => entry.id !== identityId);
 }
 
 /**
- * Connected accounts (design "Settings — connected accounts"): the ways to log in (email is
- * the main one; Apple and Google can be added) and calendars, which are set up in Calendar.
+ * Connected accounts (design "Settings — connected accounts"): the ways to log in (email and
+ * password, Google, Apple), read from the account. Connecting opens the same Google or Apple
+ * pop-up as log in; disconnecting is offered only while another way to log in remains.
+ * Calendar sync isn't built yet, so calendars say Coming soon.
  */
 export function ConnectedAccounts() {
+  const t = useTranslations('Settings.Connected');
+  const calendarsTitleId = useId();
+  const methods = useSignInMethods();
+
+  return (
+    <div className="flex flex-col gap-4">
+      {methods.isPending ? (
+        <SettingsSkeleton />
+      ) : methods.isError ? (
+        <LoadFailed onRetry={() => void methods.refetch()} />
+      ) : (
+        <LogInMethods methods={methods.data} />
+      )}
+
+      <SettingsCard
+        title={t('calendarsTitle')}
+        subtitle={t('calendarsSubtitle')}
+        titleId={calendarsTitleId}
+      >
+        <Rows labelledBy={calendarsTitleId}>
+          {[t('googleCalendar'), t('outlook')].map((name, index) => (
+            <Row key={name} index={index}>
+              <SettingRow
+                leading={<Badge icon="calendar" />}
+                title={name}
+                description={t('calendarSoon')}
+                action={<Pill tone="neutral">{t('comingSoon')}</Pill>}
+              />
+            </Row>
+          ))}
+        </Rows>
+        <Hint className="border-t border-line pt-3">{t('footer')}</Hint>
+      </SettingsCard>
+    </div>
+  );
+}
+
+function LogInMethods({ methods }: { methods: SignInMethods }) {
   const t = useTranslations('Settings.Connected');
   const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
   const loginTitleId = useId();
-  const calendarsTitleId = useId();
-  const email = useSettingsStore((state) => state.personal.email);
-  const connected = useSettingsStore((state) => state.connected);
-  const googleSync = useCalendarStore((state) => state.sync);
-  const update = useSettingsStore((state) => state.update);
-  const { isBusy, run } = useSampleRequest();
-  const [connecting, setConnecting] = useState<Provider | null>(null);
-  const [toDisconnect, setToDisconnect] = useState<Provider | null>(null);
-  const shownProvider = useLastValue(toDisconnect);
-  const shownName = shownProvider ? PROVIDER_NAMES[shownProvider] : '';
+  const connect = useConnectProvider();
+  const disconnect = useDisconnectProvider();
+  const [connecting, setConnecting] = useState<SsoProvider | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [toDisconnect, setToDisconnect] = useState<LinkedAccount | null>(null);
+  const [disconnectProblem, setDisconnectProblem] = useState<string | null>(null);
+  const shown = useLastValue(toDisconnect);
+  const shownName = shown ? PROVIDER_NAMES[shown.provider] : '';
+  const abort = useRef<AbortController | null>(null);
+  // Leaving the page drops a pop-up that is still open.
+  useEffect(() => () => abort.current?.abort(), []);
 
-  const connect = (provider: Provider) => {
+  const startConnect = (provider: SsoProvider) => {
+    const name = PROVIDER_NAMES[provider];
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setProblem(null);
     setConnecting(provider);
-    run(() => {
-      setConnecting(null);
-      update('connected', { [provider]: true });
-      const name = PROVIDER_NAMES[provider];
-      toast(
-        'settings-connected',
-        t('connectedTitle', { provider: name }),
-        provider === 'apple' ? t('appleConnectedBody') : t('connectedBody', { provider: name }),
-      );
-    });
+    connect.mutate(
+      { provider, signal: controller.signal },
+      {
+        onSuccess: () => {
+          toast(
+            'settings-connected',
+            t('connectedTitle', { provider: name }),
+            provider === 'apple' ? t('appleConnectedBody') : t('connectedBody', { provider: name }),
+          );
+        },
+        onError: (error) => {
+          const code = isApiError(error) ? error.code : null;
+          // Closing the pop-up or leaving the page isn't a problem.
+          if (code === CODES.ssoCancelled) return;
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+          setProblem(
+            code === CODES.identityInUse
+              ? t('identityInUse', { provider: name })
+              : code === CODES.providerAlreadyLinked
+                ? t('providerAlreadyLinked', { provider: name })
+                : t('connectFailed', { provider: name }),
+          );
+        },
+        onSettled: () => setConnecting(null),
+      },
+    );
   };
 
-  const providerRow = (provider: Provider, icon: ShellIconName, hint: string) => {
+  const providerRow = (provider: SsoProvider, index: number) => {
     const name = PROVIDER_NAMES[provider];
-    const isOn = connected[provider];
+    const entry = methods.linked.find((linked) => linked.provider === provider);
+    const hint = provider === 'apple' ? t('appleHint') : t('notConnected');
     return (
-      <Row key={provider}>
+      <Row key={provider} index={index}>
         <SettingRow
-          leading={<Badge icon={icon} />}
+          leading={<Badge icon={PROVIDER_ICONS[provider]} />}
           title={name}
-          description={isOn ? t('connectedAs', { email }) : hint}
+          description={
+            entry
+              ? t('connectedSince', {
+                  email: entry.email,
+                  date: formatDay(new Date(entry.linkedAt), { withYear: true, withWeekday: false }),
+                })
+              : hint
+          }
           action={
-            isOn ? (
-              <TextButton
-                tone="danger"
-                onClick={() => setToDisconnect(provider)}
-                aria-label={t('disconnectLabel', { provider: name })}
-                aria-haspopup="dialog"
-              >
-                {t('disconnect')}
-              </TextButton>
+            entry ? (
+              canDisconnect(methods, entry.id) ? (
+                <TextButton
+                  tone="danger"
+                  onClick={() => {
+                    setDisconnectProblem(null);
+                    setToDisconnect(entry);
+                  }}
+                  aria-label={t('disconnectLabel', { provider: name })}
+                  aria-haspopup="dialog"
+                >
+                  {t('disconnect')}
+                </TextButton>
+              ) : (
+                <Pill tone="neutral">{t('onlyWay')}</Pill>
+              )
             ) : (
               <Button
                 variant="secondary"
                 size="md"
-                onClick={() => connect(provider)}
+                onClick={() => startConnect(provider)}
                 isLoading={connecting === provider}
                 loadingLabel={t('connecting')}
-                disabled={isBusy && connecting !== provider}
+                disabled={connecting !== null && connecting !== provider}
                 aria-label={t('connectLabel', { provider: name })}
               >
                 {t('connect')}
@@ -118,107 +217,72 @@ export function ConnectedAccounts() {
     );
   };
 
+  const otherWay = (identity: LinkedAccount): string => {
+    const other = methods.linked.find((entry) => entry.id !== identity.id);
+    if (methods.hasPassword)
+      return t('Disconnect.body', { provider: PROVIDER_NAMES[identity.provider] });
+    return t('Disconnect.bodyOther', {
+      provider: PROVIDER_NAMES[identity.provider],
+      other: other ? PROVIDER_NAMES[other.provider] : '',
+    });
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsCard title={t('loginTitle')} subtitle={t('loginSubtitle')} titleId={loginTitleId}>
-        <Rows labelledBy={loginTitleId}>
-          <Row>
-            <SettingRow
-              leading={<Badge icon="mail" />}
-              title={
-                <span className="flex flex-wrap items-center gap-2">
-                  {t('emailPassword')}
-                  <Pill tone="brand">{t('main')}</Pill>
-                </span>
-              }
-              description={email}
-            />
-          </Row>
-          {providerRow('apple', 'user', t('appleHint'))}
-          {providerRow('google', 'search', t('notConnected'))}
-        </Rows>
-      </SettingsCard>
+    <SettingsCard title={t('loginTitle')} subtitle={t('loginSubtitle')} titleId={loginTitleId}>
+      <Rows labelledBy={loginTitleId}>
+        <Row>
+          <SettingRow
+            leading={<Badge icon="mail" />}
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                {t('emailPassword')}
+                {methods.hasPassword ? <Pill tone="brand">{t('main')}</Pill> : null}
+              </span>
+            }
+            description={methods.hasPassword ? methods.email : t('passwordNotSet')}
+          />
+        </Row>
+        {providerRow('apple', 1)}
+        {providerRow('google', 2)}
+      </Rows>
+      {problem ? (
+        <Note tone="warning" icon="alert">
+          <span role="alert">{problem}</span>
+        </Note>
+      ) : null}
 
-      <SettingsCard
-        title={t('calendarsTitle')}
-        subtitle={t('calendarsSubtitle')}
-        titleId={calendarsTitleId}
-      >
-        <Rows labelledBy={calendarsTitleId}>
-          <CalendarRow name={t('googleCalendar')} status={googleSync} />
-          <CalendarRow name={t('outlook')} status="off" />
-        </Rows>
-        <Hint className="border-t border-line pt-3">{t('footer')}</Hint>
-      </SettingsCard>
-
-      <ConfirmPopup
+      <AsyncConfirmPopup
         open={toDisconnect !== null}
         title={t('Disconnect.title', { provider: shownName })}
-        description={t('Disconnect.body', { provider: shownName })}
+        description={shown ? otherWay(shown) : ''}
         cancelLabel={tc('cancel')}
         confirmLabel={t('Disconnect.submit')}
+        confirmingLabel={t('disconnecting')}
         tone="danger"
+        isBusy={disconnect.isPending}
+        problem={disconnectProblem}
         onCancel={() => setToDisconnect(null)}
         onConfirm={() => {
-          const provider = toDisconnect;
-          setToDisconnect(null);
-          if (!provider) return;
-          update('connected', { [provider]: false });
-          toast(
-            'settings-connected',
-            t('Disconnect.doneTitle', { provider: PROVIDER_NAMES[provider] }),
-            t('Disconnect.doneBody'),
-          );
+          const identity = toDisconnect;
+          if (!identity) return;
+          disconnect.mutate(identity.id, {
+            onSuccess: () => {
+              setToDisconnect(null);
+              toast(
+                'settings-connected',
+                t('Disconnect.doneTitle', { provider: PROVIDER_NAMES[identity.provider] }),
+                t('Disconnect.doneBody'),
+              );
+            },
+            onError: (error) =>
+              setDisconnectProblem(
+                isApiError(error) && error.code === CODES.lastSignInMethod
+                  ? t('onlyWayBody')
+                  : t('disconnectFailed'),
+              ),
+          });
         }}
       />
-    </div>
-  );
-}
-
-/**
- * A calendar under Calendars. Calendars are set up in Calendar, so the row shows the
- * connection made there: Connect, Manage once it syncs, or Reconnect when sync stopped.
- */
-function CalendarRow({ name, status }: { name: string; status: SyncStatus }) {
-  const t = useTranslations('Settings.Connected');
-  const link = {
-    off: {
-      href: SHELL_ROUTES.calendar,
-      text: t('connect'),
-      label: t('connectLabel', { provider: name }),
-    },
-    connected: {
-      href: CALENDAR_ROUTES.sync,
-      text: t('manage'),
-      label: t('manageLabel', { provider: name }),
-    },
-    stopped: {
-      href: CALENDAR_ROUTES.sync,
-      text: t('reconnect'),
-      label: t('reconnectLabel', { provider: name }),
-    },
-  }[status];
-  const description = {
-    off: t('notConnected'),
-    connected: t('calendarConnected'),
-    stopped: <span className="text-danger-fg">{t('calendarStopped')}</span>,
-  }[status];
-  return (
-    <Row>
-      <SettingRow
-        leading={<Badge icon="calendar" />}
-        title={name}
-        description={description}
-        action={
-          <Link
-            href={link.href}
-            aria-label={link.label}
-            className="shrink-0 rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-          >
-            {link.text}
-          </Link>
-        }
-      />
-    </Row>
+    </SettingsCard>
   );
 }

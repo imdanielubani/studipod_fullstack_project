@@ -1,68 +1,60 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
-import { TextField } from '@/components/ui/text-field';
-import { ShellIcon } from '@/features/app-shell/components/shell-icon';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { CustomLengthDialog } from '@/features/onboarding/components/study-style/custom-length-dialog';
-import { cn } from '@/lib/utilities/cn';
 
+import { isLiveProfile } from '../../hooks/use-own-profile';
 import {
-  ABOUT_MAX,
   CATEGORIES,
   EDUCATION_LEVELS,
-  PARTNER_LEVELS,
-  SESSION_LENGTHS,
   STUDY_LANGUAGES,
   examLabel,
   labelOf,
   professionsFor,
-  type Option,
-  type PartnerLevel,
   type SettingsPreview,
 } from '../../lib/sample-settings';
 import { profileCompletion, useSettingsStore, type Profile } from '../../lib/settings-store';
 import {
   FormActions,
-  Hint,
   SaveErrorBanner,
   SettingsCard,
-  TextButton,
   useSaveFlow,
   useSettingsToast,
 } from '../settings-ui';
+import {
+  AboutField,
+  CompletionCard,
+  ExamField,
+  PartnerLevelField,
+  SessionLengthField,
+  toOptions,
+} from './profile-fields';
 import { ProfilePhoto } from './profile-photo';
+import { LiveProfileSettings } from './profile-settings-live';
 
 type Draft = Omit<Profile, 'photoUrl'>;
-const CUSTOM = 'custom';
 
 const draftOf = ({ photoUrl: _photo, ...rest }: Profile): Draft => rest;
 
-const toOptions = (options: readonly Option[]) =>
-  options.map((option) => ({
-    value: option.id,
-    label: option.label,
-    shortLabel: option.shortLabel,
-  }));
-
 /**
  * Profile (design "Settings — profile"): how complete the card is, the photo, then what
- * partners see and match on. Changing category clears the profession, so the candidate
- * picks one from the new category.
+ * partners see and match on. With an API everything is read from and saved to the
+ * candidate's onboarding answers (`LiveProfileSettings`); the built-in sample keeps its
+ * example values in memory.
  */
 export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
+  return isLiveProfile() ? <LiveProfileSettings /> : <SampleProfileSettings preview={preview} />;
+}
+
+/** The built-in sample (no API): a chosen photo only previews in this browser. */
+function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
   const t = useTranslations('Settings.Profile');
   const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
   const titleId = useId();
-  const sessionLabelId = useId();
-  const partnerLabelId = useId();
   const saved = useSettingsStore((state) => state.profile);
   const personal = useSettingsStore((state) => state.personal);
   const update = useSettingsStore((state) => state.update);
@@ -91,9 +83,14 @@ export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
-  const setPhoto = (photoUrl: string | null) => {
-    update('profile', { photoUrl });
-    if (photoUrl) toast('settings-photo', t('photoAddedTitle'), t('photoAddedBody'));
+  const choosePhoto = (file: File) => {
+    if (saved.photoUrl) URL.revokeObjectURL(saved.photoUrl);
+    update('profile', { photoUrl: URL.createObjectURL(file) });
+    toast('settings-photo', t('photoAddedTitle'), t('photoAddedBody'));
+  };
+  const removePhoto = () => {
+    if (saved.photoUrl) URL.revokeObjectURL(saved.photoUrl);
+    update('profile', { photoUrl: null });
   };
 
   const submit = (event: FormEvent) => {
@@ -102,14 +99,6 @@ export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
     if (!draft.professionId) return;
     save();
   };
-
-  const sessionOptions = [
-    ...SESSION_LENGTHS.map((minutes) => ({
-      value: String(minutes),
-      label: t('minutes', { minutes }),
-    })),
-    { value: CUSTOM, label: t('custom') },
-  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -123,7 +112,8 @@ export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
         <ProfilePhoto
           photoUrl={saved.photoUrl}
           initials={initials}
-          onChange={setPhoto}
+          onChoose={choosePhoto}
+          onRemove={removePhoto}
           inputRef={photoInputRef}
         />
 
@@ -190,60 +180,19 @@ export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
               onChange={(educationId) => set('educationId', educationId)}
               className="@md:flex-1"
             />
-            <div className="flex flex-col gap-1.5 @md:flex-1">
-              <TextField
-                appearance="outline"
-                label={t('exam')}
-                value={examLabel()}
-                readOnly
-                disabled
-              />
-              <Hint>
-                {t('examHintLead')}{' '}
-                <Link href={SHELL_ROUTES.myExams} className="font-medium text-link hover:underline">
-                  {t('examHintLink')}
-                </Link>
-              </Hint>
-            </div>
+            <ExamField label={examLabel()} />
           </div>
 
           <AboutField value={draft.about} onChange={(about) => set('about', about)} />
 
-          <div className="flex flex-col gap-2">
-            <span id={sessionLabelId} className="text-body-md font-medium text-fg">
-              {t('sessionLength')}
-            </span>
-            <SegmentedControl
-              labelledBy={sessionLabelId}
-              options={sessionOptions}
-              value={draft.isCustomLength ? CUSTOM : String(draft.sessionLength)}
-              onChange={(value) => {
-                if (value === CUSTOM) {
-                  setIsCustomOpen(true);
-                  return;
-                }
-                setDraft((current) => ({
-                  ...current,
-                  sessionLength: Number(value),
-                  isCustomLength: false,
-                }));
-              }}
-            />
-            {draft.isCustomLength ? (
-              <p className="flex animate-fade-in items-center gap-2 text-caption text-fg-secondary">
-                {t('customSet', { minutes: draft.sessionLength })}
-                <TextButton
-                  className="text-caption"
-                  aria-label={t('customChangeLabel', { minutes: draft.sessionLength })}
-                  onClick={() => setIsCustomOpen(true)}
-                >
-                  {t('customChange')}
-                </TextButton>
-              </p>
-            ) : (
-              <Hint>{t('sessionHint')}</Hint>
-            )}
-          </div>
+          <SessionLengthField
+            minutes={draft.sessionLength}
+            isCustom={draft.isCustomLength}
+            onPreset={(sessionLength) =>
+              setDraft((current) => ({ ...current, sessionLength, isCustomLength: false }))
+            }
+            onOpenCustom={() => setIsCustomOpen(true)}
+          />
 
           <div className="flex flex-col gap-4 @md:flex-row">
             <SelectField
@@ -257,21 +206,10 @@ export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
               onChange={(studyLanguage) => set('studyLanguage', studyLanguage)}
               className="@md:flex-1"
             />
-            <div className="flex flex-col gap-2 @md:flex-1">
-              <span id={partnerLabelId} className="text-body-md font-medium text-fg">
-                {t('partnerLevel')}
-              </span>
-              <SegmentedControl
-                labelledBy={partnerLabelId}
-                options={PARTNER_LEVELS.map((level) => ({
-                  value: level,
-                  label: t(`partnerLevels.${level}`),
-                }))}
-                value={draft.partnerLevel}
-                onChange={(level: PartnerLevel) => set('partnerLevel', level)}
-                className="[&_label]:text-caption"
-              />
-            </div>
+            <PartnerLevelField
+              value={draft.partnerLevel}
+              onChange={(level) => set('partnerLevel', level)}
+            />
           </div>
 
           <FormActions
@@ -295,65 +233,6 @@ export function ProfileSettings({ preview }: { preview: SettingsPreview }) {
           setIsCustomOpen(false);
         }}
       />
-    </div>
-  );
-}
-
-function CompletionCard({ percent, onAddPhoto }: { percent: number; onAddPhoto: () => void }) {
-  const t = useTranslations('Settings.Profile');
-  return (
-    <SettingsCard tone="brand" className="animate-enter">
-      <div className="flex flex-col gap-3 @md:flex-row @md:items-center">
-        <div
-          role="img"
-          aria-label={t('completion', { percent })}
-          className="grid size-12 shrink-0 place-items-center rounded-full text-body-sm font-semibold text-link"
-          style={{
-            background: `conic-gradient(var(--color-brand-primary) ${percent * 3.6}deg, var(--color-line) 0deg)`,
-          }}
-        >
-          <span className="grid size-10 place-items-center rounded-full bg-brand-soft" aria-hidden>
-            {t('completion', { percent })}
-          </span>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="text-body-md font-semibold text-fg">{t('completionTitle', { percent })}</p>
-          <p className="text-body-sm text-fg-secondary">{t('completionBody')}</p>
-        </div>
-        <Button size="md" onClick={onAddPhoto} className="gap-1.5 self-start @md:self-center">
-          <ShellIcon name="plus" size={16} />
-          {t('addPhoto')}
-        </Button>
-      </div>
-    </SettingsCard>
-  );
-}
-
-function AboutField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const t = useTranslations('Settings.Profile');
-  const id = useId();
-  const countId = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-body-md font-medium text-fg">
-        {t('about')}
-      </label>
-      <textarea
-        id={id}
-        rows={3}
-        maxLength={ABOUT_MAX}
-        placeholder={t('aboutPlaceholder')}
-        value={value}
-        aria-describedby={countId}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(
-          'min-h-[88px] w-full resize-y rounded-md border border-line-strong bg-surface px-4 py-3 text-body-md text-fg outline-none placeholder:text-fg-tertiary',
-          'transition-[border-color,box-shadow] duration-150 ease-out focus:border-focus focus:shadow-focus',
-        )}
-      />
-      <p id={countId} className="self-end text-caption text-fg-tertiary tabular-nums">
-        {t('aboutCount', { count: value.length, max: ABOUT_MAX })}
-      </p>
     </div>
   );
 }

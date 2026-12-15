@@ -1,6 +1,8 @@
 /**
- * Settings & Help run on sample data until their services exist (UI only): nothing here is
- * sent anywhere. Values follow the design (Daniel Ubani, Final FRCA, London).
+ * Settings & Help sample data, for the pages whose services don't exist yet: nothing here is
+ * sent anywhere. Values follow the design (Daniel Ubani, Final FRCA, London). Personal
+ * information, Password & security, Connected accounts and Download your data use the account
+ * API instead (api/account).
  */
 
 /** Design states reachable with `?preview=` on any Settings page. */
@@ -23,13 +25,11 @@ export const NAME_MAX = 50;
 export const ABOUT_MAX = 300;
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png'] as const;
-export const PASSWORD_MIN = 10;
 export const TWO_STEP_CODE = /^\d{6}$/;
-/** Days a data export link keeps working. */
+/** Days a Download your data link keeps working. */
 export const EXPORT_LINK_DAYS = 7;
 
 export const SAMPLE_EXAM = { name: 'Final FRCA', date: '2027-09-15' } as const;
-export const SAMPLE_PASSWORD_CHANGED = '2026-09-12';
 export const SAMPLE_TWO_STEP_KEY = 'K7QF 2M9L XW4C 8RTP';
 export const PRIVACY_EMAIL = 'privacy@studipod.com';
 
@@ -265,42 +265,6 @@ export function examLabel(): string {
     withWeekday: false,
   })}`;
 }
-
-// Security ------------------------------------------------------------------------------
-
-export type Device = {
-  id: string;
-  name: string;
-  /** In the toast: "Logged out of iPhone". */
-  shortName: string;
-  place: string;
-  /** null: the device in use now. */
-  lastActive: string | null;
-};
-
-export const DEVICES: readonly Device[] = [
-  {
-    id: 'chrome-mac',
-    name: 'Chrome on macOS',
-    shortName: 'Chrome',
-    place: 'London',
-    lastActive: null,
-  },
-  {
-    id: 'iphone-app',
-    name: 'StudiPod app on iPhone',
-    shortName: 'iPhone',
-    place: 'London',
-    lastActive: 'today 08:12',
-  },
-  {
-    id: 'edge-windows',
-    name: 'Edge on Windows',
-    shortName: 'Windows',
-    place: 'London',
-    lastActive: 'Mon 23 Nov',
-  },
-];
 
 // People ----------------------------------------------------------------------------------
 
