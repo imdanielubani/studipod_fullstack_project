@@ -78,6 +78,25 @@ function asPartner(person: Person): PartnerTarget {
   return { id: person.id, name: person.name, firstName: person.firstName };
 }
 
+/** Why a change to a message (edit, delete, reaction) didn't go through, by problem. */
+const CHANGE_PROBLEM_BODY: Partial<
+  Record<
+    MessagesProblem['kind'],
+    | 'changeClosedBody'
+    | 'changeNotAllowedBody'
+    | 'notFoundBody'
+    | 'rateLimitedChangeBody'
+    | 'invalidBody'
+  >
+> = {
+  notEditable: 'changeClosedBody',
+  restricted: 'changeNotAllowedBody',
+  notAllowed: 'changeNotAllowedBody',
+  notFound: 'notFoundBody',
+  rateLimited: 'rateLimitedChangeBody',
+  invalid: 'invalidBody',
+};
+
 /** Text a message shows, for Copy and Report. */
 export function textOf(item: MessageItem): string {
   if (item.kind === 'text') return item.text;
@@ -287,12 +306,7 @@ export function useConversationActions(
     notify.error({
       id: 'messages-change',
       title: t('toasts.changeFailedTitle'),
-      description:
-        problem.kind === 'notEditable'
-          ? t('toasts.changeClosedBody')
-          : problem.kind === 'restricted' || problem.kind === 'notAllowed'
-            ? t('toasts.changeNotAllowedBody')
-            : t('toasts.actionFailedBody'),
+      description: t(`toasts.${CHANGE_PROBLEM_BODY[problem.kind] ?? 'actionFailedBody'}`),
       dismissLabel: t('toastDismiss'),
     });
   };

@@ -38,8 +38,10 @@ under the last conversation so it never covers it.
 
 New message (+), search, and a filter: All · Unread · Groups · Archived. A "Message
 requests" row above the list opens the requests (see below). Unread counts
-conversations with new messages, marked as unread or with a new partner nobody has
-written to. Each filter carries a small badge on every screen (`filterCounts`), hidden at 0
+conversations with unread messages or marked as unread, the same count as the server's
+Messages badge (`unreadTotal`). A new partner nobody has written to yet shows "New" in
+their row but isn't unread by itself: only unread messages count (the built-in sample, with
+no server, also counts a new partner until their conversation is opened). Each filter carries a small badge on every screen (`filterCounts`), hidden at 0
 and "99+" past 99: All and Unread show the unread conversations (archived ones left out),
 Groups the unread group chats and Archived the unread archived chats (they only notify
 there). The badges follow the list as messages arrive and are read.
@@ -59,7 +61,8 @@ unread), the last message ("You: …", "Chidi: …", "Session invitation · Sun 
 and the unread count or "New". The Archived view explains that archived chats only notify
 inside Archived (see the privacy decisions).
 
-Searching lists matching messages, with the words in bold, then matching conversations.
+Searching lists matching messages, with the words in bold, then matching conversations
+(the Conversations heading only shows when a conversation's name matches).
 Choosing a message opens its conversation with that message ringed and scrolled into view.
 
 ## A conversation
@@ -82,6 +85,17 @@ the composer) and Invite to a session.
 **Composer:** Invite to a session, attach a photo or PDF, the message box (it grows to five
 lines), Send. Enter sends; Shift + Enter starts a new line; up to 2,000 characters. Sent
 while offline, a message shows "Not sent · 16:44 · Retry".
+
+The keyboard hint under the box ("Enter to send · Shift + Enter for a new line", and the
+reply and edit versions with Esc) is hidden on touch screens, which have no such keys.
+
+**Links:** web addresses in a message are links: `http://` and `https://` addresses, and a
+bare `www.` address (it opens over `https://`). They open in a new tab with
+`rel="noopener noreferrer"`, underlined (white on your own blue bubbles, blue on theirs),
+and long ones still wrap. Any other scheme (`javascript:`, `data:`, `mailto:` and the rest)
+stays plain text, and so does punctuation that ends the sentence ("see www.nhs.uk."). The
+words are never set as HTML (`lib/message-links.ts`, `LinkedText`). Quotes, search matches,
+list previews and deleted or removed messages stay plain text.
 
 **Invite to a session** (the composer, the new partner card, Book a session in ⋯ and the
 profile) opens a new session with that person already invited:
@@ -159,6 +173,14 @@ All popups are centred on every screen, phones included (the shared `Dialog`).
 | Report group        | A reason (required), details for Something else (required, up to 500), Also leave this group                                        |
 | View profile        | Find partners' profile, with Book a session (no Message: you're already here)                                                       |
 | Block / Report      | Find partners' popups; Block has the red alert badge from this design                                                               |
+
+**Why a send or change failed** (the toast's words): `messages.rate_limited` and the
+server's general `RATE_LIMITED` (too many requests of any kind) both say "You're sending
+messages quickly" (with the time to retry when the API gives one; for edits, deletes and
+reactions "You're making changes quickly"); `messages.not_found` says the conversation or
+message isn't available any more; `VALIDATION_FAILED` says it couldn't be sent as it is;
+`PAYLOAD_TOO_LARGE` (only a file can make a message that big) says the file is too large,
+like `messages.file_too_large`. Anything else says to check the connection.
 
 Toasts confirm each action. Archive, Delete for me and Block offer Undo or Unblock in the
 toast (the shared toast gained an optional action link). Delete for me is saved straight

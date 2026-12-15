@@ -157,14 +157,19 @@ export function SearchResults({
           </Button>
         </div>
       ) : null}
-      <h2 className={cn(OVERLINE, 'px-4 pt-3 pb-1 text-fg-tertiary')}>
-        {t('conversations', { count: local.conversations.length })}
-      </h2>
-      <ul className="flex flex-col">
-        {local.conversations.map((conversation) => (
-          <li key={conversation.id}>{renderConversation(conversation)}</li>
-        ))}
-      </ul>
+      {/* No conversation's name matches: no "Conversations · 0" heading over nothing. */}
+      {local.conversations.length > 0 ? (
+        <>
+          <h2 className={cn(OVERLINE, 'animate-fade-in px-4 pt-3 pb-1 text-fg-tertiary')}>
+            {t('conversations', { count: local.conversations.length })}
+          </h2>
+          <ul className="flex flex-col">
+            {local.conversations.map((conversation) => (
+              <li key={conversation.id}>{renderConversation(conversation)}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </div>
   );
 }

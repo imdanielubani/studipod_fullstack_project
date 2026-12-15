@@ -7,7 +7,7 @@ import {
   type StoredGroup,
 } from '@/features/groups/api/mock-groups-state';
 import { mockModerationState } from '@/features/moderation/api/mock-moderation-state';
-import { ApiError } from '@/lib/api/api-error';
+import { ApiError, COMMON_ERROR_CODES } from '@/lib/api/api-error';
 
 import {
   ATTACHMENT_MAX_BYTES,
@@ -719,7 +719,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           });
         }
         if (!trimmed || trimmed.length > MESSAGE_TEXT_MAX) {
-          throw fail('common.validation_failed', 'Check the message.', 400);
+          throw fail(COMMON_ERROR_CODES.validationFailed, 'Check the message.', 400);
         }
         checkGroup(conversation);
         const isRequest = checkRequest(conversation, false);
@@ -727,7 +727,11 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         if (options.replyToId) {
           const quoted = conversation.messages.find((entry) => entry.id === options.replyToId);
           if (!quoted || quoted.deletedAt !== undefined) {
-            throw fail('common.validation_failed', 'You can’t reply to this message.', 400);
+            throw fail(
+              COMMON_ERROR_CODES.validationFailed,
+              'You can’t reply to this message.',
+              400,
+            );
           }
         }
         const message: StoredMessage = {
@@ -761,7 +765,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           throw fail(MESSAGES_ERROR_CODES.fileUnsupported, 'Send a photo or a PDF.', 415);
         }
         if (caption.length > MESSAGE_TEXT_MAX) {
-          throw fail('common.validation_failed', 'Check the caption.', 400);
+          throw fail(COMMON_ERROR_CODES.validationFailed, 'Check the caption.', 400);
         }
         const kind = file.type === 'application/pdf' ? 'pdf' : 'image';
         const message: StoredMessage = {
@@ -800,7 +804,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         }
         const trimmed = text.trim();
         if (!trimmed || trimmed.length > MESSAGE_TEXT_MAX) {
-          throw fail('common.validation_failed', 'Check the message.', 400);
+          throw fail(COMMON_ERROR_CODES.validationFailed, 'Check the message.', 400);
         }
         if (trimmed !== message.text) {
           message.text = trimmed;
@@ -896,7 +900,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         const conversation = find(report.conversationId);
         // In a group chat the report names its messages, all from one member.
         if (conversation.groupId && !report.messageIds?.length) {
-          throw fail('common.validation_failed', 'Choose the messages to report.', 400);
+          throw fail(COMMON_ERROR_CODES.validationFailed, 'Choose the messages to report.', 400);
         }
       }),
   };

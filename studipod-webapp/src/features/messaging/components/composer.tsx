@@ -9,7 +9,7 @@ import { FieldMessage } from '@/components/ui/field-message';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
-import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
+import { focusWithoutKeyboard, keepFocus, TOUCH_SCREEN_QUERY } from '@/lib/utilities/focus';
 
 import { MESSAGE_MAX } from '../lib/sample-messages';
 import {
@@ -58,7 +58,8 @@ const MAX_HEIGHT = 120;
 /**
  * Writing a message (design "Composer"). Tablet and desktop: Invite to a session, the message
  * box, Send and the keyboard hint. Phones: pinned to the bottom of the screen with a rounded
- * box and a round Send. Enter sends, Shift + Enter starts a new line; the box grows with
+ * box and a round Send. Enter sends, Shift + Enter starts a new line (the hint saying so is
+ * hidden on touch screens, which have no such keys); the box grows with
  * what's written up to five lines. The paperclip adds one photo or PDF (up to 50 MB); what's
  * written becomes its caption.
  */
@@ -78,6 +79,8 @@ export function Composer({
   const t = useTranslations('Messages.composer');
   const hintId = useId();
   const isWide = useMediaQuery(TABLET_UP);
+  // Touch screens have no Enter or Esc to press, so the keyboard hint isn't shown there.
+  const isTouch = useMediaQuery(TOUCH_SCREEN_QUERY, false);
   const errorId = useId();
   const pickerRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -237,7 +240,7 @@ export function Composer({
           placeholder={
             hasFile ? t('placeholderCaption') : isWide ? t('placeholder') : t('placeholderShort')
           }
-          aria-describedby={problem ? errorId : hintId}
+          aria-describedby={problem ? errorId : isTouch ? undefined : hintId}
           aria-invalid={isTooLong || undefined}
           enterKeyHint={isEditing ? 'done' : 'send'}
           className={cn(
@@ -267,7 +270,7 @@ export function Composer({
       </div>
       {problem ? (
         <FieldMessage id={errorId}>{problem}</FieldMessage>
-      ) : (
+      ) : isTouch ? null : (
         <p id={hintId} className="text-caption text-fg-tertiary max-md:sr-only">
           {context ? t(isEditing ? 'hintEdit' : 'hintReply') : t('hint')}
         </p>

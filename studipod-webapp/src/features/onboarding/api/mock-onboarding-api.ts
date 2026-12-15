@@ -185,6 +185,28 @@ function summarise(answers: OnboardingAnswers): Partial<Record<StepId, string>> 
   return summaries;
 }
 
+/**
+ * Like the API: the visibility step keeps Settings' two extra choices when it leaves them
+ * out (true when never saved), and stores nothing else.
+ */
+function checkedAnswer<S extends StepId>(
+  step: S,
+  answer: AnswerFor<S>,
+  saved?: OnboardingAnswers['visibility'],
+): AnswerFor<S> {
+  if (step !== 'visibility') return answer;
+  const sent = answer as AnswerFor<'visibility'>;
+  const visibility: AnswerFor<'visibility'> = {
+    visibility: sent.visibility,
+    showProfession: sent.showProfession,
+    showEducationLevel: sent.showEducationLevel,
+    showExamDate: sent.showExamDate,
+    showAvailability: sent.showAvailability ?? saved?.showAvailability ?? true,
+    useActivity: sent.useActivity ?? saved?.useActivity ?? true,
+  };
+  return visibility as AnswerFor<S>;
+}
+
 export function createMockOnboardingApi(): OnboardingApi {
   let answers: OnboardingAnswers = {};
   let saved = new Set<StepId>();
@@ -228,7 +250,8 @@ export function createMockOnboardingApi(): OnboardingApi {
       if (step === 'location' && !('regionId' in answer && answer.regionId)) {
         throw fail(422, ONBOARDING_ERROR_CODES.invalidAnswer, 'A region is required.');
       }
-      if (step !== 'welcome') answers = { ...answers, [step]: answer };
+      if (step !== 'welcome')
+        answers = { ...answers, [step]: checkedAnswer(step, answer, answers.visibility) };
       saved = new Set(saved).add(step);
       done = new Set(done).add(step);
       return progress();

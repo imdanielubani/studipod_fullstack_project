@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { isApiError } from '@/lib/api/api-error';
+import { COMMON_ERROR_CODES, isApiError } from '@/lib/api/api-error';
 import { useIsRealtimeConnected, useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
 import { loadMessagesApi, MESSAGES_ERROR_CODES, type MessagesApi } from '../api';
@@ -14,6 +14,8 @@ export const messagesKeys = {
   conversations: ['messages', 'conversations'] as const,
   unread: ['messages', 'unread'] as const,
   thread: (id: string) => ['messages', 'thread', id] as const,
+  /** Every conversation's messages (their Delivered and Seen ticks). */
+  threads: ['messages', 'thread'] as const,
 };
 
 /** How often each part checks for new messages while the page is open and visible. */
@@ -138,9 +140,11 @@ export function useMessagesRealtime() {
     // A group chat changes with its group (members, roles, suspended): Groups refreshes too.
     void queryClient.invalidateQueries({ queryKey: ['groups'] });
   });
-  // Someone came online or went offline, or changed who sees it: the list carries it.
+  // Someone came online or went offline, or changed who sees it: the list carries it. It
+  // also comes when they turn read receipts on or off, which changes "Seen" in the open chat.
   useRealtime('presence:updated', () => {
     void queryClient.invalidateQueries({ queryKey: messagesKeys.conversations });
+    void queryClient.invalidateQueries({ queryKey: messagesKeys.threads });
   });
   useRealtime('typing', ({ conversationId }) => {
     useMessagesStore.getState().showTyping(conversationId);
@@ -166,6 +170,10 @@ export type MessagesProblem =
   /** A message request's one message can't be a file. */
   | { kind: 'fileNotAllowed' }
   | { kind: 'filesUnavailable' }
+  /** The conversation or message is gone (deleted, or you left or were removed). */
+  | { kind: 'notFound' }
+  /** The server didn't accept what was sent (VALIDATION_FAILED). */
+  | { kind: 'invalid' }
   | { kind: 'other' };
 
 const retryAtOf = (meta: Record<string, unknown>): string | null =>
@@ -183,12 +191,16 @@ export function messagesProblemOf(error: unknown): MessagesProblem {
     case MESSAGES_ERROR_CODES.notEditable:
       return { kind: 'notEditable' };
     case MESSAGES_ERROR_CODES.rateLimited:
+    // The global throttler (every endpoint) says the same thing, without a time.
+    case COMMON_ERROR_CODES.rateLimited:
       return { kind: 'rateLimited', retryAt: retryAtOf(error.meta) };
     case MESSAGES_ERROR_CODES.requestLimited:
       return { kind: 'requestLimited', retryAt: retryAtOf(error.meta) };
     case MESSAGES_ERROR_CODES.noRequest:
       return { kind: 'noRequest' };
     case MESSAGES_ERROR_CODES.fileTooLarge:
+    // Only a file makes a message big enough to pass the server's body limit.
+    case COMMON_ERROR_CODES.payloadTooLarge:
       return { kind: 'fileTooLarge' };
     case MESSAGES_ERROR_CODES.fileUnsupported:
       return { kind: 'fileUnsupported' };
@@ -196,6 +208,10 @@ export function messagesProblemOf(error: unknown): MessagesProblem {
       return { kind: 'fileNotAllowed' };
     case MESSAGES_ERROR_CODES.filesUnavailable:
       return { kind: 'filesUnavailable' };
+    case MESSAGES_ERROR_CODES.notFound:
+      return { kind: 'notFound' };
+    case COMMON_ERROR_CODES.validationFailed:
+      return { kind: 'invalid' };
     default:
       return { kind: 'other' };
   }

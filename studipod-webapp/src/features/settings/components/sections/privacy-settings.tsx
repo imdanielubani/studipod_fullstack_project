@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
+import { Alert, AlertAction } from '@/components/ui/alert';
 import { RadioCard } from '@/components/ui/radio-card';
 import { SelectField } from '@/components/ui/select-field';
 import { Switch } from '@/components/ui/switch';
@@ -19,6 +20,11 @@ import {
   examLabel,
   labelOf,
 } from '../../lib/sample-settings';
+import {
+  useProfileVisibility,
+  type ProfileDetails,
+  type ProfileVisibility,
+} from '../../hooks/use-profile-visibility';
 import { termsDocumentHref } from '../../lib/sections';
 import {
   useSettingsStore,
@@ -43,11 +49,29 @@ const POLICY_FROM_API: Record<ApiMessagePolicy, MessagePolicy> = {
   partners: 'partners',
 };
 
+/** The sample's own details, for the switches' descriptions without an API. */
+function sampleDetails(
+  profile: ReturnType<typeof useSettingsStore.getState>['profile'],
+  availability: string,
+): ProfileDetails {
+  return {
+    profession:
+      labelOf(PROFESSIONS, profile.professionId) || labelOf(CATEGORIES, profile.categoryId),
+    education: EDUCATION_LEVELS.find((level) => level.id === profile.educationId)?.shortLabel ?? '',
+    exam: examLabel(),
+    examName: SAMPLE_EXAM.name,
+    studyDays: availability,
+  };
+}
+
 /**
  * Privacy & visibility (design "Settings — privacy & visibility"): who can find you, what your
- * card shows, and messages and data. Each change applies straight away. Hiding your online
- * status hides everyone else's from you too; Analytics cookies are shared with Cookie settings.
- * Online status and "Who can message you" are kept by Messages.
+ * card shows, and messages and data. Each change applies straight away and goes back, with a
+ * note, if it can't be saved. Hiding your online status hides everyone else's from you too;
+ * Analytics cookies are shared with Cookie settings and kept in this browser.
+ * With an API: who can find you, what your profile shows and "Use my activity" are kept with
+ * the onboarding visibility answer (`useProfileVisibility`); online status, read receipts and
+ * "Who can message you" by Messages (`useMessagingSettings`).
  */
 export function PrivacySettings() {
   const t = useTranslations('Settings.Privacy');
@@ -68,62 +92,119 @@ export function PrivacySettings() {
     ? POLICY_FROM_API[messaging.whoCanMessage]
     : privacy.whoCanMessage;
 
+  // Kept with the onboarding answer; the store holds them with the sample.
+  const visibilityState = useProfileVisibility();
+  const isLive = visibilityState.isLive;
+  const choices: ProfileVisibility = isLive ? visibilityState.choices : privacy;
+  const isProfileBusy = isLive && visibilityState.status !== 'ready';
+  const details: ProfileDetails | null = isLive
+    ? visibilityState.details
+    : sampleDetails(profile, t('availabilityValue'));
+
   const change = (patch: Partial<Privacy>) => {
     update('privacy', patch);
     toast('settings-saved', tc('savedTitle'), tc('savedBody'));
   };
 
-  const profession =
-    labelOf(PROFESSIONS, profile.professionId) || labelOf(CATEGORIES, profile.categoryId);
-  const education =
-    EDUCATION_LEVELS.find((level) => level.id === profile.educationId)?.shortLabel ?? '';
+  /** Who can find you and what your profile shows: saved by the API when there is one. */
+  const changeProfile = (patch: Partial<ProfileVisibility>) => {
+    if (!visibilityState.isLive) {
+      change(patch);
+      return;
+    }
+    toast('settings-saved', tc('savedTitle'), tc('savedBody'));
+    void visibilityState.save(patch).then((isSaved) => {
+      if (isSaved) return;
+      notify.error({
+        id: 'settings-saved',
+        title: t('visibilityFailedTitle'),
+        description: t('visibilityFailedBody'),
+        dismissLabel: tc('dismiss'),
+      });
+    });
+  };
+
+  const notAdded = t('notAdded');
+  const examName = details?.examName || t('yourExam');
+  const studyDays = isLive
+    ? details?.studyDays
+      ? t('availabilityDays', { days: details.studyDays })
+      : t('availabilityNone')
+    : (details?.studyDays ?? '');
 
   return (
     <div className="flex flex-col gap-4">
+      {isLive && visibilityState.status === 'error' ? (
+        <Alert
+          tone="danger"
+          title={t('loadFailedTitle')}
+          actions={
+            <AlertAction icon="refresh" onClick={visibilityState.retry}>
+              {t('tryAgain')}
+            </AlertAction>
+          }
+        >
+          {t('loadFailedBody')}
+        </Alert>
+      ) : null}
+
       <SettingsCard title={t('findTitle')} subtitle={t('findSubtitle')} titleId={findTitleId}>
-        <div role="radiogroup" aria-labelledby={findTitleId} className="flex flex-col gap-2">
+        <div
+          role="radiogroup"
+          aria-labelledby={findTitleId}
+          aria-busy={isProfileBusy || undefined}
+          className="flex flex-col gap-2"
+        >
           {VISIBILITIES.map((option) => (
             <RadioCard
               key={option}
               name="settings-visibility"
               value={option}
-              checked={privacy.visibility === option}
-              onChange={() => change({ visibility: option })}
+              checked={choices.visibility === option}
+              disabled={isProfileBusy}
+              onChange={() => changeProfile({ visibility: option })}
               title={t(`visibility.${option}`)}
               badge={
                 option === 'same-exam' ? <Pill tone="success">{t('recommended')}</Pill> : undefined
               }
-              description={t(`visibilityHint.${option}`, { exam: SAMPLE_EXAM.name })}
+              description={t(`visibilityHint.${option}`, { exam: examName })}
             />
           ))}
         </div>
       </SettingsCard>
 
       <SettingsCard title={t('showsTitle')} titleId={showsTitleId}>
-        <div className="flex flex-col divide-y divide-line [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+        <div
+          aria-busy={isProfileBusy || undefined}
+          className="flex flex-col divide-y divide-line [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0"
+        >
           <Switch
             label={t('profession')}
-            description={profession}
-            checked={privacy.showProfession}
-            onChange={(showProfession) => change({ showProfession })}
+            description={details ? details.profession || notAdded : undefined}
+            checked={choices.showProfession}
+            disabled={isProfileBusy}
+            onChange={(showProfession) => changeProfile({ showProfession })}
           />
           <Switch
             label={t('education')}
-            description={education}
-            checked={privacy.showEducation}
-            onChange={(showEducation) => change({ showEducation })}
+            description={details ? details.education || notAdded : undefined}
+            checked={choices.showEducation}
+            disabled={isProfileBusy}
+            onChange={(showEducation) => changeProfile({ showEducation })}
           />
           <Switch
             label={t('exam')}
-            description={examLabel()}
-            checked={privacy.showExam}
-            onChange={(showExam) => change({ showExam })}
+            description={details ? details.exam || notAdded : undefined}
+            checked={choices.showExam}
+            disabled={isProfileBusy}
+            onChange={(showExam) => changeProfile({ showExam })}
           />
           <Switch
             label={t('availability')}
-            description={t('availabilityValue')}
-            checked={privacy.showAvailability}
-            onChange={(showAvailability) => change({ showAvailability })}
+            description={details ? studyDays : undefined}
+            checked={choices.showAvailability}
+            disabled={isProfileBusy}
+            onChange={(showAvailability) => changeProfile({ showAvailability })}
           />
           <Switch
             label={t('online')}
@@ -204,8 +285,9 @@ export function PrivacySettings() {
           <Switch
             label={t('activity')}
             description={t('activityHint')}
-            checked={privacy.useActivity}
-            onChange={(useActivity) => change({ useActivity })}
+            checked={choices.useActivity}
+            disabled={isProfileBusy}
+            onChange={(useActivity) => changeProfile({ useActivity })}
           />
           <Switch
             label={t('analytics')}

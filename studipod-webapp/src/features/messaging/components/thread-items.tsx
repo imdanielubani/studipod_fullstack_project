@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { Avatar } from '@/features/app-shell/components/avatar';
@@ -11,6 +11,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
 import { useLongPress } from '../hooks/use-long-press';
+import { messageParts } from '../lib/message-links';
 import {
   ME,
   personOf,
@@ -344,10 +345,41 @@ export function TextBubble({
       {isRemoved ? null : file}
       {text ? (
         <p className={cn('break-words whitespace-pre-wrap', fillsBubble && 'px-2.5 pb-1')}>
-          {text}
+          {isRemoved ? text : <LinkedText text={text} isMine={isMine && !isFailed} />}
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A message's words with its web addresses as links (http and https only; a bare `www.`
+ * opens over https). They open in a new tab and never tell the site where they came from.
+ * React escapes the words; nothing is set as HTML.
+ */
+export function LinkedText({ text, isMine }: { text: string; isMine: boolean }) {
+  return messageParts(text).map((part, index) =>
+    part.kind === 'link' ? (
+      <a
+        // The parts never move, so their place is a stable key.
+        key={`link-${index}`}
+        href={part.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={cn(
+          'rounded-sm [overflow-wrap:anywhere] underline decoration-1 underline-offset-2',
+          'transition-[color,text-decoration-color] duration-150 ease-out',
+          'focus-visible:shadow-focus focus-visible:outline-none',
+          isMine
+            ? 'text-on-brand decoration-on-brand/60 hover:decoration-on-brand'
+            : 'text-link decoration-link/40 hover:decoration-link',
+        )}
+      >
+        {part.text}
+      </a>
+    ) : (
+      <Fragment key={`text-${index}`}>{part.text}</Fragment>
+    ),
   );
 }
 

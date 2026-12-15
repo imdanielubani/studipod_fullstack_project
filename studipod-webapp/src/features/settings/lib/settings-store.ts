@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import { readCookieChoices, writeCookieChoices } from './cookie-choices';
+
 import {
   DEVICES,
   SAMPLE_PASSWORD_CHANGED,
@@ -94,7 +96,8 @@ export const INITIAL_SETTINGS: SettingsState = {
     showAvailability: true,
     showOnline: true,
     whoCanMessage: 'everyone',
-    readReceipts: false,
+    // On by default, as the API has it.
+    readReceipts: true,
     useActivity: true,
   },
   cookies: { analytics: false, preferences: true },
@@ -119,12 +122,16 @@ type SettingsStore = SettingsState & {
    */
   seedFromSession: (candidate: { firstName: string; lastName: string; email: string }) => void;
   hasSeeded: boolean;
+  /** Takes the cookie choices saved in this browser (after hydration, so nothing flickers). */
+  loadCookieChoices: () => void;
   reset: () => void;
 };
 
 /**
  * The candidate's settings for this visit (sample data, kept in memory only): a change on
- * one page shows on the others, and a reload starts from the sample again.
+ * one page shows on the others, and a reload starts from the sample again. Exceptions:
+ * cookie choices are kept in this browser, and with an API Privacy & visibility reads and
+ * saves its choices there (`useProfileVisibility`, `useMessagingSettings`).
  */
 export const useSettingsStore = create<SettingsStore>((set) => ({
   ...INITIAL_SETTINGS,
@@ -143,10 +150,19 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
             },
           },
     ),
+  loadCookieChoices: () => {
+    const saved = readCookieChoices();
+    if (saved) set({ cookies: saved });
+  },
   update: (key, patch) =>
-    set((state) => ({
-      [key]: Array.isArray(patch) ? patch : { ...(state[key] as object), ...(patch as object) },
-    })),
+    set((state) => {
+      const next = Array.isArray(patch)
+        ? patch
+        : { ...(state[key] as object), ...(patch as object) };
+      // Cookie choices outlive the visit: they're kept in this browser.
+      if (key === 'cookies') writeCookieChoices(next as SettingsState['cookies']);
+      return { [key]: next };
+    }),
   reset: () => set({ ...INITIAL_SETTINGS, hasSeeded: false }),
 }));
 

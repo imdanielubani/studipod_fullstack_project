@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { partnersKeys } from '@/features/matching/hooks/use-partners';
+
 import { messagesSource, type MessagePolicy, type MessagingSettings } from '../api';
 import { messagesApi, messagesKeys } from './use-messages';
 
@@ -24,7 +26,8 @@ export type MessagingSettingsState = {
  * Settings › Privacy & visibility, kept by the Messages API: "When you're online or last
  * seen" (off hides yours from everyone and theirs from you), "Read receipts" (the same,
  * for "Seen") and "Who can message you".
- * Messages reloads its list after a change, since what it may show has changed.
+ * Messages reloads its list after a change, since what it may show has changed, and so does
+ * Find partners after an online status change (its dots and Online sort follow it).
  */
 export function useMessagingSettings(): MessagingSettingsState {
   const queryClient = useQueryClient();
@@ -48,8 +51,16 @@ export function useMessagingSettings(): MessagingSettingsState {
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsKey, saved);
     },
-    onSettled: () => {
+    onSettled: (_saved, _error, change) => {
       void queryClient.invalidateQueries({ queryKey: messagesKeys.conversations });
+      // Read receipts change "Seen" on what you send too.
+      if (change.readReceipts !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: messagesKeys.threads });
+      }
+      // Find partners shows online dots (and sorts by them) under the same rule.
+      if (change.showOnline !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: partnersKeys.all });
+      }
     },
   });
 

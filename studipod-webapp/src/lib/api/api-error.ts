@@ -5,6 +5,16 @@ export const CLIENT_ERROR_CODES = {
   invalidResponse: 'INVALID_RESPONSE',
 } as const;
 
+/** Codes any backend endpoint can answer with, besides its own (the global pipes and guards). */
+export const COMMON_ERROR_CODES = {
+  /** The body or query didn't pass validation; `fieldErrors` says where. */
+  validationFailed: 'VALIDATION_FAILED',
+  /** The request body was over the server's size limit. */
+  payloadTooLarge: 'PAYLOAD_TOO_LARGE',
+  /** Too many requests in a short time (the global throttler). */
+  rateLimited: 'RATE_LIMITED',
+} as const;
+
 type ApiErrorInit = {
   status: number;
   code: string;

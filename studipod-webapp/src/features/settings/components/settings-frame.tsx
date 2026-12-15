@@ -43,6 +43,10 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (candidate) seedFromSession(candidate);
   }, [candidate, seedFromSession]);
+  const loadCookieChoices = useSettingsStore((state) => state.loadCookieChoices);
+  useEffect(() => {
+    loadCookieChoices();
+  }, [loadCookieChoices]);
   const isHelp = pathname === HELP_ROOT || pathname.startsWith(`${HELP_ROOT}/`);
   const title = isHelp ? th('title') : t('title');
   const subtitle = isHelp

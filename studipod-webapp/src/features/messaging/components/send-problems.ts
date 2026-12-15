@@ -33,6 +33,10 @@ export function useProblemText() {
         return t('fileUnsupportedBody');
       case 'filesUnavailable':
         return t('filesUnavailableBody');
+      case 'notFound':
+        return t('notFoundBody');
+      case 'invalid':
+        return t('invalidBody');
       default:
         return t('sendFailedBody');
     }

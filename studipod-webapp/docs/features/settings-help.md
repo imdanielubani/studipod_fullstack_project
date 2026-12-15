@@ -8,8 +8,10 @@ Where a candidate manages their account, profile, privacy and data, and gets hel
 (`components/`, `lib/sections.ts`, `lib/sample-settings.ts`, `lib/settings-store.ts`,
 `lib/help-articles.ts`); copy in `src/i18n/messages/en-GB/settings.json` and `help.json`.
 
-**UI only.** Every value is sample data kept in memory (`useSettingsStore`): a change on one
-page shows on the others, and a reload starts again from the sample. Saving, sending links,
+**Mostly UI only.** Most values are sample data kept in memory (`useSettingsStore`): a change
+on one page shows on the others, and a reload starts again from the sample. Privacy &
+visibility is the exception (see below): with an API every control on it reads and saves
+the server's value, and cookie choices are kept in this browser. Saving, sending links,
 connecting accounts, logging out devices, unblocking, requesting data, deleting and
 contacting support wait a moment (600ms), then show their toast; nothing is sent. The
 name and email start from the signed-in candidate when there is one. A chosen photo or
@@ -27,13 +29,41 @@ screenshot only previews in the browser.
 - Changing the password logs out every other device.
 - Hiding your online status also hides everyone else's from you.
 - Essential cookies are always on; Analytics is off until turned on. The Analytics switch in
-  Privacy and in Cookie settings is the same setting.
+  Privacy and in Cookie settings is the same setting, remembered in this browser.
 - Blocked people aren't told; unblocking keeps any report with the safety team.
 - Export files are emailed within 48 hours and the link lasts 7 days.
 - Deleting cancels upcoming sessions; data is removed after 30 days, and logging in before
   then keeps the account. Sessions cancelled by the deletion aren't brought back.
 - Support replies within 3 working days on Free and 1 on Plus.
 - "Take the tour again" opens Home with its intro (`/home?preview=tour`).
+
+## Privacy & visibility
+
+Every control, where it is kept and where it takes effect. Each change shows at once with
+"Saved"; if the server refuses it or can't be reached, the control goes back and a note says
+so. While the saved choices load, the controls that wait for them are disabled; if they
+can't load, a note offers Try again and those controls stay disabled, so defaults are never
+saved over real choices.
+
+| Control                             | Kept by (with an API)                                                                | Takes effect                                                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who can find you (3 options)        | `PUT /onboarding/steps/visibility` `visibility`; read from `GET /onboarding`         | Only people I invite: hidden from Discover, profiles and suggestions in Find partners (people you already study with still see you). Discover only ever shows people sharing an exam, so the other two read the same today. |
+| Profession                          | the same answer, `showProfession`                                                    | Left off your Find partners card and profile, and out of the profession match reason                                                                                                                                        |
+| Educational level                   | the same answer, `showEducationLevel`                                                | Left off your profile; you never match someone's education level filter                                                                                                                                                     |
+| Exam month, date and year           | the same answer, `showExamDate`                                                      | Your exam date is left off your profile                                                                                                                                                                                     |
+| When you're usually free            | the same answer, `showAvailability` (added for Settings)                             | Saved and kept; Find partners doesn't read it yet, so your study days still show on your profile                                                                                                                            |
+| When you're online or last seen     | `PATCH /messages/presence` `showOnline`; read from `GET /messages/presence`          | Messages dots and "Last seen" both ways, and Find partners' online dots and Online sort; the people you talk to are told at once (`presence:updated`)                                                                       |
+| Who can message you                 | `PATCH /messages/presence` `whoCanMessage`                                           | Who may send you a new message request (requests already sent stay)                                                                                                                                                         |
+| Read receipts                       | `PATCH /messages/presence` `readReceipts`                                            | "Seen" both ways in Messages; open chats on both sides load again                                                                                                                                                           |
+| Use my activity to improve matching | the visibility answer, `useActivity` (added for Settings)                            | Saved and kept; matching doesn't use activity yet, so there is nothing to switch off today                                                                                                                                  |
+| Analytics cookies                   | This browser (`localStorage` `studipod.cookie-choices`), shared with Cookie settings | StudiPod has no analytics yet; the choice is remembered for when it does                                                                                                                                                    |
+
+The descriptions under the switches are the candidate's own details from the server's
+onboarding summaries (profession, education level, exam and month, study days), "Not added
+yet" when missing. The onboarding Visibility step saves the first four choices; saving it
+again keeps the two Settings-only ones. With the built-in sample (no API) everything stays
+in memory as before. The dev mock (`NEXT_PUBLIC_AUTH_MOCK=true`) keeps them for the page
+session, like the rest of the mock.
 
 ## Layout
 

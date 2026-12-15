@@ -265,6 +265,9 @@
       "fileTooLargeBody": "That file is too large. Choose one of 50 MB or less.",
       "fileUnsupportedBody": "Send a JPG, PNG or WebP photo, or a PDF.",
       "filesUnavailableBody": "Sending files isn’t available right now. Try again later.",
+      "notFoundBody": "That conversation or message isn’t available any more.",
+      "invalidBody": "That couldn’t be sent as it is. Check what you wrote and try again.",
+      "rateLimitedChangeBody": "You’re making changes quickly. Wait a moment, then try again.",
       "startFailedTitle": "Couldn’t open the conversation",
       "startFailedBody": "Check your connection and try again.",
       "startNotAllowedBody": "{name} only takes messages from partners."

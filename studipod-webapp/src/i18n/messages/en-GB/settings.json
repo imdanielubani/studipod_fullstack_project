@@ -339,7 +339,16 @@
       "activityHint": "Sessions and topics, never your private notes",
       "analytics": "Analytics cookies",
       "analyticsHint": "Help us understand how StudiPod is used",
-      "policyLink": "Privacy policy"
+      "policyLink": "Privacy policy",
+      "notAdded": "Not added yet",
+      "yourExam": "your exam",
+      "availabilityDays": "Your study days: {days}",
+      "availabilityNone": "No study days added yet",
+      "visibilityFailedTitle": "Couldn’t save your privacy choice",
+      "visibilityFailedBody": "It’s back to how it was. Check your connection and try again.",
+      "loadFailedTitle": "Couldn’t load your privacy choices",
+      "loadFailedBody": "Check your connection and try again. Until then these choices can’t be changed.",
+      "tryAgain": "Try again"
     },
     "Blocked": {
       "title": "Blocked users",

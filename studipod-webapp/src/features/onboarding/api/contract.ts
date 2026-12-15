@@ -159,6 +159,13 @@ export type VisibilityAnswer = {
   showProfession: boolean;
   showEducationLevel: boolean;
   showExamDate: boolean;
+  /**
+   * Settings › Privacy only: "When you're usually free" (the study days) on the profile. Left
+   * out, the saved choice stays (true when never saved).
+   */
+  showAvailability?: boolean;
+  /** Settings › Privacy only: "Use my activity to improve matching". Same rule. */
+  useActivity?: boolean;
 };
 
 export type OnboardingAnswers = {
