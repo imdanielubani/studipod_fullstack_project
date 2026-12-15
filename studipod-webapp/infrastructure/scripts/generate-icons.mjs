@@ -26,6 +26,12 @@ const ICONS = [
 ];
 const FAVICON_SIZE = 48;
 
+/**
+ * Android draws a notification's small icon (status bar, corner of the notification) from the
+ * image's alpha only, so the badge is the mark's shape in white on transparent.
+ */
+const BADGE = { file: 'badge-96.png', size: 96, markScale: 0.8 };
+
 async function renderIcon(size, markScale) {
   const mark = await sharp(SOURCE)
     .resize({ height: Math.round(size * markScale), kernel: 'lanczos3' })
@@ -35,6 +41,30 @@ async function renderIcon(size, markScale) {
     create: { width: size, height: size, channels: 4, background: BACKGROUND },
   })
     .composite([{ input: mark, gravity: 'center' }])
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+async function renderBadge({ size, markScale }) {
+  const height = Math.round(size * markScale);
+  const shape = await sharp(SOURCE)
+    .ensureAlpha()
+    .resize({ height, kernel: 'lanczos3' })
+    .extractChannel('alpha')
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width } = shape.info;
+  const whiteMark = await sharp({
+    create: { width, height, channels: 3, background: '#ffffff' },
+  })
+    .joinChannel(shape.data, { raw: { width, height, channels: 1 } })
+    .png()
+    .toBuffer();
+
+  return sharp({
+    create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([{ input: whiteMark, gravity: 'center' }])
     .png({ compressionLevel: 9 })
     .toBuffer();
 }
@@ -66,6 +96,9 @@ async function main() {
     await writeFile(path.join(ICONS_DIR, file), await renderIcon(size, markScale));
     console.log(`icons/${file}`);
   }
+
+  await writeFile(path.join(ICONS_DIR, BADGE.file), await renderBadge(BADGE));
+  console.log(`icons/${BADGE.file}`);
 
   const faviconPng = await renderIcon(FAVICON_SIZE, 0.8);
   await writeFile(path.join(ROOT, 'public/favicon.ico'), toIco(faviconPng, FAVICON_SIZE));

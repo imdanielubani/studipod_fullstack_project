@@ -95,6 +95,8 @@ serwist.addEventListeners();
 
 const NOTIFICATIONS_PATH = '/notifications';
 const PUSH_ICON = '/icons/icon-192.png';
+/** Android's status bar and the notification's corner: the mark in white on transparent. */
+const PUSH_BADGE = '/icons/badge-96.png';
 const TITLE_MAX = 50;
 const BODY_MAX = 120;
 
@@ -145,7 +147,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(message.title, {
       body: message.body,
       icon: PUSH_ICON,
-      badge: PUSH_ICON,
+      badge: PUSH_BADGE,
       data: { href: message.href },
       ...(message.tag ? { tag: message.tag } : {}),
     }),

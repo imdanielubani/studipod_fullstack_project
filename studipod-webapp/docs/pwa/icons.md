@@ -11,9 +11,14 @@ All icons are generated from one source image by `pnpm icons:generate`
 | `public/icons/maskable-512.png`     | 512 px | Manifest `maskable`                          | 50%         |
 | `public/icons/apple-touch-icon.png` | 180 px | iOS/iPadOS home screen                       | 60%         |
 | `public/favicon.ico`                | 48 px  | Browser tab                                  | 80%         |
+| `public/icons/badge-96.png`         | 96 px  | Push badge (Android status bar)              | 80%         |
 
 Maskable icons keep the mark inside the central safe zone (a circle of 80% diameter), so
-Android launchers can crop them to any shape. All icons use a white, opaque background.
+Android launchers can crop them to any shape. All icons use a white, opaque background,
+except the push badge: Android draws a notification's small icon from the alpha channel
+only, so it is the mark in white on a transparent background (an opaque icon would show as
+a white square). Push notifications use `icon-192.png` as their picture and `badge-96.png`
+as their badge (`src/lib/pwa/service-worker/sw.ts`).
 
 ## Source artwork
 
