@@ -12,6 +12,12 @@ export interface LocationAnswer {
 export interface ProfessionAnswer {
   readonly professionId: string | null;
   readonly educationLevelId: string | null;
+  /**
+   * Settings › Profile "About you": plain text, shown on the candidate's Find partners
+   * profile. Absent when never written (or cleared). The onboarding step leaves it out, which
+   * keeps the saved text.
+   */
+  readonly about?: string;
 }
 
 export interface ExamChoice {
@@ -90,6 +96,8 @@ export interface OnboardingProgressView {
   readonly answers: OnboardingAnswers;
   readonly isFinished: boolean;
   readonly hasPhoto: boolean;
+  /** The public link of the candidate's own photo (512 px WebP); null without one. */
+  readonly photoUrl: string | null;
 }
 
 export interface PartnerMatchView {

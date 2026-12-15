@@ -1,5 +1,6 @@
 import type { PrismaService } from '../../database/prisma.service';
 import type { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
+import type { DataExportBuilder } from '../../modules/data-export/data-export-builder.service';
 import {
   RetryableDeliveryError,
   type NotificationDispatcher,
@@ -20,6 +21,10 @@ function setup(session: unknown = null) {
   const notifications = { create: jest.fn(() => Promise.resolve(null)) };
   const producer = { deliver: jest.fn(() => Promise.resolve(true)) };
   const verifyReminders = { run: jest.fn(() => Promise.resolve({ sent: 1, skipped: 0 })) };
+  const dataExports = {
+    build: jest.fn(() => Promise.resolve('ready')),
+    sweep: jest.fn(() => Promise.resolve({ built: 0, expired: 2 })),
+  };
   const prisma = {
     studySession: { findUnique: jest.fn(() => Promise.resolve(session)) },
     notificationDelivery: { deleteMany: jest.fn(() => Promise.resolve({ count: 3 })) },
@@ -34,8 +39,9 @@ function setup(session: unknown = null) {
     } as unknown as NotificationSettingsStore,
     producer as unknown as NotificationsProducer,
     verifyReminders as unknown as VerificationRemindersService,
+    dataExports as unknown as DataExportBuilder,
   );
-  return { processor, dispatcher, notifications, producer, prisma, verifyReminders };
+  return { processor, dispatcher, notifications, producer, prisma, verifyReminders, dataExports };
 }
 
 function job(
@@ -134,6 +140,32 @@ describe('NotificationsProcessor', () => {
     );
     expect(result).toEqual({ sent: 1, skipped: 0 });
     expect(verifyReminders.run).toHaveBeenCalledWith(now);
+  });
+
+  it('builds a requested data export, marking it failed only on the last attempt', async () => {
+    const { processor, dataExports } = setup();
+    const job = (attemptsMade: number) => ({
+      name: 'data-export',
+      data: { exportId: 'e1' },
+      attemptsMade,
+      opts: { attempts: 5 },
+      updateData: jest.fn(),
+    });
+    await expect(processor.process(job(0))).resolves.toBe('ready');
+    expect(dataExports.build).toHaveBeenLastCalledWith('e1', false);
+    await processor.process(job(4));
+    expect(dataExports.build).toHaveBeenLastCalledWith('e1', true);
+  });
+
+  it('runs the hourly data export sweep', async () => {
+    const { processor, dataExports } = setup();
+    const now = new Date('2026-12-12T03:40:00Z');
+    const result = await processor.process(
+      { name: 'data-export-sweep', data: {}, attemptsMade: 0, opts: {}, updateData: jest.fn() },
+      now,
+    );
+    expect(result).toEqual({ built: 0, expired: 2 });
+    expect(dataExports.sweep).toHaveBeenCalledWith(now);
   });
 
   it('purges old deliveries and notifications', async () => {

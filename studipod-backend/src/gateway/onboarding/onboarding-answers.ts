@@ -1,5 +1,6 @@
 import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
-import { SLOT_WINDOWS } from './onboarding.constants';
+import { cleanAbout, looksLikeHtml } from './onboarding-about';
+import { ONBOARDING_RULES, SLOT_WINDOWS } from './onboarding.constants';
 import { invalidAnswer } from './onboarding.errors';
 import type {
   ExamAnswer,
@@ -57,8 +58,25 @@ export function checkLocation(
   };
 }
 
+/** What the profession step accepts: `about` may also be null (clear it). */
+export type ProfessionAnswerInput = Omit<ProfessionAnswer, 'about'> & {
+  readonly about?: string | null;
+};
+
+/**
+ * "About you" to store: left out keeps the saved text (the onboarding step never sends it),
+ * null or empty clears it. Cleaned again and refused if it holds HTML, whatever the client.
+ */
+function aboutToStore(sent: string | null | undefined, saved?: string): string | undefined {
+  if (sent === undefined) return saved || undefined;
+  const clean = cleanAbout(sent ?? '');
+  if (clean.length > ONBOARDING_RULES.maxAboutLength) throw invalidAnswer('about', 'tooLong');
+  if (looksLikeHtml(clean)) throw invalidAnswer('about', 'plainText');
+  return clean || undefined;
+}
+
 export function checkProfession(
-  answer: ProfessionAnswer,
+  answer: ProfessionAnswerInput,
   catalogue: CatalogueSnapshot,
   saved: OnboardingAnswers,
 ): ProfessionAnswer {
@@ -78,7 +96,8 @@ export function checkProfession(
   ) {
     throw invalidAnswer('educationLevelId', 'unknownEducationLevel');
   }
-  return { professionId, educationLevelId };
+  const about = aboutToStore(answer.about, saved.profession?.about);
+  return { professionId, educationLevelId, ...(about ? { about } : {}) };
 }
 
 /**

@@ -292,6 +292,59 @@ describe('Admin users', () => {
     ).toBe(404);
   });
 
+  it('shows the candidate’s location, profession, About you and study preferences', async () => {
+    const admin = await signIn(ADMIN);
+    const { id } = await candidate('chiamaka.eze@gmail.com');
+    await t.prisma.candidateOnboarding.create({
+      data: {
+        userId: id,
+        completedSteps: [],
+        answeredSteps: [],
+        answers: {
+          location: {
+            countries: ['GB'],
+            homeCountry: 'GB',
+            regionId: 'london',
+            timezone: 'Europe/London',
+          },
+          profession: {
+            professionId: 'medical-doctor',
+            educationLevelId: null,
+            about: 'Happy to be the examiner.',
+          },
+          'study-style': { languages: ['en'], sessionMinutes: 75, partnerLevel: 'similar' },
+        },
+      },
+    });
+    const { about } = data<{ about: Record<string, unknown> }>(
+      await call('GET', `/admin/users/${id}`, admin),
+    );
+    expect(about).toMatchObject({
+      country: { code: 'GB' },
+      region: 'London',
+      timezone: 'Europe/London',
+      profession: 'Medical doctor',
+      educationLevel: null,
+      aboutYou: 'Happy to be the examiner.',
+      sessionMinutes: 75,
+      partnerLevel: 'similar',
+    });
+
+    const { id: blank } = await candidate('viktor@proton.me', {
+      firstName: 'Viktor',
+      lastName: 'Sand',
+    });
+    const empty = data<{ about: Record<string, unknown> }>(
+      await call('GET', `/admin/users/${blank}`, admin),
+    ).about;
+    expect(empty).toMatchObject({
+      region: null,
+      aboutYou: null,
+      sessionMinutes: null,
+      partnerLevel: null,
+    });
+  });
+
   it('blocks with an emailed code, then unblocks', async () => {
     const admin = await signIn(ADMIN);
     const { id, token } = await candidate('chiamaka.eze@gmail.com');

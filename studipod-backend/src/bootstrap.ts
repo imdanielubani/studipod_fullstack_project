@@ -134,8 +134,16 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Webapp Settings › Delete account: ask StudiPod to deactivate the account, see the answer, or cancel while it waits. An administrator answers within 30 days; once approved the account closes and its data is erased 30 days later unless they log in again. Needs the candidate access token.',
         )
         .addTag(
+          'Account settings',
+          'Webapp Settings › Personal information, Password & security and Connected accounts: names and an optional mobile number, changing the email (a single-use link to the new address, a notice to the old one), changing the password, the devices that are logged in (log out one or every other), and connecting or disconnecting Google and Apple. Needs the candidate access token, except opening the emailed link. Changes are audited without personal details.',
+        )
+        .addTag(
+          'Download your data',
+          'Webapp Settings › Download your data: ask for a copy once a day; the worker builds a JSON file of the candidate’s own data, keeps it privately for 7 days and emails a signed link. Needs the candidate access token.',
+        )
+        .addTag(
           'Admin users',
-          'Sidebar › Users › All users: candidate accounts (contact details masked), profiles and the Account deactivation queue. Reading needs users.view. Reactivate, block, unblock, show contact details and approving a deactivation need users.manage, a reason and a code emailed to the administrator; everything is audited.',
+          'Sidebar › Users › All users: candidate accounts (contact details masked), profiles and the Account deactivation queue. Reading needs users.view. Reactivate, block, unblock, show contact details, sign out of every device and approving a deactivation need users.manage, a reason and a code emailed to the administrator; everything is audited.',
         )
         .addTag(
           'Admin email templates',

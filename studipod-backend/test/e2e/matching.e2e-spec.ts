@@ -526,6 +526,25 @@ describe('Find partners', () => {
     );
   });
 
+  it('shows About you on the profile as plain text', async () => {
+    const chidi = await candidate('Chidi', 'Okafor', {
+      profession: {
+        professionId: 'medical-doctor',
+        educationLevelId: null,
+        about: 'Happy to be the examiner.\nPharmacology on Tuesdays.',
+      },
+    });
+    const amara = await candidate('Amara', 'Okafor');
+    const profile = data<{ about: string | null }>(
+      await call('GET', `/partners/candidates/${chidi.id}`, amara.token),
+    );
+    expect(profile.about).toBe('Happy to be the examiner.\nPharmacology on Tuesdays.');
+    const without = data<{ about: string | null }>(
+      await call('GET', `/partners/candidates/${amara.id}`, chidi.token),
+    );
+    expect(without.about).toBeNull();
+  });
+
   it('lists two people on the same exam to each other whatever their score', async () => {
     // Only the required steps (Where you are, Your exam), in countries far apart.
     const requiredOnly = (homeCountry: string, timezone: string) => () => ({

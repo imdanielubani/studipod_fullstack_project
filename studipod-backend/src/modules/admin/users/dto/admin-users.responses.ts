@@ -109,18 +109,59 @@ class AboutDoc {
   educationLevel!: string | null;
   @ApiProperty({ example: ['morning'], description: 'Times of day of their exam days.' })
   studyTimes!: string[];
+  @ApiProperty({
+    example: 'Lagos',
+    nullable: true,
+    type: String,
+    description: 'Their state or region (Settings › Location); null when not given.',
+  })
+  region!: string | null;
+  @ApiProperty({
+    example: 'Nurse in Lagos. Happy to run mock questions.',
+    nullable: true,
+    type: String,
+    description:
+      '“About you” from Settings › Profile: plain text up to 300 characters, line breaks kept. Show it as text, never as HTML. Null when not written.',
+  })
+  aboutYou!: string | null;
+  @ApiProperty({
+    example: 60,
+    nullable: true,
+    type: Number,
+    description: 'Usual session length in minutes (5 to 180); null when not given.',
+  })
+  sessionMinutes!: number | null;
+  @ApiProperty({
+    example: 'similar',
+    nullable: true,
+    enum: ['similar', 'any'],
+    description:
+      'Partner level: `similar` (a similar level to them) or `any` (anyone preparing for their exam); null when not given.',
+  })
+  partnerLevel!: 'similar' | 'any' | null;
 }
 
 class ShownContactDoc {
   @ApiProperty({ example: 'chiamaka.eze@gmail.com' }) email!: string;
-  @ApiProperty({ example: null, nullable: true, type: String }) phone!: null;
+  @ApiProperty({
+    example: '+2348031234214',
+    nullable: true,
+    type: String,
+    description: 'E.164; null when they haven’t added a mobile number.',
+  })
+  phone!: string | null;
   @ApiProperty({ format: 'date-time' }) until!: string;
 }
 
 class ContactDoc {
   @ApiProperty({ example: 'c•••@g•••.com' }) maskedEmail!: string;
-  @ApiProperty({ example: null, nullable: true, type: String, description: 'Not collected yet.' })
-  maskedPhone!: null;
+  @ApiProperty({
+    example: '+234 ••• 4214',
+    nullable: true,
+    type: String,
+    description: 'The mobile number from Settings › Personal information, masked; null when none.',
+  })
+  maskedPhone!: string | null;
   @ApiProperty({
     type: ShownContactDoc,
     nullable: true,
@@ -129,12 +170,55 @@ class ContactDoc {
   shown!: ShownContactDoc | null;
 }
 
+class PendingEmailChangeDoc {
+  @ApiProperty({ example: 'c•••@y•••.com' }) maskedEmail!: string;
+  @ApiProperty({ format: 'date-time' }) requestedAt!: string;
+  @ApiProperty({ format: 'date-time', description: 'The link stops working then.' })
+  expiresAt!: string;
+}
+
+class LinkedAccountDoc {
+  @ApiProperty({ enum: ['google', 'apple'], example: 'google' }) provider!: string;
+  @ApiProperty({ example: 'c•••@g•••.com' }) maskedEmail!: string;
+  @ApiProperty({ format: 'date-time' }) linkedAt!: string;
+  @ApiProperty({ format: 'date-time' }) lastUsedAt!: string;
+}
+
+class DataExportRequestDoc {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['preparing', 'ready', 'failed', 'expired'], example: 'ready' })
+  status!: string;
+  @ApiProperty({ format: 'date-time' }) requestedAt!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) readyAt!: string | null;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the file and its emailed link stop working.',
+  })
+  expiresAt!: string | null;
+}
+
 class AccountDoc {
   @ApiProperty({ format: 'date-time', nullable: true, type: String })
   emailConfirmedAt!: string | null;
   @ApiProperty({ example: ['password'], enum: ['password', 'google', 'apple'], isArray: true })
   signIn!: string[];
   @ApiProperty({ example: 1, description: 'Devices still signed in.' }) openSessions!: number;
+  @ApiProperty({
+    type: PendingEmailChangeDoc,
+    nullable: true,
+    description: 'A new email waiting for its link (masked); null when none.',
+  })
+  pendingEmailChange!: PendingEmailChangeDoc | null;
+  @ApiProperty({ type: [LinkedAccountDoc], description: 'Google and Apple accounts connected.' })
+  linkedAccounts!: LinkedAccountDoc[];
+  @ApiProperty({
+    type: [DataExportRequestDoc],
+    description:
+      'Download your data requests, newest first (up to 10). Never the file or its link.',
+  })
+  dataExports!: DataExportRequestDoc[];
 }
 
 class RestrictionDoc {
@@ -247,4 +331,9 @@ export class AdminUserActionResultDoc {
   contact?: ShownContactDoc;
   @ApiPropertyOptional({ format: 'date-time', description: 'Approve deactivation only.' })
   eraseAt?: string;
+  @ApiPropertyOptional({
+    example: 3,
+    description: 'Sign out everywhere only: how many devices were signed out.',
+  })
+  sessionsEnded?: number;
 }

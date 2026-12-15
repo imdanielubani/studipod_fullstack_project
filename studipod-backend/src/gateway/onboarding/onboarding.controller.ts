@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -262,9 +263,13 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Add or replace the profile photo (optional last step)',
     description:
-      'The type is read from the file contents. The photo is turned upright, centre-cropped to 512 px WebP and stripped of metadata (camera, GPS). Adds 10% to completion.',
+      'Also Settings › Profile photo (Upload and Change). The type is read from the file contents. The photo is turned upright, centre-cropped to 512 px WebP and stripped of metadata (camera, GPS). A replaced photo is deleted. Adds 10% to completion. `photoUrl` in the response is the new link (a new name each time, so it can be cached for good).',
   })
-  @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, 'Saved. `hasPhoto` is true.')
+  @ApiDataResponse(
+    HttpStatus.OK,
+    OnboardingProgressDoc,
+    'Saved. `hasPhoto` is true and `photoUrl` is set.',
+  )
   @ApiErrorResponses(
     E.validation,
     E.unauthenticated,
@@ -279,6 +284,26 @@ export class OnboardingController {
     @Req() request: FastifyRequest,
   ): Promise<OnboardingProgressView> {
     await this.photos.upload(candidate.id, request);
+    return this.onboarding.getProgress(candidate.id);
+  }
+
+  @Delete('photo')
+  @StrictRateLimit()
+  @ApiOperation({
+    summary: 'Remove the profile photo (Settings › Profile photo)',
+    description:
+      'The account goes back to initials in the app, Find partners and Messages, and the stored photo is deleted. Takes the photo’s 10% off completion. Removing when there is no photo changes nothing. No request body.',
+  })
+  @ApiDataResponse(
+    HttpStatus.OK,
+    OnboardingProgressDoc,
+    'Removed. `hasPhoto` is false and `photoUrl` is null.',
+  )
+  @ApiErrorResponses(E.unauthenticated, E.rateLimited)
+  async removePhoto(
+    @CurrentCandidate() candidate: AuthenticatedCandidate,
+  ): Promise<OnboardingProgressView> {
+    await this.photos.remove(candidate.id);
     return this.onboarding.getProgress(candidate.id);
   }
 }

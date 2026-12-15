@@ -250,6 +250,11 @@ const passwordChanged: TemplateDefinition = {
       'When devices stay logged in',
       'Devices that were logged in stay logged in.',
     ),
+    text(
+      'loggedOutOthers',
+      'When it was changed in Settings',
+      'You stay logged in on the device you used. Every other device has been logged out.',
+    ),
     line('noticeTitle', 'Warning title', 'Wasn’t you?'),
     text(
       'noticeText',
@@ -260,7 +265,12 @@ const passwordChanged: TemplateDefinition = {
   ],
   sample: { firstName: 'Chiamaka', when: '1 Dec 2026, 10:15 UTC', scope: 'everywhere' },
   build: (c, d) => {
-    const scope = d.scope === 'everywhere' ? c.loggedOutEverywhere : c.stayedLoggedIn;
+    const scope =
+      d.scope === 'everywhere'
+        ? c.loggedOutEverywhere
+        : d.scope === 'others'
+          ? c.loggedOutOthers
+          : c.stayedLoggedIn;
     return {
       ...frame(c),
       blocks: [

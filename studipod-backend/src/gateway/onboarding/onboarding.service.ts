@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import type { CandidateOnboarding, Prisma } from '../../database/prisma/generated/client';
 import { candidateUnauthenticated } from '../candidate-auth/candidate-auth.errors';
 import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
@@ -12,6 +13,7 @@ import {
   checkStudyStyle,
   checkSubjects,
   checkVisibility,
+  type ProfessionAnswerInput,
 } from './onboarding-answers';
 import { OnboardingMatchingService } from './onboarding-matching.service';
 import { completionOf, currentStepOf, summarise } from './onboarding-summaries';
@@ -24,7 +26,8 @@ import type {
   PartnerMatchView,
 } from './onboarding.types';
 
-type StepAnswer = NonNullable<OnboardingAnswers[AnswerStep]>;
+/** A step answer as sent (the profession step may send `about: null` to clear it). */
+type StepAnswer = NonNullable<OnboardingAnswers[AnswerStep]> | ProfessionAnswerInput;
 
 const isStepId = (value: string): value is StepId =>
   (STEP_IDS as readonly string[]).includes(value);
@@ -51,6 +54,7 @@ export class OnboardingService {
     private readonly prisma: PrismaService,
     private readonly store: CatalogueStore,
     private readonly matching: OnboardingMatchingService,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async getProgress(userId: string): Promise<OnboardingProgressView> {
@@ -178,11 +182,7 @@ export class OnboardingService {
       case 'location':
         return checkLocation(answer as OnboardingAnswers['location'] & object, catalogue, saved);
       case 'profession':
-        return checkProfession(
-          answer as OnboardingAnswers['profession'] & object,
-          catalogue,
-          saved,
-        );
+        return checkProfession(answer as ProfessionAnswerInput, catalogue, saved);
       case 'exam':
         return checkExam(answer as OnboardingAnswers['exam'] & object, catalogue, saved);
       case 'subjects':
@@ -252,6 +252,7 @@ export class OnboardingService {
       answers,
       isFinished: record.finishedAt !== null,
       hasPhoto,
+      photoUrl: this.storage.publicUrlOrNull(user?.photoKey ?? null),
     };
   }
 }

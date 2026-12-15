@@ -181,7 +181,14 @@ export class CandidateProfileDoc extends CandidateCardDoc {
   @ApiProperty({ type: [String], example: ['English'] }) languages!: string[];
   @ApiProperty({ format: 'date-time' }) memberSince!: string;
   @ApiProperty({ type: ProfileExamDoc }) exam!: ProfileExamDoc;
-  @ApiProperty({ type: String, nullable: true, example: null }) about!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Medical doctor in London. Happy to be the examiner.',
+    description:
+      'Their "About you" from Settings › Profile: plain text up to 300 characters, line breaks kept (render as text, never as HTML). Null when they haven’t written one.',
+  })
+  about!: string | null;
   @ApiProperty({ type: [String], example: ['Physiology'] }) subjects!: string[];
   @ApiProperty({ type: [String], example: ['Pharmacology'] }) weakAreas!: string[];
   @ApiProperty({ type: [FactorDoc] }) factors!: FactorDoc[];

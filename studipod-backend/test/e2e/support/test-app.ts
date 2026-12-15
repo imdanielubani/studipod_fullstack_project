@@ -128,6 +128,20 @@ export class MemoryObjectStorage {
       expiresAt: new Date(start + 2 * windowMs),
     });
   }
+
+  /** A download link that lasts `expiresInSeconds`, like the real one. */
+  signedPrivateDownloadUrl(
+    key: string,
+    _file: unknown,
+    expiresInSeconds: number,
+    now: Date = new Date(),
+  ): Promise<{ url: string; expiresAt: Date }> {
+    const expiresAt = new Date(now.getTime() + expiresInSeconds * 1000);
+    return Promise.resolve({
+      url: `${TEST_PRIVATE_URL}/${key}?expires=${expiresAt.getTime()}&download=1`,
+      expiresAt,
+    });
+  }
 }
 
 /** Answers Firebase ID tokens (Apple) from a table instead of calling Firebase. */

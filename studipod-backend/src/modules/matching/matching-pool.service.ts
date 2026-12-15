@@ -12,6 +12,8 @@ export interface CandidateAnswers extends MatchAnswers {
   readonly profession?: {
     readonly professionId: string | null;
     readonly educationLevelId: string | null;
+    /** Settings › Profile "About you" (plain text). */
+    readonly about?: string;
   };
   readonly 'study-style'?: { readonly languages: readonly string[] };
   readonly visibility?: {

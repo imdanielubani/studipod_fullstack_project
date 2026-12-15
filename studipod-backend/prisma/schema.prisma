@@ -370,6 +370,8 @@ model User {
   restrictionReason     String?       @map("restriction_reason") @db.VarChar(40)
   /// The administrator's details for a block. Never shown to the candidate.
   restrictionDetails    String?       @map("restriction_details") @db.VarChar(1000)
+  /// Settings › Personal information: an optional mobile number in E.164 ("+447700900123").
+  mobileNumber          String?       @map("mobile_number") @db.VarChar(16)
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -423,6 +425,8 @@ model User {
   groupRemovals       GroupRemoval[]             @relation("GroupRemoved")
   groupRemovalsMade   GroupRemoval[]             @relation("GroupRemover")
   groupReportsMade    GroupReport[]
+  emailChange         UserEmailChange?
+  dataExports         UserDataExport[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -537,6 +541,60 @@ model UserRefreshToken {
 
   @@index([sessionId])
   @@map("user_refresh_tokens")
+}
+
+/// Settings › Personal information › Change email: a new address waiting for its emailed
+/// link (one per account). The change happens when the link is opened; the row then goes.
+model UserEmailChange {
+  userId      String   @id @map("user_id") @db.Uuid
+  /// The new address. The account keeps its current email until the link is opened.
+  newEmail    String   @map("new_email") @db.Citext
+  /// HMAC of the link's token; the token itself is only in the email.
+  tokenDigest String   @unique @map("token_digest") @db.VarChar(64)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+  /// When the last link was sent; another is allowed 60 seconds later.
+  sentAt      DateTime @map("sent_at") @db.Timestamptz(3)
+  resendCount Int      @default(0) @map("resend_count") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([newEmail])
+  @@map("user_email_changes")
+}
+
+enum DataExportStatus {
+  /// Waiting for the worker to build the file.
+  PENDING
+  /// Built and uploaded privately; the emailed link works until expires_at.
+  READY
+  FAILED
+  /// The link time passed and the file was deleted.
+  EXPIRED
+}
+
+/// Settings › Download your data: one request (at most one a day) and the file built for it.
+model UserDataExport {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  status      DataExportStatus @default(PENDING)
+  requestedAt DateTime         @map("requested_at") @db.Timestamptz(3)
+  readyAt     DateTime?        @map("ready_at") @db.Timestamptz(3)
+  /// The download link stops working, and the file is deleted, after this.
+  expiresAt   DateTime?        @map("expires_at") @db.Timestamptz(3)
+  failedAt    DateTime?        @map("failed_at") @db.Timestamptz(3)
+  /// Object key in the private bucket (random, never the person's details).
+  objectKey   String?          @map("object_key") @db.VarChar(255)
+  sizeBytes   Int?             @map("size_bytes")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, requestedAt])
+  @@index([status, requestedAt])
+  @@index([status, expiresAt])
+  @@map("user_data_exports")
 }
 
 // -----------------------------------------------------------------------------
@@ -887,6 +945,8 @@ enum AdminUserAction {
   UNBLOCK
   SHOW_CONTACT
   APPROVE_DEACTIVATION
+  /// Ends every signed-in session of the candidate (Users › a profile › Account).
+  SIGN_OUT_EVERYWHERE
 }
 
 /// A sensitive change waiting for the code emailed to the administrator. Only the

@@ -24,7 +24,7 @@ const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
 /** A new password: the same rule as the webapp's live checklist. */
-function NewPassword(): PropertyDecorator {
+export function NewPassword(): PropertyDecorator {
   return (target, key) => {
     ApiProperty({
       example: 'Harbour#Lantern92',

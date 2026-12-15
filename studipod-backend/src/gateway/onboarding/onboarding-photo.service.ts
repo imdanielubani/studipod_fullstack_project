@@ -78,12 +78,23 @@ export class OnboardingPhotoService {
     if (previous) await this.storage.deletePublicObjectSafely(previous);
   }
 
-  private replaceKey(userId: string, key: string): Promise<string | null> {
+  /**
+   * Settings › Profile photo › Remove: the account goes back to initials everywhere and the
+   * stored photo is deleted. Removing when there is none changes nothing. Works without
+   * file storage too: the link is cleared either way.
+   */
+  async remove(userId: string): Promise<void> {
+    const previous = await this.replaceKey(userId, null);
+    if (previous) await this.storage.deletePublicObjectSafely(previous);
+  }
+
+  private replaceKey(userId: string, key: string | null): Promise<string | null> {
     return this.prisma.$transaction(async (tx) => {
       const [row] = await tx.$queryRaw<{ photo_key: string | null }[]>`
         SELECT photo_key FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      if (!row) return null;
       await tx.user.update({ where: { id: userId }, data: { photoKey: key } });
-      return row?.photo_key ?? null;
+      return row.photo_key ?? null;
     });
   }
 }

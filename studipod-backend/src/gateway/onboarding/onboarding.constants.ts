@@ -56,6 +56,8 @@ export const ONBOARDING_RULES = {
   /** Usual session length in minutes: 30, 45, 60, 90 or a custom whole number in range. */
   minSessionMinutes: 5,
   maxSessionMinutes: 180,
+  /** Settings › Profile "About you": plain text, trimmed, no HTML (the webapp's counter). */
+  maxAboutLength: 300,
   partnerLevels: ['similar', 'any'] as const,
   visibility: ['same-exam', 'everyone', 'invite-only'] as const,
   daySlots: ['morning', 'afternoon', 'evening'] as const,

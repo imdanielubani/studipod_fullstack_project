@@ -217,27 +217,29 @@ describe('OpenAPI document', () => {
 
   it('documents onboarding and the catalogue', () => {
     type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
-    const op = (path: string, method: 'get' | 'put' | 'post'): Op => {
+    const op = (path: string, method: 'get' | 'put' | 'post' | 'delete'): Op => {
       const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
       if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
       return found;
     };
-    const onboarding: ReadonlyArray<readonly [string, 'get' | 'put' | 'post', string]> = [
-      ['onboarding', 'get', '200'],
-      ['onboarding/steps/welcome', 'put', '200'],
-      ['onboarding/steps/location', 'put', '200'],
-      ['onboarding/steps/profession', 'put', '200'],
-      ['onboarding/steps/exam', 'put', '200'],
-      ['onboarding/steps/subjects', 'put', '200'],
-      ['onboarding/steps/study-style', 'put', '200'],
-      ['onboarding/steps/exam-days', 'put', '200'],
-      ['onboarding/steps/visibility', 'put', '200'],
-      ['onboarding/steps/{step}/skip', 'post', '200'],
-      ['onboarding/restart', 'post', '200'],
-      ['onboarding/finish', 'post', '200'],
-      ['onboarding/home-intro/seen', 'post', '204'],
-      ['onboarding/photo', 'put', '200'],
-    ];
+    const onboarding: ReadonlyArray<readonly [string, 'get' | 'put' | 'post' | 'delete', string]> =
+      [
+        ['onboarding', 'get', '200'],
+        ['onboarding/steps/welcome', 'put', '200'],
+        ['onboarding/steps/location', 'put', '200'],
+        ['onboarding/steps/profession', 'put', '200'],
+        ['onboarding/steps/exam', 'put', '200'],
+        ['onboarding/steps/subjects', 'put', '200'],
+        ['onboarding/steps/study-style', 'put', '200'],
+        ['onboarding/steps/exam-days', 'put', '200'],
+        ['onboarding/steps/visibility', 'put', '200'],
+        ['onboarding/steps/{step}/skip', 'post', '200'],
+        ['onboarding/restart', 'post', '200'],
+        ['onboarding/finish', 'post', '200'],
+        ['onboarding/home-intro/seen', 'post', '204'],
+        ['onboarding/photo', 'put', '200'],
+        ['onboarding/photo', 'delete', '200'],
+      ];
     for (const [path, method, status] of onboarding) {
       const documented = op(path, method);
       expect(documented.tags).toEqual(['Candidate onboarding']);

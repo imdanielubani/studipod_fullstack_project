@@ -27,6 +27,11 @@ const REPEATABLE = [
     name: NOTIFICATION_JOBS.verifyReminders,
     pattern: SCHEDULES.verifyReminders,
   },
+  {
+    id: 'candidate-data-export-sweep',
+    name: NOTIFICATION_JOBS.dataExportSweep,
+    pattern: SCHEDULES.dataExportSweep,
+  },
 ] as const;
 
 /**

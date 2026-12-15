@@ -65,6 +65,15 @@ export class OnboardingProgressDoc {
 
   @ApiProperty({ example: false })
   hasPhoto!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'https://media.studipod.com/candidates/0b6f…/photo-5c1e….webp',
+    description:
+      'The candidate’s own photo (512 px WebP) for the app shell, Settings and Messages; null without one, or while file storage has no public address.',
+  })
+  photoUrl!: string | null;
 }
 
 export class PartnerMatchDoc {

@@ -113,6 +113,12 @@ export function professionOf(answers: CandidateAnswers, catalogue: CatalogueSnap
   return catalogue.profession(id)?.label ?? '';
 }
 
+/** Their "About you" (Settings › Profile), or null when they haven't written one. */
+export function aboutOf(answers: CandidateAnswers): string | null {
+  const about = answers.profession?.about;
+  return typeof about === 'string' && about.trim() ? about : null;
+}
+
 export function cityOf(answers: CandidateAnswers, catalogue: CatalogueSnapshot): string {
   const location = answers.location;
   if (!location) return '';
@@ -219,7 +225,7 @@ export function profileView(
       name: catalogue.exam(result.examId)?.name ?? result.examId,
       date: visibility?.showExamDate === false ? null : monthLabel(choice?.month),
     },
-    about: null,
+    about: aboutOf(answers),
     subjects,
     weakAreas,
     factors: result.factors.map((factor) => ({ ...factor })),

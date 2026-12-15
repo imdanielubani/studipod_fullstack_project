@@ -17,6 +17,7 @@ interface Progress {
   answers: Record<string, unknown>;
   isFinished: boolean;
   hasPhoto: boolean;
+  photoUrl: string | null;
 }
 interface Match {
   id: string;
@@ -36,7 +37,7 @@ const LOCATION = {
 const EXAM = { exams: [{ examId: 'gb-final-frca', month: '2027-09' }] };
 
 function request(
-  method: 'GET' | 'PUT' | 'POST',
+  method: 'GET' | 'PUT' | 'POST' | 'DELETE',
   path: string,
   token?: string,
   body?: Record<string, unknown> | Buffer,
@@ -415,6 +416,83 @@ describe('Settings › Privacy & visibility', () => {
   });
 });
 
+describe('Settings › Profile (About you, session length, partner level)', () => {
+  const PROFESSION = { professionId: 'medical-doctor', educationLevelId: 'postgraduate' };
+  const professionOf = (progress: Progress) =>
+    progress.answers.profession as Record<string, unknown>;
+
+  it('saves About you with the profession, cleaned, and keeps it when the step leaves it out', async () => {
+    const token = await candidate('amara@example.com');
+    await finishWith(token);
+    const saved = await request('PUT', '/onboarding/steps/profession', token, {
+      ...PROFESSION,
+      about: '  Happy to be the examiner.\r\n\r\n\r\nPharmacology mocks on Tuesdays.  ',
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(professionOf(progressOf(saved))).toEqual({
+      ...PROFESSION,
+      about: 'Happy to be the examiner.\n\nPharmacology mocks on Tuesdays.',
+    });
+
+    // The onboarding step sends only the two IDs: the text stays.
+    const again = await request('PUT', '/onboarding/steps/profession', token, PROFESSION);
+    expect(professionOf(progressOf(again)).about).toBe(
+      'Happy to be the examiner.\n\nPharmacology mocks on Tuesdays.',
+    );
+
+    const cleared = await request('PUT', '/onboarding/steps/profession', token, {
+      ...PROFESSION,
+      about: null,
+    });
+    expect(professionOf(progressOf(cleared))).toEqual(PROFESSION);
+  });
+
+  it('refuses HTML and text over 300 characters', async () => {
+    const token = await candidate('amara@example.com');
+    await finishWith(token);
+    for (const about of ['<b>Hi</b>', 'Tom &amp; Jerry', 'a'.repeat(301), 42]) {
+      const response = await request('PUT', '/onboarding/steps/profession', token, {
+        ...PROFESSION,
+        about,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+      expect(errorOf(response).details?.map((detail) => detail.field)).toContain('about');
+    }
+    // Plain text with the characters on their own is fine.
+    const fine = await request('PUT', '/onboarding/steps/profession', token, {
+      ...PROFESSION,
+      about: 'I <3 physiology & Q&A, 5 > 3',
+    });
+    expect(fine.statusCode).toBe(200);
+  });
+
+  it('saves session length and partner level with the study style, within 5 to 180 minutes', async () => {
+    const token = await candidate('amara@example.com');
+    await finishWith(token);
+    const saved = await request('PUT', '/onboarding/steps/study-style', token, {
+      languages: ['en'],
+      sessionMinutes: 75,
+      partnerLevel: 'any',
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(progressOf(saved).answers['study-style']).toEqual({
+      languages: ['en'],
+      sessionMinutes: 75,
+      partnerLevel: 'any',
+    });
+    for (const body of [
+      { languages: ['en'], sessionMinutes: 181, partnerLevel: 'any' },
+      { languages: ['en'], sessionMinutes: 4, partnerLevel: 'any' },
+      { languages: ['en'], sessionMinutes: 60, partnerLevel: 'expert' },
+    ]) {
+      expect((await request('PUT', '/onboarding/steps/study-style', token, body)).statusCode).toBe(
+        400,
+      );
+    }
+  });
+});
+
 describe('finish and start again', () => {
   it('needs location and exam, then marks the account onboarded', async () => {
     const token = await candidate('amara@example.com');
@@ -579,6 +657,7 @@ describe('profile photo', () => {
     expect(progressOf(response)).toMatchObject({ hasPhoto: true, completion: 10 });
     const [stored] = [...t.storage.objects.values()];
     expect(stored?.key).toMatch(/^candidates\/.+\/photo-.+\.webp$/);
+    expect(progressOf(response).photoUrl).toBe(t.storage.publicUrl(stored?.key ?? ''));
     expect(await sharp(stored?.body).metadata()).toMatchObject({ width: 512, height: 512 });
   });
 
@@ -602,6 +681,44 @@ describe('profile photo', () => {
     });
     expect(errorOf(response).code).toBe('PHOTO_TOO_SMALL');
     expect(t.storage.objects.size).toBe(0);
+  });
+});
+
+describe('removing the profile photo (Settings › Profile photo)', () => {
+  async function upload(token: string): Promise<LightMyRequestResponse> {
+    const png = await sharp({
+      create: { width: 200, height: 200, channels: 3, background: { r: 9, g: 8, b: 7 } },
+    })
+      .png()
+      .toBuffer();
+    const { body, contentType } = multipartPhoto(png, 'image/png');
+    return request('PUT', '/onboarding/photo', token, body, { 'content-type': contentType });
+  }
+
+  it('needs a candidate access token', async () => {
+    expect((await request('DELETE', '/onboarding/photo')).statusCode).toBe(401);
+  });
+
+  it('replaces a photo (deleting the old one), then removes it and its completion', async () => {
+    const token = await candidate('amara@example.com');
+    const first = progressOf(await upload(token));
+    const second = progressOf(await upload(token));
+    expect(second.photoUrl).not.toBe(first.photoUrl);
+    expect(t.storage.objects.size).toBe(1);
+
+    const removed = await request('DELETE', '/onboarding/photo', token);
+    expect(removed.statusCode).toBe(200);
+    expect(progressOf(removed)).toMatchObject({ hasPhoto: false, photoUrl: null, completion: 0 });
+    expect(t.storage.objects.size).toBe(0);
+    const reloaded = progressOf(await request('GET', '/onboarding', token));
+    expect(reloaded).toMatchObject({ hasPhoto: false, photoUrl: null });
+  });
+
+  it('changes nothing when there is no photo', async () => {
+    const token = await candidate('amara@example.com');
+    const response = await request('DELETE', '/onboarding/photo', token);
+    expect(response.statusCode).toBe(200);
+    expect(progressOf(response)).toMatchObject({ hasPhoto: false, photoUrl: null });
   });
 });
 

@@ -17,6 +17,9 @@
 
 - `GET /admin/users`, `/admin/users/filters`, `/admin/users/deactivation-requests` and
   `/admin/users/{id}` need `users.view`. Contact details are masked (`c•••@g•••.com`).
+- The profile's `about` block also has the candidate's own Settings › Profile and Location
+  answers, read only: `region`, `aboutYou` (plain text, shown as text), `sessionMinutes` and
+  `partnerLevel` (`similar` or `any`); null when not given (`users/admin-user-about.ts`).
 - Reactivate, block, unblock, show contact details and approve a deactivation need
   `users.manage`: `POST /admin/users/{id}/actions` (reason, plus a category when blocking)
   emails the administrator a 6-digit code (10 minutes, resend after 45 seconds, 5 tries);

@@ -14,6 +14,10 @@ export const NOTIFICATION_JOBS = {
   comeBack: 'come-back',
   examDay: 'exam-day',
   verifyReminders: 'verify-reminders',
+  /** Settings › Download your data: build one requested file. */
+  dataExport: 'data-export',
+  /** Hourly: build lost requests and delete files whose 7 days are up. */
+  dataExportSweep: 'data-export-sweep',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
 
@@ -48,6 +52,14 @@ export interface RoomOpenJob {
   readonly userId: string;
   readonly startsAt: string;
 }
+
+/** Only the request id: the worker reads everything else. */
+export interface DataExportJob {
+  readonly exportId: string;
+}
+
+export const dataExportJobId = (exportId: string): string =>
+  `${NOTIFICATION_JOBS.dataExport}:${exportId}`;
 
 export type EmptyJob = Record<string, never>;
 
@@ -85,6 +97,8 @@ export const SCHEDULES = {
   examDay: '0 6 * * *',
   /** Hourly: reminders to verify an email, about 24 hours and 3 days after sign-up. */
   verifyReminders: '20 * * * *',
+  /** Hourly: Download your data files that were lost or have run out. */
+  dataExportSweep: '40 * * * *',
 } as const;
 
 export const WORKER_CONCURRENCY = 10;

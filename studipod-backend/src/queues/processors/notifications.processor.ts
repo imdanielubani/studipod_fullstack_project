@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
+import { DataExportBuilder } from '../../modules/data-export/data-export-builder.service';
 import {
   NotificationDispatcher,
   RetryableDeliveryError,
@@ -12,6 +13,7 @@ import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notific
 import { NotificationsService } from '../../modules/notifications/notifications.service';
 import {
   NOTIFICATION_JOBS,
+  type DataExportJob,
   type DeliverJob,
   type JobRef,
   type MessageEmailJob,
@@ -48,6 +50,7 @@ export class NotificationsProcessor {
     private readonly settings: NotificationSettingsStore,
     private readonly producer: NotificationsProducer,
     private readonly verifyReminders: VerificationRemindersService,
+    private readonly dataExports: DataExportBuilder,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -68,6 +71,13 @@ export class NotificationsProcessor {
         return this.examDay(now);
       case NOTIFICATION_JOBS.verifyReminders:
         return this.verifyReminders.run(now);
+      case NOTIFICATION_JOBS.dataExport:
+        return this.dataExports.build(
+          (job.data as DataExportJob).exportId,
+          job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+        );
+      case NOTIFICATION_JOBS.dataExportSweep:
+        return this.dataExports.sweep(now);
       default:
         this.logger.warn(`Unknown job "${job.name}" ignored`);
         return null;

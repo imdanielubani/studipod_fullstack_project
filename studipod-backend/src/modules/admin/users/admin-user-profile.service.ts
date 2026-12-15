@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
-import { IdentityProvider, UserStatus } from '../../../database/prisma/generated/client';
+import { maskPhone } from '../../../common/utils/client-device';
+import {
+  DataExportStatus,
+  IdentityProvider,
+  UserStatus,
+} from '../../../database/prisma/generated/client';
 import type { CatalogueSnapshot } from '../../catalogue/catalogue-snapshot';
 import { CatalogueStore } from '../../catalogue/catalogue-store.service';
 import { STATUS_FROM_DB, TOPIC_FROM_DB, ticketReference } from '../../support/support-tickets';
@@ -25,6 +30,7 @@ import {
   type UserListStatus,
 } from './admin-users.constants';
 import { userNotFound } from './admin-users.errors';
+import { profileExtrasOf, type AboutAnswers, type PartnerLevel } from './admin-user-about';
 import { countryOf, professionOf } from './admin-users.service';
 
 type Slot = 'morning' | 'afternoon' | 'evening';
@@ -111,18 +117,49 @@ export interface UserProfileView {
     readonly profession: string | null;
     readonly educationLevel: string | null;
     readonly studyTimes: readonly Slot[];
+    /** State or region ("London"), Settings › Location. */
+    readonly region: string | null;
+    /** Settings › Profile "About you" (plain text). */
+    readonly aboutYou: string | null;
+    readonly sessionMinutes: number | null;
+    readonly partnerLevel: PartnerLevel | null;
   };
   readonly contact: {
     readonly maskedEmail: string;
-    /** Phone numbers aren't collected yet. */
-    readonly maskedPhone: null;
+    /** The mobile number from Settings › Personal information, masked; null when not added. */
+    readonly maskedPhone: string | null;
     /** Present while this administrator may see the full details. */
-    readonly shown: { readonly email: string; readonly phone: null; readonly until: string } | null;
+    readonly shown: {
+      readonly email: string;
+      readonly phone: string | null;
+      readonly until: string;
+    } | null;
   };
   readonly account: {
     readonly emailConfirmedAt: string | null;
     readonly signIn: readonly ('password' | 'google' | 'apple')[];
     readonly openSessions: number;
+    /** A new email waiting for its link (the address masked). */
+    readonly pendingEmailChange: {
+      readonly maskedEmail: string;
+      readonly requestedAt: string;
+      readonly expiresAt: string;
+    } | null;
+    /** Google and Apple accounts connected (their emails masked). */
+    readonly linkedAccounts: readonly {
+      readonly provider: 'google' | 'apple';
+      readonly maskedEmail: string;
+      readonly linkedAt: string;
+      readonly lastUsedAt: string;
+    }[];
+    /** Download your data requests, newest first. Never the file or its link. */
+    readonly dataExports: readonly {
+      readonly id: string;
+      readonly status: 'preparing' | 'ready' | 'failed' | 'expired';
+      readonly requestedAt: string;
+      readonly readyAt: string | null;
+      readonly expiresAt: string | null;
+    }[];
   };
   readonly restriction: UserRestrictionView | null;
   readonly exams: readonly UserExamView[];
@@ -139,6 +176,7 @@ const ADMIN_ACTION_TITLES: Record<string, string> = {
   [ADMIN_USERS_AUDIT.deactivationDeclined]: 'Deactivation request declined',
   [ADMIN_USERS_AUDIT.deactivationApproved]: 'Account closed on request',
   [ADMIN_USERS_AUDIT.planChanged]: 'Plan changed by StudiPod',
+  [ADMIN_USERS_AUDIT.signedOutEverywhere]: 'Signed out of every device by StudiPod',
 };
 
 const currentMonth = (now: Date): string =>
@@ -163,7 +201,16 @@ export class AdminUserProfileService {
       include: {
         onboarding: { select: { answers: true } },
         deactivationRequest: true,
-        identities: { select: { provider: true } },
+        identities: {
+          select: { provider: true, email: true, createdAt: true, lastUsedAt: true },
+          orderBy: { createdAt: 'asc' },
+        },
+        emailChange: { select: { newEmail: true, sentAt: true, expiresAt: true } },
+        dataExports: {
+          orderBy: { requestedAt: 'desc' },
+          take: RULES.dataExportLimit,
+          select: { id: true, status: true, requestedAt: true, readyAt: true, expiresAt: true },
+        },
         sessions: {
           orderBy: { createdAt: 'desc' },
           take: RULES.activityLimit,
@@ -305,12 +352,13 @@ export class AdminUserProfileService {
         studyTimes: SLOTS.filter((slot) =>
           (answers['exam-days']?.days ?? []).some((day) => day.slot === slot),
         ),
+        ...profileExtrasOf(answers as AboutAnswers, catalogue),
       },
       contact: {
         maskedEmail: maskEmail(user.email),
-        maskedPhone: null,
+        maskedPhone: maskPhone(user.mobileNumber),
         shown: reveal
-          ? { email: user.email, phone: null, until: reveal.expiresAt.toISOString() }
+          ? { email: user.email, phone: user.mobileNumber, until: reveal.expiresAt.toISOString() }
           : null,
       },
       account: {
@@ -325,6 +373,26 @@ export class AdminUserProfileService {
             : []),
         ],
         openSessions: live.filter((s) => s.refreshTokens.length > 0).length,
+        pendingEmailChange: user.emailChange
+          ? {
+              maskedEmail: maskEmail(user.emailChange.newEmail),
+              requestedAt: user.emailChange.sentAt.toISOString(),
+              expiresAt: user.emailChange.expiresAt.toISOString(),
+            }
+          : null,
+        linkedAccounts: user.identities.map((identity) => ({
+          provider: identity.provider === IdentityProvider.GOOGLE ? 'google' : 'apple',
+          maskedEmail: maskEmail(identity.email),
+          linkedAt: identity.createdAt.toISOString(),
+          lastUsedAt: identity.lastUsedAt.toISOString(),
+        })),
+        dataExports: user.dataExports.map((request) => ({
+          id: request.id,
+          status: exportStatusOf(request, now),
+          requestedAt: request.requestedAt.toISOString(),
+          readyAt: request.readyAt?.toISOString() ?? null,
+          expiresAt: request.expiresAt?.toISOString() ?? null,
+        })),
       },
       restriction: restrictionOf(user, blockedEntry),
       exams: examsOf(answers, catalogue, now),
@@ -338,6 +406,23 @@ export class AdminUserProfileService {
         createdAt: ticket.createdAt.toISOString(),
       })),
     };
+  }
+}
+
+/** A ready file whose 7 days are up reads as expired before the hourly sweep deletes it. */
+function exportStatusOf(
+  request: { status: DataExportStatus; expiresAt: Date | null },
+  now: Date,
+): 'preparing' | 'ready' | 'failed' | 'expired' {
+  switch (request.status) {
+    case DataExportStatus.PENDING:
+      return 'preparing';
+    case DataExportStatus.READY:
+      return request.expiresAt && request.expiresAt <= now ? 'expired' : 'ready';
+    case DataExportStatus.FAILED:
+      return 'failed';
+    case DataExportStatus.EXPIRED:
+      return 'expired';
   }
 }
 

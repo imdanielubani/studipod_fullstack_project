@@ -63,9 +63,15 @@ export interface UserActionResultView {
   readonly action: UserActionKind;
   readonly userId: string;
   /** Show contact: the full details and when they hide again. */
-  readonly contact?: { readonly email: string; readonly phone: null; readonly until: string };
+  readonly contact?: {
+    readonly email: string;
+    readonly phone: string | null;
+    readonly until: string;
+  };
   /** Approve deactivation: when the account's data is erased. */
   readonly eraseAt?: string;
+  /** Sign out everywhere: how many devices were signed out. */
+  readonly sessionsEnded?: number;
 }
 
 const TO_DB: Record<UserActionKind, AdminUserAction> = {
@@ -74,6 +80,7 @@ const TO_DB: Record<UserActionKind, AdminUserAction> = {
   unblock: AdminUserAction.UNBLOCK,
   'show-contact': AdminUserAction.SHOW_CONTACT,
   'approve-deactivation': AdminUserAction.APPROVE_DEACTIVATION,
+  'sign-out-everywhere': AdminUserAction.SIGN_OUT_EVERYWHERE,
 };
 const FROM_DB = Object.fromEntries(Object.entries(TO_DB).map(([kind, db]) => [db, kind])) as Record<
   AdminUserAction,
@@ -87,6 +94,7 @@ const ALLOWED_FROM: Record<UserActionKind, readonly UserStatus[]> = {
   unblock: [UserStatus.BLOCKED],
   'show-contact': [UserStatus.ACTIVE, UserStatus.SUSPENDED, UserStatus.BLOCKED],
   'approve-deactivation': [UserStatus.ACTIVE],
+  'sign-out-everywhere': [UserStatus.ACTIVE, UserStatus.SUSPENDED],
 };
 
 const MS_PER_MINUTE = 60_000;
@@ -104,6 +112,8 @@ export function actionPhrase(action: UserActionKind, name: string): string {
       return `showing ${name}’s contact details`;
     case 'approve-deactivation':
       return `deactivating ${name}’s account`;
+    case 'sign-out-everywhere':
+      return `signing ${name} out of every device`;
   }
 }
 
@@ -411,7 +421,7 @@ export class AdminUserActionsService {
         return {
           action,
           userId: user.id,
-          contact: { email: user.email, phone: null, until: until.toISOString() },
+          contact: { email: user.email, phone: user.mobileNumber, until: until.toISOString() },
         };
       }
       case 'approve-deactivation': {
@@ -444,6 +454,19 @@ export class AdminUserActionsService {
         });
         this.accountEmails.accountClosed(user, eraseAt);
         return { action, userId: user.id, eraseAt: eraseAt.toISOString() };
+      }
+      case 'sign-out-everywhere': {
+        // Every device has to log in again; the account itself is unchanged.
+        const { count } = await this.prisma.userSession.updateMany({
+          where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: now, revokedReason: 'signed-out-by-admin' },
+        });
+        await this.audit.record({
+          ...auditBase,
+          action: ADMIN_USERS_AUDIT.signedOutEverywhere,
+          metadata: { ...metadata, sessionsEnded: count },
+        });
+        return { action, userId: user.id, sessionsEnded: count };
       }
     }
   }

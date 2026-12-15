@@ -88,6 +88,15 @@ export class CandidateAuthEmails {
     });
   }
 
+  /** Changed in Settings: this device stays logged in, every other one was logged out. */
+  passwordChangedInSettings(to: Person, at: Date): Promise<EmailMessage> {
+    return this.content.compose('candidate.password-changed', to.email, {
+      firstName: to.firstName,
+      when: formatUtc(at),
+      scope: 'others',
+    });
+  }
+
   private codeData(to: Person, code: string): Record<string, string> {
     return {
       firstName: to.firstName,

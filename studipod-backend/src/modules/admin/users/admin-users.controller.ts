@@ -146,7 +146,7 @@ export class AdminUsersController {
   @StrictRateLimit()
   @change(
     'Confirm a change with the emailed code',
-    'Makes the change: reactivate, block (signs them out everywhere), unblock, show contact details for 10 minutes, or close the account (data erased after 30 days). The candidate is emailed, and the change is audited with the reason. After 5 wrong codes your own account is locked for 15 minutes.',
+    'Makes the change: reactivate, block (signs them out everywhere), unblock, show contact details (email and mobile number) for 10 minutes, close the account (data erased after 30 days), or sign them out of every device (`sessionsEnded`; the account is otherwise unchanged). The candidate is emailed about status changes, and every change is audited with the reason. After 5 wrong codes your own account is locked for 15 minutes.',
     E.validation,
     E.codeIncorrect,
     E.codeExpired,
@@ -169,7 +169,7 @@ export class AdminUsersController {
   @Get(':id')
   @view(
     'A candidate’s profile',
-    'About, masked contact details (full while you may see them), account, exams, recent activity and support tickets. Private messages are never included.',
+    'About, masked contact details (email and mobile number, full while you may see them), account (sign-in methods, connected Google and Apple accounts with masked emails, devices signed in, an email change waiting for its link, Download your data requests), exams, recent activity and support tickets. Private messages and exported files are never included.',
     E.notFound,
   )
   @ApiDataResponse(HttpStatus.OK, AdminUserProfileDoc, 'The profile.')

@@ -170,6 +170,30 @@ export class ObjectStorage implements OnModuleDestroy {
     return { url, downloadUrl, expiresAt: new Date(signingDate.getTime() + expiresIn * 1000) };
   }
 
+  /**
+   * One signed download link to a private object that lasts `expiresInSeconds` (at most 7 days,
+   * the S3 limit). Used for the emailed Download your data link. The link carries only the
+   * object key and signature, never the file's contents.
+   */
+  async signedPrivateDownloadUrl(
+    key: string,
+    file: { readonly fileName: string; readonly contentType: string },
+    expiresInSeconds: number,
+    now: Date = new Date(),
+  ): Promise<{ readonly url: string; readonly expiresAt: Date }> {
+    const url = await getSignedUrl(
+      this.requireClient(),
+      new GetObjectCommand({
+        Bucket: this.settings.privateBucket,
+        Key: key,
+        ResponseContentType: file.contentType,
+        ResponseContentDisposition: attachmentDisposition(file.fileName),
+      }),
+      { expiresIn: expiresInSeconds, signingDate: now },
+    );
+    return { url, expiresAt: new Date(now.getTime() + expiresInSeconds * 1000) };
+  }
+
   async putPublicObject(object: PublicObject): Promise<void> {
     await this.requireClient().send(
       new PutObjectCommand({

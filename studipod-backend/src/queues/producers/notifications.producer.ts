@@ -18,7 +18,9 @@ import {
   ONE_OFF_JOB_OPTIONS,
   REMINDER_KINDS,
   messageEmailJobId,
+  dataExportJobId,
   reminderJobId,
+  type DataExportJob,
   type DeliverJob,
   type MessageEmailJob,
   type RoomOpenJob,
@@ -74,6 +76,14 @@ export class NotificationsProducer {
       ...ONE_OFF_JOB_OPTIONS,
       delay: Math.max(0, at.getTime() - now.getTime()),
       jobId: reminderJobId('room-open', job.sessionId, job.userId),
+    });
+  }
+
+  /** Settings › Download your data: build the file now (one job per request). */
+  dataExport(job: DataExportJob): Promise<boolean> {
+    return this.add(NOTIFICATION_JOBS.dataExport, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      jobId: dataExportJobId(job.exportId),
     });
   }
 

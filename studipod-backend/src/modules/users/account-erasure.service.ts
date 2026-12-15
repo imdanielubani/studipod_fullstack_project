@@ -67,10 +67,18 @@ export class AccountErasureService {
         },
         select: { storageKey: true },
       });
+      const exports = await this.prisma.userDataExport.findMany({
+        where: { userId, objectKey: { not: null } },
+        select: { objectKey: true },
+      });
       if (!(await this.eraseWithGroups(userId, now))) continue;
       erased += 1;
       if (user.photoKey) await this.storage.deletePublicObjectSafely(user.photoKey);
       for (const file of files) await this.storage.deletePrivateObjectSafely(file.storageKey);
+      // Download your data files go with the account.
+      for (const { objectKey } of exports) {
+        if (objectKey) await this.storage.deletePrivateObjectSafely(objectKey);
+      }
       await this.audit.recordSafely({
         action: ACCOUNT_ERASED_AUDIT,
         outcome: AuditOutcome.SUCCESS,

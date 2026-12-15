@@ -12,6 +12,18 @@ import { MatchingModule } from '../modules/matching/matching.module';
 import { ModerationModule } from '../modules/moderation/moderation.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
 import { UsersModule } from '../modules/users/users.module';
+import { AccountController } from './account/account.controller';
+import { AccountDetailsService } from './account/account-details.service';
+import { AccountPasswordCheck } from './account/account-password-check';
+import { AccountPasswordService } from './account/account-password.service';
+import { AccountSecurityController } from './account/account-security.controller';
+import { AccountSessionsService } from './account/account-sessions.service';
+import { AccountSettingsEmails } from './account/account-settings.emails';
+import { DataExportController } from './account/data-export.controller';
+import { DataExportService } from './account/data-export.service';
+import { EmailChangeLinkController } from './account/email-change-link.controller';
+import { EmailChangeService } from './account/email-change.service';
+import { SignInMethodsService } from './account/sign-in-methods.service';
 import { AccountDeactivationController } from './account-deactivation/account-deactivation.controller';
 import { AccountDeactivationService } from './account-deactivation/account-deactivation.service';
 import { EmailModule } from '../modules/email/email.module';
@@ -93,6 +105,10 @@ import { SupportController } from './support/support.controller';
     SupportController,
     SupportContactController,
     AccountDeactivationController,
+    AccountController,
+    AccountSecurityController,
+    EmailChangeLinkController,
+    DataExportController,
     PartnersController,
     SessionsController,
     MessagesController,
@@ -112,6 +128,14 @@ import { SupportController } from './support/support.controller';
     CandidateExamsService,
     SupportTicketsService,
     AccountDeactivationService,
+    AccountDetailsService,
+    AccountPasswordCheck,
+    AccountPasswordService,
+    AccountSessionsService,
+    AccountSettingsEmails,
+    DataExportService,
+    EmailChangeService,
+    SignInMethodsService,
     PartnersContextService,
     PartnersDiscoverService,
     PartnerRequestsService,

@@ -22,6 +22,8 @@ export const ADMIN_USERS_RULES = {
   /** Recent activity on a profile. */
   activityLimit: 20,
   supportLimit: 50,
+  /** Download your data requests on a profile. */
+  dataExportLimit: 10,
 } as const;
 
 /** "Reason category" when blocking. Labels are shown in the dashboard and the audit log. */
@@ -72,6 +74,7 @@ export const USER_ACTIONS = [
   'unblock',
   'show-contact',
   'approve-deactivation',
+  'sign-out-everywhere',
 ] as const;
 export type UserActionKind = (typeof USER_ACTIONS)[number];
 
@@ -86,4 +89,5 @@ export const ADMIN_USERS_AUDIT = {
   deactivationApproved: 'admin.users.deactivation_approved',
   deactivationDeclined: 'admin.users.deactivation_declined',
   planChanged: 'admin.users.plan_changed',
+  signedOutEverywhere: 'admin.users.signed_out_everywhere',
 } as const;

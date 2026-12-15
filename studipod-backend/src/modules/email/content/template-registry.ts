@@ -1,3 +1,4 @@
+import { ACCOUNT_SETTINGS_TEMPLATES } from './account-settings-templates';
 import { CANDIDATE_TEMPLATES } from './candidate-templates';
 import { NOTIFICATION_EMAIL_TEMPLATES } from './notification-email-templates';
 import { STAFF_TEMPLATES } from './staff-templates';
@@ -11,6 +12,7 @@ import {
 /** Every editable email, candidates first, in the order the dashboard lists them. */
 export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...CANDIDATE_TEMPLATES,
+  ...ACCOUNT_SETTINGS_TEMPLATES,
   ...NOTIFICATION_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
@@ -30,6 +32,10 @@ export type EmailTemplateKey =
   | 'candidate.account-reactivated'
   | 'candidate.account-blocked'
   | 'candidate.account-unblocked'
+  | 'candidate.email-change-confirm'
+  | 'candidate.email-change-notice'
+  | 'candidate.sign-in-method-added'
+  | 'candidate.data-export-ready'
   | 'candidate.request-added'
   | 'candidate.request-matched'
   | 'candidate.request-declined'

@@ -14,8 +14,12 @@ import {
   MaxLength,
   Min,
   MinLength,
+  Validate,
   ValidateNested,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
+import { cleanAbout, looksLikeHtml } from '../onboarding-about';
 import { ONBOARDING_RULES as RULES } from '../onboarding.constants';
 
 // Answers for each onboarding step (webapp src/features/onboarding/api/contract.ts).
@@ -37,6 +41,18 @@ const upperEach = ({ value }: TransformFnParams): unknown =>
     : value;
 const upper = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
+
+/** Plain text: no HTML tag or entity (issue `plainText`). */
+@ValidatorConstraint({ name: 'plainText', async: false })
+export class PlainTextConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return typeof value !== 'string' || !looksLikeHtml(value);
+  }
+
+  defaultMessage(): string {
+    return '$property must be plain text, without HTML.';
+  }
+}
 
 export class CandidateLocationAnswerDto {
   @ApiProperty({ example: ['GB'], description: 'ISO 3166-1 alpha-2 codes, 1 to 5.' })
@@ -77,6 +93,23 @@ export class CandidateProfessionAnswerDto {
   @IsString()
   @MaxLength(80)
   educationLevelId!: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Medical doctor in London. Happy to be the examiner.',
+    nullable: true,
+    type: String,
+    maxLength: RULES.maxAboutLength,
+    description:
+      'Settings › Profile "About you", shown on the candidate’s Find partners profile. Plain text: trimmed, line breaks kept (at most one blank line), control characters removed; HTML tags and entities are refused. Up to 300 characters. Null or empty clears it; left out (as the onboarding step does), the saved text stays.',
+  })
+  @IsOptional()
+  @Transform(({ value }: TransformFnParams): unknown =>
+    typeof value === 'string' ? cleanAbout(value) : value,
+  )
+  @IsString()
+  @MaxLength(RULES.maxAboutLength)
+  @Validate(PlainTextConstraint)
+  about?: string | null;
 }
 
 export class CandidateExamChoiceDto {

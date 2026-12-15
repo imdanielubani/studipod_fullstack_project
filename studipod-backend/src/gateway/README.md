@@ -63,6 +63,27 @@ Account deactivation). Approved accounts close at once and are erased 30 days la
 in before then reopens the account (`accountRestored: true` on the session). Blocked
 accounts can't log in (`ACCOUNT_BLOCKED`, 403) and their email can't sign up again.
 
+Account settings (`account/`): Settings › Personal information, Password & security and
+Connected accounts (Swagger tag "Account settings"), and Download your data (tag "Download
+your data"). Every route needs the candidate access token except opening the emailed link.
+
+| Route                                                                       | What it does                                                                                                                                                                  |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`, `PATCH /api/v1/account`                                              | Names (sign-up rules) and an optional mobile number (`users.mobile_number`, E.164; without +code it is read with the onboarding home country).                                |
+| `POST /account/email-change`, `…/resend`, `DELETE …`                        | Needs the password. A single-use link (24 hours, HMAC digest in `user_email_changes`) to the new address, a notice to the old one. Resend once a minute, 5 times.             |
+| `POST /account/email-change/confirm`                                        | Public, strict rate limit. Changes the email (stays verified), voids reset links, logs out every other session (the caller's stays if it sends its token).                    |
+| `POST /account/password`                                                    | Current password (5-try pause), sign-up rules, not the same. Logs out the other sessions and emails "password changed".                                                       |
+| `GET /account/sessions`, `DELETE …/{id}`, `POST …/sign-out-others`          | Live sessions with the device read from the User-Agent and the approximate city. Never the IP address.                                                                        |
+| `GET /account/sign-in-methods`, `POST …/google`, `…/apple`, `DELETE …/{id}` | Connect with the same proofs as log in (one per provider; one used by another account is refused); the owner is emailed. Disconnect only while another way to log in remains. |
+| `GET`, `POST /account/data-export`                                          | Once a day. The worker (`data-export` job, hourly `data-export-sweep`) builds one JSON file into the private bucket under a random key and emails a 7-day signed link.        |
+
+Decisions: accounts that only log in with Google or Apple can't change their email until they
+set a password (`POST /auth/password/forgot` emails the link to the current address, proving
+it is theirs); "Set a password" in Settings uses that same link. Provider log in matches the
+provider's subject, not its email, so a changed StudiPod email never breaks Google or Apple
+log in. Audit events (`candidate.account.*`) carry the user id only, never an address, number
+or token.
+
 ## Conventions
 
 - One sub-folder per webapp feature: controller, service, constants, errors, Swagger docs
