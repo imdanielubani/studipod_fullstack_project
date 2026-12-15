@@ -137,13 +137,7 @@ export class AdminMatchingSettingsService {
     const percent = result?.percent ?? 0;
     const blocked = await this.pool.blockedEitherWay(first.id, second.id);
     const partners = (await this.pool.activePartnership(first.id, second.id)) !== null;
-    const tie = {
-      shared: shared.length > 0,
-      blocked,
-      partners,
-      percent,
-      minimum: rules.minimumScore,
-    };
+    const tie = { shared: shared.length > 0, blocked, partners };
     const examName = (id: string) => ({ id, name: catalogue.exam(id)?.name ?? id });
     return {
       first: person(first, examName),
@@ -215,10 +209,13 @@ function person(
   };
 }
 
-/** Whether the viewer would see `shown` in Discover, and every reason they wouldn’t. */
+/**
+ * Whether the viewer would see `shown` in Discover, and every reason they wouldn’t. The score
+ * never hides anyone there: the minimum score only limits recommendations.
+ */
 function visibility(
   shown: CheckUser,
-  tie: { shared: boolean; blocked: boolean; partners: boolean; percent: number; minimum: number },
+  tie: { shared: boolean; blocked: boolean; partners: boolean },
 ): Visibility {
   const reasons: string[] = [];
   if (!shown.onboarding?.finishedAt) reasons.push('Onboarding isn’t finished');
@@ -228,9 +225,6 @@ function visibility(
   if (answersOf(shown).visibility?.visibility === 'invite-only')
     reasons.push('They chose invite only');
   if (!tie.shared) reasons.push('No exam in common');
-  else if (tie.percent < tie.minimum) {
-    reasons.push(`Score ${tie.percent}% is below the ${tie.minimum}% minimum`);
-  }
   if (tie.blocked) reasons.push('One of them blocked the other');
   if (tie.partners) reasons.push('Already partners');
   return { visible: reasons.length === 0, reasons };

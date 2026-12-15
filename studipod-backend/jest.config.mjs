@@ -21,6 +21,7 @@ const config = {
     '!src/main.ts',
     '!src/cli/create-administrator.ts',
     '!src/cli/preview-emails.ts',
+    '!src/cli/matching-explain.ts',
     '!src/**/*.module.ts',
     '!src/**/*.spec.ts',
     '!src/database/prisma/generated/**',

@@ -445,7 +445,9 @@ describe('Find partners', () => {
       ],
     };
     await candidate('Chidi', 'Obi');
-    await candidate('Priya', 'Sharma', { exam: { exams: [{ examId: PRIMARY, month: null }] } });
+    const priya = await candidate('Priya', 'Sharma', {
+      exam: { exams: [{ examId: PRIMARY, month: null }] },
+    });
     // On both exams: the same month on the Final FRCA scores better there.
     await candidate('Grace', 'Adeyemi', { exam: twoExams });
     await candidate('Other', 'Exam', {
@@ -492,7 +494,8 @@ describe('Find partners', () => {
       0,
     );
 
-    // The minimum score still applies: Priya (78) drops out, the 85s stay.
+    // The minimum score limits recommendations only. Discover lists everyone sharing an exam
+    // whatever the score, and their profile opens: Priya (78) stays below a minimum of 80.
     expect(byName.get('Priya Sharma')?.match).toBe(78);
     const token = await admin();
     const stricter = await settingsWith(token, {
@@ -504,7 +507,15 @@ describe('Find partners', () => {
     expect(names(await call('GET', '/partners/discover', amara.token)).sort()).toEqual([
       'Chidi Obi',
       'Grace Adeyemi',
+      'Priya Sharma',
     ]);
+    expect((await call('GET', `/partners/candidates/${priya.id}`, amara.token)).statusCode).toBe(
+      200,
+    );
+    // Home's Recommended partners ask for suggestions only: Priya drops out, the 85s stay.
+    expect(
+      names(await call('GET', '/partners/discover?recommended=true', amara.token)).sort(),
+    ).toEqual(['Chidi Obi', 'Grace Adeyemi']);
 
     // Someone without exams sees nobody, with or without an exam.
     const noExams = await candidate('Ngozi', 'Eze');
@@ -512,6 +523,34 @@ describe('Find partners', () => {
     expect(data<Page>(await call('GET', '/partners/discover', noExams.token)).total).toBe(0);
     expect((await call('GET', `/partners/discover?examId=${EXAM}`, noExams.token)).statusCode).toBe(
       400,
+    );
+  });
+
+  it('lists two people on the same exam to each other whatever their score', async () => {
+    // Only the required steps (Where you are, Your exam), in countries far apart.
+    const requiredOnly = (homeCountry: string, timezone: string) => () => ({
+      location: { countries: ['GB', homeCountry], homeCountry, regionId: 'all', timezone },
+      exam: { exams: [{ examId: EXAM, month: null }] },
+    });
+    const kwame = await candidate('Kwame', 'Mensah');
+    await patchAnswers(kwame.id, requiredOnly('AU', 'Australia/Sydney'));
+    // Everything answered: subjects and weak areas score 0 against someone without any.
+    const amara = await candidate('Amara', 'Okafor', {
+      profession: { professionId: 'lawyer', educationLevelId: null },
+    });
+
+    const seenByAmara = data<{ items: { name: string; match: number }[] }>(
+      await call('GET', '/partners/discover', amara.token),
+    ).items;
+    expect(seenByAmara.map((item) => item.name)).toEqual(['Kwame Mensah']);
+    expect(seenByAmara[0]?.match).toBeLessThan(40);
+    expect(names(await call('GET', '/partners/discover', kwame.token))).toEqual(['Amara Okafor']);
+    expect((await call('GET', `/partners/candidates/${kwame.id}`, amara.token)).statusCode).toBe(
+      200,
+    );
+    // Only recommendations keep the minimum score.
+    expect(names(await call('GET', '/partners/discover?recommended=true', amara.token))).toEqual(
+      [],
     );
   });
 

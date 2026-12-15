@@ -84,7 +84,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'Discover candidates',
     description:
-      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Without `examId` (“All my exams”, where the webapp starts with no filters) it is everyone preparing for any of the candidate’s exams, each person once, scored on the shared exam that matches them best; the card’s `examId` and `examName` say which. People below the minimum score never appear. Partners are left out; people with a pending request show it in `relation`. `facets` lists the languages and countries among them for the Language and Country choices. `country` wins over `onlyMyCountry` when both are sent. A candidate without exams gets an empty page.',
+      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Without `examId` (“All my exams”, where the webapp starts with no filters) it is everyone preparing for any of the candidate’s exams, each person once, scored on the shared exam that matches them best; the card’s `examId` and `examName` say which. Everyone sharing an exam is listed whatever their score; only `recommended=true` (Home’s Recommended partners) leaves out people below the minimum score in Matching › Configuration. Partners are left out; people with a pending request show it in `relation`. `facets` lists the languages and countries among them for the Language and Country choices. `country` wins over `onlyMyCountry` when both are sent. A candidate without exams gets an empty page.',
   })
   @ApiDataResponse(HttpStatus.OK, DiscoverPageDoc, 'One page of cards and the total.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -100,7 +100,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'A candidate’s profile',
     description:
-      'The profile popup with the compatibility breakdown. Hidden details (profession, level, exam date) are left out as the person chose.',
+      'The profile popup with the compatibility breakdown. Opens for anyone Discover lists (sharing an exam, not invite only, whatever the score) and for partners and people with a request either way. Hidden details (profession, level, exam date) are left out as the person chose.',
   })
   @ApiDataResponse(HttpStatus.OK, CandidateProfileDoc, 'The profile.')
   @ApiErrorResponses(E.unauthenticated, E.partnerNotFound, E.rateLimited)

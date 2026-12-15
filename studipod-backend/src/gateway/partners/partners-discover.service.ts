@@ -142,14 +142,10 @@ export class PartnersDiscoverService {
       userId,
       members.map((m) => m.user.id),
     );
-    const core = this.scored(
-      members,
-      relations,
-      answers,
-      query.examId,
-      user.showOnlineStatus,
-      ctx,
-    ).filter((entry) => passesCoreFilters(entry, viewer, filters, ctx.now));
+    const core = this.scored(members, relations, answers, user.showOnlineStatus, ctx, {
+      examId: query.examId,
+      recommended: query.recommended ?? false,
+    }).filter((entry) => passesCoreFilters(entry, viewer, filters, ctx.now));
     const entries = core
       .filter((entry) => passesPlaceFilters(entry, viewer, filters))
       .filter((entry) => matchesSearch(entry, query.q ?? '', ctx.catalogue));
@@ -179,17 +175,20 @@ export class PartnersDiscoverService {
   }
 
   /**
-   * Everyone on the exam who isn't a partner, scored and at or above the minimum score.
-   * Without an exam, each person is scored on the shared exam that matches them best.
+   * Everyone on the exam who isn't a partner, scored, whatever the score: sharing an exam is
+   * enough to be listed. Recommendations (`recommended`, Home's Recommended partners) keep
+   * only those at or above the minimum score. Without an exam, each person is scored on the
+   * shared exam that matches them best.
    */
   private scored(
     members: readonly PoolMember[],
     relations: Map<string, RelationInfo>,
     answers: CandidateAnswers,
-    examId: string | undefined,
     viewerShowsOnline: boolean,
     ctx: ViewContext,
+    options: { examId: string | undefined; recommended: boolean },
   ): DiscoverEntry[] {
+    const { examId, recommended } = options;
     const { settings } = ctx;
     const scoring = scoreContext(ctx.catalogue, ctx.now);
     return members
@@ -202,7 +201,7 @@ export class PartnersDiscoverService {
       }))
       .filter(
         (item): item is { member: PoolMember; result: MatchResult } =>
-          item.result !== null && item.result.percent >= settings.minimumScore,
+          item.result !== null && (!recommended || item.result.percent >= settings.minimumScore),
       )
       .map((item) => ({
         ...item,
@@ -270,7 +269,8 @@ export class PartnersDiscoverService {
 
   /**
    * The person if the viewer may see them: active, verified and finished, not blocked
-   * either way, and either tied to the viewer (partner or request) or a Discover match.
+   * either way, and either tied to the viewer (partner or request) or sharing an exam and
+   * not invite only, whatever the score (as Discover lists them).
    */
   async reachable(
     viewerId: string,
@@ -296,11 +296,10 @@ export class PartnersDiscoverService {
       await this.context.relations(viewerId, [otherId]),
       otherId,
     );
-    const { settings } = ctx;
     const result = scoreMatch(
       mine,
       member.answers,
-      settings.weights,
+      ctx.settings.weights,
       scoreContext(ctx.catalogue, ctx.now),
       examId,
     );
@@ -308,7 +307,7 @@ export class PartnersDiscoverService {
       return { member, result: result ?? unscored(member), relation };
     }
     const hidden = member.answers.visibility?.visibility === 'invite-only';
-    if (hidden || !result || result.percent < settings.minimumScore) throw partnerNotFound();
+    if (hidden || !result) throw partnerNotFound();
     return { member, result, relation };
   }
 

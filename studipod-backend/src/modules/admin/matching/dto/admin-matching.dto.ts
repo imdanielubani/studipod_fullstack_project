@@ -64,7 +64,11 @@ export class MatchingSettingsDto {
   @Type(() => MatchingRatingsDto)
   ratings!: MatchingRatingsDto;
 
-  @ApiProperty({ example: 40, description: 'Lower scores never appear in Discover. Below Good.' })
+  @ApiProperty({
+    example: 40,
+    description:
+      'Recommendations only: people scoring lower aren’t suggested (Home › Recommended partners and the partners suggested when onboarding finishes). Discover lists everyone sharing an exam whatever their score. Below Good.',
+  })
   @IsInt()
   minimumScore!: number;
 

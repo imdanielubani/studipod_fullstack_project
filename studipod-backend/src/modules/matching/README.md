@@ -14,13 +14,16 @@
 | `match-score.ts`               | The pure scorer: six factors (exam, availability, subjects, weak areas, profession, timezone), each 0 to 100, weighted into a score of 0 to 99. |
 | `match-reasons.ts`             | The lines on a Discover card and the catalogue lookups the scorer needs.                                                                        |
 | `matching-pool.service.ts`     | Who may be shown: finished onboarding, active, email verified, sharing the exam, not blocked either way, not invite only.                       |
+| `match-explain.ts`             | Pure checks behind `npm run matching:explain`: why one candidate does or doesn't see another in Discover, check by check.                       |
 | `timezones.ts`                 | UTC offsets and local times from IANA time zones.                                                                                               |
 
 ## Discover rules
 
 The filters, facets and orders are pure functions in `src/gateway/partners/discover-filters.ts`:
 
-- **All my exams**: `examId` is optional on `GET /partners/discover`. Without it the pool is everyone eligible for any of the candidate's exams, each person once (`MatchingPoolService.eligible` with every exam id), scored on the shared exam that matches best (`scoreMatch` without an exam). The card's `examId` and `examName` say which exam. The minimum score applies as usual; a candidate without exams gets an empty page. The webapp opens Discover this way with no filters.
+- **All my exams**: `examId` is optional on `GET /partners/discover`. Without it the pool is everyone eligible for any of the candidate's exams, each person once (`MatchingPoolService.eligible` with every exam id), scored on the shared exam that matches best (`scoreMatch` without an exam). The card's `examId` and `examName` say which exam. A candidate without exams gets an empty page. The webapp opens Discover this way with no filters.
+- **Sharing an exam is enough**: Discover lists everyone eligible on the exam whatever their score, and their profile opens (`PartnersDiscoverService.reachable`). Two people who answered only the required onboarding steps score about 51 to 59, but someone who filled in subjects and weak areas scores 0 on those against someone who skipped them, so their score can fall under 40 (asymmetric: the other way round stays neutral at 50).
+- **Minimum score = recommendations only**: `minimumScore` from Matching › Configuration limits suggestions, never Discover: `GET /partners/discover?recommended=true` (Home › Recommended partners) leaves out lower scores, and so do the partners suggested when onboarding finishes (`OnboardingMatchingService.suggest`). Matching › Activity's "without matches" counts people nobody on their exam would be recommended to. The admin Match checker no longer lists a low score as a reason someone is hidden.
 - **No admin defaults**: the old `discoverDefaults` rule (start on a matched schedule, a timezone range and "My country") was removed. It is no longer stored, read or returned (the overview's `rules` and the admin settings responses leave it out). Stored rules that still contain it are read without it (`pickSettings` drops unknown keys) and the next save removes it; no migration was needed because the rules are one JSON column. `PUT /admin/matching/settings` and `POST /admin/matching/check` still accept `discoverDefaults` from older dashboards and ignore it (`MatchingSettingsBodyDto`), so they don't fail with "unknown property".
 
 - **Timezone** `same`/`near` compares UTC offsets now with the candidate's own. People without a timezone are left out; a candidate without one has the filter ignored (`viewer.hasTimezone: false` in the overview). Cards show `gmtOffset: null` and an empty `localTime` for people without a timezone, never a made-up GMT+0.
@@ -30,10 +33,30 @@ The filters, facets and orders are pure functions in `src/gateway/partners/disco
 - **Online** follows Messages: only when both people have `show_online_status` on (and active within `onlineWindowMinutes`). Hidden people sort as offline.
 - **Most sessions completed** counts each person's completed study sessions (`completedSessionCounts` in `src/modules/bookings/completed-sessions.ts`: an accepted seat they kept, in a session completed or confirmed and past its end), one grouped query; ties go to the better match, then id. Cards and the profile show the same count.
 
+## Why two people on the same exam miss each other
+
+Run the read-only diagnosis with the database up (after `pnpm build`):
+
+```bash
+npm run matching:explain -- amara.okafor@example.com kwame.mensah@example.com
+```
+
+For each direction it prints every check in the order Discover applies them, the score factor by factor, and `Answer: visible` or `Answer: hidden: <first reason>`. It never prints tokens or request notes. Reasons someone is hidden with nothing filtered:
+
+1. The account doesn't exist, isn't `ACTIVE`, the email isn't verified (onboarding can finish without it, and unverified people are never shown) or onboarding isn't finished.
+2. They chose invite only.
+3. Either blocked the other.
+4. No exam id in common. Exams are one per country (`catalogue_exams` is unique on country and name), so an administrator can add the same name under two countries: those are different exams to matching, and the tool flags them. Exams typed with "Request it" have no id until an administrator adds them.
+5. They are already partners (listed in My partners, not Discover).
+6. They aren't among the newest `POOL_LIMIT` (500) people on the viewer's exams.
+
+A pending request never hides anyone (the card shows Requested or Respond). Filters the viewer picks (schedule, timezone, level, language, country, search) can still hide people. Webapp builds before commit 0010680 opened Discover with Match my schedule, Near timezone and My country on.
+
 ## Who uses it
 
 - `src/gateway/partners/`: Find partners (Discover, profiles, connection requests, My partners, blocks, reports). Tag “Find partners”.
 - `src/gateway/onboarding/onboarding-matching.service.ts`: suggested partners when onboarding finishes, with the same scores.
+- `src/cli/matching-explain.ts`: `npm run matching:explain` (above).
 - `src/modules/admin/matching/`: Matching › Configuration (rules and the Match checker), Matching › Activity and the user Matching tab. Tag “Admin matching”.
 
 ## Data

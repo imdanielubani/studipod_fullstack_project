@@ -111,6 +111,17 @@ export class DiscoverQueryDto {
   @IsBoolean()
   onlyMyCountry?: boolean;
 
+  @ApiPropertyOptional({
+    example: true,
+    default: false,
+    description:
+      'Suggestions only (Home › Recommended partners): leaves out people scoring below the minimum score in Matching › Configuration. Without it Discover lists everyone who shares an exam with the candidate, whatever their score.',
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  recommended?: boolean;
+
   @ApiPropertyOptional({ example: 'physiology', description: 'Name, city or subject, in part.' })
   @IsOptional()
   @Transform(trim)

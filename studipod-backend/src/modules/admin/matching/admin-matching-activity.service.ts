@@ -204,7 +204,7 @@ export class AdminMatchingActivityService {
     });
   }
 
-  /** Candidates per exam, and how many of them nobody in Discover matches. */
+  /** Candidates per exam, and how many of them get no recommendations (nobody at the minimum score). */
   private async supply(
     settings: MatchingSettings,
     now: Date,

@@ -117,7 +117,7 @@ export class AdminMatchingController {
   @HttpCode(HttpStatus.OK)
   @view(
     'Match checker',
-    'The score between two candidates, factor by factor, and every reason one wouldn’t see the other in Discover. Send `settings` to preview unsaved rules. Emails are masked.',
+    'The score between two candidates, factor by factor, and every reason one wouldn’t see the other in Discover. The score never hides anyone there: the minimum score only limits recommendations. Send `settings` to preview unsaved rules. Emails are masked.',
     E.validation,
     E.userNotFound,
   )

@@ -102,7 +102,8 @@ class SupplyDoc {
   @ApiProperty({ example: 38 }) candidates!: number;
   @ApiProperty({
     example: 4,
-    description: 'Nobody in Discover scores at or above the minimum for them.',
+    description:
+      'Nobody on the exam scores at or above the minimum for them, so they get no recommendations. Discover still lists everyone on the exam to them.',
   })
   withoutMatches!: number;
 }
