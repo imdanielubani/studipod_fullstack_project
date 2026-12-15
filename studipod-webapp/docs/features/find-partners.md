@@ -17,7 +17,20 @@ account sees them. The unit tests bring their own made-up people in
   with nothing filtered. Each person appears once, scored on the exam they share that
   matches best, and the card says which ("Matched on Final FRCA", shown when the candidate
   has more than one exam). One exam from My exams can be picked instead. Best match is the
-  default order. People below the admin minimum score never appear.
+  default order. Sharing an exam is enough: everyone on it is listed whatever their match
+  score, and their profile opens.
+- Home's Recommended partners are suggestions: they ask Discover with `recommended=true`,
+  which leaves out people below the minimum score set in Matching › Configuration. That
+  minimum never hides anyone from Discover itself. The cut is made by the API (the webapp
+  never sees the minimum), so Home and Discover use different query keys and caches.
+- People who aren't listed with nothing filtered: accounts with an unverified email or
+  unfinished onboarding, people who chose invite only, anyone blocked either way, people
+  with no exam in common (exams are one per country, so the same name in two countries is
+  two exams; an exam typed with "Request it" counts once an administrator adds it) and
+  partners (they are in My partners). A pending request never hides anyone. To find out
+  why for a real pair, run `npm run matching:explain -- <emailA> <emailB>` in the backend
+  (see its `src/modules/matching/README.md`). Builds from before Discover started
+  unfiltered (Match my schedule, Near timezone and My country on) need a rebuild.
 - Sort: Best match, Online now, Most sessions completed (each person's completed study
   sessions), Newest members. Ties go to the better match.
 - "Match my schedule" (off until picked): people who share at least one of the candidate's
@@ -35,7 +48,8 @@ account sees them. The unit tests bring their own made-up people in
   with Message and Book a session instead of Connect.
 - Blocking hides both people from each other and cancels upcoming sessions.
 - Free accounts have a weekly request limit (5, an example number until pricing is set).
-- Connect stays disabled until the email address is verified.
+- Connect stays disabled until the email address is verified, and nobody else sees the
+  candidate in Discover until then: the banner says so.
 
 ## Tabs
 

@@ -203,6 +203,12 @@ export type DiscoverQuery = {
   sort: SortOption;
   offset: number;
   limit: number;
+  /**
+   * Suggestions only (Home's Recommended partners): the API leaves out people below the
+   * minimum score from Matching › Configuration. Discover leaves it out and lists everyone
+   * who shares an exam, whatever their score.
+   */
+  recommended?: boolean;
 };
 
 export type DiscoverPage = {

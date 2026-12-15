@@ -188,7 +188,7 @@ const blockSchema = z.object({
 /**
  * Only the filters in use go into the URL; lists are comma-separated. "All my exams" leaves
  * `examId` out. "My country" is sent as `country` (never `onlyMyCountry` as well, so the two
- * can't clash).
+ * can't clash). `recommended` is sent only by Home's Recommended partners.
  */
 export function discoverSearch(query: DiscoverQuery): string {
   const params = new URLSearchParams({
@@ -204,6 +204,7 @@ export function discoverSearch(query: DiscoverQuery): string {
   if (query.country) params.set('country', query.country);
   const search = query.q.trim();
   if (search) params.set('q', search);
+  if (query.recommended) params.set('recommended', 'true');
   return params.toString();
 }
 

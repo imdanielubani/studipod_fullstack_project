@@ -209,7 +209,8 @@ describe('Home with the API', () => {
     expect(screen.getByRole('button', { name: 'Request sent to Tom Walker' })).toBeTruthy();
     expect(screen.queryByText('Hannah Lewis')).toBeNull();
     expect(screen.getAllByText('Same exam: Final FRCA').length).toBeGreaterThan(0);
-    // The same unfiltered list Discover opens with: all my exams, nothing filtered.
+    // The same unfiltered list Discover opens with, asked for suggestions only: people below
+    // the admin minimum score are recommended nowhere but still listed in Discover.
     expect(partnersApi.discover).toHaveBeenCalledWith(
       expect.objectContaining({
         examId: null,
@@ -221,6 +222,7 @@ describe('Home with the API', () => {
         q: '',
         sort: 'best',
         limit: 3,
+        recommended: true,
       }),
     );
   });

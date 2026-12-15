@@ -88,9 +88,11 @@ function examNameOf(overview: PartnersOverview, examId: string, fallback: string
 }
 
 /**
- * Recommended partners from Discover as it opens: all of the candidate's exams, nothing
- * filtered, best match first. Each card names the exam it matched on. Connect sends a real request; the weekly limit opens the
- * same popup as Find partners, and other refusals say why in a toast.
+ * Recommended partners: Discover as it opens (all of the candidate's exams, nothing
+ * filtered, best match first) asked for suggestions only (`recommended`), so people below
+ * the admin minimum score are left out here though Discover lists them. Each card names the
+ * exam it matched on. Connect sends a real request; the weekly limit opens the same popup as
+ * Find partners, and other refusals say why in a toast.
  */
 export function LivePartnersCard({ examName }: { examName: string }) {
   const t = useTranslations('Partners');
@@ -100,7 +102,9 @@ export function LivePartnersCard({ examName }: { examName: string }) {
   const data = overview.data;
   const hasExams = (data?.myExams.length ?? 0) > 0;
   const query =
-    data && hasExams ? discoverQuery(defaultFilters(), '', 'best', PARTNERS_SHOWN) : null;
+    data && hasExams
+      ? { ...discoverQuery(defaultFilters(), '', 'best', PARTNERS_SHOWN), recommended: true }
+      : null;
   const discover = useDiscover(query);
 
   let state: PartnersState = { status: 'loading' };

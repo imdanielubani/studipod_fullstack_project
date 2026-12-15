@@ -513,7 +513,7 @@ describe('Discover', () => {
   it('disables Connect until the email is verified', async () => {
     renderPage('unverified');
     const connect = await screen.findByRole('button', { name: 'Connect with Ifeoma Nwosu' });
-    expect(screen.getByText(/Verify your email to connect/)).toBeTruthy();
+    expect(screen.getByText(/Verify your email so other candidates can find you/)).toBeTruthy();
     expect(connect.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(connect);
     expect(screen.queryByRole('dialog', { name: 'Connect with Ifeoma Nwosu' })).toBeNull();

@@ -79,6 +79,15 @@ describe('discoverSearch', () => {
     expect(params.get('matchSchedule')).toBe('false');
   });
 
+  it('asks for suggestions only when recommended, and never for Discover', () => {
+    const discover = new URLSearchParams(discoverSearch({ ...QUERY, education: [] }));
+    const home = new URLSearchParams(
+      discoverSearch({ ...QUERY, education: [], recommended: true }),
+    );
+    expect(discover.has('recommended')).toBe(false);
+    expect(home.get('recommended')).toBe('true');
+  });
+
   it('sends My country as the country and never onlyMyCountry as well', () => {
     const params = new URLSearchParams(discoverSearch({ ...QUERY, education: [], country: 'GB' }));
     expect(params.get('country')).toBe('GB');
