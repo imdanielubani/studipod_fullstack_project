@@ -1,6 +1,15 @@
 'use client';
 
-import { CircleAlert, Eye, Lock, Mail, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
+import {
+  CircleAlert,
+  Eye,
+  Lock,
+  LogOut,
+  Mail,
+  RefreshCw,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { z } from 'zod';
 
@@ -35,7 +44,7 @@ import {
   useStartUserAction,
   useUserFilterOptions,
 } from '../api/queries';
-import { formatDayMonth, possessive } from '../lib/format';
+import { formatDayMonth, plural, possessive } from '../lib/format';
 
 const SECOND_MS = 1000;
 
@@ -156,6 +165,30 @@ function copyFor(action: UserAction, user: ActionTarget): ActionCopy {
           description: result.eraseAt
             ? `Their data is erased on ${formatDayMonth(result.eraseAt)}.`
             : 'Their data is erased after 30 days.',
+        }),
+      };
+    case 'sign-out-everywhere':
+      return {
+        ...reason,
+        icon: LogOut,
+        tone: 'warning',
+        title: `Sign ${name} out of all devices?`,
+        description: 'For a lost phone or a shared computer. Their account stays as it is.',
+        effects: [
+          'Every device has to log in again',
+          'Their password and connected accounts don’t change',
+          'Recorded in the audit log with your reason',
+        ],
+        isDestructive: false,
+        phrase: `signing ${name} out of every device`,
+        confirmLabel: 'Sign out everywhere',
+        pendingLabel: 'Signing out…',
+        toast: (result) => ({
+          title: `${firstName} is signed out everywhere`,
+          description:
+            result.sessionsEnded === undefined
+              ? 'Every device has to log in again.'
+              : `${plural(result.sessionsEnded, 'device')} signed out.`,
         }),
       };
   }

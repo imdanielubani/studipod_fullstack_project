@@ -17,11 +17,14 @@ import {
   formatSignIn,
   formatStudyTimes,
   formatTimeZone,
+  PARTNER_LEVEL_LABELS,
+  formatSessionLength,
   restrictionBanner,
 } from './present';
+import { DataExportsCard, SignInCard } from './account-access';
 import { Columns, Facts, ProfileCard, enter } from './profile-ui';
 
-/** The phone number isn't collected yet; this is what shows in its place. */
+/** Shown when they haven't added a mobile number in Settings › Personal information. */
 const NO_PHONE = 'Not added';
 
 /** Red banner for a suspended or blocked account; the action is in the header. */
@@ -109,17 +112,38 @@ function ContactCard({
   );
 }
 
+/** "About you" in the candidate's own words: plain text, line breaks kept, never HTML. */
+function AboutYou({ text }: { text: string | null }) {
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-3">
+      <h3 className="text-body-sm text-fg-secondary">About them, in their words</h3>
+      <p
+        className={
+          text
+            ? 'text-body-sm break-words whitespace-pre-line text-fg'
+            : 'text-body-sm text-fg-secondary'
+        }
+      >
+        {text ?? 'Not written yet'}
+      </p>
+    </div>
+  );
+}
+
 /** Profile view: About and Contact details, then Account and Plan. */
 export function ProfileTab({
   profile,
   canManage,
   onShowContact,
   onChangePlan,
+  onSignOutEverywhere,
 }: {
   profile: UserProfile;
   canManage: boolean;
   onShowContact: () => void;
   onChangePlan: () => void;
+  /** "Sign out of all devices" (a reason and the emailed code). */
+  onSignOutEverywhere: () => void;
 }) {
   const { about, account } = profile;
   return (
@@ -140,6 +164,7 @@ export function ProfileTab({
                     NOT_GIVEN
                   ),
                 },
+                { label: 'State or region', value: about.region ?? NOT_GIVEN },
                 { label: 'Time zone', value: formatTimeZone(about.timezone) },
                 {
                   label: 'Languages',
@@ -148,8 +173,14 @@ export function ProfileTab({
                 { label: 'Profession', value: about.profession ?? NOT_GIVEN },
                 { label: 'Educational level', value: about.educationLevel ?? NOT_GIVEN },
                 { label: 'Study times', value: formatStudyTimes(about.studyTimes) },
+                { label: 'Session length', value: formatSessionLength(about.sessionMinutes) },
+                {
+                  label: 'Partner level',
+                  value: about.partnerLevel ? PARTNER_LEVEL_LABELS[about.partnerLevel] : NOT_GIVEN,
+                },
               ]}
             />
+            <AboutYou text={about.aboutYou} />
           </ProfileCard>
           <ContactCard profile={profile} canManage={canManage} onShow={onShowContact} />
         </>
@@ -192,6 +223,13 @@ export function ProfileTab({
             />
             <p className="text-caption text-fg-secondary">{PLAN_SUMMARIES[profile.plan]}</p>
           </ProfileCard>
+          <SignInCard
+            index={4}
+            profile={profile}
+            canManage={canManage}
+            onSignOutEverywhere={onSignOutEverywhere}
+          />
+          <DataExportsCard index={5} exports={account.dataExports} />
         </>
       }
     />

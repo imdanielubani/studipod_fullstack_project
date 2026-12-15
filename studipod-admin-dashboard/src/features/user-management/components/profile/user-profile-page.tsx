@@ -238,6 +238,7 @@ export function UserProfilePage({ id }: { id: string }) {
                   canManage={canManage}
                   onShowContact={() => setAction('show-contact')}
                   onChangePlan={() => setIsChangingPlan(true)}
+                  onSignOutEverywhere={() => setAction('sign-out-everywhere')}
                 />
               </>
             ) : null}

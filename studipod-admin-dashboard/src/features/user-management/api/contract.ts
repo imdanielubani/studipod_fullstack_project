@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Users › All users and the user profile. Implemented in studipod-backend under
  * /api/v1/admin/users. Reading needs users.view; changes need users.manage too.
  * Sensitive changes (reactivate, block, unblock, show contact details, approve a
- * deactivation) take two calls: start (with a reason) emails the administrator a
+ * deactivation, sign out of every device) take two calls: start (with a reason) emails the administrator a
  * 6-digit code, and confirm with that code makes the change. Changing the plan takes one
  * call with a reason and no code.
  */
@@ -33,6 +33,7 @@ export const USER_ACTIONS = [
   'unblock',
   'show-contact',
   'approve-deactivation',
+  'sign-out-everywhere',
 ] as const;
 export type UserAction = (typeof USER_ACTIONS)[number];
 
@@ -211,6 +212,14 @@ export const userProfileSchema = z.object({
     profession: z.string().nullable(),
     educationLevel: z.string().nullable(),
     studyTimes: z.array(z.string()),
+    // Settings › Location and Profile in the webapp; older servers leave them out.
+    /** State or region ("Lagos"). */
+    region: z.string().nullable().default(null),
+    /** "About you": plain text from the candidate, shown as text only. */
+    aboutYou: z.string().nullable().default(null),
+    /** Usual session length in minutes. */
+    sessionMinutes: z.number().int().nullable().default(null),
+    partnerLevel: z.enum(['similar', 'any']).nullable().default(null),
   }),
   contact: z.object({
     maskedEmail: z.string(),
@@ -221,6 +230,36 @@ export const userProfileSchema = z.object({
     emailConfirmedAt: iso.nullable(),
     signIn: z.array(z.enum(['password', 'google', 'apple'])),
     openSessions: z.number(),
+    // Settings › Personal information, Connected accounts and Download your data in the
+    // webapp; older servers leave them out.
+    /** A new email waiting for its link (masked). */
+    pendingEmailChange: z
+      .object({ maskedEmail: z.string(), requestedAt: iso, expiresAt: iso })
+      .nullable()
+      .default(null),
+    /** Google and Apple accounts connected (emails masked). */
+    linkedAccounts: z
+      .array(
+        z.object({
+          provider: z.enum(['google', 'apple']),
+          maskedEmail: z.string(),
+          linkedAt: iso,
+          lastUsedAt: iso,
+        }),
+      )
+      .default([]),
+    /** Download your data requests, newest first. Never the file or its link. */
+    dataExports: z
+      .array(
+        z.object({
+          id: z.string(),
+          status: z.enum(['preparing', 'ready', 'failed', 'expired']),
+          requestedAt: iso,
+          readyAt: iso.nullable(),
+          expiresAt: iso.nullable(),
+        }),
+      )
+      .default([]),
   }),
   restriction: z
     .object({
@@ -280,6 +319,8 @@ export const actionResultSchema = z.object({
   userId: z.string(),
   contact: shownContactSchema.optional(),
   eraseAt: iso.optional(),
+  /** Sign out everywhere: how many devices were signed out. */
+  sessionsEnded: z.number().optional(),
 });
 export type ActionResult = z.infer<typeof actionResultSchema>;
 

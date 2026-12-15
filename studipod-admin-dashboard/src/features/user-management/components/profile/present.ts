@@ -41,6 +41,21 @@ const TICKET_STATUSES: Record<string, { label: string; tone: BadgeTone }> = {
 };
 
 /** "Lagos (GMT+1)" for Africa/Lagos. */
+/** Partner level as the candidate chose it, about them (they/them). */
+export const PARTNER_LEVEL_LABELS: Record<
+  NonNullable<UserProfile['about']['partnerLevel']>,
+  string
+> = {
+  similar: 'A similar level to them',
+  any: 'Anyone preparing for their exam',
+};
+
+/** "60 minutes", "1 minute", or "Not given". */
+export function formatSessionLength(minutes: number | null): string {
+  if (minutes === null) return NOT_GIVEN;
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
 export function formatTimeZone(zone: string | null, at = new Date()): string {
   if (!zone) return NOT_GIVEN;
   const city = (zone.split('/').pop() ?? zone).replace(/_/g, ' ');

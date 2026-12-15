@@ -55,12 +55,19 @@ function buildProfile(overrides: Partial<UserProfile> = {}): UserProfile {
       profession: 'Nurse or midwife',
       educationLevel: 'Bachelor’s degree',
       studyTimes: ['morning'],
+      region: 'Lagos',
+      aboutYou: 'Nurse in Lagos.\nHappy to run mock questions.',
+      sessionMinutes: 75,
+      partnerLevel: 'any',
     },
     contact: { maskedEmail: 'c•••@g•••.com', maskedPhone: null, shown: null },
     account: {
       emailConfirmedAt: '2025-08-14T10:05:00.000Z',
       signIn: ['password'],
       openSessions: 1,
+      pendingEmailChange: null,
+      linkedAccounts: [],
+      dataExports: [],
     },
     restriction: null,
     exams: [
@@ -166,6 +173,37 @@ describe('UserProfilePage', () => {
     expect(screen.getByText('1 device')).toBeTruthy();
     expect(screen.getByText('Email and password')).toBeTruthy();
     expect(screen.queryByText('Email confirmed')).toBeNull();
+  });
+
+  it('shows their region, About you and study preferences, read only', async () => {
+    api.getUser.mockResolvedValue(buildProfile());
+    renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+    expect(screen.getByText('Lagos')).toBeTruthy();
+    expect(screen.getByText('75 minutes')).toBeTruthy();
+    expect(screen.getByText('Anyone preparing for their exam')).toBeTruthy();
+    expect(screen.getByText(/Nurse in Lagos\./)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /About/ })).toBeNull();
+  });
+
+  it('says what they haven’t given yet', async () => {
+    const profile = buildProfile();
+    api.getUser.mockResolvedValue({
+      ...profile,
+      about: {
+        ...profile.about,
+        region: null,
+        aboutYou: null,
+        sessionMinutes: null,
+        partnerLevel: null,
+      },
+    });
+    renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Chiamaka Eze' });
+    expect(screen.getByText('Not written yet')).toBeTruthy();
+    expect(screen.getAllByText('Not given').length).toBeGreaterThanOrEqual(3);
   });
 
   it('hides the header action without users.manage', async () => {

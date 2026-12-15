@@ -64,6 +64,7 @@ const ALLOWED_FROM: Record<UserAction, ReadonlyArray<UserStatus>> = {
   unblock: ['blocked'],
   'show-contact': ['active', 'pending', 'suspended', 'blocked', 'deactivation-requested'],
   'approve-deactivation': ['deactivation-requested'],
+  'sign-out-everywhere': ['active', 'pending', 'suspended', 'deactivation-requested'],
 };
 
 type MockUser = UserRow & {
@@ -302,6 +303,8 @@ export function createMockUsersApi(): UsersApi {
   let users = seed(now());
   let challenge: Challenge | null = null;
   const reveals = new Map<string, Date>();
+  /** People signed out of every device in this visit. */
+  const signedOut = new Set<string>();
   const planChangedAt = new Map<string, string>();
 
   const find = (id: string) => {
@@ -351,9 +354,62 @@ export function createMockUsersApi(): UsersApi {
     isOnline: u.isOnline,
   });
 
+  /** A believable mobile number for some people (the rest haven't added one). */
+  const mobileOf = (u: MockUser) =>
+    u.country?.code === 'NG' && u.status !== 'pending' ? '+2348031234214' : null;
+
   const shownContact = (u: MockUser) => {
     const until = reveals.get(u.id);
-    return until && until > now() ? { email: u.email, phone: null, until: iso(until) } : null;
+    return until && until > now()
+      ? { email: u.email, phone: mobileOf(u), until: iso(until) }
+      : null;
+  };
+
+  /** Settings › account details: Google for some, a waiting email change, data requests. */
+  const accountExtras = (u: MockUser) => {
+    const index = users.findIndex((entry) => entry.id === u.id);
+    const hasGoogle = index % 3 === 1;
+    return {
+      signIn: hasGoogle ? ['password' as const, 'google' as const] : ['password' as const],
+      openSessions: u.status === 'blocked' || signedOut.has(u.id) ? 0 : index === 0 ? 3 : 1,
+      pendingEmailChange:
+        index === 0
+          ? {
+              maskedEmail: 'c•••@y•••.com',
+              requestedAt: iso(subDays(now(), 0)),
+              expiresAt: iso(addDays(now(), 1)),
+            }
+          : null,
+      linkedAccounts: hasGoogle
+        ? [
+            {
+              provider: 'google' as const,
+              maskedEmail: u.maskedEmail,
+              linkedAt: u.joinedAt,
+              lastUsedAt: iso(subDays(now(), 1)),
+            },
+          ]
+        : [],
+      dataExports:
+        index === 0
+          ? [
+              {
+                id: `${u.id}-export-2`,
+                status: 'ready' as const,
+                requestedAt: iso(subDays(now(), 2)),
+                readyAt: iso(subDays(now(), 2)),
+                expiresAt: iso(addDays(now(), 5)),
+              },
+              {
+                id: `${u.id}-export-1`,
+                status: 'expired' as const,
+                requestedAt: iso(subDays(now(), 40)),
+                readyAt: iso(subDays(now(), 40)),
+                expiresAt: iso(subDays(now(), 33)),
+              },
+            ]
+          : [],
+    };
   };
 
   const profile = (u: MockUser): UserProfile => {
@@ -376,12 +432,23 @@ export function createMockUsersApi(): UsersApi {
         profession: u.profession,
         educationLevel: u.educationLevel,
         studyTimes: ['morning', 'evening'],
+        ...(u.status === 'pending'
+          ? { region: null, aboutYou: null, sessionMinutes: null, partnerLevel: null }
+          : {
+              region: 'Lagos',
+              aboutYou: `${u.firstName} here. Happy to run mock questions and take turns as the examiner.`,
+              sessionMinutes: 60,
+              partnerLevel: 'similar' as const,
+            }),
       },
-      contact: { maskedEmail: u.maskedEmail, maskedPhone: null, shown: shownContact(u) },
+      contact: {
+        maskedEmail: u.maskedEmail,
+        maskedPhone: mobileOf(u) ? '+234 ••• 4214' : null,
+        shown: shownContact(u),
+      },
       account: {
         emailConfirmedAt: u.status === 'pending' ? null : u.joinedAt,
-        signIn: ['password'],
-        openSessions: u.status === 'blocked' ? 0 : 1,
+        ...accountExtras(u),
       },
       restriction: u.restriction,
       exams: [
@@ -465,6 +532,12 @@ export function createMockUsersApi(): UsersApi {
       case 'approve-deactivation':
         update(c.userId, { status: 'deactivated', request: null, isOnline: false });
         return { eraseAt: iso(addDays(now(), ANSWER_DAYS)) };
+      case 'sign-out-everywhere': {
+        const sessionsEnded = accountExtras(find(c.userId)).openSessions;
+        signedOut.add(c.userId);
+        update(c.userId, { isOnline: false });
+        return { sessionsEnded };
+      }
     }
   };
 

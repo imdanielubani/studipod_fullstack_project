@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  PARTNER_LEVEL_LABELS,
   formatExamDays,
   formatExamMonth,
   formatOpenSessions,
+  formatSessionLength,
   formatSignIn,
   formatStudyTimes,
   formatTimeZone,
@@ -49,5 +51,18 @@ describe('profile formatting', () => {
     expect(
       restrictionBanner({ kind: 'suspended', at: null, reason: null, details: null, by: null }),
     ).toEqual({ title: 'Suspended automatically', description: 'Until reactivated.' });
+  });
+});
+
+describe('study preferences', () => {
+  it('writes the usual session length in minutes', () => {
+    expect(formatSessionLength(60)).toBe('60 minutes');
+    expect(formatSessionLength(1)).toBe('1 minute');
+    expect(formatSessionLength(null)).toBe('Not given');
+  });
+
+  it('describes the partner level about them', () => {
+    expect(PARTNER_LEVEL_LABELS.similar).toBe('A similar level to them');
+    expect(PARTNER_LEVEL_LABELS.any).toBe('Anyone preparing for their exam');
   });
 });
