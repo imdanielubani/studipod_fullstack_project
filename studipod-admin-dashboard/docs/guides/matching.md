@@ -63,15 +63,20 @@ that factor counts as neutral rather than as a mismatch.
 
 ### Ratings and minimum
 
-| Setting           | Meaning                                                  | Default |
-| ----------------- | -------------------------------------------------------- | ------- |
-| Excellent from    | Lowest score shown as "Excellent match"                  | 85%     |
-| Very good from    | Lowest score shown as "Very good match"                  | 75%     |
-| Good from         | Lowest score shown as "Good match"; below this is "Fair" | 60%     |
-| Minimum to appear | Scores below this never appear in Discover               | 40%     |
+| Setting              | Meaning                                                                                      | Default |
+| -------------------- | -------------------------------------------------------------------------------------------- | ------- |
+| Excellent from       | Lowest score shown as "Excellent match"                                                      | 85%     |
+| Very good from       | Lowest score shown as "Very good match"                                                      | 75%     |
+| Good from            | Lowest score shown as "Good match"; below this is "Fair"                                     | 60%     |
+| Minimum to recommend | Lowest score suggested on Home and at the end of onboarding. Discover lists lower scores too | 40%     |
 
 The thresholds must go down in order (Excellent above Very good above Good), and the
 minimum must be below Good.
+
+The minimum never hides anyone from Discover: everyone preparing for the same exam is listed
+there, whatever their score. It only decides who is suggested under Recommended partners on
+Home and after onboarding. Someone who filled in subjects and weak areas scores 0 on those
+against someone who skipped them, so two real people on the same exam can score under 40.
 
 ### Discover
 
@@ -125,8 +130,8 @@ Use it to answer support questions like "why can't I find my colleague?".
      reasons when they don't.
 
 Reasons you may see: "Onboarding isn't finished", "Email isn't verified", the account status,
-"They chose invite only", "No exam in common", "Score 38% is below the 40% minimum", "One of
-them blocked the other" and "Already partners".
+"They chose invite only", "No exam in common", "One of them blocked the other" and "Already
+partners". A low score is never a reason: it only stops someone being recommended.
 
 If you have unsaved changes on the page, the checker uses them, so you can preview a change
 before saving it. Emails in the checker are masked.
@@ -162,8 +167,9 @@ view.
   profile, sent a request and had a request accepted.
 - **Accepted by match rating**: if better ratings aren't accepted more often, the weights
   probably need adjusting in Configuration.
-- **Candidates per exam**: eligible candidates per exam and how many have nobody above the
-  minimum score. Exams where many are unmatched are flagged; they need more candidates or a
+- **Candidates per exam**: eligible candidates per exam and how many get no recommendations
+  (nobody on the exam scores at the minimum for them). They still see everyone on their exam
+  in Discover. Exams where many are unmatched are flagged; they need more candidates or a
   lower minimum. This section always shows today's picture, whatever the period.
 - **Requests log**: every request with sender, recipient, exam, score, status and dates.
   Filter by status, exam or name, and use **Export CSV** to download the filtered list
@@ -187,6 +193,14 @@ read only:
   private.
 
 ## Common questions
+
+**Two candidates on the same exam can't find each other.** Run the Match checker on the two
+of them: it lists every reason one doesn't see the other (unverified email, unfinished
+onboarding, an account that isn't active, invite only, a block, already partners, or no exam
+in common). Exams belong to one country, so the same exam name under two countries counts as
+two exams. A pending request never hides anyone, and neither does the score. Filters a
+candidate picks in Find partners can still hide people. The engineering team can also run a
+fuller check from the backend with both email addresses.
 
 **A candidate can't find someone.** Use the Match checker with both people; the reasons
 tell you why.

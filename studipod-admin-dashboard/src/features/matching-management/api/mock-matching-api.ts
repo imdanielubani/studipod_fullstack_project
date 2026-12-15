@@ -266,13 +266,7 @@ function ratingOf(percent: number, settings: MatchingSettings): Rating {
   return 'fair';
 }
 
-function verdict(
-  viewer: MockCandidate,
-  other: MockCandidate,
-  percent: number,
-  shared: boolean,
-  settings: MatchingSettings,
-) {
+function verdict(viewer: MockCandidate, other: MockCandidate, shared: boolean) {
   const reasons: string[] = [];
   for (const who of [viewer, other]) {
     const first = who.name.split(' ')[0];
@@ -285,9 +279,7 @@ function verdict(
   if (viewer.blocked.includes(other.id) || other.blocked.includes(viewer.id)) {
     reasons.push('One of them blocked the other');
   }
-  if (shared && percent < settings.minimumScore) {
-    reasons.push(`Score ${percent}% is below the ${settings.minimumScore}% minimum`);
-  }
+  // The score never hides anyone in Discover: the minimum only limits recommendations.
   return { visible: reasons.length === 0, reasons };
 }
 
@@ -533,8 +525,8 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
         percent,
         rating: ratingOf(percent, rules),
         factors,
-        firstSeesSecond: verdict(first, second, percent, shared, rules),
-        secondSeesFirst: verdict(second, first, percent, shared, rules),
+        firstSeesSecond: verdict(first, second, shared),
+        secondSeesFirst: verdict(second, first, shared),
       };
       return result;
     },

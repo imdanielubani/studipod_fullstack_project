@@ -129,7 +129,7 @@ const BANDS = [
   { key: 'excellent', label: 'Excellent', className: 'bg-[#86efac]' },
 ] as const;
 
-/** The scale from 0 to 100 with the rating bands and the Discover minimum marked on it. */
+/** The scale from 0 to 100 with the rating bands and the recommendation minimum marked on it. */
 function RatingBands({ draft, update, errors, canManage }: Omit<SectionProps, 'index'>) {
   const { excellent, veryGood, good } = draft.ratings;
   const edges = { fair: 0, good, veryGood, excellent, end: 100 };
@@ -148,8 +148,9 @@ function RatingBands({ draft, update, errors, canManage }: Omit<SectionProps, 'i
       <div className="flex flex-col gap-0.5">
         <h3 className="text-body-md font-semibold text-fg">Ratings and minimum</h3>
         <p className="text-body-sm text-fg-secondary">
-          Candidates see a rating next to the score. Scores below the minimum never appear in
-          Discover.
+          Candidates see a rating next to the score. The minimum only limits recommendations (Home
+          and the end of onboarding). Discover lists everyone preparing for the same exam, whatever
+          their score.
         </p>
       </div>
 
@@ -209,11 +210,12 @@ function RatingBands({ draft, update, errors, canManage }: Omit<SectionProps, 'i
           error={errors['ratings.good']}
         />
         <NumberField
-          label="Minimum to appear"
+          label="Minimum to recommend"
           value={draft.minimumScore}
           onChange={(value) => update((current) => ({ ...current, minimumScore: value }))}
           limits="minimumScore"
           unit="%"
+          helper="Lower scores still appear in Discover."
           disabled={!canManage}
           error={errors.minimumScore}
         />

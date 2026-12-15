@@ -9,7 +9,7 @@ import type { MatchingActivity } from '../../api/contract';
 import { RATING_LABELS, formatCount, formatPercent } from '../../lib/rules';
 import { Meter, SettingsCard } from '../matching-ui';
 
-/** Share of an exam's candidates with no match above the minimum that needs attention. */
+/** Share of an exam's candidates nobody would be recommended to that needs attention. */
 const SUPPLY_GAP_SHARE = 0.15;
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', {
@@ -214,7 +214,7 @@ export function SupplyCard({ exams, index }: { exams: MatchingActivity['exams'];
     <SettingsCard
       index={index}
       title="Candidates per exam"
-      subtitle="Eligible candidates, and how many have no match above the minimum score."
+      subtitle="Eligible candidates, and how many get no recommendations (nobody at the minimum score). Discover still lists everyone on their exam."
     >
       {exams.length === 0 ? (
         <p className="rounded-lg bg-canvas p-4 text-body-sm text-fg-secondary">
