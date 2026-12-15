@@ -185,4 +185,14 @@ describe('helpers', () => {
       { kind: 'time', text: 'Tue & Thu evenings' },
     ]);
   });
+
+  it('leaves study days off the card when they hide when they are usually free', () => {
+    const hidden = candidate({ visibility: { showProfession: true, showAvailability: false } });
+    const reasons = reasonsFor(
+      [{ key: 'subjects', score: 100, detail: '2 subjects in common' }],
+      weights,
+      hidden,
+    );
+    expect(reasons).toEqual([{ kind: 'check', text: '2 subjects in common' }]);
+  });
 });

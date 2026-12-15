@@ -196,7 +196,10 @@ export class OnboardingService {
       case 'exam-days':
         return checkExamDays(answer as OnboardingAnswers['exam-days'] & object);
       case 'visibility':
-        return checkVisibility(answer as OnboardingAnswers['visibility'] & object);
+        return checkVisibility(
+          answer as OnboardingAnswers['visibility'] & object,
+          saved.visibility,
+        );
     }
   }
 

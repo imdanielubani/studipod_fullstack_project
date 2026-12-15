@@ -219,6 +219,24 @@ export class CandidateVisibilityAnswerDto {
   @ApiProperty({ example: true })
   @IsBoolean()
   showExamDate!: boolean;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Settings › Privacy: "When you’re usually free" (the study days) on the profile. Left out: the saved choice stays (true when never saved).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  showAvailability?: boolean;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Settings › Privacy: "Use my activity to improve matching". Left out: the saved choice stays (true when never saved).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  useActivity?: boolean;
 }
 
 export class CandidateProfessionRequestDto {

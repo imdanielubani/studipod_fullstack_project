@@ -168,11 +168,21 @@ export function checkExamDays(answer: ExamDaysAnswer): ExamDaysAnswer {
   return { days };
 }
 
-export function checkVisibility(answer: VisibilityAnswer): VisibilityAnswer {
+/**
+ * The onboarding step sends the first four; Settings › Privacy sends all six. A choice the
+ * request leaves out keeps its saved value (true when never saved), so saving the step again
+ * never turns Settings' choices back on.
+ */
+export function checkVisibility(
+  answer: VisibilityAnswer,
+  saved?: VisibilityAnswer,
+): Required<VisibilityAnswer> {
   return {
     visibility: answer.visibility,
     showProfession: answer.showProfession,
     showEducationLevel: answer.showEducationLevel,
     showExamDate: answer.showExamDate,
+    showAvailability: answer.showAvailability ?? saved?.showAvailability ?? true,
+    useActivity: answer.useActivity ?? saved?.useActivity ?? true,
   };
 }

@@ -338,6 +338,83 @@ describe('onboarding progress', () => {
   });
 });
 
+describe('Settings › Privacy & visibility', () => {
+  const STEP = {
+    visibility: 'same-exam',
+    showProfession: true,
+    showEducationLevel: true,
+    showExamDate: true,
+  };
+  type Visibility = Record<string, unknown>;
+  const visibilityOf = (progress: Progress) => progress.answers.visibility as Visibility;
+
+  it('saves every choice after onboarding and shows them on reload', async () => {
+    const token = await candidate('amara@example.com');
+    expect((await finishWith(token)).statusCode).toBe(200);
+
+    const saved = await request('PUT', '/onboarding/steps/visibility', token, {
+      visibility: 'invite-only',
+      showProfession: false,
+      showEducationLevel: false,
+      showExamDate: false,
+      showAvailability: false,
+      useActivity: false,
+    });
+    expect(saved.statusCode).toBe(200);
+    const reloaded = progressOf(await request('GET', '/onboarding', token));
+    expect(visibilityOf(reloaded)).toEqual({
+      visibility: 'invite-only',
+      showProfession: false,
+      showEducationLevel: false,
+      showExamDate: false,
+      showAvailability: false,
+      useActivity: false,
+    });
+    expect(reloaded.isFinished).toBe(true);
+    expect(reloaded.summaries.visibility).toBe('Only people I invite');
+  });
+
+  it('keeps the Settings-only choices when the onboarding step is saved again', async () => {
+    const token = await candidate('amara@example.com');
+    await finishWith(token);
+    await request('PUT', '/onboarding/steps/visibility', token, {
+      ...STEP,
+      showAvailability: false,
+      useActivity: false,
+    });
+    const again = progressOf(
+      await request('PUT', '/onboarding/steps/visibility', token, {
+        ...STEP,
+        visibility: 'everyone',
+      }),
+    );
+    expect(visibilityOf(again)).toMatchObject({
+      visibility: 'everyone',
+      showAvailability: false,
+      useActivity: false,
+    });
+  });
+
+  it('reads both new choices as on for answers saved without them', async () => {
+    const token = await candidate('amara@example.com');
+    await finishWith(token);
+    const progress = progressOf(await request('PUT', '/onboarding/steps/visibility', token, STEP));
+    expect(visibilityOf(progress)).toMatchObject({ showAvailability: true, useActivity: true });
+  });
+
+  it('refuses choices that are not true or false', async () => {
+    const token = await candidate('amara@example.com');
+    await finishWith(token);
+    const response = await request('PUT', '/onboarding/steps/visibility', token, {
+      ...STEP,
+      showAvailability: 'no',
+    });
+    expect(response.statusCode).toBe(400);
+    expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+    expect(errorOf(response).details?.map((detail) => detail.field)).toContain('showAvailability');
+  });
+});
+
 describe('finish and start again', () => {
   it('needs location and exam, then marks the account onboarded', async () => {
     const token = await candidate('amara@example.com');

@@ -223,7 +223,10 @@ export function profileView(
     subjects,
     weakAreas,
     factors: result.factors.map((factor) => ({ ...factor })),
-    examDays: [...new Set((answers['exam-days']?.days ?? []).map((day) => day.date))],
+    examDays:
+      visibility?.showAvailability === false
+        ? []
+        : [...new Set((answers['exam-days']?.days ?? []).map((day) => day.date))],
     attendance: null,
     replyTime: null,
     connectedSince: extras.connectedSince?.toISOString() ?? null,

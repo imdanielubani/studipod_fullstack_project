@@ -33,7 +33,11 @@ export interface MatchAnswers {
   readonly 'exam-days'?: {
     readonly days: readonly { readonly date: string; readonly slot: Slot }[];
   };
-  readonly visibility?: { readonly showProfession: boolean };
+  readonly visibility?: {
+    readonly showProfession: boolean;
+    /** Off: their study days are left off their card and profile. */
+    readonly showAvailability?: boolean;
+  };
 }
 
 export interface ScoreContext {

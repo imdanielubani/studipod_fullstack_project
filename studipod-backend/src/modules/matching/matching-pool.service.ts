@@ -19,6 +19,7 @@ export interface CandidateAnswers extends MatchAnswers {
     readonly showProfession: boolean;
     readonly showEducationLevel: boolean;
     readonly showExamDate: boolean;
+    readonly showAvailability?: boolean;
   };
 }
 

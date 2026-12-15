@@ -58,6 +58,16 @@ export interface VisibilityAnswer {
   readonly showProfession: boolean;
   readonly showEducationLevel: boolean;
   readonly showExamDate: boolean;
+  /**
+   * Settings › Privacy: "When you're usually free" on the profile (the study days). Absent
+   * in answers saved before it existed, which reads as true.
+   */
+  readonly showAvailability?: boolean;
+  /**
+   * Settings › Privacy: "Use my activity to improve matching". Absent in answers saved
+   * before it existed, which reads as true.
+   */
+  readonly useActivity?: boolean;
 }
 
 export interface OnboardingAnswers {

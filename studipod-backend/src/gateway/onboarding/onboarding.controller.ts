@@ -165,8 +165,9 @@ export class OnboardingController {
 
   @Put('steps/visibility')
   @ApiOperation({
-    summary: 'Step 8 · Visibility',
-    description: 'Who can find the candidate, and what they see.',
+    summary: 'Step 8 · Visibility (also Settings › Privacy & visibility)',
+    description:
+      'Who can find the candidate, and what they see. Saved again from Settings › Privacy & visibility after onboarding, with two more choices: `showAvailability` and `useActivity` (left out: the saved choice stays, true when never saved). Takes effect in Find partners at once: `invite-only` hides the candidate from Discover, profiles and suggestions (people they already study with still see them); `showProfession`, `showEducationLevel` and `showExamDate` false leave those details off their card and profile, and a hidden education level never matches the education level filter.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
   @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.rateLimited)

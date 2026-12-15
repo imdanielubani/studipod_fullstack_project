@@ -38,6 +38,8 @@ export function reasonsFor(
     .sort((a, b) => b.score - a.score || weights[b.key] - weights[a.key])
     .slice(0, MOST_CHECK_REASONS)
     .map((factor): MatchReason => ({ kind: 'check', text: factor.detail }));
+  // "When you're usually free" off in Settings: no study days on their card.
+  if (theirs.visibility?.showAvailability === false) return checks;
   return [...checks, { kind: 'time', text: availabilityDays(theirs) ?? 'Flexible times' }];
 }
 
