@@ -32,6 +32,12 @@ declare const self: ServiceWorkerGlobalScope;
 const OFFLINE_URL = '/offline.html';
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
+/**
+ * Registered as `/sw.js?dev` by `pnpm dev:pwa`: the development server's code files keep
+ * the same names between edits, so they are never cached (push and install still work).
+ */
+const isDevelopmentWorker = new URL(self.location.href).searchParams.has('dev');
+
 const isSameOriginGet = (request: Request, url: URL): boolean =>
   request.method === 'GET' && url.origin === self.location.origin;
 
@@ -45,9 +51,12 @@ const serwist = new Serwist({
   disableDevLogs: true,
   runtimeCaching: [
     {
-      // Content-hashed Next.js build output: safe to keep until it expires.
+      // Content-hashed Next.js build output: safe to keep until it expires. Never in
+      // development, where the same file name carries new code after every edit.
       matcher: ({ request, url }) =>
-        isSameOriginGet(request, url) && url.pathname.startsWith('/_next/static/'),
+        !isDevelopmentWorker &&
+        isSameOriginGet(request, url) &&
+        url.pathname.startsWith('/_next/static/'),
       handler: new CacheFirst({
         cacheName: 'next-static',
         plugins: [

@@ -13,9 +13,16 @@ import { useSessionStore } from '@/stores/session-store';
 const isProduction = process.env.NODE_ENV === 'production';
 
 /**
+ * `pnpm dev:pwa` turns the service worker on in development, so push notifications and the
+ * install and notification banners can be tried there; it never caches code files.
+ */
+const isDevelopmentWorker = !isProduction && process.env.NEXT_PUBLIC_DEV_SERVICE_WORKER === 'true';
+
+/**
  * Client-side providers shared by every route.
  *
- * The service worker is registered in production builds only. Pages are never added
+ * The service worker is registered in production builds, and in development only through
+ * `pnpm dev:pwa`. Pages are never added
  * to its cache on navigation, and the app does not reload itself when the connection
  * returns, so unsaved input is not lost (docs/pwa/pwa-architecture.md).
  */
@@ -36,8 +43,8 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
 
   return (
     <SerwistProvider
-      swUrl="/sw.js"
-      disable={!isProduction}
+      swUrl={isDevelopmentWorker ? '/sw.js?dev' : '/sw.js'}
+      disable={!isProduction && !isDevelopmentWorker}
       cacheOnNavigation={false}
       reloadOnOnline={false}
       options={{ scope: '/', type: 'classic' }}

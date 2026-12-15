@@ -6,8 +6,8 @@
 > `POST /notifications/push-subscriptions` (`src/features/notifications/lib/web-push.ts`).
 > `sw.ts` shows each push (`{ title, body, href, tag? }`, title cut to 50 and body to 120
 > characters) and opens its `href` on click, only when it is a path on this site. The worker is
-> registered in production builds only, so development builds report push as not available in
-> this browser. `pushsubscriptionchange` is not handled in the worker (it holds no access
+> registered in production builds, and in development only with `pnpm dev:pwa`; plain
+> `pnpm dev` reports push as not available in this browser. `pushsubscriptionchange` is not handled in the worker (it holds no access
 > token): the Settings page sends this browser's current subscription to the API again on
 > every visit instead.
 >
@@ -55,3 +55,26 @@ the backend.
 
 In-app notifications (the inbox, delivered over Socket.IO) remain the primary channel; push
 is a supplement that candidates opt into.
+
+## Trying push in development
+
+`pnpm dev:pwa` builds `public/sw.js` and starts the development server on port 3100 with
+`NEXT_PUBLIC_DEV_SERVICE_WORKER=true`. The app then registers `/sw.js?dev`, which shows
+pushes and offers the install and notification banners but never caches code files, so
+edits still appear. Plain `pnpm dev` stays without a worker. After editing `sw.ts`, run
+`pnpm dev:pwa` again.
+
+Browsers only allow a service worker on `https://` or on `localhost`:
+
+- **This computer:** open `http://localhost:3100`. It works as it is.
+- **Phones and tablets:** `http://<computer address>:3100` is not secure, so the browser
+  has no service worker and no push there. Open the app through an `https://` address that
+  reaches this computer instead, and make the API and realtime addresses https too, or the
+  browser blocks them as mixed content.
+- **iPhone and iPad:** push only works in the app added to the Home Screen (iOS 16.4 or
+  later), also over https.
+
+The banner also has its own timing: not in the first 30 seconds on a device, and in a
+browser tab only after the first conversation or booked session (from the first open in
+the installed app). To see it again after Not now, clear `studipod.prompts.<candidate id>`
+in this site's local storage.
