@@ -1,8 +1,8 @@
 /**
  * What this device remembers about the push and install banners, per candidate, in
- * `localStorage` (`studipod.prompts.<candidate id>`): when they first opened the app here,
- * whether they reached a meaningful moment, and each banner's Not now count and time.
- * Nothing personal is stored.
+ * `localStorage` (`studipod.prompts.<candidate id>`): when they first opened the app here and
+ * each banner's Not now count and time. Nothing personal is stored. (`momentAt` is kept only
+ * so older stored values still read; nothing waits on it any more.)
  */
 
 export type PromptKind = 'push' | 'install';
@@ -26,9 +26,6 @@ export const SNOOZE_RULES: Record<PromptKind, { windowMs: number; maxCount: numb
   push: { windowMs: 14 * DAY_MS, maxCount: 3 },
   install: { windowMs: 30 * DAY_MS, maxCount: 2 },
 };
-
-/** The very first visit: let people look around before asking anything. */
-export const FIRST_VISIT_QUIET_MS = 30_000;
 
 const KEY_PREFIX = 'studipod.prompts.';
 
@@ -111,18 +108,9 @@ export function withSnooze(memory: PromptMemory, kind: PromptKind, now: number):
   return { ...memory, [kind]: { count: memory[kind].count + 1, lastAt: now } };
 }
 
-export function withMoment(memory: PromptMemory, now: number): PromptMemory {
-  return memory.momentAt === null ? { ...memory, momentAt: now } : memory;
-}
-
 /** Whether Not now still keeps this banner away (for its window, or for good). */
 export function isSnoozed(record: SnoozeRecord, kind: PromptKind, now: number): boolean {
   const rule = SNOOZE_RULES[kind];
   if (record.count >= rule.maxCount) return true;
   return record.lastAt !== null && now - record.lastAt < rule.windowMs;
-}
-
-/** Still inside the first 30 seconds of the very first visit. */
-export function isFirstVisitQuiet(memory: PromptMemory, now: number): boolean {
-  return now - memory.firstSeenAt < FIRST_VISIT_QUIET_MS;
 }

@@ -18,7 +18,7 @@ import type { AppPromptKind } from '../lib/eligibility';
 import { promptInstall } from '../lib/install-state';
 import { PromptCard } from './prompt-card';
 
-/** What the slot shows: a prompt, or the help after the browser blocked notifications. */
+/** What a card slot shows: a prompt, or the help after the browser blocked notifications. */
 type Shown = AppPromptKind | 'blockedHelp';
 
 /** How long the card takes to leave (matches `animate-leave`). */
@@ -50,27 +50,57 @@ function usePresence(target: Shown | null) {
   return { shown, isLeaving };
 }
 
+type AppPrompt = ReturnType<typeof useAppPrompt>;
+type Toast = (tone: 'success' | 'error', id: string, title: string, description: string) => void;
+
+function useToast(): Toast {
+  const t = useTranslations('AppPrompts');
+  return (tone, id, title, description) =>
+    notify[tone]({ id, title, description, dismissLabel: t('dismiss') });
+}
+
+function NotNow({ onClick }: { onClick: () => void }) {
+  const t = useTranslations('AppPrompts');
+  return (
+    <Button variant="secondary" size="md" className="bg-surface" onClick={onClick}>
+      {t('notNow')}
+    </Button>
+  );
+}
+
 /**
- * The shell's invitation banner: install StudiPod (the browser's prompt, or the Home Screen
- * steps on iPhone and iPad), or turn on push notifications. At most one, install first; see
+ * The shell's invitation banners, shown as soon as they apply and together when both do: turn
+ * on push notifications (in a browser tab and in the installed app), and install StudiPod (the
+ * browser's prompt, or the Home Screen steps on iPhone and iPad). Each leaves on its own; see
  * `useAppPrompt` and docs/pwa/install.md for when each shows.
  */
 export function AppPromptBanner({ isHeld = false }: { isHeld?: boolean }) {
+  const prompt = useAppPrompt({ isHeld });
+  const install = prompt.kinds.find((kind) => kind !== 'push') ?? null;
+  return (
+    <>
+      <PushBanner isWanted={prompt.kinds.includes('push')} prompt={prompt} />
+      <InstallBanner variant={install} snooze={prompt.snooze} />
+    </>
+  );
+}
+
+/** Turn on notifications, or the help once the browser blocked them. */
+function PushBanner({ isWanted, prompt }: { isWanted: boolean; prompt: AppPrompt }) {
   const t = useTranslations('AppPrompts');
+  const toast = useToast();
   const queryClient = useQueryClient();
-  const { kind, push, publicKey, snooze } = useAppPrompt({ isHeld });
+  const { push, publicKey, snooze } = prompt;
   const [isBlockedHelp, setIsBlockedHelp] = useState(false);
-  const [isInstalling, setIsInstalling] = useState(false);
-  const { shown, isLeaving } = usePresence(isBlockedHelp ? 'blockedHelp' : kind);
+  const { shown, isLeaving } = usePresence(
+    isBlockedHelp ? 'blockedHelp' : isWanted ? 'push' : null,
+  );
   const helpButton = useRef<HTMLButtonElement>(null);
 
   // The Turn on button is gone once the help replaces it: keep keyboard users in the card.
   useEffect(() => {
     if (isBlockedHelp) focusWithoutKeyboard(helpButton.current, { preventScroll: true });
   }, [isBlockedHelp]);
-
-  const toast = (tone: 'success' | 'error', id: string, title: string, description: string) =>
-    notify[tone]({ id, title, description, dismissLabel: t('dismiss') });
 
   const turnOn = async () => {
     if (!publicKey) return;
@@ -91,23 +121,7 @@ export function AppPromptBanner({ isHeld = false }: { isHeld?: boolean }) {
     }
   };
 
-  const install = async () => {
-    setIsInstalling(true);
-    const outcome = await promptInstall();
-    setIsInstalling(false);
-    if (outcome === 'accepted') {
-      toast('success', 'app-prompt-installed', t('Install.doneTitle'), t('Install.doneBody'));
-    }
-    if (outcome === 'dismissed') snooze('install');
-  };
-
   if (!shown) return null;
-
-  const notNow = (prompt: 'push' | 'install') => (
-    <Button variant="secondary" size="md" className="bg-surface" onClick={() => snooze(prompt)}>
-      {t('notNow')}
-    </Button>
-  );
 
   if (shown === 'blockedHelp') {
     return (
@@ -139,30 +153,54 @@ export function AppPromptBanner({ isHeld = false }: { isHeld?: boolean }) {
     );
   }
 
-  if (shown === 'push') {
-    return (
-      <PromptCard
-        id="app-prompt-push"
-        icon="bell"
-        title={t('Push.title')}
-        body={t('Push.body')}
-        isLeaving={isLeaving}
-        actions={
-          <>
-            <Button
-              size="md"
-              onClick={() => void turnOn()}
-              isLoading={push.isBusy}
-              loadingLabel={t('Push.turningOn')}
-            >
-              {t('Push.turnOn')}
-            </Button>
-            {notNow('push')}
-          </>
-        }
-      />
-    );
-  }
+  return (
+    <PromptCard
+      id="app-prompt-push"
+      icon="bell"
+      title={t('Push.title')}
+      body={t('Push.body')}
+      isLeaving={isLeaving}
+      actions={
+        <>
+          <Button
+            size="md"
+            onClick={() => void turnOn()}
+            isLoading={push.isBusy}
+            loadingLabel={t('Push.turningOn')}
+          >
+            {t('Push.turnOn')}
+          </Button>
+          <NotNow onClick={() => snooze('push')} />
+        </>
+      }
+    />
+  );
+}
+
+/** Install with the browser's prompt, or the Home Screen steps on iPhone and iPad. */
+function InstallBanner({
+  variant,
+  snooze,
+}: {
+  variant: AppPromptKind | null;
+  snooze: AppPrompt['snooze'];
+}) {
+  const t = useTranslations('AppPrompts');
+  const toast = useToast();
+  const [isInstalling, setIsInstalling] = useState(false);
+  const { shown, isLeaving } = usePresence(variant);
+
+  const install = async () => {
+    setIsInstalling(true);
+    const outcome = await promptInstall();
+    setIsInstalling(false);
+    if (outcome === 'accepted') {
+      toast('success', 'app-prompt-installed', t('Install.doneTitle'), t('Install.doneBody'));
+    }
+    if (outcome === 'dismissed') snooze('install');
+  };
+
+  if (!shown) return null;
 
   if (shown === 'prompt') {
     return (
@@ -177,7 +215,7 @@ export function AppPromptBanner({ isHeld = false }: { isHeld?: boolean }) {
             <Button size="md" onClick={() => void install()} isLoading={isInstalling}>
               {t('Install.install')}
             </Button>
-            {notNow('install')}
+            <NotNow onClick={() => snooze('install')} />
           </>
         }
       />
@@ -197,7 +235,7 @@ export function AppPromptBanner({ isHeld = false }: { isHeld?: boolean }) {
           <Button size="md" onClick={() => snooze('install')}>
             {t('Ios.gotIt')}
           </Button>
-          {notNow('install')}
+          <NotNow onClick={() => snooze('install')} />
         </>
       }
     />

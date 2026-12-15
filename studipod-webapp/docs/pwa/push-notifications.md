@@ -12,9 +12,8 @@
 > every visit instead.
 >
 > **Asking in the app:** besides Settings, the app shell shows a "Turn on notifications"
-> card at the right moment (installed app: first open; browser tab: after the first
-> conversation or booked session; never in an iPhone or iPad tab, where the install card
-> explains the Home Screen step). Rules, results and snoozing are in [Install and push
+> card from the first open (installed app and browser tab; never in an iPhone or iPad tab,
+> where the install card explains the Home Screen step). Rules, results and snoozing are in [Install and push
 > invitations](install.md). The browser's push state is shared through the query cache, so
 > Settings, the bell's page and the card always agree.
 
@@ -74,7 +73,5 @@ Browsers only allow a service worker on `https://` or on `localhost`:
 - **iPhone and iPad:** push only works in the app added to the Home Screen (iOS 16.4 or
   later), also over https.
 
-The banner also has its own timing: not in the first 30 seconds on a device, and in a
-browser tab only after the first conversation or booked session (from the first open in
-the installed app). To see it again after Not now, clear `studipod.prompts.<candidate id>`
+The banner shows from the first open. To see it again after Not now, clear `studipod.prompts.<candidate id>`
 in this site's local storage.

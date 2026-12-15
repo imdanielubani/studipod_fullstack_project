@@ -25,7 +25,7 @@ import { setSidebarPreference, useSidebarPreference } from '../lib/sidebar-prefe
 import { markInAppNavigation, MobileTopBar, TabBar } from './mobile-bars';
 import { MoreSheet, UserSheet } from './mobile-sheets';
 import { SearchPalette } from './search-palette';
-import { isMinutesLow, ShellBanner } from './shell-banner';
+import { ShellBanner } from './shell-banner';
 import { Sidebar } from './sidebar';
 import { SidebarDrawer } from './sidebar-drawer';
 import { TopBar } from './top-bar';
@@ -241,12 +241,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 hasAccountNotice={hasAccountNotice && isOnline}
               />
             )}
-            {/* Install or push invitation: waits while a banner above applies. */}
-            {pushedPage ? null : (
-              <AppPromptBanner
-                isHeld={!isOnline || hasAccountNotice || !isEmailVerified || isMinutesLow(data)}
-              />
-            )}
+            {/* Push and install invitations: at once, alongside the banners above (not offline). */}
+            {pushedPage ? null : <AppPromptBanner isHeld={!isOnline} />}
             {children}
           </div>
         </main>

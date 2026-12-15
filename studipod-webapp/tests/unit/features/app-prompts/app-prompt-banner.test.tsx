@@ -242,7 +242,7 @@ afterEach(() => {
 });
 
 describe('push banner: when it shows', () => {
-  it('shows in a browser tab after a booked session, without taking focus', async () => {
+  it('shows in a browser tab straight away, without taking focus', async () => {
     renderBanner();
     const region = await screen.findByRole('region', { name: 'Turn on notifications' });
     expect(region.textContent).toContain(
@@ -254,21 +254,13 @@ describe('push banner: when it shows', () => {
     expect(region.textContent).not.toContain('—');
   });
 
-  it('waits in a browser tab until there is a conversation or a booked session', async () => {
+  it('shows on the very first open, with no conversation or session yet', async () => {
+    window.localStorage.clear();
+    resetPromptStore();
     setBookedSession(false);
-    renderBanner();
-    await settle();
-    await waitFor(() => expect(conversations).toHaveBeenCalled());
-    expect(pushRegion()).toBeNull();
-    expect(storedMemory()?.momentAt).toBeNull();
-  });
-
-  it('counts a conversation as the meaningful moment and remembers it', async () => {
-    setBookedSession(false);
-    conversations.mockResolvedValue({ items: [{ id: 'conv-1' }] });
     renderBanner();
     expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
-    expect(storedMemory()?.momentAt).not.toBeNull();
+    expect(conversations).not.toHaveBeenCalled();
   });
 
   it('shows in the installed app from the first open', async () => {
@@ -315,7 +307,7 @@ describe('push banner: when it shows', () => {
     expect(api.preferences).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while another banner is showing', async () => {
+  it('shows alongside the other shell banners, and waits only while offline', async () => {
     renderBanner(true);
     await settle();
     expect(pushRegion()).toBeNull();
@@ -333,14 +325,10 @@ describe('push banner: when it shows', () => {
     dialog.remove();
   });
 
-  it('lets people look around for the first 30 seconds of the very first visit', async () => {
-    seedMemory(freshMemory(Date.now() - 29_700));
+  it('does not wait out the first moments of the very first visit', async () => {
+    seedMemory(freshMemory(Date.now()));
     renderBanner();
-    await settle();
-    expect(pushRegion()).toBeNull();
-    expect(
-      await screen.findByRole('region', { name: 'Turn on notifications' }, { timeout: 2000 }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
   });
 });
 
@@ -422,7 +410,7 @@ describe('push banner: Turn on', () => {
 });
 
 describe('install banner', () => {
-  it('takes priority over the push banner, then Install shows the browser prompt', async () => {
+  it('shows together with the push banner, then Install shows the browser prompt', async () => {
     renderBanner();
     await screen.findByRole('region', { name: 'Turn on notifications' });
     const prompt = dispatchInstallPrompt('dismissed');
@@ -430,13 +418,16 @@ describe('install banner', () => {
     expect(region.textContent).toContain(
       'Open StudiPod from your home screen and get notifications.',
     );
-    expect(pushRegion()).toBeNull();
+    expect(pushRegion()).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     await waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
-    // Dismissing the browser prompt counts as Not now; the push banner may follow.
+    // Dismissing the browser prompt counts as Not now for install only; push stays.
     await waitFor(() => expect(storedMemory()?.install.count).toBe(1));
-    expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Install StudiPod' })).toBeNull(),
+    );
+    expect(pushRegion()).toBeTruthy();
   });
 
   it('thanks the candidate once installed', async () => {
@@ -488,8 +479,8 @@ describe('install banner', () => {
     expect(storedMemory()?.install.count).toBe(1);
   });
 
-  it('shows nothing in browsers that cannot install, without a meaningful moment', async () => {
-    setBookedSession(false);
+  it('shows nothing in browsers that cannot install when push is not set up', async () => {
+    api.preferences.mockResolvedValue(preferences(false));
     renderBanner();
     await settle();
     expect(screen.queryByRole('region')).toBeNull();

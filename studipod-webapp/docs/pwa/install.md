@@ -1,8 +1,8 @@
 # Install and push invitations
 
-> **Status:** implemented. Code: `src/features/app-prompts`. The app shell shows at most one
-> invitation card at the top of the content: **Install StudiPod** or **Turn on
-> notifications**. Settings › Notifications keeps Turn on for push at all times.
+> **Status:** implemented. Code: `src/features/app-prompts`. The app shell shows the
+> invitation cards at the top of the content as soon as they apply, together when both do:
+> **Turn on notifications** and **Install StudiPod**. Settings › Notifications keeps Turn on for push at all times.
 
 ## Knowing whether StudiPod is installed
 
@@ -29,9 +29,9 @@
 Both need a signed-in candidate who has **finished onboarding**. Neither shows on the
 onboarding pages, in an open conversation (`/messages/<id>`, where the composer needs the
 room), on pushed phone pages (Search, Notifications), while a popup (`<dialog open>`) is on
-screen, while another shell banner applies (offline, a Moderation notice, verify email,
-minutes low), or during the **first 30 seconds of the very first visit** on this device.
-At most one shows: **install first** when it applies, push otherwise.
+screen, or while offline. Otherwise they show **straight away**, from the very first open,
+alongside the other shell banners (a Moderation notice, verify email, minutes low). When both
+apply, both show: push first, then install. Each leaves on its own.
 
 ### Install StudiPod
 
@@ -53,10 +53,7 @@ subscription). Never when push is on, blocked, unsupported or not set up, and ne
 Settings › Notifications (its own Turn on is there).
 
 - **Installed app:** from the first open.
-- **Browser tab:** only after a meaningful moment: a confirmed (or past) session in the
-  sessions store, which the shell loads on every page, or a conversation (the Messages store
-  if loaded, otherwise one look at `GET /messages/conversations`, made only while it could
-  change the answer). Once reached, the moment is remembered, so no further check is needed.
+- **Browser tab:** from the first open too (no conversation or session needed).
 - **iPhone or iPad browser tab:** never (web push needs the Home Screen app there); the
   install card's steps say notifications need it.
 

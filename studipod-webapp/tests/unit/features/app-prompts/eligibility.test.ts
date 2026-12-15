@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  chooseAppPrompt,
+  chooseAppPrompts,
   installVariantFor,
   isPushEligible,
   type PushInput,
 } from '@/features/app-prompts/lib/eligibility';
 import {
-  FIRST_VISIT_QUIET_MS,
   freshMemory,
   isSnoozed,
   loadMemory,
   parseMemory,
   promptMemoryKey,
   SNOOZE_RULES,
-  withMoment,
   withSnooze,
   type PromptMemory,
 } from '@/features/app-prompts/lib/prompt-memory';
@@ -29,7 +27,6 @@ function push(overrides: Partial<PushInput> = {}): PushInput {
     pushView: 'off',
     isInstalled: false,
     platform: 'other',
-    hasMeaningfulMoment: true,
     memory: SETTLED,
     now: NOW,
     ...overrides,
@@ -49,13 +46,10 @@ describe('push banner eligibility', () => {
     expect(isPushEligible(push({ pushView }))).toBe(expected);
   });
 
-  it('asks in the installed app from the first open, without a meaningful moment', () => {
-    expect(isPushEligible(push({ isInstalled: true, hasMeaningfulMoment: false }))).toBe(true);
-  });
-
-  it('waits for a conversation or a booked session in a browser tab', () => {
-    expect(isPushEligible(push({ hasMeaningfulMoment: false }))).toBe(false);
-    expect(isPushEligible(push({ hasMeaningfulMoment: true }))).toBe(true);
+  it('asks from the very first open, in the installed app and in a browser tab', () => {
+    const firstOpen = freshMemory(NOW);
+    expect(isPushEligible(push({ isInstalled: true, memory: firstOpen }))).toBe(true);
+    expect(isPushEligible(push({ isInstalled: false, memory: firstOpen }))).toBe(true);
   });
 
   it('never asks in an iPhone or iPad browser tab, but does in the Home Screen app', () => {
@@ -117,24 +111,21 @@ describe('install banner', () => {
   });
 });
 
-describe('choosing one banner', () => {
-  const base = { install: null, isPushEligible: true, memory: SETTLED, now: NOW, isHeld: false };
+describe('choosing banners', () => {
+  const base = { install: null, isPushEligible: true, isHeld: false };
 
-  it('puts install first, push otherwise', () => {
-    expect(chooseAppPrompt({ ...base, install: 'prompt' })).toBe('prompt');
-    expect(chooseAppPrompt({ ...base, install: 'iosSteps' })).toBe('iosSteps');
-    expect(chooseAppPrompt(base)).toBe('push');
-    expect(chooseAppPrompt({ ...base, isPushEligible: false })).toBeNull();
+  it('shows every banner that applies at once, push first', () => {
+    expect(chooseAppPrompts({ ...base, install: 'prompt' })).toEqual(['push', 'prompt']);
+    expect(chooseAppPrompts({ ...base, install: 'iosSteps' })).toEqual(['push', 'iosSteps']);
+    expect(chooseAppPrompts(base)).toEqual(['push']);
+    expect(chooseAppPrompts({ ...base, isPushEligible: false, install: 'prompt' })).toEqual([
+      'prompt',
+    ]);
+    expect(chooseAppPrompts({ ...base, isPushEligible: false })).toEqual([]);
   });
 
-  it('waits through the first 30 seconds of the very first visit', () => {
-    const memory = freshMemory(NOW);
-    expect(chooseAppPrompt({ ...base, memory, now: NOW + FIRST_VISIT_QUIET_MS - 1 })).toBeNull();
-    expect(chooseAppPrompt({ ...base, memory, now: NOW + FIRST_VISIT_QUIET_MS })).toBe('push');
-  });
-
-  it('waits while held (onboarding, a popup, another banner)', () => {
-    expect(chooseAppPrompt({ ...base, install: 'prompt', isHeld: true })).toBeNull();
+  it('waits only while held (onboarding, a popup, an open conversation, offline)', () => {
+    expect(chooseAppPrompts({ ...base, install: 'prompt', isHeld: true })).toEqual([]);
   });
 });
 
@@ -161,12 +152,6 @@ describe('prompt memory', () => {
       push: { count: 0, lastAt: null },
       install: { count: 0, lastAt: null },
     });
-  });
-
-  it('remembers the first meaningful moment only once', () => {
-    const reached = withMoment(SETTLED, NOW);
-    expect(reached.momentAt).toBe(NOW);
-    expect(withMoment(reached, NOW + DAY)).toBe(reached);
   });
 
   it('counts each banner on its own', () => {

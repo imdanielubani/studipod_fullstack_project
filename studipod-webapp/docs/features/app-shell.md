@@ -65,12 +65,12 @@ Devices:
 - **Banners** (`shell-banner.tsx`): one at a time, most urgent first: Error › Offline ›
   Verify email › Minutes low. Offline comes from the browser and Verify email from the
   account; Retry refetches data and never reloads the page.
-- **Install and push invitations** (`src/features/app-prompts`): under the banners, one
-  card at most: "Install StudiPod" (the browser's prompt, or the Share › Add to Home Screen
-  steps in Safari on iPhone and iPad) or "Turn on notifications". Only after onboarding,
+- **Install and push invitations** (`src/features/app-prompts`): under the banners, as
+  cards: "Install StudiPod" (the browser's prompt, or the Share › Add to Home Screen
+  steps in Safari on iPhone and iPad) and "Turn on notifications". Only after onboarding,
   never on onboarding, an open conversation, pushed phone pages, while a popup is open,
-  while a banner above applies, or in the first 30 seconds of the very first visit. Install
-  comes first; Not now snoozes (push 14 days, three times; install 30 days, twice). See
+  or offline; otherwise straight away, alongside the banners above, and both together when
+  both apply (push first). Not now snoozes (push 14 days, three times; install 30 days, twice). See
   [Install and push invitations](../pwa/install.md).
 - **Page states** (`page-states.tsx`): `loading.tsx` shows skeletons in the content while
   the shell stays; `error.tsx` shows "We couldn’t load this page" with Try again and the
