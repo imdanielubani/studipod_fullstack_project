@@ -32,11 +32,17 @@ const REPEATABLE = [
     name: NOTIFICATION_JOBS.dataExportSweep,
     pattern: SCHEDULES.dataExportSweep,
   },
+  {
+    id: 'notifications-announcement-sweep',
+    name: NOTIFICATION_JOBS.announcementSweep,
+    pattern: SCHEDULES.announcementSweep,
+  },
 ] as const;
 
 /**
  * The BullMQ worker of the "notifications" queue, and the repeatable jobs (daily purge,
- * come-back and exam-day; hourly verification reminders) registered as job schedulers. Runs only in the worker process.
+ * come-back and exam-day; hourly verification reminders; scheduled announcements every 5
+ * minutes) registered as job schedulers. Runs only in the worker process.
  */
 @Injectable()
 export class NotificationsWorker implements OnApplicationBootstrap, OnApplicationShutdown {

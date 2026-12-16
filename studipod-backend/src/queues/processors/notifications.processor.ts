@@ -15,6 +15,7 @@ import { NotificationsService } from '../../modules/notifications/notifications.
 import {
   NOTIFICATION_JOBS,
   type AnnouncementJob,
+  type AnnouncementStartJob,
   type DataExportJob,
   type DeliverJob,
   type JobRef,
@@ -83,6 +84,10 @@ export class NotificationsProcessor {
         return this.dataExports.sweep(now);
       case NOTIFICATION_JOBS.announcement:
         return this.announcements.sendBatch((job.data as AnnouncementJob).announcementId, now);
+      case NOTIFICATION_JOBS.announcementStart:
+        return this.announcements.start((job.data as AnnouncementStartJob).announcementId, now);
+      case NOTIFICATION_JOBS.announcementSweep:
+        return this.announcements.sweep(now);
       default:
         this.logger.warn(`Unknown job "${job.name}" ignored`);
         return null;

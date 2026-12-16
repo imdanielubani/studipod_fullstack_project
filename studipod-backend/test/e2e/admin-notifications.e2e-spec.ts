@@ -721,6 +721,283 @@ describe('Admin announcements', () => {
   });
 });
 
+interface AnnouncementView {
+  id: string;
+  status: string;
+  scheduledAt: string | null;
+  startedAt: string | null;
+  cancelledAt: string | null;
+  cancelledBy: { name: string } | null;
+  audience: {
+    countries: { value: string; label: string }[];
+    exams: { value: string; label: string }[];
+    verifiedOnly: boolean;
+  };
+}
+
+describe('Admin announcements: audience and schedule', () => {
+  const ANNOUNCEMENT = {
+    title: 'Final FRCA study week',
+    body: 'Join a study group for the Final FRCA this week.',
+    push: false,
+    email: false,
+  };
+  const HOUR = 3_600_000;
+
+  /** A candidate with a home country and exams in their onboarding answers. */
+  async function candidate(
+    firstName: string,
+    lastName: string,
+    answers: { country?: string; exams?: string[]; verified?: boolean; createdAt?: Date },
+  ): Promise<string> {
+    const user = await t.prisma.user.create({
+      data: {
+        email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`,
+        firstName,
+        lastName,
+        emailVerifiedAt: answers.verified === false ? null : new Date(),
+        ...(answers.createdAt ? { createdAt: answers.createdAt } : {}),
+      },
+    });
+    await t.prisma.candidateOnboarding.create({
+      data: {
+        userId: user.id,
+        completedSteps: [],
+        answeredSteps: [],
+        answers: {
+          ...(answers.country
+            ? {
+                location: {
+                  countries: [answers.country],
+                  homeCountry: answers.country,
+                  regionId: '',
+                  timezone: 'UTC',
+                },
+              }
+            : {}),
+          ...(answers.exams
+            ? { exam: { exams: answers.exams.map((examId) => ({ examId, month: null })) } }
+            : {}),
+        },
+      },
+    });
+    return user.id;
+  }
+
+  async function anExam(): Promise<{ value: string; label: string }> {
+    const options = data<{ exams: { value: string; label: string }[] }>(
+      await call('GET', `${BASE}/announcements/audience-options`, token),
+    );
+    const exam = options.exams.find((item) => /FRCA/i.test(item.label)) ?? options.exams[0];
+    if (!exam) throw new Error('The test catalogue has no live exams');
+    return exam;
+  }
+
+  async function confirmed(body: Record<string, unknown>): Promise<AnnouncementView> {
+    const started = await call('POST', `${BASE}/announcements`, token, body);
+    expect(started.statusCode).toBe(201);
+    const { challengeId } = data<{ challengeId: string }>(started);
+    const done = await call('POST', `${BASE}/announcements/${challengeId}/confirm`, token, {
+      code: actionCode(ADMIN),
+    });
+    expect(done.statusCode).toBe(202);
+    return data<AnnouncementView>(done);
+  }
+
+  it('offers catalogue countries and exams, and counts who an audience reaches', async () => {
+    const exam = await anExam();
+    const options = data<{ countries: { value: string; label: string }[] }>(
+      await call('GET', `${BASE}/announcements/audience-options`, token),
+    );
+    expect(options.countries).toContainEqual({ value: 'GB', label: 'United Kingdom' });
+    await candidate('Chiamaka', 'Eze', { country: 'GB', exams: [exam.value] });
+    await candidate('Adebayo', 'Okafor', { country: 'NG', exams: [exam.value], verified: false });
+    await candidate('Mary', 'Collins', { country: 'GB' });
+    const count = async (query: string) =>
+      data<{ count: number }>(
+        await call('GET', `${BASE}/announcements/audience-count${query}`, token),
+      ).count;
+    expect(await count('')).toBe(3);
+    expect(await count('?countries=GB')).toBe(2);
+    expect(await count('?countries=GB,NG')).toBe(3);
+    expect(await count(`?exams=${exam.value}`)).toBe(2);
+    expect(await count(`?countries=GB&exams=${exam.value}`)).toBe(1);
+    expect(await count(`?exams=${exam.value}&verifiedOnly=true`)).toBe(1);
+
+    const unknown = await call('GET', `${BASE}/announcements/audience-count?countries=XX`, token);
+    expect(unknown.statusCode).toBe(400);
+    expect(errorOf(unknown)).toMatchObject({
+      code: 'notifications.unknown_audience',
+      meta: { field: 'countries', value: 'XX' },
+    });
+    const invalid = await call('GET', `${BASE}/announcements/audience-count?countries=GBR`, token);
+    expect(invalid.statusCode).toBe(400);
+    expect(errorOf(invalid).code).toBe('VALIDATION_FAILED');
+  });
+
+  it('sends only to the chosen audience and shows it in the history', async () => {
+    const exam = await anExam();
+    const chiamaka = await candidate('Chiamaka', 'Eze', { country: 'GB', exams: [exam.value] });
+    await candidate('Adebayo', 'Okafor', { country: 'NG', exams: [exam.value] });
+    await candidate('Mary', 'Collins', { country: 'GB' });
+
+    const sent = await confirmed({
+      ...ANNOUNCEMENT,
+      audience: { countries: ['GB'], exams: [exam.value] },
+    });
+    expect(sent).toMatchObject({ status: 'queued', scheduledAt: null });
+    await t.app.get(AnnouncementSender, { strict: false }).sendBatch(sent.id);
+    const notices = await t.prisma.notification.findMany({
+      where: { type: 'account.announcement' },
+    });
+    expect(notices.map((notice) => notice.userId)).toEqual([chiamaka]);
+
+    const listed = data<{ items: AnnouncementView[] }>(
+      await call('GET', `${BASE}/announcements`, token),
+    );
+    expect(listed.items[0]).toMatchObject({
+      status: 'sent',
+      audience: {
+        countries: [{ value: 'GB', label: 'United Kingdom' }],
+        exams: [exam],
+        verifiedOnly: false,
+      },
+    });
+    expect(listed.items[0]?.startedAt).not.toBeNull();
+  });
+
+  it('schedules one with the emailed code, keeps 10 minutes between sends, and cancels it', async () => {
+    const tooSoon = await call('POST', `${BASE}/announcements`, token, {
+      ...ANNOUNCEMENT,
+      scheduledAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+    });
+    expect(tooSoon.statusCode).toBe(400);
+    expect(errorOf(tooSoon).code).toBe('notifications.schedule_out_of_range');
+    const tooFar = await call('POST', `${BASE}/announcements`, token, {
+      ...ANNOUNCEMENT,
+      scheduledAt: new Date(Date.now() + 31 * 24 * HOUR).toISOString(),
+    });
+    expect(tooFar.statusCode).toBe(400);
+    const notADate = await call('POST', `${BASE}/announcements`, token, {
+      ...ANNOUNCEMENT,
+      scheduledAt: 'tomorrow',
+    });
+    expect(errorOf(notADate).code).toBe('VALIDATION_FAILED');
+
+    const at = new Date(Math.ceil((Date.now() + 2 * HOUR) / 60_000) * 60_000);
+    const scheduled = await confirmed({
+      ...ANNOUNCEMENT,
+      audience: { verifiedOnly: true },
+      scheduledAt: at.toISOString(),
+    });
+    expect(scheduled).toMatchObject({
+      status: 'scheduled',
+      scheduledAt: at.toISOString(),
+      startedAt: null,
+      audience: { countries: [], exams: [], verifiedOnly: true },
+    });
+    // Nothing goes before its time.
+    expect(await t.prisma.notification.count()).toBe(0);
+
+    const clash = await call('POST', `${BASE}/announcements`, token, {
+      ...ANNOUNCEMENT,
+      scheduledAt: new Date(at.getTime() + 4 * 60_000).toISOString(),
+    });
+    expect(clash.statusCode).toBe(409);
+    expect(errorOf(clash)).toMatchObject({
+      code: 'notifications.announcement_time_taken',
+      meta: { availableAt: new Date(at.getTime() + 10 * 60_000).toISOString() },
+    });
+
+    const page = data<{ items: AnnouncementView[]; total: number; nextAllowedAt: string | null }>(
+      await call('GET', `${BASE}/announcements`, token),
+    );
+    expect(page.total).toBe(1);
+    expect(page.items[0]?.status).toBe('scheduled');
+    // Two hours ahead doesn't stop sending one now.
+    expect(page.nextAllowedAt).toBeNull();
+
+    const role = await roleWith('notification-viewer', ['notifications.view']);
+    await seedAdministrator(t, { email: VIEWER, password: PASSWORD, roles: [role] });
+    const viewer = await signIn(VIEWER);
+    const refused = await call('POST', `${BASE}/announcements/${scheduled.id}/cancel`, viewer);
+    expect(refused.statusCode).toBe(403);
+
+    const cancelled = await call('POST', `${BASE}/announcements/${scheduled.id}/cancel`, token);
+    expect(cancelled.statusCode).toBe(200);
+    expect(data<AnnouncementView>(cancelled)).toMatchObject({
+      status: 'cancelled',
+      cancelledBy: { name: 'Daniel Ubani' },
+    });
+    const again = await call('POST', `${BASE}/announcements/${scheduled.id}/cancel`, token);
+    expect(again.statusCode).toBe(409);
+    expect(errorOf(again).code).toBe('notifications.announcement_not_cancellable');
+    const missing = await call(
+      'POST',
+      `${BASE}/announcements/0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e/cancel`,
+      token,
+    );
+    expect(missing.statusCode).toBe(404);
+    // A cancelled one frees its time.
+    expect(
+      (
+        await call('POST', `${BASE}/announcements`, token, {
+          ...ANNOUNCEMENT,
+          scheduledAt: new Date(at.getTime() + 4 * 60_000).toISOString(),
+        })
+      ).statusCode,
+    ).toBe(201);
+    expect(await t.app.get(AnnouncementSender, { strict: false }).start(scheduled.id, at)).toEqual({
+      status: 'skipped',
+    });
+
+    const actions = await t.prisma.auditLog.findMany({
+      where: { action: { startsWith: 'admin.notifications.announcement' } },
+      select: { action: true },
+    });
+    expect(actions.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        'admin.notifications.announcement_scheduled',
+        'admin.notifications.announcement_cancelled',
+      ]),
+    );
+  });
+
+  it('starts a scheduled one at its time, for the people who had joined by then', async () => {
+    const at = new Date(Math.ceil((Date.now() + HOUR) / 60_000) * 60_000);
+    const early = await candidate('Chiamaka', 'Eze', { country: 'GB' });
+    await candidate('Late', 'Joiner', {
+      country: 'GB',
+      createdAt: new Date(at.getTime() + 5 * 60_000),
+    });
+    const scheduled = await confirmed({
+      ...ANNOUNCEMENT,
+      audience: { countries: ['GB'] },
+      scheduledAt: at.toISOString(),
+    });
+    const sender = t.app.get(AnnouncementSender, { strict: false });
+    // The job ran early: it waits.
+    expect(await sender.start(scheduled.id, new Date(at.getTime() - 60_000))).toMatchObject({
+      status: 'waiting',
+    });
+    const startsAt = new Date(at.getTime() + 1000);
+    expect(await sender.start(scheduled.id, startsAt)).toEqual({ status: 'started' });
+    expect(await sender.start(scheduled.id, startsAt)).toEqual({ status: 'skipped' });
+    await sender.sendBatch(scheduled.id, startsAt);
+    const notices = await t.prisma.notification.findMany({
+      where: { type: 'account.announcement' },
+    });
+    expect(notices.map((notice) => notice.userId)).toEqual([early]);
+    const row = await t.prisma.announcement.findUniqueOrThrow({ where: { id: scheduled.id } });
+    expect(row).toMatchObject({ status: 'sent', startedAt: startsAt });
+
+    const actions = await t.prisma.auditLog.findMany({
+      where: { action: 'admin.notifications.announcement_started' },
+    });
+    expect(actions).toHaveLength(1);
+  });
+});
+
 describe('Admin notifications in the OpenAPI document', () => {
   it('documents every endpoint under its tag', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
@@ -738,6 +1015,9 @@ describe('Admin notifications in the OpenAPI document', () => {
       '/api/v1/admin/notifications/announcements': ['get', 'post'],
       '/api/v1/admin/notifications/announcements/{challengeId}/resend-code': ['post'],
       '/api/v1/admin/notifications/announcements/{challengeId}/confirm': ['post'],
+      '/api/v1/admin/notifications/announcements/audience-options': ['get'],
+      '/api/v1/admin/notifications/announcements/audience-count': ['get'],
+      '/api/v1/admin/notifications/announcements/{id}/cancel': ['post'],
     };
     for (const [path, methods] of Object.entries(expected)) {
       for (const method of methods) {

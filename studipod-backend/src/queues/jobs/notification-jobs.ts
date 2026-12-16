@@ -20,6 +20,10 @@ export const NOTIFICATION_JOBS = {
   dataExportSweep: 'data-export-sweep',
   /** An administrator's announcement: one batch of people per job. */
   announcement: 'announcement',
+  /** A scheduled announcement: starts sending at its time (a delayed job). */
+  announcementStart: 'announcement-start',
+  /** Every 5 minutes: starts scheduled announcements whose time passed (lost jobs, restarts). */
+  announcementSweep: 'announcement-sweep',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
 
@@ -73,6 +77,15 @@ export interface AnnouncementJob {
 export const announcementJobId = (job: AnnouncementJob): string =>
   `${NOTIFICATION_JOBS.announcement}:${job.announcementId}:${job.after ?? 'start'}`;
 
+/** Start a scheduled announcement; the worker checks it is still scheduled and due. */
+export interface AnnouncementStartJob {
+  readonly announcementId: string;
+}
+
+/** One start job per announcement and time, so a postponed start gets its own job. */
+export const announcementStartJobId = (announcementId: string, at: Date): string =>
+  `${NOTIFICATION_JOBS.announcementStart}:${announcementId}:${at.getTime()}`;
+
 export type EmptyJob = Record<string, never>;
 
 /** The kinds of reminder scheduled per session and person; job id = `<kind>:<sessionId>:<userId>`. */
@@ -111,6 +124,8 @@ export const SCHEDULES = {
   verifyReminders: '20 * * * *',
   /** Hourly: Download your data files that were lost or have run out. */
   dataExportSweep: '40 * * * *',
+  /** Every 5 minutes: scheduled announcements whose start job was lost. */
+  announcementSweep: '*/5 * * * *',
 } as const;
 
 export const WORKER_CONCURRENCY = 10;

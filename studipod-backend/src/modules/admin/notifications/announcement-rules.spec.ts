@@ -1,16 +1,6 @@
-import { announcementCounts, emptyCounts, nextAnnouncementAt } from './announcement-rules';
+import { announcementCounts, emptyCounts } from './announcement-rules';
 
 describe('announcement rules', () => {
-  const now = new Date('2026-12-16T10:00:00.000Z');
-
-  it('allows one announcement every 10 minutes', () => {
-    expect(nextAnnouncementAt(null, now)).toBeNull();
-    expect(nextAnnouncementAt(new Date('2026-12-16T09:55:00.000Z'), now)?.toISOString()).toBe(
-      '2026-12-16T10:05:00.000Z',
-    );
-    expect(nextAnnouncementAt(new Date('2026-12-16T09:50:00.000Z'), now)).toBeNull();
-  });
-
   it('counts push and email results per announcement, leaving out what is still sending', () => {
     const counts = announcementCounts([
       { id: 'a1', channel: 'push', status: 'delivered', n: 40 },

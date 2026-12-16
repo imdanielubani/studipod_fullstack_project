@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '../../authentication/authentication.module';
+import { CatalogueModule } from '../../catalogue/catalogue.module';
 import { EmailModule } from '../../email/email.module';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { AdminModule } from '../admin.module';
+import { AdminAnnouncementAudiences } from './admin-announcement-audiences.service';
 import { AdminAnnouncementsService } from './admin-announcements.service';
 import { AdminNotificationDeliveriesService } from './admin-notification-deliveries.service';
 import { AdminNotificationTemplatesService } from './admin-notification-templates.service';
@@ -11,13 +13,14 @@ import { AdminReminderRulesService } from './admin-reminder-rules.service';
 
 /** Settings › Notifications in the admin dashboard. */
 @Module({
-  imports: [AuthenticationModule, AdminModule, EmailModule, NotificationsModule],
+  imports: [AuthenticationModule, AdminModule, CatalogueModule, EmailModule, NotificationsModule],
   controllers: [AdminNotificationsController],
   providers: [
     AdminNotificationTemplatesService,
     AdminNotificationDeliveriesService,
     AdminReminderRulesService,
     AdminAnnouncementsService,
+    AdminAnnouncementAudiences,
   ],
 })
 export class AdminNotificationsModule {}

@@ -1,7 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
+  IsISO8601,
   IsIn,
   IsInt,
   IsObject,
@@ -12,6 +15,7 @@ import {
   Min,
   Matches,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import {
   NOTIFICATION_CHANNELS,
@@ -149,6 +153,93 @@ export class AnnouncementsQueryDto {
   pageSize?: number;
 }
 
+const AUDIENCE_MAX = RULES.announcementAudienceMaxItems;
+
+/** "GB,IE" or repeated parameters, as a list. */
+const list = ({ value }: TransformFnParams): unknown => {
+  const values: unknown[] = Array.isArray(value) ? value : [value];
+  return values
+    .flatMap((item) => (typeof item === 'string' ? item.split(',') : [item]))
+    .map((item) => (typeof item === 'string' ? item.trim() : item))
+    .filter((item) => item !== '' && item !== undefined);
+};
+const flag = ({ value }: TransformFnParams): unknown =>
+  value === 'true' ? true : value === 'false' ? false : value;
+
+/** Who an announcement goes to. Leave everything out for every active candidate. */
+export class AnnouncementAudienceDto {
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['GB'],
+    maxItems: AUDIENCE_MAX,
+    description: 'Home countries (ISO codes from the catalogue); any of them. Empty: any country.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(AUDIENCE_MAX)
+  @IsString({ each: true })
+  @MaxLength(2, { each: true })
+  countries?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e'],
+    maxItems: AUDIENCE_MAX,
+    description:
+      'Exam ids from the catalogue; candidates with any of them in their onboarding answers. Empty: any exam.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(AUDIENCE_MAX)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  exams?: string[];
+
+  @ApiPropertyOptional({
+    example: false,
+    default: false,
+    description: 'Only candidates who verified their email address.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  verifiedOnly?: boolean;
+}
+
+/** GET …/announcements/audience-count: the same filter as query parameters. */
+export class AudienceCountQueryDto {
+  @ApiPropertyOptional({
+    type: String,
+    example: 'GB,IE',
+    description: 'Comma-separated home country codes (or the parameter repeated).',
+  })
+  @IsOptional()
+  @Transform(list)
+  @IsArray()
+  @ArrayMaxSize(AUDIENCE_MAX)
+  @IsString({ each: true })
+  @MaxLength(2, { each: true })
+  countries?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e',
+    description: 'Comma-separated exam ids (or the parameter repeated).',
+  })
+  @IsOptional()
+  @Transform(list)
+  @IsArray()
+  @ArrayMaxSize(AUDIENCE_MAX)
+  @IsString({ each: true })
+  @MaxLength(64, { each: true })
+  exams?: string[];
+
+  @ApiPropertyOptional({ example: false, description: 'true: only verified email addresses.' })
+  @IsOptional()
+  @Transform(flag)
+  @IsBoolean()
+  verifiedOnly?: boolean;
+}
+
 /** Push limits, so the lock screen shows every word. */
 export class CreateAnnouncementDto {
   @ApiProperty({ example: 'New: study groups', maxLength: RULES.announcementTitleMax })
@@ -173,6 +264,25 @@ export class CreateAnnouncementDto {
   @ApiProperty({ example: false, description: 'Also send an email.' })
   @IsBoolean()
   email!: boolean;
+
+  @ApiPropertyOptional({
+    type: AnnouncementAudienceDto,
+    description: 'Who gets it. Left out: every active candidate.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AnnouncementAudienceDto)
+  audience?: AnnouncementAudienceDto;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '2026-12-18T09:30:00.000Z',
+    description:
+      'Send at this time (UTC, ISO 8601) instead of straight away: at least 10 minutes and at most 30 days ahead. Left out: send once the code is confirmed.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  scheduledAt?: string;
 }
 
 export class AnnouncementCodeDto {

@@ -18,10 +18,12 @@ import {
   ONE_OFF_JOB_OPTIONS,
   REMINDER_KINDS,
   announcementJobId,
+  announcementStartJobId,
   messageEmailJobId,
   dataExportJobId,
   reminderJobId,
   type AnnouncementJob,
+  type AnnouncementStartJob,
   type DataExportJob,
   type DeliverJob,
   type MessageEmailJob,
@@ -95,6 +97,22 @@ export class NotificationsProducer {
       ...ONE_OFF_JOB_OPTIONS,
       jobId: announcementJobId(job),
     });
+  }
+
+  /** A scheduled announcement: the worker starts it at `at` (at once when that has passed). */
+  announcementStart(job: AnnouncementStartJob, at: Date, now: Date): Promise<boolean> {
+    return this.add(NOTIFICATION_JOBS.announcementStart, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      delay: Math.max(0, at.getTime() - now.getTime()),
+      jobId: announcementStartJobId(job.announcementId, at),
+    });
+  }
+
+  /** Takes back a cancelled announcement's start (the worker skips it anyway). */
+  async cancelAnnouncementStart(announcementId: string, at: Date): Promise<void> {
+    await this.safely('remove announcement start', () =>
+      this.queue.remove(announcementStartJobId(announcementId, at)),
+    );
   }
 
   /** Takes back every reminder planned for these people in a session. */

@@ -90,6 +90,7 @@ model Administrator {
   notificationSwitches  NotificationSwitch[]       @relation("NotificationSwitchEditor")
   reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
   announcements         Announcement[]             @relation("AnnouncementSender")
+  announcementCancels   Announcement[]             @relation("AnnouncementCanceller")
   groupEvents           StudyGroupEvent[]
   groupRemovals         GroupRemoval[]
   groupReportsResolved  GroupReport[]
@@ -1987,8 +1988,17 @@ model Announcement {
   body              String    @db.VarChar(120)
   push              Boolean   @default(false)
   email             Boolean   @default(false)
-  /// awaiting-code | queued | sending | sent | failed
+  /// awaiting-code | scheduled | queued | sending | sent | failed | cancelled
   status            String    @default("awaiting-code") @db.VarChar(16)
+  /// Who it goes to: { countries: ["GB"], exams: [examId], verifiedOnly: true }. Empty lists
+  /// (and {}) mean every active candidate. Saved before the code; fixed once confirmed.
+  audience          Json      @default("{}")
+  /// When a scheduled announcement starts sending (UTC); null for "send now".
+  scheduledAt       DateTime? @map("scheduled_at") @db.Timestamptz(3)
+  /// When sending started. Candidates who joined after it don't get it.
+  startedAt         DateTime? @map("started_at") @db.Timestamptz(3)
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelledById     String?   @map("cancelled_by_id") @db.Uuid
   createdById       String?   @map("created_by_id") @db.Uuid
   /// The emailed confirmation code (HMAC digest), as for other sensitive admin actions.
   codeDigest        String    @map("code_digest") @db.VarChar(128)
@@ -2006,10 +2016,13 @@ model Announcement {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  createdBy Administrator? @relation("AnnouncementSender", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   Administrator? @relation("AnnouncementSender", fields: [createdById], references: [id], onDelete: SetNull)
+  cancelledBy Administrator? @relation("AnnouncementCanceller", fields: [cancelledById], references: [id], onDelete: SetNull)
 
   @@index([confirmedAt])
   @@index([createdById])
+  @@index([status, scheduledAt])
+  @@index([cancelledById])
   @@map("announcements")
 }
 

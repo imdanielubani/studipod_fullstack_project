@@ -28,6 +28,7 @@ import {
   PermissionsGuard,
   RequirePermissions,
 } from '../../authentication/admin/guards/admin-auth.guard';
+import type { AudienceOptions } from './admin-announcement-audiences.service';
 import {
   AdminAnnouncementsService,
   type AnnouncementChallenge,
@@ -52,6 +53,7 @@ import { AdminReminderRulesService, type ReminderRulesView } from './admin-remin
 import {
   AnnouncementCodeDto,
   AnnouncementsQueryDto,
+  AudienceCountQueryDto,
   CreateAnnouncementDto,
   DeliveriesQueryDto,
   OptionalReasonDto,
@@ -64,6 +66,8 @@ import {
   AnnouncementChallengeDoc,
   AnnouncementDoc,
   AnnouncementPageDoc,
+  AudienceCountDoc,
+  AudienceOptionsDoc,
   DeliveryDetailDoc,
   DeliveryDoc,
   DeliveryPageDoc,
@@ -270,7 +274,7 @@ export class AdminNotificationsController {
   @Get('announcements')
   @view(
     'Announcements',
-    'Announcements sent to every candidate, newest first, with how many in-app notices were created and the push and email results from the delivery log (30 days). Also how many active candidates one would reach now, whether push is set up, and when the next one may be sent (one every 10 minutes).',
+    'Announcements, newest first: scheduled (cancellable until they start), sending, sent, failed and cancelled, each with its audience, how many in-app notices were created and the push and email results from the delivery log (30 days). Also how many active candidates there are, whether push is set up, and when one may be sent now (two can’t start within 10 minutes of each other).',
     E.validation,
   )
   @ApiDataResponse(HttpStatus.OK, AnnouncementPageDoc, 'The page.')
@@ -278,12 +282,37 @@ export class AdminNotificationsController {
     return this.announcements.list(query.page ?? 1, query.pageSize ?? RULES.adminDefaultPageSize);
   }
 
+  @Get('announcements/audience-options')
+  @view(
+    'Announcement audience choices',
+    'The countries (home country in onboarding) and live exams an announcement can be sent to, from the catalogue.',
+  )
+  @ApiDataResponse(HttpStatus.OK, AudienceOptionsDoc, 'The choices.')
+  audienceOptions(): Promise<AudienceOptions> {
+    return this.announcements.audienceOptions();
+  }
+
+  @Get('announcements/audience-count')
+  @view(
+    'Count an announcement audience',
+    'How many active candidates an audience reaches now: any of `countries` (home country) and any of `exams` (in their onboarding answers); both must match when both are given; `verifiedOnly=true` keeps only verified email addresses. Nothing given: every active candidate. The composer asks as filters change.',
+    E.validation,
+    E.unknownAudience,
+  )
+  @ApiDataResponse(HttpStatus.OK, AudienceCountDoc, 'The count.')
+  audienceCount(@Query() query: AudienceCountQueryDto): Promise<{ count: number }> {
+    return this.announcements.audienceCount(query);
+  }
+
   @Post('announcements')
   @announce(
     'Start an announcement',
-    'Saves the title (50 characters at most) and message (120 at most, the push limits) and the channels (in-app always; push and email optional), and emails a 6-digit code to the signed-in administrator. Nothing is sent until the code is confirmed.',
+    'Saves the title (50 characters at most) and message (120 at most, the push limits), the channels (in-app always; push and email optional), the audience (every active candidate, or chosen home countries and/or exams, optionally only verified emails) and, to send later, `scheduledAt` (10 minutes to 30 days ahead). Emails a 6-digit code to the signed-in administrator. Nothing is sent or scheduled until the code is confirmed.',
     E.validation,
+    E.unknownAudience,
+    E.scheduleOutOfRange,
     E.announcementTooSoon,
+    E.announcementTimeTaken,
   )
   @ApiDataResponse(HttpStatus.CREATED, AnnouncementChallengeDoc, 'The code was emailed.')
   startAnnouncement(
@@ -313,17 +342,19 @@ export class AdminNotificationsController {
   @Post('announcements/:challengeId/confirm')
   @HttpCode(HttpStatus.ACCEPTED)
   @announce(
-    'Send the announcement',
-    'Checks the code, then the worker sends it in batches to every active candidate: the in-app notice always; push and email when chosen, following each person’s settings and quiet hours. Suspended, blocked and closed accounts get nothing. Audited.',
+    'Send or schedule the announcement',
+    'Checks the code. Sent now: queued, and the worker sends it in batches to the active candidates in its audience who have an account now. Scheduled: waits as scheduled; at its time the worker starts it (a later one waits until 10 minutes after another), and the audience is fixed then. The in-app notice always; push and email when chosen, following each person’s settings and quiet hours. Suspended, blocked and closed accounts get nothing. The 10-minute rule and the schedule window are checked again here. Audited.',
     E.validation,
     E.codeIncorrect,
     E.codeExpired,
     E.challengeExpired,
     E.accountLocked,
+    E.scheduleOutOfRange,
     E.announcementTooSoon,
+    E.announcementTimeTaken,
     E.queueUnavailable,
   )
-  @ApiDataResponse(HttpStatus.ACCEPTED, AnnouncementDoc, 'Queued.')
+  @ApiDataResponse(HttpStatus.ACCEPTED, AnnouncementDoc, 'Queued, or scheduled.')
   confirmAnnouncement(
     @Param('challengeId') challengeId: string,
     @Body() body: AnnouncementCodeDto,
@@ -331,6 +362,23 @@ export class AdminNotificationsController {
     @Req() request: FastifyRequest,
   ): Promise<AnnouncementView> {
     return this.announcements.confirm(admin, challengeId, body.code, requestContext(request));
+  }
+
+  @Post('announcements/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @announce(
+    'Cancel a scheduled announcement',
+    'Only while it is scheduled (before it starts sending); nobody gets it. Any administrator with notifications.announce can cancel. Audited.',
+    E.announcementNotFound,
+    E.notCancellable,
+  )
+  @ApiDataResponse(HttpStatus.OK, AnnouncementDoc, 'Cancelled.')
+  cancelAnnouncement(
+    @Param('id') id: string,
+    @CurrentAdministrator() admin: Admin,
+    @Req() request: FastifyRequest,
+  ): Promise<AnnouncementView> {
+    return this.announcements.cancel(admin, id, requestContext(request));
   }
 
   @Get('reminder-rules')

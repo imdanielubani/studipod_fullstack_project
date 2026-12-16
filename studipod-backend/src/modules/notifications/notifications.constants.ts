@@ -47,6 +47,10 @@ export const NOTIFICATIONS_ERROR_CODES = {
   reminderOrder: 'notifications.reminder_order',
   notFound: 'notifications.not_found',
   announcementTooSoon: 'notifications.announcement_too_soon',
+  announcementTimeTaken: 'notifications.announcement_time_taken',
+  scheduleOutOfRange: 'notifications.schedule_out_of_range',
+  unknownAudience: 'notifications.unknown_audience',
+  notCancellable: 'notifications.announcement_not_cancellable',
 } as const;
 
 export const NOTIFICATIONS_AUDIT = {
@@ -59,6 +63,10 @@ export const NOTIFICATIONS_AUDIT = {
   announcementCodeSent: 'admin.notifications.announcement_code_sent',
   announcementCodeFailed: 'admin.notifications.announcement_code_failed',
   announcementSent: 'admin.notifications.announcement_sent',
+  announcementScheduled: 'admin.notifications.announcement_scheduled',
+  announcementCancelled: 'admin.notifications.announcement_cancelled',
+  /** The worker started a scheduled announcement (no administrator acting). */
+  announcementStarted: 'admin.notifications.announcement_started',
 } as const;
 
 export const NOTIFICATION_RULES = {
@@ -88,6 +96,11 @@ export const NOTIFICATION_RULES = {
   announcementBodyMax: 120,
   /** People per announcement job in the worker. */
   announcementBatchSize: 500,
+  /** A scheduled announcement goes at least 10 minutes and at most 30 days ahead. */
+  announcementScheduleMinLeadMs: 10 * 60_000,
+  announcementScheduleMaxAheadMs: 30 * 86_400_000,
+  /** Countries and exams an announcement's audience may list. */
+  announcementAudienceMaxItems: 20,
 } as const;
 
 /** Push and in-app limits for a title and a body, in characters. */

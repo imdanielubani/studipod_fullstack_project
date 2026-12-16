@@ -168,6 +168,46 @@ class AnnouncementCountsDoc {
   email!: ChannelCountsDoc;
 }
 
+class AudienceOptionDoc {
+  @ApiProperty({ example: 'GB' }) value!: string;
+  @ApiProperty({ example: 'United Kingdom' }) label!: string;
+}
+
+class AnnouncementAudienceDoc {
+  @ApiProperty({
+    type: [AudienceOptionDoc],
+    description: 'Home countries; empty for any. A label is the code when it left the catalogue.',
+  })
+  countries!: AudienceOptionDoc[];
+  @ApiProperty({
+    type: [AudienceOptionDoc],
+    description: 'Exams (value is the exam id); empty for any.',
+    example: [{ value: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e', label: 'Final FRCA' }],
+  })
+  exams!: AudienceOptionDoc[];
+  @ApiProperty({ example: false, description: 'Only candidates with a verified email.' })
+  verifiedOnly!: boolean;
+}
+
+export class AudienceOptionsDoc {
+  @ApiProperty({ type: [AudienceOptionDoc], description: 'Countries in the catalogue, by name.' })
+  countries!: AudienceOptionDoc[];
+  @ApiProperty({
+    type: [AudienceOptionDoc],
+    description: 'Live exams in the catalogue (value is the exam id).',
+    example: [{ value: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e', label: 'Final FRCA' }],
+  })
+  exams!: AudienceOptionDoc[];
+}
+
+export class AudienceCountDoc {
+  @ApiProperty({
+    example: 312,
+    description: 'Active candidates in this audience now (people who join later count too).',
+  })
+  count!: number;
+}
+
 export class AnnouncementDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'New: study groups' }) title!: string;
@@ -175,8 +215,27 @@ export class AnnouncementDoc {
   body!: string;
   @ApiProperty({ example: true }) push!: boolean;
   @ApiProperty({ example: false }) email!: boolean;
-  @ApiProperty({ enum: ['queued', 'sending', 'sent', 'failed'] }) status!: string;
+  @ApiProperty({ enum: ['scheduled', 'queued', 'sending', 'sent', 'failed', 'cancelled'] })
+  status!: string;
+  @ApiProperty({ type: AnnouncementAudienceDoc }) audience!: AnnouncementAudienceDoc;
   @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'The chosen sending time (UTC) of a scheduled one; null when sent straight away.',
+  })
+  scheduledAt!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: AT,
+    description: 'When sending started; null while scheduled.',
+  })
+  startedAt!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: null }) cancelledAt!: string | null;
+  @ApiProperty({ type: ChangedByDoc, nullable: true, description: 'Who cancelled it.' })
+  cancelledBy!: ChangedByDoc | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -193,7 +252,10 @@ export class AnnouncementPageDoc {
   @ApiProperty({ example: 3 }) total!: number;
   @ApiProperty({ example: 1 }) page!: number;
   @ApiProperty({ example: 20 }) pageSize!: number;
-  @ApiProperty({ example: 1204, description: 'Active candidates an announcement would reach now.' })
+  @ApiProperty({
+    example: 1204,
+    description: 'Every active candidate: who an announcement to everyone would reach now.',
+  })
   audience!: number;
   @ApiProperty({ example: false, description: 'False while push isn’t set up on the API.' })
   pushAvailable!: boolean;
@@ -201,7 +263,8 @@ export class AnnouncementPageDoc {
     type: String,
     nullable: true,
     example: null,
-    description: 'When the next announcement may be sent (one every 10 minutes); null for now.',
+    description:
+      'When an announcement may be sent now (two can’t start within 10 minutes of each other, scheduled ones included); null for now.',
   })
   nextAllowedAt!: string | null;
 }

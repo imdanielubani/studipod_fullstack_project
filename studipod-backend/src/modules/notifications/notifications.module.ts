@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CloudflareR2Module } from '../../integrations/cloudflare-r2/cloudflare-r2.module';
 import { ChatPresence } from '../../websocket/presence';
+import { AuditLogService } from '../admin/audit-logs/audit-log.service';
 import { EmailModule } from '../email/email.module';
 import { AnnouncementSender } from './announcement-sender.service';
 import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
@@ -29,6 +30,8 @@ import { NotificationsService } from './notifications.service';
     NotificationEvents,
     NotificationDispatcher,
     AnnouncementSender,
+    // The worker audits scheduled announcements it starts.
+    AuditLogService,
   ],
   exports: [
     AnnouncementSender,

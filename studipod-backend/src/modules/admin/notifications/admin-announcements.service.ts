@@ -14,6 +14,19 @@ import { SignInLockoutService } from '../../authentication/admin/sign-in-lockout
 import { EmailContentService } from '../../email/email-content.service';
 import { EmailService } from '../../email/email.service';
 import { MODERATION_RULES as CODE_RULES } from '../../moderation/moderation.constants';
+import {
+  EVERYONE,
+  audienceJson,
+  isEveryone,
+  normaliseAudience,
+} from '../../notifications/announcement-audience';
+import {
+  ANNOUNCEMENT_LOCK,
+  isWithinScheduleWindow,
+  nextFreeTime,
+  scheduleWindow,
+  takenTimes,
+} from '../../notifications/announcement-schedule';
 import { ANNOUNCEMENT_KEY } from '../../notifications/announcement-sender.service';
 import { NOTIFICATIONS_AUDIT as AUDIT } from '../../notifications/notifications.constants';
 import { PushSender } from '../../push-notifications/push-sender';
@@ -24,17 +37,29 @@ import {
   codeIncorrect,
   resendTooSoon,
 } from '../users/admin-users.errors';
-import { announcementTooSoon, queueUnavailable } from './admin-notifications.errors';
+import {
+  AdminAnnouncementAudiences,
+  type AudienceOptions,
+  type AudienceView,
+} from './admin-announcement-audiences.service';
+import {
+  announcementNotFound,
+  announcementTimeTaken,
+  announcementTooSoon,
+  notCancellable,
+  queueUnavailable,
+  scheduleOutOfRange,
+} from './admin-notifications.errors';
 import { ADMIN_SELECT, changedBy, type ChangedBy } from './admin-notifications.shared';
 import {
   announcementCounts,
   emptyCounts,
-  nextAnnouncementAt,
   type AnnouncementCounts,
   type DeliveryCountRow,
 } from './announcement-rules';
 
-export type AnnouncementStatus = 'queued' | 'sending' | 'sent' | 'failed';
+export type AnnouncementStatus =
+  'scheduled' | 'queued' | 'sending' | 'sent' | 'failed' | 'cancelled';
 
 export interface AnnouncementView {
   readonly id: string;
@@ -43,9 +68,15 @@ export interface AnnouncementView {
   readonly push: boolean;
   readonly email: boolean;
   readonly status: AnnouncementStatus;
+  readonly audience: AudienceView;
   readonly createdAt: string;
+  /** The chosen time of a scheduled announcement; null when sent straight away. */
+  readonly scheduledAt: string | null;
+  readonly startedAt: string | null;
   readonly sentAt: string | null;
+  readonly cancelledAt: string | null;
   readonly createdBy: ChangedBy | null;
+  readonly cancelledBy: ChangedBy | null;
   readonly counts: AnnouncementCounts;
 }
 
@@ -54,10 +85,10 @@ export interface AnnouncementPage {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
-  /** Active candidates: who an announcement sent now would reach. */
+  /** Every active candidate: who an announcement to everyone would reach now. */
   readonly audience: number;
   readonly pushAvailable: boolean;
-  /** When the next announcement may be sent; null when it may be sent now. */
+  /** When an announcement may be sent now (10 minutes from any other); null for now. */
   readonly nextAllowedAt: string | null;
 }
 
@@ -73,18 +104,39 @@ export interface NewAnnouncement {
   readonly body: string;
   readonly push: boolean;
   readonly email: boolean;
+  /** Who gets it (countries, exams, verified email); left out for every active candidate. */
+  readonly audience?: unknown;
+  /** ISO time to send at; left out to send once confirmed. */
+  readonly scheduledAt?: string;
 }
 
-const SENT_STATUSES: readonly string[] = ['queued', 'sending', 'sent', 'failed'];
+const LISTED_STATUSES: readonly string[] = [
+  'scheduled',
+  'queued',
+  'sending',
+  'sent',
+  'failed',
+  'cancelled',
+];
 const MS_PER_MINUTE = 60_000;
-/** Serialises confirmations, so two administrators can't both send within 10 minutes. */
-const CONFIRM_LOCK = 'announcements:confirm';
+const WITH_ADMINS = {
+  createdBy: { select: ADMIN_SELECT },
+  cancelledBy: { select: ADMIN_SELECT },
+} as const;
+
+type ListedRow = Announcement & {
+  createdBy: Parameters<typeof changedBy>[0];
+  cancelledBy: Parameters<typeof changedBy>[0];
+};
 
 /**
- * Settings › Notifications › Announcements: one message to every active candidate, in-app
- * always and push or email when chosen. Needs notifications.announce and the
- * administrator's emailed code (same rules as the other sensitive actions); one every 10
- * minutes across all administrators; audited. The worker sends it in batches.
+ * Settings › Notifications › Announcements: one message to every active candidate, or to
+ * candidates in chosen home countries or preparing for chosen exams (optionally only with
+ * a verified email), in-app always and push or email when chosen. Sent once confirmed, or
+ * at a chosen time up to 30 days ahead (cancellable until it starts). Needs
+ * notifications.announce and the administrator's emailed code (same rules as the other
+ * sensitive actions); two can't start within 10 minutes of each other; audited. The worker
+ * sends it in batches.
  */
 @Injectable()
 export class AdminAnnouncementsService {
@@ -96,26 +148,28 @@ export class AdminAnnouncementsService {
     private readonly lockout: SignInLockoutService,
     private readonly mailer: EmailService,
     private readonly content: EmailContentService,
+    private readonly audiences: AdminAnnouncementAudiences,
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
   ) {}
 
   async list(page: number, pageSize: number, now = new Date()): Promise<AnnouncementPage> {
-    const where = { status: { in: [...SENT_STATUSES] } };
-    const [rows, total, audience, nextAllowedAt] = await Promise.all([
+    const where = { status: { in: [...LISTED_STATUSES] } };
+    const [rows, total, audience, nextAllowedAt, name] = await Promise.all([
       this.prisma.announcement.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { createdBy: { select: ADMIN_SELECT } },
+        include: WITH_ADMINS,
       }),
       this.prisma.announcement.count({ where }),
-      this.audience(),
-      this.nextAllowedAt(now),
+      this.audiences.count(EVERYONE),
+      this.freeTime(now),
+      this.audiences.namer(),
     ]);
     const deliveries = await this.deliveryCounts(rows.map((row) => row.id));
     return {
-      items: rows.map((row) => this.view(row, deliveries)),
+      items: rows.map((row) => this.view(row, deliveries, name)),
       total,
       page,
       pageSize,
@@ -125,6 +179,16 @@ export class AdminAnnouncementsService {
     };
   }
 
+  /** The countries and exams an audience may use (the live catalogue). */
+  audienceOptions(): Promise<AudienceOptions> {
+    return this.audiences.options();
+  }
+
+  /** How many active candidates an audience reaches now. */
+  async audienceCount(input: unknown): Promise<{ count: number }> {
+    return { count: await this.audiences.count(await this.audiences.checked(input)) };
+  }
+
   /** Saves the announcement waiting for the code, and emails the code to the administrator. */
   async start(
     admin: AuthenticatedAdministrator,
@@ -132,8 +196,14 @@ export class AdminAnnouncementsService {
     context: RequestContext,
   ): Promise<AnnouncementChallenge> {
     const now = new Date();
-    const availableAt = await this.nextAllowedAt(now);
-    if (availableAt) throw announcementTooSoon(availableAt);
+    const audience = await this.audiences.checked(input.audience);
+    const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
+    if (scheduledAt) assertSchedulable(scheduledAt, now);
+    const at = scheduledAt ?? now;
+    const availableAt = nextFreeTime(await takenTimes(this.prisma, at), at);
+    if (availableAt) {
+      throw scheduledAt ? announcementTimeTaken(availableAt) : announcementTooSoon(availableAt);
+    }
     const code = generateNumericCode(CODE_RULES.codeLength);
     const row = await this.prisma.$transaction(async (tx) => {
       // Only the newest code of this administrator works.
@@ -147,6 +217,8 @@ export class AdminAnnouncementsService {
           body: input.body.trim(),
           push: input.push,
           email: input.email,
+          audience: audienceJson(audience),
+          scheduledAt,
           createdById: admin.id,
           codeDigest: 'pending',
           codeExpiresAt: new Date(now.getTime() + CODE_RULES.codeTtlMs),
@@ -160,14 +232,20 @@ export class AdminAnnouncementsService {
         data: { codeDigest: this.codeDigest(created.id, code) },
       });
     });
-    await this.sendCode(admin, code);
+    await this.sendCode(admin, code, scheduledAt !== null);
     await this.audit.recordSafely({
       action: AUDIT.announcementCodeSent,
       outcome: AuditOutcome.SUCCESS,
       administratorId: admin.id,
       email: admin.email,
       context,
-      metadata: { announcementId: row.id, push: row.push, email: row.email },
+      metadata: {
+        announcementId: row.id,
+        push: row.push,
+        email: row.email,
+        audience: audienceJson(audience),
+        scheduledAt: scheduledAt?.toISOString() ?? null,
+      },
     });
     return this.challenge(admin, row);
   }
@@ -193,7 +271,7 @@ export class AdminAnnouncementsService {
       },
     });
     if (count === 0) throw resendTooSoon(resendAvailableAt);
-    await this.sendCode(admin, code);
+    await this.sendCode(admin, code, row.scheduledAt !== null);
     return this.challenge(admin, { ...row, codeExpiresAt, resendAvailableAt });
   }
 
@@ -226,17 +304,20 @@ export class AdminAnnouncementsService {
       });
       throw accountLocked(lockedUntil);
     }
-    await this.markQueued(row.id, now);
-    const audience = await this.audience();
-    if (!(await this.producer.announcement({ announcementId: row.id }))) {
+    await this.claim(row, now);
+    const audience = normaliseAudience(row.audience);
+    const reach = await this.audiences.count(audience);
+    if (row.scheduledAt) {
+      await this.planStart(row.id, row.scheduledAt, now);
+    } else if (!(await this.producer.announcement({ announcementId: row.id }))) {
       await this.prisma.announcement.update({
         where: { id: row.id },
-        data: { status: 'failed', confirmedAt: null },
+        data: { status: 'failed', confirmedAt: null, startedAt: null },
       });
       throw queueUnavailable();
     }
     await this.audit.recordSafely({
-      action: AUDIT.announcementSent,
+      action: row.scheduledAt ? AUDIT.announcementScheduled : AUDIT.announcementSent,
       outcome: AuditOutcome.SUCCESS,
       administratorId: admin.id,
       email: admin.email,
@@ -245,48 +326,100 @@ export class AdminAnnouncementsService {
         announcementId: row.id,
         push: row.push,
         email: row.email,
-        audience,
+        audience: audienceJson(audience),
+        everyone: isEveryone(audience),
+        // Who it reaches now; a scheduled one counts again when it starts.
+        reach,
+        scheduledAt: row.scheduledAt?.toISOString() ?? null,
         titleLength: row.title.length,
         bodyLength: row.body.length,
       },
     });
-    const saved = await this.prisma.announcement.findUniqueOrThrow({
-      where: { id: row.id },
-      include: { createdBy: { select: ADMIN_SELECT } },
-    });
-    return this.view(saved, new Map());
+    return this.single(row.id);
   }
 
-  /** Under a lock: refuses when another announcement went out in the last 10 minutes. */
-  private async markQueued(id: string, now: Date): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CONFIRM_LOCK}))`;
-      const latest = await tx.announcement.findFirst({
-        where: { confirmedAt: { not: null } },
-        orderBy: { confirmedAt: 'desc' },
-        select: { confirmedAt: true },
+  /**
+   * Cancels a scheduled announcement that hasn't started (any administrator with
+   * notifications.announce). Audited.
+   */
+  async cancel(
+    admin: AuthenticatedAdministrator,
+    id: string,
+    context: RequestContext,
+  ): Promise<AnnouncementView> {
+    const row = isUuid(id)
+      ? await this.prisma.announcement.findUnique({
+          where: { id },
+          select: { id: true, status: true, scheduledAt: true },
+        })
+      : null;
+    if (!row || !LISTED_STATUSES.includes(row.status)) throw announcementNotFound();
+    const now = new Date();
+    const { count } = await this.prisma.announcement.updateMany({
+      where: { id: row.id, status: 'scheduled' },
+      data: { status: 'cancelled', cancelledAt: now, cancelledById: admin.id },
+    });
+    if (count === 0) {
+      const current = await this.prisma.announcement.findUnique({
+        where: { id: row.id },
+        select: { status: true },
       });
-      const availableAt = nextAnnouncementAt(latest?.confirmedAt ?? null, now);
-      if (availableAt) throw announcementTooSoon(availableAt);
+      throw notCancellable(current?.status ?? row.status);
+    }
+    if (row.scheduledAt) await this.producer.cancelAnnouncementStart(row.id, row.scheduledAt);
+    await this.audit.recordSafely({
+      action: AUDIT.announcementCancelled,
+      outcome: AuditOutcome.SUCCESS,
+      administratorId: admin.id,
+      email: admin.email,
+      context,
+      metadata: { announcementId: row.id, scheduledAt: row.scheduledAt?.toISOString() ?? null },
+    });
+    return this.single(row.id);
+  }
+
+  /**
+   * Under a lock, so two administrators can't claim the same 10 minutes: a scheduled one is
+   * checked against the 30-day window and every other sending time, then waits as scheduled;
+   * one sent now must be 10 minutes from any other (scheduled ones included) and is queued.
+   */
+  private async claim(row: Announcement, now: Date): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ANNOUNCEMENT_LOCK}))`;
+      const at = row.scheduledAt ?? now;
+      if (row.scheduledAt) assertSchedulable(row.scheduledAt, now);
+      const availableAt = nextFreeTime(await takenTimes(tx, at, { exceptId: row.id }), at);
+      if (availableAt) {
+        throw row.scheduledAt
+          ? announcementTimeTaken(availableAt)
+          : announcementTooSoon(availableAt);
+      }
       const { count } = await tx.announcement.updateMany({
-        where: { id, status: 'awaiting-code' },
-        data: { status: 'queued', confirmedAt: now },
+        where: { id: row.id, status: 'awaiting-code' },
+        data: row.scheduledAt
+          ? { status: 'scheduled', confirmedAt: now }
+          : { status: 'queued', confirmedAt: now, startedAt: now },
       });
       if (count === 0) throw challengeExpired();
     });
   }
 
-  private async nextAllowedAt(now: Date): Promise<Date | null> {
-    const latest = await this.prisma.announcement.findFirst({
-      where: { confirmedAt: { not: null } },
-      orderBy: { confirmedAt: 'desc' },
-      select: { confirmedAt: true },
-    });
-    return nextAnnouncementAt(latest?.confirmedAt ?? null, now);
+  /** The worker's delayed start; when it can't be queued, the 5-minute sweep starts it. */
+  private async planStart(id: string, at: Date, now: Date): Promise<void> {
+    await this.producer.announcementStart({ announcementId: id }, at, now);
   }
 
-  private audience(): Promise<number> {
-    return this.prisma.user.count({ where: { status: 'ACTIVE' } });
+  private async single(id: string): Promise<AnnouncementView> {
+    const [saved, name] = await Promise.all([
+      this.prisma.announcement.findUniqueOrThrow({ where: { id }, include: WITH_ADMINS }),
+      this.audiences.namer(),
+    ]);
+    return this.view(saved, new Map(), name);
+  }
+
+  /** When an announcement may be sent now; null when it may. */
+  private async freeTime(now: Date): Promise<Date | null> {
+    return nextFreeTime(await takenTimes(this.prisma, now), now);
   }
 
   /** Push and email results from the delivery log (kept 30 days). */
@@ -303,8 +436,9 @@ export class AdminAnnouncementsService {
   }
 
   private view(
-    row: Announcement & { createdBy: Parameters<typeof changedBy>[0] },
+    row: ListedRow,
     deliveries: ReadonlyMap<string, AnnouncementCounts>,
+    name: (stored: unknown) => AudienceView,
   ): AnnouncementView {
     const counts = deliveries.get(row.id) ?? emptyCounts();
     return {
@@ -314,9 +448,15 @@ export class AdminAnnouncementsService {
       push: row.push,
       email: row.email,
       status: row.status as AnnouncementStatus,
+      audience: name(row.audience),
       createdAt: row.createdAt.toISOString(),
+      scheduledAt: row.scheduledAt?.toISOString() ?? null,
+      startedAt:
+        (row.startedAt ?? (row.scheduledAt ? null : row.confirmedAt))?.toISOString() ?? null,
       sentAt: row.sentAt?.toISOString() ?? null,
+      cancelledAt: row.cancelledAt?.toISOString() ?? null,
       createdBy: changedBy(row.createdBy),
+      cancelledBy: changedBy(row.cancelledBy),
       counts: { ...counts, inApp: row.inAppCount },
     };
   }
@@ -351,7 +491,11 @@ export class AdminAnnouncementsService {
     return rows[0]?.attempts_remaining ?? null;
   }
 
-  private async sendCode(admin: AuthenticatedAdministrator, code: string): Promise<void> {
+  private async sendCode(
+    admin: AuthenticatedAdministrator,
+    code: string,
+    isScheduled: boolean,
+  ): Promise<void> {
     const account = await this.prisma.administrator.findUnique({
       where: { id: admin.id },
       select: { firstName: true },
@@ -359,7 +503,7 @@ export class AdminAnnouncementsService {
     const message = await this.content.compose('staff.action-code', admin.email, {
       firstName: account?.firstName ?? 'there',
       code,
-      action: 'sending an announcement to every candidate',
+      action: isScheduled ? 'scheduling an announcement' : 'sending an announcement',
       minutes: String(CODE_RULES.codeTtlMs / MS_PER_MINUTE),
     });
     this.mailer.sendInBackground(message);
@@ -379,5 +523,13 @@ export class AdminAnnouncementsService {
 
   private codeDigest(id: string, code: string): string {
     return hmacDigest(this.jwtSettings.admin.refreshSecret, `announcement-code:${id}:${code}`);
+  }
+}
+
+/** Scheduled times: at least 10 minutes and at most 30 days ahead. */
+function assertSchedulable(at: Date, now: Date): void {
+  if (Number.isNaN(at.getTime()) || !isWithinScheduleWindow(at, now)) {
+    const { earliest, latest } = scheduleWindow(now);
+    throw scheduleOutOfRange(earliest, latest);
   }
 }

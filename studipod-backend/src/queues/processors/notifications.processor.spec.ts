@@ -28,6 +28,8 @@ function setup(session: unknown = null) {
   };
   const announcements = {
     sendBatch: jest.fn(() => Promise.resolve({ status: 'sent', reached: 3, created: 3 })),
+    start: jest.fn(() => Promise.resolve({ status: 'started' })),
+    sweep: jest.fn(() => Promise.resolve({ started: 1 })),
   };
   const prisma = {
     userBlock: { count: jest.fn(() => Promise.resolve(0)) },
@@ -140,6 +142,26 @@ describe('NotificationsProcessor', () => {
       ),
     ).resolves.toEqual({ status: 'sent', reached: 3, created: 3 });
     expect(announcements.sendBatch).toHaveBeenCalledWith('a1', now);
+  });
+
+  it('starts a scheduled announcement, and sweeps up lost starts', async () => {
+    const { processor, announcements } = setup();
+    const now = new Date('2026-12-16T10:00:00Z');
+    const job = (name: string, data: object) => ({
+      name,
+      data,
+      attemptsMade: 0,
+      opts: {},
+      updateData: jest.fn(),
+    });
+    await expect(
+      processor.process(job('announcement-start', { announcementId: 'a1' }), now),
+    ).resolves.toEqual({ status: 'started' });
+    expect(announcements.start).toHaveBeenCalledWith('a1', now);
+    await expect(processor.process(job('announcement-sweep', {}), now)).resolves.toEqual({
+      started: 1,
+    });
+    expect(announcements.sweep).toHaveBeenCalledWith(now);
   });
 
   it('sends a session reminder (in-app now, push and email queued) while still booked', async () => {

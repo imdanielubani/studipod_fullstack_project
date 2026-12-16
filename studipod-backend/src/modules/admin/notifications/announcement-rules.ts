@@ -1,6 +1,5 @@
-import { NOTIFICATION_RULES as RULES } from '../../notifications/notifications.constants';
-
-// Announcements: when the next one may go, and the push and email results per announcement.
+// Announcements: the push and email results per announcement (the timing rules are in
+// notifications/announcement-schedule.ts, shared with the worker).
 
 export interface ChannelCounts {
   readonly delivered: number;
@@ -29,13 +28,6 @@ export function emptyCounts(): AnnouncementCounts {
     push: { delivered: 0, skipped: 0, failed: 0 },
     email: { delivered: 0, skipped: 0, failed: 0 },
   };
-}
-
-/** When another announcement may be sent after the last one, or null when it may now. */
-export function nextAnnouncementAt(lastConfirmedAt: Date | null, now: Date): Date | null {
-  if (!lastConfirmedAt) return null;
-  const next = new Date(lastConfirmedAt.getTime() + RULES.announcementIntervalMs);
-  return next > now ? next : null;
 }
 
 /** Push and email counts per announcement. "sending" (waiting or retrying) counts as neither. */
