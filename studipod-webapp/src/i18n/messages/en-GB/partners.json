@@ -133,6 +133,9 @@
     },
     "profile": {
       "examBadge": "{exam} · {date}",
+      "exams": "{firstName}’s exams",
+      "examShared": "you both prepare for it",
+      "examsNote": "Ticked exams are ones you’re both preparing for.",
       "sessions": "sessions completed",
       "attendance": "attendance ({attended} of {booked})",
       "reply": "usual reply time",
@@ -218,6 +221,8 @@
       "listLabel": "Your partners",
       "details": "{profession} · {city} · {exam}",
       "detailsShort": "{profession} · {city} · {exam}",
+      "exams": "Exams {name} is preparing for",
+      "examShared": "you both prepare for it",
       "since": "Connected since {since} · {count, plural, =0 {no sessions yet} one {# session together} other {# sessions together}}",
       "sinceShort": "Since {since} · {count, plural, =0 {no sessions yet} one {# session} other {# sessions}}",
       "sinceToday": "Connected today · no sessions yet",

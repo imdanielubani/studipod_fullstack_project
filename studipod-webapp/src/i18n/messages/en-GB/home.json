@@ -116,6 +116,12 @@
       "dismiss": "Dismiss",
       "sending": "Sending…"
     },
+    "rate": {
+      "title": "How was your session with {name}?",
+      "body": "{subject} · {date}. You can rate it until {closesAt}.",
+      "action": "Rate session",
+      "dismissLabel": "Hide the reminder to rate your session with {name}"
+    },
     "groups": {
       "title": "Study groups",
       "seeAll": "See all",

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { Partner } from '../../api/contract';
 import { toneFor } from '../../lib/discover-filters';
-import { CARD, PersonAvatar, Pill } from '../partner-bits';
+import { CARD, PartnerExamList, PersonAvatar, Pill } from '../partner-bits';
 import { PartnerActionsMenu, type PartnerAction } from './partner-actions-menu';
 
 type MyPartnersViewProps = {
@@ -131,7 +131,11 @@ function PartnerRow({ partner, onAction }: PartnerRowProps) {
   const format = useFormatter();
   const isNew = isSameDay(partner.since, new Date());
   const since = format.dateTime(new Date(partner.since), { month: 'short', year: 'numeric' });
-  const details = [partner.profession, partner.city, partner.examName].filter(Boolean).join(' · ');
+  // Their exams get their own line; an older API sends only the exam you connected on.
+  const hasExams = partner.exams.length > 0;
+  const details = [partner.profession, partner.city, hasExams ? null : partner.examName]
+    .filter(Boolean)
+    .join(' · ');
   const status = partner.sessions === 0 ? <Pill tone="brand">{t('status.new')}</Pill> : null;
   return (
     <li
@@ -151,6 +155,15 @@ function PartnerRow({ partner, onAction }: PartnerRowProps) {
         <p className="text-body-md font-medium text-fg">{partner.name}</p>
         {details ? (
           <p className="text-body-sm text-fg-secondary md:text-caption">{details}</p>
+        ) : null}
+        {hasExams ? (
+          <PartnerExamList
+            exams={partner.exams}
+            label={t('exams', { name: partner.name })}
+            sharedLabel={t('examShared')}
+            labelOf={(exam) => exam.name}
+            className="my-1"
+          />
         ) : null}
         <p className="text-caption text-fg-tertiary">
           <span className="md:hidden">

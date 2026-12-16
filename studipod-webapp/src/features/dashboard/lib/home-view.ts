@@ -33,7 +33,10 @@ export type HomePartner = {
   isRequested: boolean;
 };
 
-/** A suggested study group on Home: open groups only (invite-only ones can't be joined). */
+/**
+ * A study group on Home: one for the candidate's exams that they are in (invite-only ones
+ * too), or an open one they could join.
+ */
 export type HomeGroup = {
   id: string;
   name: string;
@@ -41,6 +44,8 @@ export type HomeGroup = {
   members: number;
   /** No room left: Join isn't offered. */
   isFull: boolean;
+  /** They are in it already: the row offers Open, not Join. */
+  isMember: boolean;
 };
 
 /** A Discover card as Home shows it. Hidden fields arrive empty and stay empty. */
@@ -62,6 +67,23 @@ export function partnerFromCard(card: CandidateCard, examName: string): HomePart
   };
 }
 
+/**
+ * Home's suggestions from a recommended Discover page, in the API's order: people with no
+ * request yet or one you sent (shown as Request sent). Partners and people whose request
+ * waits in Requests are never suggested, even from an older API that still lists them.
+ * `examNameOf` names the exam when the card leaves it empty (an older API).
+ */
+export function recommendedPartners(
+  cards: readonly CandidateCard[],
+  shown: number,
+  examNameOf: (card: CandidateCard) => string,
+): HomePartner[] {
+  return cards
+    .filter((card) => card.relation === 'none' || card.relation === 'requested')
+    .slice(0, shown)
+    .map((card) => partnerFromCard(card, card.examName || examNameOf(card)));
+}
+
 export function groupFromSummary(group: GroupSummary): HomeGroup {
   return {
     id: group.id,
@@ -69,6 +91,7 @@ export function groupFromSummary(group: GroupSummary): HomeGroup {
     initials: group.initials,
     members: group.memberCount,
     isFull: group.isFull,
+    isMember: Boolean(group.myRole),
   };
 }
 
@@ -76,8 +99,8 @@ export function groupFromSummary(group: GroupSummary): HomeGroup {
 export type JoinedGroup = { group: HomeGroup; index: number };
 
 /**
- * Discover drops a group once you join it; Home keeps it where it was (now "Open") until
- * the page is left, so the list doesn't jump under the pointer.
+ * Once you join, the list loads again with that group among yours at the top; Home keeps it
+ * where it was (now "Open") until the page is left, so the list doesn't jump under the pointer.
  */
 export function withJoined(
   groups: readonly HomeGroup[],

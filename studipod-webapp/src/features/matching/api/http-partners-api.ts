@@ -71,12 +71,21 @@ const cardSchema = z.object({
   relation: z.enum(RELATIONS),
 }) satisfies z.ZodType<CandidateCard, unknown>;
 
+const personExamSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  date: z.string().nullable(),
+  shared: z.boolean(),
+});
+
 const profileSchema = cardSchema.extend({
   specialty: z.string(),
   educationLevel: z.string().nullable(),
   languages: z.array(z.string()),
   memberSince: isoDate,
   exam: z.object({ id: z.string(), name: z.string(), date: z.string().nullable() }),
+  // Older APIs leave it out: the profile then shows only `exam`.
+  exams: z.array(personExamSchema).default([]),
   about: z.string().nullable(),
   subjects: z.array(z.string()),
   weakAreas: z.array(z.string()),
@@ -123,9 +132,10 @@ export const partnerSchema = z.object({
   profession: z.string(),
   city: z.string(),
   examName: z.string().nullable(),
+  exams: z.array(personExamSchema).default([]),
   since: isoDate,
   sessions: z.number().int().nonnegative(),
-}) satisfies z.ZodType<Partner>;
+}) satisfies z.ZodType<Partner, unknown>;
 
 const option = z.object({ id: z.string(), label: z.string() });
 const codeOption = z.object({ code: z.string(), label: z.string() });

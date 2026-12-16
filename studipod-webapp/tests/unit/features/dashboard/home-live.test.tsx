@@ -209,8 +209,8 @@ describe('Home with the API', () => {
     expect(screen.getByRole('button', { name: 'Request sent to Tom Walker' })).toBeTruthy();
     expect(screen.queryByText('Hannah Lewis')).toBeNull();
     expect(screen.getAllByText('Same exam: Final FRCA').length).toBeGreaterThan(0);
-    // The same unfiltered list Discover opens with, asked for suggestions only: people below
-    // the admin minimum score are recommended nowhere but still listed in Discover.
+    // The same unfiltered list Discover opens with, asked for suggestions: people at or
+    // above the admin minimum score first, a few more than shown so three are always left.
     expect(partnersApi.discover).toHaveBeenCalledWith(
       expect.objectContaining({
         examId: null,
@@ -221,7 +221,7 @@ describe('Home with the API', () => {
         country: null,
         q: '',
         sort: 'best',
-        limit: 3,
+        limit: 12,
         recommended: true,
       }),
     );
@@ -316,6 +316,7 @@ describe('Home with the API', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Join Pharmacology nightly' }));
     expect(await screen.findByRole('link', { name: 'Open Pharmacology nightly' })).toBeTruthy();
     expect(groupsApi.join).toHaveBeenCalledWith('g-1');
+    expect(groupsApi.discover).toHaveBeenCalledWith({ includeJoined: true });
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'You joined Pharmacology nightly' }),
     );
@@ -335,6 +336,27 @@ describe('Home with the API', () => {
         expect.objectContaining({ description: 'This group is full.' }),
       ),
     );
+    expect(screen.getByRole('button', { name: 'Join Pharmacology nightly' })).toBeTruthy();
+  });
+
+  it('keeps groups they are in listed with Open, invite-only ones too', async () => {
+    groupsApi.discover.mockResolvedValue({
+      items: [
+        group('g-3', 'Viva circle', { myRole: 'member', visibility: 'inviteOnly' }),
+        group('g-4', 'My FRCA group', { myRole: 'owner' }),
+        group('g-1', 'Pharmacology nightly'),
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 20,
+    });
+    renderLive(<LiveGroupsCard isNewCandidate={false} />);
+    const open = await screen.findByRole('link', { name: 'Open Viva circle' });
+    expect(open.getAttribute('href')).toContain('g-3');
+    // Already theirs: Open shows from the start without taking focus.
+    expect(document.activeElement).not.toBe(open);
+    expect(screen.getByRole('link', { name: 'Open My FRCA group' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Join Viva circle' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Join Pharmacology nightly' })).toBeTruthy();
   });
 

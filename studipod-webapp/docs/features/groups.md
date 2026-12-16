@@ -53,6 +53,13 @@ tab lives in the address: `/groups?tab=invitations` (the backend's notification 
 - **Discover:** open groups for the candidate's exams, filtered by exam when they have more
   than one, 20 at a time with Show more, and Join. No exams yet: Go to My exams.
 
+`GET /groups/discover` lists only open groups the candidate isn't in, which is what this tab
+shows. Home › Study groups asks it with `includeJoined=true` instead (`useHomeGroups`): the
+active groups for their exams they are already in come first, invite-only ones included, with
+`myRole` and `conversationId` set, then the open ones they could join, each part biggest
+first, and `total` counts both. So a group joined from Home stays there, as Open, after a
+reload. The development mock answers the parameter the same way.
+
 Each list has a skeleton, an empty state with an action, and an error with Try again (and a
 reference when the API gives one). Offline, a refused change says "You're offline".
 

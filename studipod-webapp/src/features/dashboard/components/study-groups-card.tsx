@@ -27,11 +27,11 @@ type StudyGroupsCardProps = {
 };
 
 /**
- * Study groups (design "Study groups"): open groups for the candidate's exams, biggest
- * first, with their size. Join adds them straight away and the row then offers Open (its
- * page and chat); a full group says so. Invite-only groups aren't listed: only an
- * invitation lets someone in. With no groups for the exam yet, an empty state points to
- * Groups; loading shows skeleton rows; a failure stays inside the card with Try again.
+ * Study groups (design "Study groups"): groups for the candidate's exams with their size.
+ * The ones they are in come first (invite-only ones too) and offer Open (its page and chat);
+ * then open groups they could join, biggest first. Join adds them straight away and the row
+ * then offers Open; a full group says so. With no groups for the exam yet, an empty state
+ * points to Groups; loading shows skeleton rows; a failure stays inside the card with Try again.
  */
 export function StudyGroupsCard({ state, onJoin, className }: StudyGroupsCardProps) {
   const t = useTranslations('Home.groups');
@@ -87,7 +87,7 @@ export function StudyGroupsCard({ state, onJoin, className }: StudyGroupsCardPro
             <GroupRow
               key={group.id}
               group={group}
-              isJoined={joinedIds.has(group.id)}
+              isJoined={group.isMember || joinedIds.has(group.id)}
               isJoining={joiningId === group.id}
               onJoin={() => void join(group, index)}
             />
@@ -108,9 +108,13 @@ type GroupRowProps = {
 function GroupRow({ group, isJoined, isJoining, onJoin }: GroupRowProps) {
   const t = useTranslations('Home.groups');
   const openRef = useRef<HTMLAnchorElement>(null);
+  // Groups they were already in show Open from the start: only a join made here moves focus.
+  const wasJoined = useRef(isJoined);
   // Join is disabled while it runs, which drops focus: pick it up on Open once joined.
   useEffect(() => {
-    if (isJoined && document.activeElement === document.body) openRef.current?.focus();
+    if (wasJoined.current || !isJoined) return;
+    wasJoined.current = true;
+    if (document.activeElement === document.body) openRef.current?.focus();
   }, [isJoined]);
 
   let action = (

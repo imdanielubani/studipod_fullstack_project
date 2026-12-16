@@ -25,7 +25,7 @@ import {
 import {
   parsePreview,
   parseTab,
-  PARTNERS_PREVIEWS,
+  type PartnersPreview,
   type PartnersTab,
 } from '@/features/matching/lib/partners-routes';
 import { messages } from '@/i18n/messages';
@@ -214,15 +214,15 @@ describe('filters', () => {
     expect(parsePreview('nonsense')).toBe('default');
     expect(parsePreview(['limit'])).toBe('limit');
     expect(parsePreview('no-exams')).toBe('no-exams');
-    // The old people previews are gone with the sample people.
+    // `empty` shows the mock as a new account sees it; the old no-partners state is gone.
     expect(parsePreview('no-partners')).toBe('default');
-    expect(parsePreview('empty')).toBe('default');
+    expect(parsePreview('empty')).toBe('empty');
     expect(parseTab('requests')).toBe('requests');
     expect(parseTab(undefined)).toBe('discover');
   });
 });
 
-describe('the development mock has nobody in Find partners', () => {
+describe('the development mock', () => {
   const BASE: DiscoverQuery = {
     examId: null,
     matchSchedule: false,
@@ -235,48 +235,95 @@ describe('the development mock has nobody in Find partners', () => {
     offset: 0,
     limit: 50,
   };
+  const mock = (state: PartnersPreview = 'default') =>
+    createMockPartnersApi({ latencyMs: 0, preview: () => state });
+  const namesOf = (page: { items: { name: string }[] }) => page.items.map((item) => item.name);
 
-  it('lists no candidates, partners or requests in any state', async () => {
-    for (const state of PARTNERS_PREVIEWS.filter(
-      (entry) => entry !== 'loading' && entry !== 'error',
-    )) {
-      const api = createMockPartnersApi({ latencyMs: 0, preview: () => state });
+  it('lists believable people on my exams, best first, never a partner', async () => {
+    const api = mock();
+    const all = await api.discover(BASE);
+    expect(namesOf(all)).toEqual([
+      'Ifeoma Nwosu',
+      'Tom Walker',
+      'Hannah Lewis',
+      'Kwame Mensah',
+      'Priya Sharma',
+    ]);
+    expect(all.items.every((item) => item.examName !== '')).toBe(true);
+    // Chidi Obi is a partner: in My partners, never in Discover on any exam.
+    expect((await api.listPartners()).map((partner) => partner.name)).toEqual(['Chidi Obi']);
+    for (const examId of ['final-frca', 'primary-frca', null]) {
+      expect(namesOf(await api.discover({ ...BASE, examId }))).not.toContain('Chidi Obi');
+    }
+    expect((await api.overview()).counts).toEqual({ partners: 1, received: 0 });
+  });
+
+  it('recommends people at or above the minimum score first, then the best of the rest', async () => {
+    const page = await mock().discover({ ...BASE, recommended: true, limit: 3 });
+    expect(namesOf(page)).toEqual(['Ifeoma Nwosu', 'Tom Walker', 'Hannah Lewis']);
+    expect(page.total).toBe(5);
+  });
+
+  it('keeps one request per pair whatever the exam, and refuses partners', async () => {
+    const api = mock();
+    await api.sendRequest({ recipientId: 'mock-tom-walker', examId: 'final-frca' });
+    const onPrimary = await api.discover({ ...BASE, examId: 'primary-frca' });
+    expect(onPrimary.items.find((item) => item.name === 'Tom Walker')?.relation).toBe('requested');
+    await expect(
+      api.sendRequest({ recipientId: 'mock-tom-walker', examId: 'primary-frca' }),
+    ).rejects.toMatchObject({ code: PARTNERS_ERROR_CODES.alreadyRequested });
+    await expect(
+      api.sendRequest({ recipientId: 'mock-chidi-obi', examId: 'final-frca' }),
+    ).rejects.toMatchObject({ code: PARTNERS_ERROR_CODES.alreadyConnected });
+    expect((await api.listRequests()).sent.map((entry) => entry.candidate.name)).toEqual([
+      'Tom Walker',
+    ]);
+  });
+
+  it('shows a partner every exam they prepare for, and others only the shared ones', async () => {
+    const api = mock();
+    expect((await api.profile('mock-chidi-obi')).exams).toEqual([
+      { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      { id: 'mrcp-part-1', name: 'MRCP Part 1', date: 'May 2027', shared: false },
+    ]);
+    expect((await api.profile('mock-tom-walker')).exams.map((exam) => exam.id)).toEqual([
+      'final-frca',
+      'primary-frca',
+    ]);
+  });
+
+  it('has nobody in the empty and no-exams states', async () => {
+    for (const state of ['empty', 'no-exams'] as const) {
+      const api = mock(state);
       expect(await api.discover(BASE)).toEqual({
         total: 0,
         items: [],
         facets: { languages: [], countries: [] },
       });
-      expect(await api.discover({ ...BASE, examId: 'final-frca' })).toMatchObject({ total: 0 });
       expect(await api.listPartners()).toEqual([]);
       expect(await api.listRequests()).toEqual({ received: [], sent: [] });
-      const overview = await api.overview();
-      expect(overview.counts).toEqual({ partners: 0, received: 0 });
-      expect(overview.rules).not.toHaveProperty('discoverDefaults');
+      expect((await api.overview()).counts).toEqual({ partners: 0, received: 0 });
+      await expect(api.profile('mock-ifeoma-nwosu')).rejects.toMatchObject({
+        code: PARTNERS_ERROR_CODES.notFound,
+      });
     }
+    expect((await mock('no-exams').overview()).myExams).toEqual([]);
+    expect((await mock().overview()).rules).not.toHaveProperty('discoverDefaults');
   });
 
-  it('has no exams in the no-exams state and refuses profiles of people it doesn’t have', async () => {
-    const api = createMockPartnersApi({ latencyMs: 0, preview: () => 'no-exams' });
-    expect((await api.overview()).myExams).toEqual([]);
-    await expect(api.profile('ifeoma')).rejects.toMatchObject({
-      code: PARTNERS_ERROR_CODES.notFound,
-    });
-    await expect(
-      api.sendRequest({ recipientId: 'ifeoma', examId: 'final-frca' }),
-    ).rejects.toMatchObject({ code: PARTNERS_ERROR_CODES.notFound });
-  });
-
-  it('keeps Settings › Blocked users, which isn’t a Find partners list', async () => {
-    const api = createMockPartnersApi({ latencyMs: 0, preview: () => 'default' });
+  it('keeps Settings › Blocked users, and blocking someone takes them out of Discover', async () => {
+    const api = mock();
     expect((await api.listBlocks()).map((entry) => entry.name)).toEqual([
       'Lucas Moreau',
       'Olivia Grant',
     ]);
+    await api.block('mock-kwame-mensah', 'discover');
+    expect(namesOf(await api.discover(BASE))).not.toContain('Kwame Mensah');
   });
 
-  it('shows the empty Discover on the page, with nothing filtered', async () => {
+  it('shows the mock’s people on the page, with nothing filtered', async () => {
     preview = 'default';
-    partnersApi.current = createMockPartnersApi({ latencyMs: 0, preview: () => 'default' });
+    partnersApi.current = mock();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queryClient}>
@@ -285,9 +332,9 @@ describe('the development mock has nobody in Find partners', () => {
         </NextIntlClientProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('heading', { name: 'No candidates yet' })).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Candidates' })).toBeNull();
-    // Nothing is filtered, so there is nothing to clear.
+    const list = await findCards();
+    expect(within(list).getByRole('button', { name: 'View Ifeoma Nwosu’s profile' })).toBeTruthy();
+    expect(within(list).queryByText('Chidi Obi')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull();
     const column = screen.getByRole('complementary', { name: 'Filters' });
     expect(within(column).getByRole('button', { name: /^Exam/ }).textContent).toContain(
@@ -770,6 +817,28 @@ describe('My partners', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Chidi Okafor' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Schedule a session' }));
     expect(push).toHaveBeenCalledWith('/sessions');
+  });
+
+  it('lists every exam a partner prepares for, marking the ones you share', async () => {
+    renderPage('default', 'partners');
+    const exams = await screen.findByRole('list', { name: 'Exams Ben Turner is preparing for' });
+    const items = within(exams).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Final FRCA, you both prepare for it',
+      'MRCP Part 1',
+    ]);
+  });
+
+  it('shows a partner’s exams in their profile', async () => {
+    renderPage('default', 'partners');
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ben Turner' });
+    const exams = within(dialog).getByRole('list', { name: 'Ben’s exams' });
+    expect(within(exams).getByText(/you both prepare for it/)).toBeTruthy();
+    expect(
+      within(dialog).getByText('Ticked exams are ones you’re both preparing for.'),
+    ).toBeTruthy();
   });
 
   it('points to Discover when there are no partners yet', async () => {

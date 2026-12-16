@@ -126,7 +126,15 @@ export type DiscoverGroupsPage = {
   pageSize: number;
 };
 
-export type DiscoverGroupsQuery = { examId?: string; page?: number };
+export type DiscoverGroupsQuery = {
+  examId?: string;
+  page?: number;
+  /**
+   * Also list the active groups for those exams the candidate is in (invite-only ones too),
+   * first and with `myRole` set. Home › Study groups asks for it; Groups › Discover doesn't.
+   */
+  includeJoined?: boolean;
+};
 
 export type GroupInvitation = {
   id: string;

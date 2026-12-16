@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { buttonVariants } from '@/components/ui/button';
+import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
-import { personOf } from '@/features/sessions/lib/sample-sessions';
+import { joinSessionRoom } from '@/features/sessions/api/room-api';
+import { personOf, SESSIONS_ROUTES } from '@/features/sessions/lib/sample-sessions';
 import { useBookingRules } from '@/features/sessions/lib/sessions-store';
 import { cn } from '@/lib/utilities/cn';
 
@@ -28,7 +30,9 @@ type NextSessionCardProps = {
 /**
  * Your next session (design "Upcoming sessions"): only the next one; View calendar (All
  * sessions on phones) has the rest. Join opens before the start (10 minutes by default) and turns into
- * the primary "Join now". When none is booked an empty state points to partners; when the
+ * the primary "Join now", which does what Join does on Sessions: opens the session, records the
+ * room join (`POST /sessions/:id/room/join`, real API only, never blocking) and says video rooms
+ * are on their way. When none is booked an empty state points to partners; when the
  * sessions fail to load the error stays inside this card so the rest of Home still works.
  */
 export function NextSessionCard({ status, next, onRetry }: NextSessionCardProps) {
@@ -60,6 +64,7 @@ export function NextSessionCard({ status, next, onRetry }: NextSessionCardProps)
 
 function SessionRow({ next }: { next: NextSession }) {
   const t = useTranslations('Home.nextSession');
+  const tSessions = useTranslations('Sessions');
   const { session, timing } = next;
   const { title: topic, minutes } = session;
   const partner = personOf(session.partnerId);
@@ -86,6 +91,17 @@ function SessionRow({ next }: { next: NextSession }) {
     </>
   );
   const joinClass = 'h-12 w-full md:h-8 md:w-auto';
+
+  // As on Sessions: recorded now (so a partner who hasn't come is told), then the room notice.
+  const joinRoom = () => {
+    void joinSessionRoom(session.id);
+    notify.info({
+      id: 'video-room',
+      title: tSessions('noShow.roomSoonTitle'),
+      description: tSessions('noShow.roomSoonBody'),
+      dismissLabel: tSessions('toasts.dismiss'),
+    });
+  };
 
   return (
     <div className="flex animate-fade-in flex-col gap-4 md:flex-row md:items-center">
@@ -120,10 +136,11 @@ function SessionRow({ next }: { next: NextSession }) {
       </div>
       <div className="flex flex-col gap-2 md:items-end">
         {isOpen ? (
-          // Opens the session room (part of Sessions).
+          // Opens the session on Sessions, as its Join does.
           <Link
             key="open"
-            href={SHELL_ROUTES.sessions}
+            href={SESSIONS_ROUTES.detail(session.id)}
+            onClick={joinRoom}
             className={cn(buttonVariants({ size: 'sm' }), joinClass, 'animate-pop')}
           >
             {joinContent}

@@ -1,7 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react';
 
 import { Avatar } from '@/features/app-shell/components/avatar';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
+
+import type { PersonExam } from '../api/contract';
 
 /** Small rounded label: "93% match", "Online now", "Next: Today · 19:00". */
 export const PILL =
@@ -58,3 +61,40 @@ export const CARD = 'rounded-2xl border border-line bg-surface';
  */
 export const SCROLL_AREA =
   'scrollbar-none md:-m-1 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:p-1';
+
+type PartnerExamListProps = {
+  exams: readonly PersonExam[];
+  /** "Final FRCA · Sep 2027". */
+  labelOf: (exam: PersonExam) => string;
+  /** Read after a shared exam's name by screen readers: "you both prepare for it". */
+  sharedLabel: string;
+  label: string;
+  className?: string;
+};
+
+/**
+ * The exams someone prepares for, as small pills: the ones you share in the brand colour
+ * with a tick (and said out loud), the others neutral. Entering pills fade in one after
+ * another, and stay still with reduced motion.
+ */
+export function PartnerExamList({
+  exams,
+  labelOf,
+  sharedLabel,
+  label,
+  className,
+}: PartnerExamListProps) {
+  return (
+    <ul aria-label={label} className={cn('flex enter-stagger flex-wrap gap-1.5', className)}>
+      {exams.map((exam) => (
+        <li key={exam.id}>
+          <Pill tone={exam.shared ? 'brand' : 'neutral'} className="gap-1 whitespace-normal">
+            {exam.shared ? <ShellIcon name="check" size={12} className="shrink-0" /> : null}
+            {labelOf(exam)}
+            {exam.shared ? <span className="sr-only">{`, ${sharedLabel}`}</span> : null}
+          </Pill>
+        </li>
+      ))}
+    </ul>
+  );
+}

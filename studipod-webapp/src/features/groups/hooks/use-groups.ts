@@ -22,6 +22,8 @@ export const groupsKeys = {
   mine: ['groups', 'mine'] as const,
   invitations: ['groups', 'invitations'] as const,
   discover: (examId: string | null) => ['groups', 'discover', examId] as const,
+  /** Home's list: Discover with the candidate's own groups first. */
+  discoverWithJoined: ['groups', 'discover-with-joined'] as const,
   detail: (id: string) => ['groups', 'detail', id] as const,
 };
 
@@ -63,6 +65,19 @@ export function useDiscoverGroups(examId: string | null, enabled = true) {
     staleTime: STALE_MS,
     retry: 1,
     enabled,
+  });
+}
+
+/**
+ * Home › Study groups: the first Discover page over all of my exams with the groups I am in
+ * first (`includeJoined`), so a group stays listed, as Open, after joining and after a reload.
+ */
+export function useHomeGroups() {
+  return useQuery({
+    queryKey: groupsKeys.discoverWithJoined,
+    queryFn: async () => (await api()).discover({ includeJoined: true }),
+    staleTime: STALE_MS,
+    retry: 1,
   });
 }
 

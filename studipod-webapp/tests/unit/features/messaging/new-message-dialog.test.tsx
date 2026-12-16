@@ -39,6 +39,7 @@ const partner = (id: string, name: string, since: string): Partner => ({
   profession: 'Nurse',
   city: 'Lagos',
   examName: null,
+  exams: [],
   since,
   sessions: 0,
 });

@@ -5,13 +5,14 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
-import { useDiscoverGroups, useJoinGroup } from '@/features/groups/hooks/use-groups';
+import { useHomeGroups, useJoinGroup } from '@/features/groups/hooks/use-groups';
 import { useGroupToasts } from '@/features/groups/components/group-bits';
 import { PARTNERS_ERROR_CODES, type PartnersOverview } from '@/features/matching/api';
 import { RequestLimitDialog } from '@/features/matching/components/discover/request-limit-dialog';
 import {
   useDiscover,
   usePartnersOverview,
+  usePartnersRealtime,
   useSendRequest,
 } from '@/features/matching/hooks/use-partners';
 import { defaultFilters, discoverQuery } from '@/features/matching/lib/discover-filters';
@@ -22,7 +23,7 @@ import { isApiError } from '@/lib/api/api-error';
 import { homeKeys, useHomeSummary } from '../hooks/use-home';
 import {
   groupFromSummary,
-  partnerFromCard,
+  recommendedPartners,
   type HomeGroup,
   type HomePartner,
 } from '../lib/home-view';
@@ -40,6 +41,8 @@ import { WelcomeBand, type HomeTiles, type TileValue } from './welcome-band';
 
 /** Three suggestions, the best matches first, as Discover starts. */
 const PARTNERS_SHOWN = 3;
+/** Asked for: enough to fill three even if some can't be suggested. */
+const PARTNERS_FETCHED = 12;
 
 type QueryLike<T> = {
   data: T | undefined;
@@ -89,13 +92,16 @@ function examNameOf(overview: PartnersOverview, examId: string, fallback: string
 
 /**
  * Recommended partners: Discover as it opens (all of the candidate's exams, nothing
- * filtered, best match first) asked for suggestions only (`recommended`), so people below
- * the admin minimum score are left out here though Discover lists them. Each card names the
- * exam it matched on. Connect sends a real request; the weekly limit opens the same popup as
- * Find partners, and other refusals say why in a toast.
+ * filtered) asked for suggestions (`recommended`): people at or above the admin minimum
+ * score first, the best of the rest filling the card when fewer reach it, never partners or
+ * people whose request waits in Requests. A few more than shown are asked for, so an older
+ * API that still returns those leaves enough to fill three. Each card names the exam it
+ * matched on. Connect sends a real request; the weekly limit opens the same popup as Find
+ * partners, and other refusals say why in a toast. New requests and acceptances refresh it.
  */
 export function LivePartnersCard({ examName }: { examName: string }) {
   const t = useTranslations('Partners');
+  usePartnersRealtime();
   const overview = usePartnersOverview();
   const sendRequest = useSendRequest();
   const [isLimitOpen, setIsLimitOpen] = useState(false);
@@ -103,7 +109,7 @@ export function LivePartnersCard({ examName }: { examName: string }) {
   const hasExams = (data?.myExams.length ?? 0) > 0;
   const query =
     data && hasExams
-      ? { ...discoverQuery(defaultFilters(), '', 'best', PARTNERS_SHOWN), recommended: true }
+      ? { ...discoverQuery(defaultFilters(), '', 'best', PARTNERS_FETCHED), recommended: true }
       : null;
   const discover = useDiscover(query);
 
@@ -116,12 +122,9 @@ export function LivePartnersCard({ examName }: { examName: string }) {
     const cards = discover.data.pages.flatMap((page) => page.items);
     state = {
       status: 'ready',
-      partners: cards
-        .filter((card) => card.relation === 'none' || card.relation === 'requested')
-        .slice(0, PARTNERS_SHOWN)
-        .map((card) =>
-          partnerFromCard(card, card.examName || examNameOf(data, card.examId, examName)),
-        ),
+      partners: recommendedPartners(cards, PARTNERS_SHOWN, (card) =>
+        examNameOf(data, card.examId, examName),
+      ),
     };
   }
 
@@ -228,7 +231,10 @@ export function LiveProfileCard() {
   );
 }
 
-/** Open study groups for the candidate's exams (Groups › Discover), joined from here. */
+/**
+ * Study groups for the candidate's exams: Discover with their own groups first
+ * (`includeJoined`), so a group joined here stays listed as Open, after a reload too.
+ */
 export function LiveGroupsCard({
   isNewCandidate,
   className,
@@ -237,15 +243,15 @@ export function LiveGroupsCard({
   className?: string;
 }) {
   const t = useTranslations('Groups');
-  const discover = useDiscoverGroups(null);
+  const discover = useHomeGroups();
   const join = useJoinGroup();
   const toasts = useGroupToasts();
   const shown = isNewCandidate ? NEW_CANDIDATE_GROUPS_SHOWN : HOME_GROUPS_SHOWN;
 
   let state: GroupsState = { status: 'loading' };
   if (discover.data) {
-    const items = discover.data.pages[0]?.items ?? [];
-    state = { status: 'ready', groups: items.slice(0, shown).map(groupFromSummary) };
+    const items = discover.data.items.slice(0, shown);
+    state = { status: 'ready', groups: items.map(groupFromSummary) };
   } else if (discover.isError) {
     state = { status: 'error', retry: () => void discover.refetch() };
   }

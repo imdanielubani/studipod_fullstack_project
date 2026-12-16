@@ -24,6 +24,7 @@ import {
   usePartnerRequests,
   usePartnersList,
   usePartnersOverview,
+  usePartnersRealtime,
   useRemovePartner,
   useReportUser,
   useSendRequest,
@@ -76,6 +77,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
   const router = useRouter();
   const baseId = useId();
 
+  usePartnersRealtime();
   const overview = usePartnersOverview();
   const partnersQuery = usePartnersList();
   const requestsQuery = usePartnerRequests();

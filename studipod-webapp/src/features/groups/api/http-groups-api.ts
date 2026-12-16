@@ -133,11 +133,12 @@ export const inviteResultSchema = z.object({
   skipped: z.array(z.object({ userId: z.string().min(1), reason: z.enum(INVITE_SKIP_REASONS) })),
 }) satisfies z.ZodType<InviteResult>;
 
-/** `?examId=…&page=…` for Discover. */
+/** `?examId=…&page=…&includeJoined=true` for Discover. */
 export function discoverSearch(query: DiscoverGroupsQuery = {}): string {
   const params = new URLSearchParams();
   if (query.examId) params.set('examId', query.examId);
   if (query.page && query.page > 1) params.set('page', String(query.page));
+  if (query.includeJoined) params.set('includeJoined', 'true');
   const search = params.toString();
   return search ? `?${search}` : '';
 }

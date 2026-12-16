@@ -112,6 +112,16 @@ export type CandidateCard = {
 
 export type MatchFactor = { key: FactorKey; score: number; detail: string };
 
+/** One exam someone prepares for. */
+export type PersonExam = {
+  id: string;
+  name: string;
+  /** "Sep 2027", or null when they hide their exam date or haven't picked a month. */
+  date: string | null;
+  /** You prepare for it too. */
+  shared: boolean;
+};
+
 export type CandidateProfile = CandidateCard & {
   specialty: string;
   educationLevel: string | null;
@@ -120,6 +130,11 @@ export type CandidateProfile = CandidateCard & {
   memberSince: string;
   /** `date` is "Sep 2027", or null when they hide it. */
   exam: { id: string; name: string; date: string | null };
+  /**
+   * A partner's exams, all of them, their main one first (`shared` marks yours); anyone
+   * else's only the exams you share. Empty from an older API.
+   */
+  exams: PersonExam[];
   about: string | null;
   subjects: string[];
   weakAreas: string[];
@@ -175,7 +190,10 @@ export type Partner = {
   photoUrl: string | null;
   profession: string;
   city: string;
+  /** The exam you connected on (else their main one). */
   examName: string | null;
+  /** Every exam they prepare for, their main one first; empty from an older API. */
+  exams: PersonExam[];
   since: string;
   sessions: number;
 };
@@ -204,9 +222,10 @@ export type DiscoverQuery = {
   offset: number;
   limit: number;
   /**
-   * Suggestions only (Home's Recommended partners): the API leaves out people below the
-   * minimum score from Matching › Configuration. Discover leaves it out and lists everyone
-   * who shares an exam, whatever their score.
+   * Suggestions (Home's Recommended partners): people at or above the minimum score from
+   * Matching › Configuration come first and the best of the rest fill the page; people who
+   * sent you a request are left out (they wait in Requests). Discover leaves it out and lists
+   * everyone who shares an exam, whatever their score. Partners never appear either way.
    */
   recommended?: boolean;
 };

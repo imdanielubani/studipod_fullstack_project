@@ -52,6 +52,7 @@ export function sampleConversationProfile(profileId: string): CandidateProfile |
     languages: ['English'],
     memberSince: '2026-03-01T00:00:00.000Z',
     exam: { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027' },
+    exams: [{ id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true }],
     about: `${person.profession} in ${person.city} sitting the Final FRCA in September 2027.`,
     subjects: SUBJECTS,
     weakAreas: ['Intensive care medicine'],

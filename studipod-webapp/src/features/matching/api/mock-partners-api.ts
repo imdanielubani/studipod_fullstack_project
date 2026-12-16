@@ -6,32 +6,48 @@ import {
   type BlockSource,
   type BlockedUser,
   type CodeOption,
+  type DiscoverFacets,
+  type DiscoverQuery,
+  type FacetOption,
   type Option,
   type PartnersApi,
   type PartnersRules,
+  type Relation,
+  type SentRequest,
 } from './contract';
+import {
+  MOCK_EXAMS,
+  MOCK_MINIMUM_SCORE,
+  MOCK_PARTNER,
+  MOCK_PEOPLE,
+  mockCard,
+  mockPartner,
+  mockProfile,
+  mockRequestPerson,
+  type MockPerson,
+} from './mock-partner-people';
 
 /**
  * In-memory Find partners for local development (NEXT_PUBLIC_AUTH_MOCK=true, never in
- * production builds). It has no candidates: only real people appear in Find partners, so
- * here Discover, Home's Recommended partners, My partners and Requests are all empty, the
- * way a new account sees them. The filters, rules and allowance still follow the backend.
+ * production builds), with a few made-up people (mock-partner-people.ts) so Discover, Home's
+ * Recommended partners and My partners show something believable. It follows the backend's
+ * rules: partners never appear in Discover, one request per pair whatever the exam, the
+ * weekly allowance, and recommendations putting people at or above the minimum score first.
+ * Of the filters it applies the exam, the country and the search.
  *
- * `?preview=` on the page picks a design state: loading (never answers), error (Discover
- * fails), unverified, limit (the weekly allowance is used up), no-timezone / no-schedule
- * (those filters turn off) and no-exams (the "add an exam" state).
+ * `?preview=` on the page picks a design state: empty (nobody, the way a new account sees
+ * it), loading (never answers), error (Discover fails), unverified, limit (the weekly
+ * allowance is used up), no-timezone / no-schedule (those filters turn off) and no-exams
+ * (the "add an exam" state).
  */
 
 const DEFAULT_LATENCY_MS = 500;
 const DAY_MS = 86_400_000;
 const WEEKLY_LIMIT = 5;
 
-const EXAMS = [
-  { id: 'final-frca', name: 'Final FRCA' },
-  { id: 'primary-frca', name: 'Primary FRCA' },
-];
-
 const HOME_COUNTRY = 'GB';
+const MY_EXAM_IDS: readonly string[] = MOCK_EXAMS.map((exam) => exam.id);
+const EVERYONE: readonly MockPerson[] = [...MOCK_PEOPLE, MOCK_PARTNER];
 
 const OPTIONS: { educationLevels: Option[]; languages: CodeOption[]; countries: CodeOption[] } = {
   educationLevels: [
@@ -45,8 +61,13 @@ const OPTIONS: { educationLevels: Option[]; languages: CodeOption[]; countries: 
   languages: [
     { code: 'en', label: 'English' },
     { code: 'fr', label: 'French' },
+    { code: 'hi', label: 'Hindi' },
+    { code: 'yo', label: 'Yoruba' },
   ],
-  countries: [{ code: 'GB', label: 'United Kingdom' }],
+  countries: [
+    { code: 'GH', label: 'Ghana' },
+    { code: 'GB', label: 'United Kingdom' },
+  ],
 };
 
 /** The backend's default rules (admin dashboard, Matching › Configuration). */
@@ -59,8 +80,8 @@ const RULES: PartnersRules = {
 };
 
 /**
- * Settings › Blocked users for the seeded account. Not Find partners people: Groups' mock
- * shows Olivia Grant's messages collapsed because she is blocked here.
+ * Settings › Blocked users for the seeded account. Groups' mock shows Olivia Grant's
+ * messages collapsed because she is blocked here.
  */
 const SEEDED_BLOCKS: readonly BlockedUser[] = [
   {
@@ -87,14 +108,31 @@ type Options = {
   preview?: () => PartnersPreview;
 };
 
-type State = { preview: PartnersPreview; blocks: BlockedUser[] };
+type StoredRequest = { id: string; personId: string; examId: string; createdAt: string };
+type StoredPartner = { person: MockPerson; since: string };
+
+type State = {
+  preview: PartnersPreview;
+  blocks: BlockedUser[];
+  partners: StoredPartner[];
+  sent: StoredRequest[];
+  used: number;
+};
 
 const urlPreview = (): PartnersPreview =>
   typeof window === 'undefined'
     ? 'default'
     : parsePreview(new URLSearchParams(window.location.search).get('preview'));
 
-const seedState = (preview: PartnersPreview): State => ({ preview, blocks: [...SEEDED_BLOCKS] });
+const hasPeople = (preview: PartnersPreview) => preview !== 'empty' && preview !== 'no-exams';
+
+const seedState = (preview: PartnersPreview): State => ({
+  preview,
+  blocks: [...SEEDED_BLOCKS],
+  partners: hasPeople(preview) ? [{ person: MOCK_PARTNER, since: MOCK_PARTNER.since }] : [],
+  sent: [],
+  used: 0,
+});
 
 function nextMonday(): string {
   const date = new Date();
@@ -109,6 +147,46 @@ function fail(status: number, code: string, message: string, meta?: Record<strin
 
 const notFound = () => fail(404, PARTNERS_ERROR_CODES.notFound, 'This candidate isn’t available.');
 const noRequest = () => fail(404, PARTNERS_ERROR_CODES.requestNotFound, 'No such request.');
+
+function countOf(pairs: readonly { code: string; label: string }[]): FacetOption[] {
+  const counts = new Map<string, FacetOption>();
+  for (const { code, label } of pairs) {
+    counts.set(code, { code, label, count: (counts.get(code)?.count ?? 0) + 1 });
+  }
+  return [...counts.values()].sort((a, b) => a.label.localeCompare(b.label, 'en-GB'));
+}
+
+function facetsOf(people: readonly MockPerson[]): DiscoverFacets {
+  return {
+    languages: countOf(people.flatMap((person) => person.languages)),
+    countries: countOf(
+      people.map((person) => ({ code: person.countryCode, label: person.countryLabel })),
+    ),
+  };
+}
+
+/** Best first; for recommendations, people at or above the minimum before the rest. */
+function ordered(people: readonly MockPerson[], recommended: boolean): MockPerson[] {
+  const best = [...people].sort((a, b) => b.match - a.match || a.id.localeCompare(b.id));
+  if (!recommended) return best;
+  const reaches = (person: MockPerson) => person.match >= MOCK_MINIMUM_SCORE;
+  return [...best.filter(reaches), ...best.filter((person) => !reaches(person))];
+}
+
+function sentView(entry: StoredRequest, person: MockPerson): SentRequest {
+  const expiresAt = new Date(entry.createdAt).getTime() + RULES.requestExpiryDays * DAY_MS;
+  return {
+    id: entry.id,
+    createdAt: entry.createdAt,
+    expiresAt: new Date(expiresAt).toISOString(),
+    candidate: mockRequestPerson(person),
+  };
+}
+
+function blockedView(person: MockPerson, source: BlockSource): BlockedUser {
+  const { id, name, initials, photoUrl } = mockRequestPerson(person);
+  return { userId: id, name, initials, photoUrl, blockedAt: new Date().toISOString(), source };
+}
 
 export function createMockPartnersApi({
   latencyMs = DEFAULT_LATENCY_MS,
@@ -127,9 +205,38 @@ export function createMockPartnersApi({
 
   const allowance = (current: PartnersPreview) => ({
     limit: WEEKLY_LIMIT,
-    used: current === 'limit' ? WEEKLY_LIMIT : 0,
+    used: current === 'limit' ? WEEKLY_LIMIT : state.used,
     resetsAt: nextMonday(),
   });
+
+  const isBlocked = (id: string) => state.blocks.some((entry) => entry.userId === id);
+  const partnerOf = (id: string) => state.partners.find((entry) => entry.person.id === id);
+  const requestTo = (id: string) => state.sent.find((entry) => entry.personId === id);
+  // One tie per pair, whatever the exam: a partner, else a request waiting, else none.
+  const relationOf = (id: string): Relation => {
+    if (partnerOf(id)) return 'connected';
+    return requestTo(id) ? 'requested' : 'none';
+  };
+  /** Someone the viewer may reach: on their exams or a partner, and not blocked. */
+  const findPerson = (id: string): MockPerson | null => {
+    if (!hasPeople(state.preview) || isBlocked(id)) return null;
+    return EVERYONE.find((person) => person.id === id) ?? null;
+  };
+
+  /** Everyone sharing the exam (or any of the viewer's), never a partner or someone blocked. */
+  const listable = (query: DiscoverQuery): MockPerson[] => {
+    if (!hasPeople(state.preview)) return [];
+    const examIds = query.examId === null ? MY_EXAM_IDS : [query.examId];
+    const search = query.q.trim().toLowerCase();
+    return EVERYONE.filter(
+      (person) =>
+        !partnerOf(person.id) &&
+        !isBlocked(person.id) &&
+        person.exams.some((exam) => examIds.includes(exam.id)) &&
+        (!query.country || person.countryCode === query.country) &&
+        (!search || `${person.name} ${person.city}`.toLowerCase().includes(search)),
+    );
+  };
 
   return {
     async overview() {
@@ -138,43 +245,78 @@ export function createMockPartnersApi({
         emailVerified: current !== 'unverified',
         homeCountry: HOME_COUNTRY,
         viewer: { hasTimezone: current !== 'no-timezone', hasSchedule: current !== 'no-schedule' },
-        myExams: current === 'no-exams' ? [] : EXAMS,
+        myExams: current === 'no-exams' ? [] : MOCK_EXAMS.map((exam) => ({ ...exam })),
         options: OPTIONS,
         rules: RULES,
         allowance: allowance(current),
-        counts: { partners: 0, received: 0 },
+        counts: { partners: state.partners.length, received: 0 },
       };
     },
 
-    async discover() {
+    async discover(query) {
       const current = await respond();
       if (current === 'error') {
         throw fail(0, CLIENT_ERROR_CODES.network, 'Could not reach the server.');
       }
-      return { total: 0, items: [], facets: { languages: [], countries: [] } };
+      const people = ordered(listable(query), query.recommended ?? false);
+      const now = new Date();
+      return {
+        total: people.length,
+        items: people
+          .slice(query.offset, query.offset + query.limit)
+          .map((person) => mockCard(person, relationOf(person.id), now)),
+        facets: facetsOf(listable({ ...query, country: null, q: '' })),
+      };
     },
 
-    async profile() {
+    async profile(id) {
       await respond();
-      throw notFound();
+      const person = findPerson(id);
+      if (!person) throw notFound();
+      return mockProfile(person, relationOf(id), {
+        myExamIds: MY_EXAM_IDS,
+        requestId: requestTo(id)?.id ?? null,
+        connectedSince: partnerOf(id)?.since ?? null,
+        now: new Date(),
+      });
     },
 
-    async sendRequest() {
+    async sendRequest({ recipientId, examId }) {
       const current = await respond();
       if (current === 'unverified') {
         throw fail(403, PARTNERS_ERROR_CODES.emailNotVerified, 'Verify your email first.');
       }
-      if (current === 'limit') {
+      if (current === 'limit' || state.used >= WEEKLY_LIMIT) {
         throw fail(429, PARTNERS_ERROR_CODES.limitReached, 'Weekly limit reached.', {
-          allowance: allowance(current),
+          ...allowance(current),
         });
       }
-      throw notFound();
+      const person = findPerson(recipientId);
+      if (!person || !person.exams.some((exam) => exam.id === examId)) throw notFound();
+      if (partnerOf(recipientId)) {
+        throw fail(409, PARTNERS_ERROR_CODES.alreadyConnected, 'You’re already partners.');
+      }
+      if (requestTo(recipientId)) {
+        throw fail(409, PARTNERS_ERROR_CODES.alreadyRequested, 'A request is already waiting.');
+      }
+      const now = Date.now();
+      const stored: StoredRequest = {
+        id: `mock-request-${now}`,
+        personId: recipientId,
+        examId,
+        createdAt: new Date(now).toISOString(),
+      };
+      state = { ...state, sent: [stored, ...state.sent], used: state.used + 1 };
+      return sentView(stored, person);
     },
 
     async listRequests() {
       await respond();
-      return { received: [], sent: [] };
+      const sent = state.sent.flatMap((entry) => {
+        const person = findPerson(entry.personId);
+        return person ? [sentView(entry, person)] : [];
+      });
+      return { received: [], sent };
     },
 
     async acceptRequest() {
@@ -187,18 +329,22 @@ export function createMockPartnersApi({
       throw noRequest();
     },
 
-    async withdrawRequest() {
+    async withdrawRequest(id) {
       await respond();
-      throw noRequest();
+      if (!state.sent.some((entry) => entry.id === id)) throw noRequest();
+      state = { ...state, sent: state.sent.filter((entry) => entry.id !== id) };
     },
 
     async listPartners() {
       await respond();
-      return [];
+      return state.partners
+        .filter((entry) => !isBlocked(entry.person.id))
+        .map((entry) => mockPartner(entry.person, entry.since, MY_EXAM_IDS));
     },
 
-    async removePartner() {
+    async removePartner(userId) {
       await respond();
+      state = { ...state, partners: state.partners.filter((entry) => entry.person.id !== userId) };
     },
 
     async listBlocks() {
@@ -208,12 +354,19 @@ export function createMockPartnersApi({
 
     async block(userId, source: BlockSource) {
       await respond();
-      if (state.blocks.some((entry) => entry.userId === userId)) return;
-      const known = SEEDED_BLOCKS.find((entry) => entry.userId === userId);
-      if (!known) throw notFound();
+      if (isBlocked(userId)) return;
+      const seeded = SEEDED_BLOCKS.find((entry) => entry.userId === userId);
+      const person = findPerson(userId);
+      if (!seeded && !person) throw notFound();
+      const blocked = seeded
+        ? { ...seeded, blockedAt: new Date().toISOString(), source }
+        : blockedView(person as MockPerson, source);
+      // Blocking ends a partnership and withdraws requests, as the backend does.
       state = {
         ...state,
-        blocks: [{ ...known, blockedAt: new Date().toISOString(), source }, ...state.blocks],
+        blocks: [blocked, ...state.blocks],
+        partners: state.partners.filter((entry) => entry.person.id !== userId),
+        sent: state.sent.filter((entry) => entry.personId !== userId),
       };
     },
 

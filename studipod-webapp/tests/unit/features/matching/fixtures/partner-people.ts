@@ -214,6 +214,14 @@ export function sampleProfile(
       name: SAMPLE_EXAMS.find((exam) => exam.id === examId)?.name ?? '',
       date: seed.examDate ?? 'Sep 2027',
     },
+    exams: [
+      {
+        id: examId,
+        name: SAMPLE_EXAMS.find((exam) => exam.id === examId)?.name ?? '',
+        date: seed.examDate ?? 'Sep 2027',
+        shared: true,
+      },
+    ],
     about:
       seed.about ??
       `Medical doctor in ${seed.city} sitting the Final FRCA in September 2027. I like structured practice with a timer and talking it through afterwards.`,
@@ -448,6 +456,10 @@ export function samplePartner(entry: PartnerSeed): Partner {
     profession: card.profession,
     city: card.city,
     examName: 'Final FRCA',
+    exams: [
+      { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      { id: 'mrcp-part-1', name: 'MRCP Part 1', date: null, shared: false },
+    ],
     since: entry.since,
     sessions: entry.sessions,
   };

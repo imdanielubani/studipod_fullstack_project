@@ -294,16 +294,19 @@ export function createMockGroupsApi({
           throw invalid('examId', 'format', 'Choose an exam from the list.');
         }
         const exams = query.examId ? [query.examId] : MOCK_MY_EXAM_IDS;
-        const found = groups()
-          .filter(
-            (entry) =>
-              entry.status === 'active' &&
-              entry.visibility === 'open' &&
-              entry.examId !== null &&
-              exams.includes(entry.examId) &&
-              !roleOf(entry),
-          )
-          .sort((a, b) => b.members.length - a.members.length);
+        const forExams = groups().filter(
+          (entry) =>
+            entry.status === 'active' && entry.examId !== null && exams.includes(entry.examId),
+        );
+        const bySize = (a: StoredGroup, b: StoredGroup) => b.members.length - a.members.length;
+        const others = forExams
+          .filter((entry) => entry.visibility === 'open' && !roleOf(entry))
+          .sort(bySize);
+        // includeJoined: the groups they are in first (invite-only too), as the API does.
+        const joined = query.includeJoined
+          ? forExams.filter((entry) => roleOf(entry)).sort(bySize)
+          : [];
+        const found = [...joined, ...others];
         const page = Math.max(1, query.page ?? 1);
         const size = GROUP_RULES.discoverPageSize;
         return {

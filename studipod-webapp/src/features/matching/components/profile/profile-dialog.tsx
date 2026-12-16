@@ -17,7 +17,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { CandidateProfile } from '../../api/contract';
 import { gmtLabel, toneFor } from '../../lib/discover-filters';
-import { PersonAvatar, Pill } from '../partner-bits';
+import { PartnerExamList, PersonAvatar, Pill } from '../partner-bits';
 import { CompatibilityPanel } from './compatibility-panel';
 import { ExamDaysCalendar } from './exam-days-calendar';
 
@@ -290,6 +290,24 @@ function ProfileBody({
           <div className="md:hidden">
             <CompatibilityPanel profile={profile} />
           </div>
+
+          {isConnected && profile.exams.length > 0 ? (
+            <Section title={t('profile.exams', { firstName: profile.firstName })}>
+              <PartnerExamList
+                exams={profile.exams}
+                label={t('profile.exams', { firstName: profile.firstName })}
+                sharedLabel={t('profile.examShared')}
+                labelOf={(exam) =>
+                  exam.date
+                    ? t('profile.examBadge', { exam: exam.name, date: exam.date })
+                    : exam.name
+                }
+              />
+              {profile.exams.some((exam) => exam.shared) ? (
+                <p className="text-caption text-fg-tertiary">{t('profile.examsNote')}</p>
+              ) : null}
+            </Section>
+          ) : null}
 
           {profile.about ? (
             <Section title={t('profile.about')}>

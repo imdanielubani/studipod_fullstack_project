@@ -13,6 +13,7 @@ import { createMockGroupsApi } from '@/features/groups/api/mock-groups-api';
 import {
   groupInitials,
   MOCK_ME_ID,
+  MOCK_MY_EXAM_IDS,
   mockGroupsState,
   resetMockGroupsState,
 } from '@/features/groups/api/mock-groups-state';
@@ -127,6 +128,8 @@ describe('Groups API schemas', () => {
       '?examId=gb-final-frca&page=2',
     );
     expect(discoverSearch({ page: 1 })).toBe('');
+    expect(discoverSearch({ includeJoined: true })).toBe('?includeJoined=true');
+    expect(discoverSearch({ includeJoined: false })).toBe('');
   });
 
   it('reads a session from an API before plans as Free', () => {
@@ -284,6 +287,27 @@ describe('the mock Groups API', () => {
     expect(mine.canCreate).toBe(true);
     expect(mine.invitationsCount).toBe(1);
     expect((await api.invitations())[0]?.group.id).toBe('g-icm-viva');
+  });
+
+  it('lists my own groups first in Discover only when asked to include them', async () => {
+    const plain = await api.discover();
+    expect(plain.items.every((group) => group.myRole === null)).toBe(true);
+    expect(plain.items.some((group) => group.visibility === 'inviteOnly')).toBe(false);
+
+    const withMine = await api.discover({ includeJoined: true });
+    // Mine: active, for my exams (invite-only included).
+    const mineIds = (await api.mine()).items
+      .filter(
+        (group) =>
+          group.status === 'active' && group.exam && MOCK_MY_EXAM_IDS.includes(group.exam.id),
+      )
+      .map((group) => group.id);
+    expect(mineIds).toContain('g-pharmacology-circle');
+    const leading = withMine.items.slice(0, mineIds.length);
+    expect(leading.map((group) => group.id).sort()).toEqual([...mineIds].sort());
+    expect(leading.every((group) => group.myRole !== null)).toBe(true);
+    expect(withMine.items.slice(mineIds.length).every((group) => group.myRole === null)).toBe(true);
+    expect(withMine.total).toBe(plain.total + mineIds.length);
   });
 
   it('needs Plus and a confirmed email to create a group', async () => {

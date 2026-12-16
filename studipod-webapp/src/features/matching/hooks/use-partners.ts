@@ -11,6 +11,8 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 
+import { useRealtime, useRealtimeRestored } from '@/lib/realtime';
+
 import {
   loadPartnersApi,
   type BlockSource,
@@ -122,6 +124,18 @@ export function useBlockedUsers() {
     staleTime: STALE_MS,
     retry: 1,
   });
+}
+
+/**
+ * Requests and acceptances arrive as notifications: when one does (or the connection comes
+ * back), Find partners and Home's suggestions load again, so someone who just became a
+ * partner leaves Discover at once instead of after the cache goes stale.
+ */
+export function usePartnersRealtime() {
+  const queryClient = useQueryClient();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: partnersKeys.all });
+  useRealtime('notification:created', refresh);
+  useRealtimeRestored('/notifications', refresh);
 }
 
 type DiscoverData = InfiniteData<DiscoverPage, number>;

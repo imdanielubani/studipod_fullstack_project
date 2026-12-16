@@ -28,6 +28,7 @@ const group = (id: string, name: string, initials: string, members: number): Hom
   initials,
   members,
   isFull: false,
+  isMember: false,
 });
 
 const GROUPS: readonly HomeGroup[] = [
@@ -67,6 +68,7 @@ export const HOME_PREVIEWS = [
   'tour',
   'error',
   'loading',
+  'rate',
 ] as const;
 export type HomePreview = (typeof HOME_PREVIEWS)[number];
 

@@ -1,11 +1,12 @@
 /** Find partners' tabs (`?tab=`) and, in development mock mode, its design states (`?preview=`). */
 
 /**
- * Design states reachable with `?preview=` in mock mode. None of them shows people: the mock
- * has no candidates, so Discover, My partners and Requests are empty in every state.
+ * Design states reachable with `?preview=` in mock mode. The mock has a few made-up people;
+ * `empty` shows Discover, My partners and Requests the way a new account sees them.
  */
 export const PARTNERS_PREVIEWS = [
   'default',
+  'empty',
   'loading',
   'error',
   'unverified',

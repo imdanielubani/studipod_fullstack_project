@@ -10,20 +10,23 @@ With an API (or its development mock, `NEXT_PUBLIC_AUTH_MOCK=true`), every card 
 thing through the feature that owns it; nothing on Home is made up. Without one (development
 and tests), and for every `?preview=` state, Home shows the built-in sample in
 `lib/sample-home.ts`. The sample has no partner suggestions (only real people are ever
-suggested), so Recommended partners shows its empty card there; in the development mock it
-is empty too, as the mock has no Find partners people.
+suggested), so Recommended partners shows its empty card there. The development mock has
+made-up Find partners people, so its card is filled.
 
-| Card or figure          | Source                                                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                            |
-| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone        |
-| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined                 |
-| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                                |
-| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                             |
-| Recommended partners    | Find partners Discover as it opens: all my exams, nothing filtered, best match first, three with their reasons         |
-| Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners            |
-| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                            |
-| Study groups            | Groups Discover (`GET /groups/discover`): open groups for their exams, biggest first; Join is `POST /groups/{id}/join` |
+| Card or figure          | Source                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                         |
+| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone     |
+| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined              |
+| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                             |
+| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                          |
+| Recommended partners    | Discover, `recommended`: minimum score or above first, best of the rest fill three; never partners                  |
+| Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners         |
+| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                         |
+| Join (next session)     | Opens `/sessions/<id>` and records the room join (`POST /sessions/{id}/room/join`, real API only), as Sessions does |
+| Rate your session       | Sessions history, through the shared sessions store: the newest completed session with `feedback.status: 'open'`    |
+| Study groups            | Groups Discover with `includeJoined=true`: their own groups for their exams first, then open ones, biggest first    |
+| Join (study group)      | `POST /groups/{id}/join`                                                                                            |
 
 `GET /home` is the only route made for Home; its shape is in the backend's
 `src/gateway/README.md`. Each card loads, fails and retries on its own (skeleton, error with
@@ -53,9 +56,27 @@ window, so a collapsed or expanded sidebar is handled for free.
   yet) is welcomed instead ("Find a partner to book your first practice session").
 - **Your next session**: only the next one. Join stays locked until 10 minutes before the
   start, then becomes the primary "Join now" with a countdown. Times use the device clock, so
-  they read in the viewer's timezone.
+  they read in the viewer's timezone. Join now does exactly what Join does on Sessions: it
+  opens the session (`/sessions/<id>`), records the room join with the same call
+  (`joinSessionRoom`, `POST /sessions/{id}/room/join`; only with the real API, never waited
+  for, so a failure never blocks it) and shows the "Video rooms are on their way" notice.
+- **Rate your session**: when the most recent completed session still has feedback open, a
+  band under the welcome band asks "How was your session with Rahul Patel?" with the subject,
+  the date and when feedback closes, Rate session (its feedback page,
+  `/sessions/<id>/feedback`) and an X. Only the newest such session is asked about; the
+  prompt goes once the rating is given (the feedback page updates the sessions store) or
+  feedback closes. The X hides that session's prompt on this device
+  (`localStorage`, `studipod.home.rateDismissed.<session id>`; nothing personal), and an older
+  session isn't asked about instead. Full width at every size: one row on tablet and desktop,
+  and on phones the text with the X in the corner and a full-width Rate session below. It
+  rises in with the page; reduced motion shows it at once. It reads the shared sessions
+  store, so it works the same with the API, the development mock and the sample.
 - **Recommended partners**: three cards with "why you match" (Discover's reasons; fields a
-  candidate hides are left out). Someone already asked shows "Request sent". Connect opens a
+  candidate hides are left out). Asked with `recommended=true` (12 at a time): people at or
+  above the admin minimum score come first and the best of the rest fill the three, so the
+  card is empty only when nobody shares an exam. Partners (on any exam) and people whose
+  request waits in Requests are never suggested; new requests and acceptances refresh it.
+  The development mock has made-up people here. Someone already asked shows "Request sent". Connect opens a
   centred popup with an editable message (up to the note length set on the admin dashboard);
   Send request sends it, swaps the button to "Request sent" and shows a toast. The weekly
   limit opens the same popup as Find partners; an existing request, a recent decline or an
@@ -67,9 +88,13 @@ window, so a collapsed or expanded sidebar is handled for free.
 - **Profile completion**: ring, how much is left, and a link to the first missing item
   (tablet and desktop). A missing onboarding step opens that step and returns to setup
   complete; a missing photo opens the photo upload. At 100%: "Your profile is complete."
-- **Study groups**: open groups for their exams with Join (invite-only groups aren't listed:
-  only an invitation lets someone in; a full group says Full). Once joined, the row stays
-  and offers Open. With none for the exam yet: "No study groups yet" and Browse groups.
+- **Study groups**: groups for their exams from Groups Discover with `includeJoined=true`. The
+  groups they are in come first, invite-only ones included, and offer Open (the group's
+  page); then the open groups they could join with Join, each part biggest first (a full
+  group says Full). So a group stays listed after joining, also after a reload. A group
+  joined here keeps its place (now Open) until the page is left, then moves up with their
+  others. Four rows (six for a new candidate). With none for the exam yet: "No study groups
+  yet" and Browse groups. Groups › Discover is unchanged: only open groups they aren't in.
 
 ## New-candidate intro
 
@@ -86,9 +111,9 @@ Skipping or finishing at any point is saved to the account (`homeIntroSeen` on t
 candidate, set by `POST onboarding/home-intro/seen`), so it shows once per account, not once
 per device. It hides at once on this device; the save is retried twice, and if it still fails
 the intro shows again next time rather than being lost silently. `?preview=intro` always
-shows it and saves nothing; `?preview=tour` replays it over the usual Home (Help & support ›
-"Take the tour again"). The welcome is a
-centred card on every size, phones included.
+shows it and saves nothing. Help & support › "Take the tour again" opens `/home?preview=tour`,
+which replays it over the usual Home and saves nothing either. The welcome is a centred card
+on every size, phones included.
 
 ## States
 
@@ -105,6 +130,7 @@ the API):
 | `tour`    | The usual Home with the intro replayed (nothing is saved)        |
 | `error`   | Sessions failed to load: error inside that card with Try again   |
 | `loading` | Skeletons (also the route's `loading.tsx`)                       |
+| `rate`    | "How was your session with Rahul Patel?" (X hides it, not saved) |
 
 Email not verified needs no preview: when the session says the email isn't verified, the
 shell shows its banner and Book a session is disabled.
@@ -119,6 +145,4 @@ shell shows its banner and Book a session is disabled.
 
 ## Open questions from the design
 
-- "Replay it any time from Help & support": there is no Help & support page yet, so replay
-  isn't wired.
 - The overview mentions a My plans card on phones, but no phone frame shows one; it is left out.

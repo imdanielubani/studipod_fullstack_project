@@ -30,6 +30,7 @@ import { LiveGroupsCard, LivePartnersCard, LiveProfileCard, LiveWelcomeBand } fr
 import { NextSessionCard } from './next-session-card';
 import { PartnersCard } from './partners-card';
 import { ProfileCard } from './profile-card';
+import { HomeRatePrompt } from './rate-session-card';
 import { StudyGroupsCard } from './study-groups-card';
 import { WelcomeBand } from './welcome-band';
 
@@ -57,6 +58,9 @@ const sampleJoin = () => Promise.resolve('joined' as const);
  * completion from Home, unread conversations from Messages, suggestions from Find partners
  * and open groups from Groups (see `live-home.tsx`). Without one, and for every
  * `?preview=` state, Home shows the built-in sample.
+ *
+ * A completed session whose feedback is still open adds "How was your session with …?"
+ * under the band (`HomeRatePrompt`; `?preview=rate` shows it on the sample).
  *
  * Motion: the band and cards rise in one after another the first time the page opens.
  */
@@ -137,6 +141,11 @@ export function HomeDashboard({ preview = 'default' }: HomeDashboardProps) {
           }}
         />
       )}
+
+      {/* A session waiting for a rating: under the band, above the cards, at every size. */}
+      {preview === 'default' || preview === 'rate' ? (
+        <HomeRatePrompt mode={preview === 'rate' ? 'preview' : 'live'} />
+      ) : null}
 
       <div className="flex flex-col gap-4 md:gap-6 @min-[1000px]/home:flex-row @min-[1000px]/home:items-stretch">
         <div className="flex min-w-0 flex-1 flex-col gap-4 md:gap-6">

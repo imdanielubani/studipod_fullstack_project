@@ -5,10 +5,15 @@ manages the partners they have and answers requests. Route `/partners`, inside t
 [app shell](app-shell.md). Code in `src/features/matching` (`components/`, `api/` and
 `lib/`).
 
-**Only real people.** With the API, everything comes from `GET/POST /partners…`. There are
-no sample candidates anywhere in the app: the development mock (`NEXT_PUBLIC_AUTH_MOCK=true`)
-and builds without an API show Discover, My partners and Requests empty, the way a new
-account sees them. The unit tests bring their own made-up people in
+**Only real people with the API.** With the API, everything comes from
+`GET/POST /partners…`. The development mock (`NEXT_PUBLIC_AUTH_MOCK=true`) has a few
+made-up people (`api/mock-partner-people.ts`: five candidates on Final FRCA and Primary FRCA
+and one partner, Chidi Obi, who also prepares for MRCP Part 1) so Discover, Home's
+Recommended partners and My partners show something believable; it follows the backend's
+rules (partners never in Discover, one request per pair, recommendations ordered by the
+minimum score) and applies the exam, country and search filters. `?preview=empty` shows
+every list empty, the way a new account sees them. Builds without an API report Find
+partners as unavailable. The unit tests bring their own people in
 `tests/unit/features/matching/fixtures/`.
 
 ## Rules from the design
@@ -19,10 +24,27 @@ account sees them. The unit tests bring their own made-up people in
   has more than one exam). One exam from My exams can be picked instead. Best match is the
   default order. Sharing an exam is enough: everyone on it is listed whatever their match
   score, and their profile opens.
-- Home's Recommended partners are suggestions: they ask Discover with `recommended=true`,
-  which leaves out people below the minimum score set in Matching › Configuration. That
-  minimum never hides anyone from Discover itself. The cut is made by the API (the webapp
-  never sees the minimum), so Home and Discover use different query keys and caches.
+- Home's Recommended partners are suggestions: they ask Discover with `recommended=true`.
+  The API puts people at or above the minimum score set in Matching › Configuration first
+  and fills the page with the best of the rest, so the card is never empty while someone
+  shares an exam; it also leaves out people whose request waits in Requests. That minimum
+  never hides anyone from Discover itself. Home asks for 12 and shows the first three it can
+  suggest (`recommendedPartners` in `dashboard/lib/home-view.ts`), so an older API that
+  still returns partners or received requests can't leave the card short. Home and Discover
+  use different query keys and caches.
+- **One connection per pair, whatever the exam.** Once two people are partners (they
+  connected on one exam), neither appears in the other's Discover on any exam, under All
+  my exams or in Home's suggestions, and a new request is refused ("You're already
+  partners"). A request waiting for a reply shows the person as Requested (or Respond) on
+  every exam, and a second request on another exam is refused ("already a request between
+  you"). Requests and acceptances arrive as notifications: Find partners and Home's card
+  load again when one does (`usePartnersRealtime`), so a new partner leaves Discover at once
+  rather than when the cache goes stale.
+- **Partners see each other's exams.** My partners lists every exam a partner prepares for
+  under their name, and a partner's profile has "Chidi's exams": the exams you share are
+  ticked and in the brand colour (read out as "you both prepare for it"), the others
+  neutral. Months follow their "Show my exam date" choice. For someone who isn't a partner
+  the API sends only the shared exams, and the profile shows just the exam badge.
 - People who aren't listed with nothing filtered: accounts with an unverified email or
   unfinished onboarding, people who chose invite only, anyone blocked either way, people
   with no exam in common (exams are one per country, so the same name in two countries is
@@ -115,9 +137,9 @@ the partner actions, the "Sort by" choice and the filter pickers (exam, language
 are centred popups too, with a close button, rather than bottom sheets. Focus goes back to
 the card or row they came from, or to the tab when the row is gone.
 
-| Popup   | Contents                                                              |
-| ------- | --------------------------------------------------------------------- |
-| Profile | Stats, about, subjects, weak areas, exam-days calendar, compatibility |
+| Popup   | Contents                                                                                 |
+| ------- | ---------------------------------------------------------------------------------------- |
+| Profile | Stats, a partner's exams, about, subjects, weak areas, exam-days calendar, compatibility |
 
 "About" is the candidate's "About you" from Settings › Profile (`profession.about` in their
 onboarding answers), shown as plain text with its line breaks; the section is left out when
@@ -131,7 +153,8 @@ they haven't written one.
 
 ## My partners and Requests
 
-My partners: search, count, a row per partner with the next, proposed or last session.
+My partners: search, count, a row per partner with every exam they prepare for (the shared
+ones ticked) and the next, proposed or last session.
 Actions: View profile, Schedule a session (Sessions), Message (Messages), Remove
 connection, Block, Report. Empty: "No partners yet" with Discover partners.
 
@@ -141,11 +164,11 @@ withdrawn.
 
 ## Design states (`?preview=`, development mock only)
 
-None of them shows people. `loading`, `error`, `unverified` (email not verified), `limit`
-(weekly limit reached), `no-timezone` and `no-schedule` (those filters turned off) and
-`no-exams` (the "add an exam" state). Combine with `?tab=`, for example
-`/partners?tab=requests&preview=limit`. The old `empty` and `no-partners` previews are gone:
-without sample people every list is already empty.
+`default` has the mock's people. `empty` (nobody, as a new account sees it), `loading`,
+`error`, `unverified` (email not verified), `limit` (weekly limit reached), `no-timezone`
+and `no-schedule` (those filters turned off) and `no-exams` (the "add an exam" state).
+Combine with `?tab=`, for example `/partners?tab=requests&preview=limit`. The old
+`no-partners` preview is gone.
 
 ## Motion
 

@@ -123,16 +123,19 @@ describe('Home view', () => {
       initials: 'PN',
       members: 50,
       isFull: true,
+      isMember: false,
     });
+    expect(groupFromSummary({ ...summary, myRole: 'member' }).isMember).toBe(true);
   });
 
-  it('keeps joined groups where they were after Discover drops them', () => {
+  it('keeps groups joined here where they were when the list loads again', () => {
     const group = (id: string): HomeGroup => ({
       id,
       name: id,
       initials: id,
       members: 3,
       isFull: false,
+      isMember: false,
     });
     const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(group) as [HomeGroup, ...HomeGroup[]];
     // b (second) and d (fourth) were joined; Discover now answers a, c and e.
