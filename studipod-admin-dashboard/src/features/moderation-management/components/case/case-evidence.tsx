@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Ban,
   Flag,
   History,
   MessageSquare,
@@ -19,6 +20,10 @@ import { useDisplayedSession } from '@/features/authentication/session/displayed
 
 import type { CaseDetail } from '../../api/contract';
 import {
+  REPEATED_BLOCKS_LABEL,
+  REPEATED_BLOCKS_TEXT,
+  blockDetail,
+  blockTitle,
   blockedSomeone,
   formatDay,
   formatWhenInSentence,
@@ -167,6 +172,11 @@ export function EvidenceSection({ item, index = 0 }: { item: CaseDetail; index?:
 
   return (
     <>
+      {item.repeatedBlocks ? (
+        <Alert tone="warning" title={REPEATED_BLOCKS_LABEL}>
+          {REPEATED_BLOCKS_TEXT} Who blocked them isn’t shown, and they aren’t told.
+        </Alert>
+      ) : null}
       {messages && isOpen ? (
         <OpenMessages item={item} index={index} onTimeUp={handleTimeUp} />
       ) : null}
@@ -195,6 +205,14 @@ export function EvidenceSection({ item, index = 0 }: { item: CaseDetail; index?:
             />
           ) : null}
           <StudyGroupRows item={item} />
+          {item.blocks.map((block) => (
+            <EvidenceRow
+              key={block.id}
+              icon={Ban}
+              title={blockTitle(block)}
+              detail={blockDetail(block)}
+            />
+          ))}
           {item.kind === 'user' ? (
             <EvidenceRow
               icon={UserRound}

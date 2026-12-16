@@ -171,3 +171,47 @@ describe('CasePage', () => {
     );
   });
 });
+
+describe('CasePage block alerts', () => {
+  it('lists each block with where and when, never who, and flags repeated blocks', async () => {
+    renderWithQueries(<CasePage id="case_rpt-2061" />);
+    expect(await screen.findByRole('heading', { name: 'RPT-2061', level: 1 })).toBeTruthy();
+    expect(screen.getAllByText('Blocked by 3 people').length).toBeGreaterThan(0);
+    expect(screen.getByText('Repeated blocks')).toBeTruthy();
+    expect(screen.getByText(/3 or more different people within 30 days/)).toBeTruthy();
+    expect(screen.getByText('Blocked by a candidate')).toBeTruthy();
+    expect(screen.getByText('3 people, not shown')).toBeTruthy();
+    expect(screen.getByText('Blocked from Discover')).toBeTruthy();
+    expect(screen.getAllByText('Blocked from Messages')).toHaveLength(2);
+    expect(screen.getByText(/^In their conversation/)).toBeTruthy();
+    expect(screen.getByText(/^When deleting a message request/)).toBeTruthy();
+    expect(screen.queryByText('Reported by')).toBeNull();
+  });
+
+  it('keeps a block that was unblocked later', async () => {
+    renderWithQueries(<CasePage id="case_rpt-2062" />);
+    expect(await screen.findByRole('heading', { name: 'RPT-2062', level: 1 })).toBeTruthy();
+    expect(screen.getByText(/ · unblocked /)).toBeTruthy();
+    expect(screen.queryByText('Repeated blocks')).toBeNull();
+  });
+
+  it('marks a block sent with a report, and shows both counts', async () => {
+    renderWithQueries(<CasePage id="case_rpt-2060" />);
+    expect(await screen.findByRole('heading', { name: 'RPT-2060', level: 1 })).toBeTruthy();
+    expect(screen.getByText('Blocked from Find partners')).toBeTruthy();
+    expect(screen.getByText(/^Sent with a report/)).toBeTruthy();
+    expect(screen.getByText('Reported by')).toBeTruthy();
+    // The person card's count and the report card's row.
+    expect(screen.getAllByText('Blocked by')).toHaveLength(2);
+  });
+
+  it('shows block entries on the History tab without naming anyone', async () => {
+    renderWithQueries(<CasePage id="case_rpt-2061" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'History' }));
+    expect(await screen.findAllByText('A candidate blocked them')).toHaveLength(3);
+    expect(screen.getByText('Raised to high for repeated blocks')).toBeTruthy();
+    expect(
+      screen.getByText('Newest first. People who reported or blocked aren’t named.'),
+    ).toBeTruthy();
+  });
+});

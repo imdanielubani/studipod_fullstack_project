@@ -1,8 +1,12 @@
 import { groupRefAt } from '@/features/group-management/api/mock-groups-data';
 
 import {
+  REPEATED_BLOCKS,
   SEVERITY_OF_REASON,
   type AdminRef,
+  type BlockContext,
+  type BlockSource,
+  type CaseBlock,
   type CaseDetail,
   type CaseKind,
   type DecisionKind,
@@ -68,6 +72,8 @@ export const PEOPLE_COUNT = PEOPLE.length;
 
 export const SEVERITY_OF = SEVERITY_OF_REASON;
 export const DUE_HOURS: Record<Severity, number> = { high: 4, medium: 24, low: 48 };
+/** A case only blocks brought in is due after low reports. */
+export const BLOCK_DUE_HOURS = 72;
 
 /** A sample photo for a reported message (drawn inline, so the sample needs no storage). */
 const SAMPLE_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -114,10 +120,22 @@ export type MockMessage = {
   };
 };
 
+/** A block by a candidate filed on a case (who blocked is never shown). */
+type BlockSeed = {
+  source: BlockSource;
+  hoursAgo: number;
+  context?: BlockContext;
+  /** Sent with a report ("Also block"). */
+  withReport?: boolean;
+  /** They unblocked this long ago; the entry stays. */
+  unblockedHoursAgo?: number;
+};
+
 type OpenSeed = {
   number: string;
   kind: CaseKind;
-  reason: ReasonCategory;
+  /** `blocked`: only blocks brought the case in. */
+  reason: ReasonCategory | 'blocked';
   person: number;
   hoursAgo: number;
   assignee: AdminRef | null;
@@ -127,6 +145,8 @@ type OpenSeed = {
   messages?: MockMessage[];
   /** Reported from a study group's chat, or from session feedback. */
   source?: 'groups' | 'sessions';
+  /** Blocks by different people filed on the case. */
+  blocks?: BlockSeed[];
 };
 
 type ClosedSeed = {
@@ -282,6 +302,7 @@ const OPEN: OpenSeed[] = [
     reports: [
       { details: 'Her profile bio has insulting words about other candidates.', hoursAgo: 1 },
     ],
+    blocks: [{ source: 'partners', hoursAgo: 1, withReport: true }],
   },
   {
     number: 'RPT-2052',
@@ -298,6 +319,32 @@ const OPEN: OpenSeed[] = [
     messages: [
       { id: 'msg_2052_1', text: 'You were useless today. Don’t message me.', hoursAgo: 11 },
     ],
+  },
+  {
+    // Blocked by three different people this month: raised to high.
+    number: 'RPT-2061',
+    kind: 'user',
+    reason: 'blocked',
+    person: 11,
+    hoursAgo: 120,
+    assignee: null,
+    reports: [],
+    blocks: [
+      { source: 'discover', hoursAgo: 120 },
+      { source: 'messages', context: 'conversation', hoursAgo: 40 },
+      { source: 'messages', context: 'messageRequest', hoursAgo: 3 },
+    ],
+  },
+  {
+    // One block from a conversation, unblocked later: stays low.
+    number: 'RPT-2062',
+    kind: 'user',
+    reason: 'blocked',
+    person: 2,
+    hoursAgo: 26,
+    assignee: null,
+    reports: [],
+    blocks: [{ source: 'messages', context: 'conversation', hoursAgo: 26, unblockedHoursAgo: 5 }],
   },
 ];
 
@@ -515,6 +562,11 @@ export function seedCases(now: number): {
       createdAt,
       reportsCount: 1,
       reportersCount: 1,
+      blocksCount: 0,
+      blockersCount: 0,
+      blocks: [],
+      repeatedBlocks: false,
+      repeatedBlocksAt: null,
       reports: [
         {
           id: `rep_${seed.number}`,
@@ -572,7 +624,9 @@ export function seedCases(now: number): {
     const id = `case_${seed.number.toLowerCase()}`;
     const subject = personAt(seed.person);
     const createdAt = ago(now, seed.hoursAgo);
-    const severity = SEVERITY_OF[seed.reason];
+    const blocks = blocksOf(seed, now);
+    const repeated = repeatedAt(seed, now);
+    const severity = repeated ? 'high' : severityOfSeed(seed.reason);
     const reports = (seed.reports ?? [{ details: null, hoursAgo: seed.hoursAgo }]).map(
       (report, index) => ({
         id: `rep_${seed.number}_${index}`,
@@ -600,14 +654,32 @@ export function seedCases(now: number): {
         closedBy: item.decision?.decidedBy ?? null,
       }));
     const timeline: MockCase['timeline'] = [
-      { kind: 'submitted', at: createdAt, actor: CANDIDATE, note: null },
-      ...reports.slice(1).map((report) => ({
-        kind: 'reportAdded' as const,
+      ...reports.map((report, index) => ({
+        kind: index === 0 ? ('submitted' as const) : ('reportAdded' as const),
         at: report.createdAt,
         actor: CANDIDATE,
         note: null,
       })),
-    ];
+      // A block sent with a report adds no entry of its own: the report is the alert.
+      ...blocks
+        .filter((block) => !block.withReport)
+        .map((block) => ({
+          kind: 'blockAdded' as const,
+          at: block.createdAt,
+          actor: CANDIDATE,
+          note: null,
+        })),
+      ...(repeated
+        ? [
+            {
+              kind: 'repeatedBlocks' as const,
+              at: repeated,
+              actor: SYSTEM,
+              note: `Blocked by ${REPEATED_BLOCKS.people} different people within ${REPEATED_BLOCKS.days} days.`,
+            },
+          ]
+        : []),
+    ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     if (seed.assignee) {
       timeline.push({
         kind: 'assigned',
@@ -650,11 +722,21 @@ export function seedCases(now: number): {
           : seed.assignee
             ? 'underReview'
             : 'submitted',
-      dueAt: new Date(Date.parse(createdAt) + DUE_HOURS[severity] * HOUR_MS).toISOString(),
+      dueAt: repeated
+        ? new Date(Date.parse(repeated) + DUE_HOURS.high * HOUR_MS).toISOString()
+        : new Date(
+            Date.parse(createdAt) +
+              (seed.reason === 'blocked' ? BLOCK_DUE_HOURS : DUE_HOURS[severity]) * HOUR_MS,
+          ).toISOString(),
       createdAt,
       reportsCount: reports.length,
       reportersCount: reports.length,
       reports,
+      blocksCount: blocks.length,
+      blockersCount: blocks.length,
+      blocks,
+      repeatedBlocks: repeated !== null,
+      repeatedBlocksAt: repeated,
       subjectStats: {
         earlierReports: earlierCases.length,
         sessions: 4 + seed.person * 2,
@@ -688,7 +770,7 @@ export function seedCases(now: number): {
           ? {
               id: `dec_${seed.number.toLowerCase()}`,
               kind: seed.decided.kind,
-              reasonCategory: seed.reason,
+              reasonCategory: seed.reason === 'blocked' ? 'other' : seed.reason,
               note: seed.decided.note,
               days: null,
               endsAt: null,
@@ -710,6 +792,33 @@ export function seedCases(now: number): {
 }
 
 export const CANDIDATE = { type: 'candidate' as const, id: null, fullName: null };
+export const SYSTEM = { type: 'system' as const, id: null, fullName: null };
+
+function severityOfSeed(reason: ReasonCategory | 'blocked'): Severity {
+  return reason === 'blocked' ? 'low' : SEVERITY_OF[reason];
+}
+
+/** Each seeded block as the case shows it; each one is a different person. */
+function blocksOf(seed: OpenSeed, now: number): CaseBlock[] {
+  return (seed.blocks ?? []).map((block, index) => ({
+    id: `blk_${seed.number}_${index}`,
+    source: block.source,
+    context: block.context ?? null,
+    group: null,
+    withReport: block.withReport ?? false,
+    createdAt: ago(now, block.hoursAgo),
+    unblockedAt: block.unblockedHoursAgo === undefined ? null : ago(now, block.unblockedHoursAgo),
+  }));
+}
+
+/** When the seed's blocks reached the repeated-blocks threshold, if they did. */
+function repeatedAt(seed: OpenSeed, now: number): string | null {
+  const recent = (seed.blocks ?? [])
+    .filter((block) => block.hoursAgo <= REPEATED_BLOCKS.days * 24)
+    .sort((a, b) => b.hoursAgo - a.hoursAgo);
+  const reaching = recent[REPEATED_BLOCKS.people - 1];
+  return reaching ? ago(now, reaching.hoursAgo) : null;
+}
 
 export function adminActor(admin: AdminRef) {
   return { type: 'admin' as const, id: admin.id, fullName: admin.fullName };

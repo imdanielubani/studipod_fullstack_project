@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 
 import type { CaseDetail } from '../../api/contract';
 import {
+  blockedByLabel,
   countLabel,
   decisionLabel,
   formatCount,
@@ -65,7 +66,7 @@ export function PersonCard({ item, index = 0 }: { item: CaseDetail; index?: numb
   );
 }
 
-/** Reason, where, how many reported it (never who) and who handles it. */
+/** Reason, where, how many reported or blocked them (never who) and who handles it. */
 export function ReportCard({ item, index = 0 }: { item: CaseDetail; index?: number }) {
   return (
     <SettingsCard index={index} title="Report">
@@ -76,10 +77,12 @@ export function ReportCard({ item, index = 0 }: { item: CaseDetail; index?: numb
             label: 'Where',
             value: item.where === 'privateMessages' ? 'Private messages' : 'Profile',
           },
-          {
-            label: 'Reported by',
-            value: reportedByLabel(item),
-          },
+          ...(item.reportsCount > 0 || item.blocksCount === 0
+            ? [{ label: 'Reported by', value: reportedByLabel(item) }]
+            : []),
+          ...(item.blocksCount > 0
+            ? [{ label: 'Blocked by', value: blockedByLabel(item.blockersCount) }]
+            : []),
           { label: 'Handled by', value: handlerLabel(item) },
         ]}
       />

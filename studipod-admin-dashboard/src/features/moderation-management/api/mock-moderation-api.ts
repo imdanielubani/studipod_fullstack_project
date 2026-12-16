@@ -211,6 +211,8 @@ export function createMockModerationApi({ latencyMs = LATENCY_MS } = {}): Modera
     isOverdue: isOverdue(item),
     createdAt: item.createdAt,
     reportsCount: item.reportsCount,
+    blocksCount: item.blocksCount,
+    repeatedBlocks: item.repeatedBlocks,
   });
 
   const detail = (item: MockCase): CaseDetail => {
@@ -627,8 +629,14 @@ export function createMockModerationApi({ latencyMs = LATENCY_MS } = {}): Modera
         (item) => item.subject.id === person.id && item.kind === 'user' && isJoinable(item),
       );
       if (existing) {
+        // A case only blocks brought in takes the report's reason, as on the backend.
+        const fromBlocks = existing.reason === 'blocked';
+        const raised =
+          SEVERITY_RANK[SEVERITY_OF[input.reasonCategory]] < SEVERITY_RANK[existing.severity];
         const next = save({
           ...existing,
+          reason: fromBlocks || raised ? input.reasonCategory : existing.reason,
+          severity: raised ? SEVERITY_OF[input.reasonCategory] : existing.severity,
           reports: [...existing.reports, report],
           reportsCount: existing.reportsCount + 1,
           timeline: [...existing.timeline, { ...step('reportAdded'), actor: adminActor(ME) }],
@@ -653,6 +661,11 @@ export function createMockModerationApi({ latencyMs = LATENCY_MS } = {}): Modera
         reportsCount: 1,
         // Opened by an administrator: it counts as a report, not as a candidate reporting.
         reportersCount: 0,
+        blocksCount: 0,
+        blockersCount: 0,
+        blocks: [],
+        repeatedBlocks: false,
+        repeatedBlocksAt: null,
         reports: [report],
         subjectStats: {
           earlierReports: cases.filter((item) => item.subject.id === person.id).length,

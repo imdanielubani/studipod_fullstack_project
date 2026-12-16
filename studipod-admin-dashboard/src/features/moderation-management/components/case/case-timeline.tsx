@@ -2,6 +2,7 @@
 
 import {
   ArrowUpRight,
+  Ban,
   CheckCircle2,
   CornerUpLeft,
   Eye,
@@ -10,6 +11,7 @@ import {
   Gavel,
   MessageSquareReply,
   Scale,
+  ShieldAlert,
   UserPlus,
   UserRoundPlus,
   type LucideIcon,
@@ -41,6 +43,8 @@ const KIND_STYLE: Record<CaseTimelineKind, { icon: LucideIcon; tone: string }> =
   closed: { icon: CheckCircle2, tone: 'bg-success-bg text-icon-success' },
   appealed: { icon: Scale, tone: 'bg-warning-bg text-icon-warning' },
   appealAnswered: { icon: MessageSquareReply, tone: 'bg-brand-soft text-icon-brand' },
+  blockAdded: { icon: Ban, tone: 'bg-subtle text-icon-strong' },
+  repeatedBlocks: { icon: ShieldAlert, tone: 'bg-danger-bg text-icon-danger' },
 };
 
 /** Second line under a timeline entry. */
@@ -54,6 +58,8 @@ function subtitleOf(entry: CaseDetail['timeline'][number], item: CaseDetail): st
       return entry.actor.fullName ? `Assigned to ${entry.actor.fullName}` : null;
     case 'accessOpened':
       return 'For 30 minutes, reported messages only';
+    case 'blockAdded':
+      return 'Who blocked them isn’t shown. They aren’t told.';
     default:
       return null;
   }
@@ -63,7 +69,11 @@ function subtitleOf(entry: CaseDetail['timeline'][number], item: CaseDetail): st
 export function HistorySection({ item, index = 0 }: { item: CaseDetail; index?: number }) {
   const ordered = [...item.timeline].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (
-    <SettingsCard index={index} title="History" subtitle="Newest first. Reporters aren’t named.">
+    <SettingsCard
+      index={index}
+      title="History"
+      subtitle="Newest first. People who reported or blocked aren’t named."
+    >
       <ol className="flex flex-col">
         {ordered.map((entry, position) => {
           const style = KIND_STYLE[entry.kind];

@@ -38,7 +38,7 @@ describe('QueuePage', () => {
     expect(within(rows[0]!).getByText('Overdue')).toBeTruthy();
     expect(within(rows[0]!).getByText('Super Admins')).toBeTruthy();
     expect(screen.getByText('1 overdue')).toBeTruthy();
-    expect(screen.getByText(/Showing 8 of 8 open reports/)).toBeTruthy();
+    expect(screen.getByText(/Showing 10 of 10 open reports/)).toBeTruthy();
 
     fireEvent.click(within(rows[0]!).getByText('Overdue'));
     expect(push).toHaveBeenCalledWith('/moderation/case_rpt-2047');
@@ -56,6 +56,20 @@ describe('QueuePage', () => {
     expect(await screen.findByText('No open reports match “nobody at all”')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(await screen.findAllByText('RPT-2055')).not.toHaveLength(0);
+  });
+
+  it('shows block alerts with how many people blocked, and flags repeated blocks', async () => {
+    renderWithQueries(<QueuePage />);
+    const table = await screen.findByRole('table', { name: 'Open reports' });
+    const repeated = within(table).getByText('RPT-2061').closest('tr')!;
+    expect(within(repeated).getByText('Blocked by 3 people')).toBeTruthy();
+    expect(within(repeated).getByText('Repeated blocks')).toBeTruthy();
+    expect(within(repeated).getByText('High')).toBeTruthy();
+    const single = within(table).getByText('RPT-2062').closest('tr')!;
+    expect(within(single).getByText('Blocked by 1 person')).toBeTruthy();
+    expect(within(single).queryByText('Repeated blocks')).toBeNull();
+    const withReport = within(table).getByText('RPT-2060').closest('tr')!;
+    expect(within(withReport).getByText('Offensive or rude · 1 block')).toBeTruthy();
   });
 
   it('explains the page needs moderation.view', () => {

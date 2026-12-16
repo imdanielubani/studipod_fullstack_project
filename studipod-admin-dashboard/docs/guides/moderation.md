@@ -1,14 +1,16 @@
 # Moderation: administrator guide
 
 Moderation is where reports from candidates are reviewed and decided. Candidates report each
-other from **Messages** (a whole person or chosen messages) and from **Find partners**. In the
-admin dashboard it lives under **Sidebar › Moderation**, with three pages:
+other from **Messages** (a whole person or chosen messages) and from **Find partners**. When a
+candidate blocks someone, that comes here too, as a block alert (see
+[Block alerts](#block-alerts)). In the admin dashboard it lives under **Sidebar › Moderation**,
+with three pages:
 
-| Page        | Address               | What it is for                                                   |
-| ----------- | --------------------- | ---------------------------------------------------------------- |
-| **Queue**   | `/moderation`         | Open reports, most serious first, and each report's own page     |
-| **Blocks**  | `/moderation/blocks`  | Who blocked whom, and people blocked by three or more candidates |
-| **History** | `/moderation/history` | Every decision made, and the appeals against them                |
+| Page        | Address               | What it is for                                                            |
+| ----------- | --------------------- | ------------------------------------------------------------------------- |
+| **Queue**   | `/moderation`         | Open reports and block alerts, most serious first, each with its own page |
+| **Blocks**  | `/moderation/blocks`  | Who blocked whom, and people blocked by three or more candidates          |
+| **History** | `/moderation/history` | Every decision made, and the appeals against them                         |
 
 Each report opens on its own page (`/moderation/<report id>`). Each candidate's profile
 (**Users › a candidate › Moderation**) lists the reports about them, the decisions, any
@@ -29,6 +31,8 @@ Escalated reports are decided or sent back by a **Super Admin** only. Without
 ## Privacy rules
 
 - **People who report are never shown.** A report says how many people reported it, never who.
+- **People who block are never shown on a report either**, only how many. The person blocked is
+  never told, by them or by us.
 - **Private messages stay hidden.** The Evidence tab shows how many messages were reported and
   when, not what they say. To read them, choose **Ask for access**, give a reason and enter the
   code we email you. Access lasts **30 minutes**, covers only the reported messages, is written
@@ -57,6 +61,36 @@ opens a new one. Severity follows the reason:
 Overdue and escalated reports come first, then by severity, then by due time. Use the tabs
 (**All**, **Users**, **Messages**), the search (report ID, name or user ID) and **Handled by**
 (anyone, you, no one yet, or a colleague).
+
+## Block alerts
+
+Every time a candidate blocks someone, the StudiPod team is let know here. Candidates block from
+Find partners, Discover, a profile, partner requests and Messages, with **Delete and block** on
+a message request, and with **Also block** when they report someone (from Find partners,
+Messages or a study group's chat).
+
+- **One block** joins the open report about that person, or opens one with the reason
+  **Blocked by a candidate**. It is a lower priority than a report: **Low**, due within
+  **72 hours**, so it comes after reports of the same severity. The first report about them
+  replaces the reason with the report's.
+- **Report and Also block** counts once: the report is the alert, and the block is listed on
+  it marked "sent with a report".
+- **Repeated blocks:** when **3 different people** block the same person within **30 days**,
+  the report is raised to **High** (due within 4 hours) and flagged **Repeated blocks** in the
+  queue and on the Evidence tab, and the History tab shows "Raised to high for repeated
+  blocks". Blocks on a report that was already decided don't count again. Like an urgent
+  report, it goes to the top of the queue and the Moderation badge updates at once for
+  everyone with Moderation access. There is no email.
+- **What you see:** the queue's second line ("Blocked by 3 people", or "Harassment · 1 block"),
+  the **Blocked by** count on the Report card ("3 people, not shown"), and on the Evidence tab
+  one line per block: where (Find partners, Discover, their profile, partner requests or
+  Messages), what it happened in when there was something (their conversation, deleting a
+  message request, or a study group chat), when, and **unblocked** with the date if they
+  unblocked later. Unblocking never removes the line.
+- Blocks made by an administrator or by StudiPod itself don't alert.
+
+To decide a report that only blocks brought in, pick the reason category that fits what you
+found (it starts on **Something else**).
 
 ## A report
 
@@ -92,8 +126,9 @@ nothing is saved.
 
 ## Blocks
 
-**Blocked by several people** lists candidates blocked by three or more people, with their
-open and closed reports. From the row menu you can open their profile, open their report, or
+**Blocked by several people** lists candidates blocked by three or more people right now, with
+their open and closed reports. Their blocks have already reached the queue as block alerts, so
+**Open report** usually goes straight to it. From the row menu you can open their profile, open their report, or
 **Open a report** about them (with a reason and details) so it joins the queue. A report you
 open counts as a report, not as a candidate reporting, and the report's timeline names you.
 **All blocks**

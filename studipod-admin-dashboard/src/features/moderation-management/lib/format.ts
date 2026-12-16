@@ -5,8 +5,12 @@ import { isApiError } from '@/services/http/api-error';
 
 import {
   MODERATION_ERROR_CODES as CODES,
+  REPEATED_BLOCKS,
   type AdminRef,
   type AppealStatus,
+  type BlockContext,
+  type BlockSource,
+  type CaseBlock,
   type CaseRow,
   type CaseStatus,
   type CaseTimelineEntry,
@@ -82,7 +86,66 @@ const REASON_LABELS: Record<string, string> = {
   fake: 'Fake profile',
   noShow: 'Didn’t show up',
   other: 'Something else',
+  // A case only blocks brought in.
+  blocked: 'Blocked by a candidate',
 };
+
+/** Where in the webapp a candidate blocked someone. */
+export const BLOCK_SOURCE_LABELS: Record<BlockSource, string> = {
+  partners: 'Find partners',
+  discover: 'Discover',
+  profile: 'their profile',
+  messages: 'Messages',
+  requests: 'partner requests',
+};
+
+const BLOCK_CONTEXT_LABELS: Record<BlockContext, string> = {
+  conversation: 'in their conversation',
+  messageRequest: 'when deleting a message request',
+  groupChat: 'in a study group chat',
+};
+
+/** "Blocked from Messages". */
+export function blockTitle(block: Pick<CaseBlock, 'source'>): string {
+  return `Blocked from ${BLOCK_SOURCE_LABELS[block.source]}`;
+}
+
+/** "In their conversation · sent with a report · today, 09:12 · unblocked 18 Dec, 10:01". */
+export function blockDetail(
+  block: Pick<CaseBlock, 'context' | 'group' | 'withReport' | 'createdAt' | 'unblockedAt'>,
+): string {
+  const where = block.group
+    ? `in study group ${block.group.name}`
+    : block.context
+      ? BLOCK_CONTEXT_LABELS[block.context]
+      : null;
+  const parts = [
+    where,
+    block.withReport ? 'sent with a report' : null,
+    formatWhenInSentence(block.createdAt),
+    block.unblockedAt ? `unblocked ${formatWhenInSentence(block.unblockedAt)}` : null,
+  ].filter((part): part is string => Boolean(part));
+  const text = parts.join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "1 person, not shown", "3 people, not shown". */
+export function blockedByLabel(blockersCount: number): string {
+  return blockersCount === 0 ? 'No one' : `${plural(blockersCount, 'person', 'people')}, not shown`;
+}
+
+/** The flag on a case raised by repeated blocks. */
+export const REPEATED_BLOCKS_LABEL = 'Repeated blocks';
+export const REPEATED_BLOCKS_TEXT = `Blocked by ${REPEATED_BLOCKS.people} or more different people within ${REPEATED_BLOCKS.days} days, so it was raised to high.`;
+
+/** The queue's second line: "Harassment · 1 block", "Blocked by 3 people". */
+export function caseReasonLine(item: Pick<CaseRow, 'reason' | 'blocksCount'>): string {
+  if (item.reason === 'blocked') {
+    return `Blocked by ${plural(Math.max(1, item.blocksCount), 'person', 'people')}`;
+  }
+  const label = reasonLabel(item.reason);
+  return item.blocksCount > 0 ? `${label} · ${plural(item.blocksCount, 'block')}` : label;
+}
 
 /** A report reason or reason category as a label ("Fake profile"). */
 export function reasonLabel(reason: string): string {
@@ -93,8 +156,9 @@ export const REASON_CATEGORY_OPTIONS: ReadonlyArray<{ value: ReasonCategory; lab
   ['harassment', 'offensive', 'spam', 'fake', 'noShow', 'other'] as const
 ).map((value) => ({ value, label: reasonLabel(value) }));
 
-/** "Harassment in private messages", "Fake profile". */
-export function caseTitle(item: Pick<CaseRow, 'reason' | 'where'>): string {
+/** "Harassment in private messages", "Fake profile on their profile", "Blocked by 3 people". */
+export function caseTitle(item: Pick<CaseRow, 'reason' | 'where' | 'blocksCount'>): string {
+  if (item.reason === 'blocked') return caseReasonLine(item);
   return item.where === 'privateMessages'
     ? `${reasonLabel(item.reason)} in private messages`
     : `${reasonLabel(item.reason)} on their profile`;
@@ -285,6 +349,8 @@ const TIMELINE_TITLES: Record<CaseTimelineEntry['kind'], string> = {
   closed: 'Report closed',
   appealed: 'Appeal received',
   appealAnswered: 'Appeal answered',
+  blockAdded: 'A candidate blocked them',
+  repeatedBlocks: 'Raised to high for repeated blocks',
 };
 
 /** "Daniel Ubani started the review", "Report submitted". */

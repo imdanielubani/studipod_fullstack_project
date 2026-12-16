@@ -6,7 +6,7 @@ import { z } from 'zod';
  * profile. Implemented in studipod-backend under /api/v1/admin/moderation and
  * /api/v1/admin/users/:id/moderation. Reading needs moderation.view; changes need
  * moderation.manage; opening private messages needs moderation.messages. People who
- * report are never named here, only counted.
+ * report or block are never named on a case, only counted.
  */
 const enc = encodeURIComponent;
 
@@ -17,6 +17,20 @@ export const CASE_KINDS = ['messages', 'user'] as const;
 export const REPORT_SOURCES = ['partners', 'messages', 'groups', 'sessions', 'admin'] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 export type CaseKind = (typeof CASE_KINDS)[number];
+
+/** Where in the webapp a candidate blocked someone. */
+export const BLOCK_SOURCES = ['partners', 'discover', 'profile', 'messages', 'requests'] as const;
+export type BlockSource = (typeof BLOCK_SOURCES)[number];
+
+/** What a block happened in, when there was something. */
+export const BLOCK_CONTEXTS = ['conversation', 'messageRequest', 'groupChat'] as const;
+export type BlockContext = (typeof BLOCK_CONTEXTS)[number];
+
+/**
+ * Repeated blocks: this many different people blocking someone within this many days raise
+ * their case to high (the backend applies the same rule).
+ */
+export const REPEATED_BLOCKS = { people: 3, days: 30 } as const;
 
 export const SEVERITIES = ['high', 'medium', 'low'] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -81,6 +95,8 @@ export const TIMELINE_KINDS = [
   'closed',
   'appealed',
   'appealAnswered',
+  'blockAdded',
+  'repeatedBlocks',
 ] as const;
 export type CaseTimelineKind = (typeof TIMELINE_KINDS)[number];
 
@@ -232,6 +248,10 @@ export const caseRowSchema = z.object({
   isOverdue: z.boolean(),
   createdAt: iso,
   reportsCount: int,
+  /** Blocks by candidates filed on the case, unblocked ones too. Never who. */
+  blocksCount: int.default(0),
+  /** Several different people blocked them within the window: raised to high. */
+  repeatedBlocks: z.boolean().default(false),
 });
 export type CaseRow = z.infer<typeof caseRowSchema>;
 
@@ -265,9 +285,28 @@ const timelineEntrySchema = z.object({
 });
 export type CaseTimelineEntry = z.infer<typeof timelineEntrySchema>;
 
+export const caseBlockSchema = z.object({
+  id: z.string(),
+  source: z.enum(BLOCK_SOURCES),
+  context: z.enum(BLOCK_CONTEXTS).nullable(),
+  /** The study group whose chat it happened in. */
+  group: z.object({ id: z.string(), name: z.string() }).nullable().default(null),
+  /** Sent with a report ("Also block"); the report is the alert. */
+  withReport: z.boolean(),
+  createdAt: iso,
+  /** They unblocked since; the entry stays. */
+  unblockedAt: iso.nullable(),
+});
+export type CaseBlock = z.infer<typeof caseBlockSchema>;
+
 export const caseDetailSchema = caseRowSchema.extend({
   /** Candidates who reported it. Reports opened by an administrator count only in reportsCount. */
   reportersCount: int,
+  /** Different people who blocked them on this case. Never who. */
+  blockersCount: int.default(0),
+  blocks: z.array(caseBlockSchema).default([]),
+  /** When repeated blocks raised the case. */
+  repeatedBlocksAt: iso.nullable().default(null),
   reports: z.array(
     z.object({
       id: z.string(),

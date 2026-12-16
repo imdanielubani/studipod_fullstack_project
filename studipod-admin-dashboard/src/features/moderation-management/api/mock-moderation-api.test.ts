@@ -178,6 +178,25 @@ describe('createMockModerationApi', () => {
     });
   });
 
+  it('gives a case only blocks brought in the reason of the first report', async () => {
+    const api = make();
+    const before = await caseByNumber(api, 'RPT-2061');
+    expect(before).toMatchObject({ reason: 'blocked', severity: 'high', repeatedBlocks: true });
+    expect(before.blocks).toHaveLength(3);
+    const row = await api.reportFromBlock({
+      userId: before.subject.id,
+      reasonCategory: 'fake',
+      details: 'Three people blocked them this month.',
+    });
+    expect(row).toMatchObject({
+      id: before.id,
+      reason: 'fake',
+      severity: 'high',
+      blocksCount: 3,
+      repeatedBlocks: true,
+    });
+  });
+
   it('opens a new case once the earlier one is decided', async () => {
     const api = make();
     const decided = await caseByNumber(api, 'RPT-2059');

@@ -29,12 +29,14 @@ import { useDebouncedValue } from '@/features/email-settings/lib/hooks';
 import { QUEUE_PAGE_SIZE, type CaseRow, type HandledBy, type QueueTab } from '../../api/contract';
 import { useAssignees, useCaseList, useModerationSummary } from '../../api/queries';
 import {
+  REPEATED_BLOCKS_LABEL,
+  REPEATED_BLOCKS_TEXT,
   WHERE_LABELS,
+  caseReasonLine,
   formatCount,
   formatWhen,
   handlerLabel,
   plural,
-  reasonLabel,
 } from '../../lib/format';
 import { useModerationPermissions } from '../../lib/permissions';
 import { ModerationListPage, RowChevron } from '../moderation-page';
@@ -52,12 +54,12 @@ const COLUMNS: ReadonlyArray<Column<CaseRow>> = [
         href={caseHref(row.id)}
         className="block min-w-0 rounded-sm focus-visible:shadow-focus focus-visible:outline-none"
       >
-        <TwoLine primary={row.number} secondary={reasonLabel(row.reason)} />
+        <TwoLine primary={row.number} secondary={caseReasonLine(row)} />
       </Link>
     ),
     cardCell: (row) => (
       <Link href={caseHref(row.id)} className="block min-w-0 focus-visible:outline-none">
-        <TwoLine primary={`${row.number} · ${reasonLabel(row.reason)}`} />
+        <TwoLine primary={`${row.number} · ${caseReasonLine(row)}`} />
       </Link>
     ),
   },
@@ -71,8 +73,13 @@ const COLUMNS: ReadonlyArray<Column<CaseRow>> = [
   {
     key: 'severity',
     header: 'Severity',
-    width: 110,
-    cell: (row) => <SeverityBadge severity={row.severity} />,
+    width: 170,
+    cell: (row) => (
+      <span className="flex flex-wrap items-center gap-1.5">
+        <SeverityBadge severity={row.severity} />
+        {row.repeatedBlocks ? <RepeatedBlocksFlag /> : null}
+      </span>
+    ),
   },
   {
     key: 'handler',
@@ -97,7 +104,16 @@ const COLUMNS: ReadonlyArray<Column<CaseRow>> = [
   { key: 'status', header: 'Status', cell: (row) => <CaseStatusBadge status={row.status} /> },
 ];
 
-/** Moderation › Queue: open reports, most serious first. */
+/** A case raised because several different people blocked the person. */
+function RepeatedBlocksFlag() {
+  return (
+    <span title={REPEATED_BLOCKS_TEXT}>
+      <Badge tone="danger">{REPEATED_BLOCKS_LABEL}</Badge>
+    </span>
+  );
+}
+
+/** Moderation › Queue: open reports and blocks, most serious first. */
 export function QueuePage() {
   const router = useRouter();
   const { adminId, canView } = useModerationPermissions();
@@ -165,8 +181,8 @@ export function QueuePage() {
       title="Moderation queue"
       crumb="Moderation queue"
       badge={badge}
-      description="Reports from candidates, most serious first. Every decision is recorded with a reason."
-      phoneDescription="Reports from candidates, most serious first."
+      description="Reports and blocks from candidates, most serious first. Every decision is recorded with a reason."
+      phoneDescription="Reports and blocks from candidates, most serious first."
       stats={
         summary.isSuccess
           ? [
