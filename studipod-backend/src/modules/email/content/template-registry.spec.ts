@@ -31,10 +31,10 @@ function brand(audience: EmailAudience, settings?: Partial<EmailBrandingSettings
 }
 
 describe('email template catalogue', () => {
-  it('has 35 candidate and 9 staff emails with unique keys', () => {
+  it('has 38 candidate and 9 staff emails with unique keys', () => {
     const keys = EMAIL_TEMPLATES.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'candidate')).toHaveLength(35);
+    expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'candidate')).toHaveLength(38);
     expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'staff')).toHaveLength(9);
     for (const template of EMAIL_TEMPLATES) {
       expect(template.key.startsWith(`${template.audience}.`)).toBe(true);

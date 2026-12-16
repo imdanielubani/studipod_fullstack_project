@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import type { DocumentedError } from '../../../common/swagger/api-docs';
 import { NOTIFICATIONS_ERROR_CODES as CODES } from '../../notifications/notifications.constants';
 import { ADMIN_EMAILS_DOC_ERRORS } from '../emails/admin-emails.docs';
+import { ADMIN_USERS_DOC_ERRORS } from '../users/admin-users.docs';
 import { QUEUE_UNAVAILABLE } from './admin-notifications.errors';
 
 // Errors of the admin Notifications endpoints, for the OpenAPI document.
@@ -73,5 +74,24 @@ export const ADMIN_NOTIFICATIONS_DOC_ERRORS = {
     message: 'We couldn’t start sending. Try again in a few minutes.',
     when: 'The job queue (Valkey) is unavailable.',
   },
+  announcementTooSoon: {
+    status: HttpStatus.CONFLICT,
+    code: CODES.announcementTooSoon,
+    message: 'An announcement was sent a few minutes ago. You can send another one soon.',
+    when: 'Another announcement was confirmed less than 10 minutes ago (by anyone). `meta.availableAt` says when.',
+    meta: { availableAt: '2026-12-16T10:10:00.000Z' },
+  },
+  announcementForbidden: {
+    status: HttpStatus.FORBIDDEN,
+    code: 'FORBIDDEN',
+    message: 'You do not have permission to do this.',
+    when: 'Missing notifications.view or notifications.announce.',
+    meta: { required: ['notifications.announce'] },
+  },
+  codeIncorrect: ADMIN_USERS_DOC_ERRORS.codeIncorrect,
+  codeExpired: ADMIN_USERS_DOC_ERRORS.codeExpired,
+  challengeExpired: ADMIN_USERS_DOC_ERRORS.challengeExpired,
+  resendTooSoon: ADMIN_USERS_DOC_ERRORS.resendTooSoon,
+  accountLocked: ADMIN_USERS_DOC_ERRORS.locked,
   rateLimited: ADMIN_EMAILS_DOC_ERRORS.rateLimited,
 } as const satisfies Record<string, DocumentedError>;

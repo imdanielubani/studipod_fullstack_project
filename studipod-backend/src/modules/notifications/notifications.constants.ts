@@ -1,7 +1,14 @@
 // Notifications: groups, channels, statuses, reason codes, error codes and limits.
 // Shared by the candidate routes, the admin routes and the worker.
 
-export const NOTIFICATION_GROUPS = ['messages', 'sessions', 'reminders', 'account'] as const;
+export const NOTIFICATION_GROUPS = [
+  'messages',
+  'sessions',
+  'partners',
+  'reminders',
+  'announcements',
+  'account',
+] as const;
 export type NotificationGroup = (typeof NOTIFICATION_GROUPS)[number];
 
 export const NOTIFICATION_CHANNELS = ['email', 'push', 'inApp'] as const;
@@ -39,6 +46,7 @@ export const NOTIFICATIONS_ERROR_CODES = {
   notResendable: 'notifications.not_resendable',
   reminderOrder: 'notifications.reminder_order',
   notFound: 'notifications.not_found',
+  announcementTooSoon: 'notifications.announcement_too_soon',
 } as const;
 
 export const NOTIFICATIONS_AUDIT = {
@@ -48,6 +56,9 @@ export const NOTIFICATIONS_AUDIT = {
   testSent: 'admin.notifications.test_sent',
   sentAgain: 'admin.notifications.sent_again',
   rulesUpdated: 'admin.notifications.rules_updated',
+  announcementCodeSent: 'admin.notifications.announcement_code_sent',
+  announcementCodeFailed: 'admin.notifications.announcement_code_failed',
+  announcementSent: 'admin.notifications.announcement_sent',
 } as const;
 
 export const NOTIFICATION_RULES = {
@@ -70,6 +81,13 @@ export const NOTIFICATION_RULES = {
   notificationRetentionDays: 90,
   maxReadIds: 100,
   maxPushSubscriptionsPerUser: 10,
+  /** Admin announcements: one every 10 minutes, across all administrators. */
+  announcementIntervalMs: 10 * 60_000,
+  /** Announcement words match the push limits, so the lock screen shows all of them. */
+  announcementTitleMax: 50,
+  announcementBodyMax: 120,
+  /** People per announcement job in the worker. */
+  announcementBatchSize: 500,
 } as const;
 
 /** Push and in-app limits for a title and a body, in characters. */

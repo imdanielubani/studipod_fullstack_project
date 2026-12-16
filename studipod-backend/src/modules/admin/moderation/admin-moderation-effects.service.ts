@@ -16,6 +16,7 @@ import {
   type ReportReason,
 } from '../../moderation/moderation.constants';
 import { appealBy, restrictionEnd } from '../../moderation/moderation-rules';
+import { forgetPushOfEndedSessions } from '../../push-notifications/session-push-subscriptions';
 import { NotificationEvents } from '../../notifications/notification-events.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { alreadyDecided, invalidState } from './admin-moderation.errors';
@@ -285,6 +286,7 @@ export class AdminModerationEffectsService {
         revokedReason: input.kind === 'suspend' ? 'account-suspended' : 'account-blocked',
       },
     });
+    await forgetPushOfEndedSessions(tx, record.subjectId, { includeUnlinked: true });
     // Their upcoming sessions end too; partners see them cancelled by StudiPod.
     const removed = await removeFromOpenSessionsIn(
       tx,

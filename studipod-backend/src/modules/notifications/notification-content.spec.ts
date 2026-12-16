@@ -1,4 +1,4 @@
-import { previewText } from './notification-content.service';
+import { NotificationContentService, previewText } from './notification-content.service';
 
 describe('previewText', () => {
   it('shows the words of a message, or a file’s caption', () => {
@@ -15,5 +15,56 @@ describe('previewText', () => {
     expect(previewText({ body: '', attachment: { kind: 'pdf', fileName: 'Notes.pdf' } })).toBe(
       'Sent a PDF: Notes.pdf',
     );
+  });
+});
+
+describe('NotificationContentService.fields', () => {
+  const service = new NotificationContentService(
+    {} as never,
+    {
+      webappUrl: 'https://app.studipod.com/',
+    } as never,
+  );
+  const reader = {
+    id: 'u1',
+    firstName: 'Chiamaka',
+    lastName: 'Eze',
+    email: 'c@example.com',
+    photoKey: null,
+    status: 'ACTIVE',
+  };
+  const lookups = {
+    people: new Map([
+      ['u1', reader],
+      ['u2', { ...reader, id: 'u2', firstName: 'Daniel', lastName: 'Ubani' }],
+    ]),
+    sessions: new Map(),
+    messages: new Map(),
+    timeZones: new Map(),
+    announcements: new Map([['a1', { title: 'New: study groups', body: 'Try them today.' }]]),
+  };
+
+  it('fills an announcement’s title and message, from StudiPod', () => {
+    const { data, actor } = service.fields(
+      { key: 'account.announcement', userId: 'u1', data: { announcementId: 'a1' } },
+      lookups,
+    );
+    expect(actor).toBeNull();
+    expect(data).toMatchObject({
+      announcementTitle: 'New: study groups',
+      announcementBody: 'Try them today.',
+      partnerName: 'StudiPod',
+      link: 'https://app.studipod.com/notifications',
+    });
+  });
+
+  it('names the other person in full for partner requests', () => {
+    const { data, actor } = service.fields(
+      { key: 'partner.request-received', userId: 'u1', data: { requestId: 'r1', actorId: 'u2' } },
+      lookups,
+    );
+    expect(actor?.id).toBe('u2');
+    expect(data.partnerName).toBe('Daniel Ubani');
+    expect(data.link).toBe('https://app.studipod.com/partners?tab=requests');
   });
 });

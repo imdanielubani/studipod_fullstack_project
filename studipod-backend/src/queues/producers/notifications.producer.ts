@@ -17,9 +17,11 @@ import {
   NOTIFICATIONS_QUEUE,
   ONE_OFF_JOB_OPTIONS,
   REMINDER_KINDS,
+  announcementJobId,
   messageEmailJobId,
   dataExportJobId,
   reminderJobId,
+  type AnnouncementJob,
   type DataExportJob,
   type DeliverJob,
   type MessageEmailJob,
@@ -84,6 +86,14 @@ export class NotificationsProducer {
     return this.add(NOTIFICATION_JOBS.dataExport, job, {
       ...ONE_OFF_JOB_OPTIONS,
       jobId: dataExportJobId(job.exportId),
+    });
+  }
+
+  /** The next batch of an announcement (one job per batch, so a retry never repeats one). */
+  announcement(job: AnnouncementJob): Promise<boolean> {
+    return this.add(NOTIFICATION_JOBS.announcement, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      jobId: announcementJobId(job),
     });
   }
 

@@ -5,14 +5,23 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { StrictRateLimit } from '../../common/decorators/strict-rate-limit.decorator';
 import { ApiDataResponse, ApiErrorResponses } from '../../common/swagger/api-docs';
 import { requestContext } from '../../common/utils/request-context';
 import {
@@ -20,6 +29,7 @@ import {
   type PreferencesView,
 } from '../../modules/notifications/notification-preferences.service';
 import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notifications.constants';
+import { notificationNotFound } from '../../modules/notifications/notifications.errors';
 import {
   NotificationsService,
   type NotificationPage,
@@ -28,16 +38,20 @@ import { PushSubscriptionsService } from '../../modules/push-notifications/push-
 import { CandidateAuthGuard, CurrentCandidate } from '../candidate-auth/candidate-auth.guard';
 import type { AuthenticatedCandidate } from '../candidate-auth/candidate-session.service';
 import {
+  ClearNotificationsQueryDto,
   NotificationsQueryDto,
   PushSubscriptionDto,
   ReadNotificationsDto,
   RemovePushSubscriptionDto,
+  TestPushDto,
   UpdatePreferencesDto,
 } from './dto/notifications.dto';
 import {
+  NotificationsClearedDoc,
   NotificationPageDoc,
   PreferencesDoc,
   PushSubscriptionCreatedDoc,
+  TestPushSentDoc,
   UnreadCountDoc,
 } from './dto/notifications.responses';
 import { NOTIFICATIONS_DOC_ERRORS as E } from './notifications.docs';
@@ -103,6 +117,44 @@ export class NotificationsController {
     await this.notifications.markRead(candidate.id, body.ids);
   }
 
+  @Delete()
+  @ApiOperation({
+    summary: 'Clear all',
+    description:
+      'Deletes every notification of this candidate, read and unread, created at or before `upTo` (the newest one they were looking at; leave out for all), so one that arrives meanwhile stays. Other tabs and devices get `notification:deleted` with `ids: null`.',
+  })
+  @ApiDataResponse(
+    HttpStatus.OK,
+    NotificationsClearedDoc,
+    'How many were deleted, and the unread count left.',
+  )
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
+  clear(
+    @CurrentCandidate() candidate: Candidate,
+    @Query() query: ClearNotificationsQueryDto,
+  ): Promise<{ deleted: number; unreadCount: number }> {
+    return this.notifications.clear(candidate.id, query.upTo ? new Date(query.upTo) : undefined);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Delete a notification',
+    description:
+      'Deletes one of this candidate’s notifications. Other tabs and devices get `notification:deleted` with its id and the new unread count.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiNoContentResponse({ description: 'Deleted.' })
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)
+  async remove(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<void> {
+    if (!(await this.notifications.remove(candidate.id, id))) {
+      throw notificationNotFound('notification');
+    }
+  }
+
   @Get('preferences')
   @ApiOperation({
     summary: 'Notification settings',
@@ -134,7 +186,7 @@ export class NotificationsController {
   @ApiOperation({
     summary: 'Turn on push in this browser',
     description:
-      'Saves the browser’s push subscription (or moves it to this account). Answers 409 while push isn’t set up on the server.',
+      'Saves the browser’s push subscription (or moves it to this account) and links it to this sign-in, so logging out or being signed out there stops push to it. The webapp sends it again on every start. Answers 409 while push isn’t set up on the server.',
   })
   @ApiDataResponse(HttpStatus.CREATED, PushSubscriptionCreatedDoc, 'Saved.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.pushUnavailable, E.rateLimited)
@@ -143,7 +195,36 @@ export class NotificationsController {
     @Body() body: PushSubscriptionDto,
     @Req() request: FastifyRequest,
   ): Promise<{ id: string }> {
-    return this.subscriptions.subscribe(candidate.id, body, requestContext(request).userAgent);
+    return this.subscriptions.subscribe(
+      candidate.id,
+      body,
+      requestContext(request).userAgent,
+      candidate.sessionId,
+    );
+  }
+
+  @Post('push-subscriptions/test')
+  @HttpCode(HttpStatus.OK)
+  @StrictRateLimit()
+  @ApiOperation({
+    summary: 'Send a test notification',
+    description:
+      'Sends “StudiPod test notification” to this browser (`endpoint`) or, without one, to every browser of the account that is still signed in. It ignores quiet hours and push settings, and opens Settings › Notifications. Rate limited like sign-in.',
+  })
+  @ApiDataResponse(HttpStatus.OK, TestPushSentDoc, 'Sent.')
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.pushNoDevice,
+    E.pushUnavailable,
+    E.rateLimited,
+    E.pushTestFailed,
+  )
+  sendTestPush(
+    @CurrentCandidate() candidate: Candidate,
+    @Body() body: TestPushDto,
+  ): Promise<{ sent: number }> {
+    return this.subscriptions.sendTest(candidate.id, body.endpoint);
   }
 
   @Delete('push-subscriptions')

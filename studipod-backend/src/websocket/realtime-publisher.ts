@@ -76,6 +76,14 @@ export class RealtimePublisher {
     });
   }
 
+  /** Deleted on one device: the person's other tabs and devices drop them too. */
+  notificationDeleted(userId: string, ids: readonly string[] | null, unreadCount: number): void {
+    this.send(NAMESPACES.notifications, [ROOMS.user(userId)], 'notification:deleted', {
+      ids,
+      unreadCount,
+    });
+  }
+
   sessionUpdated(userIds: readonly string[], sessionId: string): void {
     this.send(NAMESPACES.notifications, userIds.map(ROOMS.user), 'session:updated', {
       sessionId,

@@ -620,6 +620,52 @@ describe('Find partners', () => {
     expect((await profile(grace.id)).sessions).toBe(2);
   });
 
+  it('notifies requests and acceptances, never declines, and nobody blocked', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const sarah = await candidate('Sarah', 'King');
+    type Notice = { type: string; title: string; body: string; href: string; actor: unknown };
+    const notices = async (token: string) =>
+      data<{ items: Notice[] }>(await call('GET', '/notifications', token)).items;
+
+    await call('POST', '/partners/requests', amara.token, { recipientId: chidi.id, examId: EXAM });
+    const [received] = await notices(chidi.token);
+    expect(received).toMatchObject({
+      type: 'partner.request-received',
+      title: 'New partner request',
+      body: 'Amara Okafor wants to be your study partner.',
+      href: '/partners?tab=requests',
+      actor: { id: amara.id, name: 'Amara Okafor' },
+    });
+    expect(await notices(amara.token)).toHaveLength(0);
+
+    const [request] = data<{ received: { id: string }[] }>(
+      await call('GET', '/partners/requests', chidi.token),
+    ).received;
+    await call('POST', `/partners/requests/${request?.id}/accept`, chidi.token);
+    const [accepted] = await notices(amara.token);
+    expect(accepted).toMatchObject({
+      type: 'partner.request-accepted',
+      body: 'Chidi Obi accepted your request. You can message them now.',
+      href: '/partners?tab=partners',
+    });
+
+    // Declining is private: the sender hears nothing.
+    await call('POST', '/partners/requests', sarah.token, { recipientId: amara.id, examId: EXAM });
+    const [fromSarah] = data<{ received: { id: string }[] }>(
+      await call('GET', '/partners/requests', amara.token),
+    ).received;
+    await call('POST', `/partners/requests/${fromSarah?.id}/decline`, amara.token);
+    expect(await notices(sarah.token)).toHaveLength(0);
+
+    // Push and email go through the worker, as for every other notice.
+    expect(
+      await t.prisma.notificationDelivery.count({
+        where: { key: { startsWith: 'partner.' }, channel: 'inApp', status: 'delivered' },
+      }),
+    ).toBe(3);
+  });
+
   it('keeps the note limit, the cooldown after a decline and the weekly allowance', async () => {
     const token = await admin();
     expect(

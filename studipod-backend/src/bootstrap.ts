@@ -191,11 +191,11 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Notifications',
-          'Webapp notifications: the bell and the Notifications page (newest first, a cursor, the unread count), marking read, Settings › Notifications (email and push for messages, sessions and reminders; account notices are always on; quiet hours) and this browser’s push subscription. Live updates arrive over Socket.IO on the /notifications namespace. Needs the candidate access token.',
+          'Webapp notifications: the bell and the Notifications page (newest first, a cursor, the unread count), marking read, deleting one or clearing all, Settings › Notifications (email and push for messages, sessions, partner requests, reminders and news from StudiPod; account notices are always on; quiet hours) and this browser’s push subscription. Live updates arrive over Socket.IO on the /notifications namespace. Needs the candidate access token.',
         )
         .addTag(
           'Admin notifications',
-          'Sidebar › Settings › Notifications: push and in-app wording with fields and length limits, turning a message off or on (safety notices are always on), test emails, the Delivery log (30 days, sending again after a failure) and the Reminder rules. Reading needs notifications.view; changes need notifications.manage and are audited with a reason.',
+          'Sidebar › Settings › Notifications: push and in-app wording with fields and length limits, turning a message off or on (safety notices are always on), test emails, the Delivery log (30 days, sending again after a failure), the Reminder rules and Announcements to every candidate. Reading needs notifications.view; changes need notifications.manage and are audited with a reason; announcements need notifications.announce and an emailed code.',
         )
         .addTag(
           'Catalogue',

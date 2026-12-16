@@ -5,6 +5,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsISO8601,
   IsInt,
   IsObject,
   IsOptional,
@@ -40,6 +41,17 @@ export class NotificationsQueryDto {
   @Min(1)
   @Max(RULES.maxPageSize)
   limit?: number;
+}
+
+export class ClearNotificationsQueryDto {
+  @ApiPropertyOptional({
+    example: '2026-12-16T09:30:00.000Z',
+    description:
+      'Delete only notifications created at or before this time (the newest one shown). Leave out to delete all.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  upTo?: string;
 }
 
 export class ReadNotificationsDto {
@@ -138,4 +150,15 @@ export class RemovePushSubscriptionDto {
   @IsString()
   @MaxLength(1000)
   endpoint!: string;
+}
+
+export class TestPushDto {
+  @ApiPropertyOptional({
+    example: ENDPOINT,
+    description: 'This browser’s subscription. Leave out to send to every browser of the account.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  endpoint?: string;
 }

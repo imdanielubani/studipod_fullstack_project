@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -9,6 +10,7 @@ import {
   Max,
   MaxLength,
   Min,
+  Matches,
   MinLength,
 } from 'class-validator';
 import {
@@ -124,4 +126,58 @@ export class UpdateReminderRuleDto {
   @MinLength(RULES.reasonMin)
   @MaxLength(RULES.reasonMax)
   reason?: string;
+}
+
+export class AnnouncementsQueryDto {
+  @ApiPropertyOptional({ example: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({
+    example: 20,
+    default: RULES.adminDefaultPageSize,
+    maximum: RULES.adminMaxPageSize,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(RULES.adminMaxPageSize)
+  pageSize?: number;
+}
+
+/** Push limits, so the lock screen shows every word. */
+export class CreateAnnouncementDto {
+  @ApiProperty({ example: 'New: study groups', maxLength: RULES.announcementTitleMax })
+  @IsString()
+  @Matches(/\S/, { message: 'title must not be empty' })
+  @MaxLength(RULES.announcementTitleMax)
+  title!: string;
+
+  @ApiProperty({
+    example: 'Create a study group for your exam and invite your partners.',
+    maxLength: RULES.announcementBodyMax,
+  })
+  @IsString()
+  @Matches(/\S/, { message: 'body must not be empty' })
+  @MaxLength(RULES.announcementBodyMax)
+  body!: string;
+
+  @ApiProperty({ example: true, description: 'Also send a push notification.' })
+  @IsBoolean()
+  push!: boolean;
+
+  @ApiProperty({ example: false, description: 'Also send an email.' })
+  @IsBoolean()
+  email!: boolean;
+}
+
+export class AnnouncementCodeDto {
+  @ApiProperty({ example: '123456', description: 'The 6-digit code emailed to the administrator.' })
+  @IsString()
+  @Matches(/^\d{6}$/)
+  code!: string;
 }

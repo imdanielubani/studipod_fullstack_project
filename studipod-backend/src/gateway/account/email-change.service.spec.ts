@@ -30,6 +30,7 @@ function setup({ user = USER, taken = false, change = null }: SetupOptions = {})
     userPasswordResetToken: { updateMany: jest.fn(() => Promise.resolve({ count: 0 })) },
     userEmailVerification: { deleteMany: jest.fn(() => Promise.resolve({ count: 0 })) },
     userSession: { updateMany: jest.fn(() => Promise.resolve({ count: 2 })) },
+    pushSubscription: { deleteMany: jest.fn(() => Promise.resolve({ count: 1 })) },
   };
   const prisma = {
     user: {
@@ -155,6 +156,12 @@ describe('EmailChangeService.confirm', () => {
     expect(tx.userSession.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'u1', revokedAt: null, id: { not: 's1' } } }),
     );
+    expect(tx.pushSubscription.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        OR: [{ session: { is: { revokedAt: { not: null } } } }, { sessionId: null }],
+      },
+    });
   });
 
   it('logs out every session when opened signed out or by someone else', async () => {

@@ -5,6 +5,7 @@ import { AuditLogService } from '../../modules/admin/audit-logs/audit-log.servic
 import { PasswordHasher } from '../../modules/authentication/password/password-hasher.service';
 import { CandidateAuthEmails } from '../candidate-auth/candidate-auth.emails';
 import { candidateUnauthenticated } from '../candidate-auth/candidate-auth.errors';
+import { forgetPushOfEndedSessions } from '../../modules/push-notifications/session-push-subscriptions';
 import { AccountPasswordCheck } from './account-password-check';
 import { ACCOUNT_AUDIT, ACCOUNT_SESSION_REVOKED_REASONS } from './account.constants';
 import { noPassword, passwordReused } from './account.errors';
@@ -59,6 +60,7 @@ export class AccountPasswordService {
         where: { userId, revokedAt: null, id: { not: sessionId } },
         data: { revokedAt: now, revokedReason: ACCOUNT_SESSION_REVOKED_REASONS.passwordChanged },
       });
+      await forgetPushOfEndedSessions(tx, userId, { includeUnlinked: true });
       return ended.count;
     });
 

@@ -13,6 +13,7 @@ function setup(passwordHash: string | null = 'old-hash') {
     user: { update: jest.fn(() => Promise.resolve({})) },
     userPasswordResetToken: { updateMany: jest.fn(() => Promise.resolve({ count: 1 })) },
     userSession: { updateMany: jest.fn(() => Promise.resolve({ count: 2 })) },
+    pushSubscription: { deleteMany: jest.fn(() => Promise.resolve({ count: 1 })) },
   };
   const prisma = {
     user: { findUnique: jest.fn(() => Promise.resolve(user)) },
@@ -57,6 +58,13 @@ describe('AccountPasswordService.change', () => {
     expect(tx.userSession.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'u1', revokedAt: null, id: { not: 's1' } } }),
     );
+    // Push stops on the browsers that were logged out.
+    expect(tx.pushSubscription.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        OR: [{ session: { is: { revokedAt: { not: null } } } }, { sessionId: null }],
+      },
+    });
     expect(emails.passwordChangedInSettings).toHaveBeenCalled();
   });
 

@@ -64,6 +64,11 @@ export const PERMISSION_CATALOGUE = [
     description:
       'Change notification wording and reminder rules, turn messages off or on and send again',
   },
+  {
+    key: 'notifications.announce',
+    description:
+      'Send an announcement to every candidate (in-app, and push or email), with an emailed code',
+  },
   { key: 'billing.view', description: 'See subscriptions and payments' },
   { key: 'plans.manage', description: 'Change plans and prices' },
   { key: 'admins.view', description: 'See administrator accounts and roles' },
@@ -111,4 +116,5 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'moderation.manage',
   'moderation.messages',
   'notifications.manage',
+  'notifications.announce',
 ]);

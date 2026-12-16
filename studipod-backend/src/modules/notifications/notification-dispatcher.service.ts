@@ -6,7 +6,9 @@ import { RealtimePublisher } from '../../websocket/realtime-publisher';
 import { isInvalidAddress } from '../email/email-delivery-recorder';
 import { EmailContentService } from '../email/email-content.service';
 import { EmailService } from '../email/email.service';
-import { PushSender } from '../push-notifications/push-sender';
+import { pushActionsFor } from '../push-notifications/push-actions';
+import { PushSender, type PushPayload } from '../push-notifications/push-sender';
+import { LIVE_SESSION_PUSH_FILTER } from '../push-notifications/session-push-subscriptions';
 import { findEntry, hrefFor, renderCopy, type CatalogueEntry } from './notification-catalogue';
 import { NotificationContentService, type Person } from './notification-content.service';
 import { NotificationDeliveryLog } from './notification-delivery-log';
@@ -183,7 +185,8 @@ export class NotificationDispatcher {
     rules: ReminderRules,
   ): Promise<DeliveryOutcome> {
     const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { userId: person.id },
+      // Never a browser whose sign-in has ended (logged out or signed out there).
+      where: { userId: person.id, ...LIVE_SESSION_PUSH_FILTER },
       select: { id: true, endpoint: true, p256dh: true, auth: true },
     });
     if (subscriptions.length === 0) return this.finish(deliveryId, 'skipped', 'no-device');
@@ -200,17 +203,29 @@ export class NotificationDispatcher {
     const copy = renderCopy(entry, template ?? { title: entry.name, body: '' }, data);
     await this.log.update(deliveryId, { status: 'sending', tried: input.deliveryId !== undefined });
 
+    const href = hrefFor(entry.key, input.ref);
+    const actions = pushActionsFor(entry.key, input.ref, href);
+    const payload: PushPayload = {
+      title: copy.title,
+      body: copy.body,
+      href,
+      tag:
+        input.ref.conversationId ??
+        input.ref.sessionId ??
+        input.ref.requestId ??
+        input.ref.announcementId ??
+        entry.key,
+      // The number on the installed app's icon.
+      badgeCount: await this.notifications.unreadCount(person.id),
+      ...(actions.length > 0 ? { actions } : {}),
+    };
+
     let sent = 0;
     let gone = 0;
     let failed = 0;
     for (const subscription of subscriptions) {
       try {
-        const result = await this.push.send(subscription, {
-          title: copy.title,
-          body: copy.body,
-          href: hrefFor(entry.key, input.ref),
-          tag: input.ref.conversationId ?? input.ref.sessionId ?? entry.key,
-        });
+        const result = await this.push.send(subscription, payload);
         if (result === 'gone') {
           gone += 1;
           await this.prisma.pushSubscription.deleteMany({ where: { id: subscription.id } });

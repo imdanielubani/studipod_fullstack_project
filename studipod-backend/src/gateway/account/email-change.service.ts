@@ -24,6 +24,7 @@ import {
   emailUnchanged,
   noEmailChange,
 } from './account.errors';
+import { forgetPushOfEndedSessions } from '../../modules/push-notifications/session-push-subscriptions';
 import { pendingEmailView, type PendingEmailView } from './account-details.service';
 
 const UNIQUE_VIOLATION = 'P2002';
@@ -175,6 +176,7 @@ export class EmailChangeService {
           },
           data: { revokedAt: now, revokedReason: ACCOUNT_SESSION_REVOKED_REASONS.emailChanged },
         });
+        await forgetPushOfEndedSessions(tx, user.id, { includeUnlinked: true });
         return ended.count;
       });
     } catch (error: unknown) {

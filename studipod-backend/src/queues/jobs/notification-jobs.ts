@@ -18,6 +18,8 @@ export const NOTIFICATION_JOBS = {
   dataExport: 'data-export',
   /** Hourly: build lost requests and delete files whose 7 days are up. */
   dataExportSweep: 'data-export-sweep',
+  /** An administrator's announcement: one batch of people per job. */
+  announcement: 'announcement',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
 
@@ -60,6 +62,16 @@ export interface DataExportJob {
 
 export const dataExportJobId = (exportId: string): string =>
   `${NOTIFICATION_JOBS.dataExport}:${exportId}`;
+
+/** One batch of an announcement; the worker reads where it stopped from the row. */
+export interface AnnouncementJob {
+  readonly announcementId: string;
+  /** The last person of the previous batch (none for the first), for the job id. */
+  readonly after?: string;
+}
+
+export const announcementJobId = (job: AnnouncementJob): string =>
+  `${NOTIFICATION_JOBS.announcement}:${job.announcementId}:${job.after ?? 'start'}`;
 
 export type EmptyJob = Record<string, never>;
 

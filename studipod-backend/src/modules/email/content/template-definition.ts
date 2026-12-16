@@ -35,7 +35,9 @@ export type TemplateGroup =
   | 'Changes to candidate accounts'
   | 'Safety and moderation'
   | 'Messages and sessions'
-  | 'Reminders';
+  | 'Partners'
+  | 'Reminders'
+  | 'Announcements';
 
 /** The finished words of one email: the subject plus what the layout shows. */
 export interface ComposedCopy extends EmailDocument {

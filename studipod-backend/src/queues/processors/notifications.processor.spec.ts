@@ -1,6 +1,7 @@
 import type { PrismaService } from '../../database/prisma.service';
 import type { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
 import type { DataExportBuilder } from '../../modules/data-export/data-export-builder.service';
+import type { AnnouncementSender } from '../../modules/notifications/announcement-sender.service';
 import {
   RetryableDeliveryError,
   type NotificationDispatcher,
@@ -25,7 +26,11 @@ function setup(session: unknown = null) {
     build: jest.fn(() => Promise.resolve('ready')),
     sweep: jest.fn(() => Promise.resolve({ built: 0, expired: 2 })),
   };
+  const announcements = {
+    sendBatch: jest.fn(() => Promise.resolve({ status: 'sent', reached: 3, created: 3 })),
+  };
   const prisma = {
+    userBlock: { count: jest.fn(() => Promise.resolve(0)) },
     studySession: { findUnique: jest.fn(() => Promise.resolve(session)) },
     notificationDelivery: { deleteMany: jest.fn(() => Promise.resolve({ count: 3 })) },
     notification: { deleteMany: jest.fn(() => Promise.resolve({ count: 2 })) },
@@ -40,8 +45,18 @@ function setup(session: unknown = null) {
     producer as unknown as NotificationsProducer,
     verifyReminders as unknown as VerificationRemindersService,
     dataExports as unknown as DataExportBuilder,
+    announcements as unknown as AnnouncementSender,
   );
-  return { processor, dispatcher, notifications, producer, prisma, verifyReminders, dataExports };
+  return {
+    processor,
+    dispatcher,
+    notifications,
+    producer,
+    prisma,
+    verifyReminders,
+    dataExports,
+    announcements,
+  };
 }
 
 function job(
@@ -88,6 +103,43 @@ describe('NotificationsProcessor', () => {
     await expect(processor.process(current)).rejects.toBeInstanceOf(RetryableDeliveryError);
     const [saved] = (current.updateData as jest.Mock).mock.calls[0] as [{ deliveryId: string }];
     expect(saved.deliveryId).toBe('d9');
+  });
+
+  it('drops a partner notice when either person blocked the other since', async () => {
+    const { processor, dispatcher, prisma } = setup();
+    prisma.userBlock.count.mockResolvedValueOnce(1);
+    const data: DeliverJob = {
+      notificationKey: 'partner.request-received',
+      userId: 'u1',
+      ref: { requestId: 'r1', actorId: 'u2' },
+      channels: ['push'],
+    };
+    await expect(processor.process(job(data))).resolves.toEqual({ status: 'skipped' });
+    expect(dispatcher.deliver).not.toHaveBeenCalled();
+
+    await processor.process(job(data));
+    expect(dispatcher.deliver).toHaveBeenCalledWith(
+      { key: 'partner.request-received', userId: 'u1', ref: data.ref, channel: 'push' },
+      false,
+    );
+  });
+
+  it('sends an announcement batch', async () => {
+    const { processor, announcements } = setup();
+    const now = new Date('2026-12-16T10:00:00Z');
+    await expect(
+      processor.process(
+        {
+          name: 'announcement',
+          data: { announcementId: 'a1' },
+          attemptsMade: 0,
+          opts: {},
+          updateData: jest.fn(),
+        },
+        now,
+      ),
+    ).resolves.toEqual({ status: 'sent', reached: 3, created: 3 });
+    expect(announcements.sendBatch).toHaveBeenCalledWith('a1', now);
   });
 
   it('sends a session reminder (in-app now, push and email queued) while still booked', async () => {

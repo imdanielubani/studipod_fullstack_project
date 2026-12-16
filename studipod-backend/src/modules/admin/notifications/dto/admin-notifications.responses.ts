@@ -39,6 +39,12 @@ export class TemplatePageDoc {
   @ApiProperty({ example: 14 }) total!: number;
   @ApiProperty({ example: 1 }) page!: number;
   @ApiProperty({ example: 20 }) pageSize!: number;
+  @ApiProperty({
+    example: false,
+    description:
+      'False while the API has no VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT): every push is skipped as not-set-up. The keys themselves are never returned.',
+  })
+  pushAvailable!: boolean;
 }
 
 class TemplateFieldDoc {
@@ -145,4 +151,64 @@ export class ReminderRulesDoc {
   @ApiProperty({ type: SessionRuleDoc }) session!: SessionRuleDoc;
   @ApiProperty({ type: InactivityRuleDoc }) inactivity!: InactivityRuleDoc;
   @ApiProperty({ type: BillingRuleDoc }) billing!: BillingRuleDoc;
+}
+
+class ChannelCountsDoc {
+  @ApiProperty({ example: 812 }) delivered!: number;
+  @ApiProperty({ example: 40, description: 'Turned off by the person, quiet hours, no device…' })
+  skipped!: number;
+  @ApiProperty({ example: 2 }) failed!: number;
+}
+
+class AnnouncementCountsDoc {
+  @ApiProperty({ example: 1204, description: 'In-app notices created.' }) inApp!: number;
+  @ApiProperty({ type: ChannelCountsDoc, description: 'From the delivery log (30 days).' })
+  push!: ChannelCountsDoc;
+  @ApiProperty({ type: ChannelCountsDoc, description: 'From the delivery log (30 days).' })
+  email!: ChannelCountsDoc;
+}
+
+export class AnnouncementDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'New: study groups' }) title!: string;
+  @ApiProperty({ example: 'Create a study group for your exam and invite your partners.' })
+  body!: string;
+  @ApiProperty({ example: true }) push!: boolean;
+  @ApiProperty({ example: false }) email!: boolean;
+  @ApiProperty({ enum: ['queued', 'sending', 'sent', 'failed'] }) status!: string;
+  @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: AT,
+    description: 'When the last batch went.',
+  })
+  sentAt!: string | null;
+  @ApiProperty({ type: ChangedByDoc, nullable: true }) createdBy!: ChangedByDoc | null;
+  @ApiProperty({ type: AnnouncementCountsDoc }) counts!: AnnouncementCountsDoc;
+}
+
+export class AnnouncementPageDoc {
+  @ApiProperty({ type: [AnnouncementDoc] }) items!: AnnouncementDoc[];
+  @ApiProperty({ example: 3 }) total!: number;
+  @ApiProperty({ example: 1 }) page!: number;
+  @ApiProperty({ example: 20 }) pageSize!: number;
+  @ApiProperty({ example: 1204, description: 'Active candidates an announcement would reach now.' })
+  audience!: number;
+  @ApiProperty({ example: false, description: 'False while push isn’t set up on the API.' })
+  pushAvailable!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'When the next announcement may be sent (one every 10 minutes); null for now.',
+  })
+  nextAllowedAt!: string | null;
+}
+
+export class AnnouncementChallengeDoc {
+  @ApiProperty({ example: ID, description: 'Send it back with the code.' }) challengeId!: string;
+  @ApiProperty({ example: 'd••••@studipod.com' }) maskedEmail!: string;
+  @ApiProperty({ example: AT }) codeExpiresAt!: string;
+  @ApiProperty({ example: AT }) resendAvailableAt!: string;
 }

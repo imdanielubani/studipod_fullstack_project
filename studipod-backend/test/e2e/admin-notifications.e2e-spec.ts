@@ -1,5 +1,6 @@
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { LightMyRequestResponse } from 'fastify';
+import { AnnouncementSender } from '../../src/modules/notifications/announcement-sender.service';
 import { NOTIFICATION_CATALOGUE } from '../../src/modules/notifications/notification-catalogue';
 import { NotificationSettingsStore } from '../../src/modules/notifications/notification-settings.store';
 import {
@@ -576,6 +577,150 @@ describe('Admin notifications permissions', () => {
   });
 });
 
+function actionCode(email: string): string {
+  const code = t.email
+    .to(email)
+    .map((message) => /to confirm .+ is (\d{6})\./.exec(message.text)?.[1])
+    .filter((value): value is string => value !== undefined)
+    .at(-1);
+  if (!code) throw new Error(`No confirmation code was emailed to ${email}`);
+  return code;
+}
+
+interface AnnouncementPage {
+  items: {
+    id: string;
+    title: string;
+    status: string;
+    push: boolean;
+    email: boolean;
+    createdBy: { name: string } | null;
+    counts: { inApp: number; push: { delivered: number }; email: { delivered: number } };
+  }[];
+  total: number;
+  audience: number;
+  pushAvailable: boolean;
+  nextAllowedAt: string | null;
+}
+
+describe('Admin announcements', () => {
+  const ANNOUNCEMENT = {
+    title: 'New: study groups',
+    body: 'Create a study group for your exam and invite your partners.',
+    push: true,
+    email: false,
+  };
+
+  it('says whether push is set up, without any key', async () => {
+    const page = await call('GET', `${BASE}/templates`, token);
+    expect(page.json<{ data: { pushAvailable: boolean } }>().data.pushAvailable).toBe(false);
+    expect(page.body).not.toMatch(/VAPID_PRIVATE|privateKey/i);
+  });
+
+  it('sends one announcement to every active candidate after the emailed code', async () => {
+    const chiamaka = await person('Chiamaka', 'Eze');
+    const blocked = await person('Blocked', 'Person');
+    await t.prisma.user.update({ where: { id: blocked }, data: { status: 'BLOCKED' } });
+
+    const empty = data<AnnouncementPage>(await call('GET', `${BASE}/announcements`, token));
+    expect(empty).toMatchObject({
+      items: [],
+      total: 0,
+      audience: 1,
+      pushAvailable: false,
+      nextAllowedAt: null,
+    });
+
+    const started = await call('POST', `${BASE}/announcements`, token, ANNOUNCEMENT);
+    expect(started.statusCode).toBe(201);
+    const { challengeId, maskedEmail } = data<{ challengeId: string; maskedEmail: string }>(
+      started,
+    );
+    expect(maskedEmail).toBe('g••••@studipod.com');
+    // Nothing is listed or sent before the code.
+    expect(data<AnnouncementPage>(await call('GET', `${BASE}/announcements`, token)).total).toBe(0);
+
+    const wrong = await call('POST', `${BASE}/announcements/${challengeId}/confirm`, token, {
+      code: actionCode(ADMIN) === '000000' ? '111111' : '000000',
+    });
+    expect(wrong.statusCode).toBe(400);
+    expect(errorOf(wrong)).toMatchObject({
+      code: 'CODE_INCORRECT',
+      meta: { attemptsRemaining: 4 },
+    });
+
+    const confirmed = await call('POST', `${BASE}/announcements/${challengeId}/confirm`, token, {
+      code: actionCode(ADMIN),
+    });
+    expect(confirmed.statusCode).toBe(202);
+    expect(data<{ status: string; title: string }>(confirmed)).toMatchObject({
+      status: 'queued',
+      title: ANNOUNCEMENT.title,
+    });
+
+    // The worker's batch: in-app for the active candidate only, push queued.
+    await t.app.get(AnnouncementSender, { strict: false }).sendBatch(challengeId);
+    const notices = await t.prisma.notification.findMany({
+      where: { type: 'account.announcement' },
+    });
+    expect(notices.map((notice) => notice.userId)).toEqual([chiamaka]);
+
+    const listed = data<AnnouncementPage>(await call('GET', `${BASE}/announcements`, token));
+    expect(listed.total).toBe(1);
+    expect(listed.items[0]).toMatchObject({
+      title: ANNOUNCEMENT.title,
+      status: 'sent',
+      push: true,
+      email: false,
+      createdBy: { name: 'Daniel Ubani' },
+      counts: { inApp: 1 },
+    });
+    expect(listed.nextAllowedAt).not.toBeNull();
+
+    // One every 10 minutes.
+    const tooSoon = await call('POST', `${BASE}/announcements`, token, ANNOUNCEMENT);
+    expect(tooSoon.statusCode).toBe(409);
+    expect(errorOf(tooSoon).code).toBe('notifications.announcement_too_soon');
+
+    const actions = await t.prisma.auditLog.findMany({
+      where: { action: { startsWith: 'admin.notifications.announcement' } },
+      select: { action: true },
+    });
+    expect(actions.map((row) => row.action).sort()).toEqual([
+      'admin.notifications.announcement_code_failed',
+      'admin.notifications.announcement_code_sent',
+      'admin.notifications.announcement_sent',
+    ]);
+  });
+
+  it('checks the words and needs notifications.announce', async () => {
+    for (const body of [
+      { ...ANNOUNCEMENT, title: 'x'.repeat(51) },
+      { ...ANNOUNCEMENT, body: 'x'.repeat(121) },
+      { ...ANNOUNCEMENT, title: '   ' },
+      { title: 'Hi', body: 'There' },
+    ]) {
+      const response = await call('POST', `${BASE}/announcements`, token, body);
+      expect(response.statusCode).toBe(400);
+      expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+    }
+    const expired = await call(
+      'POST',
+      `${BASE}/announcements/0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e/confirm`,
+      token,
+      { code: '123456' },
+    );
+    expect(expired.statusCode).toBe(410);
+
+    const role = await roleWith('notification-viewer', ['notifications.view']);
+    await seedAdministrator(t, { email: VIEWER, password: PASSWORD, roles: [role] });
+    const viewer = await signIn(VIEWER);
+    expect((await call('GET', `${BASE}/announcements`, viewer)).statusCode).toBe(200);
+    const refused = await call('POST', `${BASE}/announcements`, viewer, ANNOUNCEMENT);
+    expect(refused.statusCode).toBe(403);
+  });
+});
+
 describe('Admin notifications in the OpenAPI document', () => {
   it('documents every endpoint under its tag', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
@@ -590,6 +735,9 @@ describe('Admin notifications in the OpenAPI document', () => {
       '/api/v1/admin/notifications/deliveries/{id}/send-again': ['post'],
       '/api/v1/admin/notifications/reminder-rules': ['get'],
       '/api/v1/admin/notifications/reminder-rules/{key}': ['put'],
+      '/api/v1/admin/notifications/announcements': ['get', 'post'],
+      '/api/v1/admin/notifications/announcements/{challengeId}/resend-code': ['post'],
+      '/api/v1/admin/notifications/announcements/{challengeId}/confirm': ['post'],
     };
     for (const [path, methods] of Object.entries(expected)) {
       for (const method of methods) {

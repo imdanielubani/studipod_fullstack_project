@@ -13,15 +13,41 @@ import {
 import { TEMPLATE_LIMITS } from './notifications.constants';
 
 describe('notification catalogue', () => {
-  it('has the 18 contract keys, each once', () => {
+  it('has the 21 contract keys, each once', () => {
     expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
-    expect(new Set(NOTIFICATION_KEYS).size).toBe(18);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(21);
   });
 
   it('opens group notifications on the group chat, the invitations or the group', () => {
     expect(hrefFor('group.message', { conversationId: 'c1' })).toBe('/messages/c1');
     expect(hrefFor('group.invited', { groupId: 'g1' })).toBe('/groups?tab=invitations');
     expect(hrefFor('group.suspended', { groupId: 'g1' })).toBe('/groups/g1');
+  });
+
+  it('opens partner requests on Find partners and announcements on Notifications', () => {
+    expect(hrefFor('partner.request-received', { requestId: 'r1' })).toBe('/partners?tab=requests');
+    expect(hrefFor('partner.request-accepted', { requestId: 'r1' })).toBe('/partners?tab=partners');
+    expect(hrefFor('account.announcement', { announcementId: 'a1' })).toBe('/notifications');
+  });
+
+  it('keeps partner push words to the name only, for the lock screen', () => {
+    for (const key of ['partner.request-received', 'partner.request-accepted'] as const) {
+      const push = getEntry(key).defaults.push;
+      const fields = [...`${push?.title ?? ''} ${push?.body ?? ''}`.matchAll(/\{\{(\w+)\}\}/g)];
+      expect(fields.map((match) => match[1])).toEqual(['partnerName']);
+      expect(getEntry(key).group).toBe('partners');
+    }
+  });
+
+  it('renders announcements from their own words', () => {
+    const entry = getEntry('account.announcement');
+    const copy = renderCopy(entry, entry.defaults.inApp ?? { title: '', body: '' }, {
+      announcementTitle: 'New: study groups',
+      announcementBody: 'Create a group for your exam.',
+    });
+    expect(copy).toEqual({ title: 'New: study groups', body: 'Create a group for your exam.' });
+    expect(entry.group).toBe('announcements');
+    expect(entry.isAlwaysOn).toBe(false);
   });
 
   it('keeps every default within the channel limits and uses only known fields', () => {

@@ -292,6 +292,42 @@ export class NotificationEvents {
     });
   }
 
+  // Partners
+
+  /**
+   * A partner request was sent (`partner.request-received` to the recipient) or accepted
+   * (`partner.request-accepted` to the sender). In-app here, push and email through the
+   * worker (preferences, quiet hours and the account checks apply there). Nothing when
+   * either person blocked the other, or when the person told isn't active (safety-only and
+   * deletion-only). Declined, withdrawn and expired requests are private: no notice.
+   */
+  async partnerRequestChanged(change: {
+    readonly key: Extract<NotificationKey, 'partner.request-received' | 'partner.request-accepted'>;
+    readonly requestId: string;
+    readonly actorId: string;
+    readonly recipientId: string;
+  }): Promise<void> {
+    await this.safely(change.key, async () => {
+      const { key, requestId, actorId, recipientId } = change;
+      if (actorId === recipientId) return;
+      const [recipient, blocks] = await Promise.all([
+        this.prisma.user.findUnique({ where: { id: recipientId }, select: { status: true } }),
+        this.prisma.userBlock.count({
+          where: {
+            OR: [
+              { blockerId: actorId, blockedId: recipientId },
+              { blockerId: recipientId, blockedId: actorId },
+            ],
+          },
+        }),
+      ]);
+      if (recipient?.status !== 'ACTIVE' || blocks > 0) return;
+      const ref = { requestId, actorId };
+      await this.notifications.create(recipientId, key, ref);
+      await this.producer.deliver({ notificationKey: key, userId: recipientId, ref });
+    });
+  }
+
   // Sessions
 
   async sessionChanged(sessionId: string, change: SessionChange): Promise<void> {

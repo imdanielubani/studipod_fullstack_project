@@ -23,12 +23,29 @@ export interface PushTarget {
   readonly auth: string;
 }
 
-/** What the service worker receives: the words and the path to open. */
+/** A button on the notification: it only opens a page of the webapp (the worker holds no token). */
+export interface PushAction {
+  /** reply | join | view: the webapp's service worker gives each its label. */
+  readonly action: PushActionKind;
+  /** A path on the webapp, e.g. `/messages/<id>`. */
+  readonly href: string;
+}
+
+export const PUSH_ACTION_KINDS = ['reply', 'join', 'view'] as const;
+export type PushActionKind = (typeof PUSH_ACTION_KINDS)[number];
+
+/**
+ * What the service worker receives: the words, the path to open, and optionally the unread
+ * count for the app icon's badge and buttons that open a page. Nothing else personal.
+ */
 export interface PushPayload {
   readonly title: string;
   readonly body: string;
   readonly href: string;
   readonly tag: string;
+  /** Unread in-app notifications, for the number on the installed app's icon. */
+  readonly badgeCount?: number;
+  readonly actions?: readonly PushAction[];
 }
 
 export type PushResult = 'sent' | 'gone';

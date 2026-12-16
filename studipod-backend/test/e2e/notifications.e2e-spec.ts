@@ -125,6 +125,8 @@ describe('Notifications', () => {
       ['GET', '/notifications'],
       ['GET', '/notifications/unread-count'],
       ['POST', '/notifications/read'],
+      ['DELETE', '/notifications'],
+      ['DELETE', '/notifications/0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e'],
       ['GET', '/notifications/preferences'],
       ['PATCH', '/notifications/preferences'],
       ['POST', '/notifications/push-subscriptions'],
@@ -270,6 +272,67 @@ describe('Notifications', () => {
   });
 });
 
+describe('Deleting notifications', () => {
+  it('deletes one of my notifications, and only mine', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const daniel = await candidate('Daniel', 'Ubani');
+    const first = await notifications.create(chiamaka.id, 'session.cancelled', {});
+    await notifications.create(chiamaka.id, 'moderation.notice', {});
+    expect(await unreadCount(chiamaka)).toBe(2);
+
+    const theirs = await call('DELETE', `/notifications/${first?.id}`, daniel.token);
+    expect(theirs.statusCode).toBe(404);
+    expect(errorOf(theirs).code).toBe('notifications.not_found');
+
+    const removed = await call('DELETE', `/notifications/${first?.id}`, chiamaka.token);
+    expect(removed.statusCode).toBe(204);
+    const left = await page(chiamaka);
+    expect(left.items.map((item) => item.id)).not.toContain(first?.id);
+    expect(left.unreadCount).toBe(1);
+
+    const again = await call('DELETE', `/notifications/${first?.id}`, chiamaka.token);
+    expect(again.statusCode).toBe(404);
+    const malformed = await call('DELETE', '/notifications/not-an-id', chiamaka.token);
+    expect(malformed.statusCode).toBe(400);
+  });
+
+  it('clears every notification up to the time given, read or not', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const daniel = await candidate('Daniel', 'Ubani');
+    await notifications.create(daniel.id, 'session.cancelled', {});
+    const old = await notifications.create(chiamaka.id, 'session.cancelled', {});
+    await notifications.create(chiamaka.id, 'moderation.notice', {});
+    await call('POST', '/notifications/read', chiamaka.token, { ids: [old?.id] });
+    const upTo = (await page(chiamaka)).items[0]?.createdAt ?? '';
+    // One arrives while the confirmation is open: it stays.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const newer = await notifications.create(chiamaka.id, 'session.cancelled', {});
+
+    const cleared = await call(
+      'DELETE',
+      `/notifications?upTo=${encodeURIComponent(upTo)}`,
+      chiamaka.token,
+    );
+    expect(cleared.statusCode).toBe(200);
+    expect(data<{ deleted: number; unreadCount: number }>(cleared)).toEqual({
+      deleted: 2,
+      unreadCount: 1,
+    });
+    expect((await page(chiamaka)).items.map((item) => item.id)).toEqual([newer?.id]);
+    // Nobody else's notifications are touched.
+    expect((await page(daniel)).items).toHaveLength(1);
+
+    const all = await call('DELETE', '/notifications', chiamaka.token);
+    expect(data<{ deleted: number; unreadCount: number }>(all)).toEqual({
+      deleted: 1,
+      unreadCount: 0,
+    });
+    const bad = await call('DELETE', '/notifications?upTo=yesterday', chiamaka.token);
+    expect(bad.statusCode).toBe(400);
+    expect(errorOf(bad).code).toBe('VALIDATION_FAILED');
+  });
+});
+
 describe('Notification preferences', () => {
   it('starts with everything on, account locked, no quiet hours and push not set up', async () => {
     const chiamaka = await candidate('Chiamaka', 'Eze');
@@ -279,7 +342,9 @@ describe('Notification preferences', () => {
       groups: [
         { group: 'messages', email: true, push: true, canChange: true },
         { group: 'sessions', email: true, push: true, canChange: true },
+        { group: 'partners', email: true, push: true, canChange: true },
         { group: 'reminders', email: true, push: true, canChange: true },
+        { group: 'announcements', email: true, push: true, canChange: true },
         { group: 'account', email: true, push: true, canChange: false },
       ],
       quietHours: null,
@@ -304,7 +369,7 @@ describe('Notification preferences', () => {
       push: true,
       canChange: true,
     });
-    expect(view.groups[2]).toEqual({
+    expect(view.groups.find((item) => item.group === 'reminders')).toEqual({
       group: 'reminders',
       email: true,
       push: false,
@@ -381,7 +446,8 @@ describe('Notifications in the OpenAPI document', () => {
   it('documents every endpoint under its tag, with its errors', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const expected: Record<string, string[]> = {
-      '/api/v1/notifications': ['get'],
+      '/api/v1/notifications': ['get', 'delete'],
+      '/api/v1/notifications/{id}': ['delete'],
       '/api/v1/notifications/unread-count': ['get'],
       '/api/v1/notifications/read': ['post'],
       '/api/v1/notifications/preferences': ['get', 'patch'],

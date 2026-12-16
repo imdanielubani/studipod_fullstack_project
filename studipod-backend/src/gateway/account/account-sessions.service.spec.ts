@@ -58,7 +58,10 @@ describe('orderDevices', () => {
 
 describe('AccountSessionsService', () => {
   function setup(count = 1) {
-    const prisma = { userSession: { updateMany: jest.fn(() => Promise.resolve({ count })) } };
+    const prisma = {
+      userSession: { updateMany: jest.fn(() => Promise.resolve({ count })) },
+      pushSubscription: { deleteMany: jest.fn(() => Promise.resolve({ count: 1 })) },
+    };
     const audit = { recordSafely: jest.fn(() => Promise.resolve()) };
     const service = new AccountSessionsService(
       prisma as unknown as PrismaService,
@@ -80,6 +83,10 @@ describe('AccountSessionsService', () => {
     expect(prisma.userSession.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: SESSION_ID, userId: 'u1', revokedAt: null } }),
     );
+    // That device stops getting push.
+    expect(prisma.pushSubscription.deleteMany).toHaveBeenCalledWith({
+      where: { sessionId: SESSION_ID, userId: 'u1' },
+    });
   });
 
   it('says so when the device is already logged out or the id is not one', async () => {
@@ -97,5 +104,11 @@ describe('AccountSessionsService', () => {
     expect(prisma.userSession.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'u1', revokedAt: null, id: { not: 'current' } } }),
     );
+    expect(prisma.pushSubscription.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        OR: [{ session: { is: { revokedAt: { not: null } } } }, { sessionId: null }],
+      },
+    });
   });
 });

@@ -152,6 +152,67 @@ const examDay = accountEmail({
   reason: SETTINGS_REASON,
 });
 
+const PARTNERS_LINK = 'https://app.studipod.com/partners';
+
+const partnerRequest = accountEmail({
+  key: 'candidate.partner-request',
+  name: 'Partner request',
+  description:
+    'Sent when someone asks the candidate to be their study partner. Never between people who blocked each other.',
+  group: 'Partners',
+  eyebrow: 'Find partners',
+  variables: [partnerName],
+  subject: '{{partnerName}} wants to be your study partner',
+  heading: 'New partner request',
+  body: '{{partnerName}} wants to be your study partner on StudiPod.\n\nOpen Find partners › Requests to see their profile and accept or decline. Requests expire after 7 days, and declining is private.',
+  buttonLabel: 'See the request',
+  sample: { partnerName: 'Daniel Ubani', link: `${PARTNERS_LINK}?tab=requests` },
+  reason: SETTINGS_REASON,
+});
+
+const partnerAccepted = accountEmail({
+  key: 'candidate.partner-accepted',
+  name: 'Partner request accepted',
+  description: 'Sent when someone accepts the candidate’s partner request.',
+  group: 'Partners',
+  eyebrow: 'Find partners',
+  variables: [partnerName],
+  subject: '{{partnerName}} accepted your partner request',
+  heading: 'You have a new study partner',
+  body: '{{partnerName}} accepted your partner request. You can now message them and book study sessions together.',
+  buttonLabel: 'Open My partners',
+  sample: { partnerName: 'Daniel Ubani', link: `${PARTNERS_LINK}?tab=partners` },
+  reason: SETTINGS_REASON,
+});
+
+const announcement = accountEmail({
+  key: 'candidate.announcement',
+  name: 'Announcement',
+  description:
+    'Sent when an administrator sends an announcement with email (Notifications › Announcements). The title and message come from the announcement.',
+  group: 'Announcements',
+  eyebrow: 'News from StudiPod',
+  variables: [
+    variable('announcementTitle', 'Announcement title', 'New: study groups'),
+    variable(
+      'announcementBody',
+      'Announcement message',
+      'Create a study group for your exam and invite your partners.',
+    ),
+  ],
+  subject: '{{announcementTitle}}',
+  heading: '{{announcementTitle}}',
+  body: '{{announcementBody}}',
+  buttonLabel: 'Open StudiPod',
+  sample: {
+    announcementTitle: 'New: study groups',
+    announcementBody: 'Create a study group for your exam and invite your partners.',
+    link: 'https://app.studipod.com/notifications',
+  },
+  reason:
+    'You are receiving this email because email is on for news from StudiPod in your settings. You can change it in Settings › Notifications.',
+});
+
 export const NOTIFICATION_EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   newMessage,
   sessionRequest,
@@ -163,4 +224,7 @@ export const NOTIFICATION_EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   sessionMissed,
   comeBack,
   examDay,
+  partnerRequest,
+  partnerAccepted,
+  announcement,
 ];

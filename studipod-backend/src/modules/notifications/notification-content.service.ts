@@ -43,6 +43,8 @@ export interface ContentLookups {
   readonly timeZones: ReadonlyMap<string, string | null>;
   /** Study group names by id. */
   readonly groups?: ReadonlyMap<string, string>;
+  /** Administrator announcements by id: their title and message. */
+  readonly announcements?: ReadonlyMap<string, { readonly title: string; readonly body: string }>;
 }
 
 const PERSON_SELECT = {
@@ -102,7 +104,10 @@ export class NotificationContentService {
     const sessions = new Set<string>();
     const messages = new Set<string>();
     const groups = new Set<string>();
+    const announcements = new Set<string>();
     for (const item of items) {
+      const announcementId = str(item.data.announcementId);
+      if (announcementId) announcements.add(announcementId);
       const groupId = str(item.data.groupId);
       if (groupId) groups.add(groupId);
       people.add(item.userId);
@@ -114,43 +119,57 @@ export class NotificationContentService {
       if (messageId) messages.add(messageId);
     }
     const readers = [...new Set(items.map((item) => item.userId))];
-    const [personRows, sessionRows, messageRows, onboarding, groupRows] = await Promise.all([
-      this.prisma.user.findMany({ where: { id: { in: [...people] } }, select: PERSON_SELECT }),
-      sessions.size === 0
-        ? Promise.resolve([])
-        : this.prisma.studySession.findMany({
-            where: { id: { in: [...sessions] } },
-            select: { id: true, title: true, startsAt: true, pendingStartsAt: true, minutes: true },
-          }),
-      messages.size === 0
-        ? Promise.resolve([])
-        : this.prisma.message.findMany({
-            where: { id: { in: [...messages] } },
-            select: {
-              id: true,
-              body: true,
-              removedAt: true,
-              deletedAt: true,
-              attachment: { select: { kind: true, fileName: true } },
-            },
-          }),
-      this.prisma.candidateOnboarding.findMany({
-        where: { userId: { in: readers } },
-        select: { userId: true, answers: true },
-      }),
-      groups.size === 0
-        ? Promise.resolve([])
-        : this.prisma.studyGroup.findMany({
-            where: { id: { in: [...groups] } },
-            select: { id: true, name: true },
-          }),
-    ]);
+    const [personRows, sessionRows, messageRows, onboarding, groupRows, announcementRows] =
+      await Promise.all([
+        this.prisma.user.findMany({ where: { id: { in: [...people] } }, select: PERSON_SELECT }),
+        sessions.size === 0
+          ? Promise.resolve([])
+          : this.prisma.studySession.findMany({
+              where: { id: { in: [...sessions] } },
+              select: {
+                id: true,
+                title: true,
+                startsAt: true,
+                pendingStartsAt: true,
+                minutes: true,
+              },
+            }),
+        messages.size === 0
+          ? Promise.resolve([])
+          : this.prisma.message.findMany({
+              where: { id: { in: [...messages] } },
+              select: {
+                id: true,
+                body: true,
+                removedAt: true,
+                deletedAt: true,
+                attachment: { select: { kind: true, fileName: true } },
+              },
+            }),
+        this.prisma.candidateOnboarding.findMany({
+          where: { userId: { in: readers } },
+          select: { userId: true, answers: true },
+        }),
+        groups.size === 0
+          ? Promise.resolve([])
+          : this.prisma.studyGroup.findMany({
+              where: { id: { in: [...groups] } },
+              select: { id: true, name: true },
+            }),
+        announcements.size === 0
+          ? Promise.resolve([])
+          : this.prisma.announcement.findMany({
+              where: { id: { in: [...announcements] } },
+              select: { id: true, title: true, body: true },
+            }),
+      ]);
     return {
       people: new Map(personRows.map((row) => [row.id, row])),
       sessions: new Map(sessionRows.map((row) => [row.id, row])),
       messages: new Map(messageRows.map((row) => [row.id, row])),
       timeZones: new Map(onboarding.map((row) => [row.userId, timeZoneOf(row.answers)])),
       groups: new Map(groupRows.map((row) => [row.id, row.name])),
+      announcements: new Map(announcementRows.map((row) => [row.id, row])),
     };
   }
 
@@ -192,6 +211,12 @@ export class NotificationContentService {
     const groupId = str(item.data.groupId);
     const groupName = groupId ? lookups.groups?.get(groupId) : undefined;
     if (groupName) data.groupName = groupName;
+    const announcementId = str(item.data.announcementId);
+    const announcement = announcementId ? lookups.announcements?.get(announcementId) : undefined;
+    if (announcement) {
+      data.announcementTitle = announcement.title;
+      data.announcementBody = announcement.body;
+    }
     const count = item.data.count;
     if (typeof count === 'number' || typeof count === 'string') data.count = String(count);
     return { data, actor };

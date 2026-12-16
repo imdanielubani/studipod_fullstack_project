@@ -100,7 +100,10 @@ function setup(
           quietHours: options.quietHours ?? null,
         }),
     } as unknown as NotificationPreferencesService,
-    { create: jest.fn() } as unknown as NotificationsService,
+    {
+      create: jest.fn(),
+      unreadCount: jest.fn(() => Promise.resolve(2)),
+    } as unknown as NotificationsService,
     log as unknown as NotificationDeliveryLog,
     push,
     {} as EmailContentService,
@@ -140,9 +143,34 @@ describe('NotificationDispatcher push', () => {
       body: 'Pharmacology is booked',
       href: '/sessions',
       tag: 'ses1',
+      badgeCount: 2,
     });
     expect(options).toMatchObject({ vapidDetails: { publicKey: 'public-key' } });
     expect(log.update).toHaveBeenLastCalledWith('d1', { status: 'delivered', reason: null });
+  });
+
+  it('only sends to browsers whose sign-in is still live', async () => {
+    const { dispatcher, prisma } = setup();
+    await dispatcher.deliver(INPUT, false);
+    expect(prisma.pushSubscription.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'u1',
+          OR: [{ sessionId: null }, { session: { is: { revokedAt: null } } }],
+        },
+      }),
+    );
+  });
+
+  it('adds a Join button that opens the session to a reminder', async () => {
+    const { dispatcher, sendNotification } = setup();
+    const sessionId = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
+    await dispatcher.deliver({ ...INPUT, key: 'session.reminder', ref: { sessionId } }, false);
+    const payload = JSON.parse(
+      (sendNotification.mock.calls[0] as unknown as [unknown, string])[1],
+    ) as { actions: unknown; badgeCount: number };
+    expect(payload.actions).toEqual([{ action: 'join', href: `/sessions/${sessionId}` }]);
+    expect(payload.badgeCount).toBe(2);
   });
 
   it('skips with not-set-up while the VAPID keys are missing', async () => {

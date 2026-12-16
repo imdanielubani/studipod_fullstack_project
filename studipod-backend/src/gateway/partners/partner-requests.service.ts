@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { Prisma } from '../../database/prisma/generated/client';
+import { Prisma, type ConnectionRequest } from '../../database/prisma/generated/client';
 import { MatchingPoolService, orderedPair } from '../../modules/matching/matching-pool.service';
+import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { SendRequestDto } from './dto/partners.dto';
 import {
   alreadyConnected,
@@ -52,6 +53,7 @@ export class PartnerRequestsService {
     private readonly pool: MatchingPoolService,
     private readonly context: PartnersContextService,
     private readonly discover: PartnersDiscoverService,
+    private readonly events: NotificationEvents,
   ) {}
 
   async send(userId: string, body: SendRequestDto): Promise<SentRequestView> {
@@ -86,8 +88,9 @@ export class PartnerRequestsService {
       await this.prisma.matchingEvent.create({ data: { userId, kind: 'LIMIT_REACHED' } });
       throw limitReached(allowance);
     }
+    let created: ConnectionRequest;
     try {
-      const created = await this.prisma.connectionRequest.create({
+      created = await this.prisma.connectionRequest.create({
         data: {
           senderId: userId,
           recipientId: body.recipientId,
@@ -97,16 +100,23 @@ export class PartnerRequestsService {
           expiresAt: new Date(now.getTime() + settings.requestExpiryDays * DAY_MS),
         },
       });
-      return {
-        ...dates(created),
-        candidate: personSummary(found.member, created.matchPercent, ctx),
-      };
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw alreadyRequested();
       }
       throw error;
     }
+    // After the commit; never fails the request.
+    await this.events.partnerRequestChanged({
+      key: 'partner.request-received',
+      requestId: created.id,
+      actorId: userId,
+      recipientId: body.recipientId,
+    });
+    return {
+      ...dates(created),
+      candidate: personSummary(found.member, created.matchPercent, ctx),
+    };
   }
 
   async list(userId: string): Promise<RequestsView> {
@@ -156,11 +166,18 @@ export class PartnerRequestsService {
         existing ?? tx.partnership.create({ data: { userAId, userBId, requestId: request.id } })
       );
     });
+    await this.events.partnerRequestChanged({
+      key: 'partner.request-accepted',
+      requestId: request.id,
+      actorId: userId,
+      recipientId: request.senderId,
+    });
     const [member] = await this.pool.members([request.senderId]);
     if (!member) throw requestNotFound();
     return partnerView(member, partnership.createdAt, request.examId, ctx);
   }
 
+  /** Declining is private: the sender isn't told (no notification). */
   async decline(userId: string, requestId: string): Promise<void> {
     const now = new Date();
     await this.pending(requestId, { recipientId: userId }, now);

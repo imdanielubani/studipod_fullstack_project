@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CloudflareR2Module } from '../../integrations/cloudflare-r2/cloudflare-r2.module';
 import { ChatPresence } from '../../websocket/presence';
 import { EmailModule } from '../email/email.module';
+import { AnnouncementSender } from './announcement-sender.service';
 import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
 import { NotificationContentService } from './notification-content.service';
 import { NotificationDeliveryLog } from './notification-delivery-log';
@@ -27,8 +28,10 @@ import { NotificationsService } from './notifications.service';
     NotificationPreferencesService,
     NotificationEvents,
     NotificationDispatcher,
+    AnnouncementSender,
   ],
   exports: [
+    AnnouncementSender,
     NotificationSettingsStore,
     NotificationContentService,
     NotificationDeliveryLog,

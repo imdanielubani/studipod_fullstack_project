@@ -29,6 +29,9 @@ export const NOTIFICATION_KEYS = [
   'group.invited',
   'group.suspended',
   'group.restored',
+  'partner.request-received',
+  'partner.request-accepted',
+  'account.announcement',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
@@ -43,6 +46,12 @@ export const NOTIFICATION_FIELDS = [
   { key: 'count', label: 'Count', example: '3' },
   { key: 'groupName', label: 'Group name', example: 'Final FRCA, Sep 2027' },
   { key: 'link', label: 'Link', example: 'https://app.studipod.com/sessions' },
+  { key: 'announcementTitle', label: 'Announcement title', example: 'New: study groups' },
+  {
+    key: 'announcementBody',
+    label: 'Announcement message',
+    example: 'Create a study group for your exam and invite your partners.',
+  },
 ] as const;
 export type NotificationFieldKey = (typeof NOTIFICATION_FIELDS)[number]['key'];
 export type NotificationData = Partial<Record<NotificationFieldKey, string>>;
@@ -320,6 +329,45 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
     defaults: both('Group restored', '{{groupName}} is open again. You can write in it.'),
     fallbackBody: 'A study group you are in is open again.',
   },
+  {
+    key: 'partner.request-received',
+    group: 'partners',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Partner request',
+    sentWhen:
+      'Someone asks you to be their study partner. Never between people who blocked each other.',
+    emailTemplate: 'candidate.partner-request',
+    defaults: both('New partner request', '{{partnerName}} wants to be your study partner.'),
+    fallbackBody: 'Open Find partners › Requests to answer.',
+  },
+  {
+    key: 'partner.request-accepted',
+    group: 'partners',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Partner request accepted',
+    sentWhen:
+      'Someone accepts your partner request. Declined, withdrawn and expired requests are private and send nothing.',
+    emailTemplate: 'candidate.partner-accepted',
+    defaults: both(
+      'Partner request accepted',
+      '{{partnerName}} accepted your request. You can message them now.',
+    ),
+    fallbackBody: 'Open Find partners › My partners to say hello.',
+  },
+  {
+    key: 'account.announcement',
+    group: 'announcements',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Announcement',
+    sentWhen:
+      'An administrator sends an announcement to every candidate (Notifications › Announcements). In-app always; push and email when the administrator chose them.',
+    emailTemplate: 'candidate.announcement',
+    defaults: both('{{announcementTitle}}', '{{announcementBody}}'),
+    fallbackBody: 'News from StudiPod.',
+  },
 ];
 
 const BY_KEY = new Map<string, CatalogueEntry>(NOTIFICATION_CATALOGUE.map((e) => [e.key, e]));
@@ -436,5 +484,8 @@ export function hrefFor(key: string, data: Readonly<Record<string, unknown>>): s
   if (key === 'session.requested') return '/sessions?tab=requests';
   if (key.startsWith('session.')) return '/sessions';
   if (key.startsWith('moderation.')) return '/settings/account-standing';
+  if (key === 'partner.request-received') return '/partners?tab=requests';
+  if (key === 'partner.request-accepted') return '/partners?tab=partners';
+  if (key === 'account.announcement') return '/notifications';
   return '/';
 }

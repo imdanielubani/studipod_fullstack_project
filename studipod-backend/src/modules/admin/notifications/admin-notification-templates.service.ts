@@ -17,6 +17,7 @@ import {
   type CatalogueEntry,
 } from '../../notifications/notification-catalogue';
 import { NotificationSettingsStore } from '../../notifications/notification-settings.store';
+import { PushSender } from '../../push-notifications/push-sender';
 import {
   NOTIFICATIONS_AUDIT as AUDIT,
   NOTIFICATION_RULES as RULES,
@@ -68,6 +69,8 @@ export interface TemplatePage {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
+  /** False while the API has no VAPID keys: push is skipped as not-set-up. */
+  readonly pushAvailable: boolean;
 }
 
 export interface TemplatesQuery {
@@ -104,6 +107,7 @@ export class AdminNotificationTemplatesService {
     private readonly emailContent: EmailContentService,
     private readonly mailer: EmailService,
     private readonly audit: AuditLogService,
+    private readonly push: PushSender,
   ) {}
 
   async list(query: TemplatesQuery): Promise<TemplatePage> {
@@ -141,6 +145,7 @@ export class AdminNotificationTemplatesService {
       total: matching.length,
       page,
       pageSize,
+      pushAvailable: this.push.isAvailable(),
     };
   }
 

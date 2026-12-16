@@ -89,6 +89,7 @@ model Administrator {
   notificationTemplates NotificationTemplate[]     @relation("NotificationTemplateEditor")
   notificationSwitches  NotificationSwitch[]       @relation("NotificationSwitchEditor")
   reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
+  announcements         Announcement[]             @relation("AnnouncementSender")
   groupEvents           StudyGroupEvent[]
   groupRemovals         GroupRemoval[]
   groupReportsResolved  GroupReport[]
@@ -521,8 +522,10 @@ model UserSession {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshTokens UserRefreshToken[]
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens     UserRefreshToken[]
+  /// Browsers that turned on push while signed in with this session.
+  pushSubscriptions PushSubscription[]
 
   @@index([userId, createdAt])
   @@map("user_sessions")
@@ -1898,12 +1901,17 @@ model PushSubscription {
   p256dh     String   @db.VarChar(200)
   auth       String   @db.VarChar(100)
   userAgent  String?  @map("user_agent") @db.VarChar(512)
+  /// The sign-in (session) it was saved with; null for rows saved before this was kept.
+  /// Ending that session (log out, sign out a device, password or email change) removes it.
+  sessionId  String?  @map("session_id") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([sessionId])
   @@map("push_subscriptions")
 }
 
@@ -1968,6 +1976,41 @@ model NotificationDelivery {
   @@index([key, channel, createdAt])
   @@index([userId])
   @@map("notification_deliveries")
+}
+
+/// An announcement from an administrator to every active candidate: in-app always, push and
+/// email when chosen. Created waiting for the administrator's emailed code; the worker sends
+/// it in batches once confirmed. Push and email results are in the delivery log.
+model Announcement {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  title             String    @db.VarChar(50)
+  body              String    @db.VarChar(120)
+  push              Boolean   @default(false)
+  email             Boolean   @default(false)
+  /// awaiting-code | queued | sending | sent | failed
+  status            String    @default("awaiting-code") @db.VarChar(16)
+  createdById       String?   @map("created_by_id") @db.Uuid
+  /// The emailed confirmation code (HMAC digest), as for other sensitive admin actions.
+  codeDigest        String    @map("code_digest") @db.VarChar(128)
+  codeExpiresAt     DateTime  @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime  @map("resend_available_at") @db.Timestamptz(3)
+  resendCount       Int       @default(0) @map("resend_count") @db.SmallInt
+  attemptsRemaining Int       @map("attempts_remaining") @db.SmallInt
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(3)
+  confirmedAt       DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  /// The worker's progress: the id of the last person reached (people go in id order).
+  cursor            String?   @db.Uuid
+  /// In-app notices created so far.
+  inAppCount        Int       @default(0) @map("in_app_count")
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy Administrator? @relation("AnnouncementSender", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([confirmedAt])
+  @@index([createdById])
+  @@map("announcements")
 }
 
 /// Reminder rules (admin Notifications › Reminder rules). No row = the defaults in code.

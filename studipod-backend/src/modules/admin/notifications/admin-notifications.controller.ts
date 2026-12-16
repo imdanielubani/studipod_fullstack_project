@@ -29,6 +29,12 @@ import {
   RequirePermissions,
 } from '../../authentication/admin/guards/admin-auth.guard';
 import {
+  AdminAnnouncementsService,
+  type AnnouncementChallenge,
+  type AnnouncementPage,
+  type AnnouncementView,
+} from './admin-announcements.service';
+import {
   AdminNotificationDeliveriesService,
   type DeliveryDetail,
   type DeliveryItem,
@@ -41,8 +47,12 @@ import {
   type TemplateSummary,
 } from './admin-notification-templates.service';
 import { ADMIN_NOTIFICATIONS_DOC_ERRORS as E } from './admin-notifications.docs';
+import { NOTIFICATION_RULES as RULES } from '../../notifications/notifications.constants';
 import { AdminReminderRulesService, type ReminderRulesView } from './admin-reminder-rules.service';
 import {
+  AnnouncementCodeDto,
+  AnnouncementsQueryDto,
+  CreateAnnouncementDto,
   DeliveriesQueryDto,
   OptionalReasonDto,
   PublishTemplateDto,
@@ -51,6 +61,9 @@ import {
   UpdateReminderRuleDto,
 } from './dto/admin-notifications.dto';
 import {
+  AnnouncementChallengeDoc,
+  AnnouncementDoc,
+  AnnouncementPageDoc,
   DeliveryDetailDoc,
   DeliveryDoc,
   DeliveryPageDoc,
@@ -74,6 +87,13 @@ const change = (summary: string, description: string, ...errors: DocumentedError
     ApiOperation({ summary, description }),
     ApiErrorResponses(E.unauthenticated, E.forbidden, E.rateLimited, ...errors),
   );
+const announce = (summary: string, description: string, ...errors: DocumentedError[]) =>
+  applyDecorators(
+    RequirePermissions('notifications.view', 'notifications.announce'),
+    StrictRateLimit(),
+    ApiOperation({ summary, description }),
+    ApiErrorResponses(E.unauthenticated, E.announcementForbidden, E.rateLimited, ...errors),
+  );
 
 /**
  * Sidebar › Settings › Notifications: templates (push, in-app and candidate emails), the
@@ -89,6 +109,7 @@ export class AdminNotificationsController {
     private readonly templates: AdminNotificationTemplatesService,
     private readonly deliveries: AdminNotificationDeliveriesService,
     private readonly rules: AdminReminderRulesService,
+    private readonly announcements: AdminAnnouncementsService,
   ) {}
 
   @Get('templates')
@@ -244,6 +265,72 @@ export class AdminNotificationsController {
     @Req() request: FastifyRequest,
   ): Promise<DeliveryItem> {
     return this.deliveries.sendAgain(id, admin, requestContext(request));
+  }
+
+  @Get('announcements')
+  @view(
+    'Announcements',
+    'Announcements sent to every candidate, newest first, with how many in-app notices were created and the push and email results from the delivery log (30 days). Also how many active candidates one would reach now, whether push is set up, and when the next one may be sent (one every 10 minutes).',
+    E.validation,
+  )
+  @ApiDataResponse(HttpStatus.OK, AnnouncementPageDoc, 'The page.')
+  listAnnouncements(@Query() query: AnnouncementsQueryDto): Promise<AnnouncementPage> {
+    return this.announcements.list(query.page ?? 1, query.pageSize ?? RULES.adminDefaultPageSize);
+  }
+
+  @Post('announcements')
+  @announce(
+    'Start an announcement',
+    'Saves the title (50 characters at most) and message (120 at most, the push limits) and the channels (in-app always; push and email optional), and emails a 6-digit code to the signed-in administrator. Nothing is sent until the code is confirmed.',
+    E.validation,
+    E.announcementTooSoon,
+  )
+  @ApiDataResponse(HttpStatus.CREATED, AnnouncementChallengeDoc, 'The code was emailed.')
+  startAnnouncement(
+    @Body() body: CreateAnnouncementDto,
+    @CurrentAdministrator() admin: Admin,
+    @Req() request: FastifyRequest,
+  ): Promise<AnnouncementChallenge> {
+    return this.announcements.start(admin, body, requestContext(request));
+  }
+
+  @Post('announcements/:challengeId/resend-code')
+  @HttpCode(HttpStatus.OK)
+  @announce(
+    'Email the announcement code again',
+    'A new code replaces the old one (3 resends at most).',
+    E.resendTooSoon,
+    E.challengeExpired,
+  )
+  @ApiDataResponse(HttpStatus.OK, AnnouncementChallengeDoc, 'A new code was emailed.')
+  resendAnnouncementCode(
+    @Param('challengeId') challengeId: string,
+    @CurrentAdministrator() admin: Admin,
+  ): Promise<AnnouncementChallenge> {
+    return this.announcements.resend(admin, challengeId);
+  }
+
+  @Post('announcements/:challengeId/confirm')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @announce(
+    'Send the announcement',
+    'Checks the code, then the worker sends it in batches to every active candidate: the in-app notice always; push and email when chosen, following each person’s settings and quiet hours. Suspended, blocked and closed accounts get nothing. Audited.',
+    E.validation,
+    E.codeIncorrect,
+    E.codeExpired,
+    E.challengeExpired,
+    E.accountLocked,
+    E.announcementTooSoon,
+    E.queueUnavailable,
+  )
+  @ApiDataResponse(HttpStatus.ACCEPTED, AnnouncementDoc, 'Queued.')
+  confirmAnnouncement(
+    @Param('challengeId') challengeId: string,
+    @Body() body: AnnouncementCodeDto,
+    @CurrentAdministrator() admin: Admin,
+    @Req() request: FastifyRequest,
+  ): Promise<AnnouncementView> {
+    return this.announcements.confirm(admin, challengeId, body.code, requestContext(request));
   }
 
   @Get('reminder-rules')

@@ -17,7 +17,9 @@ describe('notification preferences', () => {
     expect(groups).toEqual([
       { group: 'messages', email: false, push: true, canChange: true },
       { group: 'sessions', email: true, push: true, canChange: true },
+      { group: 'partners', email: true, push: true, canChange: true },
       { group: 'reminders', email: true, push: true, canChange: true },
+      { group: 'announcements', email: true, push: true, canChange: true },
       { group: 'account', email: true, push: true, canChange: false },
     ]);
   });
@@ -29,6 +31,17 @@ describe('notification preferences', () => {
     expect(channelAllowed(groups, 'sessions', 'inApp')).toBe(true);
     expect(channelAllowed(groups, 'messages', 'push')).toBe(true);
     expect(channelAllowed(groups, 'account', 'email')).toBe(true);
+  });
+
+  it('lets people turn partner requests and news from StudiPod off by channel', () => {
+    const groups = resolveGroups([
+      { group: 'partners', email: false, push: true },
+      { group: 'announcements', email: true, push: false },
+    ]);
+    expect(channelAllowed(groups, 'partners', 'email')).toBe(false);
+    expect(channelAllowed(groups, 'partners', 'push')).toBe(true);
+    expect(channelAllowed(groups, 'announcements', 'push')).toBe(false);
+    expect(channelAllowed(groups, 'announcements', 'inApp')).toBe(true);
   });
 
   it('reads quiet hours only when both ends are valid times', () => {

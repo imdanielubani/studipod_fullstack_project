@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
 import { DataExportBuilder } from '../../modules/data-export/data-export-builder.service';
+import { AnnouncementSender } from '../../modules/notifications/announcement-sender.service';
 import {
   NotificationDispatcher,
   RetryableDeliveryError,
@@ -13,6 +14,7 @@ import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notific
 import { NotificationsService } from '../../modules/notifications/notifications.service';
 import {
   NOTIFICATION_JOBS,
+  type AnnouncementJob,
   type DataExportJob,
   type DeliverJob,
   type JobRef,
@@ -51,6 +53,7 @@ export class NotificationsProcessor {
     private readonly producer: NotificationsProducer,
     private readonly verifyReminders: VerificationRemindersService,
     private readonly dataExports: DataExportBuilder,
+    private readonly announcements: AnnouncementSender,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -78,6 +81,8 @@ export class NotificationsProcessor {
         );
       case NOTIFICATION_JOBS.dataExportSweep:
         return this.dataExports.sweep(now);
+      case NOTIFICATION_JOBS.announcement:
+        return this.announcements.sendBatch((job.data as AnnouncementJob).announcementId, now);
       default:
         this.logger.warn(`Unknown job "${job.name}" ignored`);
         return null;
@@ -96,6 +101,7 @@ export class NotificationsProcessor {
       return { fannedOut: channels };
     }
     if (await this.leftTheGroup(job.data)) return { status: 'skipped' };
+    if (await this.blockedSince(job.data)) return { status: 'skipped' };
     const [channel] = channels as [(typeof channels)[number]];
     const isLastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     try {
@@ -139,6 +145,21 @@ export class NotificationsProcessor {
       select: { userId: true },
     });
     return member === null;
+  }
+
+  /** Partner notices: nothing once either person blocked the other after it was queued. */
+  private async blockedSince(job: DeliverJob): Promise<boolean> {
+    const { notificationKey: key, userId, ref } = job;
+    if (!key.startsWith('partner.') || !ref.actorId) return false;
+    const blocks = await this.prisma.userBlock.count({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: ref.actorId },
+          { blockerId: ref.actorId, blockedId: userId },
+        ],
+      },
+    });
+    return blocks > 0;
   }
 
   /** A message request this person deleted, or a conversation with someone blocked either way. */

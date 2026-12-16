@@ -42,6 +42,7 @@ import {
   resendTooSoon,
   userNotFound,
 } from './admin-users.errors';
+import { forgetPushOfEndedSessions } from '../../push-notifications/session-push-subscriptions';
 import type { StartUserActionDto } from './dto/admin-users.dto';
 
 export interface UserPlanView {
@@ -394,6 +395,7 @@ export class AdminUserActionsService {
             where: { userId: user.id, revokedAt: null },
             data: { revokedAt: now, revokedReason: 'account-blocked' },
           });
+          await forgetPushOfEndedSessions(tx, user.id, { includeUnlinked: true });
           // A blocked account keeps its row, so a waiting deactivation request is dropped.
           await tx.userDeactivationRequest.deleteMany({
             where: { userId: user.id, status: DeactivationRequestStatus.PENDING },
@@ -446,6 +448,7 @@ export class AdminUserActionsService {
             where: { userId: user.id, revokedAt: null },
             data: { revokedAt: now, revokedReason: 'account-deactivated' },
           });
+          await forgetPushOfEndedSessions(tx, user.id, { includeUnlinked: true });
         });
         await this.audit.record({
           ...auditBase,
@@ -461,6 +464,7 @@ export class AdminUserActionsService {
           where: { userId: user.id, revokedAt: null },
           data: { revokedAt: now, revokedReason: 'signed-out-by-admin' },
         });
+        await forgetPushOfEndedSessions(this.prisma, user.id, { includeUnlinked: true });
         await this.audit.record({
           ...auditBase,
           action: ADMIN_USERS_AUDIT.signedOutEverywhere,

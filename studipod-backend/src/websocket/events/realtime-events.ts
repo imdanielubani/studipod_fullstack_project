@@ -49,6 +49,12 @@ export interface NotificationReadPayload {
   readonly unreadCount: number;
 }
 
+/** Notifications deleted: these ids, or (null) every one up to a moment ("Clear all"). */
+export interface NotificationDeletedPayload {
+  readonly ids: readonly string[] | null;
+  readonly unreadCount: number;
+}
+
 export interface SessionEventPayload {
   readonly sessionId: string;
 }
@@ -84,6 +90,7 @@ export const TYPING_MIN_INTERVAL_MS = 2_000;
 export interface NotificationEvents {
   'notification:created': NotificationCreatedPayload;
   'notification:read': NotificationReadPayload;
+  'notification:deleted': NotificationDeletedPayload;
   'session:updated': SessionEventPayload;
   'standing:updated': StandingEventPayload;
 }

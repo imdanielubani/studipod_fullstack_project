@@ -22,7 +22,7 @@ export class NotificationDoc {
   @ApiProperty({
     example: `/messages/${ID}`,
     description:
-      'A webapp path: /messages/<conversationId>, /sessions?tab=requests, /sessions or /settings/account-standing.',
+      'A webapp path: /messages/<conversationId>, /sessions?tab=requests, /sessions, /groups…, /partners?tab=requests, /partners?tab=partners, /notifications or /settings/account-standing.',
   })
   href!: string;
   @ApiProperty({ example: true }) isUnread!: boolean;
@@ -35,6 +35,13 @@ export class NotificationPageDoc {
   @ApiProperty({ type: [NotificationDoc] }) items!: NotificationDoc[];
   @ApiProperty({ type: String, nullable: true, example: ID }) nextCursor!: string | null;
   @ApiProperty({ example: 3 }) unreadCount!: number;
+}
+
+export class NotificationsClearedDoc {
+  @ApiProperty({ example: 12, description: 'How many notifications were deleted.' })
+  deleted!: number;
+  @ApiProperty({ example: 0, description: 'Unread notifications left (newer than `upTo`).' })
+  unreadCount!: number;
 }
 
 export class UnreadCountDoc {
@@ -68,4 +75,9 @@ export class PreferencesDoc {
 
 export class PushSubscriptionCreatedDoc {
   @ApiProperty({ example: ID }) id!: string;
+}
+
+export class TestPushSentDoc {
+  @ApiProperty({ example: 1, description: 'How many browsers the test notification was sent to.' })
+  sent!: number;
 }

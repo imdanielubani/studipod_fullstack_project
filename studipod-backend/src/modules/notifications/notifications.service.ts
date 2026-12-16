@@ -168,6 +168,30 @@ export class NotificationsService {
     this.realtime.notificationRead(userId, await this.unreadCount(userId));
   }
 
+  /**
+   * Deletes one of this person's notifications; their other tabs and devices drop it too.
+   * Returns false when it isn't theirs or is already gone.
+   */
+  async remove(userId: string, id: string): Promise<boolean> {
+    const { count } = await this.prisma.notification.deleteMany({ where: { id, userId } });
+    if (count === 0) return false;
+    this.realtime.notificationDeleted(userId, [id], await this.unreadCount(userId));
+    return true;
+  }
+
+  /**
+   * "Clear all": deletes every notification of this person, read or not, created at or
+   * before `upTo` (what they were looking at), so one that arrives meanwhile stays.
+   */
+  async clear(userId: string, upTo?: Date): Promise<{ deleted: number; unreadCount: number }> {
+    const { count } = await this.prisma.notification.deleteMany({
+      where: { userId, ...(upTo ? { createdAt: { lte: upTo } } : {}) },
+    });
+    const unreadCount = await this.unreadCount(userId);
+    if (count > 0) this.realtime.notificationDeleted(userId, null, unreadCount);
+    return { deleted: count, unreadCount };
+  }
+
   unreadCount(userId: string): Promise<number> {
     return this.prisma.notification.count({ where: { userId, readAt: null } });
   }

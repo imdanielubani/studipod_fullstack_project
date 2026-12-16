@@ -8,6 +8,7 @@ import { generateOpaqueToken, hmacDigest } from '../../common/utils/secure-token
 import { jwtConfig } from '../../config/jwt.config';
 import { PrismaService } from '../../database/prisma.service';
 import { UserStatus, type User, type UserSession } from '../../database/prisma/generated/client';
+import { forgetPushOfEndedSessions } from '../../modules/push-notifications/session-push-subscriptions';
 import { PLAN_TO_API, type PlanValue } from '../../modules/users/account-plan';
 import { REDIS_CLIENT } from '../../shared/redis/redis.module';
 import {
@@ -235,6 +236,10 @@ export class CandidateSessionService {
         where: { id: { in: [...sessionIds] }, revokedAt: null },
         data: { revokedAt: new Date(), revokedReason: CANDIDATE_SESSION_REVOKED_REASONS.loggedOut },
       });
+      // This browser no longer gets push for the account it logged out of.
+      await this.prisma.pushSubscription.deleteMany({
+        where: { sessionId: { in: [...sessionIds] } },
+      });
       return;
     }
     const sessions = await this.prisma.userSession.findMany({
@@ -246,12 +251,13 @@ export class CandidateSessionService {
     }
   }
 
-  /** Ends every active session of a candidate. Returns how many were ended. */
+  /** Ends every active session of a candidate (and push on their browsers). Returns how many. */
   async revokeAllSessions(userId: string, reason: string): Promise<number> {
     const { count } = await this.prisma.userSession.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: reason },
     });
+    await forgetPushOfEndedSessions(this.prisma, userId, { includeUnlinked: true });
     return count;
   }
 
@@ -319,6 +325,7 @@ export class CandidateSessionService {
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: reason },
     });
+    await this.prisma.pushSubscription.deleteMany({ where: { sessionId } });
   }
 
   private withinGrace(replacedAt: Date, now: Date): boolean {

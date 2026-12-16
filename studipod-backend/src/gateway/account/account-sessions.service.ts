@@ -6,6 +6,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditOutcome, type UserSession } from '../../database/prisma/generated/client';
 import { AuditLogService } from '../../modules/admin/audit-logs/audit-log.service';
 import { isUuid } from '../../modules/authentication/admin/account/uuid';
+import { forgetPushOfEndedSessions } from '../../modules/push-notifications/session-push-subscriptions';
 import {
   ACCOUNT_AUDIT,
   ACCOUNT_RULES as RULES,
@@ -98,6 +99,7 @@ export class AccountSessionsService {
       },
     });
     if (count === 0) throw sessionNotFound();
+    await this.prisma.pushSubscription.deleteMany({ where: { sessionId, userId } });
     await this.audit.recordSafely({
       action: ACCOUNT_AUDIT.sessionEnded,
       outcome: AuditOutcome.SUCCESS,
@@ -114,6 +116,7 @@ export class AccountSessionsService {
         revokedReason: ACCOUNT_SESSION_REVOKED_REASONS.signedOutOthers,
       },
     });
+    await forgetPushOfEndedSessions(this.prisma, userId, { includeUnlinked: true });
     await this.audit.recordSafely({
       action: ACCOUNT_AUDIT.otherSessionsEnded,
       outcome: AuditOutcome.SUCCESS,
