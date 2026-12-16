@@ -1,20 +1,35 @@
 import { DEFAULT_MATCHING_SETTINGS } from './matching.constants';
 import { availabilityDays, reasonsFor } from './match-reasons';
 import {
+  EXAM_FACTOR_SCORES,
+  MAX_CATEGORY_PAIRINGS,
+  examPairings,
   gmtLabel,
   monthLabel,
   ratingFor,
   scoreMatch,
   weightedPercent,
   type MatchAnswers,
+  type MatchResult,
   type ScoreContext,
 } from './match-score';
 import { localTime, utcOffsetHours } from './timezones';
 
 const WINTER = new Date('2026-12-12T12:00:00Z');
+const EXAM_NAMES: Record<string, string> = {
+  'gb-final-frca': 'Final FRCA',
+  'gb-primary-frca': 'Primary FRCA',
+  'gb-mrcp': 'MRCP Part 1',
+};
+/** Final and Primary FRCA are both Anaesthetics; MRCP has no category. */
+const CATEGORIES: Record<string, { id: string; name: string }> = {
+  'gb-final-frca': { id: 'anaesthetics', name: 'Anaesthetics' },
+  'gb-primary-frca': { id: 'anaesthetics', name: 'Anaesthetics' },
+};
 const ctx: ScoreContext = {
   now: WINTER,
-  examName: (id) => (id === 'gb-final-frca' ? 'Final FRCA' : id),
+  examName: (id) => EXAM_NAMES[id] ?? id,
+  examCategory: (id) => CATEGORIES[id] ?? null,
 };
 const weights = DEFAULT_MATCHING_SETTINGS.weights;
 
@@ -34,11 +49,125 @@ function candidate(overrides: Partial<MatchAnswers> = {}): MatchAnswers {
   };
 }
 
+const EVERYONE = { visibility: 'everyone', showAvailability: true } as const;
+
 describe('scoreMatch', () => {
-  it('is null without a shared exam', () => {
-    const other = candidate({ exam: { exams: [{ examId: 'gb-primary-frca', month: null }] } });
+  it('is null without a shared exam or category', () => {
+    const other = candidate({
+      exam: { exams: [{ examId: 'gb-mrcp', month: null }] },
+      visibility: EVERYONE,
+    });
     expect(scoreMatch(candidate(), other, weights, ctx)).toBeNull();
     expect(scoreMatch(candidate(), candidate(), weights, ctx, 'gb-primary-frca')).toBeNull();
+  });
+
+  it('matches an exam in the same category, lower than the same exam', () => {
+    const related = candidate({
+      exam: { exams: [{ examId: 'gb-primary-frca', month: '2027-09' }] },
+      visibility: EVERYONE,
+    });
+    const same = candidate({ visibility: EVERYONE });
+
+    const category = scoreMatch(candidate(), related, weights, ctx);
+    const exact = scoreMatch(candidate(), same, weights, ctx);
+
+    expect(category).toMatchObject({
+      examId: 'gb-final-frca',
+      theirExamId: 'gb-primary-frca',
+      kind: 'category',
+    });
+    expect(category?.factors.find((f) => f.key === 'exam')).toEqual({
+      key: 'exam',
+      score: EXAM_FACTOR_SCORES.categorySameMonth,
+      detail: 'Related exam and month: Primary FRCA (Anaesthetics), Sep 2027',
+    });
+    expect(exact).toMatchObject({ theirExamId: 'gb-final-frca', kind: 'exact' });
+    expect(exact?.percent).toBeGreaterThan(category?.percent ?? 100);
+    expect(EXAM_FACTOR_SCORES.exact).toBeGreaterThan(EXAM_FACTOR_SCORES.categorySameMonth);
+  });
+
+  it('scores a related exam without the same month at the lower category score', () => {
+    const related = candidate({
+      exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+      visibility: EVERYONE,
+    });
+    const exam = scoreMatch(candidate(), related, weights, ctx)?.factors.find(
+      (f) => f.key === 'exam',
+    );
+    expect(exam).toMatchObject({
+      score: EXAM_FACTOR_SCORES.category,
+      detail: 'Related exam: Primary FRCA (Anaesthetics)',
+    });
+  });
+
+  it('never matches by category someone who keeps to their own exam', () => {
+    for (const visibility of ['same-exam', 'invite-only', undefined] as const) {
+      const related = candidate({
+        exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+        visibility: { visibility, showAvailability: true },
+      });
+      expect(scoreMatch(candidate(), related, weights, ctx)).toBeNull();
+    }
+  });
+
+  it('picks a shared exam over a better scoring related one', () => {
+    const mine = candidate({
+      exam: {
+        exams: [
+          { examId: 'gb-final-frca', month: '2027-09' },
+          { examId: 'gb-mrcp', month: null },
+        ],
+      },
+    });
+    // Same month on a related exam (50) would beat nothing; MRCP is shared exactly (70).
+    const theirs = candidate({
+      exam: {
+        exams: [
+          { examId: 'gb-primary-frca', month: '2027-09' },
+          { examId: 'gb-mrcp', month: null },
+        ],
+      },
+      visibility: EVERYONE,
+    });
+    expect(scoreMatch(mine, theirs, weights, ctx)).toMatchObject({
+      examId: 'gb-mrcp',
+      theirExamId: 'gb-mrcp',
+      kind: 'exact',
+    });
+  });
+
+  it('pairs only the chosen exam when one is given', () => {
+    const theirs = candidate({
+      exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+      visibility: EVERYONE,
+    });
+    expect(examPairings(candidate(), theirs, ctx, 'gb-final-frca')).toEqual([
+      { examId: 'gb-final-frca', theirExamId: 'gb-primary-frca', kind: 'category' },
+    ]);
+    expect(examPairings(candidate(), theirs, ctx, 'gb-mrcp')).toEqual([]);
+  });
+
+  it('matches without categories only on the same exam', () => {
+    const plain: ScoreContext = { now: WINTER, examName: ctx.examName };
+    const related = candidate({
+      exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+      visibility: EVERYONE,
+    });
+    expect(scoreMatch(candidate(), related, weights, plain)).toBeNull();
+  });
+
+  it('scores 1000 exams each in one category within the pairing cap', () => {
+    const many = (prefix: string) =>
+      Array.from({ length: 1000 }, (_, n) => ({ examId: `${prefix}-${n}`, month: null }));
+    const wide: ScoreContext = {
+      now: WINTER,
+      examName: (id) => id,
+      examCategory: () => ({ id: 'medicine', name: 'Medicine' }),
+    };
+    const mine = candidate({ exam: { exams: many('mine') } });
+    const theirs = candidate({ exam: { exams: many('theirs') }, visibility: EVERYONE });
+    expect(examPairings(mine, theirs, wide)).toHaveLength(MAX_CATEGORY_PAIRINGS);
+    expect(scoreMatch(mine, theirs, weights, wide)?.kind).toBe('category');
   });
 
   it('scores a twin at the 99 ceiling with every factor full', () => {
@@ -112,7 +241,7 @@ describe('scoreMatch', () => {
       'timezone',
     ]);
     const lawyer = results[1];
-    const reasons = reasonsFor(lawyer?.factors ?? [], weights, doctor);
+    const reasons = lawyer ? reasonsFor(lawyer, weights, doctor, doctor, ctx) : [];
     expect(reasons.map((reason) => reason.text).join(' ')).not.toMatch(/profession/i);
   });
 
@@ -180,34 +309,79 @@ describe('helpers', () => {
     expect(localTime('Africa/Lagos', WINTER)).toBe('13:00');
   });
 
-  it('describes availability and picks the strongest reasons', () => {
+  it('describes availability and picks the exam line and the strongest other reason', () => {
     expect(availabilityDays(candidate())).toBe('Tue & Thu evenings');
     expect(availabilityDays(candidate({ 'exam-days': { days: [] } }))).toBeNull();
     const reasons = reasonsFor(
-      [
+      result([
         { key: 'exam', score: 70, detail: 'Same exam: Final FRCA' },
         { key: 'availability', score: 100, detail: '2 exam days in common' },
         { key: 'subjects', score: 100, detail: '2 subjects in common' },
-        { key: 'weakAreas', score: 0, detail: 'Not strong in your weak areas' },
+        { key: 'weakAreas', score: 80, detail: 'Strong in Pharmacology, your weak area' },
         { key: 'timezone', score: 40, detail: '3 hours ahead of you' },
-      ],
+      ]),
       weights,
+      candidate({ exam: { exams: [{ examId: 'gb-final-frca', month: null }] } }),
       candidate(),
+      ctx,
     );
     expect(reasons).toEqual([
+      { kind: 'check', text: 'Also preparing for Final FRCA' },
       { kind: 'check', text: '2 subjects in common' },
-      { kind: 'check', text: 'Same exam: Final FRCA' },
       { kind: 'time', text: 'Tue & Thu evenings' },
     ]);
+  });
+
+  it('says the month when it is the same too', () => {
+    const reasons = reasonsFor(result([]), weights, candidate(), candidate(), ctx);
+    expect(reasons[0]).toEqual({
+      kind: 'check',
+      text: 'Also preparing for Final FRCA in Sep 2027',
+    });
+  });
+
+  it('names the related exam and its category for a category match', () => {
+    const related = candidate({ exam: { exams: [{ examId: 'gb-primary-frca', month: null }] } });
+    const reasons = reasonsFor(
+      result([], { theirExamId: 'gb-primary-frca', kind: 'category' }),
+      weights,
+      candidate(),
+      related,
+      ctx,
+    );
+    expect(reasons[0]).toEqual({
+      kind: 'check',
+      text: 'Preparing for a related exam: Primary FRCA (Anaesthetics)',
+    });
   });
 
   it('leaves study days off the card when they hide when they are usually free', () => {
     const hidden = candidate({ visibility: { showAvailability: false } });
     const reasons = reasonsFor(
-      [{ key: 'subjects', score: 100, detail: '2 subjects in common' }],
+      result([{ key: 'subjects', score: 100, detail: '2 subjects in common' }]),
       weights,
+      candidate({ exam: { exams: [{ examId: 'gb-final-frca', month: null }] } }),
       hidden,
+      ctx,
     );
-    expect(reasons).toEqual([{ kind: 'check', text: '2 subjects in common' }]);
+    expect(reasons).toEqual([
+      { kind: 'check', text: 'Also preparing for Final FRCA' },
+      { kind: 'check', text: '2 subjects in common' },
+    ]);
   });
 });
+
+function result(
+  factors: MatchResult['factors'],
+  pairing: Partial<Pick<MatchResult, 'theirExamId' | 'kind'>> = {},
+): MatchResult {
+  const all = factors.length > 0 ? factors : [{ key: 'exam' as const, score: 70, detail: '' }];
+  return {
+    examId: 'gb-final-frca',
+    theirExamId: 'gb-final-frca',
+    kind: 'exact',
+    percent: 60,
+    factors: all,
+    ...pairing,
+  };
+}

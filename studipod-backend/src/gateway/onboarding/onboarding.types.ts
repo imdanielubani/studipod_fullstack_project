@@ -107,5 +107,11 @@ export interface PartnerMatchView {
   readonly city: string;
   readonly availability: string;
   readonly matchPercent: number;
+  /** Exact: they prepare for one of the candidate's exams. Category: an exam in the same category. */
+  readonly matchKind: 'exact' | 'category';
+  /** Their exam the match is on. */
+  readonly examName: string;
+  /** The category (Exam directory) of that exam, or null when it has none. */
+  readonly categoryName: string | null;
   readonly photoUrl: string | null;
 }

@@ -1,3 +1,5 @@
+import { MAX_MY_EXAMS } from '../exams/exams.constants';
+import { ONBOARDING_RULES } from './onboarding.constants';
 import { rankSuggestions } from './onboarding-matching.service';
 
 const scored = (percents: readonly number[]) =>
@@ -22,5 +24,33 @@ describe('rankSuggestions', () => {
   it('keeps at most the limit and is empty only when nobody shares an exam', () => {
     expect(rankSuggestions(scored([80, 70, 60, 50, 40]), 40, 3)).toHaveLength(3);
     expect(rankSuggestions(scored([]), 40, 3)).toEqual([]);
+  });
+});
+
+describe('rankSuggestions with related exams', () => {
+  it('suggests the same exam before a related one on each side of the minimum', () => {
+    const ranked = rankSuggestions(
+      [
+        { other: 'related-high', percent: 80, kind: 'category' as const },
+        { other: 'exact-high', percent: 45, kind: 'exact' as const },
+        { other: 'related-low', percent: 39, kind: 'category' as const },
+        { other: 'exact-low', percent: 20, kind: 'exact' as const },
+      ],
+      40,
+      4,
+    );
+    expect(ranked.map((item) => item.other)).toEqual([
+      'exact-high',
+      'related-high',
+      'exact-low',
+      'related-low',
+    ]);
+  });
+});
+
+describe('exam limits', () => {
+  it('picks one exam in onboarding and up to 1000 in My exams', () => {
+    expect(ONBOARDING_RULES.maxExams).toBe(1);
+    expect(MAX_MY_EXAMS).toBe(1000);
   });
 });

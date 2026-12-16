@@ -92,11 +92,19 @@ async function candidate(
     'exam-days': DAYS,
     ...steps,
   };
+  // Onboarding picks one exam; the others are what My exams adds later (stored the same way,
+  // here with their months, as for accounts saved when onboarding allowed two).
+  const exams = (answers.exam as { exams: { examId: string; month: string | null }[] }).exams;
   for (const [step, answer] of Object.entries(answers)) {
-    const saved = await call('PUT', `/onboarding/steps/${step}`, token, answer);
+    const body = step === 'exam' ? { ...answer, exams: exams.slice(0, 1) } : answer;
+    const saved = await call('PUT', `/onboarding/steps/${step}`, token, body);
     expect(saved.statusCode).toBe(200);
   }
   expect((await call('POST', '/onboarding/finish', token)).statusCode).toBe(200);
+  if (exams.length > 1) {
+    await t.prisma
+      .$executeRaw`UPDATE candidate_onboarding SET answers = jsonb_set(answers, '{exam,exams}', ${JSON.stringify(exams)}::jsonb) WHERE user_id = ${user.id}::uuid`;
+  }
   return { id: user.id, token };
 }
 
@@ -541,6 +549,131 @@ describe('Find partners', () => {
     expect((await call('GET', `/partners/discover?examId=${EXAM}`, noExams.token)).statusCode).toBe(
       400,
     );
+  });
+
+  it('lists people on a related exam (same category) after the same exam, and lets them be asked', async () => {
+    const FFICM = 'gb-fficm-final';
+    const everyone = {
+      visibility: 'everyone',
+      showProfession: true,
+      showEducationLevel: true,
+      showExamDate: true,
+    };
+    const amara = await candidate('Amara', 'Okafor');
+    await candidate('Kwame', 'Mensah', {
+      location: {
+        countries: ['GB'],
+        homeCountry: 'GB',
+        regionId: 'london',
+        timezone: 'Europe/London',
+      },
+    });
+    // Both exams are in the Health category; only Femi lets related exams find them.
+    const femi = await candidate('Femi', 'Adeyemi', {
+      exam: { exams: [{ examId: FFICM, month: '2027-09' }] },
+      visibility: everyone,
+    });
+    const tolu = await candidate('Tolu', 'Bakare', {
+      exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+    });
+
+    type Card = {
+      id: string;
+      name: string;
+      examId: string;
+      matchKind: string;
+      theirExamId: string;
+      theirExamName: string;
+      categoryName: string | null;
+      reasons: { kind: string; text: string }[];
+    };
+    for (const query of ['', `?examId=${EXAM}`, '?recommended=true']) {
+      const page = data<{ total: number; items: Card[] }>(
+        await call('GET', `/partners/discover${query}`, amara.token),
+      );
+      expect(page.items.map((item) => [item.name, item.matchKind])).toEqual([
+        ['Kwame Mensah', 'exact'],
+        ['Femi Adeyemi', 'category'],
+      ]);
+      expect(page.items[0]?.reasons[0]?.text).toBe('Also preparing for Final FRCA in Sep 2027');
+      expect(page.items[1]).toMatchObject({
+        examId: EXAM,
+        theirExamId: FFICM,
+        theirExamName: 'FFICM Final',
+        categoryName: 'Health',
+      });
+      expect(page.items[1]?.reasons[0]?.text).toBe(
+        'Preparing for a related exam: FFICM Final (Health)',
+      );
+    }
+    const profile = data<{ exam: { id: string }; exams: { id: string; related: boolean }[] }>(
+      await call('GET', `/partners/candidates/${femi.id}`, amara.token),
+    );
+    expect(profile.exam.id).toBe(FFICM);
+    expect(profile.exams).toEqual([expect.objectContaining({ id: FFICM, related: true })]);
+    expect((await call('GET', `/partners/candidates/${tolu.id}`, amara.token)).statusCode).toBe(
+      404,
+    );
+
+    // A request names the sender's exam; a related exam is enough when they allow it.
+    const asked = await call('POST', '/partners/requests', amara.token, {
+      recipientId: femi.id,
+      examId: EXAM,
+    });
+    expect(asked.statusCode).toBe(201);
+    const hidden = await call('POST', '/partners/requests', amara.token, {
+      recipientId: tolu.id,
+      examId: EXAM,
+    });
+    expect(errorOf(hidden).code).toBe('PARTNER_NOT_FOUND');
+
+    const finished = data<{ matches: { displayName: string; matchKind: string }[] }>(
+      await call('POST', '/onboarding/finish', amara.token),
+    );
+    expect(finished.matches.map((match) => [match.displayName, match.matchKind])).toEqual([
+      ['Kwame Mensah', 'exact'],
+      ['Femi Adeyemi', 'category'],
+    ]);
+
+    const token = await admin();
+    type Check = {
+      matchKind: string | null;
+      examId: string | null;
+      secondExamId: string | null;
+      relatedExams: { first: { id: string }; second: { id: string }; category: string }[];
+      first: { exams: { id: string; category: string | null }[] };
+      firstSeesSecond: { visible: boolean; reasons: string[] };
+    };
+    const related = data<Check>(
+      await call('POST', '/admin/matching/check', token, {
+        firstUserId: amara.id,
+        secondUserId: femi.id,
+      }),
+    );
+    expect(related).toMatchObject({
+      matchKind: 'category',
+      examId: EXAM,
+      secondExamId: FFICM,
+      firstSeesSecond: { visible: true, reasons: [] },
+    });
+    expect(related.relatedExams).toEqual([
+      {
+        first: { id: EXAM, name: 'Final FRCA' },
+        second: { id: FFICM, name: 'FFICM Final' },
+        category: 'Health',
+      },
+    ]);
+    expect(related.first.exams).toEqual([{ id: EXAM, name: 'Final FRCA', category: 'Health' }]);
+    const keptToOwnExam = data<Check>(
+      await call('POST', '/admin/matching/check', token, {
+        firstUserId: amara.id,
+        secondUserId: tolu.id,
+      }),
+    );
+    expect(keptToOwnExam.matchKind).toBeNull();
+    expect(keptToOwnExam.firstSeesSecond.reasons).toEqual([
+      'Only shown to their own exam (related exam, not shared)',
+    ]);
   });
 
   it('shows About you on the profile as plain text', async () => {

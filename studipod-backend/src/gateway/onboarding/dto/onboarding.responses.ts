@@ -95,9 +95,26 @@ export class PartnerMatchDoc {
     example: 94,
     minimum: 0,
     maximum: 99,
-    description: 'The Find partners score on their best shared exam; may be under the minimum.',
+    description:
+      'The Find partners score on their best match (a shared exam before a related one); may be under the minimum.',
   })
   matchPercent!: number;
+  @ApiProperty({
+    enum: ['exact', 'category'],
+    example: 'exact',
+    description:
+      '`exact`: they prepare for one of the candidate’s exams. `category`: for an exam in the same category (Exam directory), and they chose “Everyone on StudiPod”.',
+  })
+  matchKind!: 'exact' | 'category';
+  @ApiProperty({ example: 'Final FRCA', description: 'Their exam the match is on.' })
+  examName!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Anaesthetics',
+    description: 'The category (Exam directory) of that exam; null when it has none.',
+  })
+  categoryName!: string | null;
   @ApiProperty({ type: String, nullable: true, example: null })
   photoUrl!: string | null;
 }
@@ -109,7 +126,7 @@ export class OnboardingFinishDoc {
   @ApiProperty({
     type: [PartnerMatchDoc],
     description:
-      'Up to 3 suggested partners sharing an exam: at or above the minimum score first, then the best of the rest. Empty (shows "No matches yet") only when nobody shares an exam.',
+      'Up to 3 suggested partners sharing an exam or a category: at or above the minimum score first, then the best of the rest; within each, shared exams before related ones. Empty (shows "No matches yet") only when nobody shares an exam or a category.',
   })
   matches!: PartnerMatchDoc[];
 }

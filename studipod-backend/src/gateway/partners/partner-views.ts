@@ -4,14 +4,17 @@ import type {
   MatchingSettings,
   Rating,
 } from '../../modules/matching/matching.constants';
-import { reasonsFor, type MatchReason } from '../../modules/matching/match-reasons';
+import { reasonsFor, scoreContext, type MatchReason } from '../../modules/matching/match-reasons';
 import {
   examSubjects,
   monthLabel,
   ratingFor,
+  type MatchAnswers,
+  type MatchKind,
   type MatchResult,
 } from '../../modules/matching/match-score';
 import {
+  findableByCategory,
   fullName,
   type CandidateAnswers,
   type PoolMember,
@@ -43,9 +46,19 @@ export interface CandidateCardView extends PersonSummary {
   readonly isOnline: boolean;
   readonly sessions: number;
   readonly joinedAt: string;
-  /** The exam they were matched on: the chosen one, or under "All my exams" the best shared one. */
+  /**
+   * The viewer's exam they were matched on: the chosen one, or under "All my exams" the best
+   * one. Connection requests name this exam.
+   */
   readonly examId: string;
   readonly examName: string;
+  /** Exact: they prepare for that exam too. Category: for an exam in the same category. */
+  readonly matchKind: MatchKind;
+  /** Their exam the match is on: the same as `examId` when exact. */
+  readonly theirExamId: string;
+  readonly theirExamName: string;
+  /** The category (Exam directory) of their exam, or null when it has none. */
+  readonly categoryName: string | null;
   readonly reasons: readonly MatchReason[];
   readonly relation: Relation;
 }
@@ -58,6 +71,8 @@ export interface PersonExamView {
   readonly date: string | null;
   /** The viewer prepares for it too. */
   readonly shared: boolean;
+  /** Not shared, but in the same category (Exam directory) as one of the viewer's exams. */
+  readonly related: boolean;
 }
 
 export interface ProfileDetailsView extends CandidateCardView {
@@ -65,8 +80,12 @@ export interface ProfileDetailsView extends CandidateCardView {
   readonly educationLevel: string | null;
   readonly languages: readonly string[];
   readonly memberSince: string;
+  /** Their exam the match is on (`theirExamId`). */
   readonly exam: { readonly id: string; readonly name: string; readonly date: string | null };
-  /** Partners: every exam they prepare for. Anyone else: only the exams both share. */
+  /**
+   * Partners: every exam they prepare for. Anyone else: the exams both share and, when they
+   * chose "Everyone on StudiPod", their exams related to the viewer's.
+   */
   readonly exams: readonly PersonExamView[];
   readonly about: string | null;
   readonly subjects: readonly string[];
@@ -115,6 +134,8 @@ export interface CardStats {
   readonly online: boolean;
   /** Study sessions they completed. */
   readonly sessions: number;
+  /** The viewer's answers, for the exam line of the reasons. */
+  readonly mine: MatchAnswers;
 }
 
 export function initialsOf(user: { firstName: string; lastName: string }): string {
@@ -199,7 +220,17 @@ export function cardView(
     joinedAt: user.createdAt.toISOString(),
     examId: result.examId,
     examName: ctx.catalogue.exam(result.examId)?.name ?? result.examId,
-    reasons: reasonsFor(result.factors, ctx.settings.weights, answers),
+    matchKind: result.kind,
+    theirExamId: result.theirExamId,
+    theirExamName: ctx.catalogue.exam(result.theirExamId)?.name ?? result.theirExamId,
+    categoryName: ctx.catalogue.examCategory(result.theirExamId)?.name ?? null,
+    reasons: reasonsFor(
+      result,
+      ctx.settings.weights,
+      stats.mine,
+      answers,
+      scoreContext(ctx.catalogue, ctx.now),
+    ),
     relation,
   };
 }
@@ -213,8 +244,9 @@ export interface ProfileExtras {
 
 /**
  * The exams someone prepares for, their main one first, as the viewer may see them: all of
- * them for a partner (`all`), else only the shared ones. Exams the catalogue doesn't know
- * are left out, and the month follows their "Show my exam date" choice.
+ * them for a partner (`all`), else the shared ones and, when they chose "Everyone on
+ * StudiPod", the ones in a category of the viewer's exams (`related`). Exams the catalogue
+ * doesn't know are left out, and the month follows their "Show my exam date" choice.
  */
 export function examsOf(
   answers: CandidateAnswers,
@@ -223,13 +255,19 @@ export function examsOf(
   options: { readonly all: boolean },
 ): PersonExamView[] {
   const mine = new Set(viewerExamIds);
+  const myCategories = new Set(
+    viewerExamIds.map((id) => catalogue.examCategory(id)?.id).filter((id) => id !== undefined),
+  );
   const showDate = answers.visibility?.showExamDate !== false;
+  const showRelated = options.all || findableByCategory(answers);
   return (answers.exam?.exams ?? []).flatMap((choice) => {
     const exam = catalogue.exam(choice.examId);
     const shared = mine.has(choice.examId);
-    if (!exam || (!shared && !options.all)) return [];
+    const category = catalogue.examCategory(choice.examId);
+    const related = !shared && category !== null && myCategories.has(category.id);
+    if (!exam || !(shared || options.all || (related && showRelated))) return [];
     const date = showDate ? monthLabel(choice.month) : null;
-    return [{ id: choice.examId, name: exam.name, date, shared }];
+    return [{ id: choice.examId, name: exam.name, date, shared, related }];
   });
 }
 
@@ -245,8 +283,8 @@ export function profileView(
   const { catalogue } = ctx;
   const visibility = answers.visibility;
   const levelId = answers.profession?.educationLevelId;
-  const choice = answers.exam?.exams.find((exam) => exam.examId === result.examId);
-  const { subjects, weakAreas } = examSubjects(answers, result.examId);
+  const choice = answers.exam?.exams.find((exam) => exam.examId === result.theirExamId);
+  const { subjects, weakAreas } = examSubjects(answers, result.theirExamId);
   return {
     ...cardView(member, result, relation, stats, ctx),
     specialty: '',
@@ -259,8 +297,8 @@ export function profileView(
     ),
     memberSince: user.createdAt.toISOString(),
     exam: {
-      id: result.examId,
-      name: catalogue.exam(result.examId)?.name ?? result.examId,
+      id: result.theirExamId,
+      name: catalogue.exam(result.theirExamId)?.name ?? result.theirExamId,
       date: visibility?.showExamDate === false ? null : monthLabel(choice?.month),
     },
     exams: examsOf(answers, extras.viewerExamIds, catalogue, { all: relation === 'connected' }),

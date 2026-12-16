@@ -101,8 +101,10 @@ export function checkProfession(
 }
 
 /**
- * Exams must be listed for one of the candidate's countries (when location is saved).
- * A hidden exam the candidate already had stays allowed.
+ * Onboarding picks one exam (the main one). It must be listed for one of the candidate's
+ * countries (when location is saved); a hidden exam the candidate already had stays allowed.
+ * Exams saved after the first (accounts from when onboarding allowed two, or added in My
+ * exams) are kept after it with their own subjects: saving this step never drops them.
  */
 export function checkExam(
   answer: ExamAnswer,
@@ -126,17 +128,25 @@ export function checkExam(
     throw invalidAnswer('exams', 'examRequired');
   }
   const savedChoices = new Map((saved.exam?.exams ?? []).map((choice) => [choice.examId, choice]));
+  const chosen = new Set(ids);
+  const others = (saved.exam?.exams ?? [])
+    .slice(1)
+    .filter((choice) => !chosen.has(choice.examId))
+    .map((choice) => ({ ...choice }));
   return {
-    exams: answer.exams.map((choice, index) => {
-      // Subjects set in My exams for an exam after the first stay with it while it is kept.
-      const kept = index > 0 ? savedChoices.get(choice.examId) : undefined;
-      return {
-        examId: choice.examId,
-        month: choice.month ?? null,
-        ...(kept?.subjects?.length ? { subjects: [...kept.subjects] } : {}),
-        ...(kept?.weakAreas?.length ? { weakAreas: [...kept.weakAreas] } : {}),
-      };
-    }),
+    exams: [
+      ...answer.exams.map((choice, index) => {
+        // Subjects set in My exams for an exam after the first stay with it while it is kept.
+        const kept = index > 0 ? savedChoices.get(choice.examId) : undefined;
+        return {
+          examId: choice.examId,
+          month: choice.month ?? null,
+          ...(kept?.subjects?.length ? { subjects: [...kept.subjects] } : {}),
+          ...(kept?.weakAreas?.length ? { weakAreas: [...kept.weakAreas] } : {}),
+        };
+      }),
+      ...(answer.exams.length > 0 ? others : []),
+    ],
     ...(requestedExams.length > 0 ? { requestedExams } : {}),
   };
 }

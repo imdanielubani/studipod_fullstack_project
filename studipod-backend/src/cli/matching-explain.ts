@@ -67,6 +67,7 @@ async function facts(
   pool: MatchingPoolService,
   viewer: ExplainPerson,
   other: ExplainPerson,
+  relatedExamIds: (examIds: readonly string[]) => string[],
 ): Promise<PairFacts> {
   const examIds = examIdsOf(viewer.answers);
   const [blocks, partnership, request, members] = await Promise.all([
@@ -90,7 +91,9 @@ async function facts(
       orderBy: { createdAt: 'desc' },
       select: { senderId: true, status: true, expiresAt: true },
     }),
-    examIds.length > 0 ? pool.eligible(viewer.id, examIds) : Promise.resolve(null),
+    examIds.length > 0
+      ? pool.eligible(viewer.id, examIds, { relatedExamIds: relatedExamIds(examIds) })
+      : Promise.resolve(null),
   ]);
   return {
     viewerBlockedOther: blocks.some((block) => block.blockerId === viewer.id),
@@ -127,7 +130,10 @@ async function run(): Promise<void> {
       [first, second, firstEmail, secondEmail],
       [second, first, secondEmail, firstEmail],
     ] as const) {
-      const pair = viewer && other ? await facts(prisma, pool, viewer, other) : null;
+      const pair =
+        viewer && other
+          ? await facts(prisma, pool, viewer, other, (ids) => catalogue.relatedExamIds(ids))
+          : null;
       const explanation = explainDirection({
         viewerEmail,
         otherEmail,

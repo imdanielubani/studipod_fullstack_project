@@ -2,7 +2,9 @@ import { POOL_LIMIT, type CandidateAnswers } from './matching-pool.service';
 import type { MatchingSettings } from './matching.constants';
 import {
   examIdsOf,
+  examPairings,
   ratingFor,
+  relatedExamLabel,
   scoreMatch,
   sharedExamIds,
   type MatchResult,
@@ -38,7 +40,10 @@ export interface PairFacts {
     readonly status: string;
     readonly expiresAt: Date;
   } | null;
-  /** Whether Discover's pool query (the newest POOL_LIMIT on the viewer's exams) returns them. */
+  /**
+   * Whether Discover's pool query (the first POOL_LIMIT on the viewer's exams and related
+   * ones, shared exams first) returns them.
+   */
   readonly inPool: boolean | null;
 }
 
@@ -101,7 +106,7 @@ function personChecks(viewer: ExplainPerson, other: ExplainPerson): Check[] {
   const viewerExams = examIdsOf(viewer.answers);
   return [
     viewerExams.length > 0
-      ? pass('Viewer has exams', viewerExams.join(', '))
+      ? pass('Viewer has exams', listed(viewerExams))
       : fail('Viewer has exams', requestedNote(viewer, 'Viewer chose no exam from the catalogue')),
     other.status === 'ACTIVE'
       ? pass('Account active', other.status)
@@ -138,15 +143,48 @@ function pairChecks(viewer: ExplainPerson, other: ExplainPerson, input: ExplainI
   ];
 }
 
+/** The most exams named in one line; the rest are counted ("and 37 more"). */
+const MOST_EXAMS_LISTED = 10;
+
+function listed(items: readonly string[]): string {
+  if (items.length <= MOST_EXAMS_LISTED) return items.join(', ');
+  const more = items.length - MOST_EXAMS_LISTED;
+  return `${items.slice(0, MOST_EXAMS_LISTED).join(', ')} and ${more} more`;
+}
+
 function sharedExamCheck(
   viewer: ExplainPerson,
   other: ExplainPerson,
   scoring: ScoreContext,
 ): Check {
-  const label = 'Shared exam';
+  const label = 'Shared or related exam';
   const shared = sharedExamIds(viewer.answers, other.answers);
   if (shared.length > 0) {
-    return pass(label, shared.map((id) => `${scoring.examName(id)} (${id})`).join(', '));
+    return pass(
+      label,
+      `Same exam: ${listed(shared.map((id) => `${scoring.examName(id)} (${id})`))}`,
+    );
+  }
+  const related = examPairings(viewer.answers, other.answers, scoring);
+  const pairs = (list: typeof related) =>
+    listed(
+      list.map(
+        (pair) =>
+          `${relatedExamLabel(pair.theirExamId, scoring)} for the viewer's ${scoring.examName(pair.examId)}`,
+      ),
+    );
+  if (related.length > 0) return pass(label, `Related exam: ${pairs(related)}`);
+  const lines = [noExamLine(viewer, other, scoring)];
+  // Related, but they keep to their own exam ("Candidates preparing for my exam").
+  const everyone = {
+    ...other.answers,
+    visibility: { ...other.answers.visibility, visibility: 'everyone' as const },
+  };
+  const hiddenRelated = examPairings(viewer.answers, everyone, scoring);
+  if (hiddenRelated.length > 0) {
+    lines.push(
+      `Related exam ${pairs(hiddenRelated)}, but only people on their own exam can find them (they didn't choose Everyone on StudiPod)`,
+    );
   }
   const theirs = examIdsOf(other.answers);
   const sameName = examIdsOf(viewer.answers).flatMap((mine) =>
@@ -154,14 +192,15 @@ function sharedExamCheck(
       .filter((id) => sameText(scoring.examName(id), scoring.examName(mine)))
       .map((id) => `${scoring.examName(mine)} is ${mine} for the viewer but ${id} for them`),
   );
-  const describe = (person: ExplainPerson) =>
-    examIdsOf(person.answers)
-      .map((id) => `${scoring.examName(id)} (${id})`)
-      .join(', ') || 'none';
-  const lines = [`No exam in common. Viewer: ${describe(viewer)}; them: ${describe(other)}`];
   if (sameName.length > 0) lines.push(`Same name, different exams: ${sameName.join('; ')}`);
   if (other.requestedExams.length > 0) lines.push(requestedNote(other, 'They'));
   return fail(label, lines.join('. '));
+}
+
+function noExamLine(viewer: ExplainPerson, other: ExplainPerson, scoring: ScoreContext): string {
+  const describe = (person: ExplainPerson) =>
+    listed(examIdsOf(person.answers).map((id) => `${scoring.examName(id)} (${id})`)) || 'none';
+  return `No exam or related exam in common. Viewer: ${describe(viewer)}; them: ${describe(other)}`;
 }
 
 function requestedNote(person: ExplainPerson, prefix: string): string {
@@ -186,14 +225,20 @@ function poolCheck(inPool: boolean | null): Check {
   const label = 'In Discover pool';
   if (inPool === null) return info(label, 'not checked');
   return inPool
-    ? pass(label, `among the newest ${POOL_LIMIT} on the viewer's exams`)
-    : fail(label, `Not among the newest ${POOL_LIMIT} candidates read for the viewer's exams`);
+    ? pass(label, `among the first ${POOL_LIMIT} on the viewer's exams (shared exams first)`)
+    : fail(
+        label,
+        `Not among the first ${POOL_LIMIT} candidates read for the viewer's exams (shared exams first, then related ones, newest first)`,
+      );
 }
 
 function scoreCheck(score: MatchResult & { recommended: boolean }, input: ExplainInput): Check {
   const { minimumScore, ratings } = input.settings;
   const rating = ratingFor(score.percent, ratings);
-  const exam = `${input.scoring.examName(score.examId)} (${score.examId})`;
+  const exam =
+    score.kind === 'exact'
+      ? `${input.scoring.examName(score.examId)} (${score.examId})`
+      : `the related ${relatedExamLabel(score.theirExamId, input.scoring)} (${score.theirExamId}) for the viewer's ${input.scoring.examName(score.examId)}`;
   const recommended = score.recommended
     ? `recommended (minimum ${minimumScore}%)`
     : `below the ${minimumScore}% minimum: not recommended on Home, still listed in Discover`;

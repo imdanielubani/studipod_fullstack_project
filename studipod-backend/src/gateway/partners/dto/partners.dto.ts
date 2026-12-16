@@ -46,7 +46,7 @@ export class DiscoverQueryDto {
   @ApiPropertyOptional({
     example: 'gb-final-frca',
     description:
-      'One of the candidate’s exams. Leave it out for “All my exams” (where the webapp starts): everyone preparing for any of the candidate’s exams, each person once, scored on the shared exam that matches best (`examId` and `examName` on the card say which).',
+      'One of the candidate’s exams: people preparing for it first, then people preparing for an exam in the same category (Exam directory) who chose “Everyone on StudiPod” (`matchKind` category on the card). Leave it out for “All my exams” (where the webapp starts): everyone preparing for any of the candidate’s exams or a related one, each person once on their best match (a shared exam before a related one; `examId`, `theirExamId` and `matchKind` on the card say which). Shared-exam people come before related-exam people in every order.',
   })
   @IsOptional()
   @Matches(ID)
@@ -117,7 +117,7 @@ export class DiscoverQueryDto {
     example: true,
     default: false,
     description:
-      'Suggestions (Home › Recommended partners): people at or above the minimum score in Matching › Configuration come first, then everyone else sharing an exam in the same order, so a short page is filled with the best of the rest when few reach the minimum. Also leaves out people who sent the candidate a request (they wait in Requests). Without it Discover lists everyone who shares an exam with the candidate, whatever their score, in the order asked for.',
+      'Suggestions (Home › Recommended partners): people at or above the minimum score in Matching › Configuration come first, then everyone else, so a short page is filled with the best of the rest when few reach the minimum. Within each part, people sharing an exam come before people on a related exam (same category), each in the order asked for. Also leaves out people who sent the candidate a request (they wait in Requests). Without it Discover lists everyone who shares an exam (or a category) with the candidate, whatever their score, shared exams first, in the order asked for.',
   })
   @IsOptional()
   @Transform(toBoolean)
@@ -167,7 +167,11 @@ export class SendRequestDto {
   @IsUUID()
   recipientId!: string;
 
-  @ApiProperty({ example: 'gb-final-frca', description: 'The exam they’d practise for together.' })
+  @ApiProperty({
+    example: 'gb-final-frca',
+    description:
+      'One of the sender’s exams, as `examId` on the card: the recipient prepares for it, or for an exam in the same category and chose “Everyone on StudiPod”. Otherwise PARTNER_NOT_FOUND.',
+  })
   @Matches(ID)
   examId!: string;
 

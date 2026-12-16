@@ -58,9 +58,15 @@ export function summarise(
   const primary = exam?.exams[0];
   const primaryName = primary ? (catalogue.exam(primary.examId)?.name ?? '') : null;
   if (primary && primaryName !== null) {
-    summaries.exam = primary.month
-      ? `${primaryName} · ${monthYear(utcDate(`${primary.month}-01`))}`
-      : primaryName;
+    // One exam in onboarding, up to 1000 in My exams: the main one, then how many more ("Final FRCA · Sep 2027 · 2 more exams").
+    const others = (exam?.exams.length ?? 1) - 1;
+    summaries.exam = [
+      primaryName,
+      primary.month ? monthYear(utcDate(`${primary.month}-01`)) : null,
+      others > 0 ? plural(others, 'more exam', 'more exams') : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   } else if (exam?.requestedExams?.length) {
     summaries.exam = `Requested: ${exam.requestedExams.join(', ')}`;
   }

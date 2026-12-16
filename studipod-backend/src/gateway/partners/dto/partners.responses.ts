@@ -136,11 +136,37 @@ export class CandidateCardDoc extends PersonSummaryDoc {
   @ApiProperty({
     example: 'gb-final-frca',
     description:
-      'The exam they were matched on: the chosen one, or under “All my exams” the shared exam with the best score. Send it with a connection request.',
+      'The candidate’s own exam they were matched on: the chosen one, or under “All my exams” the best match (a shared exam before a related one). Send it with a connection request.',
   })
   examId!: string;
   @ApiProperty({ example: 'Final FRCA', description: 'That exam’s name.' }) examName!: string;
-  @ApiProperty({ type: [ReasonDoc] }) reasons!: ReasonDoc[];
+  @ApiProperty({
+    enum: ['exact', 'category'],
+    example: 'exact',
+    description:
+      '`exact`: they prepare for `examId` too. `category`: they prepare for `theirExamId`, another exam in the same category (Exam directory); the exam factor scores 50 (same month) or 35 instead of 100 or 70.',
+  })
+  matchKind!: 'exact' | 'category';
+  @ApiProperty({
+    example: 'gb-final-frca',
+    description: 'Their exam the match is on: the same as `examId` when `matchKind` is exact.',
+  })
+  theirExamId!: string;
+  @ApiProperty({ example: 'Final FRCA', description: 'That exam’s name.' })
+  theirExamName!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Anaesthetics',
+    description: 'The category (Exam directory) of their exam; null when it has none.',
+  })
+  categoryName!: string | null;
+  @ApiProperty({
+    type: [ReasonDoc],
+    description:
+      'The exam line first (“Also preparing for Final FRCA”, “… in Sep 2027” when the month is the same too, or “Preparing for a related exam: Primary FRCA (Anaesthetics)”), then at most one more strong factor, then when they are free (left out when they hide it).',
+  })
+  reasons!: ReasonDoc[];
   @ApiProperty({ enum: ['none', 'requested', 'received', 'connected'] }) relation!: string;
 }
 
@@ -198,6 +224,12 @@ export class PersonExamDoc {
   date!: string | null;
   @ApiProperty({ example: true, description: 'The signed-in candidate prepares for it too.' })
   shared!: boolean;
+  @ApiProperty({
+    example: false,
+    description:
+      'Not shared, but in the same category (Exam directory) as one of the signed-in candidate’s exams.',
+  })
+  related!: boolean;
 }
 
 export class CandidateProfileDoc extends CandidateCardDoc {
@@ -206,11 +238,15 @@ export class CandidateProfileDoc extends CandidateCardDoc {
   educationLevel!: string | null;
   @ApiProperty({ type: [String], example: ['English'] }) languages!: string[];
   @ApiProperty({ format: 'date-time' }) memberSince!: string;
-  @ApiProperty({ type: ProfileExamDoc }) exam!: ProfileExamDoc;
+  @ApiProperty({
+    type: ProfileExamDoc,
+    description: 'Their exam the match is on (`theirExamId`).',
+  })
+  exam!: ProfileExamDoc;
   @ApiProperty({
     type: [PersonExamDoc],
     description:
-      'The exams they prepare for, their main one first. For a partner (`relation` connected) every exam, with `shared` marking the ones the candidate prepares for too; for anyone else only the shared ones. Exam months follow their “Show my exam date” choice.',
+      'The exams they prepare for, their main one first. For a partner (`relation` connected) every exam, with `shared` marking the ones the candidate prepares for too and `related` the ones in the same category as one of theirs; for anyone else the shared ones and, when they chose “Everyone on StudiPod”, the related ones. Exam months follow their “Show my exam date” choice.',
   })
   exams!: PersonExamDoc[];
   @ApiProperty({

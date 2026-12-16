@@ -2,6 +2,7 @@ import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapsh
 import type { CandidateAnswers } from '../../modules/matching/matching-pool.service';
 import {
   countryWanted,
+  exactFirst,
   facetsOf,
   passesFilters,
   recommendedFirst,
@@ -41,7 +42,7 @@ function answers(changes: Partial<CandidateAnswers> = {}): CandidateAnswers {
 let next = 0;
 function entry(
   changes: Partial<CandidateAnswers> = {},
-  extra: { percent?: number; online?: boolean } = {},
+  extra: { percent?: number; online?: boolean; kind?: 'exact' | 'category' } = {},
 ): DiscoverEntry {
   next += 1;
   return {
@@ -57,7 +58,13 @@ function entry(
       },
       answers: answers(changes),
     },
-    result: { examId: 'gb-final-frca', percent: extra.percent ?? 80, factors: [] },
+    result: {
+      examId: 'gb-final-frca',
+      theirExamId: extra.kind === 'category' ? 'gb-primary-frca' : 'gb-final-frca',
+      kind: extra.kind ?? 'exact',
+      percent: extra.percent ?? 80,
+      factors: [],
+    },
     online: extra.online ?? false,
   };
 }
@@ -220,7 +227,31 @@ describe('visibleOnline', () => {
   });
 });
 
+describe('exactFirst', () => {
+  it('lists people sharing an exam before people on a related exam, keeping each order', () => {
+    const relatedBest = entry({}, { percent: 90, kind: 'category' });
+    const exactLow = entry({}, { percent: 30 });
+    const relatedLow = entry({}, { percent: 20, kind: 'category' });
+    const exactHigh = entry({}, { percent: 60 });
+
+    const ordered = exactFirst([relatedBest, exactHigh, relatedLow, exactLow]);
+
+    expect(ordered).toEqual([exactHigh, exactLow, relatedBest, relatedLow]);
+  });
+});
+
 describe('recommendedFirst', () => {
+  it('orders exact then related at or above the minimum, then exact then related below', () => {
+    const relatedHigh = entry({}, { percent: 80, kind: 'category' });
+    const exactHigh = entry({}, { percent: 50 });
+    const relatedLow = entry({}, { percent: 30, kind: 'category' });
+    const exactLow = entry({}, { percent: 20 });
+
+    const ordered = recommendedFirst([relatedHigh, exactHigh, relatedLow, exactLow], 40);
+
+    expect(ordered).toEqual([exactHigh, relatedHigh, exactLow, relatedLow]);
+  });
+
   it('puts people at or above the minimum first, each part in the order given', () => {
     const low = entry({}, { percent: 35 });
     const high = entry({}, { percent: 72 });

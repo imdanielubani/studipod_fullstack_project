@@ -19,11 +19,11 @@ describe('aboutOf', () => {
   });
 });
 
-const exam = (id: string, name: string, sortOrder: number) => ({
+const exam = (id: string, name: string, sortOrder: number, groupId: string | null = null) => ({
   id,
   name,
   countryCode: 'GB',
-  groupId: null,
+  groupId,
   organisation: '',
   summary: '',
   about: '',
@@ -34,9 +34,13 @@ const exam = (id: string, name: string, sortOrder: number) => ({
 });
 
 const catalogue = new CatalogueSnapshot({
-  exams: [exam('final', 'Final FRCA', 0), exam('mrcp', 'MRCP Part 1', 1)],
+  exams: [
+    exam('final', 'Final FRCA', 0, 'anaesthetics'),
+    exam('mrcp', 'MRCP Part 1', 1),
+    exam('primary', 'Primary FRCA', 2, 'anaesthetics'),
+  ],
   professions: [],
-  groups: [],
+  groups: [{ id: 'anaesthetics', name: 'Anaesthetics', sortOrder: 0 }],
   levels: [],
   languages: [],
   regions: [],
@@ -56,15 +60,37 @@ describe('examsOf', () => {
 
   it('lists every exam of a partner, main first, marking the shared ones', () => {
     expect(examsOf(theirs, ['final'], catalogue, { all: true })).toEqual([
-      { id: 'mrcp', name: 'MRCP Part 1', date: 'Mar 2027', shared: false },
-      { id: 'final', name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      { id: 'mrcp', name: 'MRCP Part 1', date: 'Mar 2027', shared: false, related: false },
+      { id: 'final', name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
     ]);
   });
 
   it('keeps only the shared exams for someone who isn’t a partner', () => {
     expect(examsOf(theirs, ['final'], catalogue, { all: false })).toEqual([
-      { id: 'final', name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      { id: 'final', name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
     ]);
+  });
+
+  it('adds their related exams when they let related exams find them', () => {
+    const related = {
+      exam: {
+        exams: [
+          { examId: 'primary', month: null },
+          { examId: 'mrcp', month: null },
+        ],
+      },
+      visibility: {
+        visibility: 'everyone' as const,
+        showProfession: true,
+        showEducationLevel: true,
+        showExamDate: true,
+      },
+    };
+
+    expect(examsOf(related, ['final'], catalogue, { all: false })).toEqual([
+      { id: 'primary', name: 'Primary FRCA', date: null, shared: false, related: true },
+    ]);
+    expect(examsOf({ exam: related.exam }, ['final'], catalogue, { all: false })).toEqual([]);
   });
 
   it('leaves the months out when they hide their exam date', () => {

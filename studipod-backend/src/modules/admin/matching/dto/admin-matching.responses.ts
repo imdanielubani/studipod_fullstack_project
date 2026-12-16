@@ -25,12 +25,32 @@ export class MatchingSettingsViewDoc {
   @ApiProperty({ type: NamedDoc, nullable: true }) updatedBy!: NamedDoc | null;
 }
 
+class CheckExamDoc extends ExamDoc {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Anaesthetics',
+    description: 'The exam’s category in the Exam directory; null when it has none.',
+  })
+  category!: string | null;
+}
+class RelatedExamPairDoc {
+  @ApiProperty({ type: ExamDoc, description: 'The first person’s exam.' }) first!: ExamDoc;
+  @ApiProperty({ type: ExamDoc, description: 'The second person’s exam.' }) second!: ExamDoc;
+  @ApiProperty({ example: 'Anaesthetics', description: 'The category both are in.' })
+  category!: string;
+}
+
 class CheckPersonDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'Sarah Okafor' }) name!: string;
   @ApiProperty({ example: 's•••@g•••.com', description: 'Masked.' }) email!: string;
   @ApiProperty({ enum: ['active', 'suspended', 'blocked', 'deactivated'] }) status!: string;
-  @ApiProperty({ type: [ExamDoc] }) exams!: ExamDoc[];
+  @ApiProperty({
+    type: [CheckExamDoc],
+    description: 'Every exam they prepare for (up to 1000), main one first.',
+  })
+  exams!: CheckExamDoc[];
   @ApiProperty({ enum: ['same-exam', 'everyone', 'invite-only'], nullable: true }) visibility!:
     string | null;
   @ApiProperty({ example: true }) onboardingFinished!: boolean;
@@ -45,13 +65,46 @@ class CheckFactorDoc {
 }
 class SeesDoc {
   @ApiProperty({ example: false }) visible!: boolean;
-  @ApiProperty({ type: [String], example: ['They chose invite only'] }) reasons!: string[];
+  @ApiProperty({
+    type: [String],
+    example: ['They chose invite only'],
+    description:
+      'Why not, for example “No exam or related exam in common” or “Only shown to their own exam (related exam, not shared)”.',
+  })
+  reasons!: string[];
 }
 export class MatchCheckDoc {
   @ApiProperty({ type: CheckPersonDoc }) first!: CheckPersonDoc;
   @ApiProperty({ type: CheckPersonDoc }) second!: CheckPersonDoc;
   @ApiProperty({ type: [ExamDoc] }) sharedExams!: ExamDoc[];
-  @ApiProperty({ type: String, nullable: true, example: 'gb-final-frca' }) examId!: string | null;
+  @ApiProperty({
+    type: [RelatedExamPairDoc],
+    description:
+      'Exams of theirs in the same category that are not shared (first’s, second’s), whatever their visibility; at most 50 pairs.',
+  })
+  relatedExams!: RelatedExamPairDoc[];
+  @ApiProperty({
+    enum: ['exact', 'category'],
+    nullable: true,
+    example: 'exact',
+    description:
+      'How the first person is matched with the second: a shared exam (exact), an exam in the same category the second lets related exams find (category), or neither (null). The score is on that match.',
+  })
+  matchKind!: 'exact' | 'category' | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'gb-final-frca',
+    description: 'The first person’s exam the score is on.',
+  })
+  examId!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'gb-final-frca',
+    description: 'The second person’s exam the score is on: the same as `examId` when exact.',
+  })
+  secondExamId!: string | null;
   @ApiProperty({ example: 78 }) percent!: number;
   @ApiProperty({ enum: RATINGS }) rating!: string;
   @ApiProperty({ type: [CheckFactorDoc] }) factors!: CheckFactorDoc[];
@@ -103,7 +156,7 @@ class SupplyDoc {
   @ApiProperty({
     example: 4,
     description:
-      'Nobody on the exam scores at or above the minimum for them, so they get no recommendations. Discover still lists everyone on the exam to them.',
+      'Nobody on the exam or a related one (same category) scores at or above the minimum for them, so they get no recommendations. Discover still lists everyone on the exam to them.',
   })
   withoutMatches!: number;
 }

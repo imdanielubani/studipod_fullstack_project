@@ -62,6 +62,15 @@ describe('addExam', () => {
     expect(after.completedSteps).toContain('exam');
   });
 
+  it(`adds a ${MAX_MY_EXAMS}th exam`, () => {
+    const exams = Array.from({ length: MAX_MY_EXAMS - 1 }, (_, n) => ({
+      examId: `e${n}`,
+      month: null,
+    }));
+    const after = addExam(state({ exam: { exams } }), 'gb-plab-1');
+    expect(after.answers.exam?.exams).toHaveLength(MAX_MY_EXAMS);
+  });
+
   it(`refuses a ${MAX_MY_EXAMS + 1}th exam`, () => {
     const exams = Array.from({ length: MAX_MY_EXAMS }, (_, n) => ({
       examId: `e${n}`,

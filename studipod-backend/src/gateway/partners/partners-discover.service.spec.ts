@@ -33,7 +33,7 @@ const catalogue = new CatalogueSnapshot({
       id: EXAM,
       name: 'Final FRCA',
       countryCode: 'GB',
-      groupId: null,
+      groupId: 'anaesthetics',
       organisation: '',
       summary: '',
       about: '',
@@ -46,7 +46,7 @@ const catalogue = new CatalogueSnapshot({
       id: PRIMARY,
       name: 'Primary FRCA',
       countryCode: 'GB',
-      groupId: null,
+      groupId: 'anaesthetics',
       organisation: '',
       summary: '',
       about: '',
@@ -80,7 +80,7 @@ const catalogue = new CatalogueSnapshot({
     },
     { id: 'lawyer', name: 'Lawyer', groupId: 'law', popular: false, live: true, sortOrder: 1 },
   ],
-  groups: [],
+  groups: [{ id: 'anaesthetics', name: 'Anaesthetics', sortOrder: 0 }],
   levels: [],
   languages: [],
   regions: [],
@@ -141,16 +141,24 @@ function setup(people: Record<string, PoolMember>, options: Options = {}) {
     studySessionParticipant: { groupBy: jest.fn(() => Promise.resolve([])) },
     conversation: { findUnique: jest.fn(() => Promise.resolve(null)) },
   };
-  // Eligible: everyone else sharing an exam (the SQL in MatchingPoolService.eligible).
+  // Eligible: everyone else sharing an exam, or a related one when they chose Everyone on
+  // StudiPod (the SQL in MatchingPoolService.eligible).
   const pool = {
-    eligible: jest.fn((viewerId: string, examIds: readonly string[]) =>
-      Promise.resolve(
-        Object.values(people).filter(
-          (p) =>
-            p.user.id !== viewerId &&
-            (p.answers.exam?.exams ?? []).some((e) => examIds.includes(e.examId)),
+    eligible: jest.fn(
+      (
+        viewerId: string,
+        examIds: readonly string[],
+        { relatedExamIds = [] }: { relatedExamIds?: readonly string[] } = {},
+      ) =>
+        Promise.resolve(
+          Object.values(people).filter((p) => {
+            const ids = (p.answers.exam?.exams ?? []).map((e) => e.examId);
+            const related =
+              p.answers.visibility?.visibility === 'everyone' &&
+              ids.some((id) => relatedExamIds.includes(id));
+            return p.user.id !== viewerId && (ids.some((id) => examIds.includes(id)) || related);
+          }),
         ),
-      ),
     ),
     members: jest.fn((ids: readonly string[]) =>
       Promise.resolve(ids.map((id) => people[id]).filter((p): p is PoolMember => !!p)),
@@ -245,7 +253,7 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
 
     await service.discover(AMARA, NOTHING_FILTERED);
 
-    expect(pool.eligible).toHaveBeenCalledWith(AMARA, [EXAM]);
+    expect(pool.eligible).toHaveBeenCalledWith(AMARA, [EXAM], { relatedExamIds: [PRIMARY] });
   });
 
   it('recommends a low match too when nobody reaches the minimum (Home › Recommended partners)', async () => {
@@ -386,8 +394,8 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
     const profile = await service.profile(AMARA, KWAME);
 
     expect(profile.exams).toEqual([
-      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true },
-      { id: MRCP, name: 'MRCP Part 1', date: 'Mar 2027', shared: false },
+      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
+      { id: MRCP, name: 'MRCP Part 1', date: 'Mar 2027', shared: false, related: false },
     ]);
   });
 
@@ -408,7 +416,9 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
 
     const profile = await service.profile(AMARA, FEMI);
 
-    expect(profile.exams).toEqual([{ id: EXAM, name: 'Final FRCA', date: null, shared: true }]);
+    expect(profile.exams).toEqual([
+      { id: EXAM, name: 'Final FRCA', date: null, shared: true, related: false },
+    ]);
   });
 
   it('opens the profile of a low match listed in Discover', async () => {
@@ -422,6 +432,131 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
 
     expect(profile.name).toBe('Kwame Mensah');
     expect(profile.match).toBeLessThan(DEFAULT_MATCHING_SETTINGS.minimumScore);
+  });
+});
+
+const EVERYONE = {
+  visibility: 'everyone',
+  showProfession: true,
+  showEducationLevel: true,
+  showExamDate: true,
+} as const;
+
+/** On Primary FRCA only: the same category (Anaesthetics) as Final FRCA. */
+function onPrimary(visibility?: CandidateAnswers['visibility']): CandidateAnswers {
+  return {
+    location: { homeCountry: 'GB', regionId: 'all', timezone: 'Europe/London' },
+    exam: { exams: [{ examId: PRIMARY, month: null }] },
+    ...(visibility ? { visibility } : {}),
+  };
+}
+
+describe('PartnersDiscoverService: exams in the same category', () => {
+  it('lists someone on a related exam after people on the same exam, saying why', async () => {
+    const people = {
+      [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
+      // Far timezone: no better a score than the related exam, but on the same exam.
+      [KWAME]: member(KWAME, 'Kwame', requiredOnly('AU', 'Australia/Sydney')),
+      [CHIDI]: member(CHIDI, 'Chidi', onPrimary(EVERYONE)),
+    };
+    const { service } = setup(people);
+
+    for (const query of [NOTHING_FILTERED, { examId: EXAM }]) {
+      const page = await service.discover(AMARA, query);
+      expect(
+        page.items.map((item) => [item.id, item.matchKind, item.examId, item.theirExamName]),
+      ).toEqual([
+        [KWAME, 'exact', EXAM, 'Final FRCA'],
+        [CHIDI, 'category', EXAM, 'Primary FRCA'],
+      ]);
+      const chidi = page.items[1];
+      expect(chidi?.categoryName).toBe('Anaesthetics');
+      expect(chidi?.reasons[0]).toEqual({
+        kind: 'check',
+        text: 'Preparing for a related exam: Primary FRCA (Anaesthetics)',
+      });
+      expect(page.items[0]?.reasons[0]).toEqual({
+        kind: 'check',
+        text: 'Also preparing for Final FRCA',
+      });
+      expect(page.items[0]?.match).toBeLessThanOrEqual(chidi?.match ?? 0);
+    }
+  });
+
+  it('never lists someone on a related exam who keeps to their own exam', async () => {
+    const people = {
+      [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
+      [CHIDI]: member(CHIDI, 'Chidi', onPrimary()),
+      [FEMI]: member(FEMI, 'Femi', onPrimary({ ...EVERYONE, visibility: 'same-exam' })),
+    };
+    const { service } = setup(people);
+
+    expect(await namesSeenBy(service, AMARA)).toEqual({ total: 0, names: [] });
+    await expect(service.profile(AMARA, CHIDI)).rejects.toThrow();
+  });
+
+  it('lists someone once, on the shared exam, when they also have a related one', async () => {
+    const people = {
+      [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
+      [KWAME]: member(KWAME, 'Kwame', {
+        ...requiredOnly('GB', 'Europe/London'),
+        exam: {
+          exams: [
+            { examId: PRIMARY, month: null },
+            { examId: EXAM, month: null },
+          ],
+        },
+        visibility: EVERYONE,
+      }),
+    };
+    const { service } = setup(people);
+
+    const page = await service.discover(AMARA, NOTHING_FILTERED);
+
+    expect(page.items.map((item) => [item.id, item.matchKind, item.theirExamId])).toEqual([
+      [KWAME, 'exact', EXAM],
+    ]);
+    const profile = await service.profile(AMARA, KWAME);
+    expect(profile.exam.id).toBe(EXAM);
+    expect(profile.exams.map((exam) => [exam.id, exam.shared, exam.related])).toEqual([
+      [PRIMARY, false, true],
+      [EXAM, true, false],
+    ]);
+  });
+
+  it('recommends same exam people before related ones on each side of the minimum', async () => {
+    const people = {
+      [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
+      [KWAME]: member(KWAME, 'Kwame', requiredOnly('AU', 'Australia/Sydney')),
+      [CHIDI]: member(CHIDI, 'Chidi', onPrimary(EVERYONE)),
+    };
+    // Nobody reaches 99: everyone is below the minimum, exact still first.
+    const { service } = setup(people, { settings: { minimumScore: 99 } });
+
+    const page = await service.discover(AMARA, { recommended: true });
+
+    expect(page.items.map((item) => item.id)).toEqual([KWAME, CHIDI]);
+  });
+
+  it('reaches someone on a related exam for a request naming the sender’s exam', async () => {
+    const people = {
+      [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
+      [CHIDI]: member(CHIDI, 'Chidi', onPrimary(EVERYONE)),
+      [FEMI]: member(FEMI, 'Femi', onPrimary()),
+    };
+    const { service } = setup(people);
+    const ctx: ViewContext = {
+      catalogue,
+      settings: DEFAULT_MATCHING_SETTINGS,
+      now: NOW,
+      photoUrl: () => null,
+    };
+    const mine = people[AMARA].answers;
+
+    const found = await service.reachable(AMARA, mine, CHIDI, ctx, EXAM);
+
+    expect(found.result).toMatchObject({ examId: EXAM, theirExamId: PRIMARY, kind: 'category' });
+    await expect(service.reachable(AMARA, mine, FEMI, ctx, EXAM)).rejects.toThrow();
   });
 });
 

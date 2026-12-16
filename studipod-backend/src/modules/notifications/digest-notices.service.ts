@@ -337,7 +337,12 @@ export class DigestNoticesService {
   }
 }
 
-/** The exam with the most new people for this person, and how many. */
+/**
+ * The exam with the most new people for this person, and how many. Same exam only: people
+ * on a related exam (same category) don't count, though Find partners lists them, because
+ * the notice says they are preparing for "your exam" and names it. With up to 1000 exams
+ * this is one map lookup per exam.
+ */
 export function bestExam(
   row: CandidateRow,
   newcomers: ReadonlyMap<string, readonly Newcomer[]>,

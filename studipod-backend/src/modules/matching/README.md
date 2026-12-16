@@ -12,24 +12,42 @@
 | `matching-settings.ts`         | Pure rule checks (`checkMatchingSettings`), reading stored rules over the defaults (`weightsFromStored` drops the old profession weight), the weekly allowance window. |
 | `matching-settings.service.ts` | The rules in force (one `matching_settings` row over the defaults, cached for 30 seconds).                                                                             |
 | `match-score.ts`               | The pure scorer: five factors (exam, availability, subjects, weak areas, timezone), each 0 to 100, weighted into a score of 0 to 99.                                   |
-| `match-reasons.ts`             | The lines on a Discover card and the catalogue lookups the scorer needs.                                                                                               |
-| `matching-pool.service.ts`     | Who may be shown: finished onboarding, active, email verified, sharing the exam, not blocked either way, not invite only.                                              |
+| `match-reasons.ts`             | The lines on a Discover card (the exam line first) and the catalogue lookups the scorer needs.                                                                         |
+| `matching-pool.service.ts`     | Who may be shown: finished onboarding, active, email verified, sharing an exam (or a related one), not blocked either way, not invite only.                            |
 | `match-explain.ts`             | Pure checks behind `npm run matching:explain`: why one candidate does or doesn't see another in Discover, check by check.                                              |
 | `timezones.ts`                 | UTC offsets and local times from IANA time zones.                                                                                                                      |
 
 ## Partners are found by exam
 
-Matching is by exam only. The pool is everyone eligible who shares one of the candidate's exams (`MatchingPoolService.eligible`), and the score has five factors, all about that exam or about studying together:
+Matching is by exam only. The pool is everyone eligible who shares one of the candidate's exams, or prepares for an exam in the same category (`MatchingPoolService.eligible` with `relatedExamIds`), and the score has five factors, all about that exam or about studying together:
 
-| Factor         | Default weight | Scores                                                                      |
-| -------------- | -------------- | --------------------------------------------------------------------------- |
-| `exam`         | 25             | 100 for the same exam and month, 70 for the same exam                       |
-| `availability` | 25             | Share of the candidate's exam days and parts of the day they have in common |
-| `subjects`     | 20             | Share of the candidate's subjects for that exam they have in common         |
-| `weakAreas`    | 20             | Share of the candidate's weak areas they are strong in                      |
-| `timezone`     | 10             | 100 in the same offset, falling to 10 at more than 4 hours apart            |
+| Factor         | Default weight | Scores                                                                                                               |
+| -------------- | -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `exam`         | 25             | Same exam: 100 with the same month, 70 otherwise. Related exam (same category): 50 with the same month, 35 otherwise |
+| `availability` | 25             | Share of the candidate's exam days and parts of the day they have in common                                          |
+| `subjects`     | 20             | Share of the candidate's subjects for that exam they have in common                                                  |
+| `weakAreas`    | 20             | Share of the candidate's weak areas they are strong in                                                               |
+| `timezone`     | 10             | 100 in the same offset, falling to 10 at more than 4 hours apart                                                     |
 
-Missing answers score a neutral 50. The weights add up to 100 and are set in Matching › Configuration.
+Missing answers score a neutral 50. For a related exam, subjects and weak areas compare the candidate's subjects for their exam with the other person's for theirs.
+
+## How many exams (December 2026)
+
+Onboarding picks **one** exam (`ONBOARDING_RULES.maxExams`, the exam step's `exams` has at most one); more are added in My exams, up to **1000** (`MAX_MY_EXAMS`, error `MY_EXAMS_LIMIT` with `meta.limit`). Accounts saved when onboarding allowed two keep both: saving the exam step again keeps every exam saved after the first, with its subjects (`checkExam`), so it never drops exams added in My exams either. No migration was needed: the exams are the onboarding JSON answer.
+
+With hundreds of exams everything stays bounded: the pool query reads each candidate's exam list once against two arrays (the viewer's exams and the other exams in their categories) and stops at `POOL_LIMIT`; each person is scored on at most `MAX_CATEGORY_PAIRINGS` (200) related pairs; the admin Match checker returns at most 50 related pairs; the explain CLI names at most 10 exams per line ("and 37 more"); the onboarding summary says "Final FRCA · Sep 2027 · 2 more exams".
+
+## Same exam and related exams
+
+Two exams are related when they are in the same category of the Exam directory (`catalogue_exams.group_id`, a profession group). Exams without a category only match themselves. Today's catalogue puts every medical exam under Health, so Health exams all relate to each other; a finer category list would narrow this without code changes.
+
+- **Who**: people preparing for one of the candidate's exams (`matchKind: exact`), and people preparing for a related exam who chose "Everyone on StudiPod" (`matchKind: category`). "Candidates preparing for my exam" (the default) promises to show someone to their own exam only, so they are never a related match; invite only is never listed. The rule lives in `examPairings` (and in the pool's SQL), so Discover, profiles, requests, onboarding suggestions, the explain CLI and the Match checker agree.
+- **Once, on the best match**: `scoreMatch` scores the shared exams when there are any, otherwise the related pairs, and keeps the best score. A shared exam always wins over a related one, whatever the scores.
+- **Order**: Discover lists people on a shared exam before people on a related one, each part in the order asked for (`exactFirst`), on one exam and under All my exams. Discover's exam filter for exam X shows people on X, then people on exams related to X: they are labelled on the card, so the list stays clear. Recommendations (Home and onboarding's suggestions): same exam at or above the minimum, related at or above, same exam below, related below (`recommendedFirst`, `rankSuggestions`).
+- **Cards say why**: `reasons[0]` is the exam line, "Also preparing for Final FRCA" (", in Sep 2027" when the month is the same too) or "Preparing for a related exam: Primary FRCA (Anaesthetics)". Cards carry `matchKind`, `theirExamId`, `theirExamName` and `categoryName`; `examId`/`examName` stay the candidate's own exam, the one a connection request names. The profile's `exam` is their matched exam, and its `exams` mark `related` ones (non-partners see shared and, when they chose Everyone, related exams). Onboarding suggestions carry `matchKind`, `examName` and `categoryName`.
+- **Requests**: `POST /partners/requests` names one of the sender's exams and is accepted when the recipient prepares for it, or for a related exam and chose Everyone (`reachable` with that exam); otherwise `PARTNER_NOT_FOUND`. One connection per pair stays.
+- **New people digest** ("new people preparing for your exam"): same exam only. The notice names "your exam", so counting related people would make it wrong; they show in Find partners instead.
+- **Matching › Activity**: "without matches" counts people nobody on their exam or a related one reaches the minimum for. The weights add up to 100 and are set in Matching › Configuration.
 
 **Profession is not a factor** (removed December 2026). Until then it was a sixth factor weighted 10 (same profession 100, related 60, different 20, hidden or missing 50), and "Same profession: …" or "Related profession" could show as a reason on Discover cards, Home's Recommended partners and the profile's "Why you match". The freed 10 went to subjects and weak areas (15 to 20 each), which are about the shared exam. Profession and education level are still shown on cards and profiles as who someone is (unless they hide them with "Show my profession" / "Show my education level"), but they never decide who is listed, the score or the reasons. Discover's old education level filter (`education`) is gone too: the query parameter is accepted from older webapps and ignored, and the overview's `options.educationLevels` is always empty (both deprecated in Swagger).
 
@@ -66,9 +84,9 @@ For each direction it prints every check in the order Discover applies them, the
 1. The account doesn't exist, isn't `ACTIVE`, the email isn't verified (onboarding can finish without it, and unverified people are never shown) or onboarding isn't finished.
 2. They chose invite only.
 3. Either blocked the other.
-4. No exam id in common. Exams are one per country (`catalogue_exams` is unique on country and name), so an administrator can add the same name under two countries: those are different exams to matching, and the tool flags them. Exams typed with "Request it" have no id until an administrator adds them.
+4. No exam id in common, and no related exam (same category) they let people find them on: a related exam only counts when they chose "Everyone on StudiPod". Exams are one per country (`catalogue_exams` is unique on country and name), so an administrator can add the same name under two countries: those are different exams to matching, and the tool flags them. Exams typed with "Request it" have no id until an administrator adds them.
 5. They are already partners (listed in My partners, not Discover), on any exam.
-6. They aren't among the newest `POOL_LIMIT` (500) people on the viewer's exams.
+6. They aren't among the first `POOL_LIMIT` (500) people read for the viewer's exams (people on a shared exam first, then related ones, newest first).
 
 A pending request never hides anyone (the card shows Requested or Respond). Filters the viewer picks (schedule, timezone, language, country, search) can still hide people; profession and education level never do. Webapp builds before commit 0010680 opened Discover with Match my schedule, Near timezone and My country on.
 

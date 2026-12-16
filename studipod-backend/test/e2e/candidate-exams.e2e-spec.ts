@@ -61,7 +61,10 @@ async function candidate(email: string): Promise<{ id: string; token: string }> 
   return { id: user.id, token: issued.view.accessToken };
 }
 
-/** A finished candidate preparing for Final FRCA (main) and FFICM Final. */
+/**
+ * A finished candidate preparing for Final FRCA (main, picked in onboarding) and FFICM Final
+ * (added in My exams: onboarding picks one exam).
+ */
 async function onboarded(email: string, timezone?: string): Promise<string> {
   const { id, token } = await candidate(email);
   await request('PUT', '/onboarding/steps/location', token, LOCATION);
@@ -70,10 +73,7 @@ async function onboarded(email: string, timezone?: string): Promise<string> {
     educationLevelId: null,
   });
   await request('PUT', '/onboarding/steps/exam', token, {
-    exams: [
-      { examId: 'gb-final-frca', month: '2027-09' },
-      { examId: 'gb-fficm-final', month: null },
-    ],
+    exams: [{ examId: 'gb-final-frca', month: '2027-09' }],
   });
   await request('PUT', '/onboarding/steps/subjects', token, {
     subjects: ['Pharmacology'],
@@ -81,6 +81,9 @@ async function onboarded(email: string, timezone?: string): Promise<string> {
   });
   await request('PUT', '/onboarding/steps/exam-days', token, EXAM_DAYS);
   expect((await request('POST', '/onboarding/finish', token)).statusCode).toBe(200);
+  expect((await request('POST', '/me/exams', token, { examId: 'gb-fficm-final' })).statusCode).toBe(
+    200,
+  );
   if (timezone) {
     // A candidate living elsewhere: only the time zone matters for these counts.
     await t.prisma
@@ -232,7 +235,7 @@ describe('My exams', () => {
     expect((await request('GET', '/me/exams/gb-plab-1', token)).statusCode).toBe(404);
   });
 
-  it('adds exams from any country up to five, and adding twice changes nothing', async () => {
+  it('adds exams from any country up to 1000, and adding twice changes nothing', async () => {
     const token = await onboarded('amara@example.com');
     const added = await request('POST', '/me/exams', token, { examId: 'us-usmle-step-1' });
     expect(added.statusCode).toBe(200);
@@ -243,11 +246,18 @@ describe('My exams', () => {
     ]);
     const again = await request('POST', '/me/exams', token, { examId: 'us-usmle-step-1' });
     expect(data<MyExam[]>(again)).toHaveLength(3);
-    await request('POST', '/me/exams', token, { examId: 'gb-plab-1' });
-    await request('POST', '/me/exams', token, { examId: 'gb-plab-2' });
-    const sixth = await request('POST', '/me/exams', token, { examId: 'gb-sqe1' });
-    expect(sixth.statusCode).toBe(422);
-    expect(codeOf(sixth)).toBe('MY_EXAMS_LIMIT');
+    const plab = await request('POST', '/me/exams', token, { examId: 'gb-plab-1' });
+    expect(data<MyExam[]>(plab)).toHaveLength(4);
+    // Fill the list to 1000 directly (adding them one by one would take a thousand calls).
+    const full = Array.from({ length: 1000 }, (_, n) =>
+      n === 0 ? { examId: 'gb-final-frca', month: null } : { examId: `filler-${n}`, month: null },
+    );
+    await t.prisma
+      .$executeRaw`UPDATE candidate_onboarding SET answers = jsonb_set(answers, '{exam,exams}', ${JSON.stringify(full)}::jsonb)`;
+    const over = await request('POST', '/me/exams', token, { examId: 'gb-sqe1' });
+    expect(over.statusCode).toBe(422);
+    expect(codeOf(over)).toBe('MY_EXAMS_LIMIT');
+    expect(over.json<{ error: { meta: { limit: number } } }>().error.meta.limit).toBe(1000);
     const unknown = await request('POST', '/me/exams', token, { examId: 'nope' });
     expect(unknown.statusCode).toBe(404);
     const directory = data<DirectoryExam[]>(
@@ -285,7 +295,7 @@ describe('My exams', () => {
     expect((await request('DELETE', '/me/exams/gb-plab-1', token)).statusCode).toBe(404);
   });
 
-  it('saves subjects per exam, and saving onboarding’s exam step again keeps them', async () => {
+  it('saves subjects per exam, and saving onboarding’s one exam again keeps every exam', async () => {
     const token = await onboarded('amara@example.com');
     const main = await request('PUT', '/me/exams/gb-final-frca/subjects', token, {
       subjects: [' Physiology ', 'physiology'],
@@ -304,13 +314,19 @@ describe('My exams', () => {
       weakAreas: ['Ventilation'],
     });
 
-    await request('PUT', '/onboarding/steps/exam', token, {
+    // Onboarding picks one exam: the exams after it are kept when the step is saved again.
+    const two = await request('PUT', '/onboarding/steps/exam', token, {
       exams: [
         { examId: 'gb-final-frca', month: '2027-09' },
         { examId: 'gb-fficm-final', month: null },
       ],
     });
+    expect(two.statusCode).toBe(400);
+    await request('PUT', '/onboarding/steps/exam', token, {
+      exams: [{ examId: 'gb-final-frca', month: '2027-09' }],
+    });
     const exams = data<MyExam[]>(await request('GET', '/me/exams', token));
+    expect(exams.map((exam) => exam.id)).toEqual(['gb-final-frca', 'gb-fficm-final']);
     expect(exams[0]).toMatchObject({ subjects: ['Physiology'], weakAreas: ['Anatomy'] });
     expect(exams[1]).toMatchObject({ subjects: ['Sepsis'], weakAreas: ['Ventilation'] });
 

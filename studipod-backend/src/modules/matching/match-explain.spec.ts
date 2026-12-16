@@ -14,10 +14,13 @@ const EXAMS: Record<string, string> = {
   'gb-final-frca': 'Final FRCA',
   'gb-plab-1': 'PLAB 1',
   'ng-plab-1': 'PLAB 1',
+  'gb-primary-frca': 'Primary FRCA',
 };
+const ANAESTHETICS = { id: 'anaesthetics', name: 'Anaesthetics' };
 const scoring: ScoreContext = {
   now: NOW,
   examName: (id) => EXAMS[id] ?? id,
+  examCategory: (id) => (id.endsWith('frca') ? ANAESTHETICS : null),
 };
 const settings = DEFAULT_MATCHING_SETTINGS;
 
@@ -86,10 +89,10 @@ describe('explainDirection', () => {
       '  [ok  ] Onboarding finished: yes',
       '  [ok  ] Visibility: same-exam',
       '  [ok  ] Not blocked either way: viewer blocked them: no, they blocked viewer: no',
-      '  [ok  ] Shared exam: Final FRCA (gb-final-frca)',
+      '  [ok  ] Shared or related exam: Same exam: Final FRCA (gb-final-frca)',
       '  [ok  ] Not partners yet: no active partnership',
       '  [info] Connection request: none',
-      "  [ok  ] In Discover pool: among the newest 500 on the viewer's exams",
+      "  [ok  ] In Discover pool: among the first 500 on the viewer's exams (shared exams first)",
       '  [info] Score: 51% fair on Final FRCA (gb-final-frca), recommended (minimum 40%)',
       '         exam          70 x  25% =  17.5  Same exam: Final FRCA',
       '         availability  50 x  25% =  12.5  Exam days not chosen yet',
@@ -157,7 +160,7 @@ describe('explainDirection', () => {
     [
       'the pool limit',
       { facts: { ...NO_TIES, inPool: false } },
-      "hidden: Not among the newest 500 candidates read for the viewer's exams",
+      "hidden: Not among the first 500 candidates read for the viewer's exams (shared exams first, then related ones, newest first)",
     ],
   ])('names the first reason for %s', (_case, overrides, answer) => {
     expect(explainDirection(input(overrides as Partial<ExplainInput>)).answer).toBe(answer);
@@ -182,15 +185,52 @@ describe('explainDirection', () => {
     });
 
     const shared = explainDirection(input({ viewer, other })).checks.find(
-      (check) => check.label === 'Shared exam',
+      (check) => check.label === 'Shared or related exam',
     );
 
     expect(shared).toEqual({
-      label: 'Shared exam',
+      label: 'Shared or related exam',
       status: 'fail',
       detail:
-        'No exam in common. Viewer: PLAB 1 (gb-plab-1); them: PLAB 1 (ng-plab-1). Same name, different exams: PLAB 1 is gb-plab-1 for the viewer but ng-plab-1 for them. They; still waiting for requested exams: PLAB 2',
+        'No exam or related exam in common. Viewer: PLAB 1 (gb-plab-1); them: PLAB 1 (ng-plab-1). Same name, different exams: PLAB 1 is gb-plab-1 for the viewer but ng-plab-1 for them. They; still waiting for requested exams: PLAB 2',
     });
+  });
+
+  it('passes a related exam when they let people on related exams find them', () => {
+    const other = kwame({
+      answers: {
+        exam: { exams: [{ examId: 'gb-primary-frca', month: null }] },
+        visibility: {
+          visibility: 'everyone',
+          showProfession: true,
+          showEducationLevel: true,
+          showExamDate: true,
+        },
+      },
+    });
+
+    const explanation = explainDirection(input({ other }));
+
+    expect(explanation.checks.find((c) => c.label === 'Shared or related exam')).toEqual({
+      label: 'Shared or related exam',
+      status: 'pass',
+      detail: "Related exam: Primary FRCA (Anaesthetics) for the viewer's Final FRCA",
+    });
+    expect(explanation.score?.kind).toBe('category');
+    expect(explanation.answer).toBe('visible');
+  });
+
+  it('explains a related exam hidden by "Candidates preparing for my exam"', () => {
+    const other = kwame({
+      answers: { exam: { exams: [{ examId: 'gb-primary-frca', month: null }] } },
+    });
+
+    const explanation = explainDirection(input({ other }));
+
+    expect(explanation.answer).toContain('No exam or related exam in common');
+    expect(explanation.answer).toContain(
+      "Related exam Primary FRCA (Anaesthetics) for the viewer's Final FRCA, but only people on their own exam can find them",
+    );
   });
 
   it('fails a viewer who chose no exam from the catalogue', () => {

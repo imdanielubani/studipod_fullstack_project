@@ -1,10 +1,13 @@
 import type { PrismaService } from '../../database/prisma.service';
 import { CatalogueRequestType, type Prisma } from '../../database/prisma/generated/client';
 
-/** Most exams a candidate can choose in onboarding. */
-const MAX_ONBOARDING_EXAMS = 2;
-/** Most exams in My exams once onboarding is finished (the Exam directory's limit). */
-export const MAX_MY_EXAMS = 5;
+/**
+ * Most exams in My exams once onboarding is finished (raised from 5 in December 2026); more
+ * are added there one by one, from any country.
+ */
+export const MAX_MY_EXAMS = 1000;
+/** Onboarding picks one exam (`ONBOARDING_RULES.maxExams`); more are added in My exams. */
+const MAX_ONBOARDING_EXAMS = 1;
 
 type Answers = Record<string, unknown> & {
   exam?: { exams?: { examId: string; month: string | null }[]; requestedExams?: string[] };
@@ -24,8 +27,8 @@ export interface RequestResult {
 
 /**
  * Gives a resolved request's item to one candidate, under the same row lock onboarding uses:
- * an exam replacing the typed request (during onboarding: up to 2, in one of their
- * countries; once it is finished: up to MAX_MY_EXAMS, any country, as the Exam directory
+ * an exam replacing the typed request (during onboarding: when they have none yet, in one
+ * of their countries; once it is finished: up to MAX_MY_EXAMS, any country, as the Exam directory
  * allows), or a profession when they have none. Returns true when their answers changed to
  * include the item.
  */

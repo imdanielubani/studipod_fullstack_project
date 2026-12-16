@@ -280,6 +280,28 @@ export class CatalogueSnapshot {
     return e ? { id: e.id, name: e.name, country: e.countryCode, live: e.live } : null;
   }
 
+  /** The exam's category (Exam directory), live or hidden; null for none or an unknown exam. */
+  examCategory(examId: string): { id: string; name: string } | null {
+    const groupId = this.exams.get(examId)?.groupId;
+    const group = groupId ? this.groups.get(groupId) : undefined;
+    return group ? { id: group.id, name: group.name } : null;
+  }
+
+  /**
+   * Exams in the same categories as the given ones, live or hidden (saved answers can hold
+   * hidden exams), without the given ones: who else matching may pair them with.
+   */
+  relatedExamIds(examIds: readonly string[]): string[] {
+    const given = new Set(examIds);
+    const groups = new Set(
+      examIds.map((id) => this.exams.get(id)?.groupId).filter((id): id is string => !!id),
+    );
+    if (groups.size === 0) return [];
+    return [...this.exams.values()]
+      .filter((e) => e.groupId !== null && groups.has(e.groupId) && !given.has(e.id))
+      .map((e) => e.id);
+  }
+
   /** An exam with its directory details, live or hidden. */
   examDetails(id: string): SnapshotExam | null {
     return this.exams.get(id) ?? null;

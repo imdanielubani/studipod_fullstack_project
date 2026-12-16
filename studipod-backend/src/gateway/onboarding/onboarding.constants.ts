@@ -46,7 +46,11 @@ export const PHOTO_WEIGHT = 10;
 
 export const ONBOARDING_RULES = {
   maxCountries: 5,
-  maxExams: 2,
+  /**
+   * Onboarding picks one exam (December 2026; it was 2). More are added in My exams, up to
+   * `MAX_MY_EXAMS`. Accounts saved with more keep them (`checkExam`).
+   */
+  maxExams: 1,
   maxRequestedExams: 5,
   maxListItems: 30,
   /** The webapp's chip input limit. */

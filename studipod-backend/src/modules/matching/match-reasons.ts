@@ -1,6 +1,12 @@
 import type { CatalogueSnapshot } from '../catalogue/catalogue-snapshot';
 import type { MatchingSettings } from './matching.constants';
-import type { FactorScore, MatchAnswers, ScoreContext } from './match-score';
+import {
+  monthLabel,
+  relatedExamLabel,
+  type MatchAnswers,
+  type MatchResult,
+  type ScoreContext,
+} from './match-score';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SLOT_PLURALS = { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings' } as const;
@@ -27,17 +33,52 @@ export interface MatchReason {
   readonly text: string;
 }
 
-/** Up to two strongest factors and when they are free: the lines on a Discover card. */
-export function reasonsFor(
-  factors: readonly FactorScore[],
-  weights: MatchingSettings['weights'],
+/**
+ * The exam line, always first on a card: "Also preparing for Final FRCA" (", in Sep 2027"
+ * when the month is the same too) for the same exam, "Preparing for a related exam:
+ * Primary FRCA (Anaesthetics)" for an exam in the same category.
+ */
+export function examReason(
+  result: Pick<MatchResult, 'examId' | 'theirExamId' | 'kind'>,
+  mine: MatchAnswers,
   theirs: MatchAnswers,
+  ctx: ScoreContext,
+): MatchReason {
+  if (result.kind === 'category') {
+    return {
+      kind: 'check',
+      text: `Preparing for a related exam: ${relatedExamLabel(result.theirExamId, ctx)}`,
+    };
+  }
+  const myMonth = mine.exam?.exams.find((exam) => exam.examId === result.examId)?.month ?? null;
+  const theirMonth =
+    theirs.exam?.exams.find((exam) => exam.examId === result.theirExamId)?.month ?? null;
+  const label = myMonth && myMonth === theirMonth ? monthLabel(myMonth) : null;
+  const name = ctx.examName(result.examId);
+  return { kind: 'check', text: `Also preparing for ${name}${label ? ` in ${label}` : ''}` };
+}
+
+/**
+ * The lines on a Discover card: the exam line (`examReason`), the strongest other factor
+ * when it is strong enough, and when they are free.
+ */
+export function reasonsFor(
+  result: MatchResult,
+  weights: MatchingSettings['weights'],
+  mine: MatchAnswers,
+  theirs: MatchAnswers,
+  ctx: ScoreContext,
 ): MatchReason[] {
-  const checks = factors
-    .filter((factor) => factor.key !== 'availability' && factor.score >= WEAKEST_REASON)
+  const others = result.factors
+    .filter(
+      (factor) =>
+        factor.key !== 'availability' && factor.key !== 'exam' && factor.score >= WEAKEST_REASON,
+    )
     .sort((a, b) => b.score - a.score || weights[b.key] - weights[a.key])
-    .slice(0, MOST_CHECK_REASONS)
+    .slice(0, MOST_CHECK_REASONS - 1)
     .map((factor): MatchReason => ({ kind: 'check', text: factor.detail }));
+  const checks =
+    result.factors.length > 0 ? [examReason(result, mine, theirs, ctx), ...others] : others;
   // "When you're usually free" off in Settings: no study days on their card.
   if (theirs.visibility?.showAvailability === false) return checks;
   return [...checks, { kind: 'time', text: availabilityDays(theirs) ?? 'Flexible times' }];
@@ -48,5 +89,6 @@ export function scoreContext(catalogue: CatalogueSnapshot, now: Date): ScoreCont
   return {
     now,
     examName: (examId) => catalogue.exam(examId)?.name ?? examId,
+    examCategory: (examId) => catalogue.examCategory(examId),
   };
 }

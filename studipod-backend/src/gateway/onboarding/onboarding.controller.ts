@@ -37,7 +37,7 @@ import {
 } from './dto/onboarding.dto';
 import { OnboardingFinishDoc, OnboardingProgressDoc } from './dto/onboarding.responses';
 import { OnboardingPhotoService } from './onboarding-photo.service';
-import { STEP_IDS } from './onboarding.constants';
+import { ONBOARDING_RULES, STEP_IDS } from './onboarding.constants';
 import { ONBOARDING_DOC_ERRORS as E } from './onboarding.docs';
 import { OnboardingService } from './onboarding.service';
 import type { OnboardingProgressView, PartnerMatchView } from './onboarding.types';
@@ -116,8 +116,7 @@ export class OnboardingController {
   @Put('steps/exam')
   @ApiOperation({
     summary: 'Step 4 · Your exam (required)',
-    description:
-      'Up to 2 exams listed for the candidate’s countries (the first is primary), or none with `requestedExams` when the exam is not listed.',
+    description: `One exam listed for the candidate’s countries (at most ${ONBOARDING_RULES.maxExams}; more are added in My exams, and exams already saved after the first are kept), or none with \`requestedExams\` when the exam is not listed.`,
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
   @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)

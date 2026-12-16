@@ -204,7 +204,10 @@ export class AdminMatchingActivityService {
     });
   }
 
-  /** Candidates per exam, and how many of them get no recommendations (nobody at the minimum score). */
+  /**
+   * Candidates per exam, and how many of them get no recommendations (nobody on the exam or
+   * a related one at the minimum score).
+   */
   private async supply(
     settings: MatchingSettings,
     now: Date,
@@ -222,11 +225,16 @@ export class AdminMatchingActivityService {
     const context = scoreContext(catalogue, now);
     return Promise.all(
       rows.map(async (row) => {
-        const members = await this.pool.eligible(null, [row.exam_id], {
+        // People on a related exam (same category) can be their matches too.
+        const pool = await this.pool.eligible(null, [row.exam_id], {
           includeInviteOnly: true,
           limit: RULES.supplyPool,
+          relatedExamIds: catalogue.relatedExamIds([row.exam_id]),
         });
-        const shown = members.filter((m) => m.answers.visibility?.visibility !== 'invite-only');
+        const members = pool.filter((m) =>
+          (m.answers.exam?.exams ?? []).some((exam) => exam.examId === row.exam_id),
+        );
+        const shown = pool.filter((m) => m.answers.visibility?.visibility !== 'invite-only');
         const withoutMatches = members.filter(
           (member) =>
             !shown.some(

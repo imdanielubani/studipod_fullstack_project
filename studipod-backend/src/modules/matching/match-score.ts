@@ -9,8 +9,9 @@ import { utcOffsetHours } from './timezones';
 
 // The match score between two candidates (0..99) and why. Pure: the catalogue and the
 // clock come in through ScoreContext, so the same numbers show in onboarding, Discover
-// and the admin Match checker. Partners are matched on exams: only people sharing an exam
-// are scored, and profession never counts (it is profile information, not a factor).
+// and the admin Match checker. Partners are matched on exams: only people sharing an exam,
+// or preparing for an exam in the same category (the Exam directory category) as one of
+// yours, are scored. Profession never counts (it is profile information, not a factor).
 
 type Slot = 'morning' | 'afternoon' | 'evening';
 
@@ -34,14 +35,26 @@ export interface MatchAnswers {
     readonly days: readonly { readonly date: string; readonly slot: Slot }[];
   };
   readonly visibility?: {
+    /** Only "everyone" lets people on a related exam (same category) find them. */
+    readonly visibility?: 'same-exam' | 'everyone' | 'invite-only';
     /** Off: their study days are left off their card and profile. */
     readonly showAvailability?: boolean;
   };
 }
 
+/** Exact: they prepare for the same exam. Category: an exam in the same category. */
+export type MatchKind = 'exact' | 'category';
+
+export interface ExamCategory {
+  readonly id: string;
+  readonly name: string;
+}
+
 export interface ScoreContext {
   readonly now: Date;
-  examName(examId: string): string;
+  readonly examName: (examId: string) => string;
+  /** The exam's category in the Exam directory; without it exams only match themselves. */
+  readonly examCategory?: (examId: string) => ExamCategory | null;
 }
 
 export interface FactorScore {
@@ -51,10 +64,36 @@ export interface FactorScore {
 }
 
 export interface MatchResult {
+  /** The viewer's exam the match is on (the exam a connection request names). */
   readonly examId: string;
+  /** Their exam the match is on: the same exam when exact, a same-category one otherwise. */
+  readonly theirExamId: string;
+  readonly kind: MatchKind;
   readonly percent: number;
   readonly factors: readonly FactorScore[];
 }
+
+/** One of the viewer's exams against one of theirs. */
+export interface ExamPairing {
+  readonly examId: string;
+  readonly theirExamId: string;
+  readonly kind: MatchKind;
+}
+
+/** The exam factor: the same exam always scores above an exam in the same category. */
+export const EXAM_FACTOR_SCORES = {
+  exactSameMonth: 100,
+  exact: 70,
+  categorySameMonth: 50,
+  category: 35,
+} as const;
+
+/**
+ * The most same-category pairs scored for one person (two people with 1000 exams each in
+ * one category would make 10,000). Pairs come in the order of the viewer's exams, main
+ * exam first, so the cut only ever drops pairs on later exams.
+ */
+export const MAX_CATEGORY_PAIRINGS = 200;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const NEUTRAL = 50;
@@ -99,17 +138,39 @@ const plural = (count: number, one: string, many: string): string =>
 function examFactor(
   mine: MatchAnswers,
   theirs: MatchAnswers,
-  examId: string,
+  pairing: ExamPairing,
   ctx: ScoreContext,
 ): FactorScore {
-  const name = ctx.examName(examId);
-  const myMonth = mine.exam?.exams.find((exam) => exam.examId === examId)?.month ?? null;
-  const theirMonth = theirs.exam?.exams.find((exam) => exam.examId === examId)?.month ?? null;
+  const myMonth = mine.exam?.exams.find((exam) => exam.examId === pairing.examId)?.month ?? null;
+  const theirMonth =
+    theirs.exam?.exams.find((exam) => exam.examId === pairing.theirExamId)?.month ?? null;
   const label = monthLabel(myMonth);
-  if (myMonth && myMonth === theirMonth && label) {
-    return { key: 'exam', score: 100, detail: `Same exam and month: ${name}, ${label}` };
+  const sameMonth = Boolean(myMonth && myMonth === theirMonth && label);
+  if (pairing.kind === 'exact') {
+    const name = ctx.examName(pairing.examId);
+    return sameMonth
+      ? {
+          key: 'exam',
+          score: EXAM_FACTOR_SCORES.exactSameMonth,
+          detail: `Same exam and month: ${name}, ${label}`,
+        }
+      : { key: 'exam', score: EXAM_FACTOR_SCORES.exact, detail: `Same exam: ${name}` };
   }
-  return { key: 'exam', score: 70, detail: `Same exam: ${name}` };
+  const related = relatedExamLabel(pairing.theirExamId, ctx);
+  return sameMonth
+    ? {
+        key: 'exam',
+        score: EXAM_FACTOR_SCORES.categorySameMonth,
+        detail: `Related exam and month: ${related}, ${label}`,
+      }
+    : { key: 'exam', score: EXAM_FACTOR_SCORES.category, detail: `Related exam: ${related}` };
+}
+
+/** "Primary FRCA (Anaesthetics)", or the name alone when the exam has no category. */
+export function relatedExamLabel(examId: string, ctx: ScoreContext): string {
+  const name = ctx.examName(examId);
+  const category = ctx.examCategory?.(examId) ?? null;
+  return category ? `${name} (${category.name})` : name;
 }
 
 function availabilityFactor(mine: MatchAnswers, theirs: MatchAnswers): FactorScore {
@@ -130,12 +191,16 @@ function availabilityFactor(mine: MatchAnswers, theirs: MatchAnswers): FactorSco
   };
 }
 
-function subjectsFactor(mine: MatchAnswers, theirs: MatchAnswers, examId: string): FactorScore {
-  const { subjects } = examSubjects(mine, examId);
+function subjectsFactor(
+  mine: MatchAnswers,
+  theirs: MatchAnswers,
+  pairing: ExamPairing,
+): FactorScore {
+  const { subjects } = examSubjects(mine, pairing.examId);
   if (subjects.length === 0) {
     return { key: 'subjects', score: NEUTRAL, detail: 'Subjects not chosen yet' };
   }
-  const theirSubjects = new Set(examSubjects(theirs, examId).subjects);
+  const theirSubjects = new Set(examSubjects(theirs, pairing.theirExamId).subjects);
   const shared = subjects.filter((subject) => theirSubjects.has(subject)).length;
   return {
     key: 'subjects',
@@ -145,12 +210,16 @@ function subjectsFactor(mine: MatchAnswers, theirs: MatchAnswers, examId: string
   };
 }
 
-function weakAreasFactor(mine: MatchAnswers, theirs: MatchAnswers, examId: string): FactorScore {
-  const { weakAreas } = examSubjects(mine, examId);
+function weakAreasFactor(
+  mine: MatchAnswers,
+  theirs: MatchAnswers,
+  pairing: ExamPairing,
+): FactorScore {
+  const { weakAreas } = examSubjects(mine, pairing.examId);
   if (weakAreas.length === 0) {
     return { key: 'weakAreas', score: NEUTRAL, detail: 'Weak areas not chosen yet' };
   }
-  const their = examSubjects(theirs, examId);
+  const their = examSubjects(theirs, pairing.theirExamId);
   const theirWeak = new Set(their.weakAreas);
   const strong = new Set(their.subjects.filter((subject) => !theirWeak.has(subject)));
   const covered = weakAreas.filter((area) => strong.has(area));
@@ -206,27 +275,81 @@ export function weightedPercent(
   return Math.min(Math.round(total / 100), MAX_MATCH_PERCENT);
 }
 
+/** The score on one pairing of the viewer's exam with theirs (the same exam when exact). */
 export function scoreForExam(
   mine: MatchAnswers,
   theirs: MatchAnswers,
-  examId: string,
+  pairing: ExamPairing | string,
   weights: MatchingSettings['weights'],
   ctx: ScoreContext,
 ): MatchResult {
+  const pair: ExamPairing =
+    typeof pairing === 'string'
+      ? { examId: pairing, theirExamId: pairing, kind: 'exact' }
+      : pairing;
   const byKey: Record<FactorKey, FactorScore> = {
-    exam: examFactor(mine, theirs, examId, ctx),
+    exam: examFactor(mine, theirs, pair, ctx),
     availability: availabilityFactor(mine, theirs),
-    subjects: subjectsFactor(mine, theirs, examId),
-    weakAreas: weakAreasFactor(mine, theirs, examId),
+    subjects: subjectsFactor(mine, theirs, pair),
+    weakAreas: weakAreasFactor(mine, theirs, pair),
     timezone: timezoneFactor(mine, theirs, ctx),
   };
   const factors = FACTOR_KEYS.map((key) => byKey[key]);
-  return { examId, percent: weightedPercent(factors, weights), factors };
+  return {
+    examId: pair.examId,
+    theirExamId: pair.theirExamId,
+    kind: pair.kind,
+    percent: weightedPercent(factors, weights),
+    factors,
+  };
 }
 
 /**
- * The score on one exam (Discover's chosen exam) or, without one, on the shared exam
- * that scores best. Null when they share no exam (or not the chosen one).
+ * How the viewer's exams meet theirs: the shared exams when there are any ("exact"),
+ * otherwise every pair of a viewer's exam and one of theirs in the same category
+ * ("category"). Exams without a category only meet themselves, and category pairs need
+ * them to have chosen "Everyone on StudiPod" ("Candidates preparing for my exam" promises
+ * their own exam only). With `examId` only that exam of the viewer's is paired.
+ */
+export function examPairings(
+  mine: MatchAnswers,
+  theirs: MatchAnswers,
+  ctx: ScoreContext,
+  examId?: string,
+): ExamPairing[] {
+  const myIds = examIdsOf(mine).filter((id) => examId === undefined || id === examId);
+  const theirIds = examIdsOf(theirs);
+  const theirSet = new Set(theirIds);
+  const exact = myIds.filter((id) => theirSet.has(id));
+  if (exact.length > 0) {
+    return exact.map((id) => ({ examId: id, theirExamId: id, kind: 'exact' }));
+  }
+  const categoryOf = ctx.examCategory;
+  if (!categoryOf || theirs.visibility?.visibility !== 'everyone') return [];
+  const theirsByCategory = new Map<string, string[]>();
+  for (const id of theirIds) {
+    const category = categoryOf(id);
+    if (!category) continue;
+    theirsByCategory.set(category.id, [...(theirsByCategory.get(category.id) ?? []), id]);
+  }
+  return myIds
+    .flatMap((id) => {
+      const category = categoryOf(id);
+      const related = category ? (theirsByCategory.get(category.id) ?? []) : [];
+      return related.map((theirExamId): ExamPairing => ({
+        examId: id,
+        theirExamId,
+        kind: 'category',
+      }));
+    })
+    .slice(0, MAX_CATEGORY_PAIRINGS);
+}
+
+/**
+ * The best match: on one of the viewer's exams (Discover's chosen exam) or, without one,
+ * on any. A shared exam always wins over an exam in the same category; among the same
+ * kind the best score wins. Null when they share no exam and no category (on the chosen
+ * exam, when given).
  */
 export function scoreMatch(
   mine: MatchAnswers,
@@ -235,11 +358,9 @@ export function scoreMatch(
   ctx: ScoreContext,
   examId?: string,
 ): MatchResult | null {
-  const shared = sharedExamIds(mine, theirs);
-  const candidates = examId ? shared.filter((id) => id === examId) : shared;
   let best: MatchResult | null = null;
-  for (const id of candidates) {
-    const result = scoreForExam(mine, theirs, id, weights, ctx);
+  for (const pairing of examPairings(mine, theirs, ctx, examId)) {
+    const result = scoreForExam(mine, theirs, pairing, weights, ctx);
     if (!best || result.percent > best.percent) best = result;
   }
   return best;

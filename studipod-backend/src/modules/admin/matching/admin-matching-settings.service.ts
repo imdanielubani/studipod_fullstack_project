@@ -12,7 +12,14 @@ import {
   type Rating,
 } from '../../matching/matching.constants';
 import { scoreContext } from '../../matching/match-reasons';
-import { examIdsOf, ratingFor, scoreMatch } from '../../matching/match-score';
+import {
+  examIdsOf,
+  examPairings,
+  ratingFor,
+  scoreMatch,
+  type MatchKind,
+  type ScoreContext,
+} from '../../matching/match-score';
 import { MatchingPoolService, type CandidateAnswers } from '../../matching/matching-pool.service';
 import {
   changedSettingKeys,
@@ -37,10 +44,20 @@ interface CheckPerson {
   readonly name: string;
   readonly email: string;
   readonly status: string;
-  readonly exams: readonly { id: string; name: string }[];
+  /** Every exam, main one first, with its category (Exam directory). */
+  readonly exams: readonly CheckExam[];
   readonly visibility: 'same-exam' | 'everyone' | 'invite-only' | null;
   readonly onboardingFinished: boolean;
 }
+
+interface CheckExam {
+  readonly id: string;
+  readonly name: string;
+  readonly category: string | null;
+}
+
+/** How the two meet on exams for one viewer: the same exam, a related one, or neither. */
+type ExamTie = 'exact' | 'category' | 'hidden-category' | 'none';
 
 interface Visibility {
   readonly visible: boolean;
@@ -51,7 +68,21 @@ export interface MatchCheckView {
   readonly first: CheckPerson;
   readonly second: CheckPerson;
   readonly sharedExams: readonly { id: string; name: string }[];
+  /**
+   * Their exams in the same category but not shared, as pairs (first's exam, second's exam);
+   * at most `MAX_RELATED_PAIRS`.
+   */
+  readonly relatedExams: readonly {
+    first: { id: string; name: string };
+    second: { id: string; name: string };
+    category: string;
+  }[];
+  /** How the first is matched with the second: the same exam, a related one, or neither. */
+  readonly matchKind: MatchKind | null;
+  /** The first person's exam the score is on. */
   readonly examId: string | null;
+  /** The second person's exam the score is on (the same as `examId` when exact). */
+  readonly secondExamId: string | null;
   readonly percent: number;
   readonly rating: Rating;
   readonly factors: readonly {
@@ -137,13 +168,23 @@ export class AdminMatchingSettingsService {
     const percent = result?.percent ?? 0;
     const blocked = await this.pool.blockedEitherWay(first.id, second.id);
     const partners = (await this.pool.activePartnership(first.id, second.id)) !== null;
-    const tie = { shared: shared.length > 0, blocked, partners };
     const examName = (id: string) => ({ id, name: catalogue.exam(id)?.name ?? id });
+    const withCategory = (id: string): CheckExam => ({
+      ...examName(id),
+      category: catalogue.examCategory(id)?.name ?? null,
+    });
     return {
-      first: person(first, examName),
-      second: person(second, examName),
+      first: person(first, withCategory),
+      second: person(second, withCategory),
       sharedExams: shared.map(examName),
+      relatedExams: relatedPairs(firstAnswers, secondAnswers, context).map((pair) => ({
+        first: examName(pair.examId),
+        second: examName(pair.theirExamId),
+        category: catalogue.examCategory(pair.examId)?.name ?? '',
+      })),
+      matchKind: result?.kind ?? null,
       examId: result?.examId ?? null,
+      secondExamId: result?.theirExamId ?? null,
       percent,
       rating: ratingFor(percent, rules.ratings),
       factors: (result?.factors ?? []).map((factor) => ({
@@ -151,8 +192,16 @@ export class AdminMatchingSettingsService {
         weight: rules.weights[factor.key],
         contribution: Math.round(rules.weights[factor.key] * factor.score) / 100,
       })),
-      firstSeesSecond: visibility(second, tie),
-      secondSeesFirst: visibility(first, tie),
+      firstSeesSecond: visibility(second, {
+        exam: examTie(firstAnswers, secondAnswers, context),
+        blocked,
+        partners,
+      }),
+      secondSeesFirst: visibility(first, {
+        exam: examTie(secondAnswers, firstAnswers, context),
+        blocked,
+        partners,
+      }),
     };
   }
 
@@ -193,17 +242,46 @@ function answersOf(user: CheckUser): CandidateAnswers {
   return user.onboarding?.answers ?? {};
 }
 
-function person(
-  user: CheckUser,
-  examName: (id: string) => { id: string; name: string },
-): CheckPerson {
+/** The most related exam pairs the Match checker returns (two people can have 1000 exams each). */
+const MAX_RELATED_PAIRS = 50;
+
+/** Same-category pairs that are not shared, whatever their visibility (what the admin sees). */
+function relatedPairs(first: CandidateAnswers, second: CandidateAnswers, context: ScoreContext) {
+  const shown = {
+    ...second,
+    visibility: { ...second.visibility, visibility: 'everyone' as const },
+  };
+  const shared = new Set(examIdsOf(second));
+  const unshared = {
+    ...first,
+    exam: { exams: (first.exam?.exams ?? []).filter((exam) => !shared.has(exam.examId)) },
+  };
+  return examPairings(unshared, shown, context).slice(0, MAX_RELATED_PAIRS);
+}
+
+/** How `viewer` meets `shown` on exams, as Discover would. */
+function examTie(
+  viewer: CandidateAnswers,
+  shown: CandidateAnswers,
+  context: ScoreContext,
+): ExamTie {
+  const [pairing] = examPairings(viewer, shown, context);
+  if (pairing) return pairing.kind;
+  const everyone = {
+    ...shown,
+    visibility: { ...shown.visibility, visibility: 'everyone' as const },
+  };
+  return examPairings(viewer, everyone, context).length > 0 ? 'hidden-category' : 'none';
+}
+
+function person(user: CheckUser, exam: (id: string) => CheckExam): CheckPerson {
   const answers = answersOf(user);
   return {
     id: user.id,
     name: fullName(user.firstName, user.lastName),
     email: maskEmail(user.email),
     status: user.status.toLowerCase(),
-    exams: examIdsOf(answers).map(examName),
+    exams: examIdsOf(answers).map(exam),
     visibility: answers.visibility?.visibility ?? null,
     onboardingFinished: user.onboarding?.finishedAt != null,
   };
@@ -215,7 +293,7 @@ function person(
  */
 function visibility(
   shown: CheckUser,
-  tie: { shared: boolean; blocked: boolean; partners: boolean },
+  tie: { exam: ExamTie; blocked: boolean; partners: boolean },
 ): Visibility {
   const reasons: string[] = [];
   if (!shown.onboarding?.finishedAt) reasons.push('Onboarding isn’t finished');
@@ -224,7 +302,10 @@ function visibility(
   if (status) reasons.push(status);
   if (answersOf(shown).visibility?.visibility === 'invite-only')
     reasons.push('They chose invite only');
-  if (!tie.shared) reasons.push('No exam in common');
+  if (tie.exam === 'none') reasons.push('No exam or related exam in common');
+  if (tie.exam === 'hidden-category') {
+    reasons.push('Only shown to their own exam (related exam, not shared)');
+  }
   if (tie.blocked) reasons.push('One of them blocked the other');
   if (tie.partners) reasons.push('Already partners');
   return { visible: reasons.length === 0, reasons };

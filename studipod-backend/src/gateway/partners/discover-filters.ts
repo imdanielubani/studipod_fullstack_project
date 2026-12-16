@@ -199,15 +199,28 @@ export function sortEntries(
 }
 
 /**
+ * People sharing an exam before people on a related exam (same category), each part in the
+ * order asked for. Discover lists them this way on one exam and under "All my exams".
+ */
+export function exactFirst(entries: readonly DiscoverEntry[]): DiscoverEntry[] {
+  const exact = (entry: DiscoverEntry) => entry.result.kind === 'exact';
+  return [...entries.filter(exact), ...entries.filter((entry) => !exact(entry))];
+}
+
+/**
  * Recommendations (Home › Recommended partners): people at or above the minimum score in
- * Matching › Configuration come first, in the order asked for, then everyone else in that
- * order. So a short list is never empty while someone shares an exam: when fewer than a page
- * reach the minimum, the best of the rest fill it.
+ * Matching › Configuration come first, then everyone else; within each, people sharing an
+ * exam before people on a related exam, each part in the order asked for. So a short list
+ * is never empty while someone shares an exam or a category: when fewer than a page reach
+ * the minimum, the best of the rest fill it.
  */
 export function recommendedFirst(
   entries: readonly DiscoverEntry[],
   minimumScore: number,
 ): DiscoverEntry[] {
   const reaches = (entry: DiscoverEntry) => entry.result.percent >= minimumScore;
-  return [...entries.filter(reaches), ...entries.filter((entry) => !reaches(entry))];
+  return [
+    ...exactFirst(entries.filter(reaches)),
+    ...exactFirst(entries.filter((entry) => !reaches(entry))),
+  ];
 }

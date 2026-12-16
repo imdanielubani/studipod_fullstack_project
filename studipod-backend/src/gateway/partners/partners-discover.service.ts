@@ -14,6 +14,7 @@ import {
 } from '../../modules/matching/matching-pool.service';
 import type { DiscoverQueryDto } from './dto/partners.dto';
 import {
+  exactFirst,
   facetsOf,
   matchesSearch,
   passesCoreFilters,
@@ -96,7 +97,9 @@ export class PartnersDiscoverService {
         where: { endedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
       }),
       this.prisma.connectionRequest.count({ where: { recipientId: userId, status: 'PENDING' } }),
-      this.pool.eligible(userId, examIds),
+      this.pool.eligible(userId, examIds, {
+        relatedExamIds: ctx.catalogue.relatedExamIds(examIds),
+      }),
     ]);
     const { settings, catalogue } = ctx;
     const homeCountry = answers.location?.homeCountry ?? '';
@@ -132,13 +135,16 @@ export class PartnersDiscoverService {
     if (query.examId !== undefined && !myExamIds.includes(query.examId)) {
       throw invalidField('examId', 'not_yours', 'Choose one of your exams.');
     }
-    // No exam chosen: "All my exams". The pool holds each person once, however many they share.
+    // No exam chosen: "All my exams". The pool holds each person once, however many they
+    // share, with people on exams in the same categories after those sharing one.
     const examIds = query.examId === undefined ? myExamIds : [query.examId];
     await this.recordDiscoverView(userId, ctx.now);
     const { settings } = ctx;
     const viewer = viewerOf(answers, ctx.now);
     const filters = filtersFrom(query, settings);
-    const members = await this.pool.eligible(userId, examIds);
+    const members = await this.pool.eligible(userId, examIds, {
+      relatedExamIds: ctx.catalogue.relatedExamIds(examIds),
+    });
     const relations = await this.context.relations(
       userId,
       members.map((m) => m.user.id),
@@ -156,7 +162,9 @@ export class PartnersDiscoverService {
       sort === 'sessions' ? await this.sessionCounts(entries, ctx.now) : new Map<string, number>();
     const offset = query.offset ?? 0;
     const sorted = sortEntries(entries, sort, allCounts);
-    const ordered = recommended ? recommendedFirst(sorted, settings.minimumScore) : sorted;
+    const ordered = recommended
+      ? recommendedFirst(sorted, settings.minimumScore)
+      : exactFirst(sorted);
     const page = ordered.slice(offset, offset + (query.limit ?? settings.pageSize));
     const counts = sort === 'sessions' ? allCounts : await this.sessionCounts(page, ctx.now);
     return {
@@ -166,7 +174,11 @@ export class PartnersDiscoverService {
           entry.member,
           entry.result,
           this.context.relationOf(relations, entry.member.user.id).relation,
-          { online: entry.online, sessions: counts.get(entry.member.user.id) ?? 0 },
+          {
+            online: entry.online,
+            sessions: counts.get(entry.member.user.id) ?? 0,
+            mine: answers,
+          },
           ctx,
         ),
       ),
@@ -175,11 +187,12 @@ export class PartnersDiscoverService {
   }
 
   /**
-   * Everyone on the exam who isn't a partner, scored, whatever the score: sharing an exam is
+   * Everyone on the exam (or a related one) who isn't a partner, scored, whatever the score:
+   * sharing an exam, or a category when they let people on related exams find them, is
    * enough to be listed. Partners never appear, on any exam (a partnership is per pair, not
    * per exam), and neither do people who sent the viewer a request (they wait in Requests).
-   * For recommendations the minimum score only orders them (`recommendedFirst`). Without an exam, each person is scored on the shared
-   * exam that matches them best.
+   * For recommendations the minimum score only orders them (`recommendedFirst`). Each person
+   * is scored once, on their best match: a shared exam before a related one (`scoreMatch`).
    */
   private scored(
     members: readonly PoolMember[],
@@ -225,6 +238,7 @@ export class PartnersDiscoverService {
     const stats = {
       online: visibleOnline(found.member.user, user.showOnlineStatus, ctx),
       sessions: sessions.get(otherId) ?? 0,
+      mine: answers,
     };
     return {
       ...profileView(
@@ -265,8 +279,10 @@ export class PartnersDiscoverService {
 
   /**
    * The person if the viewer may see them: active, verified and finished, not blocked
-   * either way, and either tied to the viewer (partner or request) or sharing an exam and
-   * not invite only, whatever the score (as Discover lists them).
+   * either way, and either tied to the viewer (partner or request) or sharing an exam (or a
+   * category, when they chose "Everyone on StudiPod") and not invite only, whatever the
+   * score (as Discover lists them). With `examId` the match must be on that viewer's exam:
+   * a connection request names it.
    */
   async reachable(
     viewerId: string,
@@ -329,7 +345,8 @@ export function listable(relation: Relation): boolean {
 
 /** A partner who no longer shares an exam: shown without a score. */
 function unscored(member: PoolMember): MatchResult {
-  return { examId: member.answers.exam?.exams[0]?.examId ?? '', percent: 0, factors: [] };
+  const examId = member.answers.exam?.exams[0]?.examId ?? '';
+  return { examId, theirExamId: examId, kind: 'exact', percent: 0, factors: [] };
 }
 
 function filtersFrom(query: DiscoverQueryDto, settings: ViewContext['settings']): DiscoverFilters {
@@ -343,7 +360,7 @@ function filtersFrom(query: DiscoverQueryDto, settings: ViewContext['settings'])
   };
 }
 
-/** Home countries of people on the viewer’s exams, and the viewer’s own, by name. */
+/** Home countries of people on the viewer’s (and related) exams, and the viewer’s own, by name. */
 function countriesOf(
   pool: readonly PoolMember[],
   homeCountry: string,

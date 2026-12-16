@@ -133,7 +133,7 @@ export class CandidateExamChoiceDto {
 export class CandidateExamAnswerDto {
   @ApiProperty({
     type: [CandidateExamChoiceDto],
-    description: 'Up to 2 exams; the first is the primary one. Empty only with `requestedExams`.',
+    description: `One exam (at most ${RULES.maxExams}): the main one. More are added in My exams. Exams saved after the first (older accounts, or added in My exams) are kept. Empty only with \`requestedExams\`.`,
   })
   @IsArray()
   @ArrayMaxSize(RULES.maxExams)

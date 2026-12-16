@@ -220,6 +220,15 @@ describe('onboarding progress', () => {
         field: errorOf(response).details?.[0]?.field,
       }).toEqual({ step, status: 422, field });
     }
+    // Onboarding picks one exam; more are added in My exams.
+    const twoExams = await request('PUT', '/onboarding/steps/exam', token, {
+      exams: [
+        { examId: 'gb-final-frca', month: null },
+        { examId: 'gb-primary-frca', month: null },
+      ],
+    });
+    expect(twoExams.statusCode).toBe(400);
+    expect(errorOf(twoExams).details?.[0]?.field).toBe('exams');
     for (const sessionMinutes of [4, 181, 62.5]) {
       const malformed = await request('PUT', '/onboarding/steps/study-style', token, {
         languages: ['en'],
