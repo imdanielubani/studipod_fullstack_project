@@ -2,25 +2,33 @@ import { ApiError } from '@/services/http/api-error';
 
 import {
   ANNOUNCEMENTS_PAGE_SIZE,
+  ANNOUNCEMENT_GAP_MS,
   ANNOUNCEMENT_LIMITS,
   NOTIFICATION_ERROR_CODES as CODES,
+  SCHEDULE_LIMITS,
   type Announcement,
   type AnnouncementChallenge,
   type AnnouncementInput,
+  type AudienceFilter,
   type NotificationApi,
 } from './contract';
-import { ME, MOCK_AUDIENCE, seedAnnouncements } from './mock-notification-data';
+import {
+  ME,
+  MOCK_AUDIENCE,
+  MOCK_AUDIENCE_OPTIONS,
+  mockAudienceCount,
+  namedAudience,
+  seedAnnouncements,
+} from './mock-notification-data';
 
 /** Any six digits work in development, except this one, which is always incorrect. */
 export const MOCK_WRONG_ANNOUNCEMENT_CODE = '000000';
 
 const MINUTE_MS = 60_000;
-/** One announcement every 10 minutes, across all administrators. */
-const GAP_MS = 10 * MINUTE_MS;
 const CODE_MS = 10 * MINUTE_MS;
 const RESEND_MS = 30_000;
 const ATTEMPTS = 5;
-/** A queued announcement starts sending, then finishes, a few seconds later. */
+/** A started announcement starts sending, then finishes, a few seconds later. */
 const SENDING_AFTER_MS = 3000;
 const SENT_AFTER_MS = 9000;
 const MASKED_EMAIL = 'd••••@studipod.com';
@@ -28,7 +36,13 @@ const CODE_PATTERN = /^\d{6}$/;
 
 type AnnouncementMethods = Pick<
   NotificationApi,
-  'listAnnouncements' | 'startAnnouncement' | 'resendAnnouncementCode' | 'confirmAnnouncement'
+  | 'listAnnouncements'
+  | 'startAnnouncement'
+  | 'resendAnnouncementCode'
+  | 'confirmAnnouncement'
+  | 'getAudienceOptions'
+  | 'countAudience'
+  | 'cancelAnnouncement'
 >;
 
 type Challenge = {
@@ -57,13 +71,87 @@ function checkText(field: 'title' | 'body', text: string, max: number): string {
   return value;
 }
 
-/** A queued announcement as it looks now: queued, then sending, then sent with counts. */
+/** Refuses countries and exams that aren't in the development catalogue. */
+function checkAudience(filter: AudienceFilter): AudienceFilter {
+  const lists = [
+    ['countries', filter.countries, MOCK_AUDIENCE_OPTIONS.countries],
+    ['exams', filter.exams, MOCK_AUDIENCE_OPTIONS.exams],
+  ] as const;
+  for (const [field, values, options] of lists) {
+    const unknown = values.find((value) => !options.some((option) => option.value === value));
+    if (unknown) {
+      fail(400, CODES.unknownAudience, 'One of the choices isn’t in the catalogue.', {
+        field,
+        value: unknown,
+      });
+    }
+  }
+  return {
+    countries: [...new Set(filter.countries)],
+    exams: [...new Set(filter.exams)],
+    verifiedOnly: filter.verifiedOnly,
+  };
+}
+
+/** When an announcement sends (or sent); null for ones that never will. */
+function sendingTime(item: Announcement): number | null {
+  if (item.status === 'cancelled') return null;
+  if (item.status === 'scheduled') return item.scheduledAt ? Date.parse(item.scheduledAt) : null;
+  return Date.parse(item.startedAt ?? item.createdAt);
+}
+
+/** The earliest time from `at` that is 10 minutes from every other sending time, or null. */
+function nextFreeTime(items: ReadonlyArray<Announcement>, at: number): number | null {
+  const taken = items
+    .map(sendingTime)
+    .filter((time): time is number => time !== null)
+    .sort((a, b) => a - b);
+  let candidate = at;
+  for (const time of taken) {
+    if (Math.abs(time - candidate) < ANNOUNCEMENT_GAP_MS) candidate = time + ANNOUNCEMENT_GAP_MS;
+  }
+  return candidate === at ? null : candidate;
+}
+
+function checkSchedule(iso: string, now: number): number {
+  const at = Date.parse(iso);
+  const earliest = now + SCHEDULE_LIMITS.minLeadMs;
+  const latest = now + SCHEDULE_LIMITS.maxAheadMs;
+  if (Number.isNaN(at) || at < earliest || at > latest) {
+    fail(
+      400,
+      CODES.scheduleOutOfRange,
+      'Choose a time at least 10 minutes and at most 30 days from now.',
+      {
+        field: 'scheduledAt',
+        earliest: new Date(earliest).toISOString(),
+        latest: new Date(latest).toISOString(),
+      },
+    );
+  }
+  return at;
+}
+
+/** A scheduled one starts at its time; a started one sends over a few seconds, with counts. */
 function progressed(item: Announcement, now: number, pushAvailable: boolean): Announcement {
-  if (item.status === 'sent' || item.status === 'failed') return item;
-  const age = now - Date.parse(item.createdAt);
+  if (item.status === 'scheduled' && item.scheduledAt && Date.parse(item.scheduledAt) <= now) {
+    return progressed(
+      { ...item, status: 'queued', startedAt: item.scheduledAt },
+      now,
+      pushAvailable,
+    );
+  }
+  if (item.status !== 'queued' && item.status !== 'sending') return item;
+  const started = Date.parse(item.startedAt ?? item.createdAt);
+  const age = now - started;
   if (age < SENDING_AFTER_MS) return item;
   const share = age >= SENT_AFTER_MS ? 1 : 0.4;
-  const part = (value: number) => Math.round(value * share);
+  const reachable = mockAudienceCount({
+    countries: item.audience.countries.map((option) => option.value),
+    exams: item.audience.exams.map((option) => option.value),
+    verifiedOnly: item.audience.verifiedOnly,
+  });
+  const part = (value: number) => Math.round(value * share * (reachable / MOCK_AUDIENCE));
   const reach = (isOn: boolean, delivered: number, skipped: number, failed: number) =>
     isOn
       ? { delivered: part(delivered), skipped: part(skipped), failed: part(failed) }
@@ -74,7 +162,7 @@ function progressed(item: Announcement, now: number, pushAvailable: boolean): An
   return {
     ...item,
     status: share === 1 ? 'sent' : 'sending',
-    sentAt: share === 1 ? new Date(Date.parse(item.createdAt) + SENT_AFTER_MS).toISOString() : null,
+    sentAt: share === 1 ? new Date(started + SENT_AFTER_MS).toISOString() : null,
     counts: {
       inApp: part(MOCK_AUDIENCE),
       push: pushReach,
@@ -84,9 +172,11 @@ function progressed(item: Announcement, now: number, pushAvailable: boolean): An
 }
 
 /**
- * Announcements for the development API: three earlier ones, one every 10 minutes, and
- * the emailed-code step (any six digits work except 000000; five wrong codes lock the
- * account). A confirmed announcement is queued, then sends over a few seconds.
+ * Announcements for the development API: a scheduled one, a cancelled one and three sent
+ * ones; two can't start within 10 minutes of each other (scheduled ones included); the
+ * emailed-code step (any six digits work except 000000; five wrong codes lock the account).
+ * A confirmed announcement is queued and sends over a few seconds; a scheduled one starts
+ * at its time while the page is open.
  */
 export function createMockAnnouncements({
   wait,
@@ -99,18 +189,19 @@ export function createMockAnnouncements({
   let challenge: Challenge | null = null;
   let counter = 0;
 
-  const lastSentAt = () => Math.max(0, ...items.map((item) => Date.parse(item.createdAt)));
-  const nextAllowedAt = () => {
-    const at = lastSentAt() + GAP_MS;
-    return at > Date.now() ? at : null;
-  };
-  const checkGap = () => {
-    const at = nextAllowedAt();
-    if (at !== null) {
-      fail(409, CODES.announcementTooSoon, 'Another announcement was sent a moment ago.', {
-        availableAt: new Date(at).toISOString(),
+  /** Refuses a time within 10 minutes of another announcement. */
+  const checkGap = (at: number, isScheduled: boolean) => {
+    const free = nextFreeTime(items, at);
+    if (free === null) return;
+    const availableAt = new Date(free).toISOString();
+    if (isScheduled) {
+      fail(409, CODES.announcementTimeTaken, 'Another announcement goes out near that time.', {
+        availableAt,
       });
     }
+    fail(409, CODES.announcementTooSoon, 'Another announcement was sent a moment ago.', {
+      availableAt,
+    });
   };
   const view = (next: Challenge): AnnouncementChallenge => ({
     challengeId: next.id,
@@ -124,13 +215,18 @@ export function createMockAnnouncements({
     }
     return challenge;
   };
+  const checkTiming = (input: AnnouncementInput) => {
+    const now = Date.now();
+    const at = input.scheduledAt ? checkSchedule(input.scheduledAt, now) : now;
+    checkGap(at, input.scheduledAt !== null);
+  };
 
   return {
     async listAnnouncements(page) {
       await wait();
       const now = Date.now();
       items = items.map((item) => progressed(item, now, pushAvailable));
-      const next = nextAllowedAt();
+      const next = nextFreeTime(items, now);
       return {
         items: items.slice((page - 1) * ANNOUNCEMENTS_PAGE_SIZE, page * ANNOUNCEMENTS_PAGE_SIZE),
         total: items.length,
@@ -142,16 +238,27 @@ export function createMockAnnouncements({
       };
     },
 
+    async getAudienceOptions() {
+      await wait();
+      return MOCK_AUDIENCE_OPTIONS;
+    },
+
+    async countAudience(filter) {
+      await wait();
+      return mockAudienceCount(checkAudience(filter));
+    },
+
     async startAnnouncement(input) {
       await wait();
       const title = checkText('title', input.title, ANNOUNCEMENT_LIMITS.title);
       const body = checkText('body', input.body, ANNOUNCEMENT_LIMITS.body);
-      checkGap();
+      const audience = checkAudience(input.audience);
+      checkTiming(input);
       counter += 1;
       const now = Date.now();
       challenge = {
         id: `chl_ann_${counter}`,
-        input: { title, body, push: input.push && pushAvailable, email: input.email },
+        input: { ...input, title, body, audience, push: input.push && pushAvailable },
         codeExpiresAt: now + CODE_MS,
         resendAvailableAt: now + RESEND_MS,
         attemptsLeft: ATTEMPTS,
@@ -189,15 +296,22 @@ export function createMockAnnouncements({
           attemptsRemaining: attemptsLeft,
         });
       }
-      checkGap();
+      checkTiming(found.input);
       challenge = null;
+      const now = new Date().toISOString();
+      const { audience, scheduledAt, ...words } = found.input;
       const created: Announcement = {
         id: `ann_new_${counter}`,
-        ...found.input,
-        status: 'queued',
-        createdAt: new Date().toISOString(),
+        ...words,
+        status: scheduledAt ? 'scheduled' : 'queued',
+        audience: namedAudience(audience),
+        createdAt: now,
+        scheduledAt,
+        startedAt: scheduledAt ? null : now,
         sentAt: null,
+        cancelledAt: null,
         createdBy: ME,
+        cancelledBy: null,
         counts: {
           inApp: 0,
           push: { delivered: 0, skipped: 0, failed: 0 },
@@ -206,6 +320,27 @@ export function createMockAnnouncements({
       };
       items = [created, ...items];
       return created;
+    },
+
+    async cancelAnnouncement(id) {
+      await wait();
+      const found = items.find((item) => item.id === id);
+      if (!found) fail(404, CODES.notFound, 'We couldn’t find this announcement.');
+      const now = Date.now();
+      const latest = progressed(found, now, pushAvailable);
+      if (latest.status !== 'scheduled') {
+        fail(409, CODES.notCancellable, 'This announcement has already started.', {
+          status: latest.status,
+        });
+      }
+      const cancelled: Announcement = {
+        ...latest,
+        status: 'cancelled',
+        cancelledAt: new Date(now).toISOString(),
+        cancelledBy: ME,
+      };
+      items = items.map((item) => (item.id === id ? cancelled : item));
+      return cancelled;
     },
   };
 }

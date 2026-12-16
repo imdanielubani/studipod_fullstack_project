@@ -4,8 +4,10 @@ import { z } from 'zod';
  * Notifications › Templates (email, push and in-app messages), Delivery log, Reminder
  * rules and Announcements. Implemented in studipod-backend under /api/v1/admin/notifications.
  * Reading needs notifications.view; publishing, turning messages off or on, sending a
- * test, sending again and changing rules need notifications.manage; sending an announcement
- * to every candidate needs notifications.announce and an emailed code. Email wording keeps
+ * test, sending again and changing rules need notifications.manage; sending or scheduling
+ * an announcement (to everyone, or by home country, exam and verified email) needs
+ * notifications.announce and an emailed code, and cancelling a scheduled one needs
+ * notifications.announce. Email wording keeps
  * using the email template editor (/admin/email-templates). The delivery log keeps that
  * a message was sent for 30 days, never what it said.
  */
@@ -61,11 +63,29 @@ export const TEMPLATES_PAGE_SIZE = 8;
 export const DELIVERIES_PAGE_SIZE = 8;
 export const ANNOUNCEMENTS_PAGE_SIZE = 20;
 
-export const ANNOUNCEMENT_STATUSES = ['queued', 'sending', 'sent', 'failed'] as const;
+export const ANNOUNCEMENT_STATUSES = [
+  'scheduled',
+  'queued',
+  'sending',
+  'sent',
+  'failed',
+  'cancelled',
+] as const;
 export type AnnouncementStatus = (typeof ANNOUNCEMENT_STATUSES)[number];
 
 /** Announcements use the push limits, so the words are never cut on a lock screen. */
-export const ANNOUNCEMENT_LIMITS = { title: 50, body: 120, codeLength: 6 } as const;
+export const ANNOUNCEMENT_LIMITS = {
+  title: 50,
+  body: 120,
+  codeLength: 6,
+  /** Countries, and exams, one audience may list. */
+  audienceItems: 20,
+} as const;
+
+/** Two announcements can't start within 10 minutes of each other. */
+export const ANNOUNCEMENT_GAP_MS = 10 * 60_000;
+/** A scheduled announcement goes at least 10 minutes and at most 30 days ahead. */
+export const SCHEDULE_LIMITS = { minLeadMs: 10 * 60_000, maxAheadMs: 30 * 86_400_000 } as const;
 
 /** The settings push needs on both the API and the worker. Names only, never values. */
 export const PUSH_SETTINGS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
@@ -89,6 +109,11 @@ export const NOTIFICATION_ERROR_CODES = {
   reminderOrder: 'notifications.reminder_order',
   validation: 'common.validation_failed',
   announcementTooSoon: 'notifications.announcement_too_soon',
+  announcementTimeTaken: 'notifications.announcement_time_taken',
+  scheduleOutOfRange: 'notifications.schedule_out_of_range',
+  unknownAudience: 'notifications.unknown_audience',
+  notCancellable: 'notifications.announcement_not_cancellable',
+  notFound: 'notifications.not_found',
   queueUnavailable: 'notifications.queue_unavailable',
   codeIncorrect: 'CODE_INCORRECT',
   codeExpired: 'CODE_EXPIRED',
@@ -147,6 +172,16 @@ export const NOTIFICATION_ENDPOINTS = {
   resendAnnouncementCode: (challengeId: string) =>
     `${BASE}/announcements/${enc(challengeId)}/resend-code`,
   confirmAnnouncement: (challengeId: string) => `${BASE}/announcements/${enc(challengeId)}/confirm`,
+  audienceOptions: `${BASE}/announcements/audience-options`,
+  audienceCount: (filter: AudienceFilter) => {
+    const params = new URLSearchParams();
+    if (filter.countries.length > 0) params.set('countries', filter.countries.join(','));
+    if (filter.exams.length > 0) params.set('exams', filter.exams.join(','));
+    if (filter.verifiedOnly) params.set('verifiedOnly', 'true');
+    const query = params.toString();
+    return `${BASE}/announcements/audience-count${query ? `?${query}` : ''}`;
+  },
+  cancelAnnouncement: (id: string) => `${BASE}/announcements/${enc(id)}/cancel`,
 } as const;
 
 const iso = z.string();
@@ -277,6 +312,34 @@ export type ReminderRules = z.infer<typeof reminderRulesSchema>;
 const channelCountsSchema = z.object({ delivered: int, skipped: int, failed: int });
 export type ChannelCounts = z.infer<typeof channelCountsSchema>;
 
+const audienceOptionSchema = z.object({ value: z.string(), label: z.string() });
+export type AudienceOption = z.infer<typeof audienceOptionSchema>;
+
+/** Who an announcement goes to. Empty lists: any country, any exam. */
+export type AudienceFilter = {
+  countries: ReadonlyArray<string>;
+  exams: ReadonlyArray<string>;
+  verifiedOnly: boolean;
+};
+
+export const EVERYONE: AudienceFilter = { countries: [], exams: [], verifiedOnly: false };
+
+/** A sent or scheduled announcement's audience, with names. */
+export const announcementAudienceSchema = z.object({
+  countries: z.array(audienceOptionSchema),
+  exams: z.array(audienceOptionSchema),
+  verifiedOnly: z.boolean(),
+});
+export type AnnouncementAudience = z.infer<typeof announcementAudienceSchema>;
+
+export const audienceOptionsSchema = z.object({
+  countries: z.array(audienceOptionSchema),
+  exams: z.array(audienceOptionSchema),
+});
+export type AudienceOptions = z.infer<typeof audienceOptionsSchema>;
+
+export const audienceCountSchema = z.object({ count: int });
+
 export const announcementSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -284,10 +347,17 @@ export const announcementSchema = z.object({
   push: z.boolean(),
   email: z.boolean(),
   status: z.enum(ANNOUNCEMENT_STATUSES),
+  audience: announcementAudienceSchema,
   createdAt: iso,
-  /** When sending finished; null while it is queued or sending. */
+  /** The chosen time of a scheduled announcement; null when sent straight away. */
+  scheduledAt: iso.nullable(),
+  /** When sending started; null while scheduled. */
+  startedAt: iso.nullable(),
+  /** When sending finished; null while it is scheduled, queued or sending. */
   sentAt: iso.nullable(),
+  cancelledAt: iso.nullable(),
   createdBy: adminRefSchema.nullable(),
+  cancelledBy: adminRefSchema.nullable(),
   /** In-app notices created; push and email from the 30-day delivery log. */
   counts: z.object({ inApp: int, push: channelCountsSchema, email: channelCountsSchema }),
 });
@@ -298,15 +368,23 @@ export const announcementPageSchema = z.object({
   total: int,
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
-  /** Active candidates who will get the next announcement. */
+  /** Every active candidate (an announcement to everyone reaches this many now). */
   audience: int,
   pushAvailable: z.boolean(),
-  /** When another announcement may be sent; null when it can be sent now. */
+  /** When an announcement may be sent now (10 minutes from any other); null for now. */
   nextAllowedAt: iso.nullable(),
 });
 export type AnnouncementPage = z.infer<typeof announcementPageSchema>;
 
-export type AnnouncementInput = { title: string; body: string; push: boolean; email: boolean };
+export type AnnouncementInput = {
+  title: string;
+  body: string;
+  push: boolean;
+  email: boolean;
+  audience: AudienceFilter;
+  /** ISO time to send at; null sends once the code is confirmed. */
+  scheduledAt: string | null;
+};
 
 export const announcementChallengeSchema = z.object({
   challengeId: z.string(),
@@ -343,6 +421,12 @@ export interface NotificationApi {
   /** Checks the words and emails the administrator a code; nothing is sent yet. */
   startAnnouncement(input: AnnouncementInput): Promise<AnnouncementChallenge>;
   resendAnnouncementCode(challengeId: string): Promise<AnnouncementChallenge>;
-  /** Queues the announcement for every active candidate. */
+  /** Queues the announcement, or schedules it when it has a time. */
   confirmAnnouncement(challengeId: string, code: string): Promise<Announcement>;
+  /** Countries and exams an audience can use (the live catalogue). */
+  getAudienceOptions(): Promise<AudienceOptions>;
+  /** Active candidates an audience reaches now. */
+  countAudience(filter: AudienceFilter): Promise<number>;
+  /** Cancels a scheduled announcement before it starts. */
+  cancelAnnouncement(id: string): Promise<Announcement>;
 }

@@ -1,13 +1,18 @@
 import { personAt } from '@/features/moderation-management/api/mock-moderation-data';
 
-import type {
-  AdminRef,
-  Announcement,
-  Channel,
-  DeliveryStatus,
-  NotificationGroup,
-  ReasonCode,
-  TemplateField,
+import {
+  EVERYONE,
+  type AdminRef,
+  type Announcement,
+  type AnnouncementAudience,
+  type AudienceFilter,
+  type AudienceOption,
+  type AudienceOptions,
+  type Channel,
+  type DeliveryStatus,
+  type NotificationGroup,
+  type ReasonCode,
+  type TemplateField,
 } from './contract';
 
 /**
@@ -476,18 +481,142 @@ export const personOf = (index: number) => personAt(index);
 /** Active candidates an announcement goes to in the development API. */
 export const MOCK_AUDIENCE = 1284;
 
+/** Countries and exams in the development catalogue, with the share of candidates in each. */
+export const MOCK_AUDIENCE_OPTIONS: AudienceOptions = {
+  countries: [
+    { value: 'AU', label: 'Australia' },
+    { value: 'CA', label: 'Canada' },
+    { value: 'IN', label: 'India' },
+    { value: 'IE', label: 'Ireland' },
+    { value: 'NG', label: 'Nigeria' },
+    { value: 'ZA', label: 'South Africa' },
+    { value: 'GB', label: 'United Kingdom' },
+    { value: 'US', label: 'United States' },
+  ],
+  exams: [
+    { value: 'exm_final_frca', label: 'Final FRCA' },
+    { value: 'exm_primary_frca', label: 'Primary FRCA' },
+    { value: 'exm_mrcp_1', label: 'MRCP Part 1' },
+    { value: 'exm_mrcs_a', label: 'MRCS Part A' },
+    { value: 'exm_plab_1', label: 'PLAB 1' },
+    { value: 'exm_usmle_1', label: 'USMLE Step 1' },
+    { value: 'exm_mccqe_1', label: 'MCCQE Part I' },
+    { value: 'exm_amc_cat', label: 'AMC CAT' },
+  ],
+};
+
+const COUNTRY_SHARE: Readonly<Record<string, number>> = {
+  GB: 0.42,
+  IE: 0.06,
+  NG: 0.2,
+  IN: 0.12,
+  US: 0.08,
+  CA: 0.05,
+  AU: 0.04,
+  ZA: 0.03,
+};
+const EXAM_SHARE: Readonly<Record<string, number>> = {
+  exm_final_frca: 0.58,
+  exm_primary_frca: 0.12,
+  exm_mrcp_1: 0.16,
+  exm_mrcs_a: 0.1,
+  exm_plab_1: 0.18,
+  exm_usmle_1: 0.11,
+  exm_mccqe_1: 0.04,
+  exm_amc_cat: 0.04,
+};
+const VERIFIED_SHARE = 0.86;
+
+const shareOf = (values: ReadonlyArray<string>, shares: Readonly<Record<string, number>>) =>
+  values.length === 0
+    ? 1
+    : Math.min(
+        1,
+        values.reduce((sum, value) => sum + (shares[value] ?? 0), 0),
+      );
+
+/** How many of the development candidates an audience reaches. */
+export function mockAudienceCount(filter: AudienceFilter): number {
+  const share =
+    shareOf(filter.countries, COUNTRY_SHARE) *
+    shareOf(filter.exams, EXAM_SHARE) *
+    (filter.verifiedOnly ? VERIFIED_SHARE : 1);
+  return Math.round(MOCK_AUDIENCE * share);
+}
+
+/** The audience with names, as the API returns it in the history. */
+export function namedAudience(filter: AudienceFilter): AnnouncementAudience {
+  const named = (values: ReadonlyArray<string>, options: ReadonlyArray<AudienceOption>) =>
+    values.map((value) => ({
+      value,
+      label: options.find((option) => option.value === value)?.label ?? value,
+    }));
+  return {
+    countries: named(filter.countries, MOCK_AUDIENCE_OPTIONS.countries),
+    exams: named(filter.exams, MOCK_AUDIENCE_OPTIONS.exams),
+    verifiedOnly: filter.verifiedOnly,
+  };
+}
+
 const counts = (delivered: number, skipped: number, failed: number) => ({
   delivered,
   skipped,
   failed,
 });
 const NONE = counts(0, 0, 0);
+const NO_COUNTS = { inApp: 0, push: NONE, email: NONE };
+const EVERYONE_NAMED = namedAudience(EVERYONE);
+const MINUTE_MS = 60_000;
 
-/** Earlier announcements, newest first. */
+/** Two in the future (one scheduled, one cancelled), then earlier ones, newest first. */
 export function seedAnnouncements(now: number): Announcement[] {
   const at = (daysAgo: number, minutes = 0) =>
-    new Date(now - daysAgo * DAY_MS + minutes * 60_000).toISOString();
+    new Date(now - daysAgo * DAY_MS + minutes * MINUTE_MS).toISOString();
+  // Scheduled times sit on the hour, as an administrator would pick them.
+  const onTheHour = (daysAhead: number, hour: number) => {
+    const date = new Date(now + daysAhead * DAY_MS);
+    date.setHours(hour, 0, 0, 0);
+    return date.toISOString();
+  };
   return [
+    {
+      id: 'ann_5e12',
+      title: 'Final FRCA study week',
+      body: 'Join a study group this week and practise with candidates sitting the same paper.',
+      push: true,
+      email: true,
+      status: 'scheduled',
+      audience: namedAudience({
+        countries: ['GB'],
+        exams: ['exm_final_frca'],
+        verifiedOnly: false,
+      }),
+      createdAt: at(0, -45),
+      scheduledAt: onTheHour(2, 9),
+      startedAt: null,
+      sentAt: null,
+      cancelledAt: null,
+      createdBy: KEMI,
+      cancelledBy: null,
+      counts: NO_COUNTS,
+    },
+    {
+      id: 'ann_4d90',
+      title: 'Exam booking reminder',
+      body: 'Booking for the spring sitting closes soon. Check the dates with your exam body.',
+      push: false,
+      email: true,
+      status: 'cancelled',
+      audience: namedAudience({ countries: ['NG'], exams: [], verifiedOnly: true }),
+      createdAt: at(1),
+      scheduledAt: onTheHour(1, 8),
+      startedAt: null,
+      sentAt: null,
+      cancelledAt: at(1, 30),
+      createdBy: ME,
+      cancelledBy: KEMI,
+      counts: NO_COUNTS,
+    },
     {
       id: 'ann_3c81',
       title: 'New: study groups',
@@ -495,9 +624,14 @@ export function seedAnnouncements(now: number): Announcement[] {
       push: true,
       email: true,
       status: 'sent',
+      audience: EVERYONE_NAMED,
       createdAt: at(3),
+      scheduledAt: null,
+      startedAt: at(3),
       sentAt: at(3, 6),
+      cancelledAt: null,
       createdBy: ME,
+      cancelledBy: null,
       counts: { inApp: 1261, push: counts(842, 391, 12), email: counts(1107, 148, 3) },
     },
     {
@@ -507,9 +641,14 @@ export function seedAnnouncements(now: number): Announcement[] {
       push: false,
       email: true,
       status: 'sent',
+      audience: EVERYONE_NAMED,
       createdAt: at(12),
+      scheduledAt: null,
+      startedAt: at(12),
       sentAt: at(12, 4),
+      cancelledAt: null,
       createdBy: KEMI,
+      cancelledBy: null,
       counts: { inApp: 1198, push: NONE, email: counts(1052, 140, 6) },
     },
     {
@@ -519,9 +658,14 @@ export function seedAnnouncements(now: number): Announcement[] {
       push: false,
       email: false,
       status: 'sent',
+      audience: EVERYONE_NAMED,
       createdAt: at(41),
+      scheduledAt: null,
+      startedAt: at(41),
       sentAt: at(41, 1),
+      cancelledAt: null,
       createdBy: null,
+      cancelledBy: null,
       counts: { inApp: 1032, push: NONE, email: NONE },
     },
   ];

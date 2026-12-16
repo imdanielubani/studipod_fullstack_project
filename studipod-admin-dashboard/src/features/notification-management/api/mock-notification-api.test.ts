@@ -203,13 +203,67 @@ describe('createMockNotificationApi announcements', () => {
     body: 'Try a timed mock exam.',
     push: true,
     email: true,
+    audience: { countries: [], exams: [], verifiedOnly: false },
+    scheduledAt: null,
   };
+  const HOUR = 3_600_000;
+  const later = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-  it('lists earlier announcements with the audience and no wait', async () => {
+  it('lists scheduled, cancelled and sent announcements with no wait', async () => {
     const page = await api.listAnnouncements(1);
-    expect(page.items.length).toBeGreaterThanOrEqual(2);
+    expect(page.items.map((item) => item.status)).toEqual([
+      'scheduled',
+      'cancelled',
+      'sent',
+      'sent',
+      'sent',
+    ]);
     expect(page).toMatchObject({ audience: 1284, pushAvailable: true, nextAllowedAt: null });
-    expect(page.items[0]?.createdBy?.name).toBe('Daniel Ubani');
+    expect(page.items[0]?.audience.exams[0]?.label).toBe('Final FRCA');
+    expect(page.items[2]?.createdBy?.name).toBe('Daniel Ubani');
+  });
+
+  it('counts an audience and refuses choices outside the catalogue', async () => {
+    const options = await api.getAudienceOptions();
+    expect(options.countries.some((country) => country.label === 'United Kingdom')).toBe(true);
+    const everyone = await api.countAudience({ countries: [], exams: [], verifiedOnly: false });
+    expect(everyone).toBe(1284);
+    const some = await api.countAudience({
+      countries: ['GB'],
+      exams: ['exm_final_frca'],
+      verifiedOnly: false,
+    });
+    expect(some).toBeGreaterThan(0);
+    expect(some).toBeLessThan(everyone);
+    const unknown = await errorOf(
+      api.countAudience({ countries: ['XX'], exams: [], verifiedOnly: false }),
+    );
+    expect(unknown).toMatchObject({ status: 400, code: 'notifications.unknown_audience' });
+  });
+
+  it('schedules one with the code, keeps 10 minutes between times, and cancels it', async () => {
+    const soon = await errorOf(api.startAnnouncement({ ...input, scheduledAt: later(5 * 60_000) }));
+    expect(soon).toMatchObject({ status: 400, code: 'notifications.schedule_out_of_range' });
+
+    const at = later(5 * HOUR);
+    const challenge = await api.startAnnouncement({ ...input, scheduledAt: at });
+    const scheduled = await api.confirmAnnouncement(challenge.challengeId, '123456');
+    expect(scheduled).toMatchObject({ status: 'scheduled', scheduledAt: at, startedAt: null });
+    // A scheduled one hours away doesn't stop sending now.
+    expect((await api.listAnnouncements(1)).nextAllowedAt).toBeNull();
+
+    const clash = await errorOf(
+      api.startAnnouncement({ ...input, scheduledAt: later(5 * HOUR + 3 * 60_000) }),
+    );
+    expect(clash).toMatchObject({ status: 409, code: 'notifications.announcement_time_taken' });
+
+    const cancelled = await api.cancelAnnouncement(scheduled.id);
+    expect(cancelled).toMatchObject({ status: 'cancelled', cancelledBy: { name: 'Daniel Ubani' } });
+    const again = await errorOf(api.cancelAnnouncement(scheduled.id));
+    expect(again).toMatchObject({
+      status: 409,
+      code: 'notifications.announcement_not_cancellable',
+    });
   });
 
   it('asks for a code, rejects 000000, then queues the announcement and starts the 10-minute wait', async () => {

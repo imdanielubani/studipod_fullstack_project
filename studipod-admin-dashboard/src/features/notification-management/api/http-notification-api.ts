@@ -7,6 +7,8 @@ import {
   announcementChallengeSchema,
   announcementPageSchema,
   announcementSchema,
+  audienceCountSchema,
+  audienceOptionsSchema,
   deliveryDetailSchema,
   deliveryPageSchema,
   deliveryRowSchema,
@@ -51,11 +53,23 @@ export function createHttpNotificationApi(http: HttpClient): NotificationApi {
         reason ? { settings, reason } : { settings },
       ),
     listAnnouncements: (page) => call(E.announcements(page), announcementPageSchema),
-    startAnnouncement: (input) =>
-      call(E.startAnnouncement, announcementChallengeSchema, 'POST', input),
+    startAnnouncement: ({ audience, scheduledAt, ...words }) =>
+      call(E.startAnnouncement, announcementChallengeSchema, 'POST', {
+        ...words,
+        audience: {
+          countries: [...audience.countries],
+          exams: [...audience.exams],
+          verifiedOnly: audience.verifiedOnly,
+        },
+        ...(scheduledAt ? { scheduledAt } : {}),
+      }),
     resendAnnouncementCode: (challengeId) =>
       call(E.resendAnnouncementCode(challengeId), announcementChallengeSchema, 'POST'),
     confirmAnnouncement: (challengeId, code) =>
       call(E.confirmAnnouncement(challengeId), announcementSchema, 'POST', { code }),
+    getAudienceOptions: () => call(E.audienceOptions, audienceOptionsSchema),
+    countAudience: async (filter) =>
+      (await call(E.audienceCount(filter), audienceCountSchema)).count,
+    cancelAnnouncement: (id) => call(E.cancelAnnouncement(id), announcementSchema, 'POST'),
   };
 }

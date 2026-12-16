@@ -9,7 +9,7 @@ phones and browsers, and in-app messages in the bell. In the admin dashboard the
 | **Templates**      | `/notifications`               | Every message, when it goes out, and whether it is on       |
 | **Delivery log**   | `/notifications/delivery-log`  | What was sent today, what was skipped and what failed       |
 | **Reminder rules** | `/notifications/reminders`     | When StudiPod reminds candidates about sessions and studies |
-| **Announcements**  | `/notifications/announcements` | Send one message to every candidate, and see earlier ones   |
+| **Announcements**  | `/notifications/announcements` | Send or schedule one message to candidates, and see earlier |
 
 Push and in-app messages are edited on their own page (`/notifications/push/<key>` and
 `/notifications/in-app/<key>`). Emails open the email editor under **Settings › Email
@@ -21,7 +21,7 @@ templates**, which also holds the email branding.
 | ------------------------ | -------------------------------------------------------------------------------------- |
 | `notifications.view`     | Open all four pages, every message and the delivery details                            |
 | `notifications.manage`   | Publish wording, turn messages off and on, send tests, send again and change the rules |
-| `notifications.announce` | Send announcements to every candidate (with an emailed code)                           |
+| `notifications.announce` | Send or schedule announcements (with an emailed code) and cancel scheduled ones        |
 
 Without `notifications.manage` every page opens read only: the menus show **Open** only, the
 editor fields are locked and the rules can't change. Every change is written to the audit log
@@ -111,33 +111,59 @@ People can turn off any reminder for themselves in their own settings.
 
 ## Announcements
 
-An announcement is one short message to every active candidate, for example a new feature or
-planned maintenance. Anyone with `notifications.view` can see the page and the history;
-writing and sending needs `notifications.announce`.
+An announcement is one short message to candidates, for example a new feature or planned
+maintenance. It goes to every active candidate or only the ones you choose, now or at a time
+you pick. Anyone with `notifications.view` can see the page and the history; writing,
+scheduling and cancelling need `notifications.announce`.
 
 1. Write a **Title** (up to 50 characters) and a **Message** (up to 120). These are the push
    limits, so nothing is cut on a lock screen. The counters under each field update as you
    type, and the **Preview** shows the push on a lock screen, the in-app row and the email.
 2. Choose the channels. **In-app** is always on. Tick **Push notification** and **Email** to
    add them. Push can't be chosen while push isn't set up.
-3. The line under the form says how many candidates it goes to. Each person's notification
-   settings and quiet hours apply to push and email; in-app always arrives. Suspended,
-   blocked and closed accounts get nothing.
-4. **Review and send** shows what will be sent, on which channels and to how many people.
-   **Send code** emails you a 6-digit code; enter it to send. Five wrong codes lock your
-   account for 15 minutes, as with other confirmed actions.
+3. **Who gets it**: **Every active candidate**, or **Only some candidates**. With only some,
+   add one or more home countries and one or more exams (from the catalogue; exams are the
+   ones candidates chose when they signed up). A candidate matches any country you add and
+   any exam you add; with both, they need one of each. Tick **Only candidates with a verified
+   email** to leave out people who haven't confirmed their email address. The line under it
+   counts the audience as you change it ("Reaches 312 candidates right now.").
+4. **When**: **Send now**, or **Schedule for later** with a date and time in your own time
+   zone (the page names it). The time must be at least 10 minutes from now and no more than
+   30 days ahead.
+5. **Review and send** (or **Review and schedule**) says in words who it goes to and how many
+   people that is today ("Candidates preparing for Final FRCA in the United Kingdom: 312
+   people"), when, and on which channels. **Send code** emails you a 6-digit code; enter it
+   to send or schedule. Five wrong codes lock your account for 15 minutes, as with other
+   confirmed actions.
 
-One announcement can go out every 10 minutes across all administrators; until then the
-button is off and the page says when the next one can be sent. Once confirmed, it is queued
-and goes out in the background; it can't be taken back.
+Each person's notification settings and quiet hours apply to push and email; in-app always
+arrives. Suspended, blocked and closed accounts get nothing.
 
-**Sent announcements** lists each one, newest first: the words, channels, status (**Queued**,
-**Sending**, **Sent** or **Failed**), who sent it and when, how many in-app notices were
-created, and how many push and email messages were delivered, skipped or failed. Push and
-email numbers come from the delivery log, so they cover the last 30 days.
+**Who is in the audience.** The audience is fixed when sending starts: for **Send now** that
+is when you confirm the code, for a scheduled one it is the moment it starts. People who
+sign up or finish onboarding after that don't get it.
 
-In development with `NEXT_PUBLIC_AUTH_MOCK=true` the page runs on three sample announcements:
-any 6-digit code works except `000000`, which is always incorrect, and
+**The 10-minute rule.** Announcements start at least 10 minutes apart, across all
+administrators, whether sent now or scheduled. If one has just gone out, **Review and send**
+is off and the page says when the next can go; you can still schedule one. A scheduled time
+within 10 minutes of another announcement is refused with the next free time. The rule is
+checked when you write it, again when you confirm the code, and again when a scheduled one
+starts (if another has just gone out, it waits until 10 minutes have passed).
+
+**Scheduled announcements** show in the list as **Scheduled** with the time. **Cancel** stops
+one until it starts (it asks first and is written to the audit log); after that it can't be
+taken back. Scheduled ones can't be edited: cancel it and write it again. Sent, scheduled and
+cancelled announcements are all written to the audit log with the audience.
+
+**Scheduled and sent** lists each one, newest first: the words, who it went to, channels,
+status (**Scheduled**, **Queued**, **Sending**, **Sent**, **Failed** or **Cancelled**), who
+sent it and when, how many in-app notices were created, and how many push and email messages
+were delivered, skipped or failed. Push and email numbers come from the delivery log, so they
+cover the last 30 days.
+
+In development with `NEXT_PUBLIC_AUTH_MOCK=true` the page runs on five sample announcements
+(one scheduled, one cancelled, three sent), eight sample countries and exams with made-up
+audience counts. Any 6-digit code works except `000000`, which is always incorrect, and
 `NEXT_PUBLIC_MOCK_PUSH=off` shows the console as if push isn't set up.
 
 ## Live updates

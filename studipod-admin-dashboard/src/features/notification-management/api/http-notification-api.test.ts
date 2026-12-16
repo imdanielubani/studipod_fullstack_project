@@ -256,9 +256,18 @@ describe('announcements', () => {
     push: true,
     email: false,
     status: 'queued',
+    audience: {
+      countries: [{ value: 'GB', label: 'United Kingdom' }],
+      exams: [],
+      verifiedOnly: false,
+    },
     createdAt: '2026-12-16T10:00:00.000Z',
+    scheduledAt: null,
+    startedAt: '2026-12-16T10:00:00.000Z',
     sentAt: null,
+    cancelledAt: null,
     createdBy: { id: 'adm_1', name: 'Daniel Ubani' },
+    cancelledBy: null,
     counts: {
       inApp: 0,
       push: { delivered: 0, skipped: 0, failed: 0 },
@@ -268,25 +277,75 @@ describe('announcements', () => {
 
   it('lists, starts, resends and confirms on the documented paths', async () => {
     const { api, request } = setup();
-    const input = { title: 'Hi', body: 'News', push: true, email: true };
+    const audience = { countries: ['GB', 'IE'], exams: ['exm 1'], verifiedOnly: true };
+    const input = {
+      title: 'Hi',
+      body: 'News',
+      push: true,
+      email: true,
+      audience,
+      scheduledAt: null,
+    };
+    const scheduledAt = '2026-12-18T09:00:00.000Z';
     await api.listAnnouncements(2);
     await api.startAnnouncement(input);
+    await api.startAnnouncement({ ...input, scheduledAt });
     await api.resendAnnouncementCode('chl 1');
     await api.confirmAnnouncement('chl 1', '123456');
     expect(
       request.mock.calls.map(([path, options]) => [path, options.method ?? 'GET', options.body]),
     ).toEqual([
       ['admin/notifications/announcements?page=2&pageSize=20', 'GET', undefined],
-      ['admin/notifications/announcements', 'POST', input],
+      [
+        'admin/notifications/announcements',
+        'POST',
+        { title: 'Hi', body: 'News', push: true, email: true, audience },
+      ],
+      [
+        'admin/notifications/announcements',
+        'POST',
+        { title: 'Hi', body: 'News', push: true, email: true, audience, scheduledAt },
+      ],
       ['admin/notifications/announcements/chl%201/resend-code', 'POST', undefined],
       ['admin/notifications/announcements/chl%201/confirm', 'POST', { code: '123456' }],
     ]);
     expect(request.mock.calls.every(([, options]) => options.authenticated === true)).toBe(true);
   });
 
+  it('reads audience choices, counts an audience and cancels on the documented paths', async () => {
+    const { api, request } = setup();
+    request.mockResolvedValueOnce({ countries: [], exams: [] });
+    request.mockResolvedValueOnce({ count: 312 });
+    request.mockResolvedValueOnce({ count: 1284 });
+    await api.getAudienceOptions();
+    await expect(
+      api.countAudience({ countries: ['GB'], exams: ['exm_1', 'exm_2'], verifiedOnly: true }),
+    ).resolves.toBe(312);
+    await expect(
+      api.countAudience({ countries: [], exams: [], verifiedOnly: false }),
+    ).resolves.toBe(1284);
+    await api.cancelAnnouncement('ann 1');
+    expect(request.mock.calls.map(([path, options]) => [path, options.method ?? 'GET'])).toEqual([
+      ['admin/notifications/announcements/audience-options', 'GET'],
+      [
+        'admin/notifications/announcements/audience-count?countries=GB&exams=exm_1%2Cexm_2&verifiedOnly=true',
+        'GET',
+      ],
+      ['admin/notifications/announcements/audience-count', 'GET'],
+      ['admin/notifications/announcements/ann%201/cancel', 'POST'],
+    ]);
+  });
+
   it('parses each response with its schema', async () => {
     const { api, request } = setup();
-    await api.startAnnouncement({ title: 'Hi', body: 'News', push: false, email: false });
+    await api.startAnnouncement({
+      title: 'Hi',
+      body: 'News',
+      push: false,
+      email: false,
+      audience: { countries: [], exams: [], verifiedOnly: false },
+      scheduledAt: null,
+    });
     await api.confirmAnnouncement('chl_1', '123456');
     const [startSchema, confirmSchema] = request.mock.calls.map(([, options]) => options.schema);
     expect(startSchema.parse(challenge)).toEqual(challenge);
@@ -306,6 +365,14 @@ describe('announcements', () => {
     expect(page).toMatchObject({ audience: 1284, pushAvailable: false });
     expect(announcementSchema.safeParse({ ...announcement, createdBy: null }).success).toBe(true);
     expect(announcementSchema.safeParse({ ...announcement, status: 'paused' }).success).toBe(false);
+    expect(
+      announcementSchema.safeParse({
+        ...announcement,
+        status: 'cancelled',
+        cancelledAt: '2026-12-16T10:05:00.000Z',
+        cancelledBy: { id: 'adm_2', name: 'Kemi Adeyemi' },
+      }).success,
+    ).toBe(true);
     expect(announcementChallengeSchema.safeParse(challenge).success).toBe(true);
   });
 });

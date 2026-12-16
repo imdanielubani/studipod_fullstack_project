@@ -57,10 +57,12 @@ export const DELIVERY_BADGES: Record<DeliveryStatus, { label: string; tone: Badg
 };
 
 export const ANNOUNCEMENT_BADGES: Record<AnnouncementStatus, { label: string; tone: BadgeTone }> = {
+  scheduled: { label: 'Scheduled', tone: 'brand' },
   queued: { label: 'Queued', tone: 'neutral' },
   sending: { label: 'Sending', tone: 'info' },
   sent: { label: 'Sent', tone: 'success' },
   failed: { label: 'Failed', tone: 'danger' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
 /** "14 Aug 2026", or "Never" for a message still on the StudiPod wording. */

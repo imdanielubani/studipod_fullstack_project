@@ -11,6 +11,7 @@ import {
 import type {
   AnnouncementInput,
   AnnouncementPage,
+  AudienceFilter,
   Channel,
   DeliveryListQuery,
   EditableChannel,
@@ -32,6 +33,15 @@ export const notificationKeys = {
   rules: () => [...notificationKeys.all, 'reminder-rules'] as const,
   announcements: () => [...notificationKeys.all, 'announcements'] as const,
   announcementList: (page: number) => [...notificationKeys.announcements(), page] as const,
+  audienceOptions: () => [...notificationKeys.all, 'audience-options'] as const,
+  audienceCount: (filter: AudienceFilter) =>
+    [
+      ...notificationKeys.all,
+      'audience-count',
+      [...filter.countries].sort().join(','),
+      [...filter.exams].sort().join(','),
+      filter.verifiedOnly,
+    ] as const,
 };
 
 const api = loadNotificationApi;
@@ -39,9 +49,17 @@ const api = loadNotificationApi;
 const DELIVERY_REFRESH_MS = 30_000;
 /** While an announcement is queued or sending, its counts refresh every few seconds. */
 const ANNOUNCEMENT_SENDING_REFRESH_MS = 4000;
+/** While one is scheduled, the list refreshes so it shows as sending once its time comes. */
+const ANNOUNCEMENT_SCHEDULED_REFRESH_MS = 30_000;
+/** Catalogue choices change rarely. */
+const AUDIENCE_OPTIONS_STALE_MS = 5 * 60_000;
+const AUDIENCE_COUNT_STALE_MS = 30_000;
 
 export const isAnnouncementInFlight = (page: AnnouncementPage | undefined) =>
   Boolean(page?.items.some((item) => item.status === 'queued' || item.status === 'sending'));
+
+const hasScheduled = (page: AnnouncementPage | undefined) =>
+  Boolean(page?.items.some((item) => item.status === 'scheduled'));
 
 /** The three channel counts in the header come from one small request each. */
 export const useTemplateList = (query: TemplateListQuery, enabled = true) =>
@@ -185,8 +203,40 @@ export const useAnnouncementList = (page: number, enabled = true) =>
     enabled,
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
-      isAnnouncementInFlight(query.state.data) ? ANNOUNCEMENT_SENDING_REFRESH_MS : false,
+      isAnnouncementInFlight(query.state.data)
+        ? ANNOUNCEMENT_SENDING_REFRESH_MS
+        : hasScheduled(query.state.data)
+          ? ANNOUNCEMENT_SCHEDULED_REFRESH_MS
+          : false,
   });
+
+export const useAudienceOptions = (enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.audienceOptions(),
+    queryFn: async () => (await api()).getAudienceOptions(),
+    enabled,
+    staleTime: AUDIENCE_OPTIONS_STALE_MS,
+  });
+
+/** Pass a settled (debounced) filter: each change is one request. */
+export const useAudienceCount = (filter: AudienceFilter, enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.audienceCount(filter),
+    queryFn: async () => (await api()).countAudience(filter),
+    enabled,
+    staleTime: AUDIENCE_COUNT_STALE_MS,
+    placeholderData: keepPreviousData,
+  });
+
+export const useCancelAnnouncement = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => (await api()).cancelAnnouncement(id),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.announcements() });
+    },
+  });
+};
 
 export const useStartAnnouncement = () =>
   useMutation({
