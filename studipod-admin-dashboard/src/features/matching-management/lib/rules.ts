@@ -28,10 +28,6 @@ export const FACTOR_LABELS: Record<FactorKey, { label: string; description: stri
     label: 'Weak areas',
     description: 'The other person is strong where this candidate is weak.',
   },
-  profession: {
-    label: 'Profession',
-    description: 'Same profession, or the same profession group.',
-  },
   timezone: { label: 'Timezone', description: 'How many hours apart their local times are.' },
 };
 

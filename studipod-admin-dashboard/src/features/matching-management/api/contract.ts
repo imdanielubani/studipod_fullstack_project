@@ -10,14 +10,7 @@ import type { UserRow } from '@/features/user-management/api/contract';
  */
 const enc = encodeURIComponent;
 
-export const FACTOR_KEYS = [
-  'exam',
-  'availability',
-  'subjects',
-  'weakAreas',
-  'profession',
-  'timezone',
-] as const;
+export const FACTOR_KEYS = ['exam', 'availability', 'subjects', 'weakAreas', 'timezone'] as const;
 export type FactorKey = (typeof FACTOR_KEYS)[number];
 
 export const SORT_OPTIONS = ['best', 'online', 'sessions', 'newest'] as const;
@@ -132,14 +125,39 @@ const lower = <T extends readonly [string, ...string[]]>(values: T) =>
 const iso = z.string();
 const int = z.number().int();
 
+/**
+ * Profession is no longer a factor: matching is by exam. Unknown keys (such as a
+ * `profession` weight from an older backend) are dropped, never sent back.
+ */
 const weightsSchema = z.object({
   exam: int,
   availability: int,
   subjects: int,
   weakAreas: int,
-  profession: int,
   timezone: int,
 });
+
+const factorSchema = z.object({
+  key: z.enum(FACTOR_KEYS),
+  weight: z.number(),
+  score: z.number(),
+  contribution: z.number(),
+  detail: z.string(),
+});
+
+/** Factors this dashboard doesn't know (such as an old `profession` line) are left out. */
+const factorsSchema = z.preprocess(
+  (value) =>
+    Array.isArray(value)
+      ? value.filter(
+          (factor: unknown) =>
+            typeof factor === 'object' &&
+            factor !== null &&
+            (FACTOR_KEYS as readonly unknown[]).includes((factor as { key?: unknown }).key),
+        )
+      : value,
+  z.array(factorSchema),
+);
 
 export const settingsSchema = z.object({
   weights: weightsSchema,
@@ -187,15 +205,7 @@ export const checkResultSchema = z.object({
   examId: z.string().nullable(),
   percent: z.number(),
   rating: z.enum(RATINGS),
-  factors: z.array(
-    z.object({
-      key: z.enum(FACTOR_KEYS),
-      weight: z.number(),
-      score: z.number(),
-      contribution: z.number(),
-      detail: z.string(),
-    }),
-  ),
+  factors: factorsSchema,
   firstSeesSecond: verdictSchema,
   secondSeesFirst: verdictSchema,
 });

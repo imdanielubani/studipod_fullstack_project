@@ -29,7 +29,13 @@ describe('mock matching API', () => {
     const result = await api().check({ firstUserId: 'usr_sarah', secondUserId: 'usr_grace' });
     expect(result.sharedExams).toEqual([{ id: 'final-frca', name: 'Final FRCA' }]);
     expect(result.percent).toBeGreaterThan(0);
-    expect(result.factors).toHaveLength(6);
+    expect(result.factors.map((factor) => factor.key)).toEqual([
+      'exam',
+      'availability',
+      'subjects',
+      'weakAreas',
+      'timezone',
+    ]);
     expect(result.firstSeesSecond).toEqual({
       visible: false,
       reasons: ['Grace chose invite only'],
@@ -46,7 +52,6 @@ describe('mock matching API', () => {
         availability: 0,
         subjects: 0,
         weakAreas: 0,
-        profession: 0,
         timezone: 0,
       },
     };

@@ -25,7 +25,6 @@ const FACTOR_COLORS: Record<FactorKey, string> = {
   availability: 'bg-[#0891b2]',
   subjects: 'bg-[#7c3aed]',
   weakAreas: 'bg-[#db2777]',
-  profession: 'bg-[#ea580c]',
   timezone: 'bg-[#16a34a]',
 };
 

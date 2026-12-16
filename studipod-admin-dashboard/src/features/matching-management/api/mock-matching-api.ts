@@ -37,9 +37,8 @@ export const DEFAULT_SETTINGS: MatchingSettings = {
   weights: {
     exam: 25,
     availability: 25,
-    subjects: 15,
-    weakAreas: 15,
-    profession: 10,
+    subjects: 20,
+    weakAreas: 20,
     timezone: 10,
   },
   ratings: { excellent: 85, veryGood: 75, good: 60 },
@@ -65,9 +64,8 @@ const EXAMS = {
 
 type MockCandidate = CheckPerson & {
   examMonth: string;
+  /** Who they are, shown in the candidate search. Not a matching factor. */
   profession: string;
-  professionGroup: string;
-  showProfession: boolean;
   gmtOffset: number;
   country: string;
   subjects: string[];
@@ -88,8 +86,6 @@ function person(
     onboardingFinished: true,
     examMonth: '2027-09',
     profession: 'Medical doctor',
-    professionGroup: 'medicine',
-    showProfession: true,
     gmtOffset: 0,
     country: 'United Kingdom',
     subjects: [PHYSICS, 'Physiology', 'Pharmacology'],
@@ -108,7 +104,6 @@ const CANDIDATES: MockCandidate[] = [
     gmtOffset: 1,
     country: 'Nigeria',
     profession: 'Nurse or midwife',
-    professionGroup: 'nursing',
     exams: [EXAMS.nmcCbt, EXAMS.ielts],
     subjects: ['Adult nursing', 'Numeracy'],
     weakAreas: ['Numeracy'],
@@ -165,7 +160,6 @@ const CANDIDATES: MockCandidate[] = [
     country: 'Ghana',
     exams: [EXAMS.plab1],
     profession: 'Pharmacist',
-    professionGroup: 'pharmacy',
     subjects: ['Pharmacology'],
     weakAreas: [],
   }),
@@ -211,13 +205,6 @@ function factorScores(
     (area) => b.subjects.includes(area) && !b.weakAreas.includes(area),
   );
   const hours = Math.abs(a.gmtOffset - b.gmtOffset);
-  const professionScore = !b.showProfession
-    ? 50
-    : a.profession === b.profession
-      ? 100
-      : a.professionGroup === b.professionGroup
-        ? 60
-        : 20;
   return {
     exam: {
       score: exam ? (sameMonth ? 100 : 70) : 0,
@@ -240,17 +227,6 @@ function factorScores(
     weakAreas: {
       score: a.weakAreas.length ? Math.round((covered.length / a.weakAreas.length) * 100) : 50,
       detail: covered[0] ? `Strong in ${covered[0]}, a weak area` : 'No weak areas covered',
-    },
-    profession: {
-      score: professionScore,
-      detail:
-        professionScore === 100
-          ? 'Same profession'
-          : professionScore === 60
-            ? 'Same profession group'
-            : professionScore === 50
-              ? 'Profession hidden'
-              : 'Different profession',
     },
     timezone: {
       score: hours === 0 ? 100 : hours <= 1 ? 85 : hours <= 2 ? 70 : hours <= 4 ? 40 : 10,

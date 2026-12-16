@@ -29,8 +29,11 @@ Find partners has three tabs in the webapp:
 - **Discover**: candidates preparing for the same exams, best match first. It opens with
   nothing filtered: everyone preparing for any of the candidate's exams ("All my exams"),
   each person once, scored on the exam they match best (the card says which). The
-  candidate can then pick one exam, filter by schedule, timezone, educational level,
-  language and country, and sort the list. Reset goes back to no filters.
+  candidate can then pick one exam, filter by schedule, timezone, language and country,
+  and sort the list. Reset goes back to no filters. Matching is based on exams: profession
+  and educational level never decide who is listed or how well two people match. They
+  only appear on cards and profiles as who someone is, when that person chose to show
+  them.
 - **My partners**: people they're connected with. They can message, book a session,
   remove the connection, block or report.
 - **Requests**: requests they received (accept or decline) and sent (withdraw).
@@ -45,21 +48,28 @@ to press **Save**).
 
 ### Match score
 
-Every pair of candidates who share an exam gets a score from 0 to 99%. It is built from six
-factors, and you choose how much each one counts. The six weights must add up to exactly
-100%.
+Every pair of candidates who share an exam gets a score from 0 to 99%. Sharing an exam is
+what puts someone in the list; the score then ranks them. It is built from five factors,
+all about the exam and how they would study together, and you choose how much each one
+counts. The five weights must add up to exactly 100%.
 
-| Factor          | What it measures                                               | Default |
-| --------------- | -------------------------------------------------------------- | ------- |
-| Exam and format | Same exam, and more when they sit it in the same month         | 25%     |
-| Availability    | Exam days and times of day they both picked in onboarding      | 25%     |
-| Subjects        | Subjects they are both studying                                | 15%     |
-| Weak areas      | The other person is strong where this candidate is weak        | 15%     |
-| Profession      | Same profession scores highest, then the same profession group | 10%     |
-| Timezone        | How close their local times are                                | 10%     |
+| Factor          | What it measures                                          | Default |
+| --------------- | --------------------------------------------------------- | ------- |
+| Exam and format | Same exam, and more when they sit it in the same month    | 25%     |
+| Availability    | Exam days and times of day they both picked in onboarding | 25%     |
+| Subjects        | Subjects they are both studying for the shared exam       | 20%     |
+| Weak areas      | The other person is strong where this candidate is weak   | 20%     |
+| Timezone        | How close their local times are                           | 10%     |
 
-When a candidate hasn't shared something (for example no exam days, or a hidden profession),
-that factor counts as neutral rather than as a mismatch.
+When a candidate hasn't shared something (for example no exam days or no timezone), that
+factor counts as neutral rather than as a mismatch.
+
+Profession used to be a sixth factor (10% by default). It was removed so that matching
+depends on exams only, and its share went to Subjects and Weak areas. Rules saved before
+that change still load: the profession weight is dropped and the other five are scaled so
+they add up to 100% again. Rules that still had the old defaults (25, 25, 15, 15, 10 and
+10%) load as the new defaults. Review the weights and press **Save** to store them in the
+new form.
 
 ### Ratings and minimum
 
@@ -125,7 +135,8 @@ Use it to answer support questions like "why can't I find my colleague?".
 1. Search for the **first candidate** and the **second candidate** by name or email.
 2. Press **Check match**.
 3. Read the result:
-   - the score and rating, with each factor's weight, score and contribution;
+   - the score and rating, with each of the five factors (exam and format, availability,
+     subjects, weak areas and timezone): its weight, score and contribution;
    - whether the first sees the second in Discover, and the other way round, with the
      reasons when they don't.
 

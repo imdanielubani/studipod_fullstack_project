@@ -2,9 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { HttpClient } from '@/services/http/http-client';
 
-import { settingsSchema } from './contract';
+import { checkResultSchema, settingsSchema } from './contract';
 import { createHttpMatchingApi } from './http-matching-api';
 import { DEFAULT_SETTINGS } from './mock-matching-api';
+
+const PERSON = {
+  id: 'a',
+  name: 'Sarah Okafor',
+  email: 's•••@g•••.com',
+  status: 'active',
+  exams: [],
+  visibility: null,
+  onboardingFinished: true,
+};
 
 function setup() {
   const request = vi.fn();
@@ -35,6 +45,45 @@ describe('createHttpMatchingApi', () => {
     });
     expect(parsed).toEqual(DEFAULT_SETTINGS);
     expect(parsed).not.toHaveProperty('discoverDefaults');
+  });
+
+  it('drops a profession weight an older API still sends, and the old profession factor', () => {
+    const parsed = settingsSchema.parse({
+      ...DEFAULT_SETTINGS,
+      weights: { ...DEFAULT_SETTINGS.weights, profession: 10 },
+    });
+    expect(parsed.weights).toEqual(DEFAULT_SETTINGS.weights);
+    expect(parsed.weights).not.toHaveProperty('profession');
+    const check = checkResultSchema.parse({
+      first: PERSON,
+      second: PERSON,
+      sharedExams: [],
+      examId: null,
+      percent: 0,
+      rating: 'fair',
+      factors: [
+        { key: 'exam', weight: 25, score: 70, contribution: 17.5, detail: 'Same exam: Final FRCA' },
+        { key: 'profession', weight: 10, score: 100, contribution: 10, detail: 'Same profession' },
+      ],
+      firstSeesSecond: { visible: true, reasons: [] },
+      secondSeesFirst: { visible: true, reasons: [] },
+    });
+    expect(check.factors.map((factor) => factor.key)).toEqual(['exam']);
+  });
+
+  it('never sends a profession weight, even if a draft still holds one', async () => {
+    const { api, request } = setup();
+    request.mockResolvedValue({});
+    const legacy = {
+      ...DEFAULT_SETTINGS,
+      weights: { ...DEFAULT_SETTINGS.weights, profession: 10 },
+    } as typeof DEFAULT_SETTINGS;
+    await api.saveSettings(legacy);
+    await api.check({ firstUserId: 'a', secondUserId: 'b', settings: legacy });
+    for (const call of request.mock.calls) {
+      const body = (call[1] as { body: { weights?: object; settings?: { weights: object } } }).body;
+      expect(body.weights ?? body.settings?.weights).not.toHaveProperty('profession');
+    }
   });
 
   it('sends the draft rules with a check', async () => {

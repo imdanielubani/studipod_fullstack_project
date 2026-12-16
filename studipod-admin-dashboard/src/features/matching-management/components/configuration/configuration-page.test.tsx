@@ -74,6 +74,18 @@ describe('MatchingConfigurationPage', () => {
     expect(reset).toBeDisabled();
   });
 
+  it('weighs exam based factors only, with no profession weight', async () => {
+    renderWithQueries(<MatchingConfigurationPage />);
+    await screen.findByRole('region', { name: 'Match score' });
+
+    for (const label of ['Exam and format', 'Availability', 'Subjects', 'Weak areas', 'Timezone']) {
+      expect(screen.getByRole('spinbutton', { name: `${label} weight` })).toBeTruthy();
+    }
+    expect(screen.queryByRole('spinbutton', { name: /profession/i })).toBeNull();
+    expect(screen.queryByRole('slider', { name: /profession/i })).toBeNull();
+    expect(screen.getByText('Total 100%')).toBeTruthy();
+  });
+
   it('flags weights that don’t add up and refuses to save them', async () => {
     renderWithQueries(<MatchingConfigurationPage />);
     await screen.findByRole('region', { name: 'Match score' });
