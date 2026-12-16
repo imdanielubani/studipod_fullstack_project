@@ -146,7 +146,6 @@ export class PartnersDiscoverService {
     const recommended = query.recommended ?? false;
     const core = this.scored(members, relations, answers, user.showOnlineStatus, ctx, {
       examId: query.examId,
-      recommended,
     }).filter((entry) => passesCoreFilters(entry, viewer, filters, ctx.now));
     const entries = core
       .filter((entry) => passesPlaceFilters(entry, viewer, filters))
@@ -178,9 +177,8 @@ export class PartnersDiscoverService {
   /**
    * Everyone on the exam who isn't a partner, scored, whatever the score: sharing an exam is
    * enough to be listed. Partners never appear, on any exam (a partnership is per pair, not
-   * per exam). Recommendations (`recommended`, Home's Recommended partners) also leave out
-   * people who sent the viewer a request (they wait in Requests); the minimum score only
-   * orders them (`recommendedFirst`). Without an exam, each person is scored on the shared
+   * per exam), and neither do people who sent the viewer a request (they wait in Requests).
+   * For recommendations the minimum score only orders them (`recommendedFirst`). Without an exam, each person is scored on the shared
    * exam that matches them best.
    */
   private scored(
@@ -189,15 +187,13 @@ export class PartnersDiscoverService {
     answers: CandidateAnswers,
     viewerShowsOnline: boolean,
     ctx: ViewContext,
-    options: { examId: string | undefined; recommended: boolean },
+    options: { examId: string | undefined },
   ): DiscoverEntry[] {
-    const { examId, recommended } = options;
+    const { examId } = options;
     const { settings } = ctx;
     const scoring = scoreContext(ctx.catalogue, ctx.now);
     return members
-      .filter((member) =>
-        listable(this.context.relationOf(relations, member.user.id).relation, recommended),
-      )
+      .filter((member) => listable(this.context.relationOf(relations, member.user.id).relation))
       .map((member) => ({
         member,
         result: scoreMatch(answers, member.answers, settings.weights, scoring, examId),
@@ -323,12 +319,12 @@ export class PartnersDiscoverService {
 }
 
 /**
- * Who a list may show, by how they stand with the viewer: never a partner; for
- * recommendations, only people with no request or one the viewer sent (shown as Requested).
+ * Who a list may show, by how they stand with the viewer: people with no request, or one
+ * the viewer sent (shown as Requested). Never a partner, and never someone who sent the
+ * viewer a request: they wait in Requests. The same for Discover and recommendations.
  */
-export function listable(relation: Relation, recommended: boolean): boolean {
-  if (relation === 'connected') return false;
-  return !recommended || relation === 'none' || relation === 'requested';
+export function listable(relation: Relation): boolean {
+  return relation === 'none' || relation === 'requested';
 }
 
 /** A partner who no longer shares an exam: shown without a score. */

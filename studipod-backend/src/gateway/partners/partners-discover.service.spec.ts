@@ -293,7 +293,7 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
     expect(page.items.map((item) => item.id)).toEqual([FEMI, KWAME]);
   });
 
-  it('leaves people who sent the viewer a request out of recommendations only', async () => {
+  it('leaves people who sent the viewer a request out of Discover and recommendations', async () => {
     const people = {
       [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
       [KWAME]: member(KWAME, 'Kwame', requiredOnly('GB', 'Europe/London')),
@@ -305,7 +305,7 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
     const discover = await service.discover(AMARA, NOTHING_FILTERED);
 
     expect(home.items.map((item) => [item.id, item.relation])).toEqual([[CHIDI, 'requested']]);
-    expect(discover.items.map((item) => item.id).sort()).toEqual([KWAME, CHIDI].sort());
+    expect(discover.items.map((item) => item.id)).toEqual([CHIDI]);
   });
 
   it('still leaves partners out of Discover (they are in My partners)', async () => {
@@ -427,17 +427,11 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
 
 describe('listable', () => {
   it('never lists a partner', () => {
-    expect(listable('connected', false)).toBe(false);
-    expect(listable('connected', true)).toBe(false);
+    expect(listable('connected')).toBe(false);
   });
 
-  it('lists requests either way in Discover, only sent ones in recommendations', () => {
-    expect(['none', 'requested', 'received'].map((r) => listable(r as never, false))).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    expect(['none', 'requested', 'received'].map((r) => listable(r as never, true))).toEqual([
+  it('lists people with no request or one the viewer sent, never one who sent the viewer a request', () => {
+    expect(['none', 'requested', 'received'].map((r) => listable(r as never))).toEqual([
       true,
       true,
       false,

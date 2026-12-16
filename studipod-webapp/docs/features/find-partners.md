@@ -35,8 +35,9 @@ partners as unavailable. The unit tests bring their own people in
 - **One connection per pair, whatever the exam.** Once two people are partners (they
   connected on one exam), neither appears in the other's Discover on any exam, under All
   my exams or in Home's suggestions, and a new request is refused ("You're already
-  partners"). A request waiting for a reply shows the person as Requested (or Respond) on
-  every exam, and a second request on another exam is refused ("already a request between
+  partners"). A request you sent shows the person as Requested on every exam. Someone who
+  sent you a request isn't listed in Discover or on Home at all: they wait in Requests until
+  you accept or decline. A second request on another exam is refused ("already a request between
   you"). Requests and acceptances arrive as notifications: Find partners and Home's card
   load again when one does (`usePartnersRealtime`), so a new partner leaves Discover at once
   rather than when the cache goes stale.

@@ -639,11 +639,15 @@ describe('Find partners', () => {
     expect(sarahOnPrimary?.relation).toBe('requested');
     expect(errorOf(await ask(amara, sarah, PRIMARY)).code).toBe('ALREADY_REQUESTED');
     expect(errorOf(await ask(sarah, amara, PRIMARY)).code).toBe('ALREADY_REQUESTED');
-    // Sarah answers Amara in Requests, so Home doesn't recommend Amara to her meanwhile.
-    expect(names(await onPrimary(sarah.token))).toContain('Amara Okafor');
-    expect(
-      names(await call('GET', '/partners/discover?recommended=true', sarah.token)),
-    ).not.toContain('Amara Okafor');
+    // Sarah answers Amara in Requests, so neither Discover nor Home lists Amara to her meanwhile.
+    for (const path of [
+      `/partners/discover?examId=${PRIMARY}`,
+      `/partners/discover?examId=${EXAM}`,
+      '/partners/discover',
+      '/partners/discover?recommended=true',
+    ]) {
+      expect(names(await call('GET', path, sarah.token))).not.toContain('Amara Okafor');
+    }
   });
 
   it('shows partners every exam the other prepares for, marking the shared ones', async () => {
