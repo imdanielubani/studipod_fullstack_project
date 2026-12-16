@@ -4,6 +4,7 @@ import {
   countryWanted,
   facetsOf,
   passesFilters,
+  recommendedFirst,
   sortEntries,
   viewerOf,
   type DiscoverEntry,
@@ -197,5 +198,24 @@ describe('visibleOnline', () => {
     expect(visibleOnline({ ...active, lastActiveAt: null }, true, ctx)).toBe(false);
     const old = new Date(NOW.getTime() - 60 * 60_000);
     expect(visibleOnline({ ...active, lastActiveAt: old }, true, ctx)).toBe(false);
+  });
+});
+
+describe('recommendedFirst', () => {
+  it('puts people at or above the minimum first, each part in the order given', () => {
+    const low = entry({}, { percent: 35 });
+    const high = entry({}, { percent: 72 });
+    const edge = entry({}, { percent: 40 });
+    const lower = entry({}, { percent: 20 });
+
+    const ordered = recommendedFirst([low, high, lower, edge], 40);
+
+    expect(ordered).toEqual([high, edge, low, lower]);
+  });
+
+  it('keeps everyone when nobody reaches the minimum', () => {
+    const people = [entry({}, { percent: 30 }), entry({}, { percent: 10 })];
+
+    expect(recommendedFirst(people, 90)).toEqual(people);
   });
 });

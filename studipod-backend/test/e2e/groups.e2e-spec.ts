@@ -398,6 +398,58 @@ describe('Groups: discover and join', () => {
     expect(errorOf(again).code).toBe('groups.already_member');
   });
 
+  it('lists the candidate’s own groups first with includeJoined, invite-only ones too', async () => {
+    const me = await candidate('Chidi', 'Okafor', { exams: [FRCA], plan: 'PLUS' });
+    const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
+    const crowd = await candidate('Amara', 'Nwosu');
+    await partners(owner, me);
+
+    const big = await createGroup(owner, { name: 'Big FRCA group' });
+    expect((await join(crowd, big.id)).statusCode).toBe(200);
+    const joinedOpen = await createGroup(owner, { name: 'Joined FRCA group' });
+    expect((await join(me, joinedOpen.id)).statusCode).toBe(200);
+    const mine = await createGroup(me, { name: 'My own FRCA group' });
+    const closed = await createGroup(owner, { name: 'Invite only FRCA', visibility: 'inviteOnly' });
+    const invited = data<{ invited: { invitationId: string }[] }>(
+      await call('POST', `/groups/${closed.id}/invitations`, owner.token, { userIds: [me.id] }),
+    );
+    const invitationId = invited.invited[0]?.invitationId;
+    expect(
+      (await call('POST', `/groups/invitations/${invitationId}/accept`, me.token)).statusCode,
+    ).toBe(200);
+    await createGroup(owner, { name: 'Other exam group', examId: PRIMARY });
+
+    type Item = { id: string; myRole: string | null; conversationId: string | null };
+    const plain = data<{ items: Item[]; total: number }>(
+      await call('GET', '/groups/discover', me.token),
+    );
+    expect(plain.items.map((item) => item.id)).toEqual([big.id]);
+    expect(plain.total).toBe(1);
+
+    const withMine = data<{ items: Item[]; total: number }>(
+      await call('GET', '/groups/discover?includeJoined=true', me.token),
+    );
+    expect(withMine.total).toBe(4);
+    // Their own groups first (biggest first, then newest), then the others.
+    expect(withMine.items.map((item) => item.id)).toEqual([
+      closed.id,
+      joinedOpen.id,
+      mine.id,
+      big.id,
+    ]);
+    expect(withMine.items.map((item) => item.myRole)).toEqual(['member', 'member', 'owner', null]);
+    expect(withMine.items[0]?.conversationId).toBe(closed.conversationId);
+    expect(withMine.items[3]?.conversationId).toBeNull();
+
+    const one = data<{ total: number }>(
+      await call('GET', `/groups/discover?examId=${PRIMARY}&includeJoined=true`, me.token),
+    );
+    expect(one.total).toBe(1);
+
+    const invalid = await call('GET', '/groups/discover?includeJoined=maybe', me.token);
+    expect(invalid.statusCode).toBe(400);
+  });
+
   it('refuses invite-only groups, unconfirmed emails and full groups', async () => {
     const owner = await candidate('Chiamaka', 'Eze', { plan: 'PLUS' });
     const unverified = await candidate('Ngozi', 'Adeyemi', { verified: false });
@@ -1573,6 +1625,12 @@ describe('Groups documentation', () => {
       expect(item).toBeDefined();
       for (const method of methods) expect(item?.[method]?.tags).toEqual(['Groups']);
     }
+    const discover = document.paths['/api/v1/groups/discover']?.get;
+    const includeJoined = discover?.parameters?.find(
+      (parameter) => 'name' in parameter && parameter.name === 'includeJoined',
+    );
+    expect(includeJoined).toMatchObject({ in: 'query', required: false });
+    expect(discover?.description).toContain('includeJoined=true');
   });
 
   it('documents every endpoint under the Admin groups tag, and the plan change', () => {

@@ -87,7 +87,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Discover groups',
     description:
-      'Open, active groups for `examId` (or every exam in My exams) that the candidate isn’t in, biggest first, 20 a page. Groups whose owner blocked them, or whom they blocked, are left out.',
+      'Open, active groups for `examId` (or every exam in My exams) that the candidate isn’t in, biggest first, 20 a page. Groups whose owner blocked them, or whom they blocked, are left out. With `includeJoined=true` (Home › Study groups) the active groups for those exams they are already in come first, invite-only ones included, each with `myRole` and `conversationId`; `total` counts both. Groups › Discover leaves it out.',
   })
   @ApiDataResponse(HttpStatus.OK, DiscoverGroupsDoc, 'A page of groups.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)

@@ -203,3 +203,17 @@ export function sortEntries(
     (a, b) => SORTERS[sort](a, b, sessions) || a.member.user.id.localeCompare(b.member.user.id),
   );
 }
+
+/**
+ * Recommendations (Home › Recommended partners): people at or above the minimum score in
+ * Matching › Configuration come first, in the order asked for, then everyone else in that
+ * order. So a short list is never empty while someone shares an exam: when fewer than a page
+ * reach the minimum, the best of the rest fill it.
+ */
+export function recommendedFirst(
+  entries: readonly DiscoverEntry[],
+  minimumScore: number,
+): DiscoverEntry[] {
+  const reaches = (entry: DiscoverEntry) => entry.result.percent >= minimumScore;
+  return [...entries.filter(reaches), ...entries.filter((entry) => !reaches(entry))];
+}

@@ -50,12 +50,24 @@ export interface CandidateCardView extends PersonSummary {
   readonly relation: Relation;
 }
 
+/** One exam someone prepares for, as another candidate may see it. */
+export interface PersonExamView {
+  readonly id: string;
+  readonly name: string;
+  /** "Sep 2027", or null when they hide their exam date or haven't picked a month. */
+  readonly date: string | null;
+  /** The viewer prepares for it too. */
+  readonly shared: boolean;
+}
+
 export interface ProfileDetailsView extends CandidateCardView {
   readonly specialty: string;
   readonly educationLevel: string | null;
   readonly languages: readonly string[];
   readonly memberSince: string;
   readonly exam: { readonly id: string; readonly name: string; readonly date: string | null };
+  /** Partners: every exam they prepare for. Anyone else: only the exams both share. */
+  readonly exams: readonly PersonExamView[];
   readonly about: string | null;
   readonly subjects: readonly string[];
   readonly weakAreas: readonly string[];
@@ -83,6 +95,8 @@ export interface PartnerView {
   readonly profession: string;
   readonly city: string;
   readonly examName: string | null;
+  /** Every exam they prepare for, their main one first; `shared` marks the viewer's too. */
+  readonly exams: readonly PersonExamView[];
   readonly since: string;
   readonly sessions: number;
 }
@@ -193,6 +207,30 @@ export function cardView(
 export interface ProfileExtras {
   readonly connectedSince: Date | null;
   readonly requestId: string | null;
+  /** The viewer's own exam ids, to mark the shared ones. */
+  readonly viewerExamIds: readonly string[];
+}
+
+/**
+ * The exams someone prepares for, their main one first, as the viewer may see them: all of
+ * them for a partner (`all`), else only the shared ones. Exams the catalogue doesn't know
+ * are left out, and the month follows their "Show my exam date" choice.
+ */
+export function examsOf(
+  answers: CandidateAnswers,
+  viewerExamIds: readonly string[],
+  catalogue: CatalogueSnapshot,
+  options: { readonly all: boolean },
+): PersonExamView[] {
+  const mine = new Set(viewerExamIds);
+  const showDate = answers.visibility?.showExamDate !== false;
+  return (answers.exam?.exams ?? []).flatMap((choice) => {
+    const exam = catalogue.exam(choice.examId);
+    const shared = mine.has(choice.examId);
+    if (!exam || (!shared && !options.all)) return [];
+    const date = showDate ? monthLabel(choice.month) : null;
+    return [{ id: choice.examId, name: exam.name, date, shared }];
+  });
 }
 
 export function profileView(
@@ -225,6 +263,7 @@ export function profileView(
       name: catalogue.exam(result.examId)?.name ?? result.examId,
       date: visibility?.showExamDate === false ? null : monthLabel(choice?.month),
     },
+    exams: examsOf(answers, extras.viewerExamIds, catalogue, { all: relation === 'connected' }),
     about: aboutOf(answers),
     subjects,
     weakAreas,

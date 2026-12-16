@@ -174,6 +174,20 @@ class ProfileExamDoc {
   date!: string | null;
 }
 
+export class PersonExamDoc {
+  @ApiProperty({ example: 'gb-final-frca' }) id!: string;
+  @ApiProperty({ example: 'Final FRCA' }) name!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Sep 2027',
+    description: 'Null when they hide their exam date or haven’t picked a month.',
+  })
+  date!: string | null;
+  @ApiProperty({ example: true, description: 'The signed-in candidate prepares for it too.' })
+  shared!: boolean;
+}
+
 export class CandidateProfileDoc extends CandidateCardDoc {
   @ApiProperty({ example: '' }) specialty!: string;
   @ApiProperty({ type: String, nullable: true, example: 'Bachelor’s degree' })
@@ -181,6 +195,12 @@ export class CandidateProfileDoc extends CandidateCardDoc {
   @ApiProperty({ type: [String], example: ['English'] }) languages!: string[];
   @ApiProperty({ format: 'date-time' }) memberSince!: string;
   @ApiProperty({ type: ProfileExamDoc }) exam!: ProfileExamDoc;
+  @ApiProperty({
+    type: [PersonExamDoc],
+    description:
+      'The exams they prepare for, their main one first. For a partner (`relation` connected) every exam, with `shared` marking the ones the candidate prepares for too; for anyone else only the shared ones. Exam months follow their “Show my exam date” choice.',
+  })
+  exams!: PersonExamDoc[];
   @ApiProperty({
     type: String,
     nullable: true,
@@ -237,7 +257,19 @@ export class PartnerDoc {
   @ApiProperty({ type: String, nullable: true }) photoUrl!: string | null;
   @ApiProperty({ example: 'Medical doctor' }) profession!: string;
   @ApiProperty({ example: 'Manchester' }) city!: string;
-  @ApiProperty({ type: String, nullable: true, example: 'Final FRCA' }) examName!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Final FRCA',
+    description: 'The exam they connected on (else their main exam).',
+  })
+  examName!: string | null;
+  @ApiProperty({
+    type: [PersonExamDoc],
+    description:
+      'Every exam the partner prepares for, their main one first; `shared` marks the ones the candidate prepares for too. Exam months follow their “Show my exam date” choice.',
+  })
+  exams!: PersonExamDoc[];
   @ApiProperty({ format: 'date-time' }) since!: string;
   @ApiProperty({ example: 0 }) sessions!: number;
 }

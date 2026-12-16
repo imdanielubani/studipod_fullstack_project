@@ -31,13 +31,13 @@ export const PARTNERS_DOC_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: CODES.alreadyConnected,
     message: 'You’re already partners.',
-    when: 'The two candidates are partners.',
+    when: 'The two candidates are already partners, whichever exam they connected on.',
   },
   alreadyRequested: {
     status: HttpStatus.CONFLICT,
     code: CODES.alreadyRequested,
     message: 'There’s already a request between you waiting for a reply.',
-    when: 'A pending request exists between them, sent either way.',
+    when: 'A pending request exists between them, sent either way and on any exam.',
   },
   cooldown: {
     status: HttpStatus.CONFLICT,

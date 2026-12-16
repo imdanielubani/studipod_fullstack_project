@@ -8,6 +8,7 @@ import {
   orderedPair,
   type PoolMember,
 } from '../../modules/matching/matching-pool.service';
+import { examIdsOf } from '../../modules/matching/match-score';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
 import type { ReportReason as ModerationReason } from '../../modules/moderation/moderation.constants';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
@@ -17,6 +18,7 @@ import { invalidField, partnerNotFound } from './partners.errors';
 import { PartnersContextService } from './partners-context.service';
 import {
   cityOf,
+  examsOf,
   initialsOf,
   professionOf,
   type PartnerView,
@@ -40,10 +42,15 @@ const SOURCE_TO_DB = {
   requests: 'REQUESTS',
 } as const satisfies Record<BlockSource, string>;
 
+/**
+ * A partner in My partners. `examId` is the exam they connected on; `viewerExamIds` (the
+ * viewer's exams) marks which of the partner's exams both prepare for.
+ */
 export function partnerView(
   member: PoolMember,
   since: Date,
   examId: string | null,
+  viewerExamIds: readonly string[],
   ctx: ViewContext,
 ): PartnerView {
   const { user, answers } = member;
@@ -57,6 +64,7 @@ export function partnerView(
     profession: professionOf(answers, ctx.catalogue),
     city: cityOf(answers, ctx.catalogue),
     examName: exam ? (ctx.catalogue.exam(exam)?.name ?? null) : null,
+    exams: examsOf(answers, viewerExamIds, ctx.catalogue, { all: true }),
     since: since.toISOString(),
     sessions: 0,
   };
@@ -75,7 +83,11 @@ export class PartnerConnectionsService {
   ) {}
 
   async partners(userId: string): Promise<{ items: PartnerView[] }> {
-    const ctx = await this.context.view();
+    const [ctx, { answers }] = await Promise.all([
+      this.context.view(),
+      this.context.viewer(userId),
+    ]);
+    const viewerExamIds = examIdsOf(answers);
     const rows = await this.prisma.partnership.findMany({
       where: { endedAt: null, OR: [{ userAId: userId }, { userBId: userId }] },
       include: { request: { select: { examId: true } } },
@@ -85,7 +97,9 @@ export class PartnerConnectionsService {
     const members = new Map((await this.pool.members(others)).map((m) => [m.user.id, m]));
     const items = rows.flatMap((row, index) => {
       const member = members.get(others[index] ?? '');
-      return member ? [partnerView(member, row.createdAt, row.request?.examId ?? null, ctx)] : [];
+      return member
+        ? [partnerView(member, row.createdAt, row.request?.examId ?? null, viewerExamIds, ctx)]
+        : [];
     });
     return { items };
   }

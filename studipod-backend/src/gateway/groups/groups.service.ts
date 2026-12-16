@@ -24,8 +24,10 @@ import {
 import {
   cantCreateReason,
   cleanDescription,
+  discoverWindow,
   spotsLeft,
   VISIBILITY_FROM_API,
+  type ListSlice,
 } from '../../modules/groups/group-rules';
 import { GROUP_RULES } from '../../modules/groups/groups.constants';
 import { EventNotifications } from '../../modules/notifications/event-notifications.service';
@@ -69,6 +71,13 @@ import {
   planRequired,
   removedFromGroup,
 } from './groups.errors';
+
+/** Discover's order: biggest first, then newest, then by id so pages never overlap. */
+const DISCOVER_ORDER: Prisma.StudyGroupOrderByWithRelationInput[] = [
+  { members: { _count: 'desc' } },
+  { createdAt: 'desc' },
+  { id: 'asc' },
+];
 
 /**
  * Webapp Groups: the candidate's study groups, Discover (open groups for their exams),
@@ -117,38 +126,48 @@ export class GroupsService {
   /**
    * Open, active groups for one exam (or every exam in My exams) that the candidate isn't
    * in, biggest first. Groups owned by someone they blocked (or who blocked them) are left out.
+   * With `includeJoined`, the active groups for those exams they are in (invite-only ones
+   * too) come first, biggest first, with their role.
    */
   async discover(userId: string, query: DiscoverGroupsQueryDto): Promise<DiscoverPageView> {
     const page = query.page ?? 1;
     const pageSize = GROUP_RULES.discoverPageSize;
     const examIds = query.examId ? [query.examId] : await this.myExamIds(userId);
     if (examIds.length === 0) return { items: [], total: 0, page, pageSize };
-    const blocked = await blockedIdsOf(this.prisma, userId);
-    const where: Prisma.StudyGroupWhereInput = {
+    const othersWhere = await this.discoverableWhere(userId, examIds);
+    if (!query.includeJoined) {
+      const [rows, total, catalogue] = await Promise.all([
+        this.discoverRows(othersWhere, { skip: (page - 1) * pageSize, take: pageSize }),
+        this.prisma.studyGroup.count({ where: othersWhere }),
+        this.catalogue.snapshot(),
+      ]);
+      return { items: rows.map((row) => summaryView(row, null, catalogue)), total, page, pageSize };
+    }
+    const joinedWhere: Prisma.StudyGroupWhereInput = {
       status: StudyGroupStatus.ACTIVE,
-      visibility: StudyGroupVisibility.OPEN,
       examId: { in: examIds },
-      members: { none: { userId } },
-      ...(blocked.length > 0
-        ? {
-            NOT: {
-              members: { some: { role: GroupMemberRole.OWNER, userId: { in: blocked } } },
-            },
-          }
-        : {}),
+      members: { some: { userId } },
     };
-    const [rows, total, catalogue] = await Promise.all([
+    const [joinedTotal, othersTotal] = await Promise.all([
+      this.prisma.studyGroup.count({ where: joinedWhere }),
+      this.prisma.studyGroup.count({ where: othersWhere }),
+    ]);
+    const slices = discoverWindow(page, pageSize, joinedTotal);
+    const [joined, others, catalogue] = await Promise.all([
       this.prisma.studyGroup.findMany({
-        where,
-        select: GROUP_SELECT,
-        orderBy: [{ members: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        where: joinedWhere,
+        select: { ...GROUP_SELECT, members: { where: { userId }, select: { role: true } } },
+        orderBy: DISCOVER_ORDER,
+        ...slices.joined,
       }),
-      this.prisma.studyGroup.count({ where }),
+      this.discoverRows(othersWhere, slices.others),
       this.catalogue.snapshot(),
     ]);
-    return { items: rows.map((row) => summaryView(row, null, catalogue)), total, page, pageSize };
+    const items = [
+      ...joined.map((row) => summaryView(row, row.members[0]?.role ?? null, catalogue)),
+      ...others.map((row) => summaryView(row, null, catalogue)),
+    ];
+    return { items, total: joinedTotal + othersTotal, page, pageSize };
   }
 
   /**
@@ -498,6 +517,38 @@ export class GroupsService {
     if (!exam || (isNewChoice && !exam.live)) {
       throw invalidField('examId', 'unknown', 'Choose an exam from the list.');
     }
+  }
+
+  /** Open, active groups for these exams that they aren't in, no block either way with the owner. */
+  private async discoverableWhere(
+    userId: string,
+    examIds: readonly string[],
+  ): Promise<Prisma.StudyGroupWhereInput> {
+    const blocked = await blockedIdsOf(this.prisma, userId);
+    return {
+      status: StudyGroupStatus.ACTIVE,
+      visibility: StudyGroupVisibility.OPEN,
+      examId: { in: [...examIds] },
+      members: { none: { userId } },
+      ...(blocked.length > 0
+        ? {
+            NOT: {
+              members: { some: { role: GroupMemberRole.OWNER, userId: { in: blocked } } },
+            },
+          }
+        : {}),
+    };
+  }
+
+  /** One slice of a Discover list, biggest first (none asked for: no query). */
+  private discoverRows(where: Prisma.StudyGroupWhereInput, slice: ListSlice) {
+    if (slice.take === 0) return Promise.resolve([]);
+    return this.prisma.studyGroup.findMany({
+      where,
+      select: GROUP_SELECT,
+      orderBy: DISCOVER_ORDER,
+      ...slice,
+    });
   }
 
   private async myExamIds(userId: string): Promise<string[]> {

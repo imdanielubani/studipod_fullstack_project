@@ -84,7 +84,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'Discover candidates',
     description:
-      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Without `examId` (“All my exams”, where the webapp starts with no filters) it is everyone preparing for any of the candidate’s exams, each person once, scored on the shared exam that matches them best; the card’s `examId` and `examName` say which. Everyone sharing an exam is listed whatever their score; only `recommended=true` (Home’s Recommended partners) leaves out people below the minimum score in Matching › Configuration. Partners are left out; people with a pending request show it in `relation`. `facets` lists the languages and countries among them for the Language and Country choices. `country` wins over `onlyMyCountry` when both are sent. A candidate without exams gets an empty page.',
+      'People preparing for the chosen exam who may be shown, scored against the candidate, filtered, searched and ordered. Without `examId` (“All my exams”, where the webapp starts with no filters) it is everyone preparing for any of the candidate’s exams, each person once, scored on the shared exam that matches them best; the card’s `examId` and `examName` say which. Everyone sharing an exam is listed whatever their score. `recommended=true` (Home’s Recommended partners) puts people at or above the minimum score in Matching › Configuration first and fills the rest of the page with the best of the others, and leaves out people who sent the candidate a request. Partners are never listed, on any exam or under “All my exams”: a partnership is between two people, whichever exam they connected on. A pending request either way shows on every exam in `relation` (`requested` or `received`). `facets` lists the languages and countries among them for the Language and Country choices. `country` wins over `onlyMyCountry` when both are sent. A candidate without exams gets an empty page.',
   })
   @ApiDataResponse(HttpStatus.OK, DiscoverPageDoc, 'One page of cards and the total.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -100,7 +100,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'A candidate’s profile',
     description:
-      'The profile popup with the compatibility breakdown. Opens for anyone Discover lists (sharing an exam, not invite only, whatever the score) and for partners and people with a request either way. Hidden details (profession, level, exam date) are left out as the person chose.',
+      'The profile popup with the compatibility breakdown. Opens for anyone Discover lists (sharing an exam, not invite only, whatever the score) and for partners and people with a request either way. `exams` lists every exam a partner prepares for (only the shared ones for anyone else), with `shared` marking the candidate’s own. Hidden details (profession, level, exam date) are left out as the person chose.',
   })
   @ApiDataResponse(HttpStatus.OK, CandidateProfileDoc, 'The profile.')
   @ApiErrorResponses(E.unauthenticated, E.partnerNotFound, E.rateLimited)
@@ -116,7 +116,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'Send a connection request',
     description:
-      'Counts toward the weekly allowance. The request expires after the days set in Matching › Configuration.',
+      'Counts toward the weekly allowance. The request expires after the days set in Matching › Configuration. One connection per pair of people, whatever the exam: a request to a partner is refused with `ALREADY_CONNECTED`, and while a request between the two waits for a reply (sent either way, on any exam) another is refused with `ALREADY_REQUESTED`.',
   })
   @ApiDataResponse(HttpStatus.CREATED, SentRequestDoc, 'Sent.')
   @ApiErrorResponses(
@@ -149,7 +149,11 @@ export class PartnersController {
 
   @Post('requests/:id/accept')
   @ID_PARAM('id')
-  @ApiOperation({ summary: 'Accept a request', description: 'They become partners.' })
+  @ApiOperation({
+    summary: 'Accept a request',
+    description:
+      'They become partners on every exam: neither appears in the other’s Discover or recommendations again while they stay partners.',
+  })
   @ApiDataResponse(HttpStatus.CREATED, PartnerDoc, 'The new partner.')
   @ApiErrorResponses(E.unauthenticated, E.requestNotFound, E.requestNotPending, E.rateLimited)
   accept(
@@ -186,7 +190,11 @@ export class PartnersController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'My partners', description: 'Newest partner first.' })
+  @ApiOperation({
+    summary: 'My partners',
+    description:
+      'Newest partner first. `examName` is the exam they connected on; `exams` lists every exam the partner prepares for, with `shared` marking the ones the candidate prepares for too.',
+  })
   @ApiDataResponse(HttpStatus.OK, PartnerListDoc, 'The partners.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
   partners(@CurrentCandidate() candidate: Candidate): Promise<{ items: PartnerView[] }> {

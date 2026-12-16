@@ -115,7 +115,7 @@ export class DiscoverQueryDto {
     example: true,
     default: false,
     description:
-      'Suggestions only (Home › Recommended partners): leaves out people scoring below the minimum score in Matching › Configuration. Without it Discover lists everyone who shares an exam with the candidate, whatever their score.',
+      'Suggestions (Home › Recommended partners): people at or above the minimum score in Matching › Configuration come first, then everyone else sharing an exam in the same order, so a short page is filled with the best of the rest when few reach the minimum. Also leaves out people who sent the candidate a request (they wait in Requests). Without it Discover lists everyone who shares an exam with the candidate, whatever their score, in the order asked for.',
   })
   @IsOptional()
   @Transform(toBoolean)

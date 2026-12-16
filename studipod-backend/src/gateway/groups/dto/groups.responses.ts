@@ -131,8 +131,17 @@ export class MyGroupsDoc {
 }
 
 export class DiscoverGroupsDoc {
-  @ApiProperty({ type: [GroupSummaryDoc] }) items!: GroupSummaryDoc[];
-  @ApiProperty({ example: 14 }) total!: number;
+  @ApiProperty({
+    type: [GroupSummaryDoc],
+    description:
+      'Groups the candidate isn’t in have `myRole: null`. With `includeJoined=true`, the ones they are in come first with their `myRole` (`owner`, `moderator` or `member`) and `conversationId`.',
+  })
+  items!: GroupSummaryDoc[];
+  @ApiProperty({
+    example: 14,
+    description: 'Every group in the list, their own included with `includeJoined=true`.',
+  })
+  total!: number;
   @ApiProperty({ example: 1 }) page!: number;
   @ApiProperty({ example: GROUP_RULES.discoverPageSize }) pageSize!: number;
 }

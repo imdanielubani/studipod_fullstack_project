@@ -4,6 +4,7 @@ import {
   canRemove,
   cantCreateReason,
   cleanDescription,
+  discoverWindow,
   groupInitials,
   spotsLeft,
   successorOf,
@@ -91,5 +92,28 @@ describe('study group rules', () => {
     expect(cleanDescription('   ')).toBeNull();
     expect(cleanDescription(null)).toBeNull();
     expect(cleanDescription(undefined)).toBeNull();
+  });
+
+  it("pages Discover with the candidate's own groups first, then the others", () => {
+    expect(discoverWindow(1, 20, 3)).toEqual({
+      joined: { skip: 0, take: 3 },
+      others: { skip: 0, take: 17 },
+    });
+    expect(discoverWindow(2, 20, 3)).toEqual({
+      joined: { skip: 3, take: 0 },
+      others: { skip: 17, take: 20 },
+    });
+    expect(discoverWindow(2, 20, 25)).toEqual({
+      joined: { skip: 20, take: 5 },
+      others: { skip: 0, take: 15 },
+    });
+    expect(discoverWindow(1, 20, 0)).toEqual({
+      joined: { skip: 0, take: 0 },
+      others: { skip: 0, take: 20 },
+    });
+    expect(discoverWindow(1, 20, 20)).toEqual({
+      joined: { skip: 0, take: 20 },
+      others: { skip: 0, take: 0 },
+    });
   });
 });

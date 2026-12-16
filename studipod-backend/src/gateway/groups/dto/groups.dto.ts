@@ -38,6 +38,11 @@ const emptyToUndefined = ({ value }: TransformFnParams): unknown => {
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;
 };
+const toBoolean = ({ value }: TransformFnParams): unknown => {
+  if (value === 'true' || value === true) return true;
+  if (value === 'false' || value === false) return false;
+  return value;
+};
 
 export class DiscoverGroupsQueryDto {
   @ApiPropertyOptional({
@@ -55,6 +60,17 @@ export class DiscoverGroupsQueryDto {
   @Min(1)
   @Max(GROUP_RULES.maxPage)
   page?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    default: false,
+    description:
+      'Also list the active groups for those exams the candidate is already in, invite-only ones included, before the others (each biggest first), with `myRole` and `conversationId` set (Home › Study groups). Without it Discover lists only open groups they aren’t in.',
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  includeJoined?: boolean;
 }
 
 export class CreateGroupDto {

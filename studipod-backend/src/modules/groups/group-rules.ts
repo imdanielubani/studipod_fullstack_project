@@ -156,3 +156,26 @@ export function cleanDescription(value: string | null | undefined): string | nul
   const trimmed = value?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
 }
+
+/** Where one slice of a list starts and how many rows it takes. */
+export interface ListSlice {
+  readonly skip: number;
+  readonly take: number;
+}
+
+/**
+ * One Discover page when the candidate's own groups come first (`includeJoined`): the slice
+ * of their groups it holds, then the slice of the groups they aren't in that fills the rest.
+ */
+export function discoverWindow(
+  page: number,
+  pageSize: number,
+  joinedTotal: number,
+): { readonly joined: ListSlice; readonly others: ListSlice } {
+  const start = (page - 1) * pageSize;
+  const joinedTake = Math.max(0, Math.min(pageSize, joinedTotal - start));
+  return {
+    joined: { skip: Math.min(start, joinedTotal), take: joinedTake },
+    others: { skip: Math.max(0, start - joinedTotal), take: pageSize - joinedTake },
+  };
+}

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
 import { scoreContext } from '../../modules/matching/match-reasons';
-import { scoreMatch, type MatchResult } from '../../modules/matching/match-score';
+import { examIdsOf, scoreMatch, type MatchResult } from '../../modules/matching/match-score';
 import { conversationPair } from '../../modules/conversations/conversation-pair';
 import { sharesActiveGroup } from '../../modules/groups/group-membership';
 import { acceptsRequests } from '../../modules/messaging/message-policy';
@@ -18,6 +18,7 @@ import {
   matchesSearch,
   passesCoreFilters,
   passesPlaceFilters,
+  recommendedFirst,
   sortEntries,
   viewerOf,
   type DiscoverEntry,
@@ -32,6 +33,7 @@ import {
   visibleOnline,
   type CandidateCardView,
   type CandidateProfileView,
+  type Relation,
   type ViewContext,
 } from './partner-views';
 
@@ -142,9 +144,10 @@ export class PartnersDiscoverService {
       userId,
       members.map((m) => m.user.id),
     );
+    const recommended = query.recommended ?? false;
     const core = this.scored(members, relations, answers, user.showOnlineStatus, ctx, {
       examId: query.examId,
-      recommended: query.recommended ?? false,
+      recommended,
     }).filter((entry) => passesCoreFilters(entry, viewer, filters, ctx.now));
     const entries = core
       .filter((entry) => passesPlaceFilters(entry, viewer, filters))
@@ -154,10 +157,9 @@ export class PartnersDiscoverService {
     const allCounts =
       sort === 'sessions' ? await this.sessionCounts(entries, ctx.now) : new Map<string, number>();
     const offset = query.offset ?? 0;
-    const page = sortEntries(entries, sort, allCounts).slice(
-      offset,
-      offset + (query.limit ?? settings.pageSize),
-    );
+    const sorted = sortEntries(entries, sort, allCounts);
+    const ordered = recommended ? recommendedFirst(sorted, settings.minimumScore) : sorted;
+    const page = ordered.slice(offset, offset + (query.limit ?? settings.pageSize));
     const counts = sort === 'sessions' ? allCounts : await this.sessionCounts(page, ctx.now);
     return {
       total: entries.length,
@@ -176,9 +178,11 @@ export class PartnersDiscoverService {
 
   /**
    * Everyone on the exam who isn't a partner, scored, whatever the score: sharing an exam is
-   * enough to be listed. Recommendations (`recommended`, Home's Recommended partners) keep
-   * only those at or above the minimum score. Without an exam, each person is scored on the
-   * shared exam that matches them best.
+   * enough to be listed. Partners never appear, on any exam (a partnership is per pair, not
+   * per exam). Recommendations (`recommended`, Home's Recommended partners) also leave out
+   * people who sent the viewer a request (they wait in Requests); the minimum score only
+   * orders them (`recommendedFirst`). Without an exam, each person is scored on the shared
+   * exam that matches them best.
    */
   private scored(
     members: readonly PoolMember[],
@@ -192,17 +196,14 @@ export class PartnersDiscoverService {
     const { settings } = ctx;
     const scoring = scoreContext(ctx.catalogue, ctx.now);
     return members
-      .filter(
-        (member) => this.context.relationOf(relations, member.user.id).relation !== 'connected',
+      .filter((member) =>
+        listable(this.context.relationOf(relations, member.user.id).relation, recommended),
       )
       .map((member) => ({
         member,
         result: scoreMatch(answers, member.answers, settings.weights, scoring, examId),
       }))
-      .filter(
-        (item): item is { member: PoolMember; result: MatchResult } =>
-          item.result !== null && (!recommended || item.result.percent >= settings.minimumScore),
-      )
+      .filter((item): item is { member: PoolMember; result: MatchResult } => item.result !== null)
       .map((item) => ({
         ...item,
         online: visibleOnline(item.member.user, viewerShowsOnline, ctx),
@@ -235,7 +236,7 @@ export class PartnersDiscoverService {
         found.member,
         found.result,
         found.relation.relation,
-        found.relation,
+        { ...found.relation, viewerExamIds: examIdsOf(answers) },
         stats,
         ctx,
       ),
@@ -320,6 +321,15 @@ export class PartnersDiscoverService {
     if (seen === 0)
       await this.prisma.matchingEvent.create({ data: { userId, kind: 'DISCOVER_VIEWED' } });
   }
+}
+
+/**
+ * Who a list may show, by how they stand with the viewer: never a partner; for
+ * recommendations, only people with no request or one the viewer sent (shown as Requested).
+ */
+export function listable(relation: Relation, recommended: boolean): boolean {
+  if (relation === 'connected') return false;
+  return !recommended || relation === 'none' || relation === 'requested';
 }
 
 /** A partner who no longer shares an exam: shown without a score. */

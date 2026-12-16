@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma, type ConnectionRequest } from '../../database/prisma/generated/client';
+import { examIdsOf } from '../../modules/matching/match-score';
 import { MatchingPoolService, orderedPair } from '../../modules/matching/matching-pool.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { SendRequestDto } from './dto/partners.dto';
@@ -150,7 +151,10 @@ export class PartnerRequestsService {
   }
 
   async accept(userId: string, requestId: string): Promise<PartnerView> {
-    const ctx = await this.context.view();
+    const [ctx, { answers }] = await Promise.all([
+      this.context.view(),
+      this.context.viewer(userId),
+    ]);
     const request = await this.pending(requestId, { recipientId: userId }, ctx.now);
     const [userAId, userBId] = orderedPair(request.senderId, request.recipientId);
     const partnership = await this.prisma.$transaction(async (tx) => {
@@ -174,7 +178,7 @@ export class PartnerRequestsService {
     });
     const [member] = await this.pool.members([request.senderId]);
     if (!member) throw requestNotFound();
-    return partnerView(member, partnership.createdAt, request.examId, ctx);
+    return partnerView(member, partnership.createdAt, request.examId, examIdsOf(answers), ctx);
   }
 
   /** Declining is private: the sender isn't told (no notification). */

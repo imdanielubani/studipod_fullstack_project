@@ -512,9 +512,17 @@ describe('Find partners', () => {
     expect((await call('GET', `/partners/candidates/${priya.id}`, amara.token)).statusCode).toBe(
       200,
     );
-    // Home's Recommended partners ask for suggestions only: Priya drops out, the 85s stay.
+    // Home's Recommended partners put the 85s (at or above the minimum) first and fill the
+    // page with the best of the rest, so Priya comes last rather than not at all.
+    const recommended = names(
+      await call('GET', '/partners/discover?recommended=true', amara.token),
+    );
+    expect(recommended.slice(0, 2).sort()).toEqual(['Chidi Obi', 'Grace Adeyemi']);
+    expect(recommended[2]).toBe('Priya Sharma');
     expect(
-      names(await call('GET', '/partners/discover?recommended=true', amara.token)).sort(),
+      names(
+        await call('GET', '/partners/discover?recommended=true&sort=newest&limit=2', amara.token),
+      ).sort(),
     ).toEqual(['Chidi Obi', 'Grace Adeyemi']);
 
     // Someone without exams sees nobody, with or without an exam.
@@ -567,10 +575,142 @@ describe('Find partners', () => {
     expect((await call('GET', `/partners/candidates/${kwame.id}`, amara.token)).statusCode).toBe(
       200,
     );
-    // Only recommendations keep the minimum score.
-    expect(names(await call('GET', '/partners/discover?recommended=true', amara.token))).toEqual(
-      [],
+    // Recommendations prefer people at or above the minimum score, but with nobody there
+    // the best of the rest still fill Home's Recommended partners.
+    expect(names(await call('GET', '/partners/discover?recommended=true', amara.token))).toEqual([
+      'Kwame Mensah',
+    ]);
+  });
+
+  it('keeps one connection per pair across every shared exam', async () => {
+    const PRIMARY = 'gb-primary-frca';
+    const twoExams = {
+      exam: {
+        exams: [
+          { examId: EXAM, month: '2027-09' },
+          { examId: PRIMARY, month: '2027-03' },
+        ],
+      },
+    };
+    const chidi = await candidate('Chidi', 'Obi', twoExams);
+    const sarah = await candidate('Sarah', 'King', twoExams);
+    const amara = await candidate('Amara', 'Okafor', twoExams);
+    const onPrimary = (token: string) => call('GET', `/partners/discover?examId=${PRIMARY}`, token);
+    const ask = (from: Person, to: Person, examId: string) =>
+      call('POST', '/partners/requests', from.token, { recipientId: to.id, examId });
+
+    // Amara and Chidi connect on the Final FRCA.
+    expect((await ask(amara, chidi, EXAM)).statusCode).toBe(201);
+    const [received] = data<{ received: { id: string }[] }>(
+      await call('GET', '/partners/requests', chidi.token),
+    ).received;
+    expect(
+      (await call('POST', `/partners/requests/${received?.id}/accept`, chidi.token)).statusCode,
+    ).toBe(201);
+
+    // Chidi never shows again: not on the Primary FRCA, All my exams or Home, either way.
+    for (const [viewer, other] of [
+      [amara, 'Chidi Obi'],
+      [chidi, 'Amara Okafor'],
+    ] as const) {
+      expect(names(await onPrimary(viewer.token))).not.toContain(other);
+      expect(names(await call('GET', '/partners/discover', viewer.token))).not.toContain(other);
+      expect(
+        names(await call('GET', '/partners/discover?recommended=true', viewer.token)),
+      ).not.toContain(other);
+    }
+    expect(errorOf(await ask(amara, chidi, PRIMARY)).code).toBe('ALREADY_CONNECTED');
+    expect(errorOf(await ask(chidi, amara, PRIMARY)).code).toBe('ALREADY_CONNECTED');
+
+    // A request on one exam shows as Requested on the other and blocks a second one.
+    expect((await ask(amara, sarah, EXAM)).statusCode).toBe(201);
+    const sarahOnPrimary = data<{ items: { id: string; relation: string }[] }>(
+      await onPrimary(amara.token),
+    ).items.find((item) => item.id === sarah.id);
+    expect(sarahOnPrimary?.relation).toBe('requested');
+    expect(errorOf(await ask(amara, sarah, PRIMARY)).code).toBe('ALREADY_REQUESTED');
+    expect(errorOf(await ask(sarah, amara, PRIMARY)).code).toBe('ALREADY_REQUESTED');
+    // Sarah answers Amara in Requests, so Home doesn't recommend Amara to her meanwhile.
+    expect(names(await onPrimary(sarah.token))).toContain('Amara Okafor');
+    expect(
+      names(await call('GET', '/partners/discover?recommended=true', sarah.token)),
+    ).not.toContain('Amara Okafor');
+  });
+
+  it('shows partners every exam the other prepares for, marking the shared ones', async () => {
+    const PRIMARY = 'gb-primary-frca';
+    const FFICM = 'gb-fficm-final';
+    const chidi = await candidate('Chidi', 'Obi', {
+      exam: {
+        exams: [
+          { examId: EXAM, month: '2027-09' },
+          { examId: FFICM, month: '2027-05' },
+        ],
+      },
+    });
+    const amara = await candidate('Amara', 'Okafor', {
+      exam: {
+        exams: [
+          { examId: EXAM, month: '2027-09' },
+          { examId: PRIMARY, month: null },
+        ],
+      },
+    });
+    type Exam = { id: string; name: string; date: string | null; shared: boolean };
+    const profileExams = async () =>
+      data<{ exams: Exam[] }>(await call('GET', `/partners/candidates/${chidi.id}`, amara.token))
+        .exams;
+
+    // Not partners yet: only the exam they share.
+    expect((await profileExams()).map((exam) => exam.id)).toEqual([EXAM]);
+
+    expect(
+      (
+        await call('POST', '/partners/requests', amara.token, {
+          recipientId: chidi.id,
+          examId: EXAM,
+        })
+      ).statusCode,
+    ).toBe(201);
+    const [received] = data<{ received: { id: string }[] }>(
+      await call('GET', '/partners/requests', chidi.token),
+    ).received;
+    const accepted = data<{ exams: Exam[] }>(
+      await call('POST', `/partners/requests/${received?.id}/accept`, chidi.token),
     );
+    // Chidi sees Amara's exams, the Final FRCA marked shared.
+    expect(accepted.exams.map((exam) => [exam.id, exam.shared])).toEqual([
+      [EXAM, true],
+      [PRIMARY, false],
+    ]);
+
+    const fficm = { id: FFICM, shared: false, date: 'May 2027' };
+    expect(await profileExams()).toEqual([
+      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      expect.objectContaining(fficm),
+    ]);
+    const [listed] = data<{ items: { exams: Exam[] }[] }>(
+      await call('GET', '/partners', amara.token),
+    ).items;
+    expect(listed?.exams).toEqual([
+      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      expect.objectContaining(fficm),
+    ]);
+
+    // Chidi hides their exam date: the months go, the exams stay.
+    await patchAnswers(chidi.id, (answers) => ({
+      ...answers,
+      visibility: {
+        visibility: 'same-exam',
+        showProfession: true,
+        showEducationLevel: true,
+        showExamDate: false,
+      },
+    }));
+    expect((await profileExams()).map((exam) => [exam.id, exam.date])).toEqual([
+      [EXAM, null],
+      [FFICM, null],
+    ]);
   });
 
   it('shows online only as Messages does and sorts by completed sessions', async () => {
