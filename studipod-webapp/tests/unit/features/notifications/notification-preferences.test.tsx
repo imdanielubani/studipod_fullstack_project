@@ -180,6 +180,29 @@ describe('notification preferences', () => {
     );
   });
 
+  it('lets the updates group be turned off by email and push', async () => {
+    stubPushBrowser('default', 'granted');
+    api.preferences.mockResolvedValue(
+      preferences({
+        groups: [
+          ...preferences().groups,
+          { group: 'updates', email: true, push: true, canChange: true },
+        ],
+      }),
+    );
+    renderSection();
+    const email = await screen.findByRole('switch', { name: 'Email for Updates for you' });
+    expect(
+      screen.getByText('New people on your exam, new exams, your weekly summary and exam requests'),
+    ).toBeTruthy();
+    fireEvent.click(email);
+    await waitFor(() =>
+      expect(api.updatePreferences).toHaveBeenLastCalledWith({
+        groups: [{ group: 'updates', email: false }],
+      }),
+    );
+  });
+
   it('keeps account messages always on', async () => {
     stubPushBrowser('default', 'granted');
     renderSection();

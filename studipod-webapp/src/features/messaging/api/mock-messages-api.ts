@@ -9,11 +9,14 @@ import {
 import { mockModerationState } from '@/features/moderation/api/mock-moderation-state';
 import { ApiError, COMMON_ERROR_CODES } from '@/lib/api/api-error';
 
+import { mentionsName } from '../lib/mentions';
+
 import {
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_TYPES,
   MESSAGE_DELETE_WINDOW_MS,
   MESSAGE_EDIT_WINDOW_MS,
+  MESSAGE_MENTIONS_MAX,
   MESSAGE_REACTIONS,
   MESSAGE_TEXT_MAX,
   MESSAGES_ERROR_CODES,
@@ -113,6 +116,8 @@ type StoredMessage = {
   attachment?: Attachment;
   /** Group chats: who sent it (your own carry your id). */
   senderId?: string;
+  /** Group chats: members written as "@Full Name" in it, by id. */
+  mentionIds?: string[];
 };
 
 type StoredConversation = {
@@ -353,6 +358,12 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           at: message.at,
           seenAt: null,
           senderId: message.senderId,
+          mentionIds: mentionsIn(
+            group,
+            message.text,
+            group.members.map((member) => member.userId),
+            message.senderId,
+          ),
         })),
         hiddenForMe: new Set<string>(),
         // The newest message is unread in the FRCA group, so its chat shows a count.
@@ -366,6 +377,25 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
       });
     }
   };
+
+  /**
+   * Like the API: of the ids asked for, the group's members (never the sender) whose
+   * "@Full Name" is in the text, at most 10.
+   */
+  const mentionsIn = (
+    group: StoredGroup,
+    text: string,
+    ids: readonly string[],
+    senderId: string,
+  ): string[] =>
+    [...new Set(ids)]
+      .filter(
+        (userId) =>
+          userId !== senderId &&
+          group.members.some((member) => member.userId === userId) &&
+          mentionsName(text, mockPerson(userId).fullName),
+      )
+      .slice(0, MESSAGE_MENTIONS_MAX);
 
   const senderOf = (group: StoredGroup, userId: string): MessageSender => {
     return {
@@ -500,6 +530,13 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           }
         : null,
       reactions: reactionsOf(message),
+      mentions: isDeleted
+        ? []
+        : (message.mentionIds ?? []).map((userId) => ({
+            userId,
+            name: mockPerson(userId).fullName,
+            isMe: userId === MOCK_ME_ID,
+          })),
       senderBlockedByYou: isFromBlocked(message),
     };
   };
@@ -743,6 +780,10 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
           ...(conversation.groupId ? { senderId: MOCK_ME_ID } : {}),
           ...(options.replyToId ? { replyToId: options.replyToId } : {}),
         };
+        const group = groupOf(conversation);
+        const mentionIds =
+          group && options.mentions ? mentionsIn(group, trimmed, options.mentions, MOCK_ME_ID) : [];
+        if (mentionIds.length > 0) message.mentionIds = mentionIds;
         conversation.messages.push(message);
         if (isRequest && conversation.request) conversation.request.sentAt = now();
         return messageView(conversation, message);
@@ -809,6 +850,10 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         if (trimmed !== message.text) {
           message.text = trimmed;
           message.editedAt = now();
+          // A mention stays only while its "@Full Name" is still written.
+          message.mentionIds = (message.mentionIds ?? []).filter((userId) =>
+            mentionsName(trimmed, mockPerson(userId).fullName),
+          );
         }
         return messageView(conversation, message);
       }),

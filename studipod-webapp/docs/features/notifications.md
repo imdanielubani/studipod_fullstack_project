@@ -19,17 +19,46 @@ The API writes each notification's title, body and link; the app only picks the 
 the filter from its `type` (`lib/notification-kinds.ts`). An unknown type still shows, with
 a plain bell.
 
-| Type                       | Shows                                      | Filters       | Link                     |
-| -------------------------- | ------------------------------------------ | ------------- | ------------------------ |
-| `partner.request-received` | The person who asked, with a person badge  | All, Requests | `/partners?tab=requests` |
-| `partner.request-accepted` | The person who accepted, with a tick badge | All           | `/partners?tab=partners` |
-| `account.announcement`     | StudiPod's megaphone on the brand tile     | All           | `/notifications`         |
-| `session.*`, `message.*`   | The person, or the kind's icon             | As before     | From the API             |
-| `group.*`, `moderation.*`  | The person, or the kind's icon             | As before     | From the API             |
+| Type                         | Shows                                      | Filters       | Link                                       |
+| ---------------------------- | ------------------------------------------ | ------------- | ------------------------------------------ |
+| `partner.request-received`   | The person who asked, with a person badge  | All, Requests | `/partners?tab=requests`                   |
+| `partner.request-accepted`   | The person who accepted, with a tick badge | All           | `/partners?tab=partners`                   |
+| `account.announcement`       | StudiPod's megaphone on the brand tile     | All           | `/notifications`                           |
+| `session.feedback`           | A sparkle on a warm tile ("Rate session")  | All, Sessions | `/sessions/<id>/feedback`                  |
+| `account.finish-setup`       | A person icon on the reminder tile         | All           | `/onboarding/<step>` (where they left off) |
+| `exam.countdown`             | A calendar on the reminder tile            | All, Sessions | `/my-exams/<examId>`                       |
+| `exam.tomorrow`              | A calendar on the reminder tile            | All, Sessions | `/my-exams/<examId>`                       |
+| `account.availability-nudge` | A clock on the reminder tile               | All, Sessions | `/availability`                            |
+| `exam.request-added`         | A tick on the brand tile                   | All, Account  | `/my-exams`                                |
+| `exam.request-declined`      | An info icon on a neutral tile             | All, Account  | `/exams`                                   |
+| `partner.new-on-exam`        | A people search icon on the brand tile     | All           | `/partners`                                |
+| `exam.new-in-directory`      | A book on the brand tile                   | All, Account  | `/exams/<examId>` (one exam) or `/exams`   |
+| `account.weekly-summary`     | A sparkle on the brand tile                | All, Account  | `/home`                                    |
+| `group.removed`              | A leave icon on a neutral tile             | All, Messages | `/groups`                                  |
+| `group.made-moderator`       | The groups icon on the brand tile          | All, Messages | `/groups/<groupId>`                        |
+| `group.no-longer-moderator`  | The groups icon on a neutral tile          | All, Messages | `/groups/<groupId>`                        |
+| `group.made-owner`           | A sparkle on the brand tile                | All, Messages | `/groups/<groupId>`                        |
+| `group.deleted`              | A bin on the danger tile                   | All, Messages | `/groups`                                  |
+| `group.member-joined`        | The newest member ("and 2 others")         | All, Messages | `/groups/<groupId>`                        |
+| `group.mention`              | The person who mentioned you               | All, Messages | `/messages/<conversationId>`               |
+| `message.reaction`           | The latest person to react ("and 1 other") | All, Messages | `/messages/<conversationId>`               |
+| `session.partner-waiting`    | Your partner, with a video badge           | All, Sessions | `/sessions/<sessionId>`                    |
+| `partner.request-expiring`   | The person who asked, with a clock badge   | All, Requests | `/partners?tab=requests`                   |
+| `session.*`, `message.*`     | The person, or the kind's icon             | As before     | From the API                               |
+| `group.*`, `moderation.*`    | The person, or the kind's icon             | As before     | From the API                               |
 
 Only a received request and an accepted request notify. Declined, withdrawn and expired
 partner requests send nothing: declining is private ([Find partners](find-partners.md)).
 Announcements are written by the StudiPod team (title up to 50 characters, body up to 120).
+
+Scheduled reminders and digests come from StudiPod, never a person, so they show an icon
+tile: finish setting up (about 24 hours and 3 days after sign-up, until onboarding is done),
+the exam countdown (30 and 7 days before the exam month starts, and the day before; only the
+month is known, so it counts to the 1st and says "this month"), add your study days (2 and 7
+days after onboarding with no study days ahead), the answer to an exam request made with
+"Request it", new people preparing for your exam (at most weekly), new exams for your home
+country (daily) and the weekly summary (Monday morning, skipped when there is nothing new).
+The words and timings are set by the StudiPod team; the mock API has one of each.
 
 ## Deleting one notification
 
@@ -96,16 +125,33 @@ elsewhere removes those rows at once, updates the bell's count and loads the lis
 - The unread count is also the number on the installed app's icon (`lib/app-badge.ts`),
   cleared on log out. The service worker sets it from each push too.
 
+Things people do: study group changes (removed, made or no longer a moderator, made the
+owner, deleted, and, for owners and moderators, new members), @mentions in group chats,
+reactions to your messages, "your partner is waiting" about 2 minutes after a session starts
+when your partner is in the room and you aren't, and a reminder the day before a partner
+request you haven't answered expires. New members and reactions are grouped: one notice per
+group or message each hour, naming the latest person and how many others. Group membership
+notices never say who made the change. Joining a session (Join on the session, the Sessions
+list or the calendar) tells the API you are in the room (`POST /sessions/:id/room/join`,
+`api/room-api.ts` in Sessions; only against the real API, and it never blocks joining). The
+mock API has one of each.
+
 ## Settings › Notifications
 
 The Push card has **Send a test notification** while push is on in this browser
 (`POST /notifications/push-subscriptions/test`); a toast says whether it was sent. See
 [push notifications](../pwa/push-notifications.md).
 
-Email and push for each group, in the API's order: Messages, Sessions, **Partner requests**
+Email and push for each group, in the API's order: Messages (now also mentions and
+reactions), **Study groups** (`groups`: invitations, new members, your role, removal and
+deletion), Sessions, **Partner requests**
 (someone asks to be your partner or accepts your request), Reminders, **News from
 StudiPod** (announcements; always shown in the app) and Your account (always sent). Partner
 requests and News from StudiPod start with email and push on, and can be changed.
+
+**Updates for you** (`updates`, last): new people on your exam, new exams, the weekly summary
+and exam requests. Reminders now also cover finishing set-up, the exam countdown and adding
+study days.
 
 ## Motion
 

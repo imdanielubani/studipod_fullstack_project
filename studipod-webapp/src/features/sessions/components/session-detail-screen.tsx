@@ -9,9 +9,11 @@ import { buttonVariants } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import { SessionFeedbackPrompt } from '@/features/feedback/components/session-feedback-prompt';
 import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { cn } from '@/lib/utilities/cn';
 
+import { joinSessionRoom } from '../api/room-api';
 import { SESSIONS_ROUTES } from '../lib/sample-sessions';
 import { useSessionsStore } from '../lib/sessions-store';
 import { useSessionMenuItems } from './session-card';
@@ -32,6 +34,10 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const session = useSessionsStore((state) =>
     state.upcoming.find((entry) => entry.id === sessionId),
+  );
+  // A completed session leaves Upcoming: while feedback is open, its page offers Rate.
+  const toRate = useSessionsStore((state) =>
+    state.history.find((entry) => entry.id === sessionId && entry.feedback?.status === 'open'),
   );
   const isInCalendar = useSessionsStore((state) => state.inCalendar.includes(sessionId));
   // With the API, the session isn't known until the list has loaded.
@@ -64,13 +70,15 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
     trailing,
   });
 
-  const backToRoom = () =>
+  const backToRoom = () => {
+    void joinSessionRoom(sessionId);
     notify.info({
       id: 'video-room',
       title: t('noShow.roomSoonTitle'),
       description: t('noShow.roomSoonBody'),
       dismissLabel: t('toasts.dismiss'),
     });
+  };
 
   return (
     <div className="flex min-h-full min-w-0 flex-col gap-4 md:max-w-[720px] md:gap-5">
@@ -89,7 +97,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
             <ShellIcon name="chev-right" size={16} className="text-icon" />
           </li>
           <li aria-current="page" className="truncate text-fg">
-            {session?.title ?? t('detail.phoneTitle')}
+            {session?.title ?? toRate?.subject ?? t('detail.phoneTitle')}
           </li>
         </ol>
       </nav>
@@ -104,6 +112,8 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
             onBackToRoom={backToRoom}
           />
         </div>
+      ) : toRate ? (
+        <SessionFeedbackPrompt session={toRate} />
       ) : isLoading ? (
         <SessionsLoading />
       ) : (

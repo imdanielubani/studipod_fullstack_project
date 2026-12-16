@@ -5,6 +5,7 @@ import type { NotificationView } from '../api';
 /** Where a notification belongs in the filters and which words name it. */
 export type NotificationCategory =
   | 'messages'
+  | 'groups'
   | 'requests'
   | 'partners'
   | 'sessions'
@@ -67,6 +68,20 @@ const ANNOUNCEMENT: KindStyle = {
   tile: 'bg-brand-soft',
   tint: 'text-icon-brand',
 };
+/** Updates from StudiPod about your exams and your week: no person, the brand tile. */
+const UPDATE: KindStyle = {
+  category: 'account',
+  icon: 'sparkle',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
+};
+/** Study group membership: the brand tile with the groups icon. */
+const GROUP: KindStyle = {
+  category: 'groups',
+  icon: 'groups',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
+};
 const OTHER: KindStyle = {
   category: 'other',
   icon: 'bell',
@@ -100,6 +115,47 @@ const KINDS: Record<string, KindStyle> = {
   'partner.request-received': { ...PARTNER, isRequest: true },
   'partner.request-accepted': { ...PARTNER, icon: 'check' },
   'account.announcement': ANNOUNCEMENT,
+  // Things people do. Group membership opens the group (or Groups once you're out of it).
+  'group.removed': { ...GROUP, icon: 'logout', tile: 'bg-neutral-bg', tint: 'text-icon-strong' },
+  'group.made-moderator': GROUP,
+  'group.no-longer-moderator': { ...GROUP, tile: 'bg-neutral-bg', tint: 'text-icon-strong' },
+  'group.made-owner': { ...GROUP, icon: 'sparkle' },
+  'group.deleted': { ...GROUP, icon: 'trash', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
+  'group.member-joined': { ...GROUP, icon: 'user' },
+  // Mentions and reactions open the chat.
+  'group.mention': { ...MESSAGE, icon: 'groups' },
+  'message.reaction': { ...MESSAGE, icon: 'sparkle' },
+  // Opens the session, where Join is.
+  'session.partner-waiting': {
+    ...SESSION,
+    icon: 'video',
+    tile: 'bg-warning-bg',
+    tint: 'text-icon-warning',
+  },
+  'partner.request-expiring': { ...PARTNER, isRequest: true, icon: 'clock' },
+  // Scheduled reminders: finishing set-up, the exam countdown and study days.
+  'account.finish-setup': { ...REMINDER, icon: 'user' },
+  'exam.countdown': { ...REMINDER, icon: 'calendar' },
+  'exam.tomorrow': { ...REMINDER, icon: 'calendar' },
+  'account.availability-nudge': REMINDER,
+  // Updates: exam requests, new people and exams, the weekly summary.
+  'exam.request-added': { ...UPDATE, icon: 'check-circle' },
+  'exam.request-declined': {
+    ...UPDATE,
+    icon: 'info',
+    tile: 'bg-neutral-bg',
+    tint: 'text-icon-strong',
+  },
+  'partner.new-on-exam': { ...UPDATE, category: 'partners', icon: 'search-user' },
+  'exam.new-in-directory': { ...UPDATE, icon: 'book' },
+  'account.weekly-summary': UPDATE,
+  // "Rate your session": links to /sessions/<id>/feedback (Sessions filter).
+  'session.feedback': {
+    ...SESSION,
+    icon: 'sparkle',
+    tile: 'bg-warning-bg',
+    tint: 'text-icon-warning',
+  },
 };
 
 export function kindOf(type: string): KindStyle {
@@ -131,7 +187,7 @@ export function matchesFilter(item: NotificationView, filter: NotificationFilter
     case 'sessions':
       return category === 'sessions' || category === 'requests' || category === 'reminders';
     case 'messages':
-      return category === 'messages';
+      return category === 'messages' || category === 'groups';
     case 'account':
       return category === 'account';
   }

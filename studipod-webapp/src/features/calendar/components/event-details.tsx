@@ -19,6 +19,7 @@ import { notify } from '@/components/ui/toast';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import type { SessionAction } from '@/features/sessions/components/session-card';
+import { joinSessionRoom } from '@/features/sessions/api/room-api';
 import { messageHrefOf } from '@/features/sessions/components/session-details';
 import { personOf, type UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
@@ -193,13 +194,16 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
         : t('joinOpensOn', { date, time: joinOpens });
   }
 
-  const join = () =>
+  const join = () => {
+    // Recorded now, so a partner who hasn't joined 2 minutes after the start is told.
+    if (session) void joinSessionRoom(session.id);
     notify.info({
       id: `room-${event.id}`,
       title: tToast('roomSoonTitle'),
       description: tToast('roomSoonBody'),
       dismissLabel: tToast('dismiss'),
     });
+  };
 
   return (
     <>

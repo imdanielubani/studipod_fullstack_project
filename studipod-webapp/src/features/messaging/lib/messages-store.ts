@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 
-import type { Attachment, ConversationsPage, MessagesPage, MessageView } from '../api';
+import type {
+  Attachment,
+  ConversationsPage,
+  MessageMention,
+  MessagesPage,
+  MessageView,
+} from '../api';
 
 import {
   clockTime,
@@ -14,6 +20,7 @@ import {
   type ThreadItem,
 } from './sample-messages';
 
+import { mentionsName } from './mentions';
 import { mapConversations, mapMessages, prependMessages } from './message-mapper';
 
 /**
@@ -77,7 +84,13 @@ type MessagesActions = {
   send: (
     id: string,
     text: string,
-    options: { isOffline: boolean; replyTo?: QuotedItem; file?: File },
+    options: {
+      isOffline: boolean;
+      replyTo?: QuotedItem;
+      file?: File;
+      /** Group chats: the people it names, highlighted while it sends. */
+      mentions?: readonly MessageMention[];
+    },
   ) => string;
   /** Live: you accepted a message request; both of you can write. */
   acceptRequest: (id: string) => void;
@@ -366,6 +379,9 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             status: message.status ?? 'sent',
             at: Date.parse(message.at),
             ...(message.attachment ? { attachment: message.attachment } : {}),
+            ...(message.mentions && message.mentions.length > 0
+              ? { mentions: message.mentions }
+              : {}),
           };
         }),
       })),
@@ -385,7 +401,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
           : { ...conversation, unread: 0, isMarkedUnread: false, hasOpened: true },
       ),
 
-    send: (id, text, { isOffline, replyTo, file }) => {
+    send: (id, text, { isOffline, replyTo, file, mentions }) => {
       const messageId = newId('m');
       const attachment = file ? localAttachment(file) : null;
       const clock = get().clock + 1;
@@ -407,6 +423,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             status: isOffline ? 'failed' : 'sent',
             at: Date.now(),
             ...(replyTo ? { replyTo } : {}),
+            ...(mentions && mentions.length > 0 ? { mentions } : {}),
             ...(attachment && file ? { attachment, file } : {}),
             ...(get().mode === 'live' ? { isPending: !isOffline } : {}),
           },
@@ -429,7 +446,17 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
     editMessage: (id, messageId, text) =>
       update(id, (conversation) => {
         const items = conversation.items.map((item) =>
-          item.id === messageId && item.kind === 'text' ? { ...item, text, isEdited: true } : item,
+          item.id === messageId && item.kind === 'text'
+            ? {
+                ...item,
+                text,
+                isEdited: true,
+                // A mention stays only while its "@Full Name" is still written.
+                ...(item.mentions
+                  ? { mentions: item.mentions.filter((entry) => mentionsName(text, entry.name)) }
+                  : {}),
+              }
+            : item,
         );
         return { ...conversation, items, ...summaryAfter(conversation, items, messageId) };
       }),

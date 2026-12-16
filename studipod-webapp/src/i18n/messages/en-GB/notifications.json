@@ -48,6 +48,7 @@
     },
     "categories": {
       "messages": "Messages",
+      "groups": "Study groups",
       "requests": "Session request",
       "partners": "Partners",
       "sessions": "Sessions",
@@ -144,19 +145,23 @@
       "groups": {
         "messages": {
           "title": "Messages",
-          "body": "New messages from your partners and study groups"
+          "body": "New messages, mentions and reactions from your partners and study groups"
+        },
+        "groups": {
+          "title": "Study groups",
+          "body": "Invitations, new members, your role, and when you’re removed or a group is deleted"
         },
         "sessions": {
           "title": "Sessions",
-          "body": "Requests, bookings, new times and cancellations"
+          "body": "Requests, bookings, new times, cancellations and when your partner is waiting in the room"
         },
         "partners": {
           "title": "Partner requests",
-          "body": "When someone asks to be your partner or accepts your request"
+          "body": "When someone asks to be your partner, accepts your request, or a request is about to expire"
         },
         "reminders": {
           "title": "Reminders",
-          "body": "Before each session and when the room opens"
+          "body": "Before each session, when the room opens, finishing set-up, your exam countdown and adding study days"
         },
         "announcements": {
           "title": "News from StudiPod",
@@ -165,6 +170,10 @@
         "account": {
           "title": "Your account",
           "body": "Decisions about your account, reports and appeals"
+        },
+        "updates": {
+          "title": "Updates for you",
+          "body": "New people on your exam, new exams, your weekly summary and exam requests"
         }
       },
       "pushNote": "Push choices are saved and start working once push is on in this browser.",

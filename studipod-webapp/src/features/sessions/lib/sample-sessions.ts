@@ -19,6 +19,7 @@ export const SESSIONS_ROUTES = {
   list: SHELL_ROUTES.sessions,
   newSession: `${SHELL_ROUTES.sessions}/new` as Route,
   detail: (id: string) => `${SHELL_ROUTES.sessions}/${id}` as Route,
+  feedback: (id: string) => `${SHELL_ROUTES.sessions}/${encodeURIComponent(id)}/feedback` as Route,
 } as const;
 
 export const SAMPLE_ERROR_REFERENCE = '8SB4-17';
@@ -333,6 +334,15 @@ export type PastSession = {
   dispute?: DisputeState;
   /** You can still dispute this no-show. */
   canDispute?: boolean;
+  /** Your feedback on a completed session; left out when feedback doesn't apply. */
+  feedback?: PastFeedback;
+};
+
+/** "Rate" while feedback is open (until `closesAt`, a label such as "Mon 30 Nov"), then the rating. */
+export type PastFeedback = {
+  status: 'open' | 'given' | 'closed';
+  closesAt: string;
+  rating: number | null;
 };
 
 export function parseSessionsTab(value: string | string[] | undefined): SessionsTab {

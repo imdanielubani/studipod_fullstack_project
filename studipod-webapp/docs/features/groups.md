@@ -109,8 +109,12 @@ show collapsed until you choose Show message (`senderBlockedByYou`).
 
 ## Notifications
 
-`group.message` (the chat), `group.invited` (Groups › Invitations), `group.suspended` and
-`group.restored` (the group's page). Their links come from the API.
+`group.message` (the chat), `group.mention` (the chat, even when muted), `group.invited`
+(Groups › Invitations), `group.suspended` and `group.restored` (the group's page),
+`group.made-moderator`, `group.no-longer-moderator`, `group.made-owner` and, for owners and
+moderators, `group.member-joined` (the group's page), and `group.removed` and `group.deleted`
+(Groups). Their links come from the API. Membership notices sit under **Study groups** in
+Settings › Notifications; mentions stay under Messages. See [notifications](notifications.md).
 
 ## Motion
 

@@ -1,0 +1,149 @@
+{
+  "Feedback": {
+    "metaTitle": "Rate your session",
+    "phoneTitle": "Rate session",
+    "breadcrumb": "Sessions",
+    "title": "Rate your session",
+    "intro": "Tell us how it went. It only takes a minute.",
+    "with": "With {names}",
+    "when": "{date}, {start} to {end} · {minutes} min",
+    "loading": "Loading feedback",
+    "rating": {
+      "legend": "How was the session overall?",
+      "required": "Choose a rating from 1 to 5 stars.",
+      "star": "{count, plural, one {# star} other {# stars}}, {label}",
+      "none": "Choose from 1 to 5 stars",
+      "labels": {
+        "1": "Poor",
+        "2": "Fair",
+        "3": "Good",
+        "4": "Very good",
+        "5": "Excellent"
+      }
+    },
+    "tags": {
+      "title": "What stood out? (optional)",
+      "well": "What went well",
+      "better": "What could be better",
+      "count": "{count} of {max} chosen",
+      "limit": "You’ve chosen {max}. Remove one to choose another.",
+      "invalid": "Choose up to {max} different tags.",
+      "names": {
+        "wellPrepared": "Well prepared",
+        "clearExplanations": "Clear explanations",
+        "goodQuestions": "Good questions",
+        "encouraging": "Encouraging",
+        "focused": "Stayed focused",
+        "onTime": "On time",
+        "startedLate": "Started late",
+        "offTopic": "Went off topic",
+        "unprepared": "Not prepared",
+        "connectionProblems": "Connection problems"
+      }
+    },
+    "studyAgain": {
+      "questionOne": "Would you study with {firstName} again? (optional)",
+      "questionMany": "Would you study with them again? (optional)",
+      "yes": "Yes",
+      "no": "No",
+      "skip": "Skip",
+      "invalid": "Choose Yes, No or Skip."
+    },
+    "comment": {
+      "label": "Anything else? (optional)",
+      "placeholder": "What went well, or what could have gone better?",
+      "privacyOne": "Only the StudiPod team sees this. Your partner never sees your rating or comment.",
+      "privacyMany": "Only the StudiPod team sees this. The people in your session never see your rating or comment.",
+      "count": "{count} of {max} characters",
+      "tooLong": "Keep your comment to {max} characters.",
+      "html": "Comments are plain text. Remove anything written inside angle brackets."
+    },
+    "report": {
+      "open": "Report a problem",
+      "openHint": "Offensive behaviour, not turning up or something else? Tell the StudiPod team.",
+      "title": "Report a problem",
+      "who": "Who is it about?",
+      "whoRequired": "Choose who the report is about.",
+      "about": "About {name}",
+      "noteOne": "Reports are confidential and go straight to the StudiPod team. {name} won’t know who reported them.",
+      "noteMany": "Reports are confidential and go straight to the StudiPod team. The person you report won’t know who reported them.",
+      "detailsCount": "{count} of {max} characters",
+      "detailsTooLong": "Keep the details to {max} characters.",
+      "cancel": "Don’t report",
+      "already": "You’ve already reported a problem with this session. The StudiPod team has it."
+    },
+    "submit": "Send feedback",
+    "save": "Save changes",
+    "cancelEdit": "Cancel",
+    "problemTitle": "We couldn’t send your feedback",
+    "problems": {
+      "notFound": "We couldn’t find that session.",
+      "unavailable": "Feedback isn’t available for this session any more.",
+      "closed": "Feedback for this session has closed.",
+      "alreadyGiven": "You’ve already given feedback on this session.",
+      "editClosed": "The 24 hours to change your feedback have passed.",
+      "alreadyReported": "You’ve already reported a problem with this session.",
+      "invalid": "Some answers need another look.",
+      "rateLimited": "Too many tries. Wait a moment and try again.",
+      "offline": "You’re offline. Check your connection and try again.",
+      "other": "Something went wrong. Try again."
+    },
+    "reference": "Reference {reference}",
+    "sent": {
+      "title": "Thanks for your feedback",
+      "editedTitle": "Your feedback is updated",
+      "body": "It helps the StudiPod team keep sessions good for everyone.",
+      "reported": "Your report has gone to the StudiPod team. They review every report in confidence.",
+      "back": "Back to Sessions",
+      "view": "See your feedback"
+    },
+    "given": {
+      "title": "Your feedback",
+      "givenOn": "Given {date} at {time}",
+      "rated": "You rated it {rating} of 5: {label}",
+      "editUntil": "You can change it until {date} at {time}.",
+      "locked": "Feedback can’t be changed 24 hours after it’s given.",
+      "edit": "Edit feedback",
+      "tags": "What stood out",
+      "noTags": "Nothing chosen",
+      "studyAgainOne": "Study with {firstName} again",
+      "studyAgainMany": "Study with them again",
+      "yes": "Yes",
+      "no": "No",
+      "skipped": "Skipped",
+      "comment": "Your comment",
+      "noComment": "No comment",
+      "reported": "You reported a problem. The StudiPod team has it.",
+      "private": "Only the StudiPod team sees your rating and comment."
+    },
+    "closed": {
+      "title": "Feedback has closed",
+      "body": "Feedback for this session closed on {date}. You can rate a session for 7 days after it ends."
+    },
+    "unavailable": {
+      "title": "Feedback isn’t available for this session",
+      "body": "You can rate a session once it has taken place with at least one other person."
+    },
+    "notFound": {
+      "title": "We couldn’t find that session",
+      "body": "It may have been removed, or the link may be wrong."
+    },
+    "error": {
+      "title": "We couldn’t load this feedback",
+      "body": "Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "history": {
+      "rate": "Rate",
+      "rateLabel": "Rate your session: {subject}, {date}",
+      "closes": "Closes {date}",
+      "rated": "You rated {rating} of 5"
+    },
+    "prompt": {
+      "title": "How did it go?",
+      "body": "Rate your session with {names}. Feedback closes {date}.",
+      "action": "Rate session",
+      "ended": "This session has ended"
+    }
+  }
+}

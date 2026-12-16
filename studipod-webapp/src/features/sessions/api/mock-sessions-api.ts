@@ -1,3 +1,5 @@
+import { mockFeedbackLedger, type FeedbackLedger } from '@/features/feedback/lib/feedback-ledger';
+import { closesAtOf, feedbackStatusOf } from '@/features/feedback/lib/feedback-rules';
 import { ApiError } from '@/lib/api/api-error';
 
 import { hasPerson, PEOPLE, personOf, type Person } from '../lib/sample-sessions';
@@ -7,6 +9,7 @@ import {
   SESSIONS_ERROR_CODES,
   type ApiSession,
   type FreeSlot,
+  type SessionFeedbackSummary,
   type SessionPerson,
   type SessionsApi,
   type SessionsOverview,
@@ -327,6 +330,28 @@ function phaseOf(
   return now.getTime() >= start.getTime() ? 'inProgress' : 'upcoming';
 }
 
+/** Your feedback on a session, from the ledger the mock Feedback API writes to. */
+function feedbackOf(
+  session: ApiSession,
+  ledger: FeedbackLedger,
+  now: Date,
+): SessionFeedbackSummary | null {
+  const given = ledger.get(session.id);
+  const status = feedbackStatusOf(
+    {
+      isCompleted: session.status === 'completed',
+      hasPartners: session.participants.some(
+        (entry) => entry.response === 'accepted' && entry.noShowAt === null,
+      ),
+      endsAt: session.endsAt,
+    },
+    given,
+    now,
+  );
+  if (status === 'unavailable') return null;
+  return { status, closesAt: closesAtOf(session.endsAt), rating: given?.rating ?? null };
+}
+
 function fail(
   code: string,
   message: string,
@@ -336,7 +361,10 @@ function fail(
   throw new ApiError({ status, code, message, meta });
 }
 
-export function createMockSessionsApi(now: () => Date = () => new Date()): SessionsApi {
+export function createMockSessionsApi(
+  now: () => Date = () => new Date(),
+  feedback: FeedbackLedger = mockFeedbackLedger(),
+): SessionsApi {
   const sessions = new Map<string, ApiSession>(
     SEEDS.map((seed) => [seed.id, seedSession(seed, now())]),
   );
@@ -374,7 +402,8 @@ export function createMockSessionsApi(now: () => Date = () => new Date()): Sessi
     if (next.status === 'confirmed' && now().getTime() >= end.getTime()) {
       next = withStep({ ...next, status: 'completed' }, 'completed', null);
     }
-    return { ...next, phase: phaseOf(next.status, start, end, now()) };
+    next = { ...next, phase: phaseOf(next.status, start, end, now()) };
+    return { ...next, feedback: feedbackOf(next, feedback, now()) };
   };
   const all = () => [...sessions.values()].map((session) => save(settle(session)));
 

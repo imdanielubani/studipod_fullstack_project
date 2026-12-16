@@ -216,6 +216,35 @@ can be sent like in one-to-one chats; session invitations can't.
 - **Groups filter:** All · Unread · Groups · Archived, live too.
 - Joining, leaving and role changes on the Groups pages refresh Messages straight away.
 
+### Mentions
+
+In a group chat, typing `@` lists the group's members (not you) above the message box, by
+full name with their avatar, owner and moderators first. Letters after the `@` narrow it to
+members whose first or last name starts with them (any case), six at most; an `@` inside a
+word, like an email address, doesn't open it.
+
+- **Picking:** Arrow Up and Down move through the list, Enter or Tab picks, Esc closes it
+  (Esc doesn't also cancel a reply while the list is open). A click or tap picks too. The
+  name being typed becomes `@Full Name ` and the caret goes after the space. Picking never
+  moves focus, so a touch screen's keyboard stays as it was.
+- **Sending:** `POST /v1/messages/conversations/:id/messages` gets `mentions`, the ids of the
+  people picked whose `@Full Name` is still in the text (at most 10). Delete part of a name
+  and that person isn't named. The API keeps a mention only for current members (never the
+  sender) whose `@Full Name` is in the text, not followed by a letter or digit; one-to-one
+  chats ignore it. Captions on photos and PDFs and edits don't add mentions; an edit keeps
+  the mentions whose names are still written.
+- **Reading:** every message has `mentions` (`userId`, `name`, `isMe`; empty one-to-one and
+  once removed or deleted). Each `@Full Name` in the bubble is bold in the link colour, and
+  yours sits on a soft brand tint. Links in the same message still work, and screen readers
+  read the words as written.
+- **Notifications:** a mention sends that person a "mentioned you" notification, even when
+  they muted the group.
+- **Accessibility:** the message box is a combobox (`aria-expanded`, `aria-controls`,
+  `aria-activedescendant`) over a listbox of options with `aria-selected`.
+- **Mock and sample:** the mock's Final FRCA, Sep 2027 chat has one message that mentions
+  you and one that mentions James Mitchell; it keeps mentions with the same rule as the API.
+  The sample's group suggests its members too.
+
 ## Live: search, online status and typing
 
 - **Search** asks the API (`GET /messages/search`) once typing pauses for 300 ms: every
@@ -272,7 +301,7 @@ conversations yet, Find partners). The offline banner is the shell's.
 Rows and members enter in a stagger; online dots fade in and ease between green and grey;
 filter badges pop when their count changes; a held row's actions pop in like any popup; new messages rise in (the candidate's pop from the
 corner); badges pop when counts change; reaction chips pop in; a quoted message briefly
-rings when you jump to it; the reply and edit bar rises in above the composer; the typing dots rise in turn; a message from someone you blocked rises in when you choose Show message; the report popup's details field rises in; menus pop from their
+rings when you jump to it; the reply and edit bar rises in above the composer; the @mention list rises in above the message box and its highlight eases between people; the typing dots rise in turn; a message from someone you blocked rises in when you choose Show message; the report popup's details field rises in; menus pop from their
 ⋯; the filter's selected item and the search field ease between states. With reduced motion
 all of it becomes a plain fade, the typing dots stay still, and jumping to a new message,
 a quote or a search match scrolls without easing.

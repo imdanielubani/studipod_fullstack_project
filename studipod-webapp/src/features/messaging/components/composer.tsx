@@ -11,6 +11,9 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard, keepFocus, TOUCH_SCREEN_QUERY } from '@/lib/utilities/focus';
 
+import type { MessageMention } from '../api';
+import { useMentionPicker } from '../hooks/use-mention-picker';
+import type { MentionCandidate } from '../lib/mentions';
 import { MESSAGE_MAX } from '../lib/sample-messages';
 import {
   ATTACHMENT_ACCEPT,
@@ -20,6 +23,7 @@ import {
   type FileProblem,
   type PickedFile,
 } from './composer-file';
+import { MentionSuggestions } from './mention-suggestions';
 
 /** What the composer is doing besides writing a new message. */
 export type ComposerContext = {
@@ -36,7 +40,8 @@ type ComposerProps = {
   recipient: string;
   value: string;
   onChange: (value: string) => void;
-  onSend: (text: string) => void;
+  /** `mentions`: group chats, the members it names as "@Full Name" (empty otherwise). */
+  onSend: (text: string, mentions: readonly MessageMention[]) => void;
   /** "Invite to a session": a new session with this person invited; null hides it. */
   inviteHref: Route | null;
   /** The message box, so the thread can put the cursor back after sending. */
@@ -50,7 +55,11 @@ type ComposerProps = {
   canAttach?: boolean;
   /** Its height whenever it changes (phones pin it over the thread, which keeps room for it). */
   onHeightChange?: (height: number) => void;
+  /** Group chats: members to suggest after "@" (never you). Empty or absent: no mentions. */
+  mentionCandidates?: readonly MentionCandidate[];
 };
+
+const NO_CANDIDATES: readonly MentionCandidate[] = [];
 
 /** Tallest the message box grows before it scrolls (five lines). */
 const MAX_HEIGHT = 120;
@@ -61,7 +70,8 @@ const MAX_HEIGHT = 120;
  * box and a round Send. Enter sends, Shift + Enter starts a new line (the hint saying so is
  * hidden on touch screens, which have no such keys); the box grows with
  * what's written up to five lines. The paperclip adds one photo or PDF (up to 50 MB); what's
- * written becomes its caption.
+ * written becomes its caption. In group chats, "@" and a name suggests the group's members;
+ * picking one writes "@Full Name" and the message names them.
  */
 export function Composer({
   recipient,
@@ -75,6 +85,7 @@ export function Composer({
   onFileChange,
   canAttach = false,
   onHeightChange,
+  mentionCandidates = NO_CANDIDATES,
 }: ComposerProps) {
   const t = useTranslations('Messages.composer');
   const hintId = useId();
@@ -96,6 +107,13 @@ export function Composer({
       ? t(fileProblem)
       : null;
   const sendLabel = isEditing ? t('save') : t('send');
+  // Edits and captions keep the mentions they had: only a new message of words names people.
+  const mentions = useMentionPicker({
+    candidates: isEditing || hasFile ? NO_CANDIDATES : mentionCandidates,
+    value,
+    onChange,
+    inputRef,
+  });
 
   useLayoutEffect(() => {
     const box = inputRef.current;
@@ -118,7 +136,10 @@ export function Composer({
   const send = () => {
     if (!canSend) return;
     setFileProblem(null);
-    onSend(value.trim());
+    const text = value.trim();
+    const named = mentions.isEnabled ? mentions.mentionsFor(text) : [];
+    mentions.reset();
+    onSend(text, named);
   };
 
   return (
@@ -168,7 +189,17 @@ export function Composer({
           </button>
         </div>
       ) : null}
-      <div className="flex items-end gap-2">
+      <div className="relative flex items-end gap-2">
+        {mentions.isOpen ? (
+          <MentionSuggestions
+            id={mentions.listboxId}
+            optionId={mentions.optionId}
+            suggestions={mentions.suggestions}
+            activeIndex={mentions.activeIndex}
+            onPick={mentions.pick}
+            onHover={mentions.hover}
+          />
+        ) : null}
         {inviteHref && !isEditing ? (
           <Link
             href={inviteHref}
@@ -226,8 +257,15 @@ export function Composer({
           ref={inputRef}
           rows={1}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          {...mentions.inputProps}
+          onChange={(event) => {
+            onChange(event.target.value);
+            mentions.track(event.target);
+          }}
+          onSelect={(event) => mentions.track(event.currentTarget)}
+          onBlur={mentions.close}
           onKeyDown={(event) => {
+            if (mentions.onKeyDown(event)) return;
             if (event.key === 'Escape' && context) {
               event.preventDefault();
               context.onCancel();

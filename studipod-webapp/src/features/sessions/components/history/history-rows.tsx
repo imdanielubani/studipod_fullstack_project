@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 
 import { Avatar } from '@/features/app-shell/components/avatar';
+import { HistoryFeedback } from '@/features/feedback/components/history-feedback';
 
 import { personOf, type PastSession } from '../../lib/sample-sessions';
 import { OVERLINE, StatusBadge, type BadgeTone } from '../session-bits';
@@ -61,6 +62,7 @@ function Outcome({ session, onDispute }: { session: PastSession; onDispute?: OnD
     <span className="flex flex-col items-end gap-1 md:items-start">
       <OutcomeBadge session={session} />
       <DisputeLine session={session} onDispute={onDispute} />
+      <HistoryFeedback session={session} />
     </span>
   );
 }

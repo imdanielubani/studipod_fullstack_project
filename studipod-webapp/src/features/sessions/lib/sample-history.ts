@@ -2,11 +2,18 @@ import type { PastSession } from './sample-sessions';
 
 /**
  * Past sessions for History, newest first: 23 in all (19 completed, 1 cancelled, 1 no-show,
- * 2 declined), as in the design's filter counts.
+ * 2 declined), as in the design's filter counts. Feedback is open for the newest (Rate) and
+ * given for the one before (see ../../feedback/lib/sample-feedback).
  */
 export const SAMPLE_HISTORY: readonly PastSession[] = [
-  row('h1', 'Mon 23 Nov', '19:00', 'Physics & clinical measurement', 'rahul', 60),
-  row('h2', 'Fri 20 Nov', '19:00', 'Exam practice', 'chidi', 60),
+  {
+    ...row('h1', 'Mon 23 Nov', '19:00', 'Physics & clinical measurement', 'rahul', 60),
+    feedback: { status: 'open', closesAt: 'Mon 30 Nov', rating: null },
+  },
+  {
+    ...row('h2', 'Fri 20 Nov', '19:00', 'Exam practice', 'chidi', 60),
+    feedback: { status: 'given', closesAt: 'Fri 27 Nov', rating: 4 },
+  },
   row('h3', 'Wed 18 Nov', '19:00', 'Pharmacology practice', 'sarah', 60),
   row('h4', 'Sat 14 Nov', '10:00', 'Clinical anaesthesia', 'ben', null, 'noShow', 'partner'),
   row('h5', 'Thu 12 Nov', '18:30', 'Physiology', 'sarah', 45),

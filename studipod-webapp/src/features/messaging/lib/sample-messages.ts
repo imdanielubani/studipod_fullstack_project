@@ -5,6 +5,7 @@ import type {
   CantMessageReason,
   FileSummary,
   GroupMemberRole,
+  MessageMention,
   MessageRequest,
 } from '../api/contract';
 
@@ -254,6 +255,8 @@ export type ThreadItem =
       /** The message this one replies to. */
       replyTo?: QuotedItem;
       reactions?: readonly Reaction[];
+      /** Group chats: people it names as "@Full Name", highlighted in the bubble. */
+      mentions?: readonly MessageMention[];
       /**
        * Live: its photo or PDF. While it uploads, `url` is a preview made on this device;
        * `file` is kept so a failed upload can be sent again.

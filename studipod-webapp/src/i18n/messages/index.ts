@@ -5,6 +5,7 @@ import availability from './en-GB/availability.json';
 import calendar from './en-GB/calendar.json';
 import examDirectory from './en-GB/exam-directory.json';
 import exams from './en-GB/exams.json';
+import feedback from './en-GB/feedback.json';
 import groups from './en-GB/groups.json';
 import help from './en-GB/help.json';
 import home from './en-GB/home.json';
@@ -30,7 +31,8 @@ import sessionsRequests from './en-GB/sessions-requests.json';
  * ("Messages"), Groups ("Groups"), account standing and appeals ("Moderation"), the bell and notification
  * settings ("Notifications"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
  * Sessions ("Sessions") is split by area: the page and Upcoming, Requests and History, and
- * New session. Calendar ("Calendar") and Availability ("Availability") have their own files.
+ * New session. Session feedback ("Feedback"), Calendar ("Calendar") and Availability
+ * ("Availability") have their own files.
  */
 export const messages = {
   ...core,
@@ -47,6 +49,7 @@ export const messages = {
   ...settings,
   ...help,
   Sessions: { ...sessions.Sessions, ...sessionsRequests, ...sessionsNew },
+  ...feedback,
   ...calendar,
   ...availability,
   Onboarding: {

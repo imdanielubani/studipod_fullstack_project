@@ -149,7 +149,8 @@
       "filePhoto": "Photo",
       "filePdf": "PDF",
       "fileTooLarge": "That file is too large. Choose one of 50 MB or less.",
-      "fileUnsupported": "Choose a JPG, PNG or WebP photo, or a PDF."
+      "fileUnsupported": "Choose a JPG, PNG or WebP photo, or a PDF.",
+      "mentionsLabel": "People in this group"
     },
     "archivedBanner": {
       "body": "This conversation is archived. Sending a message moves it back to All.",

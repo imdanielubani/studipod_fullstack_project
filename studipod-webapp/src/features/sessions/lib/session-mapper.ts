@@ -323,6 +323,15 @@ export function toPast(session: ApiSession, ctx: MapContext): PastSession | null
     outcome,
     ...(by ? { by } : {}),
     ...(dispute ? { dispute, canDispute: dispute === 'none' && isRecent } : {}),
+    ...(session.feedback
+      ? {
+          feedback: {
+            status: session.feedback.status,
+            closesAt: zoned(session.feedback.closesAt, ctx.timeZone).label,
+            rating: session.feedback.rating,
+          },
+        }
+      : {}),
   };
 }
 

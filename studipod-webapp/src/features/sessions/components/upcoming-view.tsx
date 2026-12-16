@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
+import { joinSessionRoom } from '@/features/sessions/api/room-api';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
@@ -57,13 +58,15 @@ export function UpcomingView({ isNoShowPreview }: { isNoShowPreview: boolean }) 
     });
   };
 
-  const backToRoom = () =>
+  const backToRoom = () => {
+    if (selected) void joinSessionRoom(selected.id);
     notify.info({
       id: 'video-room',
       title: t('noShow.roomSoonTitle'),
       description: t('noShow.roomSoonBody'),
       dismissLabel: tt('dismiss'),
     });
+  };
 
   const groupLabel = (group: UpcomingGroup) =>
     waitingId && group === 'today' ? t('noShow.now') : t(`groups.${group}`);

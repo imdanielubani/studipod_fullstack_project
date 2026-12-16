@@ -12,7 +12,8 @@ sample data) and `examinations` ([My examinations](my-examinations.md) and the
 ([Messages](messages.md), UI on sample data) and `groups`
 ([Study groups](groups.md)) and `settings`
 ([Settings & Help](settings-help.md), UI on sample data) and `availability`
-([Availability](availability.md)) and `notifications` ([Notifications](notifications.md)).
+([Availability](availability.md)) and `notifications` ([Notifications](notifications.md))
+and `feedback` ([Session feedback](session-feedback.md)).
 The other folders are reserved.
 
 ## Module layout

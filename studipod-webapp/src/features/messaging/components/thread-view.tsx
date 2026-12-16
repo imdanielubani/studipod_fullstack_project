@@ -16,6 +16,8 @@ import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 
 import { useFindMessage } from '../hooks/use-find-message';
 import { useLiveMessages } from '../hooks/use-live-messages';
+import type { MessageMention } from '../api';
+import { useMentionCandidates } from '../hooks/use-mention-candidates';
 import { useTypingSignal } from '../hooks/use-typing-signal';
 import { LoadOlder } from './load-older';
 import type { MessagesProblem } from '../hooks/use-messages';
@@ -128,6 +130,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
   // A message request's one message is words only; files come once it's accepted. The
   // sample's group chat is words only too.
   const canAttach = canWrite && !(isGroupThread && !isLive) && !stored.request;
+  const mentionCandidates = useMentionCandidates(stored, isLive);
   const receivedRequest = isLive && stored.request?.fromMe === false;
   const router = useRouter();
   const problemTextOf = useProblemText();
@@ -376,7 +379,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     useMessagesStore.getState().editMessage(conversation.id, target.id, text);
   };
 
-  const send = (text: string) => {
+  const send = (text: string, mentions: readonly MessageMention[] = []) => {
     if (editing) {
       saveEdit(editing, text);
       return;
@@ -393,13 +396,14 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       if (stored.isArchived) {
         live.update(conversation.id, { isArchived: false }).catch(() => undefined);
       }
-      void live.send(conversation.id, text, !isOnline, quoted, sentFile).then(explain);
+      void live.send(conversation.id, text, !isOnline, quoted, sentFile, mentions).then(explain);
       return;
     }
     const messageId = useMessagesStore.getState().send(conversation.id, text, {
       isOffline: !isOnline,
       ...(quoted ? { replyTo: quoted } : {}),
       ...(sentFile ? { file: sentFile } : {}),
+      ...(mentions.length > 0 && !sentFile ? { mentions } : {}),
     });
     if (isOnline) deliver(messageId);
   };
@@ -595,6 +599,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           isMine={isMine}
           isFailed={item.status === 'failed'}
           isRemoved={isGone}
+          mentions={isGone ? undefined : item.mentions}
           isPhoto={item.attachment?.kind === 'image'}
           file={
             item.attachment ? (
@@ -838,6 +843,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             onFileChange={setFile}
             canAttach={canAttach}
             onHeightChange={onComposerHeight}
+            mentionCandidates={mentionCandidates}
           />
         </>
       )}

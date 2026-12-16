@@ -61,6 +61,17 @@ export type TimelineActor = (typeof TIMELINE_ACTORS)[number];
 export const DISPUTE_STATUSES = ['open', 'upheld', 'reversed'] as const;
 export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
 
+/** Feedback on a completed session (see src/features/feedback): only `given` has a rating. */
+export const SESSION_FEEDBACK_STATUSES = ['open', 'given', 'closed'] as const;
+export type SessionFeedbackStatus = (typeof SESSION_FEEDBACK_STATUSES)[number];
+
+export type SessionFeedbackSummary = {
+  status: SessionFeedbackStatus;
+  /** The session's end plus 7 days. */
+  closesAt: string;
+  rating: number | null;
+};
+
 export type SessionPerson = {
   id: string;
   fullName: string;
@@ -118,6 +129,11 @@ export type ApiSession = {
   /** Only on a no-show marked against you, once you've disputed it. */
   dispute: { status: DisputeStatus } | null;
   timeline: SessionTimelineStep[];
+  /**
+   * Your feedback on it: null when feedback doesn't apply (not completed, nobody else came).
+   * Older API versions leave it out.
+   */
+  feedback?: SessionFeedbackSummary | null;
 };
 
 /** Booking rules from the admin dashboard that the webapp follows. */

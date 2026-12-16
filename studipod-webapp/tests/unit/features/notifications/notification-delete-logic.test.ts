@@ -96,11 +96,13 @@ describe('contract parsing', () => {
     expect(clearResultSchema.safeParse({ deleted: -1, unreadCount: 0 }).success).toBe(false);
     expect(PREFERENCE_GROUPS).toEqual([
       'messages',
+      'groups',
       'sessions',
       'partners',
       'reminders',
       'announcements',
       'account',
+      'updates',
     ]);
     const groups = PREFERENCE_GROUPS.map((group) => ({
       group,

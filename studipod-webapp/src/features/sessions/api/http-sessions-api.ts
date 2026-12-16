@@ -8,6 +8,7 @@ import {
   DISPUTE_STATUSES,
   PARTICIPANT_RESPONSES,
   PARTICIPANT_ROLES,
+  SESSION_FEEDBACK_STATUSES,
   SESSION_KINDS,
   SESSION_PHASES,
   SESSION_STATUSES,
@@ -96,6 +97,14 @@ export const sessionSchema = z.object({
       actor: z.enum(TIMELINE_ACTORS).nullable(),
     }),
   ),
+  feedback: z
+    .object({
+      status: z.enum(SESSION_FEEDBACK_STATUSES),
+      closesAt: isoDate,
+      rating: z.number().int().min(1).max(5).nullable(),
+    })
+    .nullable()
+    .optional(),
 }) satisfies z.ZodType<ApiSession>;
 
 const visibilityRecord = <T extends z.ZodType>(value: T) =>

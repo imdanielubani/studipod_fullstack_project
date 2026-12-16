@@ -10,7 +10,9 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
+import type { MessageMention } from '../api';
 import { useLongPress } from '../hooks/use-long-press';
+import { mentionParts } from '../lib/mentions';
 import { messageParts } from '../lib/message-links';
 import {
   ME,
@@ -312,10 +314,13 @@ export function TextBubble({
   quote,
   file,
   isPhoto = false,
+  mentions,
 }: {
   text: string;
   isMine: boolean;
   isFailed: boolean;
+  /** Group chats: people it names; their "@Full Name" stands out (yours most). */
+  mentions?: readonly MessageMention[] | undefined;
   /** Removed by StudiPod or deleted for everyone: a muted note in place of the text. */
   isRemoved?: boolean;
   /** The message it replies to, above the text. */
@@ -345,7 +350,11 @@ export function TextBubble({
       {isRemoved ? null : file}
       {text ? (
         <p className={cn('break-words whitespace-pre-wrap', fillsBubble && 'px-2.5 pb-1')}>
-          {isRemoved ? text : <LinkedText text={text} isMine={isMine && !isFailed} />}
+          {isRemoved ? (
+            text
+          ) : (
+            <LinkedText text={text} isMine={isMine && !isFailed} mentions={mentions} />
+          )}
         </p>
       ) : null}
     </div>
@@ -355,9 +364,18 @@ export function TextBubble({
 /**
  * A message's words with its web addresses as links (http and https only; a bare `www.`
  * opens over https). They open in a new tab and never tell the site where they came from.
- * React escapes the words; nothing is set as HTML.
+ * Group chats' "@Full Name" mentions stand out (in bold; yours on a tint). React escapes the
+ * words; nothing is set as HTML, and screen readers read it as written.
  */
-export function LinkedText({ text, isMine }: { text: string; isMine: boolean }) {
+export function LinkedText({
+  text,
+  isMine,
+  mentions,
+}: {
+  text: string;
+  isMine: boolean;
+  mentions?: readonly MessageMention[] | undefined;
+}) {
   return messageParts(text).map((part, index) =>
     part.kind === 'link' ? (
       <a
@@ -378,7 +396,46 @@ export function LinkedText({ text, isMine }: { text: string; isMine: boolean }) 
         {part.text}
       </a>
     ) : (
-      <Fragment key={`text-${index}`}>{part.text}</Fragment>
+      <Fragment key={`text-${index}`}>
+        {mentions && mentions.length > 0 ? (
+          <MentionedText text={part.text} mentions={mentions} isMine={isMine} />
+        ) : (
+          part.text
+        )}
+      </Fragment>
+    ),
+  );
+}
+
+/** Plain words with each "@Full Name" it mentions in a styled span. */
+function MentionedText({
+  text,
+  mentions,
+  isMine,
+}: {
+  text: string;
+  mentions: readonly MessageMention[];
+  isMine: boolean;
+}) {
+  return mentionParts(text, mentions).map((part, index) =>
+    part.kind === 'mention' ? (
+      <span
+        // The parts never move, so their place is a stable key.
+        key={`mention-${index}`}
+        data-mention={part.isMe ? 'me' : 'other'}
+        className={cn(
+          'font-semibold',
+          isMine
+            ? 'text-on-brand'
+            : part.isMe
+              ? 'rounded-sm bg-brand-soft px-0.5 text-link'
+              : 'text-link',
+        )}
+      >
+        {part.text}
+      </span>
+    ) : (
+      <Fragment key={`plain-${index}`}>{part.text}</Fragment>
     ),
   );
 }

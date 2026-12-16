@@ -177,6 +177,193 @@ const SEEDS: readonly Seed[] = [
   },
 ];
 
+/**
+ * Scheduled reminders and digests, in the backend's default words (scheduled-notification-
+ * catalogue.ts): finishing set-up, the exam countdown, study days, exam requests, new people
+ * and exams, and the weekly summary. No person: StudiPod sends them.
+ */
+const SCHEDULED_SEEDS: readonly Seed[] = [
+  {
+    type: 'account.weekly-summary',
+    title: 'Your week on StudiPod',
+    body: '2 sessions this week, 1 new partner, 3 unread conversations and 41 days to Final FRCA.',
+    href: '/home',
+    isUnread: true,
+    actor: null,
+    agoMs: 5 * HOUR_MS,
+  },
+  {
+    type: 'partner.new-on-exam',
+    title: 'New people preparing for Final FRCA',
+    body: '3 new people started preparing for Final FRCA. Say hello in Find partners.',
+    href: '/partners',
+    isUnread: true,
+    actor: null,
+    agoMs: 1 * DAY_MS + 4 * HOUR_MS,
+  },
+  {
+    type: 'exam.countdown',
+    title: '30 days until March 2027',
+    body: 'Final FRCA is in March 2027. Plan your study sessions with your partners now.',
+    href: '/my-exams/gb-final-frca',
+    isUnread: false,
+    actor: null,
+    agoMs: 2 * DAY_MS + 3 * HOUR_MS,
+  },
+  {
+    type: 'exam.new-in-directory',
+    title: 'New in the Exam directory',
+    body: 'Just added for your country: Primary FRCA and 1 more exam. See who’s preparing.',
+    href: '/exams',
+    isUnread: false,
+    actor: null,
+    agoMs: 3 * DAY_MS + 5 * HOUR_MS,
+  },
+  {
+    type: 'exam.request-added',
+    title: 'MRCS Part A is on StudiPod',
+    body: 'We added MRCS Part A, the exam you asked for. Find partners preparing for it.',
+    href: '/my-exams',
+    isUnread: false,
+    actor: null,
+    agoMs: 5 * DAY_MS,
+  },
+  {
+    type: 'account.availability-nudge',
+    title: 'Add your study days',
+    body: 'Partners find you by when you’re free. Add the days and times you can study.',
+    href: '/availability',
+    isUnread: false,
+    actor: null,
+    agoMs: 6 * DAY_MS,
+  },
+  {
+    type: 'exam.tomorrow',
+    title: 'Your exam month starts tomorrow',
+    body: 'Final FRCA is this month. Keep going, Chiamaka: you’re nearly there.',
+    href: '/my-exams/gb-final-frca',
+    isUnread: false,
+    actor: null,
+    agoMs: 7 * DAY_MS,
+  },
+  {
+    type: 'exam.request-declined',
+    title: 'About your exam request',
+    body: 'We couldn’t add USMLE Step 3 for now. We emailed you the details.',
+    href: '/exams',
+    isUnread: false,
+    actor: null,
+    agoMs: 10 * DAY_MS,
+  },
+  {
+    type: 'account.finish-setup',
+    title: 'Finish setting up StudiPod',
+    body: 'You’re a few steps from meeting study partners, Chiamaka. Pick up where you left off.',
+    href: '/onboarding/exam-days',
+    isUnread: false,
+    actor: null,
+    agoMs: 15 * DAY_MS,
+  },
+];
+
+/**
+ * Things people do: study group changes, mentions, reactions, a partner waiting in the room
+ * and a partner request about to expire, in the backend's default words
+ * (event-notification-catalogue.ts). Grouped ones name the latest person and how many others.
+ */
+const EVENT_SEEDS: readonly Seed[] = [
+  {
+    type: 'session.partner-waiting',
+    title: 'Sarah Kelly is waiting for you',
+    body: 'Pharmacology practice has started and Sarah Kelly is in the room. Join now.',
+    href: '/sessions/s-sarah-pharmacology',
+    isUnread: true,
+    actor: SARAH,
+    agoMs: 3 * MINUTE_MS,
+  },
+  {
+    type: 'group.mention',
+    title: 'Chidi Okafor mentioned you in ICM viva practice',
+    body: '@Chiamaka Eze can you share the airway notes before Thursday?',
+    href: '/messages/c-group-icm',
+    isUnread: true,
+    actor: CHIDI,
+    agoMs: 25 * MINUTE_MS,
+  },
+  {
+    type: 'message.reaction',
+    title: 'Maya Thompson and 1 other reacted to your message',
+    body: '👍 Shall we go through receptors next?',
+    href: '/messages/c-maya',
+    isUnread: true,
+    actor: MAYA,
+    agoMs: 50 * MINUTE_MS,
+  },
+  {
+    type: 'group.member-joined',
+    title: 'New member in Final FRCA, Sep 2027',
+    body: 'Amara Nwosu and 2 others joined Final FRCA, Sep 2027.',
+    href: '/groups/g-final-frca-sep-2027',
+    isUnread: true,
+    actor: AMARA,
+    agoMs: 90 * MINUTE_MS,
+  },
+  {
+    type: 'partner.request-expiring',
+    title: 'Partner request expires soon',
+    body: 'Rahul Patel’s request expires tomorrow. Accept or decline it in Find partners.',
+    href: '/partners?tab=requests',
+    isUnread: true,
+    actor: RAHUL,
+    agoMs: 6 * HOUR_MS,
+  },
+  {
+    type: 'group.made-moderator',
+    title: 'You’re a moderator now',
+    body: 'You’re now a moderator of ICM viva practice. You can invite people and remove members.',
+    href: '/groups/g-icm-viva',
+    isUnread: false,
+    actor: null,
+    agoMs: 1 * DAY_MS + 8 * HOUR_MS,
+  },
+  {
+    type: 'group.made-owner',
+    title: 'You own a study group now',
+    body: 'You’re now the owner of Pharmacology circle. You can edit it, choose moderators and invite people.',
+    href: '/groups/g-pharmacology-circle',
+    isUnread: false,
+    actor: null,
+    agoMs: 4 * DAY_MS,
+  },
+  {
+    type: 'group.no-longer-moderator',
+    title: 'You’re no longer a moderator',
+    body: 'You’re a member of Night shift revision again. Invitations you sent were withdrawn.',
+    href: '/groups/g-night-shift',
+    isUnread: false,
+    actor: null,
+    agoMs: 6 * DAY_MS + 2 * HOUR_MS,
+  },
+  {
+    type: 'group.removed',
+    title: 'Removed from a study group',
+    body: 'You were removed from Anatomy revision. You can still join other groups.',
+    href: '/groups',
+    isUnread: false,
+    actor: null,
+    agoMs: 9 * DAY_MS + 3 * HOUR_MS,
+  },
+  {
+    type: 'group.deleted',
+    title: 'Study group deleted',
+    body: 'Pharmacology sprint was deleted and its chat is closed.',
+    href: '/groups',
+    isUnread: false,
+    actor: null,
+    agoMs: 11 * DAY_MS,
+  },
+];
+
 /** Older weekly reminders, so "Show older notifications" has more to load. */
 function olderReminders(count: number): Seed[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -191,11 +378,14 @@ function olderReminders(count: number): Seed[] {
 }
 
 export function sampleNotifications(now = Date.now()): NotificationView[] {
-  return [...SEEDS, ...olderReminders(16)].map(({ agoMs, ...seed }, index) => ({
-    ...seed,
-    id: `n-${index + 1}`,
-    createdAt: new Date(now - agoMs).toISOString(),
-  }));
+  // Newest first; a stable sort keeps the order of seeds with the same age.
+  return [...SEEDS, ...SCHEDULED_SEEDS, ...EVENT_SEEDS, ...olderReminders(16)]
+    .sort((a, b) => a.agoMs - b.agoMs)
+    .map(({ agoMs, ...seed }, index) => ({
+      ...seed,
+      id: `n-${index + 1}`,
+      createdAt: new Date(now - agoMs).toISOString(),
+    }));
 }
 
 function defaultPreferences(): NotificationPreferences {

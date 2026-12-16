@@ -24,6 +24,7 @@ import {
   SHARED_FREE_TIMES,
   UPCOMING_SESSIONS,
   type IncomingRequest,
+  type PastFeedback,
   type PastSession,
   type TimeSlot,
   type UpcomingSession,
@@ -93,6 +94,8 @@ type SessionsActions = {
   markNoShow: (id: string) => void;
   /** Disputes a no-show marked against you (History). */
   disputeNoShow: (id: string, message?: string) => void;
+  /** Feedback given on the feedback page: History shows the rating at once. */
+  setFeedback: (id: string, feedback: Pick<PastFeedback, 'status' | 'rating'>) => void;
   acceptRequest: (id: string) => UpcomingSession | null;
   declineRequest: (id: string) => void;
   suggestTime: (id: string, slot: TimeSlot) => void;
@@ -287,6 +290,15 @@ export const useSessionsStore = create<SessionsState & SessionsActions>((set, ge
     }));
     get().remote?.({ kind: 'dispute', id, ...(message ? { message } : {}) });
   },
+
+  setFeedback: (id, feedback) =>
+    set((state) => ({
+      history: state.history.map((entry) =>
+        entry.id === id
+          ? { ...entry, feedback: { closesAt: entry.feedback?.closesAt ?? '', ...feedback } }
+          : entry,
+      ),
+    })),
 
   acceptRequest: (id) => {
     const request = get().requests.find((entry) => entry.id === id);

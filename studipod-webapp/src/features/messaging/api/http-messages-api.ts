@@ -165,6 +165,9 @@ export const messageSchema = z.object({
       }),
     )
     .default([]),
+  mentions: z
+    .array(z.object({ userId: z.string().min(1), name: z.string(), isMe: z.boolean() }))
+    .default([]),
   senderBlockedByYou: z.boolean().default(false),
 }) satisfies z.ZodType<MessageView>;
 
@@ -234,7 +237,11 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
     send: (id, text, options = {}) =>
       call(MESSAGES_ENDPOINTS.messages(id), messageSchema, {
         method: 'POST',
-        body: options.replyToId ? { text, replyToId: options.replyToId } : { text },
+        body: {
+          text,
+          ...(options.replyToId ? { replyToId: options.replyToId } : {}),
+          ...(options.mentions?.length ? { mentions: [...options.mentions] } : {}),
+        },
       }),
     sendFile: (id, file, options = {}) => {
       const form = new FormData();

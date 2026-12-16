@@ -27,6 +27,27 @@ export const NOTIFICATION_TYPES = [
   'partner.request-received',
   'partner.request-accepted',
   'account.announcement',
+  // Scheduled reminders and digests (backend scheduled-notification-catalogue.ts).
+  'account.finish-setup',
+  'exam.countdown',
+  'exam.tomorrow',
+  'exam.request-added',
+  'exam.request-declined',
+  'account.availability-nudge',
+  'partner.new-on-exam',
+  'exam.new-in-directory',
+  'account.weekly-summary',
+  // Things people do (backend event-notification-catalogue.ts).
+  'group.removed',
+  'group.made-moderator',
+  'group.no-longer-moderator',
+  'group.made-owner',
+  'group.deleted',
+  'group.member-joined',
+  'group.mention',
+  'session.partner-waiting',
+  'partner.request-expiring',
+  'message.reaction',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -65,11 +86,15 @@ export const NOTIFICATIONS_PAGE_SIZE = 20;
  */
 export const PREFERENCE_GROUPS = [
   'messages',
+  /** Study group invitations, roles, new members, removal and deletion. */
+  'groups',
   'sessions',
   'partners',
   'reminders',
   'announcements',
   'account',
+  /** New people on your exam, new exams, the weekly summary and exam requests. */
+  'updates',
 ] as const;
 export type PreferenceGroup = (typeof PREFERENCE_GROUPS)[number];
 

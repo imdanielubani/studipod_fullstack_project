@@ -232,6 +232,7 @@ export function mapMessages(
           }
         : {}),
       ...(view.reactions.length > 0 ? { reactions: view.reactions } : {}),
+      ...(view.mentions && view.mentions.length > 0 ? { mentions: view.mentions } : {}),
       ...(!view.fromMe && view.senderBlockedByYou ? { isFromBlocked: true } : {}),
     };
   });

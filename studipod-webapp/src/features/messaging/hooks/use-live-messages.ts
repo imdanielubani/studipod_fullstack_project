@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { loadPartnersApi } from '@/features/matching/api';
 import { partnersKeys } from '@/features/matching/hooks/use-partners';
 
-import type { ConversationChange, MessageReaction, MessagesReport } from '../api';
+import type { ConversationChange, MessageMention, MessageReaction, MessagesReport } from '../api';
 import { oldestMessageId } from '../lib/message-mapper';
 import { useMessagesStore } from '../lib/messages-store';
 import type { QuotedItem } from '../lib/sample-messages';
@@ -39,16 +39,23 @@ export function useLiveMessages() {
       text: string,
       replyToId?: string,
       file?: File,
+      mentions: readonly MessageMention[] = [],
     ): Promise<MessagesProblem | null> => {
       try {
         const api = await messagesApi();
+        const mentionIds = mentions.map((mention) => mention.userId);
+        const options = {
+          ...(replyToId ? { replyToId } : {}),
+          ...(mentionIds.length > 0 ? { mentions: mentionIds } : {}),
+        };
+        // Captions name nobody: only a message of words carries mentions.
         const message = file
           ? await api.sendFile(conversationId, file, {
               ...(replyToId ? { replyToId } : {}),
               ...(text ? { text } : {}),
             })
-          : replyToId
-            ? await api.send(conversationId, text, { replyToId })
+          : Object.keys(options).length > 0
+            ? await api.send(conversationId, text, options)
             : await api.send(conversationId, text);
         store().confirmSent(conversationId, localId, message);
         void refresh();
@@ -136,14 +143,17 @@ export function useLiveMessages() {
         isOffline: boolean,
         replyTo?: QuotedItem,
         file?: File,
+        mentions: readonly MessageMention[] = [],
       ) => {
+        const named = file ? [] : mentions;
         const localId = store().send(conversationId, text, {
           isOffline,
           ...(replyTo ? { replyTo } : {}),
           ...(file ? { file } : {}),
+          ...(named.length > 0 ? { mentions: named } : {}),
         });
         if (isOffline) return Promise.resolve<MessagesProblem | null>({ kind: 'other' });
-        return deliver(conversationId, localId, text, replyTo?.id, file);
+        return deliver(conversationId, localId, text, replyTo?.id, file, named);
       },
 
       /** Accept a message request: shows at once; a refusal loads the lists again. */
@@ -218,7 +228,14 @@ export function useLiveMessages() {
         const item = conversation?.items.find((entry) => entry.id === messageId);
         if (item?.kind !== 'text') return Promise.resolve<MessagesProblem | null>(null);
         store().setStatus(conversationId, messageId, 'sent');
-        return deliver(conversationId, messageId, item.text, item.replyTo?.id, item.file);
+        return deliver(
+          conversationId,
+          messageId,
+          item.text,
+          item.replyTo?.id,
+          item.file,
+          item.mentions,
+        );
       },
 
       /** Opening reads it: the partner sees "Seen" and the badge drops. */

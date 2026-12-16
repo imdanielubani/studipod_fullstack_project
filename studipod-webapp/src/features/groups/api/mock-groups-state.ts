@@ -189,13 +189,13 @@ function seed(now: number): StoredGroup[] {
         {
           id: 'gm-4',
           senderId: 'sarah',
-          text: 'I’ve pinned the physics notes in Resources. The Doppler section is the useful one.',
+          text: '@Daniel Ubani I’ve pinned the physics notes in Resources. The Doppler section is the useful one.',
           at: ago(70),
         },
         {
           id: 'gm-5',
           senderId: 'chidi',
-          text: 'Great work everyone. Sunday’s mock is on, I’ll send the papers on Saturday.',
+          text: 'Great work everyone. Thanks @James Mitchell for running Sunday’s mock, I’ll send the papers on Saturday.',
           at: ago(25),
         },
       ],

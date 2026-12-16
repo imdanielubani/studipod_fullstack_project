@@ -195,7 +195,8 @@ describe('a live study group chat', () => {
     renderMessages({ conversationId: 'c-group-final-frca' });
     const thread = await region();
     expect(await within(thread).findByText('Chidi Okafor · Moderator')).toBeTruthy();
-    expect(within(thread).getByRole('textbox')).toBeTruthy();
+    // The message box (a combobox once the group's members load, for @mentions).
+    expect(thread.querySelector('textarea')).toBeTruthy();
     expect(within(thread).queryByRole('link', { name: 'Invite to a session' })).toBeNull();
     expect(within(thread).queryByText(/Seen|Delivered/)).toBeNull();
   });
@@ -230,7 +231,7 @@ describe('a live study group chat', () => {
     expect(
       await within(thread).findByText('This group is suspended. Members can read but not write.'),
     ).toBeTruthy();
-    expect(within(thread).queryByRole('textbox')).toBeNull();
+    expect(thread.querySelector('textarea')).toBeNull();
   });
 
   it('shows the group’s members and roles in Group info, with its page', async () => {

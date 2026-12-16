@@ -204,6 +204,9 @@ export type QuotedMessage = {
 /** One emoji on a message: how many chose it, and whether you did. */
 export type ReactionCount = { emoji: string; count: number; isMine: boolean };
 
+/** Someone named "@Full Name" in a study group message; `isMe` when it's you. */
+export type MessageMention = { userId: string; name: string; isMe: boolean };
+
 export type MessageView = {
   id: string;
   fromMe: boolean;
@@ -224,6 +227,11 @@ export type MessageView = {
   editedAt: string | null;
   replyTo: QuotedMessage | null;
   reactions: ReactionCount[];
+  /**
+   * Group chats: people mentioned as "@Full Name" (empty one-to-one, when removed or deleted,
+   * and from older APIs).
+   */
+  mentions?: MessageMention[];
   /**
    * Group chats: you blocked its sender, so it shows collapsed until you choose Show
    * (missing from older APIs means no).
@@ -286,8 +294,15 @@ export interface MessagesApi {
   decline(id: string, options?: { alsoBlock?: boolean }): Promise<void>;
   conversation(id: string): Promise<ConversationView>;
   messages(id: string, options?: { before?: string; limit?: number }): Promise<MessagesPage>;
-  /** `replyToId`: quotes an earlier message of this conversation. */
-  send(id: string, text: string, options?: { replyToId?: string }): Promise<MessageView>;
+  /**
+   * `replyToId`: quotes an earlier message of this conversation. `mentions`: group chats, the
+   * ids of members written as "@Full Name" in the text (at most 10; ignored one-to-one).
+   */
+  send(
+    id: string,
+    text: string,
+    options?: { replyToId?: string; mentions?: readonly string[] },
+  ): Promise<MessageView>;
   /** One photo or PDF with an optional caption (`text`). */
   sendFile(
     id: string,
@@ -335,5 +350,7 @@ export const MESSAGES_ERROR_CODES = {
 
 /** The longest message (characters). */
 export const MESSAGE_TEXT_MAX = 2000;
+/** The most people one message can mention. */
+export const MESSAGE_MENTIONS_MAX = 10;
 /** The most messages one report can point at. */
 export const REPORT_MESSAGES_MAX = 20;
