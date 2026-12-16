@@ -7,6 +7,7 @@ import type { ActivityQuery, Period } from '@/features/matching-management/api/c
  * profile. Implemented in studipod-backend under /api/v1/admin/bookings and
  * /api/v1/admin/users/:id/sessions. Reading needs bookings.view; every change needs
  * bookings.manage too. A candidate's cancellation message is private and never sent here.
+ * Session feedback (ratings, tags and a private comment) is read only.
  */
 const enc = encodeURIComponent;
 
@@ -63,6 +64,24 @@ export type SessionTab = (typeof SESSION_TABS)[number];
 export const DISPUTE_STATUSES = ['open', 'upheld', 'reversed'] as const;
 export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
 export type DisputeOutcome = Exclude<DisputeStatus, 'open'>;
+
+/** What a partner can say about a session: the first six went well, the last four could be better. */
+export const FEEDBACK_TAGS = [
+  'wellPrepared',
+  'clearExplanations',
+  'goodQuestions',
+  'encouraging',
+  'focused',
+  'onTime',
+  'startedLate',
+  'offTopic',
+  'unprepared',
+  'connectionProblems',
+] as const;
+export type FeedbackTag = (typeof FEEDBACK_TAGS)[number];
+const isFeedbackTag = (value: string): value is FeedbackTag =>
+  (FEEDBACK_TAGS as ReadonlyArray<string>).includes(value);
+export const POSITIVE_FEEDBACK_TAGS: ReadonlyArray<FeedbackTag> = FEEDBACK_TAGS.slice(0, 6);
 
 export const SESSIONS_PAGE_SIZE = 20;
 export const PROBLEMS_PAGE_SIZE = 20;
@@ -224,6 +243,27 @@ export const disputeSchema = z.object({
 });
 export type AdminDispute = z.infer<typeof disputeSchema>;
 
+/**
+ * One person's feedback on a session they took part in. The comment is private to
+ * StudiPod: partners never see it; administrators with bookings.view do.
+ */
+export const sessionFeedbackSchema = z.object({
+  id: z.string(),
+  author: adminPersonSchema,
+  rating: int.min(1).max(5),
+  /** Tags this console doesn't know yet are left out rather than failing the page. */
+  tags: z
+    .array(z.string())
+    .default([])
+    .transform((tags) => tags.filter(isFeedbackTag)),
+  comment: z.string().nullable().default(null),
+  studyAgain: z.boolean().nullable().default(null),
+  reported: z.boolean().default(false),
+  createdAt: iso,
+  updatedAt: iso,
+});
+export type SessionFeedback = z.infer<typeof sessionFeedbackSchema>;
+
 export const sessionDetailSchema = sessionSchema.extend({
   timeline: z.array(
     z.object({
@@ -247,6 +287,8 @@ export const sessionDetailSchema = sessionSchema.extend({
     }),
   ),
   dispute: disputeSchema.nullable(),
+  /** Older responses have no feedback field. */
+  feedback: z.array(sessionFeedbackSchema).default([]),
 });
 export type AdminSessionDetail = z.infer<typeof sessionDetailSchema>;
 export type TimelineEntry = AdminSessionDetail['timeline'][number];
@@ -333,6 +375,11 @@ export const userSessionsSchema = z.object({
     lateCancellations: int,
     strikes: int,
     minutesPractised: int,
+    /** Ratings partners gave sessions they took part in (older responses leave these out). */
+    feedbackReceived: int.default(0),
+    /** Average of those ratings, one decimal; null when there are none. */
+    averageRating: z.number().nullable().default(null),
+    feedbackGiven: int.default(0),
   }),
   restriction: restrictionSchema.nullable(),
   recent: z.array(sessionSchema),

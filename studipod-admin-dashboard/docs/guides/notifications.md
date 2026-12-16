@@ -46,13 +46,27 @@ when it last changed and its status:
   off.
 - **On** or **Off**: everything else.
 
-The groups are **Messages**, **Sessions**, **Partners**, **Reminders**, **Announcements** and
+The groups are **Messages**, **Study groups**, **Sessions**, **Partners**, **Reminders**, **Announcements** and
 **Account**. **Partners** holds "Partner request" (someone asks to be their study partner)
 and "Partner request accepted"; **Announcements** holds "Announcement", the message an
 announcement is sent with. All three go by push, in-app and email (email templates
 `candidate.partner-request`, `candidate.partner-accepted` and `candidate.announcement`). The
 announcement wording uses the fields `{announcement title}` and `{announcement message}`,
 filled in with what the administrator wrote.
+
+**Study groups** holds what happens to someone's membership: "Removed from a group", "Made a
+moderator", "No longer a moderator", "Made the owner", "Group deleted" (push, in-app, and
+email for removed, owner and deleted: `candidate.group-removed`, `candidate.group-owner`,
+`candidate.group-deleted`) and "New member" (to owners and moderators, one per group each
+hour), plus the invitation and suspension notices. They never name who made the change, and
+use the field `{group name}`. **Messages** adds "Mentioned in a group" (reaches people even
+in a muted group) and "Reaction to a message" (one per message each hour, field
+`{reaction}`). **Sessions** adds "Partner waiting in the room" (about 2 minutes after the
+start, when their partner joined and they haven't; during quiet hours it follows the
+session rule's "ignore quiet hours", otherwise it is skipped, never sent late).
+**Partners** adds "Partner request expiring" (24 hours before an unanswered request
+expires, with the email `candidate.partner-request-expiring`). Push and in-app only, no
+email, for mentions, reactions, new members, role changes and partner waiting.
 
 The **⋯** menu on each row has:
 
@@ -98,7 +112,9 @@ Password reset and sign-in emails are never sent again: people ask for a new one
 ## Reminder rules
 
 **Session**: when the first and second reminders go out before a session, whether people are
-told when the room is open, whether "Missed session" is sent, and whether session reminders
+told when the room is open, whether "Missed session" is sent, whether people are asked for
+feedback after a session ("Rate your session", 15 minutes after a completed session, to each
+person who took part and hasn't given feedback; on by default), and whether session reminders
 ignore each person's quiet hours. Saving shows the changes for review and asks for a reason.
 
 **Inactivity**: come back reminders after a number of days without studying, and exam day
@@ -106,6 +122,45 @@ reminders. These save straight away. People who are suspended, blocked, or asked
 deleted are never reminded; that can't be changed.
 
 **Billing**: shown as it will work, but billing isn't live yet, so nothing there can change.
+
+**Getting started** (all on by default; saves straight away, no reason asked):
+
+- **Finish setting up**: for people who signed up but haven't finished their profile. The
+  first reminder goes 24 hours after sign-up (12 to 72 hours) and the second 3 days after
+  (2 to 14 days, and later than the first). In the app, by push and by email; email only
+  goes to verified addresses (unverified people get the verification reminders instead).
+  They stop once the profile is finished and link to the step where the person left off.
+- **Exam countdown**: 30 days and 7 days before the month of each exam a candidate added
+  (in the app, by push and by email), and the day before that month starts (in the app and
+  by push). Candidates only give the month of their exam, so the countdown runs to the 1st
+  of that month and the words say "in March 2027" or "this month". The exam day good luck
+  message under Inactivity is separate.
+- **Study days**: for people who finished setting up without any study days ahead in
+  Availability: 2 days after finishing (1 to 14) and once more after 7 days (2 to 30, later
+  than the first). In the app, by push and by email, linking to Availability.
+- **Send from**: the local hour (07:00 to 12:00, 09:00 by default) from which these
+  notices, new people and the weekly summary go, until 21:00, in each person's own time
+  zone. Quiet hours still hold back push.
+
+**Updates** (saves straight away):
+
+- **New people on your exam**: at most once a week, when people Find partners can show
+  (verified, finished setting up, not invite only, not blocked) started preparing for the
+  same exam, for example "3 new people preparing for Final FRCA". In the app and by push;
+  email is off until you turn on **Also send it by email**.
+- **New in the Exam directory**: once a day, when exams were added for a person's home
+  country in the last 14 days. In the app; push is off until you turn on **Also send it by
+  push**. Never by email. People who asked for that exam with Request it get their own
+  notice instead.
+- **Weekly summary**: Monday morning in each person's time zone: sessions this week, new
+  partners, unread conversations and days to their exam. Skipped when there is nothing
+  new. In the app and by email; push is off until you turn on **Also send it by push**.
+
+When an exam someone asked for with Request it is added or declined, they also get a notice
+in the app and by push, besides the email (only when you chose to tell them).
+
+Each notice goes once per person and occasion. Their words are in Templates (group
+Reminders or Updates) and the emails in Email templates.
 
 People can turn off any reminder for themselves in their own settings.
 

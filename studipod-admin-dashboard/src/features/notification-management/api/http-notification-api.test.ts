@@ -79,6 +79,7 @@ describe('createHttpNotificationApi', () => {
       roomOpen: true,
       missedSession: true,
       ignoreQuietHours: false,
+      rateSession: true,
     } as const;
     await api.saveReminderRule('session', session, 'Fewer reminders');
     await api.saveReminderRule(
@@ -197,6 +198,8 @@ describe('notification schemas', () => {
       billing: { isLive: false, monthlyBefore: '3d' },
     });
     expect(rules.billing.monthlyBefore).toBe('3d');
+    // Older responses without rateSession still parse, with feedback requests on.
+    expect(rules.session.rateSession).toBe(true);
     expect(
       reminderRulesSchema.safeParse({
         ...rules,

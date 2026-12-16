@@ -125,8 +125,8 @@ type OpenSeed = {
   escalated?: { by: AdminRef; hoursAgo: number; reason: string };
   decided?: { kind: DecisionKind; hoursAgo: number; note: string };
   messages?: MockMessage[];
-  /** Reported from a study group's chat instead of a private conversation. */
-  source?: 'groups';
+  /** Reported from a study group's chat, or from session feedback. */
+  source?: 'groups' | 'sessions';
 };
 
 type ClosedSeed = {
@@ -139,8 +139,8 @@ type ClosedSeed = {
   decision: DecisionKind;
   note: string;
   days?: number;
-  /** Reported from a study group's chat instead of a private conversation. */
-  source?: 'groups';
+  /** Reported from a study group's chat, or from session feedback. */
+  source?: 'groups' | 'sessions';
 };
 
 const OPEN: OpenSeed[] = [
@@ -267,6 +267,7 @@ const OPEN: OpenSeed[] = [
     person: 13,
     hoursAgo: 20,
     assignee: null,
+    source: 'sessions',
     reports: [
       { details: 'Booked three sessions with me and never joined any of them.', hoursAgo: 20 },
     ],

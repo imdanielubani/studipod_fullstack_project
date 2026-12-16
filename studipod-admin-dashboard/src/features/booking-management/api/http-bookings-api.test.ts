@@ -152,6 +152,68 @@ describe('bookings response schemas', () => {
     ).toBe('Daniel Ubani');
   });
 
+  const detail = { ...session, timeline: [], reschedules: [], dispute: null };
+  const feedback = {
+    id: 'fbk_1',
+    author: { ...person, email: 's***@example.com' },
+    rating: 4,
+    tags: ['wellPrepared', 'startedLate', 'somethingNew'],
+    comment: 'Great session.\n\nWould book again.',
+    studyAgain: true,
+    reported: false,
+    createdAt: '2026-12-14T20:15:00.000Z',
+    updatedAt: '2026-12-14T20:15:00.000Z',
+  };
+
+  it('parses session feedback and leaves out tags it does not know', async () => {
+    const { sessionDetailSchema } = await import('./contract');
+    const parsed = sessionDetailSchema.parse({ ...detail, feedback: [feedback] });
+    expect(parsed.feedback[0]).toMatchObject({
+      rating: 4,
+      tags: ['wellPrepared', 'startedLate'],
+      comment: 'Great session.\n\nWould book again.',
+      studyAgain: true,
+      reported: false,
+    });
+    expect(parsed.feedback[0]?.author.avatarUrl).toBeNull();
+  });
+
+  it('reads an older session detail without feedback as none', async () => {
+    const { sessionDetailSchema } = await import('./contract');
+    expect(sessionDetailSchema.parse(detail).feedback).toEqual([]);
+  });
+
+  it('rejects a rating outside 1 to 5', async () => {
+    const { sessionDetailSchema } = await import('./contract');
+    expect(
+      sessionDetailSchema.safeParse({ ...detail, feedback: [{ ...feedback, rating: 6 }] }).success,
+    ).toBe(false);
+  });
+
+  it('fills feedback totals on older user sessions responses', async () => {
+    const { userSessionsSchema } = await import('./contract');
+    const totals = {
+      completed: 3,
+      cancelled: 0,
+      noShows: 0,
+      lateCancellations: 0,
+      strikes: 0,
+      minutesPractised: 180,
+    };
+    const older = userSessionsSchema.parse({ totals, restriction: null, recent: [] });
+    expect(older.totals).toMatchObject({
+      feedbackReceived: 0,
+      averageRating: null,
+      feedbackGiven: 0,
+    });
+    const newer = userSessionsSchema.parse({
+      totals: { ...totals, feedbackReceived: 12, averageRating: 4.3, feedbackGiven: 5 },
+      restriction: null,
+      recent: [],
+    });
+    expect(newer.totals.averageRating).toBe(4.3);
+  });
+
   it('rejects an unknown session status', async () => {
     const { sessionSchema } = await import('./contract');
     expect(sessionSchema.safeParse({ ...session, status: 'paused' }).success).toBe(false);

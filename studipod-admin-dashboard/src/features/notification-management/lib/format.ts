@@ -29,11 +29,13 @@ export const isChannel = (value: string | null | undefined): value is Channel =>
 
 const GROUP_LABELS: Record<NotificationGroup, string> = {
   messages: 'Messages',
+  groups: 'Study groups',
   sessions: 'Sessions',
   partners: 'Partners',
   reminders: 'Reminders',
   announcements: 'Announcements',
   account: 'Account',
+  updates: 'Updates',
 };
 
 /** A group's label; groups the backend adds later show as written, capitalised. */

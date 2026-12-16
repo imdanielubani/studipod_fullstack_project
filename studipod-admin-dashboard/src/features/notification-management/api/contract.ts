@@ -22,11 +22,15 @@ export type EditableChannel = (typeof EDITABLE_CHANNELS)[number];
 
 export const GROUPS = [
   'messages',
+  /** Study groups: invitations, roles, new members, removal and deletion. */
+  'groups',
   'sessions',
   'partners',
   'reminders',
   'announcements',
   'account',
+  /** Updates: new people on your exam, new exams, the weekly summary, exam requests. */
+  'updates',
 ] as const;
 export type NotificationGroup = (typeof GROUPS)[number];
 
@@ -56,7 +60,7 @@ export type FirstBefore = (typeof FIRST_BEFORE)[number];
 export const SECOND_BEFORE = ['2h', '1h', '30m'] as const;
 export type SecondBefore = (typeof SECOND_BEFORE)[number];
 
-export const REMINDER_RULE_KEYS = ['session', 'billing', 'inactivity'] as const;
+export const REMINDER_RULE_KEYS = ['session', 'billing', 'inactivity', 'setup', 'digests'] as const;
 export type ReminderRuleKey = (typeof REMINDER_RULE_KEYS)[number];
 
 export const TEMPLATES_PAGE_SIZE = 8;
@@ -288,6 +292,8 @@ export const sessionRuleSchema = z.object({
   roomOpen: z.boolean(),
   missedSession: z.boolean(),
   ignoreQuietHours: z.boolean(),
+  /** "Rate your session", 15 minutes after a completed session. Older responses leave it out. */
+  rateSession: z.boolean().default(true),
 });
 export type SessionRule = z.infer<typeof sessionRuleSchema>;
 
@@ -302,10 +308,76 @@ export type InactivityRule = z.infer<typeof inactivityRuleSchema>;
 export const billingRuleSchema = z.looseObject({ isLive: z.boolean() });
 export type BillingRule = z.infer<typeof billingRuleSchema>;
 
+/** Getting started: finish setting up, the exam countdown and the availability nudge. */
+export const setupRuleSchema = z.object({
+  finishSetup: z.boolean(),
+  /** First "finish setting up" reminder, hours after sign-up (12 to 72). */
+  finishSetupFirstHours: z.number().int(),
+  /** Second (last) one, days after sign-up (2 to 14), later than the first. */
+  finishSetupSecondDays: z.number().int(),
+  examCountdown: z.boolean(),
+  availabilityNudge: z.boolean(),
+  /** Days after finishing onboarding (1 to 14, then 2 to 30 and later than the first). */
+  availabilityFirstDays: z.number().int(),
+  availabilitySecondDays: z.number().int(),
+  /** Day-based notices go from this local hour (7 to 12) until 21:00. */
+  sendAtHour: z.number().int(),
+});
+export type SetupRule = z.infer<typeof setupRuleSchema>;
+
+/** Updates: new people on your exam, new exams in the directory and the weekly summary. */
+export const digestsRuleSchema = z.object({
+  newPeople: z.boolean(),
+  newPeopleEmail: z.boolean(),
+  newExams: z.boolean(),
+  newExamsPush: z.boolean(),
+  weeklySummary: z.boolean(),
+  weeklySummaryPush: z.boolean(),
+});
+export type DigestsRule = z.infer<typeof digestsRuleSchema>;
+
+export const SETUP_RULE_DEFAULTS: SetupRule = {
+  finishSetup: true,
+  finishSetupFirstHours: 24,
+  finishSetupSecondDays: 3,
+  examCountdown: true,
+  availabilityNudge: true,
+  availabilityFirstDays: 2,
+  availabilitySecondDays: 7,
+  sendAtHour: 9,
+};
+
+export const DIGESTS_RULE_DEFAULTS: DigestsRule = {
+  newPeople: true,
+  newPeopleEmail: false,
+  newExams: true,
+  newExamsPush: false,
+  weeklySummary: true,
+  weeklySummaryPush: false,
+};
+
+/** The ranges the backend accepts for the getting started timings. */
+export const SETUP_RANGES = {
+  finishSetupFirstHours: { min: 12, max: 72 },
+  finishSetupSecondDays: { min: 2, max: 14 },
+  availabilityFirstDays: { min: 1, max: 14 },
+  availabilitySecondDays: { min: 2, max: 30 },
+  sendAtHour: { min: 7, max: 12 },
+} as const;
+
+const NEVER_CHANGED = { updatedAt: null, updatedBy: null };
+
 export const reminderRulesSchema = z.object({
   session: sessionRuleSchema.extend(changedSchema.shape),
   inactivity: inactivityRuleSchema.extend(changedSchema.shape),
   billing: billingRuleSchema,
+  /** Older responses leave the new rules out: their defaults apply. */
+  setup: setupRuleSchema
+    .extend(changedSchema.shape)
+    .default({ ...SETUP_RULE_DEFAULTS, ...NEVER_CHANGED }),
+  digests: digestsRuleSchema
+    .extend(changedSchema.shape)
+    .default({ ...DIGESTS_RULE_DEFAULTS, ...NEVER_CHANGED }),
 });
 export type ReminderRules = z.infer<typeof reminderRulesSchema>;
 
@@ -394,7 +466,12 @@ export const announcementChallengeSchema = z.object({
 });
 export type AnnouncementChallenge = z.infer<typeof announcementChallengeSchema>;
 
-export type RuleSettings = { session: SessionRule; inactivity: InactivityRule };
+export type RuleSettings = {
+  session: SessionRule;
+  inactivity: InactivityRule;
+  setup: SetupRule;
+  digests: DigestsRule;
+};
 export type EditableRuleKey = keyof RuleSettings;
 
 export interface NotificationApi {

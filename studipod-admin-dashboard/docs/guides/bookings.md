@@ -12,8 +12,9 @@ with three pages:
 | **Booking settings** | `/scheduling`        | The rules Sessions follows in the webapp                         |
 
 Each session opens on its own page (`/bookings/<session id>`), and each candidate's profile
-(**Users › a candidate › Sessions**) shows their record, any restriction and their recent
-sessions.
+(**Users › a candidate › Sessions**) shows their record (including "Average rating 4.3 from
+12 ratings" from partners, or "No ratings yet", and how much feedback they gave), any
+restriction and their recent sessions.
 
 Times on these pages are shown in UTC.
 
@@ -33,6 +34,10 @@ Messages between candidates are private. When a candidate cancels, the other peo
 session can see the message they wrote; the admin dashboard only shows the reason they chose
 (for example "Clashes with work"). The one message admins do read is a **dispute**, because
 the candidate writes it to StudiPod.
+
+**Session feedback** is the same: a comment someone leaves when they rate a session is private
+to StudiPod. The partner never sees it; administrators with `bookings.view` do, on the
+session's page.
 
 ## Sessions
 
@@ -62,6 +67,23 @@ timeline of everything that happened. From here, with `bookings.manage`, you can
 - **Reverse no-show**: when someone was marked as a no-show unfairly. Their strike is removed.
 - **Clear late cancellation**: when a late cancellation had a good reason (an emergency, a
   clinical shift that overran). Their strike is removed.
+
+### Feedback
+
+Completed sessions (and any session someone rated) have a **Feedback** card. 15 minutes after
+a session ends, each person who took part is asked to rate it ("Rate your session"; turn it
+off in Notifications › Reminder rules › Session). For each person who answered it shows:
+
+- their rating, from 1 to 5 stars ("4 of 5")
+- the tags they chose: Well prepared, Clear explanations, Good questions, Encouraging,
+  Focused or On time, and Started late, Went off topic, Unprepared or Connection problems
+- whether they would study with the same people again, when they said
+- their comment, exactly as written (private to StudiPod)
+- **Reported a problem** when they also sent a report from the feedback screen. With
+  `moderation.view`, **Open Moderation** goes to the queue, where the report says it came from
+  "Session feedback".
+
+A completed session nobody has rated yet says "No feedback yet". Feedback is read only here.
 
 ## Strikes, disputes and restrictions
 

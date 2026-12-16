@@ -143,15 +143,22 @@ export function SessionSections({
       <RuleSection
         icon={CalendarX}
         title="After a session"
-        description="For people who didn’t join."
+        description="Once the session ends."
         index={1}
       >
         <SwitchField
           label="Send “Missed session”"
-          description="By email, straight after the room closes."
+          description="By email to people who didn’t join, straight after the room closes."
           checked={draft.missedSession}
           disabled={disabled}
           onChange={(value) => set('missedSession', value)}
+        />
+        <SwitchField
+          label="Ask for feedback after a session"
+          description="Sends “Rate your session” 15 minutes after a completed session to each person who took part and hasn’t given feedback."
+          checked={draft.rateSession}
+          disabled={disabled}
+          onChange={(value) => set('rateSession', value)}
         />
       </RuleSection>
       <RuleSection

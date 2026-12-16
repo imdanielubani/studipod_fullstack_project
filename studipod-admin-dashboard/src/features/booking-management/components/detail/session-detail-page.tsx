@@ -33,6 +33,7 @@ import {
   SettingsCard,
 } from '../bookings-ui';
 import { NoteDialog } from '../note-dialog';
+import { FeedbackCard, hasFeedbackSection } from './detail-feedback';
 import { CancellationCard, DisputeCard, PeopleCard } from './detail-people';
 import { ReschedulesCard, TimelineCard } from './detail-timeline';
 
@@ -184,9 +185,10 @@ function SessionDetail({ session }: { session: AdminSessionDetail }) {
               Messages between candidates stay private and aren’t shown here.
             </p>
           </SettingsCard>
-          <TimelineCard timeline={session.timeline} index={1} />
+          {hasFeedbackSection(session) ? <FeedbackCard session={session} index={1} /> : null}
+          <TimelineCard timeline={session.timeline} index={2} />
           {session.reschedules.length > 0 ? (
-            <ReschedulesCard reschedules={session.reschedules} index={2} />
+            <ReschedulesCard reschedules={session.reschedules} index={3} />
           ) : null}
         </div>
 

@@ -40,6 +40,17 @@ export const FIELD_LABELS: Record<string, { label: string; example: string }> = 
     label: 'announcement message',
     example: 'Create a study group for your exam and invite your partners.',
   },
+  groupName: { label: 'group name', example: 'Final FRCA, Sep 2027' },
+  reaction: { label: 'reaction', example: '👍' },
+  examName: { label: 'exam name', example: 'Final FRCA' },
+  examMonth: { label: 'exam month', example: 'March 2027' },
+  days: { label: 'days', example: '30' },
+  newPeople: { label: 'new people', example: '3 new people' },
+  newExams: { label: 'new exams', example: 'Final FRCA and 2 more exams' },
+  weekSummary: {
+    label: 'week summary',
+    example: '2 sessions this week, 1 new partner and 41 days to Final FRCA',
+  },
 };
 
 export const fieldsOf = (keys: ReadonlyArray<string>): TemplateField[] =>
@@ -70,6 +81,313 @@ export type CatalogueEntry = {
   push?: Wording;
   inApp?: Wording;
 };
+
+/** Things people do (event-notification-catalogue.ts in the backend). */
+const EVENT_CATALOGUE: ReadonlyArray<CatalogueEntry> = [
+  {
+    key: 'group.removed',
+    group: 'groups',
+    name: 'Removed from a group',
+    sentWhen: 'An owner, moderator or administrator removes them from a study group',
+    isAlwaysOn: false,
+    emailKey: 'candidate.group-removed',
+    fields: ['firstName', 'groupName', 'link'],
+    push: {
+      title: 'Removed from a study group',
+      body: 'You were removed from {{groupName}}. You can still join other groups.',
+    },
+    inApp: {
+      title: 'Removed from a study group',
+      body: 'You were removed from {{groupName}}. You can still join other groups.',
+    },
+  },
+  {
+    key: 'group.made-moderator',
+    group: 'groups',
+    name: 'Made a moderator',
+    sentWhen: 'The owner makes them a moderator',
+    isAlwaysOn: false,
+    fields: ['firstName', 'groupName', 'link'],
+    push: {
+      title: 'You’re a moderator now',
+      body: 'You’re now a moderator of {{groupName}}. You can invite people and remove members.',
+    },
+    inApp: {
+      title: 'You’re a moderator now',
+      body: 'You’re now a moderator of {{groupName}}. You can invite people and remove members.',
+    },
+  },
+  {
+    key: 'group.no-longer-moderator',
+    group: 'groups',
+    name: 'No longer a moderator',
+    sentWhen: 'The owner makes them a member again',
+    isAlwaysOn: false,
+    fields: ['firstName', 'groupName', 'link'],
+    push: {
+      title: 'You’re no longer a moderator',
+      body: 'You’re a member of {{groupName}} again. Invitations you sent were withdrawn.',
+    },
+    inApp: {
+      title: 'You’re no longer a moderator',
+      body: 'You’re a member of {{groupName}} again. Invitations you sent were withdrawn.',
+    },
+  },
+  {
+    key: 'group.made-owner',
+    group: 'groups',
+    name: 'Made the owner',
+    sentWhen: 'The owner or an administrator hands the group to them',
+    isAlwaysOn: false,
+    emailKey: 'candidate.group-owner',
+    fields: ['firstName', 'groupName', 'link'],
+    push: {
+      title: 'You own a study group now',
+      body: 'You’re now the owner of {{groupName}}. You can edit it, choose moderators and invite people.',
+    },
+    inApp: {
+      title: 'You own a study group now',
+      body: 'You’re now the owner of {{groupName}}. You can edit it, choose moderators and invite people.',
+    },
+  },
+  {
+    key: 'group.deleted',
+    group: 'groups',
+    name: 'Group deleted',
+    sentWhen: 'The owner or an administrator deletes a group they were in',
+    isAlwaysOn: false,
+    emailKey: 'candidate.group-deleted',
+    fields: ['firstName', 'groupName', 'link'],
+    push: {
+      title: 'Study group deleted',
+      body: '{{groupName}} was deleted and its chat is closed.',
+    },
+    inApp: {
+      title: 'Study group deleted',
+      body: '{{groupName}} was deleted and its chat is closed.',
+    },
+  },
+  {
+    key: 'group.member-joined',
+    group: 'groups',
+    name: 'New member',
+    sentWhen:
+      'Someone joins or accepts an invitation, to the owner and moderators. One notice per group each hour',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'groupName', 'count', 'link'],
+    push: { title: 'New member in {{groupName}}', body: '{{partnerName}} joined {{groupName}}.' },
+    inApp: { title: 'New member in {{groupName}}', body: '{{partnerName}} joined {{groupName}}.' },
+  },
+  {
+    key: 'group.mention',
+    group: 'messages',
+    name: 'Mentioned in a group',
+    sentWhen: 'Someone mentions them in a group chat, even when they muted the group',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'groupName', 'messagePreview', 'link'],
+    push: {
+      title: '{{groupName}}',
+      body: '{{partnerName}} mentioned you: {{messagePreview}}',
+    },
+    inApp: {
+      title: '{{partnerName}} mentioned you in {{groupName}}',
+      body: '{{messagePreview}}',
+    },
+  },
+  {
+    key: 'message.reaction',
+    group: 'messages',
+    name: 'Reaction to a message',
+    sentWhen: 'Someone reacts to their message. One notice per message each hour',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'reaction', 'messagePreview', 'count', 'link'],
+    push: { title: '{{partnerName}} reacted {{reaction}}', body: '{{messagePreview}}' },
+    inApp: {
+      title: '{{partnerName}} reacted to your message',
+      body: '{{reaction}} {{messagePreview}}',
+    },
+  },
+  {
+    key: 'session.partner-waiting',
+    group: 'sessions',
+    name: 'Partner waiting in the room',
+    sentWhen: 'About 2 minutes after the start, when their partner is in the room and they aren’t',
+    isAlwaysOn: false,
+    fields: SESSION_FIELDS,
+    push: {
+      title: '{{partnerName}} is waiting for you',
+      body: '{{sessionTitle}} has started and {{partnerName}} is in the room. Join now.',
+    },
+    inApp: {
+      title: '{{partnerName}} is waiting for you',
+      body: '{{sessionTitle}} has started and {{partnerName}} is in the room. Join now.',
+    },
+  },
+  {
+    key: 'partner.request-expiring',
+    group: 'partners',
+    name: 'Partner request expiring',
+    sentWhen: '24 hours before a partner request they haven’t answered expires',
+    isAlwaysOn: false,
+    emailKey: 'candidate.partner-request-expiring',
+    fields: ['firstName', 'partnerName', 'link'],
+    push: {
+      title: 'Partner request expires soon',
+      body: '{{partnerName}}’s request expires tomorrow. Accept or decline it in Find partners.',
+    },
+    inApp: {
+      title: 'Partner request expires soon',
+      body: '{{partnerName}}’s request expires tomorrow. Accept or decline it in Find partners.',
+    },
+  },
+];
+
+/** Scheduled reminders and digests (scheduled-notification-catalogue.ts in the backend). */
+const SCHEDULED_CATALOGUE: ReadonlyArray<CatalogueEntry> = [
+  {
+    key: 'account.finish-setup',
+    group: 'reminders',
+    name: 'Finish setting up',
+    sentWhen: 'About 24 hours and 3 days after sign-up, until the profile is finished',
+    isAlwaysOn: false,
+    emailKey: 'candidate.finish-setup',
+    fields: ['firstName', 'link'],
+    push: {
+      title: 'Finish setting up StudiPod',
+      body: 'Pick up where you left off and start meeting study partners.',
+    },
+    inApp: {
+      title: 'Finish setting up StudiPod',
+      body: 'You’re a few steps from meeting study partners, {{firstName}}. Pick up where you left off.',
+    },
+  },
+  {
+    key: 'exam.countdown',
+    group: 'reminders',
+    name: 'Exam countdown',
+    sentWhen: '30 days and 7 days before the month of an exam they added',
+    isAlwaysOn: false,
+    emailKey: 'candidate.exam-countdown',
+    fields: ['firstName', 'examName', 'examMonth', 'days', 'link'],
+    push: {
+      title: '{{days}} days until {{examMonth}}',
+      body: '{{examName}} is in {{examMonth}}. Plan your study sessions with your partners now.',
+    },
+    inApp: {
+      title: '{{days}} days until {{examMonth}}',
+      body: '{{examName}} is in {{examMonth}}. Plan your study sessions with your partners now.',
+    },
+  },
+  {
+    key: 'exam.tomorrow',
+    group: 'reminders',
+    name: 'Exam month starts tomorrow',
+    sentWhen: 'The day before the month of an exam they added starts',
+    isAlwaysOn: false,
+    fields: ['firstName', 'examName', 'examMonth', 'link'],
+    push: {
+      title: 'Your exam month starts tomorrow',
+      body: '{{examName}} is this month. Keep going: you’re nearly there.',
+    },
+    inApp: {
+      title: 'Your exam month starts tomorrow',
+      body: '{{examName}} is this month. Keep going, {{firstName}}: you’re nearly there.',
+    },
+  },
+  {
+    key: 'exam.request-added',
+    group: 'updates',
+    name: 'Exam request added',
+    sentWhen: 'An administrator adds the exam they asked for with Request it',
+    isAlwaysOn: false,
+    fields: ['firstName', 'examName', 'link'],
+    push: {
+      title: '{{examName}} is on StudiPod',
+      body: 'We added {{examName}}, the exam you asked for. Find partners preparing for it.',
+    },
+    inApp: {
+      title: '{{examName}} is on StudiPod',
+      body: 'We added {{examName}}, the exam you asked for. Find partners preparing for it.',
+    },
+  },
+  {
+    key: 'exam.request-declined',
+    group: 'updates',
+    name: 'Exam request not added',
+    sentWhen: 'An administrator decides not to add the exam they asked for',
+    isAlwaysOn: false,
+    fields: ['firstName', 'examName', 'link'],
+    push: {
+      title: 'About your exam request',
+      body: 'We couldn’t add {{examName}} for now. We emailed you the details.',
+    },
+    inApp: {
+      title: 'About your exam request',
+      body: 'We couldn’t add {{examName}} for now. We emailed you the details.',
+    },
+  },
+  {
+    key: 'account.availability-nudge',
+    group: 'reminders',
+    name: 'Add your study days',
+    sentWhen: '2 days and 7 days after finishing set-up without study days',
+    isAlwaysOn: false,
+    emailKey: 'candidate.availability-nudge',
+    fields: ['firstName', 'link'],
+    push: {
+      title: 'Add your study days',
+      body: 'Partners find you by when you’re free. Add the days and times you can study.',
+    },
+    inApp: {
+      title: 'Add your study days',
+      body: 'Partners find you by when you’re free. Add the days and times you can study.',
+    },
+  },
+  {
+    key: 'partner.new-on-exam',
+    group: 'updates',
+    name: 'New people on your exam',
+    sentWhen: 'At most once a week, when new people start preparing for their exam',
+    isAlwaysOn: false,
+    emailKey: 'candidate.new-people',
+    fields: ['firstName', 'examName', 'newPeople', 'link'],
+    push: {
+      title: 'New people preparing for {{examName}}',
+      body: '{{newPeople}} started preparing for {{examName}}. Say hello in Find partners.',
+    },
+    inApp: {
+      title: 'New people preparing for {{examName}}',
+      body: '{{newPeople}} started preparing for {{examName}}. Say hello in Find partners.',
+    },
+  },
+  {
+    key: 'exam.new-in-directory',
+    group: 'updates',
+    name: 'New in the Exam directory',
+    sentWhen: 'Once a day, when exams are added for their home country',
+    isAlwaysOn: false,
+    fields: ['firstName', 'examName', 'newExams', 'link'],
+    push: {
+      title: 'New in the Exam directory',
+      body: 'Just added for your country: {{newExams}}. See who’s preparing.',
+    },
+    inApp: {
+      title: 'New in the Exam directory',
+      body: 'Just added for your country: {{newExams}}. See who’s preparing.',
+    },
+  },
+  {
+    key: 'account.weekly-summary',
+    group: 'updates',
+    name: 'Weekly summary',
+    sentWhen: 'Monday morning, when there is something new',
+    isAlwaysOn: false,
+    emailKey: 'candidate.weekly-summary',
+    fields: ['firstName', 'weekSummary', 'link'],
+    push: { title: 'Your week on StudiPod', body: '{{weekSummary}}.' },
+    inApp: { title: 'Your week on StudiPod', body: '{{weekSummary}}.' },
+  },
+];
 
 /** The backend catalogue (notification-catalogue.ts), in the order the lists show it. */
 export const CATALOGUE: ReadonlyArray<CatalogueEntry> = [
@@ -168,6 +486,17 @@ export const CATALOGUE: ReadonlyArray<CatalogueEntry> = [
       title: '{{partnerName}} cancelled a session',
       body: '{{sessionTitle}} on {{sessionTime}} won’t go ahead.',
     },
+  },
+  {
+    key: 'session.feedback',
+    group: 'sessions',
+    name: 'Rate your session',
+    sentWhen:
+      '15 minutes after a session you took part in ends, if you haven’t given feedback. Reminder rules › Session can turn it off.',
+    isAlwaysOn: false,
+    fields: SESSION_FIELDS,
+    push: { title: 'Rate your session', body: 'How was your session with {{partnerName}}?' },
+    inApp: { title: 'Rate your session', body: 'How was your session with {{partnerName}}?' },
   },
   {
     key: 'partner.request-received',
@@ -307,6 +636,8 @@ export const CATALOGUE: ReadonlyArray<CatalogueEntry> = [
       body: 'Good luck, {{firstName}}. Plan one last practice session.',
     },
   },
+  ...SCHEDULED_CATALOGUE,
+  ...EVENT_CATALOGUE,
 ];
 
 /** Account emails that already exist and can't be turned off. */
@@ -427,6 +758,7 @@ function refFor(key: string, index: number): { ref: Record<string, string> | nul
       'session.reminder': 'coming up',
       'session.room-open': 'room opened',
       'session.missed': 'missed',
+      'session.feedback': 'ended, feedback asked',
     };
     return {
       ref: { sessionId: `ses_${hex}` },

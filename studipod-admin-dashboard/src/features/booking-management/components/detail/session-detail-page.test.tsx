@@ -98,6 +98,61 @@ describe('SessionDetailPage', () => {
     expect(screen.queryByRole('button', { name: /Reverse no-show|Cancel session/ })).toBeNull();
   });
 
+  it('shows feedback with ratings, tags, study again and the private comment', async () => {
+    renderWithQueries(<SessionDetailPage id="ses_015" />);
+    const card = await screen.findByRole('region', { name: 'Feedback' });
+    expect(within(card).getByText('2 people rated this session.')).toBeTruthy();
+    expect(within(card).getByText(/Comments are private to StudiPod/)).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Sarah Okafor' })).toHaveAttribute(
+      'href',
+      '/users/usr_sarah',
+    );
+    expect(within(card).getByText('5 of 5')).toBeTruthy();
+    expect(within(card).getByText('4 of 5')).toBeTruthy();
+    expect(within(card).getByText('Well prepared')).toBeTruthy();
+    expect(within(card).getByText('Good questions')).toBeTruthy();
+    expect(within(card).getAllByText('Yes')).toHaveLength(2);
+    const comment = within(card).getByText(/flashcards ready for every drug class/);
+    expect(comment.textContent).toContain('\n');
+    expect(comment.className).toContain('whitespace-pre-wrap');
+    expect(within(card).queryByText('Reported a problem')).toBeNull();
+  });
+
+  it('marks feedback that reported a problem and links to Moderation when allowed', async () => {
+    signInWith(['bookings.view', 'moderation.view']);
+    renderWithQueries(<SessionDetailPage id="ses_029" />);
+    const card = await screen.findByRole('region', { name: 'Feedback' });
+    expect(within(card).getByText('Reported a problem')).toBeTruthy();
+    expect(within(card).getAllByText('Connection problems')).toHaveLength(2);
+    expect(within(card).getByText('2 of 5')).toBeTruthy();
+    expect(within(card).getByText('No')).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Open Moderation' })).toHaveAttribute(
+      'href',
+      '/moderation',
+    );
+  });
+
+  it('hides the Moderation link without moderation.view', async () => {
+    signInWith(['bookings.view']);
+    renderWithQueries(<SessionDetailPage id="ses_029" />);
+    const card = await screen.findByRole('region', { name: 'Feedback' });
+    expect(within(card).getByText('Reported a problem')).toBeTruthy();
+    expect(within(card).queryByRole('link', { name: 'Open Moderation' })).toBeNull();
+  });
+
+  it('says when a completed session has no feedback yet', async () => {
+    renderWithQueries(<SessionDetailPage id="ses_026" />);
+    const card = await screen.findByRole('region', { name: 'Feedback' });
+    expect(within(card).getByText('No feedback yet')).toBeTruthy();
+  });
+
+  it('leaves feedback out of sessions that have not happened', async () => {
+    const id = await upcomingId();
+    renderWithQueries(<SessionDetailPage id={id} />);
+    expect(await screen.findByRole('region', { name: 'People' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Feedback' })).toBeNull();
+  });
+
   it('says when the session does not exist', async () => {
     renderWithQueries(<SessionDetailPage id="ses_missing" />);
     expect(await screen.findByText('We couldn’t find this session')).toBeTruthy();

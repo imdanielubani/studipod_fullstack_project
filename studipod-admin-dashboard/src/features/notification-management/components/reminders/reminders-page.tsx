@@ -38,15 +38,20 @@ import {
   NoNotificationsAccess,
 } from '../notifications-ui';
 import { BillingSections, InactivitySections, SessionSections } from './rule-sections';
+import { ScheduleRuleEditor } from './schedule-rule-editor';
 
 const TABS: ReadonlyArray<{ key: ReminderRuleKey; label: string }> = [
   { key: 'session', label: 'Session' },
   { key: 'billing', label: 'Billing' },
   { key: 'inactivity', label: 'Inactivity' },
+  { key: 'setup', label: 'Getting started' },
+  { key: 'digests', label: 'Updates' },
 ];
 
 const tabOf = (value: string | null): ReminderRuleKey =>
-  value === 'billing' || value === 'inactivity' ? value : 'session';
+  value === 'billing' || value === 'inactivity' || value === 'setup' || value === 'digests'
+    ? value
+    : 'session';
 
 /** Notifications › Reminder rules: when StudiPod reminds candidates. */
 export function RemindersPage() {
@@ -59,9 +64,12 @@ export function RemindersPage() {
 
   const latest = (() => {
     if (!rules.data) return null;
-    const dates = [rules.data.session.updatedAt, rules.data.inactivity.updatedAt].filter(
-      (value): value is string => Boolean(value),
-    );
+    const dates = [
+      rules.data.session.updatedAt,
+      rules.data.inactivity.updatedAt,
+      rules.data.setup.updatedAt,
+      rules.data.digests.updatedAt,
+    ].filter((value): value is string => Boolean(value));
     return dates.sort().at(-1) ?? null;
   })();
   const badge = changedBadge(latest);
@@ -120,6 +128,12 @@ export function RemindersPage() {
             </Alert>
             <BillingSections rule={rules.data.billing} />
           </div>
+        ) : tab === 'setup' || tab === 'digests' ? (
+          <ScheduleRuleEditor
+            key={`${tab}:${rules.data[tab].updatedAt ?? 'default'}`}
+            ruleKey={tab}
+            rules={rules.data}
+          />
         ) : (
           <RuleEditor
             key={`${tab}:${rules.data[tab].updatedAt ?? 'default'}`}
@@ -273,8 +287,9 @@ function RuleEditor({
 }
 
 function pickSession(rules: ReminderRules): SessionRule {
-  const { firstBefore, secondBefore, roomOpen, missedSession, ignoreQuietHours } = rules.session;
-  return { firstBefore, secondBefore, roomOpen, missedSession, ignoreQuietHours };
+  const { firstBefore, secondBefore, roomOpen, missedSession, ignoreQuietHours, rateSession } =
+    rules.session;
+  return { firstBefore, secondBefore, roomOpen, missedSession, ignoreQuietHours, rateSession };
 }
 
 function pickInactivity(rules: ReminderRules): InactivityRule {

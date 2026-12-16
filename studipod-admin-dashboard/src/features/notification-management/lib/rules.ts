@@ -1,9 +1,11 @@
 import type {
   BillingRule,
+  DigestsRule,
   FirstBefore,
   InactivityRule,
   SecondBefore,
   SessionRule,
+  SetupRule,
 } from '../api/contract';
 
 /** Minutes before a session for each reminder choice. */
@@ -66,6 +68,7 @@ export function sessionChanges(saved: SessionRule, draft: SessionRule): RuleChan
   const switches: Array<[keyof SessionRule, string]> = [
     ['roomOpen', 'Room is open'],
     ['missedSession', 'Missed session'],
+    ['rateSession', 'Ask for feedback'],
     ['ignoreQuietHours', 'Ignore quiet hours'],
   ];
   for (const [key, label] of switches) {
@@ -122,4 +125,77 @@ export function billingTiming(rule: BillingRule, key: string, fallback: string):
 export function billingSwitch(rule: BillingRule, key: string, fallback: boolean): boolean {
   const value = rule[key];
   return typeof value === 'boolean' ? value : fallback;
+}
+
+// Getting started and Updates (the scheduled reminders and digests).
+
+/** Choices for the getting started timings, all inside the backend's ranges. */
+export const FINISH_SETUP_HOURS = [12, 24, 48, 72] as const;
+export const FINISH_SETUP_DAYS = [2, 3, 5, 7, 14] as const;
+export const AVAILABILITY_FIRST_DAYS = [1, 2, 3, 5, 7] as const;
+export const AVAILABILITY_SECOND_DAYS = [3, 5, 7, 10, 14, 30] as const;
+export const SEND_AT_HOURS = [7, 8, 9, 10, 11, 12] as const;
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+export const hoursAfterLabel = (hours: number) => `${plural(hours, 'hour')} after sign-up`;
+export const daysAfterSignUpLabel = (days: number) => `${plural(days, 'day')} after sign-up`;
+export const daysAfterFinishingLabel = (days: number) => `${plural(days, 'day')} after finishing`;
+export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
+export type SetupProblems = Partial<
+  Record<'finishSetupSecondDays' | 'availabilitySecondDays', string>
+>;
+
+/** Each second reminder must come after its first one (as the backend checks). */
+export function setupProblems(rule: SetupRule): SetupProblems {
+  const problems: SetupProblems = {};
+  if (rule.finishSetupSecondDays * 24 <= rule.finishSetupFirstHours) {
+    problems.finishSetupSecondDays = 'Must be later than the first reminder.';
+  }
+  if (rule.availabilitySecondDays <= rule.availabilityFirstDays) {
+    problems.availabilitySecondDays = 'Must be later than the first reminder.';
+  }
+  return problems;
+}
+
+/** What changed in the getting started rule. */
+export function setupChanges(saved: SetupRule, draft: SetupRule): RuleChange[] {
+  const rows: Array<[keyof SetupRule, string, (value: never) => string]> = [
+    ['finishSetup', 'Finish setting up reminders', onOff],
+    ['finishSetupFirstHours', 'First finish setting up reminder', hoursAfterLabel],
+    ['finishSetupSecondDays', 'Second finish setting up reminder', daysAfterSignUpLabel],
+    ['examCountdown', 'Exam countdown', onOff],
+    ['availabilityNudge', 'Study days reminders', onOff],
+    ['availabilityFirstDays', 'First study days reminder', daysAfterFinishingLabel],
+    ['availabilitySecondDays', 'Second study days reminder', daysAfterFinishingLabel],
+    ['sendAtHour', 'Sent from', hourLabel],
+  ];
+  return changedRows(saved, draft, rows);
+}
+
+/** What changed in the updates rule. */
+export function digestsChanges(saved: DigestsRule, draft: DigestsRule): RuleChange[] {
+  const rows: Array<[keyof DigestsRule, string, (value: never) => string]> = [
+    ['newPeople', 'New people on your exam', onOff],
+    ['newPeopleEmail', 'New people by email', onOff],
+    ['newExams', 'New in the Exam directory', onOff],
+    ['newExamsPush', 'New exams by push', onOff],
+    ['weeklySummary', 'Weekly summary', onOff],
+    ['weeklySummaryPush', 'Weekly summary by push', onOff],
+  ];
+  return changedRows(saved, draft, rows);
+}
+
+function changedRows<T extends Record<string, unknown>>(
+  saved: T,
+  draft: T,
+  rows: Array<[keyof T, string, (value: never) => string]>,
+): RuleChange[] {
+  return rows
+    .filter(([key]) => saved[key] !== draft[key])
+    .map(([key, label, format]) => ({
+      label,
+      from: format(saved[key] as never),
+      to: format(draft[key] as never),
+    }));
 }

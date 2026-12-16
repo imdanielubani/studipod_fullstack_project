@@ -183,15 +183,26 @@ export const useSendAgain = () => {
 
 export type SaveRuleInput =
   | { key: 'session'; settings: RuleSettings['session']; reason?: string }
-  | { key: 'inactivity'; settings: RuleSettings['inactivity']; reason?: string };
+  | { key: 'inactivity'; settings: RuleSettings['inactivity']; reason?: string }
+  | { key: 'setup'; settings: RuleSettings['setup']; reason?: string }
+  | { key: 'digests'; settings: RuleSettings['digests']; reason?: string };
 
 export const useSaveReminderRule = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: SaveRuleInput) =>
-      input.key === 'session'
-        ? (await api()).saveReminderRule('session', input.settings, input.reason)
-        : (await api()).saveReminderRule('inactivity', input.settings, input.reason),
+    mutationFn: async (input: SaveRuleInput) => {
+      const client = await api();
+      switch (input.key) {
+        case 'session':
+          return client.saveReminderRule('session', input.settings, input.reason);
+        case 'inactivity':
+          return client.saveReminderRule('inactivity', input.settings, input.reason);
+        case 'setup':
+          return client.saveReminderRule('setup', input.settings, input.reason);
+        case 'digests':
+          return client.saveReminderRule('digests', input.settings, input.reason);
+      }
+    },
     onSuccess: (rules) => queryClient.setQueryData(notificationKeys.rules(), rules),
   });
 };

@@ -31,6 +31,17 @@ describe('UserSessionsTab', () => {
     expect(links[0]).toHaveAttribute('href', expect.stringMatching(/^\/bookings\/ses_/));
   });
 
+  it('shows the average rating partners gave', async () => {
+    renderWithQueries(<UserSessionsTab userId={MOCK_CANDIDATES.emily.id} />);
+    expect(await screen.findByText('Average rating 4.0 from 2 ratings')).toBeTruthy();
+    expect(screen.getByText('Feedback given')).toBeTruthy();
+  });
+
+  it('says when nobody has rated them yet', async () => {
+    renderWithQueries(<UserSessionsTab userId={MOCK_CANDIDATES.kwame.id} />);
+    expect(await screen.findByText('No ratings yet')).toBeTruthy();
+  });
+
   it('offers a retry when it cannot load', async () => {
     vi.spyOn(api, 'getUserSessions').mockRejectedValue(new Error('offline'));
     renderWithQueries(<UserSessionsTab userId="usr_x" />);

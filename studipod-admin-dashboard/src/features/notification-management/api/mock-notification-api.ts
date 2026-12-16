@@ -1,21 +1,26 @@
 import { ApiError } from '@/services/http/api-error';
 
-import { reminderOrderProblem } from '../lib/rules';
+import { reminderOrderProblem, setupProblems } from '../lib/rules';
 
 import {
   DELIVERIES_PAGE_SIZE,
+  DIGESTS_RULE_DEFAULTS,
   NOTIFICATION_ERROR_CODES as CODES,
   NOTIFICATION_LIMITS,
+  SETUP_RANGES,
+  SETUP_RULE_DEFAULTS,
   TEMPLATES_PAGE_SIZE,
   type AdminRef,
   type Channel,
   type DeliveryDetail,
   type DeliveryRow,
+  type DigestsRule,
   type EditableChannel,
   type InactivityRule,
   type NotificationApi,
   type ReminderRules,
   type SessionRule,
+  type SetupRule,
   type TemplateDetail,
   type TemplateRow,
 } from './contract';
@@ -49,6 +54,25 @@ const STRAY_BRACE = /[{}]/;
 
 function fail(status: number, code: string, message: string, meta: object = {}): never {
   throw new ApiError({ status, code, message, requestId: 'mock_req', meta: { ...meta } });
+}
+
+/** Like the backend: whole numbers in range, and each second reminder after its first. */
+function checkSetupRule(rule: SetupRule): SetupRule {
+  for (const [field, range] of Object.entries(SETUP_RANGES)) {
+    const value = rule[field as keyof typeof SETUP_RANGES];
+    if (!Number.isInteger(value) || value < range.min || value > range.max) {
+      fail(400, CODES.validation, 'Some settings are missing or invalid.', {
+        field: `settings.${field}`,
+      });
+    }
+  }
+  const [orderField] = Object.keys(setupProblems(rule));
+  if (orderField) {
+    fail(400, CODES.reminderOrder, 'The second reminder must come after the first one.', {
+      field: orderField,
+    });
+  }
+  return rule;
 }
 
 function requireReason(reason: string | undefined): string {
@@ -120,19 +144,29 @@ export function createMockNotificationApi({
   const now = Date.now();
   const states = new Map<string, ChannelState>();
   const deliveries = seedDeliveries(now);
-  const rules: { session: SessionRule; inactivity: InactivityRule } = {
+  const rules: {
+    session: SessionRule;
+    inactivity: InactivityRule;
+    setup: SetupRule;
+    digests: DigestsRule;
+  } = {
+    setup: { ...SETUP_RULE_DEFAULTS },
+    digests: { ...DIGESTS_RULE_DEFAULTS },
     session: {
       firstBefore: '24h',
       secondBefore: '1h',
       roomOpen: true,
       missedSession: true,
       ignoreQuietHours: true,
+      rateSession: true,
     },
     inactivity: { comeBack: false, comeBackAfterDays: 14, examDays: false },
   };
   const ruleChanges = {
     session: { updatedAt: new Date(now - 53 * DAY_MS).toISOString(), updatedBy: KEMI },
     inactivity: { updatedAt: null as string | null, updatedBy: null as AdminRef | null },
+    setup: { updatedAt: null as string | null, updatedBy: null as AdminRef | null },
+    digests: { updatedAt: null as string | null, updatedBy: null as AdminRef | null },
   };
   // A few messages were changed earlier.
   states.set(stateKey('email', 'candidate.session-booked'), {
@@ -264,6 +298,8 @@ export function createMockNotificationApi({
   const rulesView = (): ReminderRules => ({
     session: { ...rules.session, ...ruleChanges.session },
     inactivity: { ...rules.inactivity, ...ruleChanges.inactivity },
+    setup: { ...rules.setup, ...ruleChanges.setup },
+    digests: { ...rules.digests, ...ruleChanges.digests },
     billing: {
       isLive: false,
       monthlyBefore: '3d',
@@ -401,6 +437,10 @@ export function createMockNotificationApi({
           fail(400, CODES.reminderOrder, 'The second reminder must come after the first.');
         }
         rules.session = { ...session };
+      } else if (key === 'setup') {
+        rules.setup = checkSetupRule({ ...rules.setup, ...(settings as SetupRule) });
+      } else if (key === 'digests') {
+        rules.digests = { ...rules.digests, ...(settings as DigestsRule) };
       } else {
         rules.inactivity = { ...(settings as InactivityRule) };
       }

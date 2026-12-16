@@ -102,7 +102,14 @@ describe('reminder rules', () => {
     roomOpen: true,
     missedSession: true,
     ignoreQuietHours: true,
+    rateSession: true,
   };
+
+  it('lists turning off feedback requests', () => {
+    expect(sessionChanges(saved, { ...saved, rateSession: false })).toEqual([
+      { label: 'Ask for feedback', from: 'On', to: 'Off' },
+    ]);
+  });
 
   it('lists what changed', () => {
     expect(

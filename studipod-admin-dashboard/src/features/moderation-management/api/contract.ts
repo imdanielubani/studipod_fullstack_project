@@ -13,7 +13,8 @@ const enc = encodeURIComponent;
 export const CASE_KINDS = ['messages', 'user'] as const;
 
 /** Where a report was made. `groups`: messages reported from a study group's chat. */
-export const REPORT_SOURCES = ['partners', 'messages', 'groups', 'admin'] as const;
+/** Where a report was made; 'sessions' is the session feedback screen. */
+export const REPORT_SOURCES = ['partners', 'messages', 'groups', 'sessions', 'admin'] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 export type CaseKind = (typeof CASE_KINDS)[number];
 

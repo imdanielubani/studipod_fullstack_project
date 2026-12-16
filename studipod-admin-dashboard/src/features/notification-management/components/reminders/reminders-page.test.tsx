@@ -84,6 +84,30 @@ describe('RemindersPage', () => {
     expect(screen.queryByText(/unsaved change/)).toBeNull();
   });
 
+  it('turns off asking for feedback after a session', async () => {
+    const save = vi.spyOn(api, 'saveReminderRule');
+    renderWithQueries(<RemindersPage />);
+    const ask = await screen.findByRole('switch', { name: 'Ask for feedback after a session' });
+    expect(ask).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(ask);
+    expect(screen.getByText('1 unsaved change')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review & save' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Review 1 change' });
+    expect(within(dialog).getByText('Ask for feedback')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Reason (required)'), {
+      target: { value: 'Too many notifications' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        'session',
+        expect.objectContaining({ rateSession: false }),
+        'Too many notifications',
+      ),
+    );
+  });
+
   it('discards changes', async () => {
     renderWithQueries(<RemindersPage />);
     const first = (await screen.findByLabelText('First reminder')) as HTMLSelectElement;

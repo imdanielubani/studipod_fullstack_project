@@ -60,8 +60,8 @@ Overdue and escalated reports come first, then by severity, then by due time. Us
 
 ## A report
 
-Reports come from Find partners, Messages and the chats of **Study groups**; each report on a
-case says where it was made. A report from a group chat names the group on the Evidence tab
+Reports come from Find partners, Messages, the chats of **Study groups** and the session
+feedback screen ("Session feedback"); each report on a case says where it was made. A report from a group chat names the group on the Evidence tab
 ("From study group" and its name, with how many reports came from its chat). With
 `groups.view` the name links to the group's page; without it, it's plain text. A group's page
 (**Study groups › a group › Chat reports**) links back to the cases about its chat.

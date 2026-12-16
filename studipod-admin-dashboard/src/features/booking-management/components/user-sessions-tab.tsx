@@ -12,6 +12,7 @@ import { Facts, ProfileCard } from '@/features/user-management/components/profil
 import type { UserSessions } from '../api/contract';
 import { useUserSessions } from '../api/queries';
 import {
+  averageRatingLine,
   formatCount,
   formatDay,
   formatMinutes,
@@ -82,6 +83,11 @@ function SessionsDetails({ data }: { data: UserSessions }) {
                   </span>
                 ),
               },
+              {
+                label: 'Partner ratings',
+                value: averageRatingLine(totals.averageRating, totals.feedbackReceived),
+              },
+              { label: 'Feedback given', value: formatCount(totals.feedbackGiven) },
             ]}
           />
         </ProfileCard>
@@ -138,7 +144,7 @@ function SessionsTabSkeleton() {
       <p role="status" className="sr-only">
         Loading their sessions…
       </p>
-      {[6, 4].map((rows, key) => (
+      {[8, 4].map((rows, key) => (
         <div
           key={key}
           className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 shadow-elevation-sm"

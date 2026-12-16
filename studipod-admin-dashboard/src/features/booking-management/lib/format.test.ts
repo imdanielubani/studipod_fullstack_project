@@ -4,11 +4,13 @@ import { ApiError } from '@/services/http/api-error';
 
 import { DEFAULT_SETTINGS } from '../api/mock-bookings-api';
 import {
+  averageRatingLine,
   formatMinutes,
   formatSlot,
   normaliseSettings,
   sameSettings,
   serverErrors,
+  ratingLabel,
   sessionBadge,
   settingsErrors,
 } from './format';
@@ -108,5 +110,14 @@ describe('settings validation', () => {
     expect(sameSettings({ ...DEFAULT_SETTINGS, weeklyBookingLimit: 3 }, DEFAULT_SETTINGS)).toBe(
       false,
     );
+  });
+});
+
+describe('feedback formatting', () => {
+  it('describes ratings in words', () => {
+    expect(ratingLabel(4)).toBe('4 of 5');
+    expect(averageRatingLine(4.3, 12)).toBe('Average rating 4.3 from 12 ratings');
+    expect(averageRatingLine(5, 1)).toBe('Average rating 5.0 from 1 rating');
+    expect(averageRatingLine(null, 0)).toBe('No ratings yet');
   });
 });

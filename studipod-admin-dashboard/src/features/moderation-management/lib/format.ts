@@ -71,6 +71,7 @@ export const REPORT_SOURCE_LABELS: Record<ReportSource, string> = {
   partners: 'Find partners',
   messages: 'Messages',
   groups: 'Study groups',
+  sessions: 'Session feedback',
   admin: 'Opened by an admin',
 };
 

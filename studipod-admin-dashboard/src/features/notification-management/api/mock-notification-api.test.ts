@@ -27,7 +27,9 @@ describe('createMockNotificationApi templates', () => {
     const push = await api.listTemplates({ channel: 'push', search: '', page: 1 });
     const inApp = await api.listTemplates({ channel: 'inApp', search: '', page: 2 });
     expect(email.items).toHaveLength(8);
-    expect(email.total).toBeGreaterThan(push.total);
+    // More than one page of each: account emails, reminders and updates included.
+    expect(email.total).toBeGreaterThan(8);
+    expect(push.total).toBeGreaterThan(8);
     expect(push.items.every((row) => row.channel === 'push')).toBe(true);
     expect(inApp.items.some((row) => row.isAlwaysOn)).toBe(true);
     const second = await api.listTemplates({ channel: 'email', search: '', page: 2 });
@@ -35,8 +37,21 @@ describe('createMockNotificationApi templates', () => {
   });
 
   it('searches by name', async () => {
-    const page = await api.listTemplates({ channel: 'push', search: 'moved', page: 1 });
+    const page = await api.listTemplates({ channel: 'push', search: 'session moved', page: 1 });
     expect(page.items.map((row) => row.name)).toEqual(['Session moved']);
+  });
+
+  it('lists “Rate your session” for push and in-app only', async () => {
+    const push = await api.listTemplates({ channel: 'push', search: 'rate your', page: 1 });
+    expect(push.items.map((row) => row.key)).toEqual(['session.feedback']);
+    const email = await api.listTemplates({ channel: 'email', search: 'rate your', page: 1 });
+    expect(email.items).toHaveLength(0);
+    const detail = await api.getTemplate('inApp', 'session.feedback');
+    expect(detail).toMatchObject({
+      group: 'sessions',
+      title: 'Rate your session',
+      body: 'How was your session with {{partnerName}}?',
+    });
   });
 
   it('turns a message off and on, and keeps always-on messages on', async () => {
@@ -152,6 +167,7 @@ describe('createMockNotificationApi reminder rules', () => {
       roomOpen: false,
       missedSession: true,
       ignoreQuietHours: true,
+      rateSession: false,
     } as const;
 
     const noReason = await errorOf(api.saveReminderRule('session', settings, undefined));
@@ -159,6 +175,7 @@ describe('createMockNotificationApi reminder rules', () => {
     const saved = await api.saveReminderRule('session', settings, 'Later second reminder');
     expect(saved.session).toMatchObject({
       secondBefore: '30m',
+      rateSession: false,
       updatedBy: { name: 'Daniel Ubani' },
     });
   });
@@ -186,10 +203,15 @@ describe('createMockNotificationApi push setup and new messages', () => {
 
   it('lists the partner and announcement messages with their groups and email templates', async () => {
     const push = await api.listTemplates({ channel: 'push', search: 'partner', page: 1 });
-    expect(push.items.map((row) => [row.name, row.group])).toEqual([
-      ['Partner request', 'partners'],
-      ['Partner request accepted', 'partners'],
-    ]);
+    expect(push.items.map((row) => [row.name, row.group])).toEqual(
+      expect.arrayContaining([
+        ['Partner request', 'partners'],
+        ['Partner request accepted', 'partners'],
+        ['Partner request expiring', 'partners'],
+        ['Partner waiting in the room', 'sessions'],
+      ]),
+    );
+    expect(push.items).toHaveLength(4);
     const email = await api.listTemplates({ channel: 'email', search: 'announcement', page: 1 });
     expect(email.items[0]).toMatchObject({ key: 'candidate.announcement', group: 'announcements' });
     const detail = await api.getTemplate('inApp', 'account.announcement');
@@ -315,5 +337,21 @@ describe('createMockNotificationApi announcements', () => {
     const sent = await noPush.confirmAnnouncement(challenge.challengeId, '123456');
     expect(sent.push).toBe(false);
     expect((await noPush.listAnnouncements(1)).pushAvailable).toBe(false);
+  });
+});
+
+describe('createMockNotificationApi notices about things people do', () => {
+  it('lists the study group messages under Study groups with their emails', async () => {
+    const removed = await api.getTemplate('push', 'group.removed');
+    expect(removed).toMatchObject({ group: 'groups', title: 'Removed from a study group' });
+    expect(removed.fields.map((field) => field.key)).toContain('groupName');
+    const reaction = await api.getTemplate('inApp', 'message.reaction');
+    expect(reaction.fields.map((field) => field.key)).toContain('reaction');
+    const email = await api.listTemplates({ channel: 'email', search: 'group', page: 1 });
+    expect(email.items.map((row) => row.name)).toEqual(
+      expect.arrayContaining(['Removed from a group', 'Made the owner', 'Group deleted']),
+    );
+    const mention = await api.listTemplates({ channel: 'email', search: 'mentioned', page: 1 });
+    expect(mention.items).toHaveLength(0);
   });
 });

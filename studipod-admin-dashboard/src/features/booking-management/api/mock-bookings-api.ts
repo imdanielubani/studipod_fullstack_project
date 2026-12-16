@@ -23,6 +23,7 @@ import {
   type TimelineEntry,
   type Visibility,
 } from './contract';
+import { feedbackFor, feedbackTotals } from './mock-session-feedback';
 
 /**
  * Development-only bookings API (NEXT_PUBLIC_AUTH_MOCK=true). Data lives in memory for
@@ -574,13 +575,21 @@ function build(seed: Seed, index: number): MockSession {
     timeline,
     reschedules,
     dispute: null,
+    feedback: [],
   };
 }
 
-const summaryOf = ({ timeline, reschedules, dispute, ...session }: MockSession): AdminSession => {
+const summaryOf = ({
+  timeline,
+  reschedules,
+  dispute,
+  feedback,
+  ...session
+}: MockSession): AdminSession => {
   void timeline;
   void reschedules;
   void dispute;
+  void feedback;
   return session;
 };
 
@@ -705,7 +714,10 @@ function summarise(sessions: MockSession[], query: ActivityQuery): BookingSummar
 }
 
 export function createMockBookingsApi({ latencyMs = LATENCY_MS } = {}): BookingsApi {
-  const sessions: MockSession[] = SEEDS.map(build);
+  const sessions: MockSession[] = SEEDS.map(build).map((session) => ({
+    ...session,
+    feedback: feedbackFor(session),
+  }));
   let settings: BookingSettings = structuredClone(DEFAULT_SETTINGS);
   let updatedAt: string | null = null;
   const restrictions = new Map<string, Restriction>([
@@ -988,6 +1000,7 @@ export function createMockBookingsApi({ latencyMs = LATENCY_MS } = {}): Bookings
           minutesPractised: theirs
             .filter((s) => s.status === 'completed')
             .reduce((sum, s) => sum + s.minutes, 0),
+          ...feedbackTotals(sessions, id),
         },
         restriction: restriction && Date.parse(restriction.until) > NOW ? restriction : null,
         recent: [...theirs]

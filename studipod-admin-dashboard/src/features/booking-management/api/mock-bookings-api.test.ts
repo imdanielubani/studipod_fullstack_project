@@ -125,6 +125,32 @@ describe('mock bookings api', () => {
     expect(summary.totals.cancelRate).toBeLessThanOrEqual(1);
   });
 
+  it('has feedback only on completed sessions, with private comments', async () => {
+    const api = make();
+    const history = (await api.listSessions(query('history'))).items;
+    const details = await Promise.all(history.map((s) => api.getSession(s.id)));
+    const rated = details.filter((s) => s.feedback.length > 0);
+    expect(rated.length).toBeGreaterThan(0);
+    expect(rated.every((s) => s.status === 'completed')).toBe(true);
+    expect(details.some((s) => s.status === 'completed' && s.feedback.length === 0)).toBe(true);
+    const all = rated.flatMap((s) => s.feedback);
+    expect(all.every((f) => f.rating >= 1 && f.rating <= 5)).toBe(true);
+    expect(all.every((f) => f.author.email.includes('***@'))).toBe(true);
+    expect(all.some((f) => f.reported)).toBe(true);
+    expect(all.some((f) => f.author.fullName === 'Sarah Okafor')).toBe(true);
+    // The list never carries feedback.
+    expect(history.every((s) => !('feedback' in s))).toBe(true);
+  });
+
+  it('totals the ratings partners gave and the feedback someone gave', async () => {
+    const api = make();
+    const emily = await api.getUserSessions(MOCK_CANDIDATES.emily.id);
+    // Chidi Nwosu 5, Amara Obi 3, Sarah Okafor gave none.
+    expect(emily.totals).toMatchObject({ feedbackReceived: 2, averageRating: 4, feedbackGiven: 3 });
+    const kwame = await api.getUserSessions(MOCK_CANDIDATES.kwame.id);
+    expect(kwame.totals).toMatchObject({ feedbackReceived: 0, averageRating: null });
+  });
+
   it('answers 404 for an unknown session', async () => {
     const error = await make()
       .getSession('ses_missing')

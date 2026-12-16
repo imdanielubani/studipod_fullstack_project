@@ -7,6 +7,7 @@ import {
   type BookingSettings,
   type CancelReason,
   type DisputeStatus,
+  type FeedbackTag,
   type SessionKind,
   type SessionStatus,
   type SessionTab,
@@ -294,4 +295,26 @@ export const sameSettings = (a: BookingSettings, b: BookingSettings) =>
 /** A reference to quote to support, when the server sent one. */
 export function referenceOf(error: unknown): string | null {
   return isApiError(error) ? (error.requestId ?? null) : null;
+}
+
+export const FEEDBACK_TAG_LABELS: Record<FeedbackTag, string> = {
+  wellPrepared: 'Well prepared',
+  clearExplanations: 'Clear explanations',
+  goodQuestions: 'Good questions',
+  encouraging: 'Encouraging',
+  focused: 'Focused',
+  onTime: 'On time',
+  startedLate: 'Started late',
+  offTopic: 'Went off topic',
+  unprepared: 'Unprepared',
+  connectionProblems: 'Connection problems',
+};
+
+/** "4 of 5", for screen readers and the rating's text. */
+export const ratingLabel = (rating: number) => `${rating} of 5`;
+
+/** "Average rating 4.3 from 12 ratings", or "No ratings yet". */
+export function averageRatingLine(average: number | null, count: number): string {
+  if (average === null || count === 0) return 'No ratings yet';
+  return `Average rating ${average.toFixed(1)} from ${plural(count, 'rating')}`;
 }
