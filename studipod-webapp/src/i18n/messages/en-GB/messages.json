@@ -364,7 +364,7 @@
       "deleteTitle": "Delete this message request?",
       "deleteBody": "It will disappear for you. {firstName} won’t be told.",
       "blockTitle": "Delete and block {name}?",
-      "blockBody": "The request disappears and {firstName} can’t message you or find you again. You can unblock them in Settings → Blocked users.",
+      "blockBody": "The request disappears and {firstName} can’t message you or find you again. {firstName} isn’t told. The StudiPod team is let know so they can check for problems. You can unblock them in Settings → Blocked users.",
       "deleteConfirm": "Delete request",
       "blockConfirm": "Delete and block"
     },

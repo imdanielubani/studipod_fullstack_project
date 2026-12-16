@@ -70,7 +70,9 @@ partners as unavailable. The unit tests bring their own people in
   shows each one under "Why you match". Profession and educational level are never part of
   the score, the reasons or the filters: they show on cards and profiles only as who someone
   is (when they share them). An older API's `profession` factor is dropped when read.
-- Requests expire after 7 days. Declining is private, and so are removing and blocking.
+- Requests expire after 7 days. Declining and removing are private. Blocking is private from
+  the other person (they aren't told), but the StudiPod team is let know so they can check for
+  problems: each block reaches admin Moderation, never naming who blocked.
 - Messaging unlocks once connected. A connected partner's profile shows "Connected since…"
   with Message and Book a session instead of Connect.
 - Blocking hides both people from each other and cancels upcoming sessions.
@@ -199,4 +201,3 @@ it stops or becomes a plain fade with reduced motion.
 ## Open questions
 
 - The free plan's weekly request limit (5 is an example).
-- Whether blocking is reported to the admin team.

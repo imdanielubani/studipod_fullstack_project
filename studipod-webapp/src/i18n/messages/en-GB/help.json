@@ -231,16 +231,16 @@
       "block-report": {
         "title": "Block or report someone",
         "summary": "From their profile, a message or a session…",
-        "updated": "Nov 2026",
+        "updated": "Dec 2026",
         "minutes": 1,
         "sections": [
           {
             "title": "Block",
-            "body": "Choose Block on their profile, a message or a session. They can’t find you, message you or send you requests, and they aren’t told."
+            "body": "Choose Block on their profile, a message or a session. They can’t find you, message you or send you requests. They aren’t told who blocked them, or that anyone did. The StudiPod team is let know so they can check for problems."
           },
           {
             "title": "Report",
-            "body": "Choose Report to send it straight to our safety team. Unblocking someone later never removes your report."
+            "body": "Choose Report to send it straight to our safety team. If you also block them, the team gets one alert, not two. Unblocking someone later never removes your report."
           }
         ]
       },

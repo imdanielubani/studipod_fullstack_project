@@ -118,7 +118,8 @@ sender ("Message request sent"). They can't write again, or send files, until yo
 - **Accept:** the conversation moves to All and both of you can write as normal. Once the
   last request is accepted or deleted, the list goes back to the conversations.
 - **Delete:** it disappears for you; the sender isn't told. **Delete and block** blocks them
-  too.
+  too; they still aren't told, and the StudiPod team is let know so they can check for
+  problems. A report with **Also block** reaches the team once, not twice.
 - Each person can send up to 10 requests a day; the limit says when they can try again.
 - Strangers don't see each other's online status while a request waits.
 - If both of you opened a conversation, it's accepted straight away.

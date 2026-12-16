@@ -251,7 +251,7 @@
     },
     "block": {
       "title": "Block {name}?",
-      "body": "{firstName} won’t be able to find you, message you or invite you, and you won’t see each other in Discover. Any upcoming sessions with {firstName} are cancelled. {firstName} isn’t told.",
+      "body": "{firstName} won’t be able to find you, message you or invite you, and you won’t see each other in Discover. Any upcoming sessions with {firstName} are cancelled. {firstName} isn’t told. The StudiPod team is let know so they can check for problems.",
       "note": "You can unblock people in Settings → Blocked users.",
       "confirm": "Block",
       "doneTitle": "{name} blocked",

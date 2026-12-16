@@ -34,7 +34,9 @@ screenshot only previews in the browser.
 - Hiding your online status also hides everyone else's from you.
 - Essential cookies are always on; Analytics is off until turned on. The Analytics switch in
   Privacy and in Cookie settings is the same setting, remembered in this browser.
-- Blocked people aren't told; unblocking keeps any report with the safety team.
+- Blocked people aren't told. Each block lets the StudiPod team know so they can check for
+  problems (it reaches admin Moderation, never naming who blocked). Unblocking keeps any report,
+  and the note of the block, with the team.
 - A copy of your data can be asked for once a day. It is usually emailed within minutes and
   the link lasts 7 days.
 - Deleting cancels upcoming sessions; data is removed after 30 days, and logging in before

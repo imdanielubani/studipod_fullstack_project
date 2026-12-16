@@ -18,7 +18,8 @@ import { SettingsCard, useSettingsToast } from '../settings-ui';
 
 /**
  * Blocked users (design "Settings — blocked users"): everyone you've blocked, with Unblock.
- * Blocked people aren't told, and unblocking never removes a report.
+ * Blocked people aren't told; the StudiPod team is let know (Moderation). Unblocking never
+ * removes a report or that note.
  */
 export function BlockedUsers({ preview }: { preview: SettingsPreview }) {
   const t = useTranslations('Settings.Blocked');

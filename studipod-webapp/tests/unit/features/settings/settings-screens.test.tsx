@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as PartnersApiModule from '@/features/matching/api';
+import { BlockPartnerDialog } from '@/features/matching/components/my-partners/partner-dialogs';
 import { BlockedUsers } from '@/features/settings/components/sections/blocked-users';
 import { DeleteAccount } from '@/features/settings/components/sections/delete-account';
 import { PrivacySettings } from '@/features/settings/components/sections/privacy-settings';
@@ -106,13 +107,39 @@ describe('Blocked users', () => {
     expect(await screen.findByText('Lucas Moreau')).toBeTruthy();
     expect(screen.getByText(/from Find partners/)).toBeTruthy();
     expect(screen.getByText(/from Messages/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Blocked people can’t find you, message you or send you requests. They aren’t told. The StudiPod team is let know so they can check for problems.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says in the block popup that they aren’t told and the StudiPod team is let know', () => {
+    renderWithIntl(
+      <BlockPartnerDialog
+        partner={{ id: 'p1', name: 'Kwame Mensah', firstName: 'Kwame' }}
+        onCancel={() => {}}
+        onConfirm={() => {}}
+      />,
+    );
+    const dialog = screen.getByRole('alertdialog', { name: 'Block Kwame Mensah?' });
+    expect(
+      within(dialog).getByText(
+        /Kwame isn’t told\. The StudiPod team is let know so they can check for problems\./,
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/—/)).toBeNull();
   });
 
   it('unblocks someone and says any report is kept', async () => {
     renderWithIntl(<BlockedUsers preview="default" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Unblock Lucas Moreau' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Unblock Lucas Moreau?' });
-    expect(within(dialog).getByText(/Any report you sent stays with our team\./)).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        /Any report you sent stays with our team, and so does the note that you blocked them\./,
+      ),
+    ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unblock' }));
     await waitFor(() => expect(lastToast()?.title).toBe('Lucas Moreau unblocked'));
     expect(screen.queryByText('Lucas Moreau')).toBeNull();
