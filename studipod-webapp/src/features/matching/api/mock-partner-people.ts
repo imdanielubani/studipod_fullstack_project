@@ -272,7 +272,6 @@ const FACTOR_KEYS: readonly FactorKey[] = [
   'availability',
   'subjects',
   'weakAreas',
-  'profession',
   'timezone',
 ];
 

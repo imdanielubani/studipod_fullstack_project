@@ -129,7 +129,7 @@ describe('FindingPartnersView', () => {
     expect(screen.getByRole('heading', { name: 'Finding your study partners…' })).toBeTruthy();
     expect(await screen.findByText('Matching Final FRCA candidates')).toBeTruthy();
     expect(screen.getByText('Comparing timezones and exam dates')).toBeTruthy();
-    expect(screen.getByText('Ranking by profession, subjects and exam dates')).toBeTruthy();
+    expect(screen.getByText('Ranking by subjects, weak areas and exam dates')).toBeTruthy();
     expect(screen.getByText('This usually takes a few seconds.')).toBeTruthy();
     // The first line is in progress before anything is ticked.
     expect(screen.getByText('(in progress)')).toBeTruthy();

@@ -566,8 +566,8 @@
       "Privacy": {
         "shortTitle": "The short version",
         "short": {
-          "matching": "We use your profile, exams and availability to match you with partners.",
-          "partners": "Partners see your first name, last initial, profession, educational level and exam, but never your email.",
+          "matching": "We use your exams, subjects and availability to match you with partners.",
+          "partners": "Partners see your full name, profession, educational level and exams, but never your email.",
           "notes": "Your private notes are only visible to you.",
           "calls": "Video calls are not recorded.",
           "control": "You can download or delete your data at any time in Settings."

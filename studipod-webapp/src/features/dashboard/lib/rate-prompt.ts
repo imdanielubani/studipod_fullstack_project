@@ -2,8 +2,8 @@ import type { PastSession } from '@/features/sessions/lib/sample-sessions';
 
 /**
  * Home's "How was your session with …?" prompt. It asks about the most recent completed
- * session whose feedback is still open (History is newest first), and goes once the rating
- * is given or feedback closes. Its X hides that session's prompt on this device only: a flag
+ * session whose feedback is still open and that wasn't put away (History is newest first), and
+ * goes once the rating is given or feedback closes. Its X hides that session's prompt on this device only: a flag
  * per session id in `localStorage` (`studipod.home.rateDismissed.<session id>`); nothing
  * personal is stored.
  */
@@ -17,11 +17,21 @@ export function rateDismissedKey(sessionId: string): string {
   return `${KEY_PREFIX}${sessionId}`;
 }
 
-/** The session to ask about: the newest completed one with feedback still open, else none. */
-export function sessionToRate(history: readonly PastSession[]): PastSession | null {
+/**
+ * The session to ask about: the newest completed one with feedback still open that wasn't put
+ * away, else none. Putting the newest away moves on to the next most recent one still open.
+ */
+export function sessionToRate(
+  history: readonly PastSession[],
+  isDismissed: (sessionId: string) => boolean = () => false,
+): PastSession | null {
   return (
-    history.find((entry) => entry.outcome === 'completed' && entry.feedback?.status === 'open') ??
-    null
+    history.find(
+      (entry) =>
+        entry.outcome === 'completed' &&
+        entry.feedback?.status === 'open' &&
+        !isDismissed(entry.id),
+    ) ?? null
   );
 }
 

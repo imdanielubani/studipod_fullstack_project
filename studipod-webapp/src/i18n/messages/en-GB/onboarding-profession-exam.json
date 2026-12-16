@@ -1,7 +1,7 @@
 {
   "Profession": {
     "title": "What’s your profession?",
-    "subtitle": "Choose a category, then your profession. We use it to match you with people in a similar field.",
+    "subtitle": "Choose a category, then your profession. It shows on your profile so partners know who you are. Matching is by exam.",
     "categoryLabel": "Category",
     "categoryPlaceholder": "Choose a category",
     "categorySheetTitle": "Choose your category",

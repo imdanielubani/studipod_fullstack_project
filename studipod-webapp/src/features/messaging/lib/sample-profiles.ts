@@ -11,7 +11,6 @@ const FACTORS: CandidateProfile['factors'] = [
   { key: 'availability', score: 80, detail: '4 exam days in common' },
   { key: 'subjects', score: 80, detail: '4 subjects in common' },
   { key: 'weakAreas', score: 70, detail: 'Strong in Physics, your weak area' },
-  { key: 'profession', score: 100, detail: 'Same profession' },
   { key: 'timezone', score: 100, detail: 'Same timezone (GMT+0)' },
 ];
 

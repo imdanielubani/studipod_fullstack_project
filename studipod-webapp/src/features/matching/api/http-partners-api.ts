@@ -14,6 +14,8 @@ import {
   type CandidateProfile,
   type DiscoverPage,
   type DiscoverQuery,
+  type FactorKey,
+  type MatchFactor,
   type Partner,
   type PartnerRequests,
   type PartnersApi,
@@ -21,6 +23,9 @@ import {
   type ReceivedRequest,
   type SentRequest,
 } from './contract';
+
+const isFactorKey = (key: string): key is FactorKey =>
+  (FACTOR_KEYS as readonly string[]).includes(key);
 
 /** Find partners routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
 export const PARTNERS_ENDPOINTS = {
@@ -89,7 +94,10 @@ const profileSchema = cardSchema.extend({
   about: z.string().nullable(),
   subjects: z.array(z.string()),
   weakAreas: z.array(z.string()),
-  factors: z.array(z.object({ key: z.enum(FACTOR_KEYS), score: z.number(), detail: z.string() })),
+  // Factors this app doesn't know (such as the retired `profession` from an older API) are dropped.
+  factors: z
+    .array(z.object({ key: z.string(), score: z.number(), detail: z.string() }))
+    .transform((list) => list.filter((factor): factor is MatchFactor => isFactorKey(factor.key))),
   examDays: z.array(z.string()),
   attendance: z.object({ attended: z.number(), booked: z.number() }).nullable(),
   replyTime: z.string().nullable(),
@@ -137,7 +145,6 @@ export const partnerSchema = z.object({
   sessions: z.number().int().nonnegative(),
 }) satisfies z.ZodType<Partner, unknown>;
 
-const option = z.object({ id: z.string(), label: z.string() });
 const codeOption = z.object({ code: z.string(), label: z.string() });
 const facetOption = codeOption.extend({ count: z.number().int().nonnegative() });
 
@@ -150,7 +157,6 @@ export const overviewSchema = z.object({
     .default({ hasTimezone: true, hasSchedule: true }),
   myExams: z.array(z.object({ id: z.string(), name: z.string() })),
   options: z.object({
-    educationLevels: z.array(option),
     languages: z.array(codeOption),
     countries: z.array(codeOption),
   }),
@@ -209,7 +215,6 @@ export function discoverSearch(query: DiscoverQuery): string {
     offset: String(query.offset),
     limit: String(query.limit),
   });
-  if (query.education.length > 0) params.set('education', query.education.join(','));
   if (query.language) params.set('language', query.language);
   if (query.country) params.set('country', query.country);
   const search = query.q.trim();

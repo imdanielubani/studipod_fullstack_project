@@ -118,14 +118,6 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
   if (search) {
     loosenings.push({ id: 'search', label: t('empty.clearSearch'), next: filters, nextQuery: '' });
   }
-  if (filters.education.length > 0) {
-    loosenings.push({
-      id: 'education',
-      label: t('empty.allowAnyEducation'),
-      next: { ...filters, education: [] },
-      nextQuery: search,
-    });
-  }
   if (filters.country !== null) {
     loosenings.push({
       id: 'country',
@@ -258,9 +250,6 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
     filters.timezone !== 'any'
       ? t(`filters.timezones.${filters.timezone}`, { hours: rules.nearTimezoneHours })
       : null,
-    ...filters.education.map(
-      (id) => overview.options.educationLevels.find((level) => level.id === id)?.label ?? null,
-    ),
     labelOf(
       placeOptions(facets?.languages, overview.options.languages, filters.language),
       filters.language,

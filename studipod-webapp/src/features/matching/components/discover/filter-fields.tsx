@@ -59,7 +59,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * The filter controls (design "Filters"): exam ("All my exams" first, then My exams), my
- * schedule, timezone range, educational level, language and country ("My country" first).
+ * schedule, timezone range, language and country ("My country" first).
  * Shared by the desktop column and the tablet and phone panel. Everything starts unfiltered.
  * Without any exam in My exams the filters are greyed out with a link to add one. A filter
  * that needs something the candidate hasn't given (a timezone, exam days) is turned off with
@@ -77,13 +77,6 @@ export function FilterFields({ filters, onChange, overview, facets }: FilterFiel
   const { hasTimezone, hasSchedule } = overview.viewer;
   const languages = placeOptions(facets?.languages, options.languages, filters.language);
   const countries = countryOptions(facets, overview, filters.country);
-
-  const toggleEducation = (level: string) =>
-    onChange({
-      education: filters.education.includes(level)
-        ? filters.education.filter((entry) => entry !== level)
-        : [...filters.education, level],
-    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -172,17 +165,6 @@ export function FilterFields({ filters, onChange, overview, facets }: FilterFiel
             </p>
           )}
         </div>
-
-        <Group title={t('education')}>
-          {options.educationLevels.map((level) => (
-            <Checkbox
-              key={level.id}
-              label={level.label}
-              checked={filters.education.includes(level.id)}
-              onChange={() => toggleEducation(level.id)}
-            />
-          ))}
-        </Group>
 
         <SelectField
           label={t('language')}

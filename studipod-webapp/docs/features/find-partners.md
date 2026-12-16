@@ -63,8 +63,12 @@ partners as unavailable. The unit tests bring their own people in
   shows only when both people share their online status (Settings › Privacy). Someone who
   hides theirs is never shown online and sorts as offline; turning yours off hides everyone
   else's from you too.
-- The score uses exam, availability overlap, subjects, weak areas, profession and timezone;
-  the profile shows each one under "Why you match".
+- Matching is by exam. Everyone listed shares at least one exam with the candidate, and the
+  score uses exam (and exam month), availability overlap, subjects, weak areas and timezone
+  (weights 25, 25, 20, 20 and 10 by default, set in Matching › Configuration). The profile
+  shows each one under "Why you match". Profession and educational level are never part of
+  the score, the reasons or the filters: they show on cards and profiles only as who someone
+  is (when they share them). An older API's `profession` factor is dropped when read.
 - Requests expire after 7 days. Declining is private, and so are removing and blocking.
 - Messaging unlocks once connected. A connected partner's profile shows "Connected since…"
   with Message and Book a session instead of Connect.
@@ -92,13 +96,12 @@ are pinned under the top bar: scrolling the cards never moves them.
 
 The panel keeps a draft until "Show N candidates", so the list doesn't move while
 choosing; N counts the draft with the search and order in use. Filters: exam, Match my
-schedule, timezone (Any, ± 2 hours, Same), educational level, language and country. The
+schedule, timezone (Any, ± 2 hours, Same), language and country. The
 search matches names, cities and subjects; the count line is announced when it changes.
 Show more adds six cards.
 
 - **Starting point and Reset.** Nothing is filtered until the candidate picks a filter:
-  exam "All my exams", schedule off, timezone Any, no educational level, any language and
-  all countries. "Filters · 0" and no chips. There are no admin defaults any more. Reset
+  exam "All my exams", schedule off, timezone Any, any language and all countries. "Filters · 0" and no chips. There are no admin defaults any more. Reset
   goes back to exactly this and is off while the filters are already there and nothing is
   searched. "All my exams" sends no `examId`.
 - **Exam.** "All my exams" first, then each exam in My exams. A chosen exam counts in
@@ -110,7 +113,7 @@ Show more adds six cards.
   `country`, never together with `onlyMyCountry`. A chosen country counts in "Filters · N"
   and shows as a chip on phones.
 - **Language and Country choices** come from the chosen exam, or all of them (`facets` in the Discover
-  response: people passing the schedule, timezone and education filters, before language,
+  response: people passing the schedule and timezone filters, before language,
   country and the search), with how many people each in grey. The chosen value stays in
   the list even when nobody has it right now. Until the first page arrives the overview's
   lists are used.
@@ -118,11 +121,14 @@ Show more adds six cards.
   a timezone are left out of both and their cards show no GMT offset. A candidate without
   a timezone sees the range turned off on Any, with "Add your timezone in Settings to use
   this." (link to Settings › Location).
+- **No educational level filter.** Discover never filters by educational level or
+  profession: `education` is never sent and the overview's retired `educationLevels` is
+  ignored.
 - **Match my schedule** is turned off for a candidate who picked no study days, with "Add
   your study days in Availability to use this." (link to `/availability`).
 
 When nothing matches, the empty state offers to loosen one thing at a time (clear the
-search, any level, other countries, any timezone, any schedule, All my exams) with how many
+search, other countries, any timezone, any schedule, All my exams) with how many
 people each brings back.
 
 Each card: avatar with the online dot, profession, city and timezone (left out when they

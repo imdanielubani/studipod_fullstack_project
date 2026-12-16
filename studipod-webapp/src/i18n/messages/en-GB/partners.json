@@ -2,7 +2,7 @@
   "Partners": {
     "metaTitle": "Find partners",
     "title": "Find partners",
-    "subtitle": "Candidates preparing for the same exam, matched on subjects, availability, timezone and profession.",
+    "subtitle": "Candidates preparing for the same exam, matched on exam dates, availability, subjects, weak areas and timezone.",
     "tabsLabel": "Find partners sections",
     "tabs": {
       "discover": "Discover",
@@ -38,7 +38,6 @@
         "near": "± {hours, plural, one {# hour} other {# hours}}",
         "same": "Same"
       },
-      "education": "Educational level",
       "language": "Language",
       "languageSheet": "Choose a language",
       "languages": {
@@ -107,7 +106,6 @@
       "searchTitle": "No candidates match “{query}”",
       "candidates": "{count, plural, one {# candidate} other {# candidates}}",
       "allowAnyTimezone": "Any timezone",
-      "allowAnyEducation": "Any educational level",
       "allowAnyCountry": "Include other countries",
       "allowAnySchedule": "Include times outside my schedule",
       "clearSearch": "Clear the search",
@@ -156,7 +154,6 @@
         "availability": "Availability",
         "subjects": "Subjects",
         "weakAreas": "Weak areas",
-        "profession": "Profession",
         "timezone": "Timezone"
       },
       "rating": {
@@ -165,7 +162,7 @@
         "good": "Good match",
         "fair": "Fair match"
       },
-      "scoreNote": "Scores use exam, availability, subjects, weak areas, profession and timezone.",
+      "scoreNote": "Scores use exam, availability, subjects, weak areas and timezone.",
       "message": "Message",
       "connect": "Connect",
       "requested": "Request sent",

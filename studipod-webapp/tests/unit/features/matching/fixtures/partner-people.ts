@@ -4,7 +4,6 @@ import type {
   CodeOption,
   FactorKey,
   MatchFactor,
-  Option,
   Partner,
   PartnersRules,
   Rating,
@@ -55,19 +54,17 @@ export const SAMPLE_VIEWER = {
   examDays: SAMPLE_EXAM_DAYS,
 };
 
-export const SAMPLE_OPTIONS: {
-  educationLevels: Option[];
-  languages: CodeOption[];
-  countries: CodeOption[];
-} = {
-  educationLevels: [
-    { id: 'secondary', label: 'Secondary school' },
-    { id: 'diploma', label: 'Diploma or certificate' },
-    { id: 'bachelor', label: 'Bachelor’s degree' },
-    { id: 'postgraduate', label: 'Postgraduate degree' },
-    { id: 'doctorate', label: 'Doctorate' },
-    { id: 'professional', label: 'Professional qualification' },
-  ],
+/** Education levels: shown on a profile as who someone is, never a filter or a match factor. */
+const EDUCATION_LEVELS: { id: string; label: string }[] = [
+  { id: 'secondary', label: 'Secondary school' },
+  { id: 'diploma', label: 'Diploma or certificate' },
+  { id: 'bachelor', label: 'Bachelor’s degree' },
+  { id: 'postgraduate', label: 'Postgraduate degree' },
+  { id: 'doctorate', label: 'Doctorate' },
+  { id: 'professional', label: 'Professional qualification' },
+];
+
+export const SAMPLE_OPTIONS: { languages: CodeOption[]; countries: CodeOption[] } = {
   languages: [
     { code: 'en', label: 'English' },
     { code: 'fr', label: 'French' },
@@ -136,7 +133,6 @@ const BASE_FACTORS: Record<FactorKey, { score: number; detail: string }> = {
   availability: { score: 80, detail: '4 exam days in common' },
   subjects: { score: 80, detail: '4 subjects in common' },
   weakAreas: { score: 70, detail: 'Strong in Physics, your weak area' },
-  profession: { score: 100, detail: 'Same profession' },
   timezone: { score: 100, detail: 'Same timezone (GMT+0)' },
 };
 
@@ -203,8 +199,7 @@ export function sampleProfile(
   return {
     ...card,
     specialty: 'Anaesthetics',
-    educationLevel:
-      SAMPLE_OPTIONS.educationLevels.find((entry) => entry.id === education)?.label ?? null,
+    educationLevel: EDUCATION_LEVELS.find((entry) => entry.id === education)?.label ?? null,
     languages: (seed.languages ?? ['en']).map(
       (code) => SAMPLE_OPTIONS.languages.find((entry) => entry.code === code)?.label ?? code,
     ),
@@ -298,7 +293,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
     joined: 2,
     reasons: [
       { kind: 'check', text: 'Same exam: Final FRCA' },
-      { kind: 'check', text: 'Same profession' },
+      { kind: 'check', text: 'Same timezone (GMT+0)' },
       { kind: 'time', text: 'Mon & Thu evenings' },
     ],
   },
@@ -389,7 +384,7 @@ export const SAMPLE_CANDIDATES: readonly SampleSeed[] = [
     examId: 'primary-frca',
     reasons: [
       { kind: 'check', text: 'Same exam: Primary FRCA' },
-      { kind: 'check', text: 'Same profession' },
+      { kind: 'check', text: '3 subjects in common' },
       { kind: 'time', text: 'Weekday mornings' },
     ],
     factors: { exam: 'Same exam: Primary FRCA' },

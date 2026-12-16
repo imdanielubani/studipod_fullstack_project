@@ -216,7 +216,6 @@ describe('Home with the API', () => {
         examId: null,
         matchSchedule: false,
         timezone: 'any',
-        education: [],
         language: null,
         country: null,
         q: '',

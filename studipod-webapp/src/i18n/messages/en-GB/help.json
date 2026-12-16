@@ -96,7 +96,7 @@
         "sections": [
           {
             "title": "What partners see",
-            "body": "Your first name and last initial, profession, educational level and exam. Your email is never shown."
+            "body": "Your full name, profession, educational level and exams. Your email is never shown."
           },
           {
             "title": "Complete your profile",
@@ -107,12 +107,12 @@
       "how-matching-works": {
         "title": "How matching works",
         "summary": "Why a candidate is suggested to you…",
-        "updated": "Nov 2026",
+        "updated": "Dec 2026",
         "minutes": 2,
         "sections": [
           {
             "title": "What we compare",
-            "body": "Matching weighs your exam, level, availability and study style against each candidate’s."
+            "body": "Matching starts with your exam: you only see candidates preparing for an exam you share. It then compares your exam month, study days, subjects, weak areas and timezone. Your profession is shown on your profile but isn’t part of the match."
           },
           {
             "title": "Make your matches better",
@@ -272,11 +272,11 @@
           },
           {
             "title": "Filter",
-            "body": "Narrow results by exam, level, availability and more. Active filters show above the list. Choose × to remove one."
+            "body": "Narrow results by exam, schedule, timezone, language and country. Active filters show above the list. Choose × to remove one."
           },
           {
             "title": "What “Best match” means",
-            "body": "It weighs your exam, level, availability and study style against each candidate’s."
+            "body": "It weighs your shared exam and exam month, study days, subjects, weak areas and timezone against each candidate’s."
           }
         ]
       },
@@ -409,7 +409,7 @@
           },
           {
             "title": "In the meantime",
-            "body": "You can still find partners by profession and category."
+            "body": "Partners are matched by exam, so you’ll see candidates for it as soon as it’s added. Until then you can still find partners on any other exam in My exams."
           }
         ]
       },

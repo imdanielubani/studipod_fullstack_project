@@ -131,7 +131,7 @@ function viewerFor(preview: PartnersPreview): MockViewer {
 
 const offsetOf = (seed: SampleSeed) => (seed.gmtOffset === undefined ? 0 : seed.gmtOffset);
 
-/** The exam, schedule, timezone and education: everything but language and country. */
+/** The exam, schedule and timezone: everything but language and country. */
 function passesCore(seed: SampleSeed, query: DiscoverQuery, viewer: MockViewer): boolean {
   if (query.examId !== null && (seed.examId ?? 'final-frca') !== query.examId) return false;
   if (query.matchSchedule && viewer.slots.size > 0) {
@@ -145,7 +145,7 @@ function passesCore(seed: SampleSeed, query: DiscoverQuery, viewer: MockViewer):
     if (query.timezone === 'same' && distance !== 0) return false;
     if (query.timezone === 'near' && distance > SAMPLE_RULES.nearTimezoneHours) return false;
   }
-  return query.education.length === 0 || query.education.includes(seed.education ?? 'postgraduate');
+  return true;
 }
 
 function passesPlace(seed: SampleSeed, query: DiscoverQuery): boolean {

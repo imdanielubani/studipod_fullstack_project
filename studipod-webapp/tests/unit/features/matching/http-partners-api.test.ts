@@ -37,7 +37,6 @@ const QUERY = {
   examId: 'final-frca',
   matchSchedule: true,
   timezone: 'near',
-  education: ['postgraduate', 'doctorate'],
   language: null,
   country: null,
   q: '  Leeds ',
@@ -60,11 +59,10 @@ const call = (fetch: ReturnType<typeof serve>, index = 0) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('discoverSearch', () => {
-  it('sends only the filters in use, lists comma-separated and the search trimmed', () => {
-    const params = new URLSearchParams(
-      discoverSearch({ ...QUERY, education: [...QUERY.education] }),
-    );
-    expect(params.get('education')).toBe('postgraduate,doctorate');
+  it('sends only the filters in use and the search trimmed, never an education level', () => {
+    const params = new URLSearchParams(discoverSearch(QUERY));
+    // Matching is by exam: Discover has no education level filter.
+    expect(params.has('education')).toBe(false);
     expect(params.get('q')).toBe('Leeds');
     expect(params.get('offset')).toBe('6');
     expect(params.has('language')).toBe(false);
@@ -73,23 +71,21 @@ describe('discoverSearch', () => {
 
   it('leaves the exam out for all my exams', () => {
     const params = new URLSearchParams(
-      discoverSearch({ ...QUERY, examId: null, education: [], matchSchedule: false }),
+      discoverSearch({ ...QUERY, examId: null, matchSchedule: false }),
     );
     expect(params.has('examId')).toBe(false);
     expect(params.get('matchSchedule')).toBe('false');
   });
 
   it('asks for suggestions only when recommended, and never for Discover', () => {
-    const discover = new URLSearchParams(discoverSearch({ ...QUERY, education: [] }));
-    const home = new URLSearchParams(
-      discoverSearch({ ...QUERY, education: [], recommended: true }),
-    );
+    const discover = new URLSearchParams(discoverSearch(QUERY));
+    const home = new URLSearchParams(discoverSearch({ ...QUERY, recommended: true }));
     expect(discover.has('recommended')).toBe(false);
     expect(home.get('recommended')).toBe('true');
   });
 
   it('sends My country as the country and never onlyMyCountry as well', () => {
-    const params = new URLSearchParams(discoverSearch({ ...QUERY, education: [], country: 'GB' }));
+    const params = new URLSearchParams(discoverSearch({ ...QUERY, country: 'GB' }));
     expect(params.get('country')).toBe('GB');
     expect(params.has('onlyMyCountry')).toBe(false);
   });
@@ -98,10 +94,7 @@ describe('discoverSearch', () => {
 describe('createHttpPartnersApi', () => {
   it('reads a page of Discover', async () => {
     const fetch = serve(200, { data: { total: 7, items: [CARD] } });
-    const page = await createHttpPartnersApi(BASE).discover({
-      ...QUERY,
-      education: [...QUERY.education],
-    });
+    const page = await createHttpPartnersApi(BASE).discover(QUERY);
     expect(page.total).toBe(7);
     expect(page.items[0]?.name).toBe('Ifeoma Nwosu');
     // An older API without facets: the overview's options are used instead.
@@ -116,7 +109,6 @@ describe('createHttpPartnersApi', () => {
     const page = await createHttpPartnersApi(BASE).discover({
       ...QUERY,
       examId: null,
-      education: [],
     });
     expect(call(fetch)[0]).toMatch(`${BASE}/partners/discover?matchSchedule=`);
     expect(page.items[0]?.examName).toBe('');
@@ -130,7 +122,7 @@ describe('createHttpPartnersApi', () => {
     serve(200, {
       data: { total: 1, items: [{ ...CARD, gmtOffset: null, localTime: '' }], facets },
     });
-    const page = await createHttpPartnersApi(BASE).discover({ ...QUERY, education: [] });
+    const page = await createHttpPartnersApi(BASE).discover(QUERY);
     expect(page.facets).toEqual(facets);
     expect(page.items[0]?.gmtOffset).toBeNull();
   });
@@ -162,6 +154,36 @@ describe('createHttpPartnersApi', () => {
     expect(older.viewer).toEqual({ hasTimezone: true, hasSchedule: true });
     // An older API's Discover defaults are dropped: Discover always starts with no filters.
     expect(older.rules).not.toHaveProperty('discoverDefaults');
+    // The retired education levels are ignored: Discover has no level filter.
+    expect(older.options).not.toHaveProperty('educationLevels');
+  });
+
+  it('drops the retired profession factor from an older API’s profile', async () => {
+    const profile = {
+      ...CARD,
+      specialty: '',
+      educationLevel: null,
+      languages: ['English'],
+      memberSince: '2026-01-10T00:00:00.000Z',
+      exam: { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027' },
+      about: null,
+      subjects: [],
+      weakAreas: [],
+      factors: [
+        { key: 'exam', score: 100, detail: 'Same exam and month: Final FRCA, Sep 2027' },
+        { key: 'profession', score: 100, detail: 'Same profession' },
+        { key: 'timezone', score: 100, detail: 'Same timezone (GMT+0)' },
+      ],
+      examDays: [],
+      attendance: null,
+      replyTime: null,
+      connectedSince: null,
+      sessionsTogether: 0,
+      requestId: null,
+    };
+    serve(200, { data: profile });
+    const read = await createHttpPartnersApi(BASE).profile(CARD.id);
+    expect(read.factors.map((factor) => factor.key)).toEqual(['exam', 'timezone']);
   });
 
   it('sends a connection request as JSON', async () => {
@@ -253,7 +275,7 @@ describe('createHttpPartnersApi', () => {
   it('refuses a response that doesn’t match the contract', async () => {
     serve(200, { data: { total: 'many', items: [] } });
     const error = await createHttpPartnersApi(BASE)
-      .discover({ ...QUERY, education: [] })
+      .discover(QUERY)
       .catch((caught: unknown) => caught);
     expect(isApiError(error) && error.code).toBe('INVALID_RESPONSE');
   });

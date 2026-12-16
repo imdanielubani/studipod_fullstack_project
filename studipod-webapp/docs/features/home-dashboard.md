@@ -13,20 +13,20 @@ and tests), and for every `?preview=` state, Home shows the built-in sample in
 suggested), so Recommended partners shows its empty card there. The development mock has
 made-up Find partners people, so its card is filled.
 
-| Card or figure          | Source                                                                                                              |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                         |
-| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone     |
-| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined              |
-| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                             |
-| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                          |
-| Recommended partners    | Discover, `recommended`: minimum score or above first, best of the rest fill three; never partners                  |
-| Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners         |
-| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                         |
-| Join (next session)     | Opens `/sessions/<id>` and records the room join (`POST /sessions/{id}/room/join`, real API only), as Sessions does |
-| Rate your session       | Sessions history, through the shared sessions store: the newest completed session with `feedback.status: 'open'`    |
-| Study groups            | Groups Discover with `includeJoined=true`: their own groups for their exams first, then open ones, biggest first    |
-| Join (study group)      | `POST /groups/{id}/join`                                                                                            |
+| Card or figure          | Source                                                                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                                   |
+| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone               |
+| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined                        |
+| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                                       |
+| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                                    |
+| Recommended partners    | Discover, `recommended`: minimum score or above first, best of the rest fill three; never partners                            |
+| Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners                   |
+| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                                   |
+| Join (next session)     | Opens `/sessions/<id>` and records the room join (`POST /sessions/{id}/room/join`, real API only), as Sessions does           |
+| Rate your session       | Sessions history, through the shared sessions store: the newest completed session with `feedback.status: 'open'` not put away |
+| Study groups            | Groups Discover with `includeJoined=true`: their own groups for their exams first, then open ones, biggest first              |
+| Join (study group)      | `POST /groups/{id}/join`                                                                                                      |
 
 `GET /home` is the only route made for Home; its shape is in the backend's
 `src/gateway/README.md`. Each card loads, fails and retries on its own (skeleton, error with
@@ -63,16 +63,18 @@ window, so a collapsed or expanded sidebar is handled for free.
 - **Rate your session**: when the most recent completed session still has feedback open, a
   band under the welcome band asks "How was your session with Rahul Patel?" with the subject,
   the date and when feedback closes, Rate session (its feedback page,
-  `/sessions/<id>/feedback`) and an X. Only the newest such session is asked about; the
-  prompt goes once the rating is given (the feedback page updates the sessions store) or
-  feedback closes. The X hides that session's prompt on this device
-  (`localStorage`, `studipod.home.rateDismissed.<session id>`; nothing personal), and an older
-  session isn't asked about instead. Full width at every size: one row on tablet and desktop,
+  `/sessions/<id>/feedback`) and an X. One session is asked about at a time, the newest
+  such session; the prompt goes once the rating is given (the feedback page updates the
+  sessions store) or feedback closes. The X hides that session's prompt on this device
+  (`localStorage`, `studipod.home.rateDismissed.<session id>`; nothing personal), and the
+  next most recent completed session with feedback still open that wasn't put away is asked
+  about instead (it enters afresh); with none left the band goes. Full width at every size: one row on tablet and desktop,
   and on phones the text with the X in the corner and a full-width Rate session below. It
   rises in with the page; reduced motion shows it at once. It reads the shared sessions
   store, so it works the same with the API, the development mock and the sample.
-- **Recommended partners**: three cards with "why you match" (Discover's reasons; fields a
-  candidate hides are left out). Asked with `recommended=true` (12 at a time): people at or
+- **Recommended partners**: three cards with "why you match" (Discover's reasons: shared
+  exam, study days, subjects, weak areas and timezone, never profession; fields a candidate
+  hides are left out). Asked with `recommended=true` (12 at a time): people at or
   above the admin minimum score come first and the best of the rest fill the three, so the
   card is empty only when nobody shares an exam. Partners (on any exam) and people whose
   request waits in Requests are never suggested; new requests and acceptances refresh it.

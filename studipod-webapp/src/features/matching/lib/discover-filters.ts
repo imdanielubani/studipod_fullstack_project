@@ -15,8 +15,6 @@ export type DiscoverFilters = {
   exam: string | null;
   matchSchedule: boolean;
   timezone: TimezoneRange;
-  /** Education level ids. */
-  education: readonly string[];
   /** Language code, or null for any language. */
   language: string | null;
   /** Country code, or null for every country. "My country" is the candidate's own code. */
@@ -25,15 +23,14 @@ export type DiscoverFilters = {
 
 /**
  * Where the filters start, and where Reset goes back to: nothing filtered. Everyone on any of
- * the candidate's exams ("All my exams"), any schedule, any timezone, every level, any
- * language and every country. Nothing narrows the list until the candidate picks it.
+ * the candidate's exams ("All my exams"), any schedule, any timezone, any language and
+ * every country. Nothing narrows the list until the candidate picks it.
  */
 export function defaultFilters(): DiscoverFilters {
   return {
     exam: null,
     matchSchedule: false,
     timezone: 'any',
-    education: [],
     language: null,
     country: null,
   };
@@ -48,9 +45,7 @@ function sameFilters(a: DiscoverFilters, b: DiscoverFilters): boolean {
     a.matchSchedule === b.matchSchedule &&
     a.timezone === b.timezone &&
     a.language === b.language &&
-    a.country === b.country &&
-    a.education.length === b.education.length &&
-    a.education.every((id) => b.education.includes(id))
+    a.country === b.country
   );
 }
 
@@ -61,15 +56,14 @@ export function isAtStart(filters: DiscoverFilters, query = ''): boolean {
 
 /**
  * Filters narrowing the list, shown as "Filters · 3" and as chips on phones: one exam
- * (not "All my exams"), the schedule, the timezone range, each level, a language and a
- * country ("My country" included). 0 at the start.
+ * (not "All my exams"), the schedule, the timezone range, a language and a country
+ * ("My country" included). 0 at the start.
  */
 export function activeFilterCount(filters: DiscoverFilters): number {
   return (
     Number(filters.exam !== null) +
     Number(filters.matchSchedule) +
     Number(filters.timezone !== 'any') +
-    filters.education.length +
     Number(filters.language !== null) +
     Number(filters.country !== null)
   );
@@ -87,7 +81,6 @@ export function discoverQuery(
     examId: filters.exam,
     matchSchedule: filters.matchSchedule,
     timezone: filters.timezone,
-    education: [...filters.education],
     language: filters.language,
     country: filters.country,
     q: q.trim(),

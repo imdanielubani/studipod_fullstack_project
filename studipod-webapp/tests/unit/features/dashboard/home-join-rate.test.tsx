@@ -113,6 +113,21 @@ describe('the rating prompt rules', () => {
     expect(sessionToRate([])).toBeNull();
   });
 
+  it('moves on to the next most recent open session when the newest is put away', () => {
+    const history = [
+      past('open-new', { feedback: OPEN }),
+      past('given', { feedback: { status: 'given', closesAt: 'Sun 29 Nov', rating: 4 } }),
+      past('open-mid', { feedback: OPEN }),
+      past('open-old', { feedback: OPEN }),
+    ];
+    const dismissed = new Set(['open-new']);
+    expect(sessionToRate(history, (id) => dismissed.has(id))?.id).toBe('open-mid');
+    dismissed.add('open-mid');
+    expect(sessionToRate(history, (id) => dismissed.has(id))?.id).toBe('open-old');
+    dismissed.add('open-old');
+    expect(sessionToRate(history, (id) => dismissed.has(id))).toBeNull();
+  });
+
   it('remembers a dismissal per session on this device', () => {
     expect(isRateDismissed('h1')).toBe(false);
     dismissRate('h1');
@@ -149,6 +164,38 @@ describe('the rating prompt on Home', () => {
     expect(isRateDismissed('h1')).toBe(true);
     unmount();
     render(wrap(<HomeRatePrompt mode="live" />));
+    expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
+  });
+
+  it('asks about the next most recent open session once the newest is put away', () => {
+    act(() =>
+      useSessionsStore.setState({
+        history: [
+          past('newest', { feedback: OPEN }),
+          past('rated', {
+            partnerId: 'sarah',
+            feedback: { status: 'given', closesAt: 'Sun 29 Nov', rating: 5 },
+          }),
+          past('older', { feedback: { ...OPEN, closesAt: 'Sat 28 Nov' }, subject: 'Pharmacology' }),
+        ],
+      }),
+    );
+    const { unmount } = render(wrap(<HomeRatePrompt mode="live" />));
+    expect(screen.getByRole('link', { name: 'Rate session' }).getAttribute('href')).toBe(
+      '/sessions/newest/feedback',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Hide the reminder/ }));
+    expect(screen.getByRole('link', { name: 'Rate session' }).getAttribute('href')).toBe(
+      '/sessions/older/feedback',
+    );
+    expect(screen.getByText(/You can rate it until Sat 28 Nov/)).toBeTruthy();
+    // After a reload the put-away session stays away and the older one is still asked about.
+    unmount();
+    render(wrap(<HomeRatePrompt mode="live" />));
+    expect(screen.getByRole('link', { name: 'Rate session' }).getAttribute('href')).toBe(
+      '/sessions/older/feedback',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Hide the reminder/ }));
     expect(screen.queryByRole('region', { name: /How was your session/ })).toBeNull();
   });
 

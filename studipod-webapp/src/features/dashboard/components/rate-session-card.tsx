@@ -34,28 +34,33 @@ type RatePromptProps = {
 /**
  * "How was your session with Rahul Patel?" on Home: the most recent completed session whose
  * feedback is still open, with Rate session (its feedback page) and X, which hides that
- * session's prompt on this device. It goes once the rating is given or feedback closes.
+ * session's prompt on this device. Once put away, the next most recent session with feedback
+ * still open (and not put away) takes its place. It goes once the rating is given or feedback
+ * closes.
  */
 export function HomeRatePrompt({ mode }: RatePromptProps) {
   const history = useSessionsStore((state) => state.history);
-  const session = sessionToRate(mode === 'preview' ? SAMPLE_HISTORY : history);
-  const sessionId = session?.id ?? '';
-  const isStoredDismissal = useSyncExternalStore(
+  const sessions = mode === 'preview' ? SAMPLE_HISTORY : history;
+  // Put away on this page: also covers blocked storage, and the preview (which saves nothing).
+  const [hiddenIds, setHiddenIds] = useState<readonly string[]>([]);
+  const isDismissed = (id: string) =>
+    hiddenIds.includes(id) || (mode === 'live' && isRateDismissed(id));
+  const sessionId = useSyncExternalStore(
     subscribeRateDismissals,
-    () => mode === 'live' && sessionId !== '' && isRateDismissed(sessionId),
-    // Hidden until the device's choice is known, so a put-away prompt never flashes.
-    () => true,
+    () => sessionToRate(sessions, isDismissed)?.id ?? null,
+    // Hidden until the device's choices are known, so a put-away prompt never flashes.
+    () => null,
   );
-  // Also hides it when storage is blocked, and in the preview (which saves nothing).
-  const [hiddenId, setHiddenId] = useState<string | null>(null);
+  const session = sessions.find((entry) => entry.id === sessionId) ?? null;
 
-  if (!session || isStoredDismissal || hiddenId === session.id) return null;
+  if (!session) return null;
 
   const dismiss = () => {
-    setHiddenId(session.id);
+    setHiddenIds((ids) => [...ids, session.id]);
     if (mode === 'live') dismissRate(session.id);
   };
-  return <RateSessionCard session={session} onDismiss={dismiss} />;
+  // Keyed by session, so the next prompt enters afresh rather than reusing the last card.
+  return <RateSessionCard key={session.id} session={session} onDismiss={dismiss} />;
 }
 
 type RateSessionCardProps = {

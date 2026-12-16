@@ -121,16 +121,15 @@ describe('filters', () => {
       exam: null,
       matchSchedule: false,
       timezone: 'any',
-      education: [],
       language: null,
       country: null,
     });
     expect(activeFilterCount(filters)).toBe(0);
     // One chosen exam counts; "All my exams" doesn't.
     expect(activeFilterCount({ ...filters, exam: 'final-frca' })).toBe(1);
-    expect(
-      activeFilterCount({ ...filters, education: ['doctorate'], language: 'en', country: 'GB' }),
-    ).toBe(3);
+    expect(activeFilterCount({ ...filters, timezone: 'near', language: 'en', country: 'GB' })).toBe(
+      3,
+    );
   });
 
   it('ask for all my exams without an exam, and send My country as the country', () => {
@@ -158,7 +157,7 @@ describe('filters', () => {
     const start = defaultFilters();
     expect(resetFilters()).toEqual(start);
     expect(isAtStart(start)).toBe(true);
-    expect(isAtStart({ ...start, education: ['doctorate'] })).toBe(false);
+    expect(isAtStart({ ...start, language: 'en' })).toBe(false);
     expect(isAtStart({ ...start, country: 'GB' })).toBe(false);
     expect(isAtStart({ ...start, exam: 'final-frca' })).toBe(false);
     expect(isAtStart({ ...start, timezone: 'near' })).toBe(false);
@@ -182,7 +181,7 @@ describe('filters', () => {
   it('offer My country first, even when nobody else on the exam is from there', () => {
     const withOptions = {
       homeCountry: 'GB',
-      options: { educationLevels: [], languages: [], countries: [{ code: 'GB', label: 'UK' }] },
+      options: { languages: [], countries: [{ code: 'GB', label: 'UK' }] },
     } as Pick<PartnersOverview, 'homeCountry' | 'options'>;
     const facets = {
       languages: [],
@@ -227,7 +226,6 @@ describe('the development mock', () => {
     examId: null,
     matchSchedule: false,
     timezone: 'any',
-    education: [],
     language: null,
     country: null,
     q: '',
@@ -371,7 +369,6 @@ describe('Discover', () => {
       examId: null,
       matchSchedule: false,
       timezone: 'any',
-      education: [],
       language: null,
       country: null,
     });
@@ -401,9 +398,9 @@ describe('Discover', () => {
     );
     const column = screen.getByRole('complementary', { name: 'Filters' });
     // The fieldset turns them all off.
-    expect(within(column).getByRole('checkbox', { name: 'Doctorate' }).matches(':disabled')).toBe(
-      true,
-    );
+    expect(
+      within(column).getByRole('checkbox', { name: 'Match my schedule' }).matches(':disabled'),
+    ).toBe(true);
     expect(within(column).getByRole('link', { name: 'My exams' })).toBeTruthy();
   });
 
@@ -592,10 +589,10 @@ describe('Filters: Reset', () => {
     await findCards();
     const column = screen.getByRole('complementary', { name: 'Filters' });
     const reset = within(column).getByRole('button', { name: 'Reset' });
-    const doctorate = within(column).getByRole('checkbox', { name: 'Doctorate' });
-    fireEvent.click(doctorate);
+    const schedule = within(column).getByRole('checkbox', { name: 'Match my schedule' });
+    fireEvent.click(schedule);
     expect((reset as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(doctorate);
+    fireEvent.click(schedule);
     expect((reset as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -607,7 +604,7 @@ describe('Filters: Reset', () => {
     const panel = screen.getByRole('dialog', { name: 'Filters' });
     const resets = within(panel).getAllByRole('button', { name: 'Reset' });
     resets.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(true));
-    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Doctorate' }));
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Match my schedule' }));
     resets.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(false));
   });
 });
@@ -620,15 +617,15 @@ describe('Filters: Reset goes back to nothing filtered', () => {
     const reset = within(column).getByRole('button', { name: 'Reset' });
     expect((reset as HTMLButtonElement).disabled).toBe(true);
     await choose(column, /^Exam/, 'Final FRCA');
-    fireEvent.click(within(column).getByRole('checkbox', { name: 'Doctorate' }));
+    fireEvent.click(within(column).getByRole('checkbox', { name: 'Match my schedule' }));
     fireEvent.click(within(column).getByRole('radio', { name: 'Same' }));
     await choose(column, /^Country/, 'My country (United Kingdom)');
     expect((reset as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(reset);
     expect((reset as HTMLButtonElement).disabled).toBe(true);
-    const doctorate = within(column).getByRole('checkbox', { name: 'Doctorate' });
-    expect((doctorate as HTMLInputElement).checked).toBe(false);
+    const schedule = within(column).getByRole('checkbox', { name: 'Match my schedule' });
+    expect((schedule as HTMLInputElement).checked).toBe(false);
     expect((within(column).getByRole('radio', { name: 'Any' }) as HTMLInputElement).checked).toBe(
       true,
     );
@@ -654,7 +651,7 @@ describe('Filters: Reset goes back to nothing filtered', () => {
     await findCards();
     fireEvent.click(screen.getByRole('button', { name: /^Filters, \d+ applied$/ }));
     const panel = screen.getByRole('dialog', { name: 'Filters' });
-    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Doctorate' }));
+    fireEvent.click(within(panel).getByRole('checkbox', { name: 'Match my schedule' }));
     const resets = within(panel).getAllByRole('button', { name: 'Reset' });
     fireEvent.click(resets.at(-1)!);
     resets.forEach((button) => expect((button as HTMLButtonElement).disabled).toBe(true));

@@ -9,7 +9,6 @@ import {
   type DiscoverFacets,
   type DiscoverQuery,
   type FacetOption,
-  type Option,
   type PartnersApi,
   type PartnersRules,
   type Relation,
@@ -49,15 +48,7 @@ const HOME_COUNTRY = 'GB';
 const MY_EXAM_IDS: readonly string[] = MOCK_EXAMS.map((exam) => exam.id);
 const EVERYONE: readonly MockPerson[] = [...MOCK_PEOPLE, MOCK_PARTNER];
 
-const OPTIONS: { educationLevels: Option[]; languages: CodeOption[]; countries: CodeOption[] } = {
-  educationLevels: [
-    { id: 'secondary', label: 'Secondary school' },
-    { id: 'diploma', label: 'Diploma or certificate' },
-    { id: 'bachelor', label: 'Bachelor’s degree' },
-    { id: 'postgraduate', label: 'Postgraduate degree' },
-    { id: 'doctorate', label: 'Doctorate' },
-    { id: 'professional', label: 'Professional qualification' },
-  ],
+const OPTIONS: { languages: CodeOption[]; countries: CodeOption[] } = {
   languages: [
     { code: 'en', label: 'English' },
     { code: 'fr', label: 'French' },

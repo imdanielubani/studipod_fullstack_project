@@ -3,14 +3,8 @@
  * Names are full names; fields a candidate chose to hide arrive empty or null.
  */
 
-export const FACTOR_KEYS = [
-  'exam',
-  'availability',
-  'subjects',
-  'weakAreas',
-  'profession',
-  'timezone',
-] as const;
+/** What the match score compares. Matching is by exam: profession is never a factor. */
+export const FACTOR_KEYS = ['exam', 'availability', 'subjects', 'weakAreas', 'timezone'] as const;
 export type FactorKey = (typeof FACTOR_KEYS)[number];
 
 export const SORT_OPTIONS = ['best', 'online', 'sessions', 'newest'] as const;
@@ -40,7 +34,6 @@ export const REPORT_REASONS = [
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
-export type Option = { id: string; label: string };
 export type CodeOption = { code: string; label: string };
 /** A Language or Country choice with how many candidates have it. */
 export type FacetOption = CodeOption & { count: number };
@@ -72,7 +65,6 @@ export type PartnersOverview = {
   viewer: { hasTimezone: boolean; hasSchedule: boolean };
   myExams: { id: string; name: string }[];
   options: {
-    educationLevels: Option[];
     languages: CodeOption[];
     countries: CodeOption[];
   };
@@ -212,7 +204,6 @@ export type DiscoverQuery = {
   examId: string | null;
   matchSchedule: boolean;
   timezone: TimezoneRange;
-  education: string[];
   /** Language code, or null for any. */
   language: string | null;
   /** Country code (the candidate's own for "My country"), or null for every country. */
