@@ -326,7 +326,7 @@ export class MessagesService {
     const row = await this.directMember(userId, conversationId);
     const requesterId = await this.receivedRequestFrom(userId, row);
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const alert = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.conversation.updateMany({
         where: { id: row.id, acceptedAt: null, declinedAt: null },
         data: { declinedAt: now },
@@ -338,10 +338,16 @@ export class MessagesService {
         where: { conversationId: row.id, userId },
         data: { lastReadAt: now, markedUnread: false },
       });
-      if (alsoBlock) await blockIn(tx, userId, requesterId, 'messages');
+      return alsoBlock
+        ? blockIn(tx, this.cases, userId, requesterId, 'messages', {
+            context: 'messageRequest',
+            conversationId: row.id,
+          })
+        : null;
     });
     await this.events.readWithoutReceipt(userId, row.id);
     if (alsoBlock) await this.events.blockChanged(userId, requesterId);
+    if (alert) await this.events.moderationChanged();
   }
 
   async one(userId: string, conversationId: string): Promise<ConversationView> {
@@ -643,7 +649,7 @@ export class MessagesService {
       }
     }
     await this.prisma.$transaction(async (tx) => {
-      await this.cases.fileCandidateReport(tx, {
+      const caseId = await this.cases.fileCandidateReport(tx, {
         reporterId: userId,
         reportedId: partnerId,
         reason: body.reason,
@@ -652,7 +658,14 @@ export class MessagesService {
         messageIds,
         groupId: row.groupId,
       });
-      if (body.alsoBlock) await blockIn(tx, userId, partnerId, 'messages');
+      if (body.alsoBlock) {
+        await blockIn(tx, this.cases, userId, partnerId, 'messages', {
+          context: isDirect(row) ? 'conversation' : 'groupChat',
+          conversationId: row.id,
+          groupId: row.groupId,
+          reportCaseId: caseId,
+        });
+      }
     });
     await this.events.moderationChanged();
     if (body.alsoBlock) await this.events.blockChanged(userId, partnerId);

@@ -217,7 +217,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'Block someone',
     description:
-      'Neither sees the other in Discover and they can’t connect. Ends a partnership and withdraws pending requests between them. Blocking twice is fine.',
+      'Neither sees the other in Discover and they can’t connect. Ends a partnership and withdraws pending requests between them. Blocking twice is fine. The person isn’t told. A new block lets the StudiPod team know in Moderation (a block signal on a case about the person, never naming who blocked); several different people blocking the same person raise it.',
   })
   @ApiNoContentResponse({ description: 'Blocked.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.partnerNotFound, E.rateLimited)
@@ -230,7 +230,8 @@ export class PartnersController {
   @ID_PARAM('userId')
   @ApiOperation({
     summary: 'Unblock someone',
-    description: 'They aren’t told. Unblocking twice is fine.',
+    description:
+      'They aren’t told. Unblocking twice is fine. What Moderation was told about the block stays, marked as unblocked.',
   })
   @ApiNoContentResponse({ description: 'Unblocked.' })
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
@@ -246,7 +247,8 @@ export class PartnersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Report someone',
-    description: 'Confidential; reviewed by the Moderation team. Can block them at the same time.',
+    description:
+      'Confidential; reviewed by the Moderation team. Can block them at the same time (`alsoBlock`): the block joins the report’s case without a second alert.',
   })
   @ApiNoContentResponse({ description: 'Reported.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.partnerNotFound, E.rateLimited)

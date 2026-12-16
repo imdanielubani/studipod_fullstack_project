@@ -1,5 +1,6 @@
 import {
   MODERATION_RULES as RULES,
+  type CaseReason,
   type CaseStatus,
   type DecisionKind,
   type ReportReason,
@@ -34,22 +35,64 @@ export function dueAt(severity: Severity, reportedAt: Date): Date {
 }
 
 export interface CaseSnapshot {
-  readonly reason: ReportReason;
+  readonly reason: CaseReason;
   readonly severity: Severity;
   readonly dueAt: Date;
 }
 
 /**
  * A new report joining a case: a more serious reason raises the severity (and becomes the
- * case reason), and the due time only ever moves earlier.
+ * case reason), and the due time only ever moves earlier. A case only blocks brought in
+ * takes the report's reason whatever it is.
  */
 export function withReport(current: CaseSnapshot, reason: ReportReason, at: Date): CaseSnapshot {
   const severity = severityOf(reason);
   const raises = RANK[severity] < RANK[current.severity];
   const due = dueAt(severity, at);
   return {
-    reason: raises ? reason : current.reason,
+    reason: raises || current.reason === 'blocked' ? reason : current.reason,
     severity: raises ? severity : current.severity,
+    dueAt: due < current.dueAt ? due : current.dueAt,
+  };
+}
+
+// Blocks. A block is a lower-priority signal than a report: low severity and due after low
+// reports. Several different people blocking the same person raise the case to high.
+
+/** A case a block opens: reason `blocked`, low, due after `blockDueHours`. */
+export function blockCase(at: Date): CaseSnapshot {
+  return {
+    reason: 'blocked',
+    severity: 'low',
+    dueAt: new Date(at.getTime() + RULES.blockDueHours * RULES.hourMs),
+  };
+}
+
+/** A block joining an open case changes nothing but, at most, an earlier due time. */
+export function withBlock(current: CaseSnapshot, at: Date): CaseSnapshot {
+  const due = blockCase(at).dueAt;
+  return { ...current, dueAt: due < current.dueAt ? due : current.dueAt };
+}
+
+/** Since when blocks count towards repeated blocks. */
+export function repeatedBlocksSince(at: Date): Date {
+  return new Date(at.getTime() - RULES.repeatedBlockDays * RULES.dayMs);
+}
+
+/**
+ * Whether this many different people blocking the person (within the window) raise the case.
+ * A case is raised once.
+ */
+export function reachesRepeatedBlocks(blockers: number, alreadyRaised: boolean): boolean {
+  return !alreadyRaised && blockers >= RULES.repeatedBlockPeople;
+}
+
+/** Repeated blocks: high, due within the high hours at the latest; the reason stays. */
+export function withRepeatedBlocks(current: CaseSnapshot, at: Date): CaseSnapshot {
+  const due = dueAt('high', at);
+  return {
+    reason: current.reason,
+    severity: 'high',
     dueAt: due < current.dueAt ? due : current.dueAt,
   };
 }

@@ -72,6 +72,9 @@ interface CaseRow {
   status: string;
   where: string;
   reportsCount: number;
+  dueAt: string;
+  blocksCount: number;
+  repeatedBlocks: boolean;
   isOverdue: boolean;
   assignee: { id: string; fullName: string } | null;
   subject: { id: string; fullName: string; shortId: string; email: string; status: string };
@@ -79,6 +82,16 @@ interface CaseRow {
 
 interface CaseDetail extends CaseRow {
   reportersCount: number;
+  blockersCount: number;
+  blocks: {
+    id: string;
+    source: string;
+    context: string | null;
+    withReport: boolean;
+    createdAt: string;
+    unblockedAt: string | null;
+  }[];
+  repeatedBlocksAt: string | null;
   reports: { id: string; reason: string; details: string | null; source: string }[];
   evidence: { messages: { count: number; conversations: number } | null };
   decision: { id: string; kind: string; note: string; appeal: unknown } | null;
@@ -979,8 +992,10 @@ describe('Admin moderation', () => {
     const several = data<{
       items: { person: { id: string }; blockedBy: number; openCaseId: string | null }[];
     }>(await call('GET', '/admin/moderation/blocks?tab=several', token));
+    // The blocks already alerted Moderation: one case, raised for repeated blocks.
+    const blocksCase = await t.prisma.moderationCase.findFirstOrThrow();
     expect(several.items).toMatchObject([
-      { person: { id: chidi.id }, blockedBy: 3, openCaseId: null },
+      { person: { id: chidi.id }, blockedBy: 3, openCaseId: blocksCase.id },
     ]);
     const all = data<{ total: number; items: { source: string }[] }>(
       await call('GET', '/admin/moderation/blocks?tab=all&q=Amara', token),
@@ -995,21 +1010,57 @@ describe('Admin moderation', () => {
     expect(opened.statusCode).toBe(201);
     const row = data<CaseRow>(opened);
     expect(row).toMatchObject({
+      id: blocksCase.id,
       number: 'RPT-2001',
       kind: 'user',
+      reason: 'harassment',
       severity: 'high',
       reportsCount: 1,
+      blocksCount: 3,
+      repeatedBlocks: true,
     });
     const view = await detail(token, row.id);
     expect(view.reports).toMatchObject([
       { source: 'admin', details: 'Blocked by three people this week.' },
     ]);
     expect(view.reportersCount).toBe(0);
-    expect(view.timeline[0]?.actor).toMatchObject({ type: 'admin', fullName: 'Grace Hopper' });
+    expect(view.blockersCount).toBe(3);
+    expect(view.timeline.at(-1)).toMatchObject({
+      kind: 'reportAdded',
+      actor: { type: 'admin', fullName: 'Grace Hopper' },
+    });
     const after = data<{ items: { openCaseId: string | null }[] }>(
       await call('GET', '/admin/moderation/blocks?tab=several', token),
     );
     expect(after.items[0]?.openCaseId).toBe(row.id);
+  });
+
+  it('documents blocks on cases', () => {
+    const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
+    const schemas = document.components?.schemas as Record<
+      string,
+      { properties?: Record<string, { enum?: string[] }> }
+    >;
+    expect(schemas.CaseRowDoc?.properties).toMatchObject({
+      reason: { enum: expect.arrayContaining(['blocked', 'harassment']) as unknown },
+      blocksCount: expect.any(Object) as unknown,
+      repeatedBlocks: expect.any(Object) as unknown,
+    });
+    expect(Object.keys(schemas.CaseDetailDoc?.properties ?? {})).toEqual(
+      expect.arrayContaining(['blocks', 'blockersCount', 'repeatedBlocksAt']),
+    );
+    expect(schemas.BlockEntryDoc?.properties?.source?.enum).toEqual([
+      'partners',
+      'discover',
+      'profile',
+      'messages',
+      'requests',
+    ]);
+    expect(schemas.BlockEntryDoc?.properties?.context?.enum).toEqual([
+      'conversation',
+      'messageRequest',
+      'groupChat',
+    ]);
   });
 
   it('documents every endpoint under its tag', () => {
@@ -1049,5 +1100,134 @@ describe('Admin moderation', () => {
       expect(item).toBeDefined();
       for (const method of methods) expect(item?.[method]?.tags).toEqual([tag]);
     }
+  });
+});
+
+describe('Blocks alert Moderation', () => {
+  const block = (by: Person, about: Person, source = 'partners') =>
+    web('POST', '/partners/blocks', by.token, { userId: about.id, source });
+
+  it('files a block as a low "blocked" case, never naming who, and keeps it after unblocking', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    expect((await block(amara, chidi)).statusCode).toBe(204);
+    // Blocking again changes nothing.
+    expect((await block(amara, chidi)).statusCode).toBe(204);
+
+    const { token } = await admin(SUPER, 'Grace', 'Hopper');
+    const page = data<{ items: CaseRow[] }>(await call('GET', '/admin/moderation/cases', token));
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({
+      kind: 'user',
+      reason: 'blocked',
+      severity: 'low',
+      reportsCount: 0,
+      blocksCount: 1,
+      repeatedBlocks: false,
+      subject: { id: chidi.id },
+    });
+    const caseId = page.items[0]!.id;
+    const created = await t.prisma.moderationCase.findUniqueOrThrow({ where: { id: caseId } });
+    expect(created.dueAt.getTime() - created.createdAt.getTime()).toBe(72 * 3_600_000);
+
+    const view = await detail(token, caseId);
+    expect(view.blockersCount).toBe(1);
+    expect(view.blocks).toEqual([
+      {
+        id: expect.any(String) as unknown,
+        source: 'partners',
+        context: null,
+        group: null,
+        withReport: false,
+        createdAt: expect.any(String) as unknown,
+        unblockedAt: null,
+      },
+    ]);
+    expect(view.timeline).toEqual([
+      expect.objectContaining({
+        kind: 'blockAdded',
+        actor: { type: 'candidate', id: null, fullName: null },
+      }),
+    ]);
+    expect(JSON.stringify(view)).not.toContain(amara.id);
+    expect(JSON.stringify(view)).not.toContain('Amara');
+
+    // Neither of them sees anything of it.
+    for (const person of [amara, chidi]) {
+      expect(data(await web('GET', '/moderation/me', person.token))).toMatchObject({
+        notices: [],
+        reportUpdates: [],
+      });
+    }
+
+    expect((await web('DELETE', `/partners/blocks/${chidi.id}`, amara.token)).statusCode).toBe(204);
+    const after = await detail(token, caseId);
+    expect(after.blocksCount).toBe(1);
+    expect(after.blocks[0]?.unblockedAt).toEqual(expect.any(String));
+    expect(await t.prisma.userBlock.count()).toBe(0);
+  });
+
+  it('keeps Report + Also block to one alert, and notes where it happened', async () => {
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    await partners(amara, chidi);
+    const conversation = data<{ id: string }>(
+      await web('POST', '/messages/conversations', amara.token, { partnerId: chidi.id }),
+    ).id;
+    const reported = await web('POST', '/messages/reports', amara.token, {
+      conversationId: conversation,
+      reason: 'harassment',
+      details: 'He keeps insulting me.',
+      alsoBlock: true,
+    });
+    expect(reported.statusCode).toBe(204);
+
+    expect(await t.prisma.moderationCase.count()).toBe(1);
+    const { token } = await admin(SUPER, 'Grace', 'Hopper');
+    const caseId = (await t.prisma.moderationCase.findFirstOrThrow()).id;
+    const view = await detail(token, caseId);
+    expect(view).toMatchObject({
+      reason: 'harassment',
+      reportsCount: 1,
+      blocksCount: 1,
+      blocks: [{ source: 'messages', context: 'conversation', withReport: true }],
+    });
+    expect(view.timeline.map((entry) => entry.kind)).toEqual(['submitted']);
+  });
+
+  it('raises the case when 3 different people block within 30 days', async () => {
+    const chidi = await candidate('Chidi', 'Obi');
+    const people = await Promise.all(
+      [
+        ['Amara', 'Okafor'],
+        ['Bola', 'Ade'],
+        ['Efe', 'Ojo'],
+      ].map(([f, l]) => candidate(f!, l!)),
+    );
+    await block(people[0]!, chidi);
+    await block(people[1]!, chidi, 'discover');
+    const before = await t.prisma.moderationCase.findFirstOrThrow();
+    expect(before).toMatchObject({ severity: 'LOW', repeatedBlocksAt: null });
+
+    await block(people[2]!, chidi, 'profile');
+
+    const { token } = await admin(SUPER, 'Grace', 'Hopper');
+    const view = await detail(token, before.id);
+    expect(view).toMatchObject({
+      reason: 'blocked',
+      severity: 'high',
+      blocksCount: 3,
+      blockersCount: 3,
+      repeatedBlocks: true,
+      repeatedBlocksAt: expect.any(String) as unknown,
+    });
+    expect(view.timeline.map((entry) => entry.kind)).toEqual([
+      'blockAdded',
+      'blockAdded',
+      'blockAdded',
+      'repeatedBlocks',
+    ]);
+    expect(view.timeline.at(-1)?.actor.type).toBe('system');
+    expect(new Date(view.dueAt).getTime() - Date.now()).toBeLessThanOrEqual(4 * 3_600_000);
   });
 });

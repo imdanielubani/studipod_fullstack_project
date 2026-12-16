@@ -25,6 +25,38 @@ export const REASON_TO_DB = {
 } as const satisfies Record<ReportReason, string>;
 export type DbReportReason = (typeof REASON_TO_DB)[ReportReason];
 
+/**
+ * A case's reason: a report reason, or `blocked` when only blocks brought it in (a candidate
+ * blocked the person). A report joining a `blocked` case gives it the report's reason.
+ * Decisions always use a report reason.
+ */
+export const CASE_REASONS = [...REPORT_REASONS, 'blocked'] as const;
+export type CaseReason = (typeof CASE_REASONS)[number];
+
+export const CASE_REASON_TO_DB = {
+  ...REASON_TO_DB,
+  blocked: 'BLOCKED',
+} as const satisfies Record<CaseReason, string>;
+
+/** Where in the webapp a candidate blocked someone (the user_blocks sources). */
+export const BLOCK_SOURCES = ['partners', 'discover', 'profile', 'messages', 'requests'] as const;
+export type BlockSource = (typeof BLOCK_SOURCES)[number];
+
+export const BLOCK_SOURCE_TO_DB = {
+  partners: 'PARTNERS',
+  discover: 'DISCOVER',
+  profile: 'PROFILE',
+  messages: 'MESSAGES',
+  requests: 'REQUESTS',
+} as const satisfies Record<BlockSource, string>;
+
+/**
+ * What the block happened in, when there was something: a one-to-one conversation, a message
+ * request they deleted, or a study group's chat.
+ */
+export const BLOCK_CONTEXTS = ['conversation', 'messageRequest', 'groupChat'] as const;
+export type BlockContext = (typeof BLOCK_CONTEXTS)[number];
+
 export const SEVERITIES = ['high', 'medium', 'low'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
@@ -62,6 +94,8 @@ export const TIMELINE_KINDS = [
   'closed',
   'appealed',
   'appealAnswered',
+  'blockAdded',
+  'repeatedBlocks',
 ] as const;
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
 
@@ -90,6 +124,14 @@ const DAY_MS = 86_400_000;
 export const MODERATION_RULES = {
   /** Hours from a report to when the case is due, by severity. */
   dueHours: { high: 4, medium: 24, low: 48 } as const satisfies Record<Severity, number>,
+  /** Hours from a block to when a case only blocks brought in is due: after low reports. */
+  blockDueHours: 72,
+  /**
+   * Repeated blocks: this many different people blocking the person within `repeatedBlockDays`
+   * (blocks not yet reviewed in a decided or closed case) raise the case to high.
+   */
+  repeatedBlockPeople: 3,
+  repeatedBlockDays: 30,
   hourMs: HOUR_MS,
   dayMs: DAY_MS,
   appealDays: 14,

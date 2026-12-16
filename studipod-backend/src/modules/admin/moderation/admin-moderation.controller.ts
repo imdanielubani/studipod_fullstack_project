@@ -123,7 +123,8 @@ const CODE_ERRORS = [E.codeIncorrect, E.codeExpired, E.challengeExpired, E.accou
  * Sidebar › Moderation: the Queue, the Case page (evidence, decision, escalation, history),
  * private messages, Blocks, and History with appeals, plus the Moderation tab of a user's
  * profile. Reading needs moderation.view; changes need moderation.manage; reading reported
- * private messages needs moderation.messages. Reporters are never named.
+ * private messages needs moderation.messages. Reporters are never named. Blocks by candidates
+ * alert the queue too (a block signal on the person's case); who blocked is never named.
  */
 @ApiTags('Admin moderation')
 @ApiBearerAuth('accessToken')
@@ -153,7 +154,7 @@ export class AdminModerationController {
   @Get('moderation/cases')
   @view(
     'Queue',
-    'Open reports put overdue and escalated first, then severity, then the soonest due; closed ones newest first. q matches the number, the person’s name, email or short id.',
+    'Open reports put overdue and escalated first, then severity, then the soonest due; closed ones newest first. q matches the number, the person’s name, email or short id. Cases include blocks by candidates: `blocksCount`, `repeatedBlocks`, and the reason `blocked` when only blocks brought the case in.',
     E.validation,
   )
   @ApiDataResponse(HttpStatus.OK, CasePageDoc, 'The page.')
@@ -172,7 +173,7 @@ export class AdminModerationController {
   @ID
   @view(
     'A report',
-    'The case with reports (never who sent them), evidence, decision and history.',
+    'The case with reports and blocks (never who sent or made them), evidence, decision and history. `blocks` lists each block filed on the case with where it happened and when it was unblocked, if it was.',
     E.notFound,
   )
   @ApiDataResponse(HttpStatus.OK, CaseDetailDoc, 'The case.')

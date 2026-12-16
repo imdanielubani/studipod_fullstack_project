@@ -417,6 +417,15 @@ describe('Messages', () => {
     });
     expect(blocked.statusCode).toBe(204);
     expect(await t.prisma.userBlock.findFirstOrThrow()).toMatchObject({ source: 'MESSAGES' });
+    // The StudiPod team is let know, with the conversation it happened in.
+    expect(await t.prisma.moderationBlockSignal.findFirstOrThrow()).toMatchObject({
+      blockerId: amara.id,
+      blockedId: chidi.id,
+      source: 'MESSAGES',
+      context: 'conversation',
+      conversationId: id,
+      withReport: false,
+    });
 
     for (const person of [amara, chidi]) {
       const view = data<Conversation>(
@@ -558,6 +567,13 @@ describe('Messages', () => {
       blockerId: amara.id,
       blockedId: chidi.id,
       source: 'MESSAGES',
+    });
+    // The block sent with the report joins its case: one alert, not two.
+    expect(await t.prisma.moderationCase.count()).toBe(1);
+    expect(await t.prisma.moderationBlockSignal.findFirstOrThrow()).toMatchObject({
+      caseId: report.caseId,
+      context: 'conversation',
+      withReport: true,
     });
     // Reporting the person (no messages) opens a separate user case.
     const person = await call('POST', '/messages/reports', amara.token, {
@@ -1012,6 +1028,11 @@ describe('Messages', () => {
       where: { blockerId: chidi.id, blockedId: bola.id },
     });
     expect(block).not.toBeNull();
+    expect(
+      await t.prisma.moderationBlockSignal.findFirstOrThrow({
+        where: { blockerId: chidi.id, blockedId: bola.id },
+      }),
+    ).toMatchObject({ source: 'MESSAGES', context: 'messageRequest', conversationId: second });
     expect((await list(bola)).items[0]).toMatchObject({ cantMessageReason: 'unavailable' });
   });
 
@@ -1036,6 +1057,7 @@ describe('Messages', () => {
     });
     expect(late.statusCode).toBe(409);
     expect(await t.prisma.userBlock.count()).toBe(0);
+    expect(await t.prisma.moderationBlockSignal.count()).toBe(0);
   });
 
   it('keeps "Who can message you" and limits requests to 10 a day', async () => {

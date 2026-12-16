@@ -8,6 +8,9 @@ import {
   MODERATION_RULES as RULES,
   caseNumber,
   fromDbEnum,
+  type BlockContext,
+  type BlockSource,
+  type CaseReason,
   type DecisionKind,
   type ReportReason,
   type ReportSource,
@@ -55,8 +58,26 @@ export type Actor =
   | { readonly type: 'admin'; readonly id: string; readonly fullName: string }
   | { readonly type: 'system'; readonly id: null; readonly fullName: null };
 
+export interface CaseBlockEntry {
+  readonly id: string;
+  readonly source: BlockSource;
+  readonly context: BlockContext | null;
+  /** The study group whose chat it happened in (context "groupChat"). */
+  readonly group: { readonly id: string; readonly name: string } | null;
+  /** Sent with a report ("Also block"): the report is on this case too. */
+  readonly withReport: boolean;
+  readonly createdAt: string;
+  /** They unblocked since; the entry stays. */
+  readonly unblockedAt: string | null;
+}
+
 export interface CaseDetail extends CaseRow {
   readonly reportersCount: number;
+  /** Different people who blocked them on this case. Never who. */
+  readonly blockersCount: number;
+  readonly blocks: CaseBlockEntry[];
+  /** When repeated blocks raised the case; null when they didn't. */
+  readonly repeatedBlocksAt: string | null;
   readonly reports: {
     readonly id: string;
     readonly reason: ReportReason;
@@ -84,7 +105,7 @@ export interface CaseDetail extends CaseRow {
     readonly earlierCases: {
       readonly id: string;
       readonly number: string;
-      readonly reason: ReportReason;
+      readonly reason: CaseReason;
       readonly outcome: 'dismissed' | Exclude<DecisionKind, 'dismiss'> | null;
       readonly closedAt: string | null;
       readonly closedBy: AdminRef | null;
@@ -239,6 +260,19 @@ export class AdminModerationQueueService {
           },
           orderBy: { createdAt: 'asc' },
         },
+        blockSignals: {
+          select: {
+            id: true,
+            blockerId: true,
+            source: true,
+            context: true,
+            withReport: true,
+            createdAt: true,
+            unblockedAt: true,
+            group: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
         events: {
           include: { administrator: { select: ADMIN_SELECT } },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -273,6 +307,17 @@ export class AdminModerationQueueService {
     return {
       ...base,
       reportersCount: reporterIds.length,
+      blockersCount: new Set(row.blockSignals.map((block) => block.blockerId)).size,
+      blocks: row.blockSignals.map((block) => ({
+        id: block.id,
+        source: fromDbEnum<BlockSource>(block.source),
+        context: (block.context as BlockContext | null) ?? null,
+        group: block.group ? { id: block.group.id, name: block.group.name } : null,
+        withReport: block.withReport,
+        createdAt: block.createdAt.toISOString(),
+        unblockedAt: block.unblockedAt?.toISOString() ?? null,
+      })),
+      repeatedBlocksAt: row.repeatedBlocksAt?.toISOString() ?? null,
       reports: row.reports.map((report) => ({
         id: report.id,
         reason: fromDbEnum<ReportReason>(report.reason),
@@ -287,7 +332,7 @@ export class AdminModerationQueueService {
         earlierCases: earlier.map((item) => ({
           id: item.id,
           number: caseNumber(item.number),
-          reason: fromDbEnum<ReportReason>(item.reason),
+          reason: fromDbEnum<CaseReason>(item.reason),
           outcome: outcomeOf(item.decision?.kind ?? null),
           closedAt: item.closedAt?.toISOString() ?? null,
           closedBy: item.closedBy ? adminRef(item.closedBy) : null,

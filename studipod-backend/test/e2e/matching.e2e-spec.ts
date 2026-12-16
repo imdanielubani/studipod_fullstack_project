@@ -937,6 +937,16 @@ describe('Find partners', () => {
       204,
     );
     expect(names(await discover(amara.token))).toEqual(['Chidi Obi']);
+    // The block alerted Moderation, and unblocking kept the record.
+    const blocked = await t.prisma.moderationCase.findFirstOrThrow();
+    expect(blocked).toMatchObject({ subjectId: chidi.id, reason: 'BLOCKED', severity: 'LOW' });
+    expect(await t.prisma.moderationBlockSignal.findFirstOrThrow()).toMatchObject({
+      blockerId: amara.id,
+      blockedId: chidi.id,
+      source: 'REQUESTS',
+      caseId: blocked.id,
+      unblockedAt: expect.any(Date) as unknown,
+    });
 
     const report = await call('POST', '/partners/reports', amara.token, {
       userId: chidi.id,
@@ -953,6 +963,14 @@ describe('Find partners', () => {
     expect(
       await t.prisma.userBlock.count({ where: { blockerId: amara.id, source: 'PARTNERS' } }),
     ).toBe(1);
+    // The report joined the open case and the block sent with it adds no second alert.
+    expect(await t.prisma.moderationCase.count()).toBe(1);
+    expect(await t.prisma.moderationCase.findFirstOrThrow()).toMatchObject({ reason: 'NO_SHOW' });
+    const signals = await t.prisma.moderationBlockSignal.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(signals.map((row) => row.withReport)).toEqual([false, true]);
+    expect(await t.prisma.moderationCaseEvent.count({ where: { kind: 'BLOCK_ADDED' } })).toBe(1);
     const self = await call('POST', '/partners/reports', amara.token, {
       userId: amara.id,
       reason: 'spam',

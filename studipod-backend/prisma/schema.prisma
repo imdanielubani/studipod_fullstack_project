@@ -395,6 +395,8 @@ model User {
   blocksReceived      UserBlock[]                @relation("BlockAgainst")
   reportsMade         UserReport[]               @relation("ReportMadeBy")
   reportsReceived     UserReport[]               @relation("ReportAgainst")
+  blockSignalsMade    ModerationBlockSignal[]    @relation("BlockSignalBy")
+  blockSignalsAgainst ModerationBlockSignal[]    @relation("BlockSignalAgainst")
   matchingEvents      MatchingEvent[]
   sessionsOrganised   StudySession[]             @relation("SessionOrganiser")
   sessionsCancelled   StudySession[]             @relation("SessionCanceller")
@@ -1161,6 +1163,9 @@ enum UserReportReason {
   FAKE
   SPAM
   OTHER
+  /// A case's reason only: opened because a candidate blocked the person. Never on a report
+  /// or a decision.
+  BLOCKED
 }
 
 enum UserReportStatus {
@@ -1476,11 +1481,12 @@ model Conversation {
   /// The other member deleted the request: it is gone for them; the requester isn't told.
   declinedAt    DateTime? @map("declined_at") @db.Timestamptz(3)
 
-  userA    User?                @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
-  userB    User?                @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
-  group    StudyGroup?          @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  members  ConversationMember[]
-  messages Message[]
+  userA        User?                   @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB        User?                   @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  group        StudyGroup?             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  members      ConversationMember[]
+  messages     Message[]
+  blockSignals ModerationBlockSignal[]
 
   @@unique([userAId, userBId])
   @@index([userBId])
@@ -1688,6 +1694,10 @@ enum ModerationEventKind {
   CLOSED
   APPEALED
   APPEAL_ANSWERED
+  /// A candidate blocked the person (never named).
+  BLOCK_ADDED
+  /// Several different people blocked the person within the window: priority raised.
+  REPEATED_BLOCKS
 }
 
 enum ModerationAppealStatus {
@@ -1721,19 +1731,22 @@ model ModerationCase {
   sentBackAdvice   String?              @map("sent_back_advice") @db.VarChar(500)
   closedAt         DateTime?            @map("closed_at") @db.Timestamptz(3)
   closedById       String?              @map("closed_by_id") @db.Uuid
+  /// When several different people blocking the person raised this case to high.
+  repeatedBlocksAt DateTime?            @map("repeated_blocks_at") @db.Timestamptz(3)
   createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  subject     User                  @relation("CaseSubject", fields: [subjectId], references: [id], onDelete: Cascade)
-  assignee    Administrator?        @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  escalatedBy Administrator?        @relation("CaseEscalator", fields: [escalatedById], references: [id], onDelete: SetNull)
-  sentBackBy  Administrator?        @relation("CaseSender", fields: [sentBackById], references: [id], onDelete: SetNull)
-  closedBy    Administrator?        @relation("CaseCloser", fields: [closedById], references: [id], onDelete: SetNull)
-  reports     UserReport[]
-  events      ModerationCaseEvent[]
-  decision    ModerationDecision?
-  challenges  ModerationChallenge[]
-  grants      MessageAccessGrant[]
+  subject      User                    @relation("CaseSubject", fields: [subjectId], references: [id], onDelete: Cascade)
+  assignee     Administrator?          @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  escalatedBy  Administrator?          @relation("CaseEscalator", fields: [escalatedById], references: [id], onDelete: SetNull)
+  sentBackBy   Administrator?          @relation("CaseSender", fields: [sentBackById], references: [id], onDelete: SetNull)
+  closedBy     Administrator?          @relation("CaseCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  reports      UserReport[]
+  events       ModerationCaseEvent[]
+  decision     ModerationDecision?
+  challenges   ModerationChallenge[]
+  grants       MessageAccessGrant[]
+  blockSignals ModerationBlockSignal[]
 
   @@index([status, dueAt])
   @@index([subjectId, kind, status])
@@ -1759,6 +1772,39 @@ model ModerationCaseEvent {
   @@index([caseId, createdAt])
   @@index([administratorId])
   @@map("moderation_case_events")
+}
+
+/// A candidate blocking another, as Moderation sees it. Kept when they unblock (user_blocks
+/// rows are deleted then). Confidential: the blocked person is never told, and admins only
+/// see how many people blocked them, never who.
+model ModerationBlockSignal {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  /// The case it opened or joined (the report's case for Report + Also block).
+  caseId         String?         @map("case_id") @db.Uuid
+  blockerId      String          @map("blocker_id") @db.Uuid
+  blockedId      String          @map("blocked_id") @db.Uuid
+  source         UserBlockSource
+  /// Where it happened: "conversation", "messageRequest" or "groupChat"; null elsewhere.
+  context        String?         @db.VarChar(40)
+  conversationId String?         @map("conversation_id") @db.Uuid
+  groupId        String?         @map("group_id") @db.Uuid
+  /// Sent with a report ("Also block"): the report already alerted the team.
+  withReport     Boolean         @default(false) @map("with_report")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  unblockedAt    DateTime?       @map("unblocked_at") @db.Timestamptz(3)
+
+  case         ModerationCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  blocker      User            @relation("BlockSignalBy", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked      User            @relation("BlockSignalAgainst", fields: [blockedId], references: [id], onDelete: Cascade)
+  conversation Conversation?   @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  group        StudyGroup?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([caseId])
+  @@index([blockedId, createdAt])
+  @@index([blockerId, blockedId])
+  @@index([conversationId])
+  @@index([groupId])
+  @@map("moderation_block_signals")
 }
 
 /// What was decided on a case. The person sees the kind and category, never the note.
@@ -2139,8 +2185,8 @@ model StudyGroup {
   createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  exam         CatalogueExam?    @relation(fields: [examId], references: [id], onDelete: SetNull)
-  createdBy    User?             @relation("GroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  exam         CatalogueExam?          @relation(fields: [examId], references: [id], onDelete: SetNull)
+  createdBy    User?                   @relation("GroupCreator", fields: [createdById], references: [id], onDelete: SetNull)
   conversation Conversation?
   members      GroupMember[]
   invitations  GroupInvitation[]
@@ -2148,6 +2194,7 @@ model StudyGroup {
   removals     GroupRemoval[]
   reports      GroupReport[]
   userReports  UserReport[]
+  blockSignals ModerationBlockSignal[]
 
   @@index([status, visibility, examId])
   @@index([createdById])

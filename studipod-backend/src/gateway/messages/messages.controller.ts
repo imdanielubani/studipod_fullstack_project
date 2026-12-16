@@ -206,7 +206,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Delete a message request',
     description:
-      'It disappears for the candidate. The sender isn’t told and still sees it waiting; they can’t write again. `alsoBlock` blocks them too (source "messages").',
+      'It disappears for the candidate. The sender isn’t told and still sees it waiting; they can’t write again. `alsoBlock` blocks them too (source "messages"), which lets the StudiPod team know in Moderation; the sender isn’t told.',
   })
   @ApiNoContentResponse({ description: 'Deleted.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.noRequest, E.rateLimited)
@@ -495,7 +495,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Report from chat',
     description:
-      'Reports the other person, or some of their messages, to Moderation. Confidential: they never learn who reported them. `alsoBlock` blocks them too (source "messages"). In a study group’s chat choose messages from one member (source "groups"); that member is reported, and `alsoBlock` blocks them.',
+      'Reports the other person, or some of their messages, to Moderation. Confidential: they never learn who reported them. `alsoBlock` blocks them too (source "messages"). In a study group’s chat choose messages from one member (source "groups"); that member is reported, and `alsoBlock` blocks them. A block sent with a report joins the report’s case without a second alert.',
   })
   @ApiNoContentResponse({ description: 'Reported.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)

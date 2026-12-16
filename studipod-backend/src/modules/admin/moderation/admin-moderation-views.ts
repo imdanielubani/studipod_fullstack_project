@@ -6,6 +6,7 @@ import {
   fromDbEnum,
   type AppealStatus,
   type CaseKind,
+  type CaseReason,
   type CaseStatus,
   type DecisionKind,
   type ReportReason,
@@ -39,7 +40,7 @@ export const ADMIN_SELECT = { id: true, firstName: true, lastName: true } as con
 export const CASE_ROW_INCLUDE = {
   subject: { select: PERSON_SELECT },
   assignee: { select: ADMIN_SELECT },
-  _count: { select: { reports: true } },
+  _count: { select: { reports: true, blockSignals: true } },
 } as const satisfies Prisma.ModerationCaseInclude;
 
 export const DECISION_INCLUDE = {
@@ -79,7 +80,8 @@ export interface CaseRow {
   readonly id: string;
   readonly number: string;
   readonly kind: CaseKind;
-  readonly reason: ReportReason;
+  /** A report reason, or `blocked` when only blocks brought the case in. */
+  readonly reason: CaseReason;
   readonly severity: Severity;
   readonly subject: AdminPerson;
   readonly where: 'privateMessages' | 'profile';
@@ -89,6 +91,10 @@ export interface CaseRow {
   readonly isOverdue: boolean;
   readonly createdAt: string;
   readonly reportsCount: number;
+  /** Blocks by candidates filed on this case (never who). */
+  readonly blocksCount: number;
+  /** Several different people blocked the person within the window: raised to high. */
+  readonly repeatedBlocks: boolean;
 }
 
 export interface DecisionView {
@@ -139,7 +145,7 @@ export function caseRow(row: CaseRowRecord, ctx: AdminViewContext): CaseRow {
     id: row.id,
     number: caseNumber(row.number),
     kind,
-    reason: fromDbEnum<ReportReason>(row.reason),
+    reason: fromDbEnum<CaseReason>(row.reason),
     severity: fromDbEnum<Severity>(row.severity),
     subject: adminPerson(row.subject, ctx),
     where: kind === 'messages' ? 'privateMessages' : 'profile',
@@ -149,6 +155,8 @@ export function caseRow(row: CaseRowRecord, ctx: AdminViewContext): CaseRow {
     isOverdue: isOverdue(status, row.dueAt, ctx.now),
     createdAt: row.createdAt.toISOString(),
     reportsCount: row._count.reports,
+    blocksCount: row._count.blockSignals,
+    repeatedBlocks: row.repeatedBlocksAt !== null,
   };
 }
 

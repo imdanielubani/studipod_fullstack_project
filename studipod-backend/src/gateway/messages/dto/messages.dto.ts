@@ -188,7 +188,11 @@ export class ReportMessagesDto {
   @MaxLength(MODERATION_RULES.reportDetailsMax)
   details?: string;
 
-  @ApiProperty({ example: false, description: 'Also block them.' })
+  @ApiProperty({
+    example: false,
+    description:
+      'Also block them. The block joins the report’s case in Moderation, so the team gets one alert.',
+  })
   @IsBoolean()
   alsoBlock!: boolean;
 }

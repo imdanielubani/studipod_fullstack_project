@@ -1,14 +1,19 @@
 import { caseNumber, fromDbEnum, toDbEnum, appealNumber } from './moderation.constants';
 import {
   appealBy,
+  blockCase,
   canAppeal,
   compareQueue,
   dueAt,
   isOverdue,
   moreSevere,
   needsCode,
+  reachesRepeatedBlocks,
+  repeatedBlocksSince,
   restrictionEnd,
   severityOf,
+  withBlock,
+  withRepeatedBlocks,
   withReport,
   type QueueEntry,
 } from './moderation-rules';
@@ -60,6 +65,60 @@ describe('a report joining a case', () => {
   it('never pushes the due time later at the same severity', () => {
     const later = new Date(AT.getTime() + 10 * HOUR);
     expect(withReport(spam, 'noShow', later).dueAt).toEqual(spam.dueAt);
+  });
+});
+
+describe('blocks', () => {
+  it('open a low "blocked" case due 72 hours later, after low reports', () => {
+    const opened = blockCase(AT);
+    expect(opened).toEqual({
+      reason: 'blocked',
+      severity: 'low',
+      dueAt: new Date(AT.getTime() + 72 * HOUR),
+    });
+    expect(opened.dueAt.getTime()).toBeGreaterThan(dueAt('low', AT).getTime());
+  });
+
+  it('joining a case change nothing but an earlier due time', () => {
+    const high = {
+      reason: 'harassment' as const,
+      severity: 'high' as const,
+      dueAt: dueAt('high', AT),
+    };
+    expect(withBlock(high, AT)).toEqual(high);
+    const far = { ...high, dueAt: new Date(AT.getTime() + 100 * HOUR) };
+    expect(withBlock(far, AT).dueAt).toEqual(new Date(AT.getTime() + 72 * HOUR));
+  });
+
+  it('give way to the first report’s reason, even at the same severity', () => {
+    const later = new Date(AT.getTime() + HOUR);
+    expect(withReport(blockCase(AT), 'spam', later)).toEqual({
+      reason: 'spam',
+      severity: 'low',
+      dueAt: new Date(later.getTime() + 48 * HOUR),
+    });
+    expect(withReport(blockCase(AT), 'harassment', later).severity).toBe('high');
+  });
+
+  it('raise the case at 3 different people, once', () => {
+    expect(reachesRepeatedBlocks(2, false)).toBe(false);
+    expect(reachesRepeatedBlocks(3, false)).toBe(true);
+    expect(reachesRepeatedBlocks(5, true)).toBe(false);
+    expect(repeatedBlocksSince(AT)).toEqual(new Date(AT.getTime() - 30 * 24 * HOUR));
+  });
+
+  it('repeated blocks make it high and due within 4 hours, keeping the reason', () => {
+    expect(withRepeatedBlocks(blockCase(AT), AT)).toEqual({
+      reason: 'blocked',
+      severity: 'high',
+      dueAt: new Date(AT.getTime() + 4 * HOUR),
+    });
+    const soon = {
+      reason: 'spam' as const,
+      severity: 'low' as const,
+      dueAt: new Date(AT.getTime() + HOUR),
+    };
+    expect(withRepeatedBlocks(soon, AT)).toEqual({ ...soon, severity: 'high' });
   });
 });
 

@@ -1,7 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   APPEAL_STATUSES,
+  BLOCK_CONTEXTS,
+  BLOCK_SOURCES,
   CASE_KINDS,
+  CASE_REASONS,
   CASE_STATUSES,
   DECISION_KINDS,
   REPORT_REASONS,
@@ -37,8 +40,18 @@ export class CaseRowDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'RPT-2059' }) number!: string;
   @ApiProperty({ enum: CASE_KINDS }) kind!: string;
-  @ApiProperty({ enum: REPORT_REASONS }) reason!: string;
-  @ApiProperty({ enum: SEVERITIES }) severity!: string;
+  @ApiProperty({
+    enum: CASE_REASONS,
+    description:
+      'The most serious report reason. `blocked` when only blocks by candidates brought the case in (low, due 72 hours after the block); the first report on it gives it the report’s reason.',
+  })
+  reason!: string;
+  @ApiProperty({
+    enum: SEVERITIES,
+    description:
+      'Follows the reasons. Repeated blocks (3 different people within 30 days) raise it to high.',
+  })
+  severity!: string;
   @ApiProperty({ type: ModAdminPersonDoc }) subject!: ModAdminPersonDoc;
   @ApiProperty({ enum: ['privateMessages', 'profile'] }) where!: string;
   @ApiProperty({ type: ModAdminRefDoc, nullable: true }) assignee!: ModAdminRefDoc | null;
@@ -47,6 +60,18 @@ export class CaseRowDoc {
   @ApiProperty({ example: false }) isOverdue!: boolean;
   @ApiProperty({ example: AT }) createdAt!: string;
   @ApiProperty({ example: 2 }) reportsCount!: number;
+  @ApiProperty({
+    example: 1,
+    description:
+      'Blocks by candidates filed on this case, also ones sent with a report ("Also block") and ones unblocked since. Who blocked is never shown.',
+  })
+  blocksCount!: number;
+  @ApiProperty({
+    example: false,
+    description:
+      'Several different people (3) blocked the person within 30 days, counting blocks not yet decided: the case was raised to high.',
+  })
+  repeatedBlocks!: boolean;
 }
 
 class CountsDoc {
@@ -113,11 +138,45 @@ class ReportDoc {
   group!: ReportGroupDoc | null;
 }
 
+class BlockEntryDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ enum: BLOCK_SOURCES, description: 'Where in the webapp they blocked.' })
+  source!: string;
+  @ApiProperty({
+    enum: BLOCK_CONTEXTS,
+    nullable: true,
+    description:
+      'What it happened in: their one-to-one conversation, a message request, or a study group’s chat. Null otherwise. Message text is never included.',
+  })
+  context!: string | null;
+  @ApiProperty({
+    type: ReportGroupDoc,
+    nullable: true,
+    description: 'The study group whose chat it happened in (context "groupChat").',
+  })
+  group!: ReportGroupDoc | null;
+  @ApiProperty({
+    example: false,
+    description:
+      'Sent with a report ("Also block"). The report on this case is the alert; the block adds no second one.',
+  })
+  withReport!: boolean;
+  @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'When they unblocked. The entry stays.',
+  })
+  unblockedAt!: string | null;
+}
+
 class SubjectStatsDoc {
   @ApiProperty({ example: 1, description: 'Reports about them outside this case.' })
   earlierReports!: number;
   @ApiProperty({ example: 14, description: 'Completed sessions.' }) sessions!: number;
-  @ApiProperty({ example: 2 }) blockedBy!: number;
+  @ApiProperty({ example: 2, description: 'People blocking them now (unblocks not counted).' })
+  blockedBy!: number;
   @ApiProperty({ type: String, nullable: true, example: AT }) lastActiveAt!: string | null;
   @ApiProperty({ example: 3 }) sessionsThisWeek!: number;
   @ApiProperty({ example: false, description: 'They blocked someone who reported them.' })
@@ -134,7 +193,7 @@ class MessageEvidenceDoc {
 class EarlierCaseDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'RPT-2031' }) number!: string;
-  @ApiProperty({ enum: REPORT_REASONS }) reason!: string;
+  @ApiProperty({ enum: CASE_REASONS }) reason!: string;
   @ApiProperty({
     enum: ['dismissed', 'warn', 'restrict', 'suspend', 'block'],
     nullable: true,
@@ -174,7 +233,8 @@ class AccessDoc {
 class ActorDoc {
   @ApiProperty({
     enum: ['candidate', 'admin', 'system'],
-    description: 'Candidates who reported are never named.',
+    description:
+      'Candidates who reported or blocked are never named. `system` for repeated blocks raising the case.',
   })
   type!: string;
   @ApiProperty({ type: String, nullable: true }) id!: string | null;
@@ -198,6 +258,23 @@ export class CaseDetailDoc extends CaseRowDoc {
   @ApiProperty({ example: 2, description: 'Different people who reported. Never who.' })
   reportersCount!: number;
   @ApiProperty({ type: [ReportDoc] }) reports!: ReportDoc[];
+  @ApiProperty({
+    example: 1,
+    description: 'Different people who blocked them on this case. Never who.',
+  })
+  blockersCount!: number;
+  @ApiProperty({
+    type: [BlockEntryDoc],
+    description: 'Blocks by candidates filed on this case, oldest first. Never who blocked.',
+  })
+  blocks!: BlockEntryDoc[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'When repeated blocks raised the case to high; null when they didn’t.',
+  })
+  repeatedBlocksAt!: string | null;
   @ApiProperty({ type: SubjectStatsDoc }) subjectStats!: SubjectStatsDoc;
   @ApiProperty({ type: EvidenceDoc }) evidence!: EvidenceDoc;
   @ApiProperty({ type: EscalationDoc, nullable: true }) escalation!: EscalationDoc | null;

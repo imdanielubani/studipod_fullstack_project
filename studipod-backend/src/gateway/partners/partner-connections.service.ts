@@ -9,8 +9,13 @@ import {
   type PoolMember,
 } from '../../modules/matching/matching-pool.service';
 import { examIdsOf } from '../../modules/matching/match-score';
+import type { BlockActor, BlockAlert } from '../../modules/moderation/moderation-block-alerts';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
-import type { ReportReason as ModerationReason } from '../../modules/moderation/moderation.constants';
+import {
+  BLOCK_SOURCE_TO_DB as SOURCE_TO_DB,
+  type BlockContext,
+  type ReportReason as ModerationReason,
+} from '../../modules/moderation/moderation.constants';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { BlockDto, ReportDto } from './dto/partners.dto';
 import type { BlockSource, ReportReason } from './partners.constants';
@@ -33,14 +38,6 @@ export interface BlockedView {
   readonly blockedAt: string;
   readonly source: BlockSource;
 }
-
-const SOURCE_TO_DB = {
-  partners: 'PARTNERS',
-  discover: 'DISCOVER',
-  profile: 'PROFILE',
-  messages: 'MESSAGES',
-  requests: 'REQUESTS',
-} as const satisfies Record<BlockSource, string>;
 
 /**
  * A partner in My partners. `examId` is the exam they connected on; `viewerExamIds` (the
@@ -132,14 +129,32 @@ export class PartnerConnectionsService {
     };
   }
 
+  /**
+   * Blocks the person. The StudiPod team is let know (a block signal in Moderation); the
+   * person isn't told, and never learns who blocked them.
+   */
   async block(userId: string, body: BlockDto): Promise<void> {
     await this.existingOther(userId, body.userId);
-    await this.prisma.$transaction((tx) => blockIn(tx, userId, body.userId, body.source));
+    const alert = await this.prisma.$transaction(async (tx) =>
+      blockIn(
+        tx,
+        this.cases,
+        userId,
+        body.userId,
+        body.source,
+        await conversationContext(tx, userId, body.userId, body.source),
+      ),
+    );
     await this.events.blockChanged(userId, body.userId);
+    if (alert) await this.events.moderationChanged();
   }
 
+  /** Unblocks. What Moderation was told stays, marked as unblocked. */
   async unblock(userId: string, otherId: string): Promise<void> {
-    await this.prisma.userBlock.deleteMany({ where: { blockerId: userId, blockedId: otherId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userBlock.deleteMany({ where: { blockerId: userId, blockedId: otherId } });
+      await this.cases.markUnblocked(tx, userId, otherId);
+    });
     await this.events.blockChanged(userId, otherId);
   }
 
@@ -150,7 +165,7 @@ export class PartnerConnectionsService {
   async report(userId: string, body: ReportDto): Promise<void> {
     await this.existingOther(userId, body.userId);
     await this.prisma.$transaction(async (tx) => {
-      await this.cases.fileCandidateReport(tx, {
+      const caseId = await this.cases.fileCandidateReport(tx, {
         reporterId: userId,
         reportedId: body.userId,
         reason: MODERATION_REASON[body.reason],
@@ -158,7 +173,9 @@ export class PartnerConnectionsService {
         source: 'partners',
         messageIds: [],
       });
-      if (body.alsoBlock) await blockIn(tx, userId, body.userId, 'partners');
+      if (body.alsoBlock) {
+        await blockIn(tx, this.cases, userId, body.userId, 'partners', { reportCaseId: caseId });
+      }
     });
     await this.events.moderationChanged();
     if (body.alsoBlock) await this.events.blockChanged(userId, body.userId);
@@ -180,17 +197,38 @@ const MODERATION_REASON: Record<ReportReason, ModerationReason> = {
   other: 'other',
 };
 
-/** Blocks, ends any partnership and withdraws pending requests both ways. */
+/** Where a block happened, for Moderation, and the case of a report sent with it. */
+export interface BlockOptions {
+  readonly context?: BlockContext | null;
+  readonly conversationId?: string | null;
+  readonly groupId?: string | null;
+  /** Report + Also block: the report's case, so the team isn't alerted twice. */
+  readonly reportCaseId?: string | null;
+  /** Only a candidate's own block alerts Moderation. */
+  readonly by?: BlockActor;
+}
+
+/**
+ * Blocks, ends any partnership and withdraws pending requests both ways. A new block by a
+ * candidate alerts Moderation (returned); blocking someone already blocked changes nothing.
+ */
 export async function blockIn(
   tx: Prisma.TransactionClient,
+  cases: Pick<ModerationCasesService, 'fileBlock'>,
   userId: string,
   otherId: string,
   source: BlockSource,
-): Promise<void> {
+  options: BlockOptions = {},
+): Promise<BlockAlert | null> {
   const now = new Date();
+  const pair = { blockerId: userId, blockedId: otherId };
+  const already = await tx.userBlock.findUnique({
+    where: { blockerId_blockedId: pair },
+    select: { blockerId: true },
+  });
   await tx.userBlock.upsert({
-    where: { blockerId_blockedId: { blockerId: userId, blockedId: otherId } },
-    create: { blockerId: userId, blockedId: otherId, source: SOURCE_TO_DB[source] },
+    where: { blockerId_blockedId: pair },
+    create: { ...pair, source: SOURCE_TO_DB[source] },
     update: {},
   });
   const [userAId, userBId] = orderedPair(userId, otherId);
@@ -208,6 +246,32 @@ export async function blockIn(
     },
     data: { status: 'WITHDRAWN', respondedAt: now },
   });
+  if (already) return null;
+  return cases.fileBlock(tx, { blockerId: userId, blockedId: otherId, source, ...options }, now);
+}
+
+/**
+ * A block from Messages happened in their one-to-one conversation (or the message request
+ * in it). Nothing for other sources.
+ */
+async function conversationContext(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  otherId: string,
+  source: BlockSource,
+): Promise<Pick<BlockOptions, 'context' | 'conversationId'>> {
+  if (source !== 'messages') return {};
+  const [userAId, userBId] = orderedPair(userId, otherId);
+  const conversation = await tx.conversation.findUnique({
+    where: { userAId_userBId: { userAId, userBId } },
+    select: { id: true, requesterId: true, acceptedAt: true },
+  });
+  if (!conversation) return {};
+  const isRequest = conversation.requesterId !== null && conversation.acceptedAt === null;
+  return {
+    context: isRequest ? 'messageRequest' : 'conversation',
+    conversationId: conversation.id,
+  };
 }
 
 function sourceFromDb(source: string): BlockSource {

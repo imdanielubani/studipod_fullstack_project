@@ -2,15 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { Prisma } from '../../database/prisma/generated/client';
 import {
+  CASE_REASON_TO_DB,
   REASON_TO_DB,
   fromDbEnum,
   toDbEnum,
   type CaseKind,
+  type CaseReason,
   type CaseStatus,
   type ReportReason,
   type Severity,
 } from './moderation.constants';
 import { JOINABLE_STATUSES, dueAt, severityOf, withReport } from './moderation-rules';
+import {
+  fileBlock,
+  markUnblocked,
+  type BlockAlert,
+  type CandidateBlock,
+} from './moderation-block-alerts';
 
 type Tx = Prisma.TransactionClient;
 
@@ -86,6 +94,24 @@ export class ModerationCasesService {
     return caseId;
   }
 
+  /**
+   * A candidate's new block alerts Moderation (see moderation-block-alerts.ts). Run inside the
+   * caller's transaction. Null for blocks by an administrator or the system.
+   */
+  fileBlock(tx: Tx, block: CandidateBlock, now = new Date()): Promise<BlockAlert | null> {
+    return fileBlock(tx, block, now);
+  }
+
+  /** The person unblocked: the block signal stays, marked as unblocked. */
+  async markUnblocked(
+    tx: Tx | PrismaService,
+    blockerId: string,
+    blockedId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await markUnblocked(tx, blockerId, blockedId, now);
+  }
+
   private async caseFor(
     tx: Tx,
     subjectId: string,
@@ -105,7 +131,7 @@ export class ModerationCasesService {
     if (existing) {
       const next = withReport(
         {
-          reason: fromDbEnum<ReportReason>(existing.reason),
+          reason: fromDbEnum<CaseReason>(existing.reason),
           severity: fromDbEnum<Severity>(existing.severity),
           dueAt: existing.dueAt,
         },
@@ -115,7 +141,7 @@ export class ModerationCasesService {
       await tx.moderationCase.update({
         where: { id: existing.id },
         data: {
-          reason: REASON_TO_DB[next.reason],
+          reason: CASE_REASON_TO_DB[next.reason],
           severity: toDbEnum(next.severity) as 'HIGH' | 'MEDIUM' | 'LOW',
           dueAt: next.dueAt,
           events: {
