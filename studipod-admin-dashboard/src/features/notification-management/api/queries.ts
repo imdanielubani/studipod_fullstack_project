@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-query';
 
 import type {
+  AnnouncementInput,
+  AnnouncementPage,
   Channel,
   DeliveryListQuery,
   EditableChannel,
@@ -28,11 +30,18 @@ export const notificationKeys = {
   deliveryList: (query: DeliveryListQuery) => [...notificationKeys.deliveries(), query] as const,
   delivery: (id: string) => [...notificationKeys.all, 'delivery', id] as const,
   rules: () => [...notificationKeys.all, 'reminder-rules'] as const,
+  announcements: () => [...notificationKeys.all, 'announcements'] as const,
+  announcementList: (page: number) => [...notificationKeys.announcements(), page] as const,
 };
 
 const api = loadNotificationApi;
 /** The delivery log refreshes on its own, so messages being sent settle without a reload. */
 const DELIVERY_REFRESH_MS = 30_000;
+/** While an announcement is queued or sending, its counts refresh every few seconds. */
+const ANNOUNCEMENT_SENDING_REFRESH_MS = 4000;
+
+export const isAnnouncementInFlight = (page: AnnouncementPage | undefined) =>
+  Boolean(page?.items.some((item) => item.status === 'queued' || item.status === 'sending'));
 
 /** The three channel counts in the header come from one small request each. */
 export const useTemplateList = (query: TemplateListQuery, enabled = true) =>
@@ -166,5 +175,37 @@ export const useSaveReminderRule = () => {
         ? (await api()).saveReminderRule('session', input.settings, input.reason)
         : (await api()).saveReminderRule('inactivity', input.settings, input.reason),
     onSuccess: (rules) => queryClient.setQueryData(notificationKeys.rules(), rules),
+  });
+};
+
+export const useAnnouncementList = (page: number, enabled = true) =>
+  useQuery({
+    queryKey: notificationKeys.announcementList(page),
+    queryFn: async () => (await api()).listAnnouncements(page),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) =>
+      isAnnouncementInFlight(query.state.data) ? ANNOUNCEMENT_SENDING_REFRESH_MS : false,
+  });
+
+export const useStartAnnouncement = () =>
+  useMutation({
+    mutationFn: async (input: AnnouncementInput) => (await api()).startAnnouncement(input),
+  });
+
+export const useResendAnnouncementCode = () =>
+  useMutation({
+    mutationFn: async (challengeId: string) => (await api()).resendAnnouncementCode(challengeId),
+  });
+
+export const useConfirmAnnouncement = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ challengeId, code }: { challengeId: string; code: string }) =>
+      (await api()).confirmAnnouncement(challengeId, code),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.announcements() });
+      void queryClient.invalidateQueries({ queryKey: notificationKeys.deliveries() });
+    },
   });
 };

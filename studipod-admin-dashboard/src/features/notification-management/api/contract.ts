@@ -1,10 +1,11 @@
 import { z } from 'zod';
 
 /**
- * Notifications › Templates (email, push and in-app messages), Delivery log and
- * Reminder rules. Implemented in studipod-backend under /api/v1/admin/notifications.
+ * Notifications › Templates (email, push and in-app messages), Delivery log, Reminder
+ * rules and Announcements. Implemented in studipod-backend under /api/v1/admin/notifications.
  * Reading needs notifications.view; publishing, turning messages off or on, sending a
- * test, sending again and changing rules need notifications.manage. Email wording keeps
+ * test, sending again and changing rules need notifications.manage; sending an announcement
+ * to every candidate needs notifications.announce and an emailed code. Email wording keeps
  * using the email template editor (/admin/email-templates). The delivery log keeps that
  * a message was sent for 30 days, never what it said.
  */
@@ -17,7 +18,14 @@ export type Channel = (typeof CHANNELS)[number];
 export const EDITABLE_CHANNELS = ['push', 'inApp'] as const;
 export type EditableChannel = (typeof EDITABLE_CHANNELS)[number];
 
-export const GROUPS = ['messages', 'sessions', 'reminders', 'account'] as const;
+export const GROUPS = [
+  'messages',
+  'sessions',
+  'partners',
+  'reminders',
+  'announcements',
+  'account',
+] as const;
 export type NotificationGroup = (typeof GROUPS)[number];
 
 export const DELIVERY_STATUSES = ['sending', 'delivered', 'skipped', 'failed'] as const;
@@ -51,6 +59,16 @@ export type ReminderRuleKey = (typeof REMINDER_RULE_KEYS)[number];
 
 export const TEMPLATES_PAGE_SIZE = 8;
 export const DELIVERIES_PAGE_SIZE = 8;
+export const ANNOUNCEMENTS_PAGE_SIZE = 20;
+
+export const ANNOUNCEMENT_STATUSES = ['queued', 'sending', 'sent', 'failed'] as const;
+export type AnnouncementStatus = (typeof ANNOUNCEMENT_STATUSES)[number];
+
+/** Announcements use the push limits, so the words are never cut on a lock screen. */
+export const ANNOUNCEMENT_LIMITS = { title: 50, body: 120, codeLength: 6 } as const;
+
+/** The settings push needs on both the API and the worker. Names only, never values. */
+export const PUSH_SETTINGS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'] as const;
 
 /** Text limits the backend applies too. */
 export const NOTIFICATION_LIMITS = {
@@ -70,6 +88,13 @@ export const NOTIFICATION_ERROR_CODES = {
   notResendable: 'notifications.not_resendable',
   reminderOrder: 'notifications.reminder_order',
   validation: 'common.validation_failed',
+  announcementTooSoon: 'notifications.announcement_too_soon',
+  queueUnavailable: 'notifications.queue_unavailable',
+  codeIncorrect: 'CODE_INCORRECT',
+  codeExpired: 'CODE_EXPIRED',
+  challengeExpired: 'CHALLENGE_EXPIRED',
+  resendTooSoon: 'RESEND_TOO_SOON',
+  accountLocked: 'ACCOUNT_LOCKED',
 } as const;
 
 export type TemplateListQuery = { channel: Channel; search: string; page: number };
@@ -113,6 +138,15 @@ export const NOTIFICATION_ENDPOINTS = {
   sendAgain: (id: string) => `${BASE}/deliveries/${enc(id)}/send-again`,
   reminderRules: `${BASE}/reminder-rules`,
   reminderRule: (key: ReminderRuleKey) => `${BASE}/reminder-rules/${enc(key)}`,
+  announcements: (page: number) =>
+    `${BASE}/announcements?${new URLSearchParams({
+      page: String(page),
+      pageSize: String(ANNOUNCEMENTS_PAGE_SIZE),
+    }).toString()}`,
+  startAnnouncement: `${BASE}/announcements`,
+  resendAnnouncementCode: (challengeId: string) =>
+    `${BASE}/announcements/${enc(challengeId)}/resend-code`,
+  confirmAnnouncement: (challengeId: string) => `${BASE}/announcements/${enc(challengeId)}/confirm`,
 } as const;
 
 const iso = z.string();
@@ -143,6 +177,8 @@ export const templatePageSchema = z.object({
   total: int,
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
+  /** False when the API has no push keys: push messages are skipped as not set up. */
+  pushAvailable: z.boolean().default(true),
 });
 export type TemplatePage = z.infer<typeof templatePageSchema>;
 
@@ -238,6 +274,48 @@ export const reminderRulesSchema = z.object({
 });
 export type ReminderRules = z.infer<typeof reminderRulesSchema>;
 
+const channelCountsSchema = z.object({ delivered: int, skipped: int, failed: int });
+export type ChannelCounts = z.infer<typeof channelCountsSchema>;
+
+export const announcementSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  body: z.string(),
+  push: z.boolean(),
+  email: z.boolean(),
+  status: z.enum(ANNOUNCEMENT_STATUSES),
+  createdAt: iso,
+  /** When sending finished; null while it is queued or sending. */
+  sentAt: iso.nullable(),
+  createdBy: adminRefSchema.nullable(),
+  /** In-app notices created; push and email from the 30-day delivery log. */
+  counts: z.object({ inApp: int, push: channelCountsSchema, email: channelCountsSchema }),
+});
+export type Announcement = z.infer<typeof announcementSchema>;
+
+export const announcementPageSchema = z.object({
+  items: z.array(announcementSchema),
+  total: int,
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  /** Active candidates who will get the next announcement. */
+  audience: int,
+  pushAvailable: z.boolean(),
+  /** When another announcement may be sent; null when it can be sent now. */
+  nextAllowedAt: iso.nullable(),
+});
+export type AnnouncementPage = z.infer<typeof announcementPageSchema>;
+
+export type AnnouncementInput = { title: string; body: string; push: boolean; email: boolean };
+
+export const announcementChallengeSchema = z.object({
+  challengeId: z.string(),
+  maskedEmail: z.string(),
+  codeExpiresAt: iso,
+  resendAvailableAt: iso,
+});
+export type AnnouncementChallenge = z.infer<typeof announcementChallengeSchema>;
+
 export type RuleSettings = { session: SessionRule; inactivity: InactivityRule };
 export type EditableRuleKey = keyof RuleSettings;
 
@@ -261,4 +339,10 @@ export interface NotificationApi {
     settings: RuleSettings[K],
     reason: string | undefined,
   ): Promise<ReminderRules>;
+  listAnnouncements(page: number): Promise<AnnouncementPage>;
+  /** Checks the words and emails the administrator a code; nothing is sent yet. */
+  startAnnouncement(input: AnnouncementInput): Promise<AnnouncementChallenge>;
+  resendAnnouncementCode(challengeId: string): Promise<AnnouncementChallenge>;
+  /** Queues the announcement for every active candidate. */
+  confirmAnnouncement(challengeId: string, code: string): Promise<Announcement>;
 }

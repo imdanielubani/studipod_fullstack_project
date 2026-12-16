@@ -134,4 +134,22 @@ describe('TemplatesPage', () => {
     renderWithQueries(<TemplatesPage />);
     expect(screen.getByText(/notifications.view permission/)).toBeTruthy();
   });
+
+  it('warns when push is not set up, naming the settings for the API and the worker', async () => {
+    api = createMockNotificationApi({ latencyMs: 0, pushAvailable: false });
+    renderWithQueries(<TemplatesPage />);
+    const warning = await screen.findByRole('alert');
+    expect(within(warning).getByText('Push notifications aren’t set up')).toBeTruthy();
+    for (const name of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']) {
+      expect(within(warning).getByText(name).tagName).toBe('CODE');
+    }
+    expect(within(warning).getByText(/worker must be running/)).toBeTruthy();
+    expect(warning.textContent).not.toContain('\u2014');
+  });
+
+  it('shows no push warning when push is set up', async () => {
+    renderWithQueries(<TemplatesPage />);
+    await rowOf('Email messages', 'Session booked');
+    expect(screen.queryByText('Push notifications aren’t set up')).toBeNull();
+  });
 });

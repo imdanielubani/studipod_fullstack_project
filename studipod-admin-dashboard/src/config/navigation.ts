@@ -394,6 +394,13 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             permission: 'notifications.view',
             hasDedicatedPage: true,
           },
+          {
+            key: 'announcements',
+            label: 'Announcements',
+            href: '/notifications/announcements',
+            permission: 'notifications.view',
+            hasDedicatedPage: true,
+          },
         ],
       },
     ],

@@ -11,5 +11,7 @@ export function useNotificationPermissions() {
   return {
     canView: hasPermission(permissions, 'notifications.view'),
     canManage: hasPermission(permissions, 'notifications.manage'),
+    /** Send an announcement to every candidate. */
+    canAnnounce: hasPermission(permissions, 'notifications.announce'),
   };
 }

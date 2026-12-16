@@ -4,7 +4,14 @@ import type { BadgeTone } from '@/components/ui/badge';
 import { formatCount, formatWhen, plural } from '@/features/moderation-management/lib/format';
 import { isApiError } from '@/services/http/api-error';
 
-import type { Channel, DeliveryRow, DeliveryStatus, TemplateRow } from '../api/contract';
+import type {
+  AnnouncementStatus,
+  Channel,
+  DeliveryRow,
+  DeliveryStatus,
+  NotificationGroup,
+  TemplateRow,
+} from '../api/contract';
 
 export { formatCount, formatWhen, plural };
 
@@ -20,15 +27,18 @@ export const channelInSentence = (channel: Channel) => CHANNEL_LABELS[channel].t
 export const isChannel = (value: string | null | undefined): value is Channel =>
   value === 'email' || value === 'push' || value === 'inApp';
 
-const GROUP_LABELS: Record<string, string> = {
+const GROUP_LABELS: Record<NotificationGroup, string> = {
   messages: 'Messages',
   sessions: 'Sessions',
+  partners: 'Partners',
   reminders: 'Reminders',
+  announcements: 'Announcements',
   account: 'Account',
 };
 
+/** A group's label; groups the backend adds later show as written, capitalised. */
 export const groupLabel = (group: string) =>
-  GROUP_LABELS[group] ?? group.charAt(0).toUpperCase() + group.slice(1);
+  (GROUP_LABELS as Record<string, string>)[group] ?? group.charAt(0).toUpperCase() + group.slice(1);
 
 /** A message's status pill: always on, on or off. */
 export function templateBadge(row: Pick<TemplateRow, 'isAlwaysOn' | 'isEnabled'>): {
@@ -43,6 +53,13 @@ export const DELIVERY_BADGES: Record<DeliveryStatus, { label: string; tone: Badg
   sending: { label: 'Sending', tone: 'info' },
   delivered: { label: 'Delivered', tone: 'success' },
   skipped: { label: 'Skipped', tone: 'neutral' },
+  failed: { label: 'Failed', tone: 'danger' },
+};
+
+export const ANNOUNCEMENT_BADGES: Record<AnnouncementStatus, { label: string; tone: BadgeTone }> = {
+  queued: { label: 'Queued', tone: 'neutral' },
+  sending: { label: 'Sending', tone: 'info' },
+  sent: { label: 'Sent', tone: 'success' },
   failed: { label: 'Failed', tone: 'danger' },
 };
 

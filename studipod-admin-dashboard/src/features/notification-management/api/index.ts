@@ -13,7 +13,10 @@ async function createNotificationApi(): Promise<NotificationApi> {
   // and never include the mock module.
   if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_AUTH_MOCK === 'true') {
     const { createMockNotificationApi } = await import('./mock-notification-api');
-    return createMockNotificationApi();
+    // NEXT_PUBLIC_MOCK_PUSH=off shows the console as if push isn't set up on the API.
+    return createMockNotificationApi({
+      pushAvailable: process.env.NEXT_PUBLIC_MOCK_PUSH !== 'off',
+    });
   }
   return createHttpNotificationApi(createHttpClient(getPublicEnv().NEXT_PUBLIC_API_URL));
 }

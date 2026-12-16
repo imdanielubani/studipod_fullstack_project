@@ -172,3 +172,94 @@ describe('createMockNotificationApi reminder rules', () => {
     expect(saved.inactivity).toMatchObject({ comeBack: true, comeBackAfterDays: 21 });
   });
 });
+
+describe('createMockNotificationApi push setup and new messages', () => {
+  it('says whether push is set up on every template page', async () => {
+    expect((await api.listTemplates({ channel: 'push', search: '', page: 1 })).pushAvailable).toBe(
+      true,
+    );
+    const noPush = createMockNotificationApi({ latencyMs: 0, pushAvailable: false });
+    expect(
+      (await noPush.listTemplates({ channel: 'email', search: '', page: 1 })).pushAvailable,
+    ).toBe(false);
+  });
+
+  it('lists the partner and announcement messages with their groups and email templates', async () => {
+    const push = await api.listTemplates({ channel: 'push', search: 'partner', page: 1 });
+    expect(push.items.map((row) => [row.name, row.group])).toEqual([
+      ['Partner request', 'partners'],
+      ['Partner request accepted', 'partners'],
+    ]);
+    const email = await api.listTemplates({ channel: 'email', search: 'announcement', page: 1 });
+    expect(email.items[0]).toMatchObject({ key: 'candidate.announcement', group: 'announcements' });
+    const detail = await api.getTemplate('inApp', 'account.announcement');
+    expect(detail.fields.map((field) => field.key)).toContain('announcementBody');
+  });
+});
+
+describe('createMockNotificationApi announcements', () => {
+  const input = {
+    title: 'New: mock exams',
+    body: 'Try a timed mock exam.',
+    push: true,
+    email: true,
+  };
+
+  it('lists earlier announcements with the audience and no wait', async () => {
+    const page = await api.listAnnouncements(1);
+    expect(page.items.length).toBeGreaterThanOrEqual(2);
+    expect(page).toMatchObject({ audience: 1284, pushAvailable: true, nextAllowedAt: null });
+    expect(page.items[0]?.createdBy?.name).toBe('Daniel Ubani');
+  });
+
+  it('asks for a code, rejects 000000, then queues the announcement and starts the 10-minute wait', async () => {
+    const challenge = await api.startAnnouncement(input);
+    expect(challenge.maskedEmail).toBe('d••••@studipod.com');
+
+    const wrong = await errorOf(api.confirmAnnouncement(challenge.challengeId, '000000'));
+    expect(wrong).toMatchObject({ status: 400, code: 'CODE_INCORRECT' });
+    expect(wrong.meta).toMatchObject({ attemptsRemaining: 4 });
+
+    const sent = await api.confirmAnnouncement(challenge.challengeId, '482913');
+    expect(sent).toMatchObject({ title: input.title, status: 'queued', push: true, email: true });
+
+    const page = await api.listAnnouncements(1);
+    expect(page.items[0]?.id).toBe(sent.id);
+    expect(page.nextAllowedAt).not.toBeNull();
+
+    const again = await errorOf(api.startAnnouncement(input));
+    expect(again).toMatchObject({ status: 409, code: 'notifications.announcement_too_soon' });
+    expect(again.meta).toHaveProperty('availableAt');
+
+    const used = await errorOf(api.confirmAnnouncement(challenge.challengeId, '482913'));
+    expect(used).toMatchObject({ status: 410, code: 'CHALLENGE_EXPIRED' });
+  });
+
+  it('checks the words and the resend wait', async () => {
+    const empty = await errorOf(api.startAnnouncement({ ...input, title: '  ' }));
+    expect(empty.fieldErrors).toEqual([{ field: 'title', issue: 'required' }]);
+    const long = await errorOf(api.startAnnouncement({ ...input, body: 'x'.repeat(121) }));
+    expect(long.fieldErrors[0]?.field).toBe('body');
+
+    const challenge = await api.startAnnouncement(input);
+    const early = await errorOf(api.resendAnnouncementCode(challenge.challengeId));
+    expect(early).toMatchObject({ status: 429, code: 'RESEND_TOO_SOON' });
+  });
+
+  it('locks the account after five wrong codes', async () => {
+    const challenge = await api.startAnnouncement(input);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await errorOf(api.confirmAnnouncement(challenge.challengeId, '000000'));
+    }
+    const locked = await errorOf(api.confirmAnnouncement(challenge.challengeId, '000000'));
+    expect(locked).toMatchObject({ status: 423, code: 'ACCOUNT_LOCKED' });
+  });
+
+  it('never sends push when push is not set up', async () => {
+    const noPush = createMockNotificationApi({ latencyMs: 0, pushAvailable: false });
+    const challenge = await noPush.startAnnouncement(input);
+    const sent = await noPush.confirmAnnouncement(challenge.challengeId, '123456');
+    expect(sent.push).toBe(false);
+    expect((await noPush.listAnnouncements(1)).pushAvailable).toBe(false);
+  });
+});

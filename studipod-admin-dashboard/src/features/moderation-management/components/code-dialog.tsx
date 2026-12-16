@@ -37,16 +37,32 @@ function useResendCountdown(availableAt: string): string | null {
   return `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
 }
 
+/** The emailed-code request in progress: when its code expires and when it can be resent. */
+export type EmailChallenge = {
+  challengeId: string;
+  maskedEmail: string;
+  codeExpiresAt: string;
+  resendAvailableAt: string;
+};
+
+type Callbacks<T> = { onSuccess: (result: T) => void; onError: (error: unknown) => void };
+
 /**
  * Second step of a sensitive change: the 6-digit code emailed to the administrator.
  * Nothing changes until it's confirmed; five wrong codes lock the account for 15 minutes.
+ * Moderation uses CodeDialog below; other screens pass their own confirm and resend calls.
  */
-export function CodeDialog({
+export function EmailCodeDialog<Result, Next extends EmailChallenge = EmailChallenge>({
   challenge,
   phrase,
   confirmLabel,
   pendingLabel,
   isDestructive = false,
+  toastPrefix,
+  confirm,
+  isConfirming,
+  resend,
+  isResending,
   onBack,
   onClose,
   onExpired,
@@ -54,29 +70,33 @@ export function CodeDialog({
   onDone,
   onProblem,
 }: {
-  challenge: ModerationChallenge;
+  challenge: EmailChallenge;
   /** "opening messages on RPT-2059" in "…to confirm opening messages on RPT-2059." */
   phrase: string;
   confirmLabel: string;
   pendingLabel: string;
   isDestructive?: boolean;
+  /** Keeps the toasts of different screens apart ("moderation", "announcement"). */
+  toastPrefix: string;
+  confirm: (code: string, callbacks: Callbacks<Result>) => void;
+  isConfirming: boolean;
+  resend: (callbacks: Callbacks<Next>) => void;
+  isResending: boolean;
   onBack: () => void;
   onClose: () => void;
   onExpired: () => void;
-  onResent: (challenge: ModerationChallenge) => void;
-  onDone: (result: ConfirmResult) => void;
-  /** A moderation error (already decided, not allowed); returns true when handled. */
-  onProblem?: (code: string) => boolean;
+  onResent: (challenge: Next) => void;
+  onDone: (result: Result) => void;
+  /** An error of the screen itself (too soon, not allowed); returns true when handled. */
+  onProblem?: (code: string, error: unknown) => boolean;
 }) {
   const labelId = useId();
   const helperId = useId();
-  const confirm = useConfirmChallenge();
-  const resend = useResendChallenge();
   const [code, setCode] = useState('');
   const [error, setError] = useState<ReactNode>(null);
   const [isLocked, setIsLocked] = useState(false);
   const countdown = useResendCountdown(challenge.resendAvailableAt);
-  const isBusy = confirm.isPending || resend.isPending;
+  const isBusy = isConfirming || isResending;
 
   const submit = () => {
     if (code.length < MODERATION_LIMITS.codeLength) {
@@ -84,53 +104,50 @@ export function CodeDialog({
       return;
     }
     setError(null);
-    confirm.mutate(
-      { challengeId: challenge.challengeId, code },
-      {
-        onSuccess: onDone,
-        onError: (failure) => {
-          if (!isApiError(failure)) return notifyRequestFailure(failure);
-          switch (failure.code) {
-            case CODES.codeIncorrect: {
-              const meta = attemptsSchema.safeParse(failure.meta);
-              const left = meta.success ? meta.data.attemptsRemaining : null;
-              setError(
-                left === null
-                  ? 'That code is incorrect.'
-                  : `That code is incorrect. ${left === 1 ? '1 attempt' : `${left} attempts`} left before your account is locked for 15 minutes.`,
-              );
-              return;
-            }
-            case CODES.codeExpired:
-              setError('That code has expired. Send a new one.');
-              return;
-            case CODES.challengeExpired:
-              onExpired();
-              notify.warning({
-                id: 'moderation-code-expired',
-                title: 'This confirmation has expired',
-                description: 'Start again to get a new code.',
-              });
-              return;
-            case CODES.accountLocked:
-              setIsLocked(true);
-              return;
-            default:
-              if (onProblem?.(failure.code)) return;
-              notifyRequestFailure(failure);
+    confirm(code, {
+      onSuccess: onDone,
+      onError: (failure) => {
+        if (!isApiError(failure)) return notifyRequestFailure(failure);
+        switch (failure.code) {
+          case CODES.codeIncorrect: {
+            const meta = attemptsSchema.safeParse(failure.meta);
+            const left = meta.success ? meta.data.attemptsRemaining : null;
+            setError(
+              left === null
+                ? 'That code is incorrect.'
+                : `That code is incorrect. ${left === 1 ? '1 attempt' : `${left} attempts`} left before your account is locked for 15 minutes.`,
+            );
+            return;
           }
-        },
+          case CODES.codeExpired:
+            setError('That code has expired. Send a new one.');
+            return;
+          case CODES.challengeExpired:
+            onExpired();
+            notify.warning({
+              id: `${toastPrefix}-code-expired`,
+              title: 'This confirmation has expired',
+              description: 'Start again to get a new code.',
+            });
+            return;
+          case CODES.accountLocked:
+            setIsLocked(true);
+            return;
+          default:
+            if (onProblem?.(failure.code, failure)) return;
+            notifyRequestFailure(failure);
+        }
       },
-    );
+    });
   };
 
   const sendAgain = () =>
-    resend.mutate(challenge.challengeId, {
+    resend({
       onSuccess: (next) => {
         onResent(next);
         setCode('');
         setError(null);
-        notify.info({ id: 'moderation-code-resent', title: 'We sent a new code' });
+        notify.info({ id: `${toastPrefix}-code-resent`, title: 'We sent a new code' });
       },
       onError: (failure) => {
         if (isApiError(failure) && failure.code === CODES.challengeExpired) return onExpired();
@@ -175,9 +192,9 @@ export function CodeDialog({
           <Button
             type="submit"
             variant={isDestructive ? 'danger' : 'primary'}
-            isLoading={confirm.isPending}
+            isLoading={isConfirming}
             loadingLabel={pendingLabel}
-            disabled={resend.isPending}
+            disabled={isResending}
           >
             {confirmLabel}
           </Button>
@@ -194,7 +211,7 @@ export function CodeDialog({
           labelledBy={labelId}
           describedBy={helperId}
           isInvalid={Boolean(error)}
-          disabled={confirm.isPending}
+          disabled={isConfirming}
         />
         <div id={helperId} aria-live="polite" className="pt-1 text-caption">
           {error ? (
@@ -211,13 +228,48 @@ export function CodeDialog({
             <p className={cn('text-fg-secondary', error && 'pt-1')}>
               Didn’t get it?{' '}
               <TextButton onClick={sendAgain} disabled={isBusy} className="text-caption">
-                {resend.isPending ? 'Sending…' : 'Resend code'}
+                {isResending ? 'Sending…' : 'Resend code'}
               </TextButton>
             </p>
           )}
         </div>
       </div>
     </DialogFrame>
+  );
+}
+
+/** The emailed-code step for a moderation decision or private-message access. */
+export function CodeDialog({
+  challenge,
+  ...props
+}: {
+  challenge: ModerationChallenge;
+  phrase: string;
+  confirmLabel: string;
+  pendingLabel: string;
+  isDestructive?: boolean;
+  onBack: () => void;
+  onClose: () => void;
+  onExpired: () => void;
+  onResent: (challenge: ModerationChallenge) => void;
+  onDone: (result: ConfirmResult) => void;
+  /** A moderation error (already decided, not allowed); returns true when handled. */
+  onProblem?: (code: string) => boolean;
+}) {
+  const confirm = useConfirmChallenge();
+  const resend = useResendChallenge();
+  return (
+    <EmailCodeDialog<ConfirmResult, ModerationChallenge>
+      {...props}
+      challenge={challenge}
+      toastPrefix="moderation"
+      confirm={(code, callbacks) =>
+        confirm.mutate({ challengeId: challenge.challengeId, code }, callbacks)
+      }
+      isConfirming={confirm.isPending}
+      resend={(callbacks) => resend.mutate(challenge.challengeId, callbacks)}
+      isResending={resend.isPending}
+    />
   );
 }
 

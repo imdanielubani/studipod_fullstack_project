@@ -13,7 +13,7 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 5 sections, 15 groups, 40 pages', () => {
+  it('matches the designed structure: 5 sections, 15 groups, 41 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
       'Intelligence',
@@ -22,7 +22,7 @@ describe('navigation config', () => {
       'Platform',
     ]);
     expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(15);
-    expect(allPages).toHaveLength(40);
+    expect(allPages).toHaveLength(41);
     // Dashboard, Users, Study groups and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)
@@ -66,10 +66,11 @@ describe('catchAllAddresses', () => {
     expect(addresses).not.toContain('/moderation');
     expect(addresses).not.toContain('/moderation/blocks');
     expect(addresses).not.toContain('/moderation/history');
-    // Notifications Templates, Delivery log and Reminder rules have their own screens.
+    // Notifications Templates, Delivery log, Reminder rules and Announcements have their own screens.
     expect(addresses).not.toContain('/notifications');
     expect(addresses).not.toContain('/notifications/delivery-log');
     expect(addresses).not.toContain('/notifications/reminders');
+    expect(addresses).not.toContain('/notifications/announcements');
     // Study groups has its own screen.
     expect(addresses).not.toContain('/groups');
   });

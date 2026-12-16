@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient } from '@/services/http/http-client';
 
 import {
+  announcementChallengeSchema,
+  announcementPageSchema,
+  announcementSchema,
   deliveryPageSchema,
   reminderRulesSchema,
   templateDetailSchema,
@@ -200,5 +203,109 @@ describe('notification schemas', () => {
         session: { ...rules.session, firstBefore: '3h' },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('push setup and new groups', () => {
+  const row = {
+    key: 'partner.request-received',
+    channel: 'push',
+    name: 'Partner request',
+    sentWhen: 'Someone asks to be their study partner',
+    group: 'partners',
+    sentLast7Days: 4,
+    updatedAt: null,
+    updatedBy: null,
+    isEnabled: true,
+    isAlwaysOn: false,
+  };
+
+  it('reads pushAvailable, and treats a page without it as push set up', () => {
+    const base = { items: [row], total: 1, page: 1, pageSize: 8 };
+    expect(templatePageSchema.parse({ ...base, pushAvailable: false }).pushAvailable).toBe(false);
+    expect(templatePageSchema.parse(base).pushAvailable).toBe(true);
+  });
+
+  it('accepts the partners and announcements groups, and groups added later', () => {
+    const page = templatePageSchema.parse({
+      items: [
+        row,
+        { ...row, key: 'account.announcement', group: 'announcements' },
+        { ...row, key: 'later.thing', group: 'billing' },
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 8,
+      pushAvailable: true,
+    });
+    expect(page.items.map((item) => item.group)).toEqual(['partners', 'announcements', 'billing']);
+  });
+});
+
+describe('announcements', () => {
+  const challenge = {
+    challengeId: 'chl_1',
+    maskedEmail: 'd••••@studipod.com',
+    codeExpiresAt: '2026-12-16T10:10:00.000Z',
+    resendAvailableAt: '2026-12-16T10:00:30.000Z',
+  };
+  const announcement = {
+    id: 'ann_1',
+    title: 'New: study groups',
+    body: 'Create a study group for your exam.',
+    push: true,
+    email: false,
+    status: 'queued',
+    createdAt: '2026-12-16T10:00:00.000Z',
+    sentAt: null,
+    createdBy: { id: 'adm_1', name: 'Daniel Ubani' },
+    counts: {
+      inApp: 0,
+      push: { delivered: 0, skipped: 0, failed: 0 },
+      email: { delivered: 0, skipped: 0, failed: 0 },
+    },
+  };
+
+  it('lists, starts, resends and confirms on the documented paths', async () => {
+    const { api, request } = setup();
+    const input = { title: 'Hi', body: 'News', push: true, email: true };
+    await api.listAnnouncements(2);
+    await api.startAnnouncement(input);
+    await api.resendAnnouncementCode('chl 1');
+    await api.confirmAnnouncement('chl 1', '123456');
+    expect(
+      request.mock.calls.map(([path, options]) => [path, options.method ?? 'GET', options.body]),
+    ).toEqual([
+      ['admin/notifications/announcements?page=2&pageSize=20', 'GET', undefined],
+      ['admin/notifications/announcements', 'POST', input],
+      ['admin/notifications/announcements/chl%201/resend-code', 'POST', undefined],
+      ['admin/notifications/announcements/chl%201/confirm', 'POST', { code: '123456' }],
+    ]);
+    expect(request.mock.calls.every(([, options]) => options.authenticated === true)).toBe(true);
+  });
+
+  it('parses each response with its schema', async () => {
+    const { api, request } = setup();
+    await api.startAnnouncement({ title: 'Hi', body: 'News', push: false, email: false });
+    await api.confirmAnnouncement('chl_1', '123456');
+    const [startSchema, confirmSchema] = request.mock.calls.map(([, options]) => options.schema);
+    expect(startSchema.parse(challenge)).toEqual(challenge);
+    expect(confirmSchema.parse(announcement).status).toBe('queued');
+  });
+
+  it('reads the announcement page with audience, push and the next allowed time', () => {
+    const page = announcementPageSchema.parse({
+      items: [announcement],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      audience: 1284,
+      pushAvailable: false,
+      nextAllowedAt: '2026-12-16T10:10:00.000Z',
+    });
+    expect(page).toMatchObject({ audience: 1284, pushAvailable: false });
+    expect(announcementSchema.safeParse({ ...announcement, createdBy: null }).success).toBe(true);
+    expect(announcementSchema.safeParse({ ...announcement, status: 'paused' }).success).toBe(false);
+    expect(announcementChallengeSchema.safeParse(challenge).success).toBe(true);
   });
 });

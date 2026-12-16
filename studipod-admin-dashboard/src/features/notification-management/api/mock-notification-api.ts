@@ -19,6 +19,7 @@ import {
   type TemplateDetail,
   type TemplateRow,
 } from './contract';
+import { createMockAnnouncements } from './mock-announcements';
 import {
   ALWAYS_ON_EMAILS,
   CATALOGUE,
@@ -38,6 +39,7 @@ import {
  * for the page load and follows the backend's rules: always-on messages can't be turned
  * off, tests go to the signed-in administrator's email only, wording is checked for
  * unknown fields and length, and a message sent again arrives a few seconds later.
+ * `pushAvailable: false` behaves like an API without push keys (the warning shows).
  */
 const LATENCY_MS = 350;
 const SETTLE_MS = 4000;
@@ -111,7 +113,10 @@ function allRows(): Row[] {
   return rows;
 }
 
-export function createMockNotificationApi({ latencyMs = LATENCY_MS } = {}): NotificationApi {
+export function createMockNotificationApi({
+  latencyMs = LATENCY_MS,
+  pushAvailable = true,
+} = {}): NotificationApi {
   const now = Date.now();
   const states = new Map<string, ChannelState>();
   const deliveries = seedDeliveries(now);
@@ -271,13 +276,15 @@ export function createMockNotificationApi({ latencyMs = LATENCY_MS } = {}): Noti
   });
 
   return {
+    ...createMockAnnouncements({ wait, pushAvailable }),
+
     async listTemplates({ channel, search, page }) {
       await wait();
       const items = allRows()
         .filter((row) => row.channel === channel)
         .map(toRow)
         .filter((row) => matches(search, row.name, row.sentWhen));
-      return pageOf(items, page, TEMPLATES_PAGE_SIZE);
+      return { ...pageOf(items, page, TEMPLATES_PAGE_SIZE), pushAvailable };
     },
 
     async getTemplate(channel, key) {

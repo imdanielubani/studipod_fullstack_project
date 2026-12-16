@@ -2,6 +2,7 @@ import { personAt } from '@/features/moderation-management/api/mock-moderation-d
 
 import type {
   AdminRef,
+  Announcement,
   Channel,
   DeliveryStatus,
   NotificationGroup,
@@ -11,7 +12,7 @@ import type {
 
 /**
  * Sample data for the development notifications API. The messages are the ones the
- * backend catalogue sends (no billing or group messages: neither exists yet), plus the
+ * backend catalogue sends (no billing or study group messages here), plus the
  * account emails that are always on. Candidates are the same people as the users mock.
  */
 export const HOUR_MS = 3_600_000;
@@ -29,6 +30,11 @@ export const FIELD_LABELS: Record<string, { label: string; example: string }> = 
   messagePreview: { label: 'message preview', example: 'Are you free on Thursday evening?' },
   count: { label: 'count', example: '3' },
   link: { label: 'link', example: 'studipod.com/sessions' },
+  announcementTitle: { label: 'announcement title', example: 'New: study groups' },
+  announcementBody: {
+    label: 'announcement message',
+    example: 'Create a study group for your exam and invite your partners.',
+  },
 };
 
 export const fieldsOf = (keys: ReadonlyArray<string>): TemplateField[] =>
@@ -159,6 +165,37 @@ export const CATALOGUE: ReadonlyArray<CatalogueEntry> = [
     },
   },
   {
+    key: 'partner.request-received',
+    group: 'partners',
+    name: 'Partner request',
+    sentWhen: 'Someone asks to be their study partner',
+    isAlwaysOn: false,
+    emailKey: 'candidate.partner-request',
+    fields: ['firstName', 'partnerName', 'link'],
+    push: { title: 'New partner request', body: '{{partnerName}} wants to be your study partner.' },
+    inApp: {
+      title: 'New partner request',
+      body: '{{partnerName}} wants to be your study partner.',
+    },
+  },
+  {
+    key: 'partner.request-accepted',
+    group: 'partners',
+    name: 'Partner request accepted',
+    sentWhen: 'Someone accepts their partner request',
+    isAlwaysOn: false,
+    emailKey: 'candidate.partner-accepted',
+    fields: ['firstName', 'partnerName', 'link'],
+    push: {
+      title: 'Partner request accepted',
+      body: '{{partnerName}} accepted your request. You can message them now.',
+    },
+    inApp: {
+      title: 'Partner request accepted',
+      body: '{{partnerName}} accepted your request. You can message them now.',
+    },
+  },
+  {
     key: 'session.reminder',
     group: 'reminders',
     name: 'Session reminder',
@@ -196,6 +233,17 @@ export const CATALOGUE: ReadonlyArray<CatalogueEntry> = [
     isAlwaysOn: false,
     emailKey: 'candidate.missed-session',
     fields: SESSION_FIELDS,
+  },
+  {
+    key: 'account.announcement',
+    group: 'announcements',
+    name: 'Announcement',
+    sentWhen: 'An administrator sends an announcement',
+    isAlwaysOn: false,
+    emailKey: 'candidate.announcement',
+    fields: ['firstName', 'announcementTitle', 'announcementBody', 'link'],
+    push: { title: '{{announcementTitle}}', body: '{{announcementBody}}' },
+    inApp: { title: '{{announcementTitle}}', body: '{{announcementBody}}' },
   },
   {
     key: 'moderation.notice',
@@ -350,6 +398,9 @@ const DELIVERY_SEEDS: ReadonlyArray<Seed> = [
   ['session.cancelled', 'inApp', 5, 'delivered', null, 1900],
   ['session.missed', 'email', 4, 'delivered', null, 2000],
   ['moderation.appeal-answered', 'inApp', 6, 'delivered', null, 2100],
+  ['partner.request-received', 'push', 9, 'delivered', null, 2200],
+  ['partner.request-accepted', 'email', 3, 'delivered', null, 2300],
+  ['account.announcement', 'push', 1, 'skipped', 'quiet-hours', 2400],
 ];
 
 const nameOf = (key: string): string =>
@@ -376,6 +427,12 @@ function refFor(key: string, index: number): { ref: Record<string, string> | nul
       ref: { sessionId: `ses_${hex}` },
       why: `Session SES-${hex} ${verb[key] ?? ''}`.trim(),
     };
+  }
+  if (key.startsWith('partner.')) {
+    return { ref: { requestId: `prq_${hex}` }, why: `Partner request PRQ-${hex}` };
+  }
+  if (key === 'account.announcement') {
+    return { ref: { announcementId: `ann_${hex}` }, why: 'An announcement to every candidate' };
   }
   if (key === 'message.received') {
     return { ref: { conversationId: `cnv_${hex}` }, why: 'A new message in a conversation' };
@@ -415,3 +472,57 @@ export function seedDeliveries(now: number): MockDelivery[] {
 }
 
 export const personOf = (index: number) => personAt(index);
+
+/** Active candidates an announcement goes to in the development API. */
+export const MOCK_AUDIENCE = 1284;
+
+const counts = (delivered: number, skipped: number, failed: number) => ({
+  delivered,
+  skipped,
+  failed,
+});
+const NONE = counts(0, 0, 0);
+
+/** Earlier announcements, newest first. */
+export function seedAnnouncements(now: number): Announcement[] {
+  const at = (daysAgo: number, minutes = 0) =>
+    new Date(now - daysAgo * DAY_MS + minutes * 60_000).toISOString();
+  return [
+    {
+      id: 'ann_3c81',
+      title: 'New: study groups',
+      body: 'Create a study group for your exam and invite your partners.',
+      push: true,
+      email: true,
+      status: 'sent',
+      createdAt: at(3),
+      sentAt: at(3, 6),
+      createdBy: ME,
+      counts: { inApp: 1261, push: counts(842, 391, 12), email: counts(1107, 148, 3) },
+    },
+    {
+      id: 'ann_2b47',
+      title: 'Planned maintenance on Sunday',
+      body: 'StudiPod will be unavailable from 02:00 to 03:00 UTC this Sunday. Plan your sessions around it.',
+      push: false,
+      email: true,
+      status: 'sent',
+      createdAt: at(12),
+      sentAt: at(12, 4),
+      createdBy: KEMI,
+      counts: { inApp: 1198, push: NONE, email: counts(1052, 140, 6) },
+    },
+    {
+      id: 'ann_1a09',
+      title: 'Welcome to StudiPod',
+      body: 'Find a study partner for your exam and book your first session today.',
+      push: false,
+      email: false,
+      status: 'sent',
+      createdAt: at(41),
+      sentAt: at(41, 1),
+      createdBy: null,
+      counts: { inApp: 1032, push: NONE, email: NONE },
+    },
+  ];
+}

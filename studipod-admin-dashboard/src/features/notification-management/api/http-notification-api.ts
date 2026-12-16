@@ -4,6 +4,9 @@ import type { HttpClient } from '@/services/http/http-client';
 
 import {
   NOTIFICATION_ENDPOINTS as E,
+  announcementChallengeSchema,
+  announcementPageSchema,
+  announcementSchema,
   deliveryDetailSchema,
   deliveryPageSchema,
   deliveryRowSchema,
@@ -47,5 +50,12 @@ export function createHttpNotificationApi(http: HttpClient): NotificationApi {
         'PUT',
         reason ? { settings, reason } : { settings },
       ),
+    listAnnouncements: (page) => call(E.announcements(page), announcementPageSchema),
+    startAnnouncement: (input) =>
+      call(E.startAnnouncement, announcementChallengeSchema, 'POST', input),
+    resendAnnouncementCode: (challengeId) =>
+      call(E.resendAnnouncementCode(challengeId), announcementChallengeSchema, 'POST'),
+    confirmAnnouncement: (challengeId, code) =>
+      call(E.confirmAnnouncement(challengeId), announcementSchema, 'POST', { code }),
   };
 }

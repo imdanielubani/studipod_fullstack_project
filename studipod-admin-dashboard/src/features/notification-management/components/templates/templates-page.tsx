@@ -42,7 +42,12 @@ import {
   templateBadge,
 } from '../../lib/format';
 import { useNotificationPermissions } from '../../lib/permissions';
-import { NOTIFICATIONS_CRUMB, NoNotificationsAccess, editHref } from '../notifications-ui';
+import {
+  NOTIFICATIONS_CRUMB,
+  NoNotificationsAccess,
+  PushSetupWarning,
+  editHref,
+} from '../notifications-ui';
 import {
   SendTestDialog,
   TurnOffDialog,
@@ -177,6 +182,7 @@ export function TemplatesPage() {
   })();
 
   const allLoaded = CHANNELS.every((key) => totals[key] !== undefined);
+  const isPushMissing = canView && email.data?.pushAvailable === false;
 
   return (
     <>
@@ -195,6 +201,7 @@ export function TemplatesPage() {
         showStatsOnPhone={false}
       />
       <PageContent className="pt-4 md:pt-0">
+        {isPushMissing ? <PushSetupWarning className="mb-5" /> : null}
         <ContentCard className="overflow-hidden">
           {!canView ? (
             <NoNotificationsAccess />

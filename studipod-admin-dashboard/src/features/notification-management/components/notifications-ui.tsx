@@ -5,11 +5,13 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { EmptyState } from '@/components/shared/empty-state';
+import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { enter as enterMotion } from '@/features/email-settings/components/email-ui';
 import { TextAreaField } from '@/features/examination-management/components/shared/controls';
 import { cn } from '@/lib/utils';
 
-import { NOTIFICATION_LIMITS } from '../api/contract';
+import { NOTIFICATION_LIMITS, PUSH_SETTINGS } from '../api/contract';
 
 export {
   enter,
@@ -187,6 +189,39 @@ export function ChangesBar({
           {actionLabel}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** A setting name in code style. */
+function SettingName({ children }: { children: string }) {
+  return (
+    <code className="rounded bg-surface px-1 py-0.5 font-mono text-caption text-fg">
+      {children}
+    </code>
+  );
+}
+
+/**
+ * Shown while the API has no push keys: push messages are skipped (logged as not set up)
+ * until the settings are added on the API and the worker and both are restarted.
+ */
+export function PushSetupWarning({ className }: { className?: string }) {
+  const motion = enterMotion(0);
+  const [publicKey, privateKey, subject] = PUSH_SETTINGS;
+  return (
+    <div style={motion.style} className={cn(motion.className, className)}>
+      <Alert tone="warning" title="Push notifications aren’t set up">
+        <div className="flex flex-col gap-2">
+          <p>
+            Push messages are skipped, and logged as not set up, until these settings are added on
+            both the API and the worker: <SettingName>{publicKey}</SettingName>,{' '}
+            <SettingName>{privateKey}</SettingName> and <SettingName>{subject}</SettingName> (for
+            example <SettingName>mailto:support@studipod.com</SettingName>). Then restart both.
+          </p>
+          <p>The worker must be running for any push or email to be sent at all.</p>
+        </div>
+      </Alert>
     </div>
   );
 }
