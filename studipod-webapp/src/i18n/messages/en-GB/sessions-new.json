@@ -20,6 +20,8 @@
       "nowBody": "Invite someone who’s online now",
       "exam": "Exam",
       "examPlaceholder": "Choose an exam",
+      "examSearch": "Search your exams",
+      "examMore": "{count, plural, one {Type to find # more exam} other {Type to find # more exams}}",
       "subject": "Subject",
       "subjectPlaceholder": "Choose a subject",
       "subjectRequired": "Choose a subject for this session.",

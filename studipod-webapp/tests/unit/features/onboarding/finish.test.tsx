@@ -55,6 +55,9 @@ const MATCHES: readonly PartnerMatch[] = [
     availability: 'free Tue & Thu evenings',
     matchPercent: 94,
     photoUrl: null,
+    matchKind: 'exact',
+    examName: 'Final FRCA',
+    categoryName: null,
   },
   {
     id: 'p2',
@@ -64,6 +67,9 @@ const MATCHES: readonly PartnerMatch[] = [
     availability: 'free Mon evenings',
     matchPercent: 91,
     photoUrl: null,
+    matchKind: 'exact',
+    examName: 'Final FRCA',
+    categoryName: null,
   },
   {
     id: 'p3',
@@ -73,6 +79,9 @@ const MATCHES: readonly PartnerMatch[] = [
     availability: 'free Sat mornings',
     matchPercent: 88,
     photoUrl: null,
+    matchKind: 'exact',
+    examName: 'Final FRCA',
+    categoryName: null,
   },
 ];
 
@@ -185,6 +194,34 @@ describe('AllSetView', () => {
     expect(screen.getByRole('button', { name: 'Add a profile photo to reach 100%' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See my matches' }).getAttribute('href')).toBe('/home');
     expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('names a related exam suggestion and says the list includes related exams', async () => {
+    const related: PartnerMatch = {
+      id: 'p4',
+      displayName: 'Hannah Lewis',
+      profession: 'Medical doctor',
+      city: 'Bristol',
+      availability: 'free early mornings',
+      matchPercent: 76,
+      photoUrl: null,
+      matchKind: 'category',
+      examName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+    };
+    queryClient.setQueryData(finishKeys.matches, [...MATCHES, related]);
+    renderView(<AllSetView />);
+
+    expect(
+      await screen.findByText(
+        '4 candidates preparing for Final FRCA or a related exam match you right now.',
+      ),
+    ).toBeTruthy();
+    const rows = within(screen.getByRole('list', { name: 'Your matches' })).getAllByRole(
+      'listitem',
+    );
+    expect(within(rows[3]!).getByText('Related exam: Primary FRCA (Anaesthetics)')).toBeTruthy();
+    expect(within(rows[0]!).queryByText(/Related exam/)).toBeNull();
   });
 
   it('uses a title without a name when the first name is unknown', async () => {

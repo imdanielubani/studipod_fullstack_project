@@ -240,12 +240,15 @@ describe('the development mock', () => {
   it('lists believable people on my exams, best first, never a partner', async () => {
     const api = mock();
     const all = await api.discover(BASE);
+    // Exact matches first, then people on a related exam who let everyone find them.
     expect(namesOf(all)).toEqual([
       'Ifeoma Nwosu',
       'Tom Walker',
       'Hannah Lewis',
       'Kwame Mensah',
       'Priya Sharma',
+      'Amara Eze',
+      'Grace Adeyemi',
     ]);
     expect(all.items.every((item) => item.examName !== '')).toBe(true);
     // Chidi Obi is a partner: in My partners, never in Discover on any exam.
@@ -259,7 +262,75 @@ describe('the development mock', () => {
   it('recommends people at or above the minimum score first, then the best of the rest', async () => {
     const page = await mock().discover({ ...BASE, recommended: true, limit: 3 });
     expect(namesOf(page)).toEqual(['Ifeoma Nwosu', 'Tom Walker', 'Hannah Lewis']);
-    expect(page.total).toBe(5);
+    expect(page.total).toBe(7);
+  });
+
+  it('puts related matches at or above the minimum before exact ones below it', async () => {
+    const page = await mock().discover({ ...BASE, recommended: true });
+    expect(namesOf(page)).toEqual([
+      'Ifeoma Nwosu',
+      'Tom Walker',
+      'Hannah Lewis',
+      'Kwame Mensah',
+      'Amara Eze',
+      'Priya Sharma',
+      'Grace Adeyemi',
+    ]);
+  });
+
+  it('lists people on the chosen exam, then on exams in the same category', async () => {
+    const page = await mock().discover({ ...BASE, examId: 'final-frca' });
+    expect(namesOf(page)).toEqual([
+      'Ifeoma Nwosu',
+      'Tom Walker',
+      'Kwame Mensah',
+      'Amara Eze',
+      'Hannah Lewis',
+      'Grace Adeyemi',
+    ]);
+    const hannah = page.items.find((item) => item.name === 'Hannah Lewis');
+    expect(hannah).toMatchObject({
+      examId: 'final-frca',
+      examName: 'Final FRCA',
+      matchKind: 'category',
+      theirExamId: 'primary-frca',
+      theirExamName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+    });
+    expect(hannah?.reasons[0]).toEqual({
+      kind: 'check',
+      text: 'Preparing for a related exam: Primary FRCA (Anaesthetics)',
+    });
+    const ifeoma = page.items.find((item) => item.name === 'Ifeoma Nwosu');
+    expect(ifeoma?.reasons.map((reason) => reason.kind)).toEqual(['check', 'check', 'time']);
+    expect(ifeoma?.reasons[0]?.text).toBe('Also preparing for Final FRCA in Sep 2027');
+  });
+
+  it('never shows someone on a related exam who keeps to their own exam', async () => {
+    const api = mock();
+    for (const examId of ['final-frca', 'primary-frca', null]) {
+      expect(namesOf(await api.discover({ ...BASE, examId }))).not.toContain('Daniel Boateng');
+    }
+    await expect(api.profile('mock-daniel-boateng')).rejects.toMatchObject({
+      code: PARTNERS_ERROR_CODES.notFound,
+    });
+    // Priya keeps to Primary FRCA: shown there, never as related on Final FRCA.
+    expect(namesOf(await api.discover({ ...BASE, examId: 'final-frca' }))).not.toContain(
+      'Priya Sharma',
+    );
+  });
+
+  it('shows a related match’s exam on the profile and accepts a request on your exam', async () => {
+    const api = mock();
+    const profile = await api.profile('mock-amara-eze');
+    expect(profile.exam).toEqual({ id: 'edaic-part-1', name: 'EDAIC Part I', date: 'Jun 2027' });
+    expect(profile.exams).toEqual([
+      { id: 'edaic-part-1', name: 'EDAIC Part I', date: 'Jun 2027', shared: false, related: true },
+    ]);
+    await api.sendRequest({ recipientId: 'mock-amara-eze', examId: 'final-frca' });
+    expect((await api.listRequests()).sent.map((entry) => entry.candidate.name)).toEqual([
+      'Amara Eze',
+    ]);
   });
 
   it('keeps one request per pair whatever the exam, and refuses partners', async () => {
@@ -281,8 +352,8 @@ describe('the development mock', () => {
   it('shows a partner every exam they prepare for, and others only the shared ones', async () => {
     const api = mock();
     expect((await api.profile('mock-chidi-obi')).exams).toEqual([
-      { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true },
-      { id: 'mrcp-part-1', name: 'MRCP Part 1', date: 'May 2027', shared: false },
+      { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
+      { id: 'mrcp-part-1', name: 'MRCP Part 1', date: 'May 2027', shared: false, related: false },
     ]);
     expect((await api.profile('mock-tom-walker')).exams.map((exam) => exam.id)).toEqual([
       'final-frca',

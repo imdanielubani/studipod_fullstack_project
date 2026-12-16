@@ -13,12 +13,22 @@ import { PersonAvatar, TEXTAREA } from '../partner-bits';
 /** Who a request goes to: a Discover card or an opened profile. */
 export type ConnectTarget = Pick<
   CandidateCard,
-  'id' | 'name' | 'firstName' | 'initials' | 'photoUrl' | 'profession' | 'city' | 'match' | 'examId'
+  | 'id'
+  | 'name'
+  | 'firstName'
+  | 'initials'
+  | 'photoUrl'
+  | 'profession'
+  | 'city'
+  | 'match'
+  | 'examId'
+  | 'matchKind'
+  | 'theirExamName'
 >;
 
 type ConnectDialogProps = {
   candidate: ConnectTarget | null;
-  /** The exam the request is about (the one chosen in Discover). */
+  /** The candidate's own exam the request is about (the one the match is on). */
   examName: string;
   /** From the admin dashboard's rules. */
   noteMaxLength: number;
@@ -82,11 +92,16 @@ function ConnectForm({
 }: ConnectFormProps) {
   const t = useTranslations('Partners');
   const messageId = useId();
+  // A related match names both exams: theirs isn't the same as yours.
   const [message, setMessage] = useState(() =>
-    t('connect.defaultMessage', { firstName: candidate.firstName, exam: examName }).slice(
-      0,
-      noteMaxLength,
-    ),
+    (candidate.matchKind === 'category'
+      ? t('connect.defaultMessageRelated', {
+          firstName: candidate.firstName,
+          exam: examName,
+          theirExam: candidate.theirExamName,
+        })
+      : t('connect.defaultMessage', { firstName: candidate.firstName, exam: examName })
+    ).slice(0, noteMaxLength),
   );
 
   return (
@@ -116,7 +131,7 @@ function ConnectForm({
             {t('connect.details', {
               profession: candidate.profession,
               city: candidate.city,
-              exam: examName,
+              exam: candidate.theirExamName || examName,
             })}
           </p>
         </div>

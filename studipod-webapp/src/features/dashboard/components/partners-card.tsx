@@ -159,9 +159,17 @@ function PartnerCard({ partner, isSent, onConnect }: PartnerCardProps) {
           </p>
         </div>
       </div>
-      <span className={cn(PILL, 'self-start bg-success-bg text-success-fg')}>
-        {t('match', { percent: partner.match })}
-      </span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className={cn(PILL, 'bg-success-bg text-success-fg')}>
+          {t('match', { percent: partner.match })}
+        </span>
+        {/* A related exam (same category): the first reason names it. */}
+        {partner.matchKind === 'category' ? (
+          <span className={cn(PILL, 'animate-fade-in bg-info-bg text-info-fg')}>
+            {t('related')}
+          </span>
+        ) : null}
+      </div>
       <ul aria-label={t('whyMatch')} className="flex flex-1 flex-col gap-1">
         {partner.reasons.map((reason, index) => (
           <li key={reason} className="flex items-start gap-2 text-caption text-fg-secondary">

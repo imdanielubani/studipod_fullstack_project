@@ -75,6 +75,14 @@ export type PartnersOverview = {
 
 export type Reason = { kind: 'check' | 'time'; text: string };
 
+/**
+ * How someone matched: on the same exam as the viewer (`exact`), or on another exam in the
+ * same Exam directory category (`category`, a related exam). Exact matches always come first.
+ * Someone shows as a related match only when they chose "Everyone on StudiPod".
+ */
+export const MATCH_KINDS = ['exact', 'category'] as const;
+export type MatchKind = (typeof MATCH_KINDS)[number];
+
 export type CandidateCard = {
   id: string;
   name: string;
@@ -94,10 +102,21 @@ export type CandidateCard = {
   isOnline: boolean;
   sessions: number;
   joinedAt: string;
-  /** The exam they matched on: the chosen one, or under "All my exams" the best shared one. */
+  /**
+   * The viewer's own exam the match is on: the chosen one, or under "All my exams" the best
+   * one. Requests send it as `examId`.
+   */
   examId: string;
   /** That exam's name; empty from an older API (look it up in My exams instead). */
   examName: string;
+  /** Same exam, or a related one (same category). `exact` from an older API. */
+  matchKind: MatchKind;
+  /** Their exam they matched on: the same as `examId` for an exact match. */
+  theirExamId: string;
+  theirExamName: string;
+  /** The category of their exam ("Anaesthetics"); null when it has none. */
+  categoryName: string | null;
+  /** The exam line first ("Also preparing for…" or "Preparing for a related exam…"). */
   reasons: Reason[];
   relation: Relation;
 };
@@ -112,6 +131,8 @@ export type PersonExam = {
   date: string | null;
   /** You prepare for it too. */
   shared: boolean;
+  /** Not yours, but in the same category as one of yours. False from an older API. */
+  related: boolean;
 };
 
 export type CandidateProfile = CandidateCard & {
@@ -120,11 +141,12 @@ export type CandidateProfile = CandidateCard & {
   /** Language names. */
   languages: string[];
   memberSince: string;
-  /** `date` is "Sep 2027", or null when they hide it. */
+  /** Their exam the match is on. `date` is "Sep 2027", or null when they hide it. */
   exam: { id: string; name: string; date: string | null };
   /**
-   * A partner's exams, all of them, their main one first (`shared` marks yours); anyone
-   * else's only the exams you share. Empty from an older API.
+   * A partner's exams, all of them, their main one first (`shared` marks yours, `related`
+   * ones in the same category as yours); anyone else's only the shared and related ones.
+   * Empty from an older API.
    */
   exams: PersonExam[];
   about: string | null;
@@ -215,8 +237,9 @@ export type DiscoverQuery = {
   /**
    * Suggestions (Home's Recommended partners): people at or above the minimum score from
    * Matching › Configuration come first and the best of the rest fill the page; people who
-   * sent you a request are left out (they wait in Requests). Discover leaves it out and lists
-   * everyone who shares an exam, whatever their score. Partners never appear either way.
+   * sent you a request are left out (they wait in Requests); exact matches come before related
+   * ones at each level. Discover leaves it out and lists everyone who shares an exam, then
+   * people on related exams, whatever their score. Partners never appear either way.
    */
   recommended?: boolean;
 };

@@ -14,9 +14,8 @@ import {
   type Relation,
   type SentRequest,
 } from './contract';
+import { MOCK_EXAMS, matchOf, orderMatches, type MockMatch } from './mock-matching';
 import {
-  MOCK_EXAMS,
-  MOCK_MINIMUM_SCORE,
   MOCK_PARTNER,
   MOCK_PEOPLE,
   mockCard,
@@ -32,7 +31,9 @@ import {
  * Recommended partners and My partners show something believable. It follows the backend's
  * rules: partners never appear in Discover, one request per pair whatever the exam, the
  * weekly allowance, and recommendations putting people at or above the minimum score first.
- * Of the filters it applies the exam, the country and the search.
+ * People on a related exam (same category) follow the exact matches, and only when they let
+ * everyone find them (mock-matching.ts). Of the filters it applies the exam, the country and
+ * the search.
  *
  * `?preview=` on the page picks a design state: empty (nobody, the way a new account sees
  * it), loading (never answers), error (Discover fails), unverified, limit (the weekly
@@ -156,13 +157,15 @@ function facetsOf(people: readonly MockPerson[]): DiscoverFacets {
   };
 }
 
-/** Best first; for recommendations, people at or above the minimum before the rest. */
-function ordered(people: readonly MockPerson[], recommended: boolean): MockPerson[] {
-  const best = [...people].sort((a, b) => b.match - a.match || a.id.localeCompare(b.id));
-  if (!recommended) return best;
-  const reaches = (person: MockPerson) => person.match >= MOCK_MINIMUM_SCORE;
-  return [...best.filter(reaches), ...best.filter((person) => !reaches(person))];
-}
+type Listed = { person: MockPerson; match: MockMatch };
+
+/** Their best match on all of the viewer's exams (a partner's is the exam you connected on). */
+const bestMatch = (person: MockPerson): MockMatch =>
+  matchOf(person, MY_EXAM_IDS) ?? {
+    kind: 'exact',
+    examId: MY_EXAM_IDS[0] ?? '',
+    theirExamId: person.exams[0]?.id ?? '',
+  };
 
 function sentView(entry: StoredRequest, person: MockPerson): SentRequest {
   const expiresAt = new Date(entry.createdAt).getTime() + RULES.requestExpiryDays * DAY_MS;
@@ -208,25 +211,29 @@ export function createMockPartnersApi({
     if (partnerOf(id)) return 'connected';
     return requestTo(id) ? 'requested' : 'none';
   };
-  /** Someone the viewer may reach: on their exams or a partner, and not blocked. */
+  /** Someone the viewer may reach: matched on their exams or a partner, and not blocked. */
   const findPerson = (id: string): MockPerson | null => {
     if (!hasPeople(state.preview) || isBlocked(id)) return null;
-    return EVERYONE.find((person) => person.id === id) ?? null;
+    const person = EVERYONE.find((entry) => entry.id === id) ?? null;
+    if (!person) return null;
+    return partnerOf(id) || matchOf(person, MY_EXAM_IDS) ? person : null;
   };
 
-  /** Everyone sharing the exam (or any of the viewer's), never a partner or someone blocked. */
-  const listable = (query: DiscoverQuery): MockPerson[] => {
+  /**
+   * Everyone on the exam (or any of the viewer's), then people on a related one, each once on
+   * their best match; never a partner or someone blocked.
+   */
+  const listable = (query: DiscoverQuery): Listed[] => {
     if (!hasPeople(state.preview)) return [];
     const examIds = query.examId === null ? MY_EXAM_IDS : [query.examId];
     const search = query.q.trim().toLowerCase();
-    return EVERYONE.filter(
-      (person) =>
-        !partnerOf(person.id) &&
-        !isBlocked(person.id) &&
-        person.exams.some((exam) => examIds.includes(exam.id)) &&
-        (!query.country || person.countryCode === query.country) &&
-        (!search || `${person.name} ${person.city}`.toLowerCase().includes(search)),
-    );
+    return EVERYONE.flatMap((person) => {
+      if (partnerOf(person.id) || isBlocked(person.id)) return [];
+      if (query.country && person.countryCode !== query.country) return [];
+      if (search && !`${person.name} ${person.city}`.toLowerCase().includes(search)) return [];
+      const match = matchOf(person, examIds);
+      return match ? [{ person, match }] : [];
+    });
   };
 
   return {
@@ -249,14 +256,14 @@ export function createMockPartnersApi({
       if (current === 'error') {
         throw fail(0, CLIENT_ERROR_CODES.network, 'Could not reach the server.');
       }
-      const people = ordered(listable(query), query.recommended ?? false);
+      const listed = orderMatches(listable(query), query.recommended ?? false);
       const now = new Date();
       return {
-        total: people.length,
-        items: people
+        total: listed.length,
+        items: listed
           .slice(query.offset, query.offset + query.limit)
-          .map((person) => mockCard(person, relationOf(person.id), now)),
-        facets: facetsOf(listable({ ...query, country: null, q: '' })),
+          .map(({ person, match }) => mockCard(person, match, relationOf(person.id), now)),
+        facets: facetsOf(listable({ ...query, country: null, q: '' }).map((entry) => entry.person)),
       };
     },
 
@@ -264,7 +271,7 @@ export function createMockPartnersApi({
       await respond();
       const person = findPerson(id);
       if (!person) throw notFound();
-      return mockProfile(person, relationOf(id), {
+      return mockProfile(person, bestMatch(person), relationOf(id), {
         myExamIds: MY_EXAM_IDS,
         requestId: requestTo(id)?.id ?? null,
         connectedSince: partnerOf(id)?.since ?? null,
@@ -283,7 +290,8 @@ export function createMockPartnersApi({
         });
       }
       const person = findPerson(recipientId);
-      if (!person || !person.exams.some((exam) => exam.id === examId)) throw notFound();
+      // The exam is the viewer's: the recipient has it, or one in the same category.
+      if (!person || !matchOf(person, [examId])) throw notFound();
       if (partnerOf(recipientId)) {
         throw fail(409, PARTNERS_ERROR_CODES.alreadyConnected, 'You’re already partners.');
       }
@@ -330,7 +338,9 @@ export function createMockPartnersApi({
       await respond();
       return state.partners
         .filter((entry) => !isBlocked(entry.person.id))
-        .map((entry) => mockPartner(entry.person, entry.since, MY_EXAM_IDS));
+        .map((entry) =>
+          mockPartner(entry.person, bestMatch(entry.person), entry.since, MY_EXAM_IDS),
+        );
     },
 
     async removePartner(userId) {

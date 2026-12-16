@@ -3,6 +3,8 @@ import { ApiError } from '@/lib/api/api-error';
 import { STEP_IDS, type StepId } from '../lib/steps';
 import {
   ABOUT_MAX,
+  MAX_ONBOARDING_EXAMS,
+  MAX_REQUESTED_EXAMS,
   ONBOARDING_ERROR_CODES,
   type AnswerFor,
   type Country,
@@ -31,10 +33,13 @@ import {
  * - A subject or weak area containing "fail" makes saving that step fail once
  *   ("We couldn’t save this step"); Try again then succeeds.
  * - A primary exam other than Final FRCA or USMLE Step 2 CK finds no partners
- *   ("No matches yet").
+ *   ("No matches yet"). Final FRCA also finds someone on Primary FRCA, a related exam (same
+ *   category, Anaesthetics), after the exact matches.
  * - Photos over 5 MB, or not JPG/PNG, are refused. A saved photo shows from this browser
  *   (an object URL) and can be removed.
  * - "About you" with HTML or over 300 characters is refused, like the API.
+ * - More than one exam (or 5 requested ones) is refused, like the API. Exams saved after the
+ *   main one (added in My exams) are kept when the step is saved again.
  */
 
 const LATENCY_MS = 700;
@@ -57,7 +62,8 @@ const WEIGHTS: Record<StepId, number> = {
 };
 const PHOTO_WEIGHT = 10;
 
-const MATCHES: readonly PartnerMatch[] = [
+/** People on the same exam; `examName` is filled with the candidate's exam. */
+const MATCHES: readonly Omit<PartnerMatch, 'examName'>[] = [
   {
     id: 'p1',
     displayName: 'Chidi Okafor',
@@ -66,6 +72,8 @@ const MATCHES: readonly PartnerMatch[] = [
     availability: 'free Tue & Thu evenings',
     matchPercent: 94,
     photoUrl: null,
+    matchKind: 'exact',
+    categoryName: null,
   },
   {
     id: 'p2',
@@ -75,6 +83,8 @@ const MATCHES: readonly PartnerMatch[] = [
     availability: 'free Mon evenings',
     matchPercent: 91,
     photoUrl: null,
+    matchKind: 'exact',
+    categoryName: null,
   },
   {
     id: 'p3',
@@ -84,8 +94,35 @@ const MATCHES: readonly PartnerMatch[] = [
     availability: 'free Sat mornings',
     matchPercent: 88,
     photoUrl: null,
+    matchKind: 'exact',
+    categoryName: null,
   },
 ];
+
+/** Someone on a related exam, shown after the exact matches (they let everyone find them). */
+const RELATED_MATCHES: Readonly<Record<string, readonly PartnerMatch[]>> = {
+  'gb-final-frca': [
+    {
+      id: 'p4',
+      displayName: 'Hannah Lewis',
+      profession: 'Medical doctor',
+      city: 'Bristol',
+      availability: 'free early mornings',
+      matchPercent: 76,
+      photoUrl: null,
+      matchKind: 'category',
+      examName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+    },
+  ],
+};
+
+/** The suggestions for a primary exam: the same exam first, then related ones. */
+function matchesFor(examId: string | undefined): readonly PartnerMatch[] {
+  if (!examId || !MATCHED_EXAMS.has(examId)) return [];
+  const examName = EXAMS.find((item) => item.id === examId)?.name ?? '';
+  return [...MATCHES.map((match) => ({ ...match, examName })), ...(RELATED_MATCHES[examId] ?? [])];
+}
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -206,6 +243,27 @@ function checkedAnswer<S extends StepId>(
   answer: AnswerFor<S>,
   saved: OnboardingAnswers,
 ): AnswerFor<S> {
+  if (step === 'exam') {
+    const exam = answer as AnswerFor<'exam'>;
+    if (
+      exam.exams.length > MAX_ONBOARDING_EXAMS ||
+      (exam.requestedExams?.length ?? 0) > MAX_REQUESTED_EXAMS
+    ) {
+      throw new ApiError({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'Some fields are missing or invalid.',
+        fieldErrors: [{ field: 'exams', issue: 'maxItems' }],
+      });
+    }
+    // Like the API: the exams after the main one stay (they come from My exams).
+    const main = exam.exams[0];
+    const kept = (saved.exam?.exams ?? [])
+      .slice(1)
+      .filter((choice) => choice.examId !== main?.examId);
+    const merged: AnswerFor<'exam'> = { ...exam, exams: [...exam.exams, ...kept] };
+    return merged as unknown as AnswerFor<S>;
+  }
   if (step === 'profession') {
     return checkedProfession(answer as AnswerFor<'profession'>, saved) as AnswerFor<S>;
   }
@@ -321,8 +379,7 @@ export function createMockOnboardingApi(): OnboardingApi {
     async finish() {
       await delay(LATENCY_MS * 2);
       isFinished = true;
-      const examId = answers.exam?.exams[0]?.examId;
-      return { progress: progress(), matches: examId && MATCHED_EXAMS.has(examId) ? MATCHES : [] };
+      return { progress: progress(), matches: matchesFor(answers.exam?.exams[0]?.examId) };
     },
 
     async markHomeIntroSeen() {

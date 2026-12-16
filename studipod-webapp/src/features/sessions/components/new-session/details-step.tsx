@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
+import { LongSelectField } from '@/components/ui/long-select-field';
 import { RadioCard } from '@/components/ui/radio-card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
@@ -109,11 +110,14 @@ export function DetailsStep({ draft, onChange, showErrors }: DetailsStepProps) {
       </fieldset>
 
       <div className="grid gap-6 md:grid-cols-2 md:gap-4">
-        <SelectField
+        {/* Up to 1000 exams: a long list gets a search and is never listed whole. */}
+        <LongSelectField
           label={t('exam')}
           placeholder={t('examPlaceholder')}
           sheetTitle={t('exam')}
           closeLabel={t('close')}
+          searchPlaceholder={t('examSearch')}
+          moreLabel={(count) => t('examMore', { count })}
           options={examOptions.map((exam) => ({ value: exam, label: exam }))}
           value={draft.exam}
           onChange={(exam) => onChange({ exam })}

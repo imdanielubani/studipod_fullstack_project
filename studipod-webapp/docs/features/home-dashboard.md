@@ -86,7 +86,10 @@ window, so a collapsed or expanded sidebar is handled for free.
   opens without putting the cursor in the message, so the keyboard only appears when they
   tap it. With no suggestions yet (or no exams): "No partner suggestions yet" and Browse
   partners. The suggestions are Discover's unfiltered list over all of the candidate's
-  exams; each asks about the exam it matched on.
+  exams; each asks about the exam it matched on. Order: exact matches at or above the
+  minimum, related-exam matches (same category, people who let everyone find them) at or
+  above it, then exact and related below it. A related match has a blue "Related exam" pill;
+  its first reason names their exam and category, and the Connect note names both exams.
 - **Profile completion**: ring, how much is left, and a link to the first missing item
   (tablet and desktop). A missing onboarding step opens that step and returns to setup
   complete; a missing photo opens the photo upload. At 100%: "Your profile is complete."

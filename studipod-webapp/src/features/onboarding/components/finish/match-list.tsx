@@ -7,8 +7,8 @@ import { AVATAR_COLOURS, initialsOf } from './finish-data';
 
 /**
  * Suggested partners (design 10 · All set): one bordered card, a row per partner with an
- * initials avatar, name, "profession · city · availability" and the match pill. The rows
- * rise in one after another.
+ * initials avatar, name, "profession · city · availability" and the match pill. Someone on a
+ * related exam (same category) has a blue line naming it. The rows rise in one after another.
  */
 export function MatchList({ matches }: { matches: readonly PartnerMatch[] }) {
   const t = useTranslations('Onboarding.Finish.AllSet');
@@ -35,6 +35,13 @@ export function MatchList({ matches }: { matches: readonly PartnerMatch[] }) {
             <span className="text-caption text-fg-secondary">
               {[match.profession, match.city, match.availability].filter(Boolean).join(' · ')}
             </span>
+            {match.matchKind === 'category' && match.examName ? (
+              <span className="mt-1 self-start rounded-full bg-info-bg px-2 py-0.5 text-caption font-medium text-info-fg">
+                {match.categoryName
+                  ? t('relatedCategory', { exam: match.examName, category: match.categoryName })
+                  : t('related', { exam: match.examName })}
+              </span>
+            ) : null}
           </span>
           <span className="shrink-0 rounded-full bg-success-bg px-2 py-0.5 text-caption font-medium whitespace-nowrap text-success-fg">
             {t('matchPercent', { percent: match.matchPercent })}

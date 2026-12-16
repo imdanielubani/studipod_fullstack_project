@@ -5,6 +5,7 @@ import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
+import { LongSelectField } from '@/components/ui/long-select-field';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useMyExams } from '@/features/examinations/hooks/use-exams';
@@ -167,6 +168,9 @@ export function InvitationsPanel() {
 
 const ALL = 'all';
 
+/** Exams shown as filter chips; more become a searchable menu. */
+const EXAM_CHIPS_MAX = 6;
+
 /** Discover: open groups for the candidate's exams (or one of them), biggest first. */
 export function DiscoverPanel({ onCreate }: { onCreate: () => void }) {
   const t = useTranslations('Groups');
@@ -198,8 +202,24 @@ export function DiscoverPanel({ onCreate }: { onCreate: () => void }) {
     });
   };
 
+  // A few exams are chips; more (up to 1000) are a searchable menu.
   const filter =
-    myExams.length > 1 ? (
+    myExams.length > EXAM_CHIPS_MAX ? (
+      <LongSelectField
+        label={t('discover.examFilter')}
+        placeholder={t('discover.allExams')}
+        sheetTitle={t('discover.examFilter')}
+        closeLabel={t('discover.close')}
+        isCentredOnPhone
+        searchPlaceholder={t('discover.examSearch')}
+        moreLabel={(count) => t('discover.examMore', { count })}
+        pinned={[options[0]!]}
+        options={options.slice(1)}
+        value={examId}
+        onChange={setExamId}
+        className="md:max-w-sm"
+      />
+    ) : myExams.length > 1 ? (
       <div className="flex flex-col gap-2">
         <span id={labelId} className="text-body-sm font-medium text-fg-secondary">
           {t('discover.examFilter')}

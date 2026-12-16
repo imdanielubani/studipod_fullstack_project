@@ -15,7 +15,10 @@ studipod-backend (Swagger tag "My exams"):
 | `DELETE /me/exams/:id`       | Remove exam; returns the list                     |
 | `PUT /me/exams/:id/subjects` | Save subjects and weak areas; returns the exam    |
 
-- Up to five exams. The last one can't be removed.
+- Up to 1000 exams (`MAX_MY_EXAMS`; the API answers `MY_EXAMS_LIMIT` with `meta.limit`
+  1000: "You can prepare for up to 1,000 exams. Remove one in My exams to add another.").
+  Onboarding takes the main exam only; the rest are added here from the Exam directory.
+  The last one can't be removed.
 - Removing the main exam makes the next one the main exam; its subjects become the
   onboarding subjects answer, and the old exam days are cleared.
 - The main exam's subjects are the onboarding subjects answer; each other exam keeps its
@@ -28,7 +31,7 @@ subject containing "fail" makes saving fail.
 
 ## Rules from the design
 
-- Exams are added only during onboarding or from the Exam directory (`/exams`). "Browse exam
+- The main exam is chosen during onboarding; more are added from the Exam directory (`/exams`). "Browse exam
   directory" goes there; "Request an exam" opens the same request popup as the directory.
 - Exam details (name, country, exam day) can't be edited. Candidates can view an exam, edit
   its subjects and weak areas, or remove it.
@@ -44,6 +47,10 @@ Exams added from the directory since the page loaded show a "New" badge. The fir
 button on tablet and desktop (arrow keys move, Escape closes) and a bottom sheet on phones.
 Remove exam asks first (a centred popup), which waits while removing and says why if it
 fails; after removing, a toast confirms and focus moves to the page heading. Cancelling returns focus to the More button.
+
+A long list is never rendered whole: 20 cards, then "Show more" adds 20. With more than 8
+exams a search field above the list narrows them by name ("Showing 20 of 312"; "None of your
+exams match …" when nothing does).
 
 | List width   | Layout                                                                    |
 | ------------ | ------------------------------------------------------------------------- |

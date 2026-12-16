@@ -202,17 +202,24 @@ describe('ExamDirectory', () => {
   });
 
   it('explains why an exam couldn’t be added', async () => {
-    const api = examsApi.current;
-    await api.addMyExam('gb-primary-frca');
-    await api.addMyExam('gb-plab-1');
-    await api.addMyExam('us-usmle-step-1');
+    // At the limit (1000 exams), the API refuses another.
+    vi.spyOn(examsApi.current, 'addMyExam').mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'MY_EXAMS_LIMIT',
+        message: 'You can prepare for up to 1000 exams. Remove one to add another.',
+        meta: { limit: 1000 },
+      }),
+    );
     renderDirectory({ category: 'all' });
     await screen.findByText('7 exams');
     fireEvent.click(screen.getByRole('button', { name: 'Add MCCQE Part I to My exams' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('We couldn’t add MCCQE Part I');
-    expect(alert.textContent).toContain('You can prepare for up to 5 exams at a time.');
+    expect(alert.textContent).toContain(
+      'You can prepare for up to 1,000 exams. Remove one in My exams to add another.',
+    );
     expect(notifySuccess).not.toHaveBeenCalled();
   });
 

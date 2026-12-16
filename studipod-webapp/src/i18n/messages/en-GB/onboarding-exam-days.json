@@ -121,7 +121,7 @@
       },
       "everyone": {
         "title": "Everyone on StudiPod",
-        "description": "Any candidate can find you and send an invitation."
+        "description": "Any candidate can find you and send an invitation. You can also be suggested to people preparing for a related exam."
       },
       "invite-only": {
         "title": "Only people I invite",

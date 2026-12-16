@@ -122,6 +122,35 @@ describe('MyExams', () => {
     });
   });
 
+  it('lists hundreds of exams 20 at a time, with a search', async () => {
+    const [first] = await examsApi.current.listMyExams();
+    const many = Array.from({ length: 312 }, (_, index) => ({
+      ...first!,
+      id: `exam-${index + 1}`,
+      name: `Exam number ${index + 1}`,
+      isPrimary: index === 0,
+    }));
+    vi.spyOn(examsApi.current, 'listMyExams').mockResolvedValue(many);
+    renderList();
+
+    const list = await screen.findByRole('list', { name: 'Your exams' });
+    expect(within(list).getAllByRole('listitem', { name: /^Exam number/ })).toHaveLength(20);
+    expect(screen.getByText('Showing 20 of 312')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(within(list).getAllByRole('listitem', { name: /^Exam number/ })).toHaveLength(40);
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search your exams' }), {
+      target: { value: 'number 31' },
+    });
+    // 31 and 310 to 312.
+    expect(within(list).getAllByRole('listitem', { name: /^Exam number/ })).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search your exams' }), {
+      target: { value: 'zzz' },
+    });
+    expect(screen.getByText('None of your exams match “zzz”.')).toBeTruthy();
+  });
+
   it('offers only View details for the last exam', async () => {
     await examsApi.current.removeMyExam('gb-fficm-final');
     renderList();

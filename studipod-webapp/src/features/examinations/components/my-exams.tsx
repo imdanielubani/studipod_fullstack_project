@@ -14,7 +14,7 @@ import { PRESELECTED_COUNTRY } from '@/features/onboarding/components/location/l
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
-import type { MyExam } from '../api';
+import { MAX_QUERY_LENGTH, type MyExam } from '../api';
 import { useExamProblem } from '../hooks/use-exam-problem';
 import { useExamFilters, useMyExams, useRemoveMyExam, useRequestExam } from '../hooks/use-exams';
 import { useRecentlyAdded } from '../lib/recently-added';
@@ -26,10 +26,17 @@ import { RequestExamDialog } from './request-exam-dialog';
 const LINK =
   'rounded-sm text-body-md font-medium whitespace-nowrap text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none';
 
+/** Exam cards listed at first and added by each "Show more" (up to 1000 exams). */
+const PAGE_SIZE = 20;
+/** With more exams than this, a search field filters them by name. */
+const SEARCH_FROM = 8;
+
 /**
  * My examinations (design 13): the exams the candidate is preparing for, the main one first.
- * Exams are added from the Exam directory only, so this page views and removes them; the
- * last one can't be removed. Exams added since the page loaded are marked "New".
+ * Exams are added from the Exam directory only (up to 1000), so this page views and removes
+ * them; the last one can't be removed. Exams added since the page loaded are marked "New".
+ * A long list is never rendered whole: 20 cards, then "Show more"; with more than a few
+ * exams a search narrows them by name.
  */
 export function MyExams() {
   const t = useTranslations('Exams');
@@ -43,6 +50,8 @@ export function MyExams() {
   const [removing, setRemoving] = useState<MyExam | null>(null);
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Where focus goes once the remove dialog has closed.
   const focusAfterClose = useRef<HTMLElement | null>(null);
@@ -92,6 +101,11 @@ export function MyExams() {
   };
 
   const exams = myExams.data ?? [];
+  const needle = query.trim().toLocaleLowerCase();
+  const matching = needle
+    ? exams.filter((exam) => exam.name.toLocaleLowerCase().includes(needle))
+    : exams;
+  const shown = matching.slice(0, shownCount);
   const reference = isApiError(myExams.error) ? (myExams.error.requestId ?? null) : null;
   const options = filters.data;
 
@@ -116,8 +130,24 @@ export function MyExams() {
       {myExams.isError ? <ExamsError onRetry={retry} reference={reference} /> : null}
       {myExams.isSuccess ? (
         <>
+          {exams.length > SEARCH_FROM ? (
+            <ExamSearch
+              query={query}
+              onChange={(next) => {
+                setQuery(next);
+                setShownCount(PAGE_SIZE);
+              }}
+              shown={shown.length}
+              total={matching.length}
+            />
+          ) : null}
+          {needle && matching.length === 0 ? (
+            <p className="animate-fade-in text-body-md text-fg-secondary">
+              {t('search.none', { query: query.trim() })}
+            </p>
+          ) : null}
           <ul aria-label={t('listLabel')} className="flex enter-stagger flex-col gap-4 md:gap-6">
-            {exams.map((exam) => (
+            {shown.map((exam) => (
               <ExamCard
                 key={exam.id}
                 exam={exam}
@@ -128,6 +158,18 @@ export function MyExams() {
               />
             ))}
           </ul>
+          {shown.length < matching.length ? (
+            <button
+              type="button"
+              onClick={() => setShownCount((count) => count + PAGE_SIZE)}
+              className={cn(
+                buttonVariants({ variant: 'secondary', size: 'sm' }),
+                'h-11 animate-fade-in self-center md:h-9',
+              )}
+            >
+              {t('showMore')}
+            </button>
+          ) : null}
           <AddMoreHint onRequest={() => setIsRequestOpen(true)} />
         </>
       ) : null}
@@ -153,6 +195,41 @@ export function MyExams() {
           await requestExam.mutateAsync(request);
         }}
       />
+    </div>
+  );
+}
+
+type ExamSearchProps = {
+  query: string;
+  onChange: (query: string) => void;
+  shown: number;
+  total: number;
+};
+
+/** Narrows a long My exams list by name; says how many show of how many match. */
+function ExamSearch({ query, onChange, shown, total }: ExamSearchProps) {
+  const t = useTranslations('Exams.search');
+  return (
+    <div role="search" className="flex animate-fade-in flex-col gap-2">
+      <label className="flex h-11 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-focus focus-within:shadow-focus md:h-10">
+        <ShellIcon name="search" size={18} className="shrink-0 text-icon-strong" />
+        <span className="sr-only">{t('label')}</span>
+        <input
+          type="search"
+          value={query}
+          maxLength={MAX_QUERY_LENGTH}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={t('placeholder')}
+          enterKeyHint="search"
+          autoComplete="off"
+          className="min-w-0 flex-1 bg-transparent text-body-md text-fg outline-none placeholder:text-fg-tertiary"
+        />
+      </label>
+      {total > 0 ? (
+        <p aria-live="polite" className="text-caption text-fg-tertiary">
+          {t('count', { shown, total })}
+        </p>
+      ) : null}
     </div>
   );
 }

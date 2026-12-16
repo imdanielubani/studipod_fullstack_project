@@ -2,7 +2,7 @@ import type { AvatarTone } from '@/features/app-shell/components/avatar';
 import { examSchedule } from '@/features/examinations/lib/exam-schedule';
 import type { MyExam } from '@/features/examinations/api';
 import type { GroupSummary } from '@/features/groups/api';
-import type { CandidateCard } from '@/features/matching/api';
+import type { CandidateCard, MatchKind } from '@/features/matching/api';
 import { toneFor } from '@/features/matching/lib/discover-filters';
 
 import { daysUntil } from './sample-home';
@@ -22,10 +22,17 @@ export type HomePartner = {
   photoUrl: string | null;
   profession: string;
   city: string;
+  /** The candidate's own exam the match is on (sent with a request). */
   examId: string;
   examName: string;
+  /** Same exam, or a related one in the same category. */
+  matchKind: MatchKind;
+  /** Their exam: the same as `examName` for an exact match. */
+  theirExamName: string;
+  /** Their exam's category ("Anaesthetics"); null when it has none. */
+  categoryName: string | null;
   match: number;
-  /** Why you match, as Discover words it. */
+  /** Why you match, as Discover words it (the exam line first). */
   reasons: readonly string[];
   /** Shorter reasons for the narrow phone cards; the full ones when there are none. */
   reasonsShort?: readonly string[];
@@ -61,6 +68,9 @@ export function partnerFromCard(card: CandidateCard, examName: string): HomePart
     city: card.city,
     examId: card.examId,
     examName,
+    matchKind: card.matchKind,
+    theirExamName: card.theirExamName || examName,
+    categoryName: card.categoryName,
     match: card.match,
     reasons: card.reasons.map((reason) => reason.text),
     isRequested: card.relation === 'requested',

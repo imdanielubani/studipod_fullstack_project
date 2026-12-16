@@ -1,8 +1,13 @@
-import type { ComponentProps, ReactNode } from 'react';
+'use client';
 
+import { useTranslations } from 'next-intl';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+
+import { ShowMoreButton } from '@/components/ui/show-more-button';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
+import { pagedList } from '@/lib/utilities/paged-list';
 
 import type { PersonExam } from '../api/contract';
 
@@ -14,6 +19,7 @@ export const PILL_TONES = {
   success: 'bg-success-bg text-success-fg',
   brand: 'bg-brand-soft text-link',
   neutral: 'bg-subtle text-fg-secondary',
+  info: 'bg-info-bg text-info-fg',
 } as const;
 
 export function Pill({
@@ -62,6 +68,9 @@ export const CARD = 'rounded-2xl border border-line bg-surface';
 export const SCROLL_AREA =
   'scrollbar-none md:-m-1 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:p-1';
 
+/** Exams shown at first and added by each "Show more" (someone may have up to 1000). */
+const EXAMS_PAGE = 8;
+
 type PartnerExamListProps = {
   exams: readonly PersonExam[];
   /** "Final FRCA · Sep 2027". */
@@ -74,8 +83,9 @@ type PartnerExamListProps = {
 
 /**
  * The exams someone prepares for, as small pills: the ones you share in the brand colour
- * with a tick (and said out loud), the others neutral. Entering pills fade in one after
- * another, and stay still with reduced motion.
+ * with a tick (and said out loud), related ones (same category as one of yours) in blue
+ * tagged "Related", the others neutral. A long list shows a few and grows with "Show more".
+ * Entering pills fade in one after another, and stay still with reduced motion.
  */
 export function PartnerExamList({
   exams,
@@ -84,17 +94,44 @@ export function PartnerExamList({
   label,
   className,
 }: PartnerExamListProps) {
+  const t = useTranslations('Partners.profile');
+  const listId = useId();
+  const [shownCount, setShownCount] = useState(EXAMS_PAGE);
+  const { shown, next, canShowFewer } = pagedList(exams, shownCount, EXAMS_PAGE);
   return (
-    <ul aria-label={label} className={cn('flex enter-stagger flex-wrap gap-1.5', className)}>
-      {exams.map((exam) => (
-        <li key={exam.id}>
-          <Pill tone={exam.shared ? 'brand' : 'neutral'} className="gap-1 whitespace-normal">
-            {exam.shared ? <ShellIcon name="check" size={12} className="shrink-0" /> : null}
-            {labelOf(exam)}
-            {exam.shared ? <span className="sr-only">{`, ${sharedLabel}`}</span> : null}
-          </Pill>
-        </li>
-      ))}
-    </ul>
+    <div className={cn('flex flex-col items-start gap-1', className)}>
+      <ul id={listId} aria-label={label} className="flex enter-stagger flex-wrap gap-1.5">
+        {shown.map((exam) => (
+          <li key={exam.id}>
+            <Pill
+              tone={exam.shared ? 'brand' : exam.related ? 'info' : 'neutral'}
+              className="gap-1 whitespace-normal"
+            >
+              {exam.shared ? <ShellIcon name="check" size={12} className="shrink-0" /> : null}
+              {labelOf(exam)}
+              {exam.shared ? <span className="sr-only">{`, ${sharedLabel}`}</span> : null}
+              {exam.related ? (
+                <>
+                  <span aria-hidden className="font-normal">
+                    {` · ${t('examRelatedTag')}`}
+                  </span>
+                  <span className="sr-only">{`, ${t('examRelated')}`}</span>
+                </>
+              ) : null}
+            </Pill>
+          </li>
+        ))}
+      </ul>
+      {next > 0 || canShowFewer ? (
+        <ShowMoreButton
+          isShowingAll={canShowFewer}
+          moreLabel={t('examsShowMore', { count: next })}
+          fewerLabel={t('examsShowFewer')}
+          onClick={() => setShownCount((count) => (canShowFewer ? EXAMS_PAGE : count + EXAMS_PAGE))}
+          controls={listId}
+          className="text-caption"
+        />
+      ) : null}
+    </div>
   );
 }

@@ -54,6 +54,9 @@
     "discover": {
       "examFilter": "Exam",
       "allExams": "All my exams",
+      "examSearch": "Search your exams",
+      "examMore": "{count, plural, one {Type to find # more exam} other {Type to find # more exams}}",
+      "close": "Close",
       "listLabel": "Open groups",
       "count": "{count, plural, one {# open group} other {# open groups}}",
       "showMore": "Show more",

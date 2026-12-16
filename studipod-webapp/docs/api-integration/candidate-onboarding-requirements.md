@@ -82,7 +82,7 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Where you are         | the one country the candidate lives in (sent as `countries: [code]` and `homeCountry`), region id, IANA timezone                                                                                                                                                                                                                            |
 | Profession            | profession id, education level id (both optional); the category is chosen first on screen and comes from the profession. Settings › Profile also sends `about` ("About you": plain text, trimmed, up to 300 characters, HTML tags and entities refused; null clears it). The onboarding step leaves `about` out, which keeps the saved text |
-| Your exam             | up to 2 exams `{ examId, month "YYYY-MM" or null }`; the first is primary; or none, with `requestedExams`, when the exam is not listed                                                                                                                                                                                                      |
+| Your exam             | one exam, the main one, `{ examId, month "YYYY-MM" or null }`; or none, with `requestedExams` (up to 5), when the exam is not listed. Exams added later in My exams (up to 1000) are kept when the step is saved again                                                                                                                      |
 | Subjects & weak areas | free-text subjects and weak areas (independent lists)                                                                                                                                                                                                                                                                                       |
 | Study style           | languages (first is main), session length 30/45/60/90 or a custom 5 to 180 minutes, partner level similar or any                                                                                                                                                                                                                            |
 | Exam days             | days `{ date, slot morning/afternoon/evening, start, end }`; times are the candidate's own, inside that part of the day                                                                                                                                                                                                                     |
@@ -97,8 +97,10 @@ use the standard envelope; no connection and 5xx responses keep the answers on s
    zones where it has several. Requests for missing professions and exams are stored for
    review.
 3. **Summaries:** formatted by the backend (en-GB), the same wording as the mock.
-4. **Matching:** Finish suggests up to 3 finished, active candidates who share an exam and
-   are not invite-only; first-version score (shared exam 60, same exam month +15, shared
+4. **Matching:** Finish suggests finished, active candidates who share the exam and are
+   not invite-only, then people on a related exam (same category) who chose "Everyone on
+   StudiPod"; each suggestion has `matchKind` (`exact` or `category`), `examName` (their
+   exam) and `categoryName`; first-version score (shared exam 60, same exam month +15, shared
    language +10, an exam day on the same date +10, same country +5, at most 99).
 5. **Onboarding status:** Finish sets the account's `onboardingCompleted`; Start again clears
    it. Where you are and Your exam cannot be skipped and Finish requires them

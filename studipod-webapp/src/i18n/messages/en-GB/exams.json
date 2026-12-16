@@ -5,6 +5,13 @@
     "subtitle": "Exams you’re preparing for. They decide your matches and what you see on Home.",
     "subtitleShort": "Your exams decide your matches and Home.",
     "listLabel": "Your exams",
+    "search": {
+      "label": "Search your exams",
+      "placeholder": "Search your exams",
+      "none": "None of your exams match “{query}”.",
+      "count": "{shown, plural, other {Showing # of {total}}}"
+    },
+    "showMore": "Show more",
     "new": "New",
     "examDay": "Exam day {date}",
     "daysToGo": "{days, plural, one {# day} other {# days}} to go",
@@ -94,7 +101,7 @@
       "saveErrorTitle": "We couldn’t save your changes"
     },
     "problems": {
-      "limit": "You can prepare for up to {limit} exams at a time. Remove one in My exams first.",
+      "limit": "You can prepare for up to {limit, number} exams. Remove one in My exams to add another.",
       "lastExam": "This is your only exam, so it can’t be removed. Add another exam first.",
       "notFound": "This exam isn’t available any more. Reload the page to see your exams.",
       "generic": "Check your connection, then try again."

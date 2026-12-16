@@ -58,8 +58,18 @@ type SelectFieldProps = {
    * (a server-side catalogue); otherwise options are filtered here by label.
    */
   onQueryChange?: (query: string) => void;
-  /** Shown instead of the list when a search finds nothing. */
-  renderNoResults?: (query: string) => ReactNode;
+  /**
+   * The chosen option when `options` may leave it out (a parent showing only part of a long
+   * list), so the field still shows its name.
+   */
+  selectedOption?: SelectOption;
+  /** Under the list while more options than shown match: "Type to find 280 more". */
+  listFooter?: ReactNode;
+  /**
+   * Shown instead of the list when a search finds nothing. `close` shuts the list without
+   * returning focus to the field (for an action that opens something else).
+   */
+  renderNoResults?: (query: string, close: () => void) => ReactNode;
   disabled?: boolean;
   error?: ReactNode;
   isInvalid?: boolean;
@@ -97,6 +107,8 @@ export function SelectField({
   search = 'none',
   searchPlaceholder,
   onQueryChange,
+  selectedOption,
+  listFooter,
   renderNoResults,
   disabled = false,
   error,
@@ -121,7 +133,9 @@ export function SelectField({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  const selected = options.find((option) => option.value === value) ?? null;
+  const selected =
+    options.find((option) => option.value === value) ??
+    (selectedOption && selectedOption.value === value ? selectedOption : null);
   const visible =
     search !== 'none' && query.trim() && !onQueryChange
       ? options.filter((option) => matches(option, query))
@@ -146,6 +160,12 @@ export function SelectField({
     setIsOpen(false);
     if (query) updateQuery('');
     if (returnFocus) focusWithoutKeyboard((isInline ? inputRef : buttonRef).current);
+  };
+
+  /** Shuts the list for an action that opens something else (focus goes there instead). */
+  const closeForAction = () => {
+    setIsOpen(false);
+    if (query) updateQuery('');
   };
 
   const choose = (option: SelectOption) => {
@@ -391,7 +411,8 @@ export function SelectField({
             )}
           >
             {search === 'panel' ? searchRow : null}
-            {showNoResults ? renderNoResults?.(query) : list}
+            {showNoResults ? renderNoResults?.(query, closeForAction) : list}
+            {showNoResults ? null : listFooter}
           </div>
         ) : null}
       </div>
@@ -435,7 +456,8 @@ export function SelectField({
           </div>
           {searchRow}
           <div className="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto">
-            {showNoResults ? renderNoResults?.(query) : list}
+            {showNoResults ? renderNoResults?.(query, closeForAction) : list}
+            {showNoResults ? null : listFooter}
           </div>
         </Dialog>
       )}

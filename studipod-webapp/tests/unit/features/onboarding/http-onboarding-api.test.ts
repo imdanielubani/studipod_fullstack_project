@@ -124,8 +124,31 @@ describe('createHttpOnboardingApi', () => {
     const result = await api().finish();
     expect(sent(fetch, 0).url).toBe(`${BASE}/onboarding/steps/profession/skip`);
     expect(sent(fetch, 1).url).toBe(`${BASE}/onboarding/restart`);
-    expect(result.matches).toEqual([match]);
+    // An older API: an exact match, their exam left empty.
+    expect(result.matches).toEqual([
+      { ...match, matchKind: 'exact', examName: '', categoryName: null },
+    ]);
     expect(result.progress.isFinished).toBe(true);
+  });
+
+  it('finishes with a related exam suggestion', async () => {
+    const related = {
+      id: 'p2',
+      displayName: 'Amara Eze',
+      profession: 'Medical doctor',
+      city: 'London',
+      availability: 'free Tue evenings',
+      matchPercent: 79,
+      photoUrl: null,
+      matchKind: 'category',
+      examName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+    };
+    serve({
+      status: 200,
+      body: { data: { progress: { ...PROGRESS, isFinished: true }, matches: [related] } },
+    });
+    expect((await api().finish()).matches).toEqual([related]);
   });
 
   it('loads catalogue lists without a token', async () => {

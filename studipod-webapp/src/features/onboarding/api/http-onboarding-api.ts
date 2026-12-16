@@ -73,6 +73,10 @@ const matchSchema: z.ZodType<PartnerMatch> = z.object({
   availability: z.string(),
   matchPercent: z.number(),
   photoUrl: z.string().nullable(),
+  // An older API sends none of these: an exact match on the candidate's own exam.
+  matchKind: z.enum(['exact', 'category']).catch('exact'),
+  examName: z.string().catch(''),
+  categoryName: z.string().nullable().catch(null),
 });
 
 const finishSchema = z.object({ progress: progressSchema, matches: z.array(matchSchema) });

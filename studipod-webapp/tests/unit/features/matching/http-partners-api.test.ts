@@ -114,6 +114,47 @@ describe('createHttpPartnersApi', () => {
     expect(page.items[0]?.examName).toBe('');
   });
 
+  it('reads a related match with their exam and its category', async () => {
+    serve(200, {
+      data: {
+        total: 1,
+        items: [
+          {
+            ...CARD,
+            matchKind: 'category',
+            theirExamId: 'primary-frca',
+            theirExamName: 'Primary FRCA',
+            categoryName: 'Anaesthetics',
+            reasons: [
+              { kind: 'check', text: 'Preparing for a related exam: Primary FRCA (Anaesthetics)' },
+            ],
+          },
+        ],
+      },
+    });
+    const [card] = (await createHttpPartnersApi(BASE).discover(QUERY)).items;
+    expect(card).toMatchObject({
+      examId: 'final-frca',
+      matchKind: 'category',
+      theirExamId: 'primary-frca',
+      theirExamName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+    });
+  });
+
+  it('reads a card from an older API as an exact match on the viewer’s exam', async () => {
+    serve(200, { data: { total: 1, items: [CARD, { ...CARD, id: 'other', matchKind: 'odd' }] } });
+    const page = await createHttpPartnersApi(BASE).discover(QUERY);
+    for (const card of page.items) {
+      expect(card).toMatchObject({
+        matchKind: 'exact',
+        theirExamId: 'final-frca',
+        theirExamName: 'Final FRCA',
+        categoryName: null,
+      });
+    }
+  });
+
   it('reads the exam’s facets and a card without a timezone', async () => {
     const facets = {
       languages: [{ code: 'en', label: 'English', count: 3 }],
@@ -184,6 +225,44 @@ describe('createHttpPartnersApi', () => {
     serve(200, { data: profile });
     const read = await createHttpPartnersApi(BASE).profile(CARD.id);
     expect(read.factors.map((factor) => factor.key)).toEqual(['exam', 'timezone']);
+  });
+
+  it('reads related exams on a profile, and none marked from an older API', async () => {
+    const profile = {
+      ...CARD,
+      matchKind: 'category',
+      theirExamId: 'primary-frca',
+      theirExamName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+      specialty: '',
+      educationLevel: null,
+      languages: [],
+      memberSince: '2026-01-10T00:00:00.000Z',
+      exam: { id: 'primary-frca', name: 'Primary FRCA', date: null },
+      exams: [
+        { id: 'primary-frca', name: 'Primary FRCA', date: null, shared: false, related: true },
+        { id: 'final-frca', name: 'Final FRCA', date: null, shared: true },
+      ],
+      about: null,
+      subjects: [],
+      weakAreas: [],
+      factors: [],
+      examDays: [],
+      attendance: null,
+      replyTime: null,
+      connectedSince: null,
+      sessionsTogether: 0,
+      requestId: null,
+    };
+    serve(200, { data: profile });
+    const read = await createHttpPartnersApi(BASE).profile(CARD.id);
+    expect(read.exams.map((exam) => exam.related)).toEqual([true, false]);
+    expect(read.theirExamName).toBe('Primary FRCA');
+
+    const { theirExamId: _id, theirExamName: _name, matchKind: _kind, ...older } = profile;
+    serve(200, { data: older });
+    const olderRead = await createHttpPartnersApi(BASE).profile(CARD.id);
+    expect(olderRead).toMatchObject({ matchKind: 'exact', theirExamId: 'primary-frca' });
   });
 
   it('sends a connection request as JSON', async () => {

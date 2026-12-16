@@ -99,9 +99,11 @@ function MatchesView({ progress, matches, examName }: MatchesViewProps) {
     : firstName
       ? t('title', { name: firstName })
       : t('titleNoName');
+  // With people on related exams too, the line says so.
+  const hasRelated = matches.some((match) => match.matchKind === 'category');
   const subtitle = examName
-    ? t('subtitle', { count: matches.length, exam: examName })
-    : t('subtitleNoExam', { count: matches.length });
+    ? t(hasRelated ? 'subtitleRelated' : 'subtitle', { count: matches.length, exam: examName })
+    : t(hasRelated ? 'subtitleRelatedNoExam' : 'subtitleNoExam', { count: matches.length });
 
   return (
     <>

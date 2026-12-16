@@ -178,6 +178,11 @@ export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): Candi
     joinedAt: joinedAt(seed.joined ?? 0),
     examId: seed.examId ?? 'final-frca',
     examName: SAMPLE_EXAMS.find((exam) => exam.id === (seed.examId ?? 'final-frca'))?.name ?? '',
+    matchKind: 'exact',
+    theirExamId: seed.examId ?? 'final-frca',
+    theirExamName:
+      SAMPLE_EXAMS.find((exam) => exam.id === (seed.examId ?? 'final-frca'))?.name ?? '',
+    categoryName: 'Anaesthetics',
     reasons: seed.reasons ?? [],
     relation,
   };
@@ -215,6 +220,7 @@ export function sampleProfile(
         name: SAMPLE_EXAMS.find((exam) => exam.id === examId)?.name ?? '',
         date: seed.examDate ?? 'Sep 2027',
         shared: true,
+        related: false,
       },
     ],
     about:
@@ -452,8 +458,8 @@ export function samplePartner(entry: PartnerSeed): Partner {
     city: card.city,
     examName: 'Final FRCA',
     exams: [
-      { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true },
-      { id: 'mrcp-part-1', name: 'MRCP Part 1', date: null, shared: false },
+      { id: 'final-frca', name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
+      { id: 'mrcp-part-1', name: 'MRCP Part 1', date: null, shared: false, related: false },
     ],
     since: entry.since,
     sessions: entry.sessions,

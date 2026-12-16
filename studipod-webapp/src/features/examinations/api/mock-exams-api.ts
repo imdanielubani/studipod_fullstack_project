@@ -242,7 +242,7 @@ export function createMockExamsApi({ latencyMs = DEFAULT_LATENCY_MS } = {}): Exa
         throw new ApiError({
           status: 422,
           code: EXAMS_ERROR_CODES.limit,
-          message: `You can prepare for up to ${MAX_MY_EXAMS} exams at a time.`,
+          message: `You can prepare for up to ${MAX_MY_EXAMS} exams. Remove one to add another.`,
           meta: { limit: MAX_MY_EXAMS },
         });
       }

@@ -206,6 +206,11 @@ function ProfileBody({
     profile.city,
     profile.localTime ? t('profile.localTimeShort', { time: profile.localTime }) : null,
   ].filter(Boolean);
+  // A partner's exams, all of them; anyone else's once there's more than the header's one
+  // (shared and related exams).
+  const hasRelated = profile.exams.some((exam) => exam.related);
+  const showsExams =
+    profile.exams.length > 0 && (isConnected || hasRelated || profile.exams.length > 1);
   const meta = [
     profile.educationLevel,
     profile.languages.length > 0
@@ -243,6 +248,11 @@ function ProfileBody({
                 ? t('profile.examBadge', { exam: profile.exam.name, date: profile.exam.date })
                 : profile.exam.name}
             </Pill>
+            {profile.matchKind === 'category' ? (
+              <Pill tone="info" className="animate-fade-in">
+                {t('profile.related')}
+              </Pill>
+            ) : null}
           </div>
           {isConnected && profile.connectedSince ? (
             <p className="flex items-center gap-1.5 text-caption font-medium text-success-fg">
@@ -291,7 +301,7 @@ function ProfileBody({
             <CompatibilityPanel profile={profile} />
           </div>
 
-          {isConnected && profile.exams.length > 0 ? (
+          {showsExams ? (
             <Section title={t('profile.exams', { firstName: profile.firstName })}>
               <PartnerExamList
                 exams={profile.exams}
@@ -303,7 +313,9 @@ function ProfileBody({
                     : exam.name
                 }
               />
-              {profile.exams.some((exam) => exam.shared) ? (
+              {hasRelated ? (
+                <p className="text-caption text-fg-tertiary">{t('profile.examsNoteRelated')}</p>
+              ) : profile.exams.some((exam) => exam.shared) ? (
                 <p className="text-caption text-fg-tertiary">{t('profile.examsNote')}</p>
               ) : null}
             </Section>

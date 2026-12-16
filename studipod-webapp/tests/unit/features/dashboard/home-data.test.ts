@@ -88,6 +88,10 @@ const CARD: CandidateCard = {
   joinedAt: '2026-10-01T00:00:00.000Z',
   examId: 'gb-final-frca',
   examName: 'Final FRCA',
+  matchKind: 'exact',
+  theirExamId: 'gb-final-frca',
+  theirExamName: 'Final FRCA',
+  categoryName: null,
   reasons: [
     { kind: 'check', text: 'Same exam: Final FRCA' },
     { kind: 'time', text: 'Free Tue & Thu evenings' },
@@ -107,6 +111,30 @@ describe('Home view', () => {
       isRequested: true,
     });
     expect(partnerFromCard({ ...CARD, relation: 'none' }, 'Final FRCA').isRequested).toBe(false);
+  });
+
+  it('keeps how a Discover card matched: the same exam, or a related one with its category', () => {
+    expect(partnerFromCard(CARD, 'Final FRCA')).toMatchObject({
+      matchKind: 'exact',
+      theirExamName: 'Final FRCA',
+    });
+    const related = partnerFromCard(
+      {
+        ...CARD,
+        matchKind: 'category',
+        theirExamId: 'gb-primary-frca',
+        theirExamName: 'Primary FRCA',
+        categoryName: 'Anaesthetics',
+      },
+      'Final FRCA',
+    );
+    expect(related).toMatchObject({
+      examId: 'gb-final-frca',
+      examName: 'Final FRCA',
+      matchKind: 'category',
+      theirExamName: 'Primary FRCA',
+      categoryName: 'Anaesthetics',
+    });
   });
 
   it('takes a group’s size and room from Groups', () => {

@@ -390,7 +390,8 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
         status={profileStatus}
         onRetry={() => void profile.refetch()}
         onClose={() => setProfileId(null)}
-        onConnect={(shown: CandidateProfile) => startConnect(shown, shown.exam.name)}
+        // The profile's exam is theirs; the request is about yours (`examName`).
+        onConnect={(shown: CandidateProfile) => startConnect(shown, shown.examName)}
         onRespond={openRequests}
       />
       <ConnectDialog

@@ -104,6 +104,13 @@ export type ProfessionAnswer = {
   about?: string | null;
 };
 
+/**
+ * Onboarding takes one exam, the main one; more are added in My exams (up to 1000). Exams
+ * asked for through "Request it" have their own limit.
+ */
+export const MAX_ONBOARDING_EXAMS = 1;
+export const MAX_REQUESTED_EXAMS = 5;
+
 export type ExamChoice = {
   examId: string;
   /** "2027-09"; optional. */
@@ -112,11 +119,12 @@ export type ExamChoice = {
 
 export type ExamAnswer = {
   /**
-   * The first exam is the primary one. At most two during onboarding. May be empty only
-   * when the candidate has requested an exam that isn't listed yet.
+   * The main exam: onboarding sends one (MAX_ONBOARDING_EXAMS). Progress may list more, the
+   * main one first: exams added in My exams, which the backend keeps when the step is saved
+   * again. May be empty only when the candidate has requested an exam that isn't listed yet.
    */
   exams: readonly ExamChoice[];
-  /** Names of exams the candidate asked StudiPod to add (from "Request an exam"). */
+  /** Names of exams the candidate asked StudiPod to add (from "Request an exam"), at most 5. */
   requestedExams?: readonly string[];
 };
 
@@ -223,6 +231,12 @@ export type PartnerMatch = {
   /** 0–100. */
   matchPercent: number;
   photoUrl: string | null;
+  /** On the same exam, or on a related one (same Exam directory category). */
+  matchKind: 'exact' | 'category';
+  /** Their exam ("Primary FRCA"); empty from an older API. */
+  examName: string;
+  /** Their exam's category ("Anaesthetics"); null when it has none. */
+  categoryName: string | null;
 };
 
 // ---------------------------------------------------------------------------------------

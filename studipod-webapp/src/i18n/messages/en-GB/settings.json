@@ -366,7 +366,7 @@
       },
       "visibilityHint": {
         "same-exam": "Shown in search and recommendations for {exam}.",
-        "everyone": "Any candidate can find you and send an invitation.",
+        "everyone": "Any candidate can find you and send an invitation. You can also be suggested to people preparing for a related exam.",
         "invite-only": "Hidden from search. You can still invite others."
       },
       "showsTitle": "What your profile shows",

@@ -95,10 +95,14 @@ function ConnectForm({
   // Read once when the popup opens: a finger-first screen keeps the keyboard closed.
   const [isTouch] = useState(isTouchScreen);
   const [message, setMessage] = useState(() =>
-    t('defaultMessage', { firstName: partner.firstName, exam: partner.examName }).slice(
-      0,
-      maxLength,
-    ),
+    (partner.matchKind === 'category'
+      ? t('defaultMessageRelated', {
+          firstName: partner.firstName,
+          exam: partner.examName,
+          theirExam: partner.theirExamName,
+        })
+      : t('defaultMessage', { firstName: partner.firstName, exam: partner.examName })
+    ).slice(0, maxLength),
   );
 
   return (
@@ -131,7 +135,9 @@ function ConnectForm({
           </p>
           <p className="text-caption text-fg-secondary">
             {/* Fields they hide arrive empty and are left out. */}
-            {[partner.profession, partner.city, partner.examName].filter(Boolean).join(' · ')}
+            {[partner.profession, partner.city, partner.theirExamName || partner.examName]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
       </div>

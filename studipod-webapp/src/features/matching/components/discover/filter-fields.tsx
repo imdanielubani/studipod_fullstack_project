@@ -6,6 +6,7 @@ import { useId, type ReactNode } from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { LongSelectField } from '@/components/ui/long-select-field';
 import { SelectField } from '@/components/ui/select-field';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { settingsHref } from '@/features/settings/lib/sections';
@@ -81,16 +82,21 @@ export function FilterFields({ filters, onChange, overview, facets }: FilterFiel
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <SelectField
+        <LongSelectField
           label={t('exam')}
           placeholder={t('examPlaceholder')}
           sheetTitle={t('examSheet')}
           closeLabel={common('close')}
           isCentredOnPhone
-          options={[
-            { value: ALL_EXAMS, label: t('allExams') },
-            ...myExams.map((exam) => ({ value: exam.id, label: exam.name })),
-          ]}
+          searchPlaceholder={t('examSearch')}
+          moreLabel={(count) => t('examMore', { count })}
+          renderNoResults={(query) => (
+            <p className="animate-fade-in px-3 py-4 text-body-sm text-fg-secondary">
+              {t('examNoResults', { query: query.trim() })}
+            </p>
+          )}
+          pinned={[{ value: ALL_EXAMS, label: t('allExams') }]}
+          options={myExams.map((exam) => ({ value: exam.id, label: exam.name }))}
           value={hasExams ? (filters.exam ?? ALL_EXAMS) : null}
           disabled={!hasExams}
           onChange={(value) => onChange({ exam: value === ALL_EXAMS ? null : value })}

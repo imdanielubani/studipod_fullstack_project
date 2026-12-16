@@ -13,7 +13,10 @@ import { CARD, PersonAvatar, Pill } from '../partner-bits';
 
 type CandidateCardProps = {
   candidate: CandidateCardData;
-  /** The exam they matched on, shown when the candidate has more than one; null hides it. */
+  /**
+   * The candidate's own exam the match is on: shown when they have more than one, and always
+   * for a related match ("Related to your Final FRCA"); null hides it.
+   */
   examName: string | null;
   /** Unverified email: Connect shows but can't be used (design "email not verified"). */
   isConnectDisabled: boolean;
@@ -25,8 +28,10 @@ type CandidateCardProps = {
 
 /**
  * One candidate (design "Partner card"): avatar with the online dot, name, profession, city
- * and timezone, the match and online pills, the exam they matched on (with several exams), why you match (ticks) and their usual times
- * (clock), then Connect. The name opens the profile popup; the card lifts on hover.
+ * and timezone, the match and online pills (and "Related exam" for someone on another exam in
+ * the same category), the exam they matched on (with several exams, or a related match), why
+ * you match (ticks, their exam first) and their usual times (clock), then Connect. The name
+ * opens the profile popup; the card lifts on hover.
  */
 export function CandidateCard({
   candidate,
@@ -40,6 +45,7 @@ export function CandidateCard({
   const nameId = useId();
   const relation = candidate.relation;
   const isDone = relation === 'requested' || relation === 'connected';
+  const isRelated = candidate.matchKind === 'category';
 
   return (
     <li
@@ -85,6 +91,11 @@ export function CandidateCard({
 
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="success">{t('match', { percent: candidate.match })}</Pill>
+        {isRelated ? (
+          <Pill tone="info" className="animate-fade-in">
+            {t('related')}
+          </Pill>
+        ) : null}
         {candidate.isOnline ? (
           <span className="text-caption font-medium text-success-fg">{t('online')}</span>
         ) : null}
@@ -93,7 +104,7 @@ export function CandidateCard({
       {examName ? (
         <p className="flex animate-fade-in items-center gap-1.5 text-caption font-medium text-fg">
           <ShellIcon name="book" size={14} className="shrink-0 text-icon-brand" />
-          {t('exam', { exam: examName })}
+          {isRelated ? t('examRelated', { exam: examName }) : t('exam', { exam: examName })}
         </p>
       ) : null}
 

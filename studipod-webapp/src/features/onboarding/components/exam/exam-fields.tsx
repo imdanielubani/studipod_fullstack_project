@@ -3,7 +3,9 @@
 import { useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 
+import { LongSelectField } from '@/components/ui/long-select-field';
 import { SelectField, type SelectOption } from '@/components/ui/select-field';
+import { TextAction } from '@/features/authentication/components/auth-parts';
 
 export type ExamDraft = {
   /** Stable React key for this exam block. */
@@ -13,7 +15,7 @@ export type ExamDraft = {
 };
 
 type ExamFieldsProps = {
-  /** The first exam is required (unless one has been requested): shows \"Required\". */
+  /** The exam is required (unless one has been requested): shows "Required". */
   isRequired?: boolean;
   draft: ExamDraft;
   examOptions: readonly SelectOption[];
@@ -21,11 +23,15 @@ type ExamFieldsProps = {
   onChange: (draft: ExamDraft) => void;
   error?: string;
   examRef: RefObject<HTMLButtonElement | HTMLInputElement | null>;
+  /** A search that finds nothing offers to request the exam, named as typed. */
+  onRequest: (name: string) => void;
 };
 
 /**
- * One exam and its optional month, both plain dropdowns. An exam that isn't listed is
- * requested from "Can't find your exam? Request it" under the fields.
+ * One exam and its optional month. The exam list has a search row (there may be many
+ * exams); a search with no result offers "Request it". The month is a plain dropdown. An
+ * exam that isn't listed is also requested from "Can't find your exam? Request it" under
+ * the fields.
  */
 export function ExamFields({
   draft,
@@ -34,6 +40,7 @@ export function ExamFields({
   onChange,
   error,
   examRef,
+  onRequest,
   isRequired = false,
 }: ExamFieldsProps) {
   const t = useTranslations('Onboarding.Exam');
@@ -41,13 +48,32 @@ export function ExamFields({
 
   return (
     <div className="flex flex-col gap-6">
-      <SelectField
+      <LongSelectField
         id={`${draft.key}-exam`}
         label={t('examLabel')}
         hint={isRequired ? common('required') : undefined}
         placeholder={t('examPlaceholder')}
         sheetTitle={t('examSheetTitle')}
         closeLabel={common('close')}
+        searchFrom={0}
+        searchPlaceholder={t('examSearch')}
+        moreLabel={(count) => t('examMore', { count })}
+        renderNoResults={(query, close) => (
+          <div className="flex animate-fade-in flex-col items-start gap-1 px-3 py-4">
+            <p className="text-body-sm text-fg-secondary">
+              {t('examNoResults', { query: query.trim() })}
+            </p>
+            <TextAction
+              onClick={() => {
+                close();
+                onRequest(query);
+              }}
+              className="text-body-sm"
+            >
+              {t('requestIt')}
+            </TextAction>
+          </div>
+        )}
         options={examOptions}
         value={draft.examId}
         onChange={(examId) => onChange({ ...draft, examId })}

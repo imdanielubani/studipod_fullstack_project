@@ -6,6 +6,7 @@ import { apiRequest } from '@/lib/api/http-client';
 import {
   BLOCK_SOURCES,
   FACTOR_KEYS,
+  MATCH_KINDS,
   RATINGS,
   RELATIONS,
   SORT_OPTIONS,
@@ -53,7 +54,29 @@ function looseEnum<T extends readonly [string, ...string[]]>(values: T) {
   );
 }
 
-const cardSchema = z.object({
+/**
+ * Their exam and how they matched. An older API sends neither: the match is exact and their
+ * exam is the viewer's. An unknown kind is read as exact.
+ */
+const matchFields = {
+  matchKind: z.enum(MATCH_KINDS).catch('exact'),
+  theirExamId: z.string().optional(),
+  theirExamName: z.string().optional(),
+  categoryName: z.string().nullable().catch(null),
+};
+
+/** Fills their exam from the viewer's when an older API leaves it out. */
+function withTheirExam<
+  T extends { examId: string; examName: string; theirExamId?: string; theirExamName?: string },
+>(card: T): T & { theirExamId: string; theirExamName: string } {
+  return {
+    ...card,
+    theirExamId: card.theirExamId || card.examId,
+    theirExamName: card.theirExamName || card.examName,
+  };
+}
+
+const cardFields = z.object({
   id: z.string().min(1),
   name: z.string(),
   firstName: z.string(),
@@ -72,43 +95,57 @@ const cardSchema = z.object({
   joinedAt: isoDate,
   examId: z.string(),
   examName: z.string().default(''),
+  ...matchFields,
   reasons: z.array(z.object({ kind: z.enum(['check', 'time']), text: z.string() })),
   relation: z.enum(RELATIONS),
-}) satisfies z.ZodType<CandidateCard, unknown>;
+});
+
+const cardSchema = cardFields.transform(withTheirExam) satisfies z.ZodType<CandidateCard, unknown>;
 
 const personExamSchema = z.object({
   id: z.string(),
   name: z.string(),
   date: z.string().nullable(),
   shared: z.boolean(),
+  // Older APIs leave it out: nothing is marked related.
+  related: z.boolean().default(false),
 });
 
-const profileSchema = cardSchema.extend({
-  specialty: z.string(),
-  educationLevel: z.string().nullable(),
-  languages: z.array(z.string()),
-  memberSince: isoDate,
-  exam: z.object({ id: z.string(), name: z.string(), date: z.string().nullable() }),
-  // Older APIs leave it out: the profile then shows only `exam`.
-  exams: z.array(personExamSchema).default([]),
-  about: z.string().nullable(),
-  subjects: z.array(z.string()),
-  weakAreas: z.array(z.string()),
-  // Factors this app doesn't know (such as the retired `profession` from an older API) are dropped.
-  factors: z
-    .array(z.object({ key: z.string(), score: z.number(), detail: z.string() }))
-    .transform((list) => list.filter((factor): factor is MatchFactor => isFactorKey(factor.key))),
-  examDays: z.array(z.string()),
-  attendance: z.object({ attended: z.number(), booked: z.number() }).nullable(),
-  replyTime: z.string().nullable(),
-  connectedSince: isoDate.nullable(),
-  sessionsTogether: z.number().int().nonnegative(),
-  requestId: z.string().nullable(),
-  // Older APIs leave it out: only partners can be messaged there.
-  canMessage: z.boolean().default(false),
-}) satisfies z.ZodType<CandidateProfile, unknown>;
+const profileSchema = cardFields
+  .extend({
+    specialty: z.string(),
+    educationLevel: z.string().nullable(),
+    languages: z.array(z.string()),
+    memberSince: isoDate,
+    exam: z.object({ id: z.string(), name: z.string(), date: z.string().nullable() }),
+    // Older APIs leave it out: the profile then shows only `exam`.
+    exams: z.array(personExamSchema).default([]),
+    about: z.string().nullable(),
+    subjects: z.array(z.string()),
+    weakAreas: z.array(z.string()),
+    // Factors this app doesn't know (such as the retired `profession` from an older API) are dropped.
+    factors: z
+      .array(z.object({ key: z.string(), score: z.number(), detail: z.string() }))
+      .transform((list) => list.filter((factor): factor is MatchFactor => isFactorKey(factor.key))),
+    examDays: z.array(z.string()),
+    attendance: z.object({ attended: z.number(), booked: z.number() }).nullable(),
+    replyTime: z.string().nullable(),
+    connectedSince: isoDate.nullable(),
+    sessionsTogether: z.number().int().nonnegative(),
+    requestId: z.string().nullable(),
+    // Older APIs leave it out: only partners can be messaged there.
+    canMessage: z.boolean().default(false),
+  })
+  // An older API: their exam is the one on the profile.
+  .transform((profile) =>
+    withTheirExam({
+      ...profile,
+      theirExamId: profile.theirExamId || profile.exam.id,
+      theirExamName: profile.theirExamName || profile.exam.name,
+    }),
+  ) satisfies z.ZodType<CandidateProfile, unknown>;
 
-const requestPersonSchema = cardSchema.pick({
+const requestPersonSchema = cardFields.pick({
   id: true,
   name: true,
   firstName: true,

@@ -81,9 +81,13 @@ Visibility. Study days follows the exam it belongs to.
   profession from that category with search. "Can't find your profession? Request it"
   under the fields opens a request popup (also offered when a search finds nothing). A
   saved profession brings back its category; a new category clears the profession.
-- **Your exam:** a plain dropdown of the exams listed for the candidate's countries, then
-  an optional month. An exam that isn't listed is requested from "Can't find your exam?
-  Request it" under the fields.
+- **Your exam:** one exam, the main one (the API takes at most one). The exams listed for
+  the candidate's countries open with a search row and at most 50 at a time ("Type to find
+  N more exams"); a search with no result offers "Request it" with the typed name, as does
+  "Can't find your exam? Request it" under the fields. Then an optional month. More exams
+  are added later in My exams (up to 1000). An account that already has more keeps them:
+  the step shows and saves only the main one ("Your other 2 exams are in My exams…"), and
+  the backend keeps the others when the step is saved again.
 - **Study style:** a study language (up to three), then 30, 45, 60, 90 min or Custom. Custom opens a centred popup
   for 5 to 180 whole minutes; once set, "Custom: 75 minutes · Change" shows under the
   control. Cancelling a first custom length keeps the previous length.
@@ -106,7 +110,12 @@ catalogues and keeps answers in memory for the page session, so reloading the pa
 again from Location (the step guard sends you there). To try the failure states:
 
 - Typing a subject containing "fail" makes saving fail once.
-- An exam other than Final FRCA or USMLE Step 2 CK finds no partners.
+- An exam other than Final FRCA or USMLE Step 2 CK finds no partners. Final FRCA also
+  suggests Hannah Lewis on Primary FRCA, a related exam: "All set" then says "…preparing for
+  Final FRCA or a related exam…" and her row reads "Related exam: Primary FRCA
+  (Anaesthetics)" (`matchKind`, `examName`, `categoryName` on each suggestion; an older API
+  reads as exact).
+- Saving more than one exam (or more than 5 requested ones) is refused, like the API.
 - Photos over 5 MB are refused.
 - The seeded account (daniel.ubani@nhs.net / Password123, or Google, which signs in the same
   account) has onboarding still to do: any app page leads to onboarding, and Google shows

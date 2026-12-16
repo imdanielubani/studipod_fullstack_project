@@ -16,7 +16,7 @@ export const EXAMS_ERROR_CODES = {
 } as const;
 
 /** Most exams a candidate can prepare for at once (backend MAX_MY_EXAMS). */
-export const MAX_MY_EXAMS = 5;
+export const MAX_MY_EXAMS = 1000;
 /** Longest search the directory accepts. */
 export const MAX_QUERY_LENGTH = 100;
 

@@ -233,8 +233,10 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
     candidate.examName ||
     overview.myExams.find((exam) => exam.id === candidate.examId)?.name ||
     examName;
-  // With more than one exam, each card says which exam it matched on.
-  const showsExam = overview.myExams.length > 1;
+  // With more than one exam, each card says which exam it matched on; a related match always
+  // says which of yours it is related to.
+  const showsExam = (candidate: CandidateCardData) =>
+    overview.myExams.length > 1 || candidate.matchKind === 'category';
   const labelOf = (list: readonly { code: string; label: string }[], code: string | null) =>
     list.find((entry) => entry.code === code)?.label ?? null;
   const countries = countryOptions(facets, overview, filters.country);
@@ -290,7 +292,7 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
             <CandidateCard
               key={candidate.id}
               candidate={candidate}
-              examName={showsExam ? examNameOf(candidate) : null}
+              examName={showsExam(candidate) ? examNameOf(candidate) : null}
               isConnectDisabled={!isEmailVerified}
               onOpenProfile={() => onOpenProfile(candidate)}
               onConnect={() => onConnect(candidate, examNameOf(candidate))}

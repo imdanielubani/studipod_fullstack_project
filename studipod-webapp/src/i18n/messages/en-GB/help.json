@@ -112,7 +112,11 @@
         "sections": [
           {
             "title": "What we compare",
-            "body": "Matching starts with your exam: you only see candidates preparing for an exam you share. It then compares your exam month, study days, subjects, weak areas and timezone. Your profession is shown on your profile but isn’t part of the match."
+            "body": "Matching starts with your exams. You see candidates preparing for an exam you share first, then candidates preparing for a related exam in the same category who chose to be found by everyone. It then compares your exam month, study days, subjects, weak areas and timezone. Your profession is shown on your profile but isn’t part of the match."
+          },
+          {
+            "title": "More than one exam",
+            "body": "During setup you choose your main exam. Add more in My exams, up to 1,000. Each candidate shows once, on the exam you have in common, and you can filter Find partners by any one of your exams."
           },
           {
             "title": "Make your matches better",
@@ -327,7 +331,7 @@
       "change-visibility": {
         "title": "Change who can find you",
         "summary": "Candidates for your exam, everyone, or only people you invite…",
-        "updated": "Nov 2026",
+        "updated": "Dec 2026",
         "minutes": 1,
         "sections": [
           {
@@ -337,6 +341,10 @@
           {
             "title": "Hidden but still inviting",
             "body": "With Only people I invite you’re hidden from search, and you can still invite others."
+          },
+          {
+            "title": "Related exams",
+            "body": "With Everyone on StudiPod you can also be suggested to candidates preparing for a related exam in the same category. Candidates preparing for my exam keeps you to people on your own exams."
           }
         ]
       },

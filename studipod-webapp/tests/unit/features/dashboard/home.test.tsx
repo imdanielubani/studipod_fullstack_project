@@ -51,16 +51,19 @@ const PARTNER: HomePartner = {
   city: 'Leeds',
   examId: 'gb-final-frca',
   examName: 'Final FRCA',
+  matchKind: 'exact',
+  theirExamName: 'Final FRCA',
+  categoryName: 'Anaesthetics',
   match: 91,
   reasons: ['Same exam: Final FRCA'],
   isRequested: false,
 };
 
-function renderCard() {
+function renderCard(partner: HomePartner = PARTNER) {
   return render(
     <NextIntlClientProvider locale="en-GB" messages={messages}>
       <PartnersCard
-        state={{ status: 'ready', partners: [PARTNER] }}
+        state={{ status: 'ready', partners: [partner] }}
         examName="Final FRCA"
         onSend={() => Promise.resolve('sent' as const)}
       />
@@ -200,6 +203,27 @@ describe('HomeDashboard', () => {
         description: 'We’ll let you know when Ada Obi replies.',
       }),
     );
+  });
+
+  it('marks a related exam match and words the request for both exams', () => {
+    renderCard({
+      ...PARTNER,
+      matchKind: 'category',
+      theirExamName: 'Primary FRCA',
+      reasons: ['Preparing for a related exam: Primary FRCA (Anaesthetics)'],
+    });
+    expect(screen.getByText('Related exam')).toBeTruthy();
+    expect(
+      screen.getAllByText('Preparing for a related exam: Primary FRCA (Anaesthetics)').length,
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect with Ada Obi' }));
+    const dialog = screen.getByRole('dialog', { name: 'Connect with Ada Obi' });
+    expect(
+      (within(dialog).getByRole('textbox', { name: /Message/ }) as HTMLTextAreaElement).value,
+    ).toBe(
+      'Hi Ada, I’m preparing for Final FRCA and you’re preparing for Primary FRCA. Would you like to practise together?',
+    );
+    expect(within(dialog).getByText('Medical doctor · Leeds · Primary FRCA')).toBeTruthy();
   });
 
   it('puts the cursor in the message with a mouse, but not on a touch screen', () => {

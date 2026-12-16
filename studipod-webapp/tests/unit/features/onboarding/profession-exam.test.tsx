@@ -254,7 +254,7 @@ describe('ExamStep', () => {
 
     expect(
       screen.getByText(
-        'Showing exams in the United Kingdom. You can add more exams later from the Exam directory.',
+        'Choose your main exam. Showing exams in the United Kingdom. You can add more exams later in My exams.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Loading exams for the United Kingdom…')).toBeTruthy();
@@ -305,47 +305,72 @@ describe('ExamStep', () => {
     );
   });
 
-  it('adds a second exam and promotes it when the primary is removed', async () => {
+  it('searches the listed exams and offers to request one it can’t find', async () => {
+    renderStep(<ExamStep progress={ukProgress()} />);
+    fireEvent.click(await findExam());
+
+    const search = screen.getByRole('combobox', { name: 'Search exams' });
+    fireEvent.change(search, { target: { value: 'frca' } });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Final FRCA',
+      'Primary FRCA',
+    ]);
+
+    fireEvent.change(search, { target: { value: 'MRCOG Part 3' } });
+    const noResults = screen.getByText('No exam matches “MRCOG Part 3”.').parentElement!;
+    fireEvent.click(within(noResults).getByRole('button', { name: 'Request it' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Request an exam' });
+    expect((within(dialog).getByLabelText('Exam name') as HTMLInputElement).value).toBe(
+      'MRCOG Part 3',
+    );
+  });
+
+  it('keeps one exam: shows and saves the main one, leaving the others in My exams', async () => {
     renderStep(
       <ExamStep
         progress={progressWith({
           location: UK_LOCATION,
-          exam: { exams: [{ examId: 'gb-final-frca', month: '2027-09' }] },
+          exam: {
+            exams: [
+              { examId: 'gb-final-frca', month: '2027-09' },
+              { examId: 'gb-primary-frca', month: null },
+              { examId: 'gb-plab-1', month: null },
+            ],
+          },
         })}
       />,
     );
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Add another exam' }, { timeout: 3_000 }),
-    );
-
-    expect(screen.getByText('Final FRCA · Sep 2027')).toBeTruthy();
-    expect(screen.getByText('Primary')).toBeTruthy();
-    expect(screen.getByText('Exam month: September 2027')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Second exam' })).toBeTruthy();
+    expect(await screen.findByText('Final FRCA', {}, { timeout: 3_000 })).toBeTruthy();
+    expect(
+      screen.getByText('Your other 2 exams are in My exams, where you can add more (up to 1,000).'),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add another exam' })).toBeNull();
 
-    const second = examTrigger();
-    fireEvent.click(second);
-    fireEvent.click(screen.getByRole('option', { name: 'FFICM Final' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Final FRCA' }));
-
-    expect(screen.queryByRole('heading', { name: 'Second exam' })).toBeNull();
-    expect(screen.queryByText('Primary')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() =>
       expect(api.saveStep).toHaveBeenCalledWith('exam', {
-        exams: [{ examId: 'gb-fficm-final', month: null }],
+        exams: [{ examId: 'gb-final-frca', month: '2027-09' }],
       }),
     );
   });
 
-  it('is a plain dropdown of the listed exams, with no search', async () => {
+  it('lists a long catalogue 50 at a time and finds the rest by search', async () => {
+    const listed = Array.from({ length: 120 }, (_, index) => ({
+      id: `gb-exam-${index + 1}`,
+      name: `Exam number ${index + 1}`,
+      country: 'GB',
+    }));
+    vi.spyOn(api, 'listExams').mockResolvedValue(listed);
     renderStep(<ExamStep progress={ukProgress()} />);
     fireEvent.click(await findExam());
 
-    expect(screen.queryByRole('combobox', { name: /exam/i })).toBeNull();
-    expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.getByRole('option', { name: 'Final FRCA' })).toBeTruthy();
+    expect(screen.getAllByRole('option')).toHaveLength(50);
+    expect(screen.getByText('Type to find 70 more exams')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search exams' }), {
+      target: { value: 'number 117' },
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'Exam number 117' }));
+    expect(examTrigger().textContent).toContain('Exam number 117');
   });
 
   it('requests a missing exam from the link under the fields', async () => {

@@ -5,9 +5,11 @@ import type {
   Partner,
   PersonExam,
   Rating,
+  Reason,
   Relation,
   RequestPerson,
 } from './contract';
+import { MOCK_MY_MONTHS, categoryOf, examNameOf, type MockMatch } from './mock-matching';
 
 /**
  * Made-up people for the development mock (NEXT_PUBLIC_AUTH_MOCK=true, never in production
@@ -15,21 +17,6 @@ import type {
  * believable. With the API only real people appear.
  */
 
-export const MOCK_EXAMS = [
-  { id: 'final-frca', name: 'Final FRCA' },
-  { id: 'primary-frca', name: 'Primary FRCA' },
-] as const;
-
-/** Exams only other people prepare for: a partner's exams list them as not shared. */
-const OTHER_EXAMS: Record<string, string> = { 'mrcp-part-1': 'MRCP Part 1' };
-
-const EXAM_NAMES: Record<string, string> = {
-  ...Object.fromEntries(MOCK_EXAMS.map((exam) => [exam.id, exam.name])),
-  ...OTHER_EXAMS,
-};
-
-/** The admin defaults (Matching › Configuration). */
-export const MOCK_MINIMUM_SCORE = 40;
 const RATINGS = { excellent: 85, veryGood: 75, good: 60 };
 
 type ExamChoice = { id: string; month: string | null };
@@ -45,10 +32,15 @@ export type MockPerson = {
   languages: readonly { code: string; label: string }[];
   /** Their exams, main one first. */
   exams: readonly ExamChoice[];
-  /** The exam they match best on and the score. */
-  examId: string;
+  /**
+   * Settings › Privacy "Who can find you". Only "everyone" is shown to people on a related
+   * exam (same category); "same-exam" only to people on one of their exams.
+   */
+  visibility: 'same-exam' | 'everyone';
   match: number;
+  /** Why you match after the exam line (at most one), then when they're usually free. */
   reasons: readonly string[];
+  usualTime?: string;
   subjects: readonly string[];
   weakAreas: readonly string[];
   about: string | null;
@@ -72,9 +64,10 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     gmtOffset: 0,
     languages: [ENGLISH, YORUBA],
     exams: [{ id: 'final-frca', month: '2027-09' }],
-    examId: 'final-frca',
+    visibility: 'same-exam',
     match: 91,
-    reasons: ['Same exam: Final FRCA', 'Strong in Pharmacology, your weak area'],
+    reasons: ['Strong in Pharmacology, your weak area'],
+    usualTime: 'Usually free weekday evenings',
     subjects: ['Physiology', 'Pharmacology'],
     weakAreas: ['Physics'],
     about: 'Anaesthetics trainee in Leeds. Happy to be the examiner for viva practice.',
@@ -95,9 +88,9 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
       { id: 'final-frca', month: '2027-09' },
       { id: 'primary-frca', month: '2027-03' },
     ],
-    examId: 'final-frca',
+    visibility: 'same-exam',
     match: 84,
-    reasons: ['Same exam: Final FRCA', 'Free on the same evenings'],
+    reasons: ['Free on the same evenings'],
     subjects: ['Physiology'],
     weakAreas: ['Pharmacology'],
     about: null,
@@ -115,9 +108,10 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     gmtOffset: 0,
     languages: [ENGLISH],
     exams: [{ id: 'primary-frca', month: '2027-03' }],
-    examId: 'primary-frca',
+    visibility: 'everyone',
     match: 76,
-    reasons: ['Same exam: Primary FRCA', 'Same timezone as you'],
+    reasons: ['Same timezone as you'],
+    usualTime: 'Usually free early mornings',
     subjects: ['Physics', 'Clinical measurement'],
     weakAreas: ['Statistics'],
     about: 'Prefers short sessions before work.',
@@ -135,9 +129,9 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     gmtOffset: 0,
     languages: [ENGLISH],
     exams: [{ id: 'final-frca', month: null }],
-    examId: 'final-frca',
+    visibility: 'same-exam',
     match: 58,
-    reasons: ['Same exam: Final FRCA'],
+    reasons: [],
     subjects: [],
     weakAreas: [],
     about: null,
@@ -155,15 +149,78 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     gmtOffset: 0,
     languages: [ENGLISH, HINDI],
     exams: [{ id: 'primary-frca', month: null }],
-    examId: 'primary-frca',
+    visibility: 'same-exam',
     match: 34,
-    reasons: ['Same exam: Primary FRCA'],
+    reasons: [],
     subjects: ['Anatomy'],
     weakAreas: ['Physiology'],
     about: null,
     isOnline: false,
     sessions: 0,
     joinedAt: '2026-12-08T20:45:00.000Z',
+  },
+  // Related exams (Anaesthetics, like the viewer's): shown only because they chose everyone.
+  {
+    id: 'mock-amara-eze',
+    name: 'Amara Eze',
+    profession: 'Medical doctor',
+    city: 'London',
+    countryCode: 'GB',
+    countryLabel: 'United Kingdom',
+    gmtOffset: 0,
+    languages: [ENGLISH],
+    exams: [{ id: 'edaic-part-1', month: '2027-06' }],
+    visibility: 'everyone',
+    match: 79,
+    reasons: ['Free on the same evenings'],
+    usualTime: 'Usually free Tue and Thu evenings',
+    subjects: ['Physiology', 'Pharmacology'],
+    weakAreas: ['Clinical measurement'],
+    about: 'Sitting the EDAIC next summer. Keen on question banks and timed practice.',
+    isOnline: true,
+    sessions: 2,
+    joinedAt: '2026-11-21T08:30:00.000Z',
+  },
+  {
+    id: 'mock-grace-adeyemi',
+    name: 'Grace Adeyemi',
+    profession: 'Medical doctor',
+    city: 'Manchester',
+    countryCode: 'GB',
+    countryLabel: 'United Kingdom',
+    gmtOffset: 0,
+    languages: [ENGLISH, YORUBA],
+    exams: [{ id: 'edaic-part-2', month: null }],
+    visibility: 'everyone',
+    match: 31,
+    reasons: [],
+    subjects: [],
+    weakAreas: [],
+    about: null,
+    isOnline: false,
+    sessions: 0,
+    joinedAt: '2026-12-10T19:00:00.000Z',
+  },
+  // A related exam too, but they keep to their own exam: never shown to the viewer.
+  {
+    id: 'mock-daniel-boateng',
+    name: 'Daniel Boateng',
+    profession: 'Medical doctor',
+    city: 'Kumasi',
+    countryCode: 'GH',
+    countryLabel: 'Ghana',
+    gmtOffset: 0,
+    languages: [ENGLISH],
+    exams: [{ id: 'edaic-part-1', month: '2027-06' }],
+    visibility: 'same-exam',
+    match: 82,
+    reasons: [],
+    subjects: [],
+    weakAreas: [],
+    about: null,
+    isOnline: false,
+    sessions: 0,
+    joinedAt: '2026-12-12T10:00:00.000Z',
   },
 ];
 
@@ -181,9 +238,9 @@ export const MOCK_PARTNER: MockPerson & { since: string } = {
     { id: 'final-frca', month: '2027-09' },
     { id: 'mrcp-part-1', month: '2027-05' },
   ],
-  examId: 'final-frca',
+  visibility: 'same-exam',
   match: 88,
-  reasons: ['Same exam: Final FRCA', 'Free on the same evenings'],
+  reasons: ['Free on the same evenings'],
   subjects: ['Physiology', 'Pharmacology'],
   weakAreas: ['Physics'],
   about: 'Weekday evenings work best for me.',
@@ -201,17 +258,38 @@ function monthLabel(month: string | null): string | null {
   return match && name ? `${name} ${match[1]}` : null;
 }
 
-export function examNameOf(id: string): string {
-  return EXAM_NAMES[id] ?? id;
-}
-
-/** Their exams as you may see them: all of a partner's, else only the shared ones. */
+/**
+ * Their exams as you may see them: all of a partner's, else only the shared ones and the
+ * related ones (same category as one of yours, not shared).
+ */
 export function mockExamsOf(person: MockPerson, myExamIds: readonly string[], all: boolean) {
+  const myCategories = new Set(myExamIds.map(categoryOf).filter(Boolean));
   return person.exams.flatMap((exam): PersonExam[] => {
     const shared = myExamIds.includes(exam.id);
-    if (!shared && !all) return [];
-    return [{ id: exam.id, name: examNameOf(exam.id), date: monthLabel(exam.month), shared }];
+    const category = categoryOf(exam.id);
+    const related = !shared && category !== null && myCategories.has(category);
+    if (!shared && !related && !all) return [];
+    return [
+      { id: exam.id, name: examNameOf(exam.id), date: monthLabel(exam.month), shared, related },
+    ];
   });
+}
+
+/** The exam line first, as the API words it; then one more tick at most; then the time. */
+function reasonsFor(person: MockPerson, match: MockMatch): Reason[] {
+  const theirs = examNameOf(match.theirExamId);
+  const category = categoryOf(match.theirExamId);
+  const theirMonth = person.exams.find((exam) => exam.id === match.theirExamId)?.month ?? null;
+  const sameMonth = theirMonth !== null && theirMonth === MOCK_MY_MONTHS[match.examId];
+  const examLine =
+    match.kind === 'category'
+      ? `Preparing for a related exam: ${theirs}${category ? ` (${category})` : ''}`
+      : `Also preparing for ${theirs}${sameMonth ? ` in ${monthLabel(theirMonth)}` : ''}`;
+  return [
+    { kind: 'check', text: examLine },
+    ...person.reasons.slice(0, 1).map((text): Reason => ({ kind: 'check', text })),
+    ...(person.usualTime ? [{ kind: 'time' as const, text: person.usualTime }] : []),
+  ];
 }
 
 function ratingFor(match: number): Rating {
@@ -250,7 +328,12 @@ export function mockRequestPerson(person: MockPerson): RequestPerson {
   };
 }
 
-export function mockCard(person: MockPerson, relation: Relation, now: Date): CandidateCard {
+export function mockCard(
+  person: MockPerson,
+  match: MockMatch,
+  relation: Relation,
+  now: Date,
+): CandidateCard {
   return {
     ...mockRequestPerson(person),
     countryCode: person.countryCode,
@@ -260,9 +343,13 @@ export function mockCard(person: MockPerson, relation: Relation, now: Date): Can
     isOnline: person.isOnline,
     sessions: person.sessions,
     joinedAt: person.joinedAt,
-    examId: person.examId,
-    examName: examNameOf(person.examId),
-    reasons: person.reasons.map((text) => ({ kind: 'check', text })),
+    examId: match.examId,
+    examName: examNameOf(match.examId),
+    matchKind: match.kind,
+    theirExamId: match.theirExamId,
+    theirExamName: examNameOf(match.theirExamId),
+    categoryName: categoryOf(match.theirExamId),
+    reasons: reasonsFor(person, match),
     relation,
   };
 }
@@ -277,6 +364,7 @@ const FACTOR_KEYS: readonly FactorKey[] = [
 
 export function mockProfile(
   person: MockPerson,
+  match: MockMatch,
   relation: Relation,
   extras: {
     myExamIds: readonly string[];
@@ -286,16 +374,16 @@ export function mockProfile(
   },
 ): CandidateProfile {
   const isPartner = relation === 'connected';
-  const choice = person.exams.find((exam) => exam.id === person.examId);
+  const choice = person.exams.find((exam) => exam.id === match.theirExamId);
   return {
-    ...mockCard(person, relation, extras.now),
+    ...mockCard(person, match, relation, extras.now),
     specialty: '',
     educationLevel: 'Postgraduate degree',
     languages: person.languages.map((language) => language.label),
     memberSince: person.joinedAt,
     exam: {
-      id: person.examId,
-      name: examNameOf(person.examId),
+      id: match.theirExamId,
+      name: examNameOf(match.theirExamId),
       date: monthLabel(choice?.month ?? null),
     },
     exams: mockExamsOf(person, extras.myExamIds, isPartner),
@@ -305,7 +393,7 @@ export function mockProfile(
     factors: FACTOR_KEYS.map((key, index) => ({
       key,
       score: Math.max(0, Math.min(100, person.match + 6 - index * 3)),
-      detail: key === 'exam' ? examNameOf(person.examId) : '',
+      detail: key === 'exam' ? examNameOf(match.theirExamId) : '',
     })),
     examDays: [],
     attendance: null,
@@ -319,13 +407,14 @@ export function mockProfile(
 
 export function mockPartner(
   person: MockPerson,
+  match: MockMatch,
   since: string,
   myExamIds: readonly string[],
 ): Partner {
   const { gmtOffset: _offset, match: _match, ...summary } = mockRequestPerson(person);
   return {
     ...summary,
-    examName: examNameOf(person.examId),
+    examName: examNameOf(match.theirExamId),
     exams: mockExamsOf(person, myExamIds, true),
     since,
     sessions: person.sessions,

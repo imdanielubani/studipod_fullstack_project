@@ -11,7 +11,10 @@ made-up people (`api/mock-partner-people.ts`: five candidates on Final FRCA and 
 and one partner, Chidi Obi, who also prepares for MRCP Part 1) so Discover, Home's
 Recommended partners and My partners show something believable; it follows the backend's
 rules (partners never in Discover, one request per pair, recommendations ordered by the
-minimum score) and applies the exam, country and search filters. `?preview=empty` shows
+minimum score, exact before related) and applies the exam, country and search filters. Its
+people include related-exam matches (Amara Eze on EDAIC Part I, Grace Adeyemi on EDAIC Part
+II, and Hannah Lewis on Primary FRCA when Final FRCA is chosen), plus Daniel Boateng on a
+related exam who keeps to his own exam and so never shows (`api/mock-matching.ts`). `?preview=empty` shows
 every list empty, the way a new account sees them. Builds without an API report Find
 partners as unavailable. The unit tests bring their own people in
 `tests/unit/features/matching/fixtures/`.
@@ -24,6 +27,29 @@ partners as unavailable. The unit tests bring their own people in
   has more than one exam). One exam from My exams can be picked instead. Best match is the
   default order. Sharing an exam is enough: everyone on it is listed whatever their match
   score, and their profile opens.
+- **Related exams (category matching).** After the people on the same exam come people on
+  another exam in the same Exam directory category (the exam's profession group); exams with
+  no category only match themselves. Exact matches always come first: with an exam chosen,
+  people on it, then people on same-category exams; under All my exams each person once, on
+  their best match, exact before category. Someone shows as a related match **only if they
+  chose "Everyone on StudiPod"**: "Candidates preparing for my exam" (the default) keeps them
+  to people on their own exams, and invite only hides them from everyone. The Everyone
+  option says so in onboarding and Settings › Privacy.
+  - The card (`matchKind`, `theirExamId`/`theirExamName`, `categoryName`) has a blue
+    "Related exam" pill and "Related to your Final FRCA" (the viewer's exam, always shown for
+    a related match). `reasons[0]` is the exam line from the API ("Also preparing for Final
+    FRCA in Sep 2027", or "Preparing for a related exam: Primary FRCA (Anaesthetics)"), then
+    at most one more tick, then the usual time (clock).
+  - `examId`/`examName` stay the viewer's own exam: requests send it as `examId`, and the
+    backend accepts it when the recipient has that exam or one in the same category. The
+    Connect note names both exams for a related match; the popup's details line shows their
+    exam.
+  - The profile's `exam` (header pill) is their matched exam, with "Related exam" beside it.
+    Its `exams` items carry `related` (same category as one of yours, not shared):
+    related pills are blue and tagged "Related" (read out as "related to one of your exams").
+  - Home's Recommended partners show the same pill and note (`HomePartner.matchKind`).
+  - Older APIs without these fields read as exact matches on the viewer's exam
+    (`http-partners-api.ts`).
 - Home's Recommended partners are suggestions: they ask Discover with `recommended=true`.
   The API puts people at or above the minimum score set in Matching › Configuration first
   and fills the page with the best of the rest, so the card is never empty while someone
@@ -43,13 +69,16 @@ partners as unavailable. The unit tests bring their own people in
   rather than when the cache goes stale.
 - **Partners see each other's exams.** My partners lists every exam a partner prepares for
   under their name, and a partner's profile has "Chidi's exams": the exams you share are
-  ticked and in the brand colour (read out as "you both prepare for it"), the others
-  neutral. Months follow their "Show my exam date" choice. For someone who isn't a partner
-  the API sends only the shared exams, and the profile shows just the exam badge.
+  ticked and in the brand colour (read out as "you both prepare for it"), related ones blue,
+  the others neutral. Months follow their "Show my exam date" choice. For someone who isn't
+  a partner the API sends the shared and related exams; the profile lists them once there is
+  more than the header's one. A long list (someone may have up to 1000 exams) shows 8 pills
+  and grows 8 at a time with "Show more".
 - People who aren't listed with nothing filtered: accounts with an unverified email or
   unfinished onboarding, people who chose invite only, anyone blocked either way, people
-  with no exam in common (exams are one per country, so the same name in two countries is
-  two exams; an exam typed with "Request it" counts once an administrator adds it) and
+  with no exam in common and no related exam they let everyone see (exams are one per
+  country, so the same name in two countries is two exams; an exam typed with "Request
+  it" counts once an administrator adds it) and
   partners (they are in My partners). A pending request never hides anyone. To find out
   why for a real pair, run `npm run matching:explain -- <emailA> <emailB>` in the backend
   (see its `src/modules/matching/README.md`). Builds from before Discover started
@@ -108,7 +137,9 @@ Show more adds six cards.
   goes back to exactly this and is off while the filters are already there and nothing is
   searched. "All my exams" sends no `examId`.
 - **Exam.** "All my exams" first, then each exam in My exams. A chosen exam counts in
-  "Filters · N" and shows as a chip on phones; "All my exams" doesn't.
+  "Filters · N" and shows as a chip on phones; "All my exams" doesn't. With more than 8
+  exams (up to 1000) the menu gets a search row and lists at most 50 at a time, with "Type to
+  find N more exams" (`LongSelectField`).
 - **No exams.** Without any exam in My exams, Discover shows "Add an exam to find partners"
   with Go to My exams, and the filters are turned off with a link to My exams.
 - **Country.** One menu: "All countries", then "My country (United Kingdom)" when the
