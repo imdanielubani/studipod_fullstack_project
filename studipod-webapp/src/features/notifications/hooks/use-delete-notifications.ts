@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { notify } from '@/components/ui/toast';
 
@@ -14,15 +14,20 @@ import { notificationsApi, notificationsKeys, setUnread } from './use-notificati
 /** The row a notification is drawn in, so focus can go back to it after Undo. */
 export const notificationRowSelector = (id: string) => `[data-notification-id="${CSS.escape(id)}"]`;
 
+/** The "Notification deleted" toast with Undo for this notification. */
+export const deletedToastId = (id: string) => `notification-deleted-${id}`;
+
 /** Sends one delete, then takes the row out of the list for good (or brings it back). */
 async function sendDelete(
   queryClient: QueryClient,
   id: string,
   onFailed: () => void,
+  { keepalive = false }: { keepalive?: boolean } = {},
 ): Promise<void> {
   const { dispatch } = usePendingDeletes.getState();
   try {
-    await (await notificationsApi()).remove(id);
+    const api = await notificationsApi();
+    await (keepalive ? api.remove(id, { keepalive }) : api.remove(id));
     const feed = queryClient.getQueryData<Feed>(notificationsKeys.feed);
     const unread = queryClient.getQueryData<number>(notificationsKeys.unread);
     const wasUnread = unreadAmong(feed, [id]);
@@ -38,11 +43,66 @@ async function sendDelete(
   }
 }
 
+type Translate = ReturnType<typeof useTranslations<'Notifications'>>;
+
+/** The row came back because the delete failed. */
+function showDeleteFailed(t: Translate, id: string): void {
+  notify.error({
+    id: `notification-delete-failed-${id}`,
+    title: t('deleted.failedTitle'),
+    description: t('deleted.failedBody'),
+    dismissLabel: t('dismiss'),
+  });
+}
+
+/**
+ * Sends every delete still in its Undo time straight away, with `keepalive` so the request
+ * outlives the page: the tab is closing, or hidden (it may be closed or frozen from there).
+ * Their Undo toasts go, since Undo can no longer bring them back. Returns the ids sent.
+ */
+export function flushPendingDeletes(
+  queryClient: QueryClient,
+  onFailed: (id: string) => void,
+): string[] {
+  const { pending, dispatch } = usePendingDeletes.getState();
+  const waiting = Object.keys(pending).filter((id) => pending[id] === 'waiting');
+  for (const id of waiting) {
+    // Marked as sending first, so the toast closing below doesn't send it a second time.
+    dispatch({ type: 'send', id });
+    void sendDelete(queryClient, id, () => onFailed(id), { keepalive: true });
+    notify.dismiss(deletedToastId(id));
+  }
+  return waiting;
+}
+
+/**
+ * Mounted once by the app frame: a delete is never lost when the tab closes (or is hidden)
+ * during its Undo time. On `pagehide` and on `visibilitychange` to hidden, the waiting
+ * deletes are sent at once (`flushPendingDeletes`).
+ */
+export function useFlushDeletesOnLeave(): void {
+  const queryClient = useQueryClient();
+  const t = useTranslations('Notifications');
+  useEffect(() => {
+    const flush = () => flushPendingDeletes(queryClient, (id) => showDeleteFailed(t, id));
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [queryClient, t]);
+}
+
 /**
  * Deletes one notification with a way back: the row folds away at once and an "Undo" toast
  * shows for about 5 seconds. Only when the toast goes (timed out or closed) is the delete
  * sent; Undo puts the row back and sends nothing. If the API refuses, the row comes back
- * with an error toast.
+ * with an error toast. Closing or hiding the tab sends it at once (`useFlushDeletesOnLeave`).
+ * An unread one stops counting on the bell straight away (`useUnreadCount`).
  */
 export function useDeleteNotification() {
   const queryClient = useQueryClient();
@@ -57,14 +117,7 @@ export function useDeleteNotification() {
       const send = () => {
         if (usePendingDeletes.getState().pending[id] !== 'waiting') return;
         dispatch({ type: 'send', id });
-        void sendDelete(queryClient, id, () =>
-          notify.error({
-            id: `notification-delete-failed-${id}`,
-            title: t('deleted.failedTitle'),
-            description: t('deleted.failedBody'),
-            dismissLabel: t('dismiss'),
-          }),
-        );
+        void sendDelete(queryClient, id, () => showDeleteFailed(t, id));
       };
       const undo = () => {
         dispatch({ type: 'undo', id });
@@ -75,7 +128,7 @@ export function useDeleteNotification() {
       };
 
       notify.success({
-        id: `notification-deleted-${id}`,
+        id: deletedToastId(id),
         title: t('deleted.title'),
         icon: 'trash',
         dismissLabel: t('dismiss'),

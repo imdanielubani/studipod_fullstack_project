@@ -39,6 +39,11 @@ export type PushInput = {
   platform: InstallPlatform;
   /** Put away with Not now or close during this visit. */
   isDismissed: boolean;
+  /**
+   * Notifications are already allowed here and push is being turned back on without asking
+   * after signing in: wait, so the banner doesn't flash up first.
+   */
+  isRestoringPush?: boolean;
 };
 
 /**
@@ -46,10 +51,11 @@ export type PushInput = {
  * the API and this browser could turn it on but hasn't (`off`). Never in an iPhone or iPad
  * browser tab, where push only works in the Home Screen app (the install banner covers it).
  * Not now (or close) puts it away until the app is next opened (Settings › Notifications
- * still has Turn on). Installing StudiPod in this visit brings it straight back.
+ * still has Turn on). Installing StudiPod in this visit brings it straight back. While push
+ * is being turned back on after signing in (notifications already allowed), it waits.
  */
 export function isPushEligible(input: PushInput): boolean {
-  if (input.pushView !== 'off' || input.isDismissed) return false;
+  if (input.pushView !== 'off' || input.isDismissed || input.isRestoringPush) return false;
   return input.isInstalled || input.platform === 'other';
 }
 

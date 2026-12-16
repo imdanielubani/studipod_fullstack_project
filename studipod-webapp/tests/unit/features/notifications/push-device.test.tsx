@@ -23,11 +23,17 @@ import { leaveThisDevice } from '@/features/notifications/lib/leave-device';
 import { useNotificationsBadge } from '@/features/notifications/lib/notifications-badge';
 import { isAlreadyShown, popupFor } from '@/features/notifications/lib/popup';
 import {
+  isPushRestorePending,
+  resetPushRestore,
+  usePushRestore,
+} from '@/features/notifications/lib/push-restore';
+import {
   forgetThisBrowserPush,
   NoPushSubscriptionError,
   PUSH_KEY_CACHE,
   PUSH_KEY_PATH,
   rememberPushKey,
+  restorePush,
   resyncPush,
   sendTestPush,
 } from '@/features/notifications/lib/web-push';
@@ -527,5 +533,114 @@ describe('logging out other devices keeps push here', () => {
     await waitFor(() => expect(api.subscribePush).toHaveBeenCalledTimes(1));
     vi.doUnmock('@/features/settings/api/account');
     vi.doUnmock('@/features/notifications/api');
+  });
+});
+
+describe('push comes back after signing in', () => {
+  const key = vi.fn(async (): Promise<string | null> => PUBLIC_KEY);
+  beforeEach(() => {
+    key.mockClear();
+    resetPushRestore();
+  });
+
+  it('subscribes without asking where notifications are already allowed', async () => {
+    const { pushManager } = stubPushBrowser({ isSubscribed: false });
+    await expect(restorePush(api, key)).resolves.toBe('subscribed');
+    expect(Notification.requestPermission).not.toHaveBeenCalled();
+    expect(pushManager.subscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ userVisibleOnly: true }),
+    );
+    expect(api.subscribePush).toHaveBeenCalledWith({
+      endpoint: ENDPOINT,
+      keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+    });
+  });
+
+  it('never asks or subscribes where permission is not granted', async () => {
+    for (const permission of ['default', 'denied'] as const) {
+      const { pushManager } = stubPushBrowser({ permission, isSubscribed: false });
+      await expect(restorePush(api, key)).resolves.toBe('notAllowed');
+      expect(pushManager.subscribe).not.toHaveBeenCalled();
+      expect(Notification.requestPermission).not.toHaveBeenCalled();
+    }
+    expect(api.subscribePush).not.toHaveBeenCalled();
+  });
+
+  it('leaves an existing subscription to the start-up re-send', async () => {
+    const { pushManager } = stubPushBrowser({ isSubscribed: true });
+    await expect(restorePush(api, key)).resolves.toBe('hasSubscription');
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(key).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when push is off on the API, or without push in this browser', async () => {
+    const { pushManager } = stubPushBrowser({ isSubscribed: false });
+    key.mockResolvedValueOnce(null);
+    await expect(restorePush(api, key)).resolves.toBe('unavailable');
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    await expect(restorePush(api, key)).resolves.toBe('unsupported');
+  });
+
+  it('reports a failure from the browser or the API, never throwing', async () => {
+    const { pushManager } = stubPushBrowser({ isSubscribed: false });
+    pushManager.subscribe.mockRejectedValueOnce(new Error('push service down'));
+    await expect(restorePush(api, key)).resolves.toBe('failed');
+    api.subscribePush.mockRejectedValueOnce(new Error('offline'));
+    await expect(restorePush(api, key)).resolves.toBe('failed');
+  });
+
+  it('holds the banner only while a restore is due where permission is granted', () => {
+    expect(isPushRestorePending('c1', null, true)).toBe(true);
+    expect(isPushRestorePending('c1', 'c1', true)).toBe(false);
+    // Someone else signed in after the last restore: wait for theirs.
+    expect(isPushRestorePending('c2', 'c1', true)).toBe(true);
+    expect(isPushRestorePending('c1', null, false)).toBe(false);
+    expect(isPushRestorePending(undefined, null, true)).toBe(false);
+  });
+
+  it('NotificationsLive subscribes straight away on sign-in, then settles for the banner', async () => {
+    const { pushManager } = stubPushBrowser({ isSubscribed: false });
+    vi.stubGlobal('caches', { open: vi.fn(async () => ({ put: vi.fn() })) });
+    render(<NotificationsLive />, { wrapper: Providers });
+    await waitFor(() => expect(api.subscribePush).toHaveBeenCalledTimes(1));
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
+    expect(Notification.requestPermission).not.toHaveBeenCalled();
+    await waitFor(() => expect(usePushRestore.getState().settledFor).toBe('c1'));
+  });
+
+  it('runs again for the next sign-in after log out, for whoever signs in here', async () => {
+    let isSubscribed = false;
+    const { pushManager } = stubPushBrowser({ isSubscribed: false });
+    pushManager.getSubscription.mockImplementation(async () =>
+      isSubscribed ? ({ endpoint: ENDPOINT } as never) : null,
+    );
+    pushManager.subscribe.mockImplementation(async () => {
+      isSubscribed = true;
+      return {
+        endpoint: ENDPOINT,
+        toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'p256dh-key', auth: 'auth-key' } }),
+        unsubscribe: vi.fn(async () => true),
+      };
+    });
+    vi.stubGlobal('caches', { open: vi.fn(async () => ({ put: vi.fn() })) });
+    render(<NotificationsLive />, { wrapper: Providers });
+    await waitFor(() => expect(usePushRestore.getState().settledFor).toBe('c1'));
+    expect(api.subscribePush).toHaveBeenCalledTimes(1);
+
+    // Log out removed the subscription; another candidate signs in on this browser.
+    isSubscribed = false;
+    act(() => useSessionStore.setState({ session: null }));
+    expect(usePushRestore.getState().settledFor).toBeNull();
+    act(() => {
+      setCandidate();
+      const session = useSessionStore.getState().session;
+      if (!session) throw new Error('no session');
+      useSessionStore.setState({
+        session: { ...session, candidate: { ...session.candidate, id: 'c2' } },
+      });
+    });
+    await waitFor(() => expect(usePushRestore.getState().settledFor).toBe('c2'));
+    expect(api.subscribePush).toHaveBeenCalledTimes(2);
   });
 });

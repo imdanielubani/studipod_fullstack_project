@@ -26,7 +26,30 @@ the person out, blocking or closing the account (see the backend's
 and `DELETE /notifications/push-subscriptions` removes it while the access token still
 works, both at once, and the app icon's number is cleared. It never throws and never waits
 more than 3 seconds, so it can't block log out; the API removes it with the session anyway.
-After logging in again, push is off in that browser until the candidate turns it on.
+After signing in again, push comes back by itself in a browser that allowed StudiPod's
+notifications (below); in one that never answered the permission prompt it stays off until
+the candidate turns it on.
+
+### Signing in again
+
+Push belongs to **the browser**, not to one candidate. When anyone signs in (password,
+Google, Apple, email link, or a restored session when the app opens) in a browser where
+`Notification.permission` is `granted`, push is available on the API and the browser has no
+subscription (log out removed it), the app subscribes again **without asking** (the browser
+already allowed it: there is never a permission prompt) with the API's public key, and sends
+it to `POST /notifications/push-subscriptions`, where it is linked to the new session
+(`restorePush` in `lib/web-push.ts`, run by `NotificationsLive` as soon as the session
+starts).
+
+- So a second candidate who signs in on a shared computer that already allowed StudiPod's
+  notifications gets push there too, and **log out removes it again** for each of them.
+  Someone who doesn't want push on a shared browser can block StudiPod's notifications in the
+  browser's site settings; then nothing is subscribed.
+- Permission `default` (never answered): nothing happens and the "Turn on notifications" card
+  shows as before. `denied`: nothing happens.
+- The card waits until this has finished, so it never flashes up just before push turns
+  itself back on (`lib/push-restore.ts`). If the subscribe fails, the card (and Settings)
+  offer Turn on as usual.
 
 ## Keeping the subscription current
 

@@ -52,6 +52,11 @@ describe('push banner eligibility', () => {
     expect(isPushEligible(push({ platform: 'iosSafari', isInstalled: true }))).toBe(true);
   });
 
+  it('waits while push is being turned back on silently after signing in', () => {
+    expect(isPushEligible(push({ isRestoringPush: true }))).toBe(false);
+    expect(isPushEligible(push({ isRestoringPush: false }))).toBe(true);
+  });
+
   it('hides after Not now for this visit only, with no limit on how often', () => {
     expect(isPushEligible(push({ isDismissed: true }))).toBe(false);
     // The next open starts with nothing dismissed, however many times it was put away before.

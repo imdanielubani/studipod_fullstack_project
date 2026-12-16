@@ -17,6 +17,10 @@ import {
 } from '@/features/app-prompts/lib/prompt-memory';
 import { resetPromptStore } from '@/features/app-prompts/lib/prompt-store';
 import type { NotificationPreferences, NotificationsApi } from '@/features/notifications/api';
+import {
+  NotificationsLive,
+  resetPushResync,
+} from '@/features/notifications/components/notifications-live';
 import type { UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 import { useSessionsStore } from '@/features/sessions/lib/sessions-store';
 import { messages } from '@/i18n/messages';
@@ -128,9 +132,11 @@ function stubPushBrowser({
   vi.stubGlobal('PushManager', function PushManager() {});
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
-    value: { getRegistration: vi.fn(async () => ({ pushManager })) },
+    value: Object.assign(new EventTarget(), {
+      getRegistration: vi.fn(async () => ({ pushManager })),
+    }),
   });
-  return { notification };
+  return { notification, pushManager };
 }
 
 let isInstalled = false;
@@ -553,5 +559,60 @@ describe('install banner', () => {
     renderBanner();
     await settle();
     expect(screen.queryByRole('region')).toBeNull();
+  });
+});
+
+describe('push banner after signing in where notifications are already allowed', () => {
+  beforeEach(() => {
+    resetPushResync();
+  });
+
+  const renderShell = () =>
+    render(
+      <>
+        <NotificationsLive />
+        <AppPromptBanner isHeld={false} />
+      </>,
+      { wrapper: Providers },
+    );
+
+  it('turns push back on without asking, and the banner never flashes up', async () => {
+    const { notification, pushManager } = stubPushBrowser({ permission: 'granted' });
+    // The API takes its time: the banner must still wait meanwhile.
+    let answer: (value: { id: string }) => void = () => undefined;
+    api.subscribePush.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderShell();
+    expect(pushRegion()).toBeNull();
+    await waitFor(() => expect(api.subscribePush).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(pushRegion()).toBeNull();
+    await act(async () => answer({ id: 'push-1' }));
+    expect(api.subscribePush).toHaveBeenCalledWith({
+      endpoint: 'https://push.example.com/abc',
+      keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+    });
+    expect(pushManager.subscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ userVisibleOnly: true }),
+    );
+    expect(notification.requestPermission).not.toHaveBeenCalled();
+    await settle();
+    expect(pushRegion()).toBeNull();
+  });
+
+  it('shows the banner once the silent subscribe has failed, so Turn on is still offered', async () => {
+    const { notification } = stubPushBrowser({ permission: 'granted', failSubscribe: true });
+    renderShell();
+    expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
+    expect(api.subscribePush).not.toHaveBeenCalled();
+    expect(notification.requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('never subscribes or asks where permission is not granted yet: the banner shows as before', async () => {
+    const { notification, pushManager } = stubPushBrowser({ permission: 'default' });
+    renderShell();
+    expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
+    await settle();
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(notification.requestPermission).not.toHaveBeenCalled();
   });
 });

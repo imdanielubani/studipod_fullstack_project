@@ -14,7 +14,7 @@ import {
   useMarkRead,
   useNotificationsFeed,
   useNotificationsRealtime,
-  useUnreadNotifications,
+  useUnreadCount,
 } from '../hooks/use-notifications';
 import { feedItems, newestCreatedAt } from '../lib/feed';
 import { useNotificationsBadge } from '../lib/notifications-badge';
@@ -26,10 +26,11 @@ import { isPendingDelete, usePendingDeletes } from '../lib/pending-deletes';
  */
 export function NotificationsSync() {
   useNotificationsRealtime();
-  const { data } = useUnreadNotifications();
+  // Drops at once when an unread notification is deleted; back on Undo or a failure.
+  const count = useUnreadCount();
   useEffect(() => {
-    useNotificationsBadge.getState().setUnreadCount(data ?? null);
-  }, [data]);
+    useNotificationsBadge.getState().setUnreadCount(count);
+  }, [count]);
   return null;
 }
 
@@ -53,9 +54,9 @@ export function MarkAllReadButton({
   isPreview?: boolean;
 }) {
   const t = useTranslations('Notifications');
-  const unread = useUnreadNotifications();
+  const unread = useUnreadCount();
   const markRead = useMarkRead();
-  const hasUnread = !isPreview && (unread.data ?? 0) > 0;
+  const hasUnread = !isPreview && (unread ?? 0) > 0;
 
   const markAll = () => {
     if (!hasUnread || markRead.isPending) return;

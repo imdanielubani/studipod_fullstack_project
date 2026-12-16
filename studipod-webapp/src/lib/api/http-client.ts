@@ -28,6 +28,12 @@ type RequestOptions<T> = {
   accessToken?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /**
+   * Lets the request finish after the page closes (`fetch` keepalive): for the last word
+   * before leaving, such as a delete whose Undo time was cut short. Bodies are limited to
+   * 64 KB by browsers.
+   */
+  keepalive?: boolean;
 };
 
 /**
@@ -45,6 +51,7 @@ export async function apiRequest<T>(
     accessToken,
     signal,
     timeoutMs = DEFAULT_TIMEOUT_MS,
+    keepalive,
   }: RequestOptions<T>,
 ): Promise<T> {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -67,6 +74,7 @@ export async function apiRequest<T>(
         ? {}
         : { body: body instanceof FormData ? body : JSON.stringify(body) }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      ...(keepalive ? { keepalive: true } : {}),
     });
   } catch (error: unknown) {
     // A caller's own abort is not an API failure: pass it through unchanged.

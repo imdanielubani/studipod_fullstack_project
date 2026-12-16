@@ -40,17 +40,39 @@ export function unreadAmong(feed: Feed | undefined, ids: readonly string[]): num
   return feedItems(feed).filter((item) => item.isUnread && chosen.has(item.id)).length;
 }
 
-/** A copy of the feed without these notifications (the page's unread counts are left alone). */
+/**
+ * A copy of the feed without these notifications. Each page's unread count drops by the
+ * unread ones removed, so the bell (which follows the newest page's count) doesn't bounce
+ * back up before the API answers again.
+ */
 export function removeFromFeed(feed: Feed | undefined, ids: readonly string[]): Feed | undefined {
   if (!feed) return feed;
   const chosen = new Set(ids);
+  const removedUnread = unreadAmong(feed, ids);
   return {
     ...feed,
     pages: feed.pages.map((page) => ({
       ...page,
       items: page.items.filter((item) => !chosen.has(item.id)),
+      unreadCount: Math.max(0, page.unreadCount - removedUnread),
     })),
   };
+}
+
+/**
+ * The unread count to show while some notifications wait to be deleted (Undo still possible,
+ * or the request running): the API's count without the unread ones among them that are
+ * still in the list. Once a delete is done the row leaves the list and the API's count
+ * already leaves it out, so nothing is taken off twice.
+ */
+export function unreadWithoutPending(
+  unread: number | null,
+  feed: Feed | undefined,
+  pendingIds: readonly string[],
+): number | null {
+  if (unread === null) return null;
+  if (pendingIds.length === 0) return unread;
+  return Math.max(0, unread - unreadAmong(feed, pendingIds));
 }
 
 /**

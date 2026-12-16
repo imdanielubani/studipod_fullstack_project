@@ -45,15 +45,29 @@ Announcements are written by the StudiPod team (title up to 50 characters, body 
 - If the request fails the row comes back with an error toast. A `404
 notifications.not_found` (already deleted, perhaps in another tab) counts as deleted.
 - Focus moves to the next row (or the one before, or the filters when none is left).
+- In the bell panel, **Escape** inside a row's ⋯ menu closes only that menu and puts focus
+  back on its ⋯ button; a second Escape closes the panel.
 - The waiting deletes live in a small store outside the screens
   (`lib/pending-deletes.ts`), so the bell panel and the page hide the same rows, and the
-  delete is still sent after leaving the page. Closing the browser tab before the toast goes
-  keeps the notification.
+  delete is still sent after leaving the page.
+- **A delete is never lost when the tab goes.** On `pagehide` and on `visibilitychange` to
+  hidden (closing the tab, switching away, locking the phone), every delete still in its Undo
+  time is sent at once with `fetch(..., { keepalive: true })`, so the request outlives the
+  page (`useFlushDeletesOnLeave`, mounted by `NotificationsLive`). It carries the access
+  token from memory as every request does; nothing is written to storage. Their Undo toasts
+  go, since Undo can't bring them back any more. (The API has no restore, so Undo stays a
+  delayed send rather than a delete followed by a restore.)
+- **The unread count drops at once.** Deleting an unread notification takes it off the
+  bell's count, the Unread tab, the page's summary and the app icon's number straight away
+  (`useUnreadCount`: the API's count less unread rows waiting to be deleted). Undo, or a
+  failed delete, puts it back.
 
 ## Clear all
 
-- **Clear all** sits beside "Mark all as read" in the Notifications page header (the bell
-  panel keeps only "Mark all as read"). It is off while there is nothing to clear.
+- **Clear all** sits beside "Mark all as read" in the Notifications page header and in the
+  bell panel's header (tablet and desktop; on phones the bell opens the Notifications page).
+  Both open the same popup and behave the same; the panel stays open behind the popup and
+  shows the empty state afterwards. It is off while there is nothing to clear.
 - It opens a popup: "Clear all notifications?", "This removes every notification, read and
   unread. You can’t undo this." with **Cancel** (focused, the safe choice) and a red
   **Clear all**.

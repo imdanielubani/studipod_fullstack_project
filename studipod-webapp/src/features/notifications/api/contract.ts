@@ -119,8 +119,11 @@ export type NotificationsApi = {
   unreadCount: () => Promise<number>;
   /** Marks these notifications read; without ids, every one. */
   markRead: (ids?: readonly string[]) => Promise<void>;
-  /** Deletes one notification; one that is already gone counts as deleted. */
-  remove: (id: string) => Promise<void>;
+  /**
+   * Deletes one notification; one that is already gone counts as deleted. `keepalive`: the
+   * page is closing or being hidden, so the request must outlive it.
+   */
+  remove: (id: string, options?: { keepalive?: boolean }) => Promise<void>;
   /**
    * Deletes every notification (read and unread) created at or before `upTo`, an ISO time:
    * the newest one on screen, so one arriving meanwhile is kept. Without it, every one.

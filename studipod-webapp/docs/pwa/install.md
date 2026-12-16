@@ -54,6 +54,13 @@ with a public key) and this browser's state is **off** (supported, permission no
 subscription). Never when push is on, blocked, unsupported or not set up, and never in
 Settings › Notifications (its own Turn on is there).
 
+**After signing in where notifications are already allowed** (permission `granted`, but log
+out removed the subscription), the app turns push back on by itself, without asking
+([push notifications](push-notifications.md#signing-in-again)). The card waits until that
+has finished (`isRestoringPush`, from `lib/push-restore.ts`), so it never flashes up first;
+it only shows if the silent subscribe failed. With permission not asked yet it shows at once,
+as before.
+
 - **Installed app:** from the first open.
 - **Browser tab:** from the first open too (no conversation or session needed).
 - **Just installed in this tab** (Android, desktop): straight away, in the same visit.

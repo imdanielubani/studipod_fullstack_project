@@ -88,6 +88,49 @@ export async function turnOnPush(api: NotificationsApi, publicKey: string): Prom
   }
 }
 
+/**
+ * What signing in did to push in this browser:
+ * - `subscribed`: notifications were already allowed here, so it subscribed without asking,
+ * - `hasSubscription`: it already had one (the usual start-up re-send covers it),
+ * - `notAllowed`: notifications aren't allowed here (not asked yet, or blocked): nothing done,
+ * - `unavailable`: the API has no push set up,
+ * - `unsupported`: no service worker or Push API here,
+ * - `failed`: the browser or the API refused.
+ */
+export type RestorePushResult =
+  'subscribed' | 'hasSubscription' | 'notAllowed' | 'unavailable' | 'unsupported' | 'failed';
+
+/**
+ * After signing in: when this browser already allows StudiPod's notifications but has no
+ * subscription (log out removed it), subscribes again with the API's public key and hands it
+ * to the API, linked to the new session. It never asks for permission: with permission not
+ * granted it does nothing. Push belongs to the browser, so this is for whoever signs in here.
+ * `publicKey` is only read when a subscription is needed; null means push is off on the API.
+ */
+export async function restorePush(
+  api: NotificationsApi,
+  publicKey: () => Promise<string | null>,
+): Promise<RestorePushResult> {
+  const worker = await registration();
+  if (!worker) return 'unsupported';
+  if (Notification.permission !== 'granted') return 'notAllowed';
+  try {
+    if (await worker.pushManager.getSubscription()) return 'hasSubscription';
+    const key = await publicKey();
+    if (!key) return 'unavailable';
+    const subscription = await worker.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(key),
+    });
+    const body = subscriptionBody(subscription);
+    if (!body) return 'failed';
+    await api.subscribePush(body);
+    return 'subscribed';
+  } catch {
+    return 'failed';
+  }
+}
+
 /** Stops push in this browser: the API forgets the subscription, then the browser drops it. */
 export async function turnOffPush(api: NotificationsApi): Promise<void> {
   const worker = await registration();

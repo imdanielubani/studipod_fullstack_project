@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 /**
  * Open state for a top-bar dropdown (user menu, notifications). It closes on Escape (focus
- * returns to the trigger), on a press or focus outside the trigger and panel, and when
+ * returns to the trigger; an Escape already handled by a menu inside it is left alone), on a press or focus outside the trigger and panel, and when
  * another dropdown opens. Toggling the trigger closes it too.
  */
 export function useDropdown<TTrigger extends HTMLElement = HTMLButtonElement>() {
@@ -24,8 +24,10 @@ export function useDropdown<TTrigger extends HTMLElement = HTMLButtonElement>() 
       setIsOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      // A modal on top (search, Log out) handles its own Escape first.
-      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      // A modal on top (search, Log out) handles its own Escape first, and a menu inside the
+      // panel (a notification's ⋯) closes on its own Escape and marks it handled.
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('dialog[open]')) return;
       event.preventDefault();
       close(true);
     };

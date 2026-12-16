@@ -18,8 +18,15 @@ import {
   type NotificationsApi,
   type PreferencesChange,
 } from '../api';
-import { markFeedRead, removeFromFeed, unreadAmong, type Feed } from '../lib/feed';
+import {
+  markFeedRead,
+  removeFromFeed,
+  unreadAmong,
+  unreadWithoutPending,
+  type Feed,
+} from '../lib/feed';
 import { useNotificationsBadge } from '../lib/notifications-badge';
+import { usePendingDeletes } from '../lib/pending-deletes';
 
 export const notificationsKeys = {
   all: ['notifications'] as const,
@@ -56,6 +63,19 @@ export function useUnreadNotifications() {
     refetchIntervalInBackground: false,
     retry: 1,
   });
+}
+
+/**
+ * The unread count to show (the bell, the app icon, "Mark all as read", the page's summary):
+ * the API's count without unread notifications that were just deleted and wait for Undo, so
+ * it drops at once and comes back on Undo or when the delete fails. Null until the API
+ * answers. Reads the list the bell or the page already loads (no request of its own).
+ */
+export function useUnreadCount(): number | null {
+  const unread = useUnreadNotifications();
+  const feed = useNotificationsFeed({ enabled: false });
+  const pending = usePendingDeletes((state) => state.pending);
+  return unreadWithoutPending(unread.data ?? null, feed.data, Object.keys(pending));
 }
 
 /** Whether anything is unread (the bell's dot), as NotificationsSync last heard. */

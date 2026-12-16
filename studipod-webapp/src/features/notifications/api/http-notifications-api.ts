@@ -104,7 +104,11 @@ export function createHttpNotificationsApi(baseUrl: string): NotificationsApi {
   const call = <T>(
     path: string,
     schema: z.ZodType<T> | null,
-    init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
+    init: {
+      method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+      body?: unknown;
+      keepalive?: boolean;
+    } = {},
   ) =>
     withAccessToken(baseUrl, (accessToken) =>
       apiRequest(baseUrl, path, { ...init, schema, accessToken }),
@@ -120,9 +124,10 @@ export function createHttpNotificationsApi(baseUrl: string): NotificationsApi {
         body: ids ? { ids: [...ids] } : {},
       });
     },
-    remove: async (id) => {
+    remove: async (id, { keepalive = false } = {}) => {
       try {
-        await call(notificationPath(id), null, { method: 'DELETE' });
+        // The access token stays in memory: keepalive only lets the request outlive the page.
+        await call(notificationPath(id), null, { method: 'DELETE', keepalive });
       } catch (error: unknown) {
         if (!isAlreadyGone(error)) throw error;
       }

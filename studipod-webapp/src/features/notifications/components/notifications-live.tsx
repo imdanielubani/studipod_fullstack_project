@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { Route } from 'next';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,11 +10,14 @@ import { notify } from '@/components/ui/toast';
 import { useRealtime } from '@/lib/realtime';
 import { useSessionStore } from '@/stores/session-store';
 
+import type { NotificationsApi } from '../api';
+import { useFlushDeletesOnLeave } from '../hooks/use-delete-notifications';
 import { notificationsApi, notificationsKeys } from '../hooks/use-notifications';
 import { clearAppBadge, showAppBadge } from '../lib/app-badge';
 import { useNotificationsBadge } from '../lib/notifications-badge';
 import { POPUP_LOOKUP_LIMIT, popupFor } from '../lib/popup';
-import { rememberPushKey, resyncPush } from '../lib/web-push';
+import { resetPushRestore, usePushRestore } from '../lib/push-restore';
+import { browserPushState, rememberPushKey, restorePush, resyncPush } from '../lib/web-push';
 
 /** The app waits this long after opening before sending the push subscription again. */
 export const PUSH_RESYNC_DELAY_MS = 3_000;
@@ -23,22 +26,37 @@ export const PUSH_RESYNC_MIN_GAP_MS = 10 * 60_000;
 /** What the service worker posts after it renewed the subscription (sw.ts). */
 export const PUSH_RENEWED_MESSAGE = 'studipod:push-renewed';
 
-let lastResyncAt = Number.NEGATIVE_INFINITY;
+/** When this page last sent the subscription, and for whom (another sign-in sends it again). */
+let lastResync: { candidateId: string | null; at: number } = {
+  candidateId: null,
+  at: Number.NEGATIVE_INFINITY,
+};
 
-/** Tests only: forget when the subscription was last sent. */
+/** One restore per candidate at a time (React may run the effect twice in development). */
+let restoring: { candidateId: string; done: Promise<void> } | null = null;
+
+function markPushSent(candidateId: string, at: number = Date.now()): void {
+  lastResync = { candidateId, at };
+}
+
+/** Tests only: forget when the subscription was last sent, and any restore in progress. */
 export function resetPushResync(): void {
-  lastResyncAt = Number.NEGATIVE_INFINITY;
+  lastResync = { candidateId: null, at: Number.NEGATIVE_INFINITY };
+  restoring = null;
+  resetPushRestore();
 }
 
 /**
  * Mounted once by the app frame, beside NotificationsSync: the pop-up for a notification that
- * arrives while StudiPod is on screen, the unread number on the app icon, and this browser's
- * push subscription sent to the API again on every start (it may have been renewed).
+ * arrives while StudiPod is on screen, the unread number on the app icon, this browser's push
+ * subscription sent to the API again on every start (it may have been renewed) or brought
+ * back after signing in, and deletes still in their Undo time sent when the tab goes.
  */
 export function NotificationsLive() {
   useNotificationPopups();
   useAppIconBadge();
   usePushResync();
+  useFlushDeletesOnLeave();
   return null;
 }
 
@@ -89,27 +107,83 @@ function useAppIconBadge() {
   );
 }
 
+/** The API's public key for push, or null when push is off on the API. */
+async function pushPublicKey(
+  queryClient: QueryClient,
+  api: NotificationsApi,
+): Promise<string | null> {
+  const preferences = await queryClient.ensureQueryData({
+    queryKey: notificationsKeys.preferences,
+    queryFn: () => api.preferences(),
+  });
+  return preferences.push.isAvailable ? preferences.push.publicKey : null;
+}
+
+/**
+ * Signing in (any way, and a restored session on opening the app) in a browser that already
+ * allows StudiPod's notifications: when log out removed the subscription, subscribe again
+ * without asking and send it to the API, linked to the new session. Settles the restore for
+ * the "Turn on notifications" banner either way, once the browser's push state is current.
+ */
+function usePushRestoreOnSignIn(candidateId: string | null) {
+  const queryClient = useQueryClient();
+
+  const restore = useEffectEvent((id: string): Promise<void> => {
+    if (restoring?.candidateId === id) return restoring.done;
+    const done = (async () => {
+      try {
+        const api = await notificationsApi();
+        const result = await restorePush(api, () => pushPublicKey(queryClient, api));
+        if (result === 'subscribed') {
+          markPushSent(id);
+          const key = await pushPublicKey(queryClient, api);
+          if (key) await rememberPushKey(key);
+        }
+        if (result !== 'unsupported' && result !== 'notAllowed') {
+          queryClient.setQueryData(notificationsKeys.browserPush, await browserPushState());
+        }
+      } catch {
+        // Settings › Notifications and the banner still offer Turn on.
+      } finally {
+        if (restoring?.candidateId === id) restoring = null;
+        usePushRestore.getState().settle(id);
+      }
+    })();
+    restoring = { candidateId: id, done };
+    return done;
+  });
+
+  useEffect(() => {
+    if (!candidateId) return undefined;
+    void restore(candidateId);
+    return () => {
+      // Signed out (or someone else signs in next): the next sign-in waits for its own restore.
+      if (usePushRestore.getState().settledFor === candidateId) resetPushRestore();
+    };
+  }, [candidateId]);
+}
+
 /**
  * Sends this browser's push subscription to the API shortly after the app opens (debounced,
- * at most every ten minutes) and straight away when the service worker renewed it. It also
- * keeps the public key where the worker can renew the subscription itself.
+ * at most every ten minutes for the same candidate) and straight away when the service worker
+ * renewed it. It also keeps the public key where the worker can renew the subscription itself.
  */
 function usePushResync() {
   const queryClient = useQueryClient();
   const candidateId = useSessionStore((state) => state.session?.candidate.id ?? null);
+  usePushRestoreOnSignIn(candidateId);
 
   const resync = useEffectEvent(async (force: boolean) => {
+    if (!candidateId) return;
     const now = Date.now();
-    if (!force && now - lastResyncAt < PUSH_RESYNC_MIN_GAP_MS) return;
-    lastResyncAt = now;
+    const isSameCandidate = lastResync.candidateId === candidateId;
+    if (!force && isSameCandidate && now - lastResync.at < PUSH_RESYNC_MIN_GAP_MS) return;
+    markPushSent(candidateId, now);
     try {
       const api = await notificationsApi();
       if (!(await resyncPush(api))) return;
-      const preferences = await queryClient.ensureQueryData({
-        queryKey: notificationsKeys.preferences,
-        queryFn: () => api.preferences(),
-      });
-      if (preferences.push.publicKey) await rememberPushKey(preferences.push.publicKey);
+      const publicKey = await pushPublicKey(queryClient, api);
+      if (publicKey) await rememberPushKey(publicKey);
     } catch {
       // Tried again on the next start; push keeps working with what the API has.
     }

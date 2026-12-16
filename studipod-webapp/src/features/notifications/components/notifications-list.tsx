@@ -10,11 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { NotificationView } from '../api';
 import { notificationRowSelector, useDeleteNotification } from '../hooks/use-delete-notifications';
-import {
-  useMarkRead,
-  useNotificationsFeed,
-  useUnreadNotifications,
-} from '../hooks/use-notifications';
+import { useMarkRead, useNotificationsFeed, useUnreadCount } from '../hooks/use-notifications';
 import { feedItems } from '../lib/feed';
 import {
   matchesFilter,
@@ -54,7 +50,7 @@ export function NotificationsList({
   const deleteNotification = useDeleteNotification();
   const pending = usePendingDeletes((state) => state.pending);
   const [filter, setFilter] = useState<NotificationFilter>('all');
-  const unread = useUnreadNotifications();
+  const unread = useUnreadCount();
   const rootRef = useRef<HTMLDivElement>(null);
   // Times are counted from when the list last loaded, so they don't change under the pointer.
   const now = feed.dataUpdatedAt;
@@ -62,12 +58,9 @@ export function NotificationsList({
   const items = preview === 'empty' ? [] : feedItems(feed.data);
   const isRemoved = (item: NotificationView) => isPendingDelete(pending, item.id);
   const kept = items.filter((item) => !isRemoved(item));
-  // Deleted rows waiting for Undo no longer count as unread here.
-  const removedUnread = items.filter((item) => item.isUnread && isRemoved(item)).length;
-  const unreadCount =
-    preview === 'default'
-      ? Math.max(0, (unread.data ?? kept.filter((item) => item.isUnread).length) - removedUnread)
-      : kept.filter((item) => item.isUnread).length;
+  // Deleted rows waiting for Undo no longer count as unread (as on the bell).
+  const keptUnread = kept.filter((item) => item.isUnread).length;
+  const unreadCount = preview === 'default' ? (unread ?? keptUnread) : keptUnread;
   // Deleted rows stay in place (folded) so Undo can unfold them where they were.
   const shown = items.filter((item) => matchesFilter(item, filter));
   const visible = shown.filter((item) => !isRemoved(item));

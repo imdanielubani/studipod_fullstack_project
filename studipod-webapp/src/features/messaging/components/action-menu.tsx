@@ -111,8 +111,25 @@ export function ActionMenu<TAction extends string>({
       top: fitsBelow ? rect.bottom + GAP : Math.max(EDGE, rect.top - GAP - height),
       left: Math.min(Math.max(EDGE, left), window.innerWidth - EDGE - PANEL_WIDTH),
     });
-    panel.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [isOpen, align, triggerRef, panelRef]);
+
+  // The first item takes focus once the menu is placed: while it is still hidden for
+  // measuring, the browser can't focus anything in it.
+  const isPlaced = isOpen && position !== null;
+  useEffect(() => {
+    if (!isPlaced) return;
+    panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [isPlaced, panelRef]);
+
+  /** Escape closes only this menu (not a dropdown it sits in, like the bell's panel). */
+  const closeOnEscape = (event: React.KeyboardEvent<HTMLElement>): boolean => {
+    if (event.key !== 'Escape' || !isOpen) return false;
+    // Marked handled, so the dropdowns' own Escape listeners leave it alone.
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+    return true;
+  };
 
   // The menu is held to the button: scrolling the thread or resizing closes it.
   useEffect(() => {
@@ -162,6 +179,7 @@ export function ActionMenu<TAction extends string>({
               }
             : () => setPopupOpen(true)
         }
+        onKeyDown={closeOnEscape}
         aria-haspopup={isWide ? 'menu' : 'dialog'}
         aria-expanded={isWide ? isOpen : undefined}
         aria-controls={isOpen ? panelId : undefined}
@@ -184,6 +202,7 @@ export function ActionMenu<TAction extends string>({
           role="menu"
           aria-label={label}
           onKeyDown={(event) => {
+            if (closeOnEscape(event)) return;
             if (event.key === 'Tab') {
               event.preventDefault();
               close(true);

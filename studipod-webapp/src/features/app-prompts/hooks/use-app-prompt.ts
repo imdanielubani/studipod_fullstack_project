@@ -7,6 +7,7 @@ import { ROUTES } from '@/constants/routes';
 import { pushViewOf } from '@/features/notifications/components/push-channel';
 import { useBrowserPush } from '@/features/notifications/hooks/use-browser-push';
 import { usePreferences } from '@/features/notifications/hooks/use-notifications';
+import { useIsPushRestorePending } from '@/features/notifications/lib/push-restore';
 import { settingsHref } from '@/features/settings/lib/sections';
 import { isActivePath } from '@/features/app-shell/lib/navigation';
 import { useSessionStore } from '@/stores/session-store';
@@ -95,6 +96,8 @@ export function useAppPrompt({ isHeld }: { isHeld: boolean }) {
   const preferences = usePreferences({ enabled: canAskPush });
   const push = useBrowserPush();
   const pushView = canAskPush && preferences.data ? pushViewOf(preferences.data, push.state) : null;
+  // Notifications already allowed here: push comes back by itself after signing in.
+  const isRestoringPush = useIsPushRestorePending(isReady ? candidate.id : undefined);
 
   let kinds: AppPromptKind[] = [];
   if (isReady && dismissed) {
@@ -106,7 +109,13 @@ export function useAppPrompt({ isHeld }: { isHeld: boolean }) {
     });
     const pushEligible =
       !isPushSettingsPage &&
-      isPushEligible({ pushView, isInstalled, platform, isDismissed: dismissed.push });
+      isPushEligible({
+        pushView,
+        isInstalled,
+        platform,
+        isDismissed: dismissed.push,
+        isRestoringPush,
+      });
     kinds = chooseAppPrompts({
       install,
       isPushEligible: pushEligible,

@@ -10,7 +10,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
 import { useBrowserPush } from '../hooks/use-browser-push';
-import { usePreferences, useUnreadNotifications } from '../hooks/use-notifications';
+import { usePreferences, useUnreadCount } from '../hooks/use-notifications';
 import { ClearAllButton, MarkAllReadButton } from './notification-actions';
 import type { NotificationsPreview } from '../lib/preview';
 import { NotificationsList } from './notifications-list';
@@ -27,8 +27,8 @@ const WIDE = '(min-width: 1280px)';
  */
 export function NotificationsPage({ preview = 'default' }: { preview?: NotificationsPreview }) {
   const t = useTranslations('Notifications');
-  const unread = useUnreadNotifications();
-  const count = preview === 'default' ? (unread.data ?? 0) : 0;
+  const unread = useUnreadCount();
+  const count = preview === 'default' ? (unread ?? 0) : 0;
   const isWide = useMediaQuery(WIDE);
 
   return (
