@@ -26,11 +26,13 @@ the audit log ("Changed the matching rules") with the fields that changed.
 
 Find partners has three tabs in the webapp:
 
-- **Discover**: candidates preparing for the same exams, best match first. It opens with
-  nothing filtered: everyone preparing for any of the candidate's exams ("All my exams"),
-  each person once, scored on the exam they match best (the card says which). The
-  candidate can then pick one exam, filter by schedule, timezone, language and country,
-  and sort the list. Reset goes back to no filters. Matching is based on exams: profession
+- **Discover**: candidates preparing for the same exams, then candidates on related exams
+  (see [Same exam and related exams](#same-exam-and-related-exams)). It opens with nothing
+  filtered: everyone matching any of the candidate's exams ("All my exams"), each person
+  once, scored on the exam they match best (the card says which). The candidate can then
+  pick one exam, filter by schedule, timezone, language and country, and sort the list.
+  Picking an exam X shows people on exam X first, then people on exams in the same
+  category as X. Reset goes back to no filters. Matching is based on exams: profession
   and educational level never decide who is listed or how well two people match. They
   only appear on cards and profiles as who someone is, when that person chose to show
   them.
@@ -40,6 +42,45 @@ Find partners has three tabs in the webapp:
 
 Each card shows a match percentage and a rating (Excellent, Very good, Good or Fair).
 
+A candidate chooses exactly one exam in onboarding and can add more in **My exams**, up to
+1,000 in all. Accounts that saved two exams in onboarding before this change keep both.
+
+## Same exam and related exams
+
+Two candidates match in one of two ways:
+
+- **Same exam** (exact match): they both prepare for the same exam.
+- **Related exam** (category match): they prepare for different exams in the same category.
+  The category is the exam's category in the Exam directory (its profession group), for
+  example Primary FRCA and Final FRCA are both in Anaesthetics. An exam without a category
+  only matches itself.
+
+A same exam always scores higher than a related one in the **Exam and format** factor:
+
+| How they match | Same exam month | Different month |
+| -------------- | --------------- | --------------- |
+| Same exam      | 100             | 70              |
+| Related exam   | 50              | 35              |
+
+When two people match both ways (they share one exam and have related ones too), the same
+exam is the one that counts.
+
+**Order in Discover.** People on the same exam always come before people on related exams,
+whatever the score. Within each group the candidate's chosen sort applies (best match first
+by default).
+
+**Order in Recommended partners** (Home and the end of onboarding):
+
+1. Same exam, at or above the minimum score
+2. Related exam, at or above the minimum score
+3. Same exam, below the minimum score
+4. Related exam, below the minimum score
+
+**Privacy.** Someone appears to others as a related-exam match only if they chose
+**Everyone on StudiPod** as their visibility. With **Candidates preparing for my exam**
+(the default) they are shown only to people on their own exams. With **invite only** they
+are shown to nobody.
+
 ## Configuration
 
 Changes apply to every candidate within about 30 seconds of saving. Use **Discard changes**
@@ -48,14 +89,15 @@ to press **Save**).
 
 ### Match score
 
-Every pair of candidates who share an exam gets a score from 0 to 99%. Sharing an exam is
-what puts someone in the list; the score then ranks them. It is built from five factors,
+Every pair of candidates who share an exam, or have related exams in the same category,
+gets a score from 0 to 99%. Sharing an exam or a related exam is what puts someone in the
+list; the score then ranks them. It is built from five factors,
 all about the exam and how they would study together, and you choose how much each one
 counts. The five weights must add up to exactly 100%.
 
 | Factor          | What it measures                                          | Default |
 | --------------- | --------------------------------------------------------- | ------- |
-| Exam and format | Same exam, and more when they sit it in the same month    | 25%     |
+| Exam and format | Same exam (or a related one), more in the same month      | 25%     |
 | Availability    | Exam days and times of day they both picked in onboarding | 25%     |
 | Subjects        | Subjects they are both studying for the shared exam       | 20%     |
 | Weak areas      | The other person is strong where this candidate is weak   | 20%     |
@@ -83,8 +125,8 @@ new form.
 The thresholds must go down in order (Excellent above Very good above Good), and the
 minimum must be below Good.
 
-The minimum never hides anyone from Discover: everyone preparing for the same exam is listed
-there, whatever their score. It only decides who is suggested under Recommended partners on
+The minimum never hides anyone from Discover: everyone preparing for the same exam (or a
+related exam, when they are visible to everyone) is listed there, whatever their score. It only decides who is suggested under Recommended partners on
 Home and after onboarding. Someone who filled in subjects and weak areas scores 0 on those
 against someone who skipped them, so two real people on the same exam can score under 40.
 
@@ -120,9 +162,10 @@ limit applies to everyone.
 These rules keep Discover safe and can't be changed:
 
 - Only people preparing for the exam the candidate chose, or any of their exams under
-  "All my exams".
+  "All my exams", and people on related exams in the same category. Same exams come first.
 - Visibility from onboarding is respected: people who chose **invite only** never appear,
-  though they can still send requests.
+  though they can still send requests. People who chose **Candidates preparing for my
+  exam** appear only to people on their own exams, never as a related-exam match.
 - If either person blocked the other, neither sees the other anywhere.
 - Suspended, blocked and deactivated accounts never appear.
 - Email must be verified and onboarding finished before anyone appears or can connect.
@@ -135,14 +178,26 @@ Use it to answer support questions like "why can't I find my colleague?".
 1. Search for the **first candidate** and the **second candidate** by name or email.
 2. Press **Check match**.
 3. Read the result:
+   - how they match: a **Same exam** badge with the exam they share, a **Related exam**
+     badge with each person's exam and the category, or "No exam or related exam in common";
    - the score and rating, with each of the five factors (exam and format, availability,
-     subjects, weak areas and timezone): its weight, score and contribution;
+     subjects, weak areas and timezone): its weight, score and contribution. For a related
+     exam the exam factor reads, for example, "Related exam: Primary FRCA (Anaesthetics)",
+     or "Related exam and month: Primary FRCA (Anaesthetics), Sep 2027" when they sit it in
+     the same month;
+   - **Exams**: the exams they share, the pairs of related exams in the same category (at
+     most 50 pairs are listed), and each person's exams with the matched one marked and
+     listed first. People can have up to 1,000 exams, so long lists show the first few with
+     **Show all** (for example "Show all 37"). Very long lists open 50 at a time with
+     **Show 50 more** and say how many are showing ("Showing 58 of 1,000"). **Show fewer**
+     closes the list again;
    - whether the first sees the second in Discover, and the other way round, with the
      reasons when they don't.
 
 Reasons you may see: "Onboarding isn't finished", "Email isn't verified", the account status,
-"They chose invite only", "No exam in common", "One of them blocked the other" and "Already
-partners". A low score is never a reason: it only stops someone being recommended.
+"They chose invite only", "No exam or related exam in common", "Only shown to their own exam
+(related exam, not shared)", "One of them blocked the other" and "Already partners". A low
+score is never a reason: it only stops someone being recommended.
 
 If you have unsaved changes on the page, the checker uses them, so you can preview a change
 before saving it. Emails in the checker are masked.
@@ -193,8 +248,9 @@ The note candidates send with a request is private and never shown to administra
 Open **Users**, choose a candidate and select **Matching** (needs `matching.view`). It shows,
 read only:
 
-- **Discover visibility**: who can find them, and whether they show their profession,
-  educational level and exam date.
+- **Discover visibility**: who can find them, whether they show their profession,
+  educational level and exam date, and their exams (long lists show the first few with
+  **Show all**, then 50 at a time).
 - **Requests this week**: how many of their weekly requests they've used and when the
   count resets.
 - **Blocks and reports**: how many they've made and received. Reports are reviewed in
@@ -207,14 +263,19 @@ read only:
 
 **Two candidates on the same exam can't find each other.** Run the Match checker on the two
 of them: it lists every reason one doesn't see the other (unverified email, unfinished
-onboarding, an account that isn't active, invite only, a block, already partners, or no exam
-in common). Exams belong to one country, so the same exam name under two countries counts as
+onboarding, an account that isn't active, invite only, a block, already partners, no exam or
+related exam in common, or a related exam when the other person is only shown to their own
+exam). Exams belong to one country, so the same exam name under two countries counts as
 two exams. A pending request never hides anyone, and neither does the score. Filters a
 candidate picks in Find partners can still hide people. The engineering team can also run a
 fuller check from the backend with both email addresses.
 
 **A candidate can't find someone.** Use the Match checker with both people; the reasons
 tell you why.
+
+**Someone on a related exam doesn't show up.** They are only shown as a related-exam match
+if they chose **Everyone on StudiPod**. Check their visibility on their Matching tab, and
+check that both exams have the same category in the Exam directory.
 
 **A candidate says they can't send requests.** Check **Requests this week** on their
 Matching tab. If they've reached the limit it resets on the day set under Connection

@@ -14,7 +14,10 @@ import {
   type MatchingApi,
   type MatchingSettings,
   type ActivityQuery,
+  type CategorisedExam,
+  type MatchKind,
   type Rating,
+  type RelatedExamPair,
   type RequestLogQuery,
   type RequestLogRow,
   type RequestStatus,
@@ -22,6 +25,7 @@ import {
   type UserMatching,
   type Visibility,
 } from './contract';
+import { EXAMS, MANY_EXAMS } from './mock-matching-exams';
 
 /**
  * Development-only matching API (NEXT_PUBLIC_AUTH_MOCK=true). Data lives in
@@ -53,14 +57,6 @@ export const DEFAULT_SETTINGS: MatchingSettings = {
   limitResetDay: 'monday',
   reaskCooldownDays: 30,
 };
-
-const EXAMS = {
-  finalFrca: { id: 'final-frca', name: 'Final FRCA' },
-  primaryFrca: { id: 'primary-frca', name: 'Primary FRCA' },
-  plab1: { id: 'plab-1', name: 'PLAB 1' },
-  nmcCbt: { id: 'nmc-cbt', name: 'NMC CBT' },
-  ielts: { id: 'ielts-academic', name: 'IELTS Academic' },
-} as const;
 
 type MockCandidate = CheckPerson & {
   examMonth: string;
@@ -95,6 +91,9 @@ function person(
     ...seed,
   };
 }
+
+/** Prepares for 37 exams, Primary FRCA among them: a related exam for Final FRCA candidates. */
+export const MANY_EXAMS_CANDIDATE_ID = 'usr_oluwaseun';
 
 const CANDIDATES: MockCandidate[] = [
   person({
@@ -173,6 +172,16 @@ const CANDIDATES: MockCandidate[] = [
     blocked: ['usr_kwame'],
   }),
   person({
+    id: MANY_EXAMS_CANDIDATE_ID,
+    name: 'Oluwaseun Adebayo',
+    email: 'oluwaseun.adebayo@gmail.com',
+    visibility: 'everyone',
+    gmtOffset: 1,
+    country: 'Nigeria',
+    exams: [...MANY_EXAMS],
+    examMonth: '2027-09',
+  }),
+  person({
     id: 'usr_emily',
     name: 'Emily Watson',
     email: 'emily.watson@nhs.net',
@@ -193,11 +202,88 @@ function fail(
 const share = (mine: readonly string[], theirs: readonly string[]) =>
   mine.filter((item) => theirs.includes(item));
 
+const plain = ({ id, name }: CategorisedExam) => ({ id, name });
+
+const sharedExamsOf = (a: MockCandidate, b: MockCandidate) =>
+  a.exams.filter((exam) => b.exams.some((other) => other.id === exam.id));
+
+/** Like the backend: at most 50 related pairs in a check. */
+const RELATED_PAIRS_LIMIT = 50;
+
+/** Pairs of different exams in the same category, leaving out exams they share exactly. */
+function relatedExamsOf(a: MockCandidate, b: MockCandidate): RelatedExamPair[] {
+  const shared = new Set(sharedExamsOf(a, b).map((exam) => exam.id));
+  return relatedPairs(a, b, shared).slice(0, RELATED_PAIRS_LIMIT);
+}
+
+function relatedPairs(
+  a: MockCandidate,
+  b: MockCandidate,
+  shared: ReadonlySet<string>,
+): RelatedExamPair[] {
+  return a.exams.flatMap((mine) => {
+    const category = mine.category;
+    if (!category || shared.has(mine.id)) return [];
+    return b.exams
+      .filter(
+        (theirs) => theirs.category === category && theirs.id !== mine.id && !shared.has(theirs.id),
+      )
+      .map((theirs) => ({ first: plain(mine), second: plain(theirs), category }));
+  });
+}
+
+type Pairing = { kind: MatchKind; first: CategorisedExam; second: CategorisedExam };
+
+/** The same exam always beats a related one. */
+function bestPairing(a: MockCandidate, b: MockCandidate): Pairing | null {
+  const exact = sharedExamsOf(a, b)[0];
+  if (exact) return { kind: 'exact', first: exact, second: exact };
+  const related = relatedExamsOf(a, b)[0];
+  if (!related) return null;
+  const find = (exams: readonly CategorisedExam[], id: string) =>
+    exams.find((exam) => exam.id === id) ?? { ...related.first, category: related.category };
+  return {
+    kind: 'category',
+    first: find(a.exams, related.first.id),
+    second: find(b.exams, related.second.id),
+  };
+}
+
+const EXAM_SCORES: Record<MatchKind, { sameMonth: number; otherMonth: number }> = {
+  exact: { sameMonth: 100, otherMonth: 70 },
+  category: { sameMonth: 50, otherMonth: 35 },
+};
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2027-09" as "Sep 2027", like the backend. */
+function monthLabel(month: string): string {
+  const [year, number] = month.split('-');
+  return `${MONTHS[Number(number) - 1] ?? ''} ${year ?? ''}`.trim();
+}
+
+function examFactor(pairing: Pairing | null, month: string | null) {
+  const sameMonth = month !== null;
+  if (!pairing) return { score: 0, detail: 'No exam or related exam in common' };
+  const scores = EXAM_SCORES[pairing.kind];
+  const score = sameMonth ? scores.sameMonth : scores.otherMonth;
+  if (pairing.kind === 'category') {
+    const related = `${pairing.second.name} (${pairing.second.category ?? ''})`;
+    return {
+      score,
+      detail: month
+        ? `Related exam and month: ${related}, ${monthLabel(month)}`
+        : `Related exam: ${related}`,
+    };
+  }
+  const name = pairing.first.name;
+  return { score, detail: sameMonth ? `Same exam and month: ${name}` : `Same exam: ${name}` };
+}
+
 function factorScores(
   a: MockCandidate,
   b: MockCandidate,
 ): Record<FactorKey, { score: number; detail: string }> {
-  const exam = a.exams.find((item) => b.exams.some((other) => other.id === item.id));
   const sameMonth = a.examMonth === b.examMonth;
   const days = share(a.examDays, b.examDays);
   const subjects = share(a.subjects, b.subjects);
@@ -206,14 +292,7 @@ function factorScores(
   );
   const hours = Math.abs(a.gmtOffset - b.gmtOffset);
   return {
-    exam: {
-      score: exam ? (sameMonth ? 100 : 70) : 0,
-      detail: exam
-        ? sameMonth
-          ? `Same exam and month: ${exam.name}`
-          : `Same exam: ${exam.name}`
-        : 'No exam in common',
-    },
+    exam: examFactor(bestPairing(a, b), sameMonth ? a.examMonth : null),
     availability: {
       score: Math.round((days.length / Math.max(a.examDays.length, 1)) * 100),
       detail: days.length
@@ -242,7 +321,7 @@ function ratingOf(percent: number, settings: MatchingSettings): Rating {
   return 'fair';
 }
 
-function verdict(viewer: MockCandidate, other: MockCandidate, shared: boolean) {
+function verdict(viewer: MockCandidate, other: MockCandidate, kind: MatchKind | null) {
   const reasons: string[] = [];
   for (const who of [viewer, other]) {
     const first = who.name.split(' ')[0];
@@ -251,7 +330,11 @@ function verdict(viewer: MockCandidate, other: MockCandidate, shared: boolean) {
   }
   if (other.visibility === 'invite-only')
     reasons.push(`${other.name.split(' ')[0]} chose invite only`);
-  if (!shared) reasons.push('No exam in common');
+  if (!kind) reasons.push('No exam or related exam in common');
+  // Related exams only show people who chose to be visible to everyone.
+  if (kind === 'category' && other.visibility === 'same-exam') {
+    reasons.push('Only shown to their own exam (related exam, not shared)');
+  }
   if (viewer.blocked.includes(other.id) || other.blocked.includes(viewer.id)) {
     reasons.push('One of them blocked the other');
   }
@@ -264,7 +347,7 @@ const pick = (candidate: MockCandidate): CheckPerson => ({
   name: candidate.name,
   email: candidate.email,
   status: candidate.status,
-  exams: candidate.exams,
+  exams: candidate.exams.map((exam) => ({ ...exam })),
   visibility: candidate.visibility,
   onboardingFinished: candidate.onboardingFinished,
 });
@@ -480,29 +563,31 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
       const rules = draft ?? settings;
       const first = find(firstUserId);
       const second = find(secondUserId);
-      const sharedExams = first.exams.filter((exam) =>
-        second.exams.some((other) => other.id === exam.id),
-      );
+      const sharedExams = sharedExamsOf(first, second).map(plain);
+      const pairing = bestPairing(first, second);
+      const kind = pairing?.kind ?? null;
       const scores = factorScores(first, second);
       const factors = FACTOR_KEYS.map((key) => {
         const weight = rules.weights[key];
         const { score, detail } = scores[key];
         return { key, weight, score, contribution: Math.round(weight * score) / 100, detail };
       });
-      const shared = sharedExams.length > 0;
-      const percent = shared
+      const percent = kind
         ? Math.min(99, Math.round(factors.reduce((sum, item) => sum + item.contribution, 0)))
         : 0;
       const result: CheckResult = {
         first: pick(first),
         second: pick(second),
         sharedExams,
-        examId: sharedExams[0]?.id ?? null,
+        examId: pairing?.first.id ?? null,
+        secondExamId: pairing?.second.id ?? null,
+        matchKind: kind,
+        relatedExams: relatedExamsOf(first, second),
         percent,
         rating: ratingOf(percent, rules),
         factors,
-        firstSeesSecond: verdict(first, second, shared),
-        secondSeesFirst: verdict(second, first, shared),
+        firstSeesSecond: verdict(first, second, kind),
+        secondSeesFirst: verdict(second, first, kind),
       };
       return result;
     },
@@ -554,7 +639,9 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
           showEducationLevel: true,
           showExamDate: false,
         },
-        exams: [EXAMS.ielts, EXAMS.nmcCbt],
+        exams: (id === MANY_EXAMS_CANDIDATE_ID ? MANY_EXAMS : [EXAMS.ielts, EXAMS.nmcCbt]).map(
+          plain,
+        ),
         allowance: { used: 3, limit: settings.weeklyRequestLimit, resetsAt: nextMonday() },
         partners: [
           { id: 'usr_ngozi', name: 'Ngozi Okonkwo', since: '2026-11-02T09:30:00.000Z' },

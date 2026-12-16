@@ -14,6 +14,7 @@ import type { CandidateOption, CheckResult, MatchingSettings } from '../../api/c
 import { useCandidateSearch, useMatchCheck } from '../../api/queries';
 import { FACTOR_LABELS, RATING_LABELS, RATING_TONES, referenceOf } from '../../lib/rules';
 import { Meter, SettingsCard, enter } from '../matching-ui';
+import { ExamComparison, MatchSummary } from './check-exams';
 
 const SEARCH_DELAY_MS = 250;
 
@@ -240,7 +241,6 @@ const firstName = (name: string) => name.split(' ')[0] ?? name;
 
 function CheckOutcome({ result, isStale }: { result: CheckResult; isStale: boolean }) {
   const motion = enter(0);
-  const shared = result.sharedExams.map((exam) => exam.name).join(', ');
   return (
     <div
       style={motion.style}
@@ -251,10 +251,8 @@ function CheckOutcome({ result, isStale }: { result: CheckResult; isStale: boole
       )}
     >
       <div className="flex items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <p className="text-caption text-fg-secondary">
-            {shared ? `Shared exam: ${shared}` : 'No exam in common'}
-          </p>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <MatchSummary result={result} />
           <p className="text-h2 font-bold tracking-[-0.24px] text-fg tabular-nums">
             {result.percent}%
           </p>
@@ -281,6 +279,8 @@ function CheckOutcome({ result, isStale }: { result: CheckResult; isStale: boole
           </li>
         ))}
       </ul>
+
+      <ExamComparison result={result} />
 
       <div className="flex flex-col gap-2">
         <Verdict

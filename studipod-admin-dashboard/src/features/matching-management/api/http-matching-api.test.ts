@@ -71,6 +71,81 @@ describe('createHttpMatchingApi', () => {
     expect(check.factors.map((factor) => factor.key)).toEqual(['exam']);
   });
 
+  it('reads a category match: the second person’s exam, related pairs and exam categories', () => {
+    const check = checkResultSchema.parse({
+      first: {
+        ...PERSON,
+        exams: [{ id: 'final-frca', name: 'Final FRCA', category: 'Anaesthetics' }],
+      },
+      second: {
+        ...PERSON,
+        id: 'b',
+        exams: [
+          { id: 'primary-frca', name: 'Primary FRCA', category: 'Anaesthetics' },
+          { id: 'ielts-academic', name: 'IELTS Academic', category: null },
+        ],
+      },
+      sharedExams: [],
+      examId: 'final-frca',
+      secondExamId: 'primary-frca',
+      matchKind: 'CATEGORY',
+      relatedExams: [
+        {
+          first: { id: 'final-frca', name: 'Final FRCA' },
+          second: { id: 'primary-frca', name: 'Primary FRCA' },
+          category: 'Anaesthetics',
+        },
+      ],
+      percent: 52,
+      rating: 'fair',
+      factors: [
+        {
+          key: 'exam',
+          weight: 25,
+          score: 35,
+          contribution: 8.75,
+          detail: 'Related exam: Primary FRCA (Anaesthetics)',
+        },
+      ],
+      firstSeesSecond: { visible: true, reasons: [] },
+      secondSeesFirst: {
+        visible: false,
+        reasons: ['Only shown to their own exam (related exam, not shared)'],
+      },
+    });
+    expect(check.matchKind).toBe('category');
+    expect(check.examId).toBe('final-frca');
+    expect(check.secondExamId).toBe('primary-frca');
+    expect(check.relatedExams).toHaveLength(1);
+    expect(check.second.exams.map((exam) => exam.category)).toEqual(['Anaesthetics', null]);
+  });
+
+  it('reads an older check result without match kind as an exact match on the shared exam', () => {
+    const base = {
+      first: { ...PERSON, exams: [{ id: 'final-frca', name: 'Final FRCA' }] },
+      second: PERSON,
+      percent: 0,
+      rating: 'fair',
+      factors: [],
+      firstSeesSecond: { visible: true, reasons: [] },
+      secondSeesFirst: { visible: true, reasons: [] },
+    };
+    const exact = checkResultSchema.parse({
+      ...base,
+      sharedExams: [{ id: 'final-frca', name: 'Final FRCA' }],
+      examId: 'final-frca',
+    });
+    expect(exact).toMatchObject({
+      matchKind: 'exact',
+      secondExamId: 'final-frca',
+      relatedExams: [],
+    });
+    expect(exact.first.exams[0]?.category).toBeNull();
+
+    const none = checkResultSchema.parse({ ...base, sharedExams: [], examId: null });
+    expect(none).toMatchObject({ matchKind: null, secondExamId: null, relatedExams: [] });
+  });
+
   it('never sends a profession weight, even if a draft still holds one', async () => {
     const { api, request } = setup();
     request.mockResolvedValue({});

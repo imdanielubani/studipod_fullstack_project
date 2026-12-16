@@ -87,9 +87,9 @@ export const VISIBILITY_LABELS: Record<Visibility, string> = {
 /** Rules the backend always applies. Shown for reference; they can't be changed. */
 export const FIXED_RULES: ReadonlyArray<{ title: string; detail: string }> = [
   {
-    title: 'Shared exams only',
+    title: 'Shared or related exams only',
     detail:
-      'Discover lists people preparing for the candidate’s exams: all of them at first, or the one they choose.',
+      'Discover lists people preparing for the candidate’s exams (up to 1,000), then people on related exams in the same category who chose to be visible to everyone. Same exams always come first.',
   },
   {
     title: 'Visibility is respected',

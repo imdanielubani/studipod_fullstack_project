@@ -126,7 +126,7 @@ function ConfigurationEditor({ data }: { data: SettingsResponse }) {
           <RequestsSection {...sectionProps} index={2} />
           <FixedRulesSection index={3} />
         </div>
-        <div className="xl:sticky xl:top-6">
+        <div className="min-w-0 xl:sticky xl:top-6 xl:-m-1 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:overscroll-contain xl:p-1">
           <MatchChecker draft={draft} hasChanges={hasChanges} isDraftValid={isValid} index={1} />
         </div>
       </div>

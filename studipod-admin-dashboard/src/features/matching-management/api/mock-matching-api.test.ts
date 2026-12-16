@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_SETTINGS, createMockMatchingApi } from './mock-matching-api';
+import {
+  DEFAULT_SETTINGS,
+  MANY_EXAMS_CANDIDATE_ID,
+  createMockMatchingApi,
+} from './mock-matching-api';
 
 const api = () => createMockMatchingApi({ latencyMs: 0 });
 
@@ -41,6 +45,56 @@ describe('mock matching API', () => {
       reasons: ['Grace chose invite only'],
     });
     expect(result.secondSeesFirst.visible).toBe(true);
+  });
+
+  it('matches the same exam ahead of a related one', async () => {
+    const result = await api().check({ firstUserId: 'usr_sarah', secondUserId: 'usr_chidi' });
+    expect(result.matchKind).toBe('exact');
+    expect(result.secondExamId).toBe('final-frca');
+    expect(result.factors[0]).toMatchObject({
+      score: 100,
+      detail: 'Same exam and month: Final FRCA',
+    });
+  });
+
+  it('matches exams in the same category and lists the related pairs', async () => {
+    const result = await api().check({
+      firstUserId: 'usr_sarah',
+      secondUserId: MANY_EXAMS_CANDIDATE_ID,
+    });
+    expect(result.second.exams).toHaveLength(37);
+    expect(result.sharedExams).toEqual([]);
+    expect(result.matchKind).toBe('category');
+    expect(result.examId).toBe('final-frca');
+    expect(result.secondExamId).toBe('primary-frca');
+    expect(result.relatedExams.map((pair) => pair.second.name)).toEqual([
+      'Primary FRCA',
+      'European Diploma in Anaesthesiology',
+    ]);
+    expect(result.factors[0]).toMatchObject({
+      score: 50,
+      detail: 'Related exam and month: Primary FRCA (Anaesthetics), Sep 2027',
+    });
+    expect(result.percent).toBeGreaterThan(0);
+  });
+
+  it('shows a related-exam match only to people visible to everyone', async () => {
+    const result = await api().check({
+      firstUserId: 'usr_sarah',
+      secondUserId: MANY_EXAMS_CANDIDATE_ID,
+    });
+    expect(result.firstSeesSecond).toEqual({ visible: true, reasons: [] });
+    expect(result.secondSeesFirst).toEqual({
+      visible: false,
+      reasons: ['Only shown to their own exam (related exam, not shared)'],
+    });
+  });
+
+  it('explains when there is no exam or related exam in common', async () => {
+    const result = await api().check({ firstUserId: 'usr_sarah', secondUserId: 'usr_chiamaka' });
+    expect(result.matchKind).toBeNull();
+    expect(result.percent).toBe(0);
+    expect(result.firstSeesSecond.reasons).toContain('No exam or related exam in common');
   });
 
   it('previews unsaved weights without saving them', async () => {

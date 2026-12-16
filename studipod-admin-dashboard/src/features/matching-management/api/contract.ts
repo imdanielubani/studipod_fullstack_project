@@ -185,12 +185,16 @@ export type SettingsResponse = z.infer<typeof settingsResponseSchema>;
 
 const examSchema = z.object({ id: z.string(), name: z.string() });
 
+/** An exam on a person in the Match checker, with its Exam directory category (if any). */
+const categorisedExamSchema = examSchema.extend({ category: z.string().nullable().default(null) });
+export type CategorisedExam = z.infer<typeof categorisedExamSchema>;
+
 const checkPersonSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
   status: z.string(),
-  exams: z.array(examSchema),
+  exams: z.array(categorisedExamSchema),
   visibility: lower(VISIBILITIES).nullable(),
   onboardingFinished: z.boolean(),
 });
@@ -198,17 +202,50 @@ export type CheckPerson = z.infer<typeof checkPersonSchema>;
 
 const verdictSchema = z.object({ visible: z.boolean(), reasons: z.array(z.string()) });
 
-export const checkResultSchema = z.object({
-  first: checkPersonSchema,
-  second: checkPersonSchema,
-  sharedExams: z.array(examSchema),
-  examId: z.string().nullable(),
-  percent: z.number(),
-  rating: z.enum(RATINGS),
-  factors: factorsSchema,
-  firstSeesSecond: verdictSchema,
-  secondSeesFirst: verdictSchema,
+/**
+ * How two candidates match on exams: the same exam ("exact"), exams in the same
+ * Exam directory category ("category"), or neither (null).
+ */
+export const MATCH_KINDS = ['exact', 'category'] as const;
+export type MatchKind = (typeof MATCH_KINDS)[number];
+
+const relatedExamSchema = z.object({
+  first: examSchema,
+  second: examSchema,
+  category: z.string(),
 });
+export type RelatedExamPair = z.infer<typeof relatedExamSchema>;
+
+/**
+ * `examId` is the first person's exam in the best pairing and `secondExamId` the
+ * second person's. An older API that only sends shared exams still reads: a shared
+ * exam means an exact match on that same exam.
+ */
+export const checkResultSchema = z
+  .object({
+    first: checkPersonSchema,
+    second: checkPersonSchema,
+    sharedExams: z.array(examSchema),
+    examId: z.string().nullable(),
+    secondExamId: z.string().nullable().optional(),
+    matchKind: lower(MATCH_KINDS).nullable().optional(),
+    relatedExams: z.array(relatedExamSchema).default([]),
+    percent: z.number(),
+    rating: z.enum(RATINGS),
+    factors: factorsSchema,
+    firstSeesSecond: verdictSchema,
+    secondSeesFirst: verdictSchema,
+  })
+  .transform(({ matchKind, secondExamId, ...result }) => {
+    const kind: MatchKind | null =
+      matchKind !== undefined ? matchKind : result.sharedExams.length > 0 ? 'exact' : null;
+    return {
+      ...result,
+      matchKind: kind,
+      secondExamId:
+        secondExamId !== undefined ? secondExamId : kind === 'exact' ? result.examId : null,
+    };
+  });
 export type CheckResult = z.infer<typeof checkResultSchema>;
 
 export type CheckInput = {

@@ -14,6 +14,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { useId } from 'react';
+
+import {
+  collapseItems,
+  ShowMoreControls,
+  useShownCount,
+} from '@/components/shared/collapsible-list';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 
@@ -37,7 +44,13 @@ const ACTIVITY_ICONS: Record<Activity['kind'], LucideIcon> = {
   'admin-action': ShieldCheck,
 };
 
+/** Rows the Exams tab shows before "Show all" (candidates can have up to 1,000 exams, opened 50 at a time). */
+const EXAM_ROWS = 10;
+
 export function ExamsTab({ exams }: { exams: UserProfile['exams'] }) {
+  const tableId = useId();
+  const { shown, showMore, showFewer } = useShownCount(EXAM_ROWS);
+  const rows = collapseItems(exams, shown, EXAM_ROWS).visible;
   if (exams.length === 0) {
     return (
       <StateCard
@@ -51,7 +64,8 @@ export function ExamsTab({ exams }: { exams: UserProfile['exams'] }) {
     <ProfileTable<Exam>
       title="Exams"
       subtitle="What they’re preparing for, and past exams."
-      rows={exams}
+      id={tableId}
+      rows={rows}
       rowKey={(exam) => exam.examId}
       columns={[
         {
@@ -83,7 +97,19 @@ export function ExamsTab({ exams }: { exams: UserProfile['exams'] }) {
             ),
         },
       ]}
-      footer={`Showing ${exams.length} of ${plural(exams.length, 'exam')}`}
+      footer={
+        <>
+          <span>{`Showing ${rows.length} of ${plural(exams.length, 'exam')}`}</span>
+          <ShowMoreControls
+            total={exams.length}
+            shown={shown}
+            limit={EXAM_ROWS}
+            onMore={() => showMore(exams.length)}
+            onFewer={showFewer}
+            controls={tableId}
+          />
+        </>
+      }
     />
   );
 }

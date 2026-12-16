@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, CloudOff, Users } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 
+import { CollapsibleList } from '@/components/shared/collapsible-list';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,20 +73,17 @@ function MatchingDetails({ data }: { data: UserMatching }) {
           subtitle="Who can find them, as they chose in onboarding."
         >
           {visibility ? (
-            <Facts
-              rows={[
-                { label: 'Visible to', value: VISIBILITY_LABELS[visibility.visibility] },
-                { label: 'Profession', value: yesNo(visibility.showProfession) },
-                { label: 'Educational level', value: yesNo(visibility.showEducationLevel) },
-                { label: 'Exam date', value: yesNo(visibility.showExamDate) },
-                {
-                  label: 'Exams',
-                  value: data.exams.length
-                    ? data.exams.map((exam) => exam.name).join(', ')
-                    : 'None yet',
-                },
-              ]}
-            />
+            <div className="flex flex-col gap-4">
+              <Facts
+                rows={[
+                  { label: 'Visible to', value: VISIBILITY_LABELS[visibility.visibility] },
+                  { label: 'Profession', value: yesNo(visibility.showProfession) },
+                  { label: 'Educational level', value: yesNo(visibility.showEducationLevel) },
+                  { label: 'Exam date', value: yesNo(visibility.showExamDate) },
+                ]}
+              />
+              <ExamList exams={data.exams} />
+            </div>
           ) : (
             <p className="text-body-sm text-fg-secondary">
               They haven’t finished onboarding, so they don’t appear in Discover yet.
@@ -210,6 +208,33 @@ function MatchingDetails({ data }: { data: UserMatching }) {
           )}
         </ProfileCard>
       </div>
+    </div>
+  );
+}
+
+/** Their exams (up to 1,000), collapsed when the list is long. */
+function ExamList({ exams }: { exams: UserMatching['exams'] }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <p className="text-body-sm text-fg-secondary">
+        Exams{exams.length > 0 ? ` (${formatCount(exams.length)})` : ''}
+      </p>
+      {exams.length === 0 ? (
+        <p className="text-body-sm font-medium text-fg">None yet</p>
+      ) : (
+        <CollapsibleList
+          items={exams}
+          itemKey={(exam) => exam.id}
+          label="Their exams"
+          layout="wrap"
+          itemClassName="max-w-full"
+          renderItem={(exam) => (
+            <span className="inline-flex max-w-full rounded-full border border-line bg-canvas px-2.5 py-1 text-caption font-medium text-fg">
+              <span className="truncate">{exam.name}</span>
+            </span>
+          )}
+        />
+      )}
     </div>
   );
 }

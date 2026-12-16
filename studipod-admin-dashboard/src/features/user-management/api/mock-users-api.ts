@@ -1,5 +1,6 @@
 import { addDays, addMinutes, addSeconds, subDays, subHours } from 'date-fns';
 
+import { MANY_EXAMS } from '@/features/matching-management/api/mock-matching-exams';
 import { ApiError } from '@/services/http/api-error';
 
 import {
@@ -231,6 +232,22 @@ const EXAMS: Record<string, [string, string]> = {
   'acca-sbl': ['ACCA Strategic Business Leader', 'ACCA'],
 };
 
+/** Candidates can prepare for up to 1,000 exams; this one has a long list. */
+const MANY_EXAMS_EMAIL = 'rahul.menon@outlook.com';
+
+function extraExams(u: { email: string; examId: string }): UserProfile['exams'] {
+  if (u.email !== MANY_EXAMS_EMAIL) return [];
+  return MANY_EXAMS.filter((exam) => exam.id !== u.examId).map((exam, index) => ({
+    examId: exam.id,
+    name: exam.name,
+    organisation: null,
+    month: `2027-${String((index % 12) + 1).padStart(2, '0')}`,
+    subjects: [],
+    days: [],
+    isCurrent: true,
+  }));
+}
+
 function maskEmail(email: string): string {
   const [local = '', domain = ''] = email.split('@');
   const dot = domain.lastIndexOf('.');
@@ -461,6 +478,7 @@ export function createMockUsersApi(): UsersApi {
           days: ['2027-03-12'],
           isCurrent: true,
         },
+        ...extraExams(u),
       ],
       activity: [
         ...(u.lastActiveAt

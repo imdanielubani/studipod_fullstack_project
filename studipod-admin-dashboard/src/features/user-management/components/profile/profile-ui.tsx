@@ -10,15 +10,20 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 const STAGGER_MS = 40;
+/** Long lists (up to 100 exams) stop staggering after this many rows. */
+const MAX_STAGGER_STEPS = 10;
 /** Width of the designed desktop content column the table widths refer to. */
 const TABLE_WIDTH_PX = 1112;
 
-/** Short fade and rise, staggered by `index`; reduced motion turns it off globally. */
+/**
+ * Short fade and rise, staggered by `index` (capped, so row 100 doesn't wait
+ * seconds); reduced motion turns it off globally.
+ */
 export function enter(index = 0): { className: string; style: CSSProperties } {
   return {
     className:
       'animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards animation-duration-300 ease-ui-out',
-    style: { animationDelay: `${index * STAGGER_MS}ms` },
+    style: { animationDelay: `${Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS}ms` },
   };
 }
 
@@ -279,20 +284,24 @@ export function ProfileTable<T>({
   rowKey,
   href,
   footer,
+  id,
 }: {
+  /** For a control elsewhere (such as "Show all") that changes the rows. */
+  id?: string;
   title: string;
   subtitle: string;
   columns: ReadonlyArray<ProfileColumn<T>>;
   rows: ReadonlyArray<T>;
   rowKey: (row: T) => string;
   href?: (row: T) => { href: Route; label: string };
-  footer: string;
+  footer: ReactNode;
 }) {
   const [first, ...rest] = columns;
   if (!first) return null;
   const motion = enter();
   return (
     <section
+      id={id}
       aria-label={title}
       style={motion.style}
       className={cn(
@@ -417,9 +426,9 @@ export function ProfileTable<T>({
         })}
       </ul>
 
-      <p className="flex min-h-11 items-center px-5 py-3 text-caption text-fg-secondary">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-caption text-fg-secondary">
         {footer}
-      </p>
+      </div>
     </section>
   );
 }
