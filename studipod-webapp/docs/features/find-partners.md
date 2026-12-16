@@ -144,26 +144,28 @@ the partner actions, the "Sort by" choice and the filter pickers (exam, language
 are centred popups too, with a close button, rather than bottom sheets. Focus goes back to
 the card or row they came from, or to the tab when the row is gone.
 
-| Popup   | Contents                                                                                 |
-| ------- | ---------------------------------------------------------------------------------------- |
-| Profile | Stats, a partner's exams, about, subjects, weak areas, exam-days calendar, compatibility |
+| Popup           | Contents                                                                                 |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| Profile         | Stats, a partner's exams, about, subjects, weak areas, exam-days calendar, compatibility |
+| Connect         | Who it goes to, an optional note written for them, what happens next                     |
+| Request limit   | The weekly allowance, a full meter, what still works, See Plus plans                     |
+| Partner actions | ⋯ menu on tablet and desktop; a centred popup on phones                                  |
+| Sort by         | Phones: the four orders with a tick on the chosen one                                    |
+| Remove / Block  | Alert popups; Cancel is focused first                                                    |
+| Report          | Reason (required), details, "Also block"                                                 |
 
 "About" is the candidate's "About you" from Settings › Profile (`profession.about` in their
 onboarding answers), shown as plain text with its line breaks; the section is left out when
 they haven't written one.
-| Connect | Who it goes to, an optional note written for them, what happens next |
-| Request limit | The weekly allowance, a full meter, what still works, See Plus plans |
-| Partner actions | ⋯ menu on tablet and desktop; a centred popup on phones |
-| Sort by | Phones: the four orders with a tick on the chosen one |
-| Remove / Block | Alert popups; Cancel is focused first |
-| Report | Reason (required), details, "Also block" |
 
 ## My partners and Requests
 
 My partners: search, count, a row per partner with every exam they prepare for (the shared
 ones ticked) and the next, proposed or last session.
-Actions: View profile, Schedule a session (Sessions), Message (Messages), Remove
-connection, Block, Report. Empty: "No partners yet" with Discover partners.
+Actions: View profile; Schedule a session, which opens a new session with that partner
+already invited (`/sessions/new?with=<id>`); Message, which opens your conversation with
+them (starting it if there's none yet, with a toast if that fails); Remove connection,
+Block, Report. Empty: "No partners yet" with Discover partners.
 
 Requests: received requests with their note, View profile, Decline and Accept (the new
 partner appears at the top of My partners, marked "New partner"); sent requests can be

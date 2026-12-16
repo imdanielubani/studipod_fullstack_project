@@ -750,6 +750,31 @@ describe('tabs', () => {
 });
 
 describe('My partners', () => {
+  it('schedules a session with that partner already invited', async () => {
+    renderPage('default', 'partners');
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Schedule a session' }));
+    expect(push).toHaveBeenCalledWith('/sessions/new?with=ben');
+  });
+
+  it('opens the conversation with that partner from Message', async () => {
+    messagesApi.start.mockReset().mockResolvedValue({ id: 'c-ben' });
+    renderPage('default', 'partners');
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Message' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/messages/c-ben'));
+    expect(messagesApi.start).toHaveBeenCalledWith('ben');
+  });
+
+  it('says so when the conversation can’t be opened', async () => {
+    messagesApi.start.mockReset().mockRejectedValue(new Error('offline'));
+    renderPage('default', 'partners');
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Message' }));
+    await waitFor(() => expect(notifyError).toHaveBeenCalled());
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/messages'));
+  });
+
   it('removes a partner after confirming and says so', async () => {
     renderPage('default', 'partners');
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
@@ -807,13 +832,6 @@ describe('My partners', () => {
     await waitFor(() => expect(lastToast()).toMatchObject({ title: 'Rahul Patel blocked' }));
     const blocks = await partnersApi.current.listBlocks();
     expect(blocks[0]).toMatchObject({ userId: 'rahul', source: 'partners' });
-  });
-
-  it('goes to sessions to schedule with a partner', async () => {
-    renderPage('default', 'partners');
-    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Chidi Okafor' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Schedule a session' }));
-    expect(push).toHaveBeenCalledWith('/sessions');
   });
 
   it('lists every exam a partner prepares for, marking the ones you share', async () => {

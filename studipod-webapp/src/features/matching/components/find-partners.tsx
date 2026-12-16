@@ -1,11 +1,13 @@
 'use client';
 
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
@@ -74,7 +76,9 @@ const REQUEST_PROBLEMS: Record<string, RequestProblem> = {
  */
 export function FindPartners({ initialTab }: FindPartnersProps) {
   const t = useTranslations('Partners');
+  const tm = useTranslations('Messages');
   const router = useRouter();
+  const live = useLiveMessages();
   const baseId = useId();
 
   usePartnersRealtime();
@@ -227,10 +231,26 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
     focusTab('requests');
   };
 
+  /** Opens your conversation with this partner, starting it if there's none yet. */
+  const openConversation = async (partner: Partner) => {
+    try {
+      const conversationId = await live.start(partner.id);
+      router.push(`${SHELL_ROUTES.messages}/${conversationId}` as Route);
+    } catch {
+      notify.error({
+        id: 'partners-message',
+        title: tm('toasts.startFailedTitle'),
+        description: tm('toasts.startFailedBody'),
+        dismissLabel: tm('toastDismiss'),
+      });
+    }
+  };
+
   const onPartnerAction = (partner: Partner, action: PartnerAction) => {
     if (action === 'viewProfile') setProfileId(partner.id);
-    if (action === 'schedule') router.push(SHELL_ROUTES.sessions);
-    if (action === 'message') router.push(SHELL_ROUTES.messages);
+    // Booking starts with this partner already invited.
+    if (action === 'schedule') router.push(newSessionHref(partner.id));
+    if (action === 'message') void openConversation(partner);
     if (action === 'remove' || action === 'block' || action === 'report') {
       returnToRef.current = partner.id;
       setDialog({ kind: action, partner });
