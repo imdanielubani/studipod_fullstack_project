@@ -4,10 +4,19 @@ import type { NotificationView } from '../api';
 
 /** Where a notification belongs in the filters and which words name it. */
 export type NotificationCategory =
-  'messages' | 'requests' | 'sessions' | 'reminders' | 'account' | 'other';
+  | 'messages'
+  | 'requests'
+  | 'partners'
+  | 'sessions'
+  | 'reminders'
+  | 'account'
+  | 'announcements'
+  | 'other';
 
 export type KindStyle = {
   category: NotificationCategory;
+  /** Asks the candidate to answer something (the Requests filter). */
+  isRequest?: boolean;
   icon: ShellIconName;
   /** Tile behind the icon when there is no person to show. */
   tile: string;
@@ -22,6 +31,7 @@ const MESSAGE: KindStyle = {
 };
 const REQUEST: KindStyle = {
   category: 'requests',
+  isRequest: true,
   icon: 'user',
   tile: 'bg-brand-soft',
   tint: 'text-icon-brand',
@@ -43,6 +53,19 @@ const ACCOUNT: KindStyle = {
   icon: 'info',
   tile: 'bg-neutral-bg',
   tint: 'text-icon-strong',
+};
+const PARTNER: KindStyle = {
+  category: 'partners',
+  icon: 'user',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
+};
+/** News from the StudiPod team: no person, the brand tile with a megaphone. */
+const ANNOUNCEMENT: KindStyle = {
+  category: 'announcements',
+  icon: 'megaphone',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
 };
 const OTHER: KindStyle = {
   category: 'other',
@@ -73,6 +96,10 @@ const KINDS: Record<string, KindStyle> = {
   'group.invited': { ...REQUEST, icon: 'groups' },
   'group.suspended': { ...ACCOUNT, icon: 'alert' },
   'group.restored': { ...ACCOUNT, icon: 'groups' },
+  // Partner requests: only "received" and "accepted" notify (declining stays private).
+  'partner.request-received': { ...PARTNER, isRequest: true },
+  'partner.request-accepted': { ...PARTNER, icon: 'check' },
+  'account.announcement': ANNOUNCEMENT,
 };
 
 export function kindOf(type: string): KindStyle {
@@ -92,14 +119,15 @@ export const PAGE_FILTERS = [
 export type NotificationFilter = (typeof PAGE_FILTERS)[number];
 
 export function matchesFilter(item: NotificationView, filter: NotificationFilter): boolean {
-  const { category } = kindOf(item.type);
+  const kind = kindOf(item.type);
+  const { category } = kind;
   switch (filter) {
     case 'all':
       return true;
     case 'unread':
       return item.isUnread;
     case 'requests':
-      return category === 'requests';
+      return kind.isRequest === true;
     case 'sessions':
       return category === 'sessions' || category === 'requests' || category === 'reminders';
     case 'messages':

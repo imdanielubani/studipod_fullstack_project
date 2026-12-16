@@ -22,6 +22,11 @@ type ToastContent = {
   secondaryAction?: ToastAction;
   /** Overrides the tone's icon, e.g. "wifi-off" for no connection. */
   icon?: ShellIconName;
+  /**
+   * Runs when the toast leaves: timed out, closed or swiped away, or after its action. May
+   * run more than once, so make it safe to repeat ("Undo" toasts send their delete here).
+   */
+  onClose?: () => void;
 };
 
 /**
@@ -42,7 +47,10 @@ const TONE_ICONS: Readonly<Record<ToastTone, { icon: ShellIconName; colour: stri
   info: { icon: 'info', colour: 'text-info-fg' },
 };
 
-type ToastCardProps = Omit<ToastContent, 'id'> & { tone: ToastTone; onDismiss: () => void };
+type ToastCardProps = Omit<ToastContent, 'id' | 'onClose'> & {
+  tone: ToastTone;
+  onDismiss: () => void;
+};
 
 const ACTION_CLASS =
   'w-fit cursor-pointer rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none';
@@ -106,10 +114,10 @@ function ToastCard({
   );
 }
 
-function show(tone: ToastTone, { id, ...content }: ToastContent) {
+function show(tone: ToastTone, { id, onClose, ...content }: ToastContent) {
   return sonner.custom(
     (toastId) => <ToastCard tone={tone} {...content} onDismiss={() => sonner.dismiss(toastId)} />,
-    { id, duration: TOAST_DURATION_MS[tone] },
+    { id, duration: TOAST_DURATION_MS[tone], onAutoClose: onClose, onDismiss: onClose },
   );
 }
 

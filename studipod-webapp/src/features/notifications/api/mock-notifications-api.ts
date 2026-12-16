@@ -42,6 +42,8 @@ const CHIDI = person('u-chidi', 'Chidi Okafor');
 const RAHUL = person('u-rahul', 'Rahul Patel');
 const BEN = person('u-ben', 'Ben Taylor');
 const JOSEPH = person('u-joseph', 'Joseph Adeyemi');
+const AMARA = person('u-amara', 'Amara Nwosu');
+const DANIEL = person('u-daniel', 'Daniel Mensah');
 
 type Seed = Omit<NotificationView, 'id' | 'createdAt'> & { agoMs: number };
 
@@ -55,6 +57,15 @@ const SEEDS: readonly Seed[] = [
     isUnread: true,
     actor: SARAH,
     agoMs: 12 * MINUTE_MS,
+  },
+  {
+    type: 'partner.request-received',
+    title: 'New partner request',
+    body: 'Amara Nwosu wants to be your study partner.',
+    href: '/partners?tab=requests',
+    isUnread: true,
+    actor: AMARA,
+    agoMs: 40 * MINUTE_MS,
   },
   {
     type: 'session.requested',
@@ -91,6 +102,24 @@ const SEEDS: readonly Seed[] = [
     isUnread: false,
     actor: null,
     agoMs: 1 * DAY_MS + 2 * HOUR_MS,
+  },
+  {
+    type: 'partner.request-accepted',
+    title: 'Partner request accepted',
+    body: 'Daniel Mensah accepted your request. You can message them now.',
+    href: '/partners?tab=partners',
+    isUnread: false,
+    actor: DANIEL,
+    agoMs: 1 * DAY_MS + 6 * HOUR_MS,
+  },
+  {
+    type: 'account.announcement',
+    title: 'Study groups are here',
+    body: 'Create a group for your exam, plan sessions together and chat in one place.',
+    href: '/notifications',
+    isUnread: true,
+    actor: null,
+    agoMs: 2 * DAY_MS,
   },
   {
     type: 'session.accepted',
@@ -219,6 +248,18 @@ export function createMockNotificationsApi(
       });
     },
     unreadCount: () => later(unread()),
+    remove: (id) => {
+      // One that is already gone counts as deleted, as with the API.
+      notifications = notifications.filter((item) => item.id !== id);
+      return later(undefined);
+    },
+    clear: ({ upTo } = {}) => {
+      const limit = upTo ? Date.parse(upTo) : Number.POSITIVE_INFINITY;
+      const kept = notifications.filter((item) => Date.parse(item.createdAt) > limit);
+      const deleted = notifications.length - kept.length;
+      notifications = kept;
+      return later({ deleted, unreadCount: unread() });
+    },
     markRead: (ids) => {
       const chosen = ids ? new Set(ids) : null;
       notifications = notifications.map((item) =>
@@ -239,5 +280,8 @@ export function createMockNotificationsApi(
       subscriptions.delete(endpoint);
       return later(undefined);
     },
+    // The sample API has no push service: it only says how many browsers would get it.
+    sendTestPush: (endpoint) =>
+      later({ sent: endpoint ? Number(subscriptions.has(endpoint)) : subscriptions.size }),
   };
 }

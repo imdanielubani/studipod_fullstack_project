@@ -1,6 +1,7 @@
 {
   "AppPrompts": {
     "notNow": "Not now",
+    "close": "Close",
     "dismiss": "Dismiss",
     "Push": {
       "title": "Turn on notifications",
@@ -14,7 +15,34 @@
     },
     "Blocked": {
       "title": "Notifications are blocked",
-      "body": "Your browser is blocking notifications from StudiPod. Open the site settings (the icon beside the address, or this app’s settings on your device), set Notifications to Allow, then turn them on in Settings › Notifications.",
+      "body": "Your browser is blocking notifications from StudiPod. To allow them:",
+      "steps": {
+        "androidChrome": {
+          "one": "Tap the icon beside the address, then Permissions. In the installed app, press and hold the StudiPod icon, then tap App info.",
+          "two": "Set Notifications to Allow."
+        },
+        "iosHomeScreen": {
+          "one": "Open the Settings app on your iPhone or iPad, then Notifications.",
+          "two": "Choose StudiPod and turn on Allow Notifications."
+        },
+        "desktopChromium": {
+          "one": "Select the icon beside the address, then Site settings.",
+          "two": "Set Notifications to Allow, then reload StudiPod."
+        },
+        "firefox": {
+          "one": "Select the icon beside the address.",
+          "two": "Next to Send notifications, remove Blocked, then reload StudiPod."
+        },
+        "macSafari": {
+          "one": "In Safari, choose Safari › Settings › Websites › Notifications. For StudiPod in the Dock, use System Settings › Notifications.",
+          "two": "Set StudiPod to Allow, then reload it."
+        },
+        "other": {
+          "one": "Open the site settings from the icon beside the address, or this app’s settings on your device.",
+          "two": "Set Notifications to Allow."
+        }
+      },
+      "finish": "Then choose Turn on in Settings › Notifications.",
       "settings": "Notification settings",
       "gotIt": "Got it"
     },

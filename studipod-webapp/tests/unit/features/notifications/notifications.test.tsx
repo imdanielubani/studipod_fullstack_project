@@ -65,10 +65,13 @@ const api = {
   list: vi.fn<NotificationsApi['list']>(),
   unreadCount: vi.fn<NotificationsApi['unreadCount']>(),
   markRead: vi.fn<NotificationsApi['markRead']>(),
+  remove: vi.fn<NotificationsApi['remove']>(),
+  clear: vi.fn<NotificationsApi['clear']>(),
   preferences: vi.fn<NotificationsApi['preferences']>(),
   updatePreferences: vi.fn<NotificationsApi['updatePreferences']>(),
   subscribePush: vi.fn<NotificationsApi['subscribePush']>(),
   unsubscribePush: vi.fn<NotificationsApi['unsubscribePush']>(),
+  sendTestPush: vi.fn<NotificationsApi['sendTestPush']>(),
 } satisfies NotificationsApi;
 
 vi.mock('@/features/notifications/api', async (importOriginal) => ({
@@ -252,7 +255,7 @@ describe('notifications bell', () => {
     expect(bellButton().getAttribute('aria-label')).toBe('Notifications');
 
     fireEvent.click(bellButton());
-    await screen.findByText('Nothing new yet');
+    await screen.findByText('You’re all caught up');
     unreadOnServer = 1;
     items = [notification()];
     act(() => dispatchRealtime('notification:created', { id: 'n-1', unreadCount: 1 }));
@@ -292,7 +295,7 @@ describe('notifications page', () => {
   it('shows the empty state', async () => {
     api.list.mockResolvedValue({ items: [], nextCursor: null, unreadCount: 0 });
     render(<NotificationsPage />, { wrapper: Providers });
-    expect(await screen.findByText('Nothing new yet')).toBeTruthy();
+    expect(await screen.findByText('You’re all caught up')).toBeTruthy();
   });
 
   it('shows the error state with Try again', async () => {

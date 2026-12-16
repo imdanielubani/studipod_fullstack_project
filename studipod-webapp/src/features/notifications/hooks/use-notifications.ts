@@ -18,7 +18,7 @@ import {
   type NotificationsApi,
   type PreferencesChange,
 } from '../api';
-import { markFeedRead, unreadAmong, type Feed } from '../lib/feed';
+import { markFeedRead, removeFromFeed, unreadAmong, type Feed } from '../lib/feed';
 import { useNotificationsBadge } from '../lib/notifications-badge';
 
 export const notificationsKeys = {
@@ -87,7 +87,8 @@ export function useNotificationsFeed({ enabled = true }: { enabled?: boolean } =
   return query;
 }
 
-function setUnread(queryClient: QueryClient, count: number) {
+/** The bell's count, never below zero. */
+export function setUnread(queryClient: QueryClient, count: number) {
   queryClient.setQueryData(notificationsKeys.unread, Math.max(0, count));
 }
 
@@ -126,7 +127,8 @@ export function useMarkRead() {
 
 /**
  * Notification events: a new one (or a message notification updated) moves the bell's count
- * and loads the list again; read elsewhere (another tab or device) does the same.
+ * and loads the list again; read elsewhere (another tab or device) does the same. Deleted
+ * elsewhere: those rows go at once (all of them for "Clear all") and the list loads again.
  */
 export function useNotificationsRealtime() {
   const queryClient = useQueryClient();
@@ -139,6 +141,15 @@ export function useNotificationsRealtime() {
   });
   useRealtime('notification:read', ({ unreadCount }) => {
     setUnread(queryClient, unreadCount);
+    refreshFeed();
+  });
+  useRealtime('notification:deleted', ({ ids, unreadCount }) => {
+    setUnread(queryClient, unreadCount);
+    if (ids) {
+      queryClient.setQueryData<Feed>(notificationsKeys.feed, (current) =>
+        removeFromFeed(current, ids),
+      );
+    }
     refreshFeed();
   });
   useRealtimeRestored('/notifications', () => {

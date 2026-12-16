@@ -1,48 +1,83 @@
-# Push notifications (readiness)
+# Push notifications
 
 > **Status:** implemented. Settings › Notifications has "Turn on" for push in this browser:
 > it asks for permission only after that click, subscribes with the public key from
 > `GET /notifications/preferences` and sends the subscription to
 > `POST /notifications/push-subscriptions` (`src/features/notifications/lib/web-push.ts`).
-> `sw.ts` shows each push (`{ title, body, href, tag? }`, title cut to 50 and body to 120
-> characters) and opens its `href` on click, only when it is a path on this site. The worker is
-> registered in production builds, and in development only with `pnpm dev:pwa`; plain
-> `pnpm dev` reports push as not available in this browser. `pushsubscriptionchange` is not handled in the worker (it holds no access
-> token): the Settings page sends this browser's current subscription to the API again on
-> every visit instead.
+> The worker is registered in production builds, and in development only with
+> `pnpm dev:pwa`; plain `pnpm dev` reports push as not available in this browser.
 >
 > **Asking in the app:** besides Settings, the app shell shows a "Turn on notifications"
 > card from the first open (installed app and browser tab; never in an iPhone or iPad tab,
-> where the install card explains the Home Screen step). Rules, results and snoozing are in [Install and push
-> invitations](install.md). The browser's push state is shared through the query cache, so
-> Settings, the bell's page and the card always agree.
+> where the install card explains the Home Screen step). Rules and results are in [Install
+> and push invitations](install.md). The browser's push state is shared through the query
+> cache, so Settings, the bell's page and the card always agree.
 
-## Backend side (already planned)
+## Push follows the sign-in
 
-The backend sends browser push with the standard **Web Push protocol and VAPID keys**
-(`web-push`), from a `push` queue that removes dead subscriptions on `404`/`410`. Firebase
-Cloud Messaging is reserved for future native apps. The VAPID private key exists only in
-the backend.
+The API links each subscription to the session that saved it. Ending that session stops
+push to that browser: log out, logging out one device or every other device, changing the
+password or email, a password reset that logs out everywhere, and an administrator signing
+the person out, blocking or closing the account (see the backend's
+`src/modules/push-notifications/README.md`).
 
-## Webapp flow to implement (notifications feature)
+**Log out** (`useLogOut`, also onboarding's Save & exit) first runs `leaveThisDevice()`
+(`lib/leave-device.ts`): the browser drops its subscription (`pushManager.unsubscribe()`)
+and `DELETE /notifications/push-subscriptions` removes it while the access token still
+works, both at once, and the app icon's number is cleared. It never throws and never waits
+more than 3 seconds, so it can't block log out; the API removes it with the session anyway.
+After logging in again, push is off in that browser until the candidate turns it on.
 
-1. **Ask at the right moment.** Request permission only after a user action that explains
-   the value (for example "Remind me before my session"), never on page load. Browsers
-   (Safari in particular) block prompts that are not triggered by a user gesture.
-2. Get the **VAPID public key** from the backend (an endpoint or a public build variable;
-   decide with the backend; it is public by design).
-3. `registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`.
-4. Send the subscription (endpoint and keys) to the backend; it stores it per device.
-5. Settings page: list devices, unsubscribe (`subscription.unsubscribe()` + backend delete).
+## Keeping the subscription current
 
-## Service worker handlers to add (`sw.ts`)
+- **Every app start:** `NotificationsLive` (mounted by the app shell) sends this browser's
+  current subscription to `POST /notifications/push-subscriptions` 3 seconds after the app
+  opens, when permission is granted and a subscription exists, at most every 10 minutes
+  (a reload or another tab doesn't send it again). This also links subscriptions saved
+  before the API kept the session. It then stores the public key in Cache Storage
+  (`studipod-push` › `/__studipod/push-public-key`; public, nothing else) for the worker.
+- **`pushsubscriptionchange` in the worker:** when the browser renews or drops the
+  subscription, the worker subscribes again with the old subscription's key, or the stored
+  one, when the browser didn't give a new subscription. It can't tell the API (it holds no
+  token), so it posts `studipod:push-renewed` to open windows, which send it at once, and
+  the next app start sends it too.
+- **Settings › Notifications** also sends it again on every visit.
 
-- `push`: show a notification from the payload. Payloads contain only a title, a short
-  non-sensitive body and a relative URL. **No message content, medical information or
-  payment details in push payloads** (they are visible on lock screens).
-- `notificationclick`: focus an open client or open the URL; validate that the URL is
-  same-origin and relative.
-- `pushsubscriptionchange`: re-subscribe and update the backend.
+## The service worker (`sw.ts`)
+
+Payload, from the API's notification dispatcher: `{ title, body, href, tag, badgeCount?,
+actions? }`. The title is cut to 50 and the body to 120 characters; nothing else personal is
+in it (it shows on lock screens).
+
+- **`push`:** sets the number on the app icon from `badgeCount` (`setAppBadge`, or
+  `clearAppBadge` at 0), then shows the notification, **unless a StudiPod window is focused
+  and visible** (`clients.matchAll`): the app shows its own pop-up then, so nobody gets it
+  twice. Safari ends subscriptions that receive push without a notification, so in Safari
+  (WebKit) it is shown and closed at once instead.
+- **Buttons (`actions`):** messages get **Reply** (opens the conversation), a session
+  reminder and an open room get **Join** (opens `/sessions/<id>`), partner requests get
+  **View**. Only `reply`, `join` and `view` with a path on this site are kept, at most two.
+  They only navigate: the worker holds no token and never calls the API.
+- **`notificationclick`:** the button's path, else the notification's; only same-site paths
+  (`safePath`), anything else opens Notifications. The focused StudiPod window (else any
+  open one) is focused and moved there; else a new window opens.
+
+## In the app while it is open
+
+- **Pop-up:** on `notification:created` (realtime, ids only) with the tab visible, the app
+  reads the newest 5 notifications, finds the new one and shows a toast with its title and
+  text; **Open** goes to its link. None for one already read, a link off this site, a
+  message in the conversation already open, or on the Notifications page (it lists it).
+- **App icon number:** `setAppBadge` with the unread count (at most 99) whenever the bell's
+  count changes (on load, realtime, mark read, delete); cleared at 0 and on log out.
+
+## Send a test notification
+
+Settings › Notifications › Push, while push is on in this browser: **Send a test
+notification** calls `POST /notifications/push-subscriptions/test` with this browser's
+endpoint ("StudiPod test notification", opens Settings › Notifications; it ignores quiet
+hours and rate limits like sign-in). A toast confirms it or explains the failure. When the
+API no longer knows this browser, the app sends the subscription again and tries once more.
 
 ## Platform notes
 
@@ -51,6 +86,18 @@ the backend.
 | Android, Windows, macOS (Chrome, Edge, Firefox) | Supported in the browser and installed app                      |
 | macOS Safari 16+                                | Supported                                                       |
 | iOS / iPadOS 16.4+                              | Only for apps **added to the Home Screen**; not in a Safari tab |
+
+Browser limits of the extras:
+
+- **Notification buttons:** Chrome, Edge and Opera on Android and desktop. Safari (macOS,
+  iPhone and iPad) and Firefox don't show them; a tap on the notification still opens it.
+- **Number on the app icon:** installed apps in Chrome and Edge on desktop; Android
+  launchers usually show a dot rather than the number; iPhone and iPad Home Screen apps
+  once notifications are allowed (iOS 16.4+). Browser tabs and Firefox have none.
+- **Skipping the notification while StudiPod is on screen:** Chrome, Edge and Firefox. In
+  Safari it flashes and closes (Safari requires every push to show one).
+- **`pushsubscriptionchange`:** Firefox and Chromium fire it; Safari rarely does, so the
+  start-up re-send covers it.
 
 In-app notifications (the inbox, delivered over Socket.IO) remain the primary channel; push
 is a supplement that candidates opt into.
@@ -73,5 +120,6 @@ Browsers only allow a service worker on `https://` or on `localhost`:
 - **iPhone and iPad:** push only works in the app added to the Home Screen (iOS 16.4 or
   later), also over https.
 
-The banner shows from the first open. To see it again after Not now, clear `studipod.prompts.<candidate id>`
-in this site's local storage.
+The banner shows from the first open. After Not now it comes back the next time the app
+opens (a new tab or launch); to see it again in the same tab, clear
+`studipod.prompts.dismissed.<candidate id>` in this site's session storage.

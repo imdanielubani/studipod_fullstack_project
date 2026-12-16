@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
@@ -14,6 +14,7 @@ import { settingsHref } from '@/features/settings/lib/sections';
 import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 
 import { useAppPrompt } from '../hooks/use-app-prompt';
+import { blockedHelpPlatformOf, type BlockedHelpPlatform } from '../lib/blocked-help';
 import type { AppPromptKind } from '../lib/eligibility';
 import { promptInstall } from '../lib/install-state';
 import { PromptCard } from './prompt-card';
@@ -59,6 +60,22 @@ function useToast(): Toast {
     notify[tone]({ id, title, description, dismissLabel: t('dismiss') });
 }
 
+/** The close (X) button's name: "Close", read with the card's title. */
+function useCloseLabel(): string {
+  return useTranslations('AppPrompts')('close');
+}
+
+const noChange = () => () => undefined;
+
+/** The steps for this browser ("other" on the server). */
+function useBlockedHelpPlatform(): BlockedHelpPlatform {
+  return useSyncExternalStore(
+    noChange,
+    () => blockedHelpPlatformOf(navigator),
+    () => 'other' as const,
+  );
+}
+
 function NotNow({ onClick }: { onClick: () => void }) {
   const t = useTranslations('AppPrompts');
   return (
@@ -89,6 +106,7 @@ export function AppPromptBanner({ isHeld = false }: { isHeld?: boolean }) {
 function PushBanner({ isWanted, prompt }: { isWanted: boolean; prompt: AppPrompt }) {
   const t = useTranslations('AppPrompts');
   const toast = useToast();
+  const closeLabel = useCloseLabel();
   const queryClient = useQueryClient();
   const { push, publicKey, snooze } = prompt;
   const [isBlockedHelp, setIsBlockedHelp] = useState(false);
@@ -131,7 +149,10 @@ function PushBanner({ isWanted, prompt }: { isWanted: boolean; prompt: AppPrompt
         tone="warning"
         title={t('Blocked.title')}
         body={t('Blocked.body')}
+        extra={<BlockedSteps />}
         isLeaving={isLeaving}
+        onClose={() => setIsBlockedHelp(false)}
+        closeLabel={closeLabel}
         actions={
           <>
             <Link
@@ -160,6 +181,8 @@ function PushBanner({ isWanted, prompt }: { isWanted: boolean; prompt: AppPrompt
       title={t('Push.title')}
       body={t('Push.body')}
       isLeaving={isLeaving}
+      onClose={() => snooze('push')}
+      closeLabel={closeLabel}
       actions={
         <>
           <Button
@@ -187,6 +210,7 @@ function InstallBanner({
 }) {
   const t = useTranslations('AppPrompts');
   const toast = useToast();
+  const closeLabel = useCloseLabel();
   const [isInstalling, setIsInstalling] = useState(false);
   const { shown, isLeaving } = usePresence(variant);
 
@@ -210,6 +234,8 @@ function InstallBanner({
         title={t('Install.title')}
         body={t('Install.body')}
         isLeaving={isLeaving}
+        onClose={() => snooze('install')}
+        closeLabel={closeLabel}
         actions={
           <>
             <Button size="md" onClick={() => void install()} isLoading={isInstalling}>
@@ -230,6 +256,8 @@ function InstallBanner({
       body={t('Ios.body')}
       isLeaving={isLeaving}
       extra={<IosSteps />}
+      onClose={() => snooze('install')}
+      closeLabel={closeLabel}
       actions={
         <>
           <Button size="md" onClick={() => snooze('install')}>
@@ -274,6 +302,28 @@ function IosSteps() {
             ),
           })}
         </span>
+      </li>
+    </ol>
+  );
+}
+
+/** How to allow notifications again in this browser, in two short steps and a last one. */
+function BlockedSteps() {
+  const t = useTranslations('AppPrompts.Blocked');
+  const platform = useBlockedHelpPlatform();
+  return (
+    <ol data-blocked-help={platform} className="mt-1 flex flex-col gap-1.5 text-body-sm text-fg">
+      <li className="flex items-start gap-2">
+        <StepNumber value={1} />
+        <span>{t(`steps.${platform}.one`)}</span>
+      </li>
+      <li className="flex items-start gap-2">
+        <StepNumber value={2} />
+        <span>{t(`steps.${platform}.two`)}</span>
+      </li>
+      <li className="flex items-start gap-2">
+        <StepNumber value={3} />
+        <span>{t('finish')}</span>
       </li>
     </ol>
   );

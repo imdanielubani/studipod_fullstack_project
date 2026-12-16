@@ -17,6 +17,11 @@ else goes to the network every time. Read this before adding or changing a rule 
 Only `GET` responses with status `200` from this origin are stored. `/_next/image`, RSC
 payloads, `/api/*` route handlers and query-string requests to pages are not handled.
 
+One more cache holds no request at all: `studipod-push` keeps the API's **public** VAPID key
+(`/__studipod/push-public-key`), written by the app, so the worker can renew a push
+subscription on `pushsubscriptionchange` ([push notifications](push-notifications.md)). No
+token or personal data is ever stored there.
+
 ## Never cached
 
 | Traffic                                     | Why                                                        | How it is excluded                   |

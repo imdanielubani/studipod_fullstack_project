@@ -11,6 +11,7 @@ import { ModerationBanner } from '@/features/moderation/components/moderation-ba
 import { StandingSync } from '@/features/moderation/components/standing-sync';
 import { useHasUnseenNotice } from '@/features/moderation/hooks/use-moderation';
 import { NotificationsSync } from '@/features/notifications/components/notification-actions';
+import { NotificationsLive } from '@/features/notifications/components/notifications-live';
 import { SessionsBadgeSync } from '@/features/sessions/components/sessions-sync';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { useOnlineStatus } from '@/hooks/use-online-status';
@@ -174,6 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SessionsBadgeSync />
       <MessagesBadgeSync />
       <NotificationsSync />
+      <NotificationsLive />
       <StandingSync />
       <div
         className={cn(

@@ -24,6 +24,9 @@ export const NOTIFICATION_TYPES = [
   'group.invited',
   'group.suspended',
   'group.restored',
+  'partner.request-received',
+  'partner.request-accepted',
+  'account.announcement',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -55,8 +58,19 @@ export type NotificationsPage = {
 
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
-/** Groups of messages a candidate can choose channels for. */
-export const PREFERENCE_GROUPS = ['messages', 'sessions', 'reminders', 'account'] as const;
+/**
+ * Groups of messages a candidate can choose channels for, in the order the API sends them.
+ * `partners`: someone asks to be your partner or accepts your request. `announcements`: news
+ * from the StudiPod team (always shown in the app).
+ */
+export const PREFERENCE_GROUPS = [
+  'messages',
+  'sessions',
+  'partners',
+  'reminders',
+  'announcements',
+  'account',
+] as const;
 export type PreferenceGroup = (typeof PREFERENCE_GROUPS)[number];
 
 export type GroupPreference = {
@@ -88,8 +102,13 @@ export type PushSubscriptionBody = {
   keys: { p256dh: string; auth: string };
 };
 
+/** What "Clear all" removed, and how many are still unread (newer ones it kept). */
+export type ClearResult = { deleted: number; unreadCount: number };
+
 export const NOTIFICATIONS_ERROR_CODES = {
   pushUnavailable: 'notifications.push_unavailable',
+  /** Not theirs, or already deleted: the app treats it as deleted. */
+  notFound: 'notifications.not_found',
   validationFailed: 'common.validation_failed',
   /** Client-side: this build has no API. */
   unavailable: 'notifications.unavailable',
@@ -100,8 +119,20 @@ export type NotificationsApi = {
   unreadCount: () => Promise<number>;
   /** Marks these notifications read; without ids, every one. */
   markRead: (ids?: readonly string[]) => Promise<void>;
+  /** Deletes one notification; one that is already gone counts as deleted. */
+  remove: (id: string) => Promise<void>;
+  /**
+   * Deletes every notification (read and unread) created at or before `upTo`, an ISO time:
+   * the newest one on screen, so one arriving meanwhile is kept. Without it, every one.
+   */
+  clear: (options?: { upTo?: string }) => Promise<ClearResult>;
   preferences: () => Promise<NotificationPreferences>;
   updatePreferences: (change: PreferencesChange) => Promise<NotificationPreferences>;
   subscribePush: (subscription: PushSubscriptionBody) => Promise<{ id: string }>;
   unsubscribePush: (endpoint: string) => Promise<void>;
+  /**
+   * Sends "StudiPod test notification" to this browser (`endpoint`), or to every browser of
+   * the account without one. Resolves how many browsers it was sent to.
+   */
+  sendTestPush: (endpoint?: string) => Promise<{ sent: number }>;
 };

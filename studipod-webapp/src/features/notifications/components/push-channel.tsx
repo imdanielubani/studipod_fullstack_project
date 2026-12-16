@@ -62,6 +62,16 @@ export function PushChannelCard({
     }
   };
 
+  const sendTest = async () => {
+    const result = await push.sendTest();
+    if (result === 'sent') {
+      toast('success', t('testSentTitle'), t('testSentBody'), 'push-test');
+      return;
+    }
+    const body = result === 'noDevice' ? t('testNoDeviceBody') : t('testFailedBody');
+    toast('error', t('testFailedTitle'), body, 'push-test');
+  };
+
   const turnOff = async () => {
     if (await push.turnOff()) {
       toast('success', t('pushOffTitle'), t('pushOffBody'), 'push-off');
@@ -92,15 +102,28 @@ export function PushChannelCard({
         </Button>
       ) : null}
       {view === 'on' ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => void turnOff()}
-          isLoading={push.isBusy}
-          className="mt-1 self-start"
-        >
-          {t('turnOff')}
-        </Button>
+        <div className="mt-1 flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void sendTest()}
+            isLoading={push.isTesting}
+            loadingLabel={t('sendingTest')}
+            disabled={push.isBusy}
+          >
+            <ShellIcon name="bell" size={14} />
+            {t('sendTest')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void turnOff()}
+            isLoading={push.isBusy}
+            disabled={push.isTesting}
+          >
+            {t('turnOff')}
+          </Button>
+        </div>
       ) : null}
     </ChannelCard>
   );

@@ -1,0 +1,105 @@
+# Notifications
+
+The bell's list and the `/notifications` page, inside the [app shell](app-shell.md), plus
+Settings › Notifications. Code in `src/features/notifications` (`api/`, `hooks/`, `lib/`,
+`components/`). Push in the browser is described in
+[push notifications](../pwa/push-notifications.md).
+
+**Where the data comes from** (`api/index.ts`, the same switch as Sessions):
+
+- **The API** when `NEXT_PUBLIC_API_URL` is set: `api/http-notifications-api.ts`
+  (`/v1/notifications`). Every answer is checked with the zod schemas in that file.
+- **The mock API** with `NEXT_PUBLIC_AUTH_MOCK=true` (`api/mock-notifications-api.ts`): an
+  in-memory feed of example notifications (one of each kind, with full names), which
+  supports mark read, delete and clear all.
+
+## Kinds
+
+The API writes each notification's title, body and link; the app only picks the icon and
+the filter from its `type` (`lib/notification-kinds.ts`). An unknown type still shows, with
+a plain bell.
+
+| Type                       | Shows                                      | Filters       | Link                     |
+| -------------------------- | ------------------------------------------ | ------------- | ------------------------ |
+| `partner.request-received` | The person who asked, with a person badge  | All, Requests | `/partners?tab=requests` |
+| `partner.request-accepted` | The person who accepted, with a tick badge | All           | `/partners?tab=partners` |
+| `account.announcement`     | StudiPod's megaphone on the brand tile     | All           | `/notifications`         |
+| `session.*`, `message.*`   | The person, or the kind's icon             | As before     | From the API             |
+| `group.*`, `moderation.*`  | The person, or the kind's icon             | As before     | From the API             |
+
+Only a received request and an accepted request notify. Declined, withdrawn and expired
+partner requests send nothing: declining is private ([Find partners](find-partners.md)).
+Announcements are written by the StudiPod team (title up to 50 characters, body up to 120).
+
+## Deleting one notification
+
+- Each row has a ⋯ button at its end with **Delete**. With a mouse it shows on hover or
+  when the row has keyboard focus (Tab reaches it after the row's link); on touch screens it
+  always shows. Tablet and desktop open a small menu; phones open a centred popup.
+- On touch screens a **press and hold** on the row opens the same popup, as conversations
+  do in Messages (`useLongPress`, 450ms; scrolling cancels it).
+- Delete folds the row away at once and shows a toast, "Notification deleted", with
+  **Undo**, for about 5 seconds (hovering the toast pauses it). The request
+  (`DELETE /v1/notifications/:id`) is only sent when the toast goes: timed out, closed or
+  swiped away. Undo unfolds the row where it was, moves focus back to it and sends nothing.
+- If the request fails the row comes back with an error toast. A `404
+notifications.not_found` (already deleted, perhaps in another tab) counts as deleted.
+- Focus moves to the next row (or the one before, or the filters when none is left).
+- The waiting deletes live in a small store outside the screens
+  (`lib/pending-deletes.ts`), so the bell panel and the page hide the same rows, and the
+  delete is still sent after leaving the page. Closing the browser tab before the toast goes
+  keeps the notification.
+
+## Clear all
+
+- **Clear all** sits beside "Mark all as read" in the Notifications page header (the bell
+  panel keeps only "Mark all as read"). It is off while there is nothing to clear.
+- It opens a popup: "Clear all notifications?", "This removes every notification, read and
+  unread. You can’t undo this." with **Cancel** (focused, the safe choice) and a red
+  **Clear all**.
+- Confirming sends `DELETE /v1/notifications?upTo=<time>`, where the time is the newest
+  notification on screen when the popup opened: one that arrives meanwhile is kept. The
+  list empties at once and the empty state shows; if the API refuses, the list comes back
+  with an error toast. There is no undo.
+
+## Empty state
+
+"You’re all caught up" with "New messages, requests and reminders will show here." under a
+bell, on the page and in the panel.
+
+## Other tabs and devices
+
+The `/notifications` socket sends `notification:created`, `notification:read` and
+`notification:deleted` (`{ ids, unreadCount }`; `ids` is null after Clear all). A delete
+elsewhere removes those rows at once, updates the bell's count and loads the list again.
+
+## While the app is open
+
+- A notification that arrives (`notification:created`) while the tab is visible shows as a
+  toast with its title and text and **Open**, which goes to its link
+  (`components/notifications-live.tsx`, rules in `lib/popup.ts`). None for a message in the
+  conversation already open, or on the Notifications page.
+- The unread count is also the number on the installed app's icon (`lib/app-badge.ts`),
+  cleared on log out. The service worker sets it from each push too.
+
+## Settings › Notifications
+
+The Push card has **Send a test notification** while push is on in this browser
+(`POST /notifications/push-subscriptions/test`); a toast says whether it was sent. See
+[push notifications](../pwa/push-notifications.md).
+
+Email and push for each group, in the API's order: Messages, Sessions, **Partner requests**
+(someone asks to be your partner or accepts your request), Reminders, **News from
+StudiPod** (announcements; always shown in the app) and Your account (always sent). Partner
+requests and News from StudiPod start with email and push on, and can be changed.
+
+## Motion
+
+All motion is short and eases out, and respects reduced motion:
+
+- A deleted row fades and folds its height away (200ms) and unfolds the same way on Undo;
+  with reduced motion it goes and comes back at once.
+- The ⋯ button fades in on hover or focus (150ms).
+- The Clear all popup fades and grows in from 96% and leaves faster; its icon pops in (a
+  plain fade with reduced motion).
+- The empty state rises in once the last notification has gone.

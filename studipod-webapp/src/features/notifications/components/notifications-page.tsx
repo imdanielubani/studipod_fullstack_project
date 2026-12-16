@@ -11,7 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useBrowserPush } from '../hooks/use-browser-push';
 import { usePreferences, useUnreadNotifications } from '../hooks/use-notifications';
-import { MarkAllReadButton } from './notification-actions';
+import { ClearAllButton, MarkAllReadButton } from './notification-actions';
 import type { NotificationsPreview } from '../lib/preview';
 import { NotificationsList } from './notifications-list';
 import { pushViewOf } from './push-channel';
@@ -22,7 +22,8 @@ const WIDE = '(min-width: 1280px)';
 /**
  * `/notifications` (design 22 "Notifications"): the bell's full list. Phones: full width
  * under the Back bar, with the filters scrolling sideways. Tablet and desktop: a card under
- * the title, and on wide screens "How you’re notified" beside it.
+ * the title, and on wide screens "How you’re notified" beside it. The header has "Mark all as
+ * read" and "Clear all" (which asks first).
  */
 export function NotificationsPage({ preview = 'default' }: { preview?: NotificationsPreview }) {
   const t = useTranslations('Notifications');
@@ -48,7 +49,10 @@ export function NotificationsPage({ preview = 'default' }: { preview?: Notificat
           </p>
         </div>
         <div className="flex items-center justify-between gap-3 md:justify-end">
-          <MarkAllReadButton className="text-body-sm" isPreview={preview !== 'default'} />
+          <div className="flex items-center gap-4">
+            <MarkAllReadButton className="text-body-sm" isPreview={preview !== 'default'} />
+            <ClearAllButton className="text-body-sm" isPreview={preview !== 'default'} />
+          </div>
           <Link
             href={settingsHref('notifications')}
             className={cn(

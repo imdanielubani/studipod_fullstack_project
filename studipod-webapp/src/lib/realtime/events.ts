@@ -23,6 +23,8 @@ export const REALTIME_EVENT_SCHEMAS = {
   typing: z.object({ conversationId: id }),
   'notification:created': z.object({ id, unreadCount: count }),
   'notification:read': z.object({ unreadCount: count }),
+  /** Deleted elsewhere: these ids, or null after "Clear all". */
+  'notification:deleted': z.object({ ids: z.array(id).nullable(), unreadCount: count }),
   'session:updated': z.object({ sessionId: id }),
   'standing:updated': z.object({}),
 } as const;
@@ -39,6 +41,7 @@ export const EVENT_NAMESPACE: Record<RealtimeEvent, RealtimeNamespace> = {
   typing: '/chat',
   'notification:created': '/notifications',
   'notification:read': '/notifications',
+  'notification:deleted': '/notifications',
   'session:updated': '/notifications',
   'standing:updated': '/notifications',
 };

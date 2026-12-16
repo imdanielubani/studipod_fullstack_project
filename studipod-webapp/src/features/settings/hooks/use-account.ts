@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { SsoProvider } from '@/features/authentication/api/contract';
+import { loadNotificationsApi } from '@/features/notifications/api';
+import { resyncPush } from '@/features/notifications/lib/web-push';
 import { useSessionStore } from '@/stores/session-store';
 
 import {
@@ -24,6 +26,20 @@ export const accountKeys = {
 
 /** While a file is being prepared, Settings checks again this often. */
 const EXPORT_POLL_MS = 10_000;
+
+/**
+ * Logging out other devices also removes push subscriptions saved before the API linked them
+ * to a sign-in, so this browser sends its own again (push keeps working here).
+ */
+function keepThisBrowserPush(): void {
+  void (async () => {
+    try {
+      await resyncPush(await loadNotificationsApi());
+    } catch {
+      // The next app start sends it again.
+    }
+  })();
+}
 
 /** The rest of the app (the shell, the menu's profile card) shows the saved name and email. */
 function share(account: Account): void {
@@ -106,6 +122,7 @@ export function useChangePassword() {
         current ? { ...current, passwordChangedAt } : current,
       );
       void queryClient.invalidateQueries({ queryKey: accountKeys.devices });
+      keepThisBrowserPush();
     },
   });
 }
@@ -130,6 +147,7 @@ export function useLogOutOtherDevices() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => (await loadAccountApi()).logOutOtherDevices(),
+    onSuccess: keepThisBrowserPush,
     onSettled: () => queryClient.invalidateQueries({ queryKey: accountKeys.devices }),
   });
 }

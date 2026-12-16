@@ -17,7 +17,7 @@ import {
   isPushEligible,
   type AppPromptKind,
 } from '../lib/eligibility';
-import { withSnooze, type PromptKind, type PromptMemory } from '../lib/prompt-memory';
+import type { PromptKind } from '../lib/prompt-memory';
 import { usePromptStore } from '../lib/prompt-store';
 import {
   useHasInstallPrompt,
@@ -53,33 +53,33 @@ function useIsDialogOpen(): boolean {
   );
 }
 
-/** This candidate's prompt memory on this device (null until read after mounting). */
-function usePromptMemory(candidateId: string | undefined) {
-  const memory = usePromptStore((state) => (candidateId ? state.memories[candidateId] : null));
-  const now = usePromptStore((state) => state.now);
+/** Which banners this candidate put away during this visit (null until read after mounting). */
+function useDismissed(candidateId: string | undefined) {
+  const dismissed = usePromptStore((state) => (candidateId ? state.dismissed[candidateId] : null));
 
   useEffect(() => {
     if (candidateId) usePromptStore.getState().load(candidateId);
   }, [candidateId]);
 
-  const update = useCallback(
-    (change: (current: PromptMemory, at: number) => PromptMemory) => {
-      if (candidateId) usePromptStore.getState().update(candidateId, change);
+  const setDismissed = useCallback(
+    (kind: PromptKind, value: boolean) => {
+      if (candidateId) usePromptStore.getState().setDismissed(candidateId, kind, value);
     },
     [candidateId],
   );
-  return { memory: memory ?? null, now, update };
+  return { dismissed: dismissed ?? null, setDismissed };
 }
 
 /**
  * Decides which invitation banners show in the app (turn on push, install StudiPod), at once
- * and together, and remembers Not now. `isHeld`: the shell has no use for them now (offline).
+ * and together, and remembers Not now until the app is next opened. Installing StudiPod
+ * brings the push banner straight back. `isHeld`: the shell has no use for them now (offline).
  */
 export function useAppPrompt({ isHeld }: { isHeld: boolean }) {
   const pathname = usePathname();
   const candidate = useSessionStore((state) => state.session?.candidate);
   const isReady = candidate?.onboardingCompleted === true;
-  const { memory, now, update } = usePromptMemory(isReady ? candidate.id : undefined);
+  const { dismissed, setDismissed } = useDismissed(isReady ? candidate.id : undefined);
 
   const isInstalledHere = useIsRunningInstalled();
   const wasJustInstalled = useWasJustInstalled();
@@ -87,31 +87,26 @@ export function useAppPrompt({ isHeld }: { isHeld: boolean }) {
   const hasInstallPrompt = useHasInstallPrompt();
   const isDialogOpen = useIsDialogOpen();
 
+  // Installed in this tab just now (Android, desktop): push can be asked here straight away.
+  const isInstalled = isInstalledHere || wasJustInstalled;
   // Push is only worth checking where it could ever show: never in an iPhone or iPad tab.
-  const canAskPush = isReady && (isInstalledHere || platform === 'other');
+  const canAskPush = isReady && (isInstalled || platform === 'other');
   const isPushSettingsPage = isActivePath(pathname, settingsHref('notifications'));
   const preferences = usePreferences({ enabled: canAskPush });
   const push = useBrowserPush();
   const pushView = canAskPush && preferences.data ? pushViewOf(preferences.data, push.state) : null;
 
   let kinds: AppPromptKind[] = [];
-  if (isReady && memory && now !== null) {
+  if (isReady && dismissed) {
     const install = installVariantFor({
-      isInstalled: isInstalledHere || wasJustInstalled,
+      isInstalled,
       platform,
       hasInstallPrompt,
-      memory,
-      now,
+      isDismissed: dismissed.install,
     });
     const pushEligible =
       !isPushSettingsPage &&
-      isPushEligible({
-        pushView,
-        isInstalled: isInstalledHere,
-        platform,
-        memory,
-        now,
-      });
+      isPushEligible({ pushView, isInstalled, platform, isDismissed: dismissed.push });
     kinds = chooseAppPrompts({
       install,
       isPushEligible: pushEligible,
@@ -119,10 +114,13 @@ export function useAppPrompt({ isHeld }: { isHeld: boolean }) {
     });
   }
 
-  const snooze = useCallback(
-    (prompt: PromptKind) => update((current, at) => withSnooze(current, prompt, at)),
-    [update],
-  );
+  /** Not now or close: away until the app is next opened. */
+  const snooze = useCallback((prompt: PromptKind) => setDismissed(prompt, true), [setDismissed]);
+
+  // Just installed: ask for notifications now, even if Not now put push away in this visit.
+  useEffect(() => {
+    if (wasJustInstalled) setDismissed('push', false);
+  }, [wasJustInstalled, setDismissed]);
 
   return { kinds, push, publicKey: preferences.data?.push.publicKey ?? null, snooze };
 }

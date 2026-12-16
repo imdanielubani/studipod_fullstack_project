@@ -24,6 +24,7 @@ export const SHELL_ICONS = [
   'info',
   'logout',
   'mail',
+  'megaphone',
   'menu',
   'message',
   'more',

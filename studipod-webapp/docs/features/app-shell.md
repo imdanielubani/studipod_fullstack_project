@@ -70,8 +70,14 @@ Devices:
   steps in Safari on iPhone and iPad) and "Turn on notifications". Only after onboarding,
   never on onboarding, an open conversation, pushed phone pages, while a popup is open,
   or offline; otherwise straight away, alongside the banners above, and both together when
-  both apply (push first). Not now snoozes (push 14 days, three times; install 30 days, twice). See
+  both apply (push first). Not now or the close (X) button hides a card until the app is
+  next opened (no limit); accepting Install shows the push card straight away. When the
+  browser blocks notifications the card gives steps for that browser. See
   [Install and push invitations](../pwa/install.md).
+- **Live notifications** (`NotificationsLive`, beside `NotificationsSync`): a toast for a
+  notification that arrives while StudiPod is on screen, the unread number on the app icon,
+  and this browser's push subscription sent again on every start. See
+  [push notifications](../pwa/push-notifications.md).
 - **Page states** (`page-states.tsx`): `loading.tsx` shows skeletons in the content while
   the shell stays; `error.tsx` shows "We couldn’t load this page" with Try again and the
   error reference; any unknown address (including screens not built yet) shows "Page not

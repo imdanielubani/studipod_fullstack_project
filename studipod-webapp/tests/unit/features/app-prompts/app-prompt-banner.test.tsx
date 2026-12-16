@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,10 +10,10 @@ import {
   resetInstallCapture,
 } from '@/features/app-prompts/lib/install-state';
 import {
-  freshMemory,
-  parseMemory,
-  promptMemoryKey,
-  type PromptMemory,
+  dismissedKey,
+  legacyMemoryKey,
+  parseDismissed,
+  type Dismissed,
 } from '@/features/app-prompts/lib/prompt-memory';
 import { resetPromptStore } from '@/features/app-prompts/lib/prompt-store';
 import type { NotificationPreferences, NotificationsApi } from '@/features/notifications/api';
@@ -42,10 +42,13 @@ const api = {
   list: vi.fn<NotificationsApi['list']>(),
   unreadCount: vi.fn<NotificationsApi['unreadCount']>(),
   markRead: vi.fn<NotificationsApi['markRead']>(),
+  remove: vi.fn<NotificationsApi['remove']>(),
+  clear: vi.fn<NotificationsApi['clear']>(),
   preferences: vi.fn<NotificationsApi['preferences']>(),
   updatePreferences: vi.fn<NotificationsApi['updatePreferences']>(),
   subscribePush: vi.fn<NotificationsApi['subscribePush']>(),
   unsubscribePush: vi.fn<NotificationsApi['unsubscribePush']>(),
+  sendTestPush: vi.fn<NotificationsApi['sendTestPush']>(),
 } satisfies NotificationsApi;
 
 vi.mock('@/features/notifications/api', async (importOriginal) => ({
@@ -62,13 +65,17 @@ vi.mock('@/features/messaging/hooks/use-messages', async (importOriginal) => ({
 
 const PUBLIC_KEY =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
-const DAY = 24 * 60 * 60 * 1000;
 
 const UA = {
   desktopChrome:
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   iPhoneSafari:
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+  androidChrome:
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+  macSafari:
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
 };
 
 function preferences(isAvailable = true): NotificationPreferences {
@@ -134,16 +141,20 @@ function setUserAgent(userAgent: string, maxTouchPoints = 0) {
   Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: maxTouchPoints });
 }
 
-function seedMemory(memory: PromptMemory) {
-  window.localStorage.setItem(promptMemoryKey('c1'), JSON.stringify(memory));
+/** What Not now put away earlier in this visit (session storage). */
+function seedDismissed(dismissed: Dismissed) {
+  window.sessionStorage.setItem(dismissedKey('c1'), JSON.stringify(dismissed));
 }
 
-function storedMemory(): PromptMemory | null {
-  return parseMemory(window.localStorage.getItem(promptMemoryKey('c1')));
+function storedDismissed(): Dismissed {
+  return parseDismissed(window.sessionStorage.getItem(dismissedKey('c1')));
 }
 
-/** Someone who first opened StudiPod here a week ago. */
-const settled = () => freshMemory(Date.now() - 7 * DAY);
+/** Opening the app again: a new tab or launch starts with empty session storage. */
+function reopenApp() {
+  window.sessionStorage.clear();
+  resetPromptStore();
+}
 
 function setBookedSession(hasOne: boolean) {
   const upcoming = hasOne ? [{ id: 's1', status: 'confirmed' } as unknown as UpcomingSession] : [];
@@ -208,6 +219,7 @@ beforeEach(() => {
   pathname = '/home';
   isInstalled = false;
   window.localStorage.clear();
+  window.sessionStorage.clear();
   resetPromptStore();
   resetInstallCapture();
   captureInstallPrompt();
@@ -228,7 +240,6 @@ beforeEach(() => {
   setUserAgent(UA.desktopChrome);
   setCandidate();
   setBookedSession(true);
-  seedMemory(settled());
   stubPushBrowser({ permission: 'default', answer: 'granted' });
 });
 
@@ -255,8 +266,7 @@ describe('push banner: when it shows', () => {
   });
 
   it('shows on the very first open, with no conversation or session yet', async () => {
-    window.localStorage.clear();
-    resetPromptStore();
+    reopenApp();
     setBookedSession(false);
     renderBanner();
     expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
@@ -325,36 +335,53 @@ describe('push banner: when it shows', () => {
     dialog.remove();
   });
 
-  it('does not wait out the first moments of the very first visit', async () => {
-    seedMemory(freshMemory(Date.now()));
+  it('ignores the day-based Not now memory of older versions, and removes it', async () => {
+    window.localStorage.setItem(
+      legacyMemoryKey('c1'),
+      JSON.stringify({ firstSeenAt: 1, push: { count: 3, lastAt: Date.now() }, install: {} }),
+    );
     renderBanner();
     expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
+    expect(window.localStorage.getItem(legacyMemoryKey('c1'))).toBeNull();
   });
 });
 
-describe('push banner: Not now', () => {
-  it('hides it for 14 days and counts the strike', async () => {
-    renderBanner();
-    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
-    await waitFor(() => expect(pushRegion()).toBeNull());
-    const memory = storedMemory();
-    expect(memory?.push.count).toBe(1);
-    expect(memory?.push.lastAt).toBeGreaterThan(Date.now() - 5_000);
-  });
-
-  it('comes back after 14 days, and stops after the third Not now', async () => {
-    seedMemory({ ...settled(), push: { count: 2, lastAt: Date.now() - 15 * DAY } });
+describe('push banner: Not now and close', () => {
+  it('hides it for the rest of this visit, even after a reload', async () => {
     const view = renderBanner();
     fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
     await waitFor(() => expect(pushRegion()).toBeNull());
-    expect(storedMemory()?.push.count).toBe(3);
+    expect(storedDismissed()).toEqual({ push: true, install: false });
     view.unmount();
 
-    seedMemory({ ...settled(), push: { count: 3, lastAt: Date.now() - 365 * DAY } });
+    // A reload keeps this visit's session storage.
     resetPromptStore();
     renderBanner();
     await settle();
     expect(pushRegion()).toBeNull();
+  });
+
+  it('comes back the next time the app opens, however often it was put away', async () => {
+    for (let visit = 0; visit < 4; visit += 1) {
+      reopenApp();
+      const view = renderBanner();
+      fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+      await waitFor(() => expect(pushRegion()).toBeNull());
+      view.unmount();
+    }
+    reopenApp();
+    renderBanner();
+    expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
+  });
+
+  it('has a close button that works like Not now', async () => {
+    renderBanner();
+    const region = await screen.findByRole('region', { name: 'Turn on notifications' });
+    const close = within(region).getByRole('button', { name: 'Close' });
+    expect(close.getAttribute('aria-describedby')).toBe('app-prompt-push-title');
+    fireEvent.click(close);
+    await waitFor(() => expect(pushRegion()).toBeNull());
+    expect(storedDismissed().push).toBe(true);
   });
 });
 
@@ -376,7 +403,11 @@ describe('push banner: Turn on', () => {
     renderBanner();
     fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
     const help = await screen.findByRole('region', { name: 'Notifications are blocked' });
-    expect(help.textContent).toContain('set Notifications to Allow');
+    // Desktop Chrome's own steps.
+    expect(help.querySelector('[data-blocked-help="desktopChromium"]')).not.toBeNull();
+    expect(help.textContent).toContain('Select the icon beside the address, then Site settings.');
+    expect(help.textContent).toContain('Then choose Turn on in Settings › Notifications.');
+    expect(help.textContent).not.toContain('—');
     expect(screen.getByRole('link', { name: 'Notification settings' }).getAttribute('href')).toBe(
       '/settings/notifications',
     );
@@ -387,12 +418,27 @@ describe('push banner: Turn on', () => {
     await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
   });
 
+  it.each([
+    [UA.androidChrome, 0, 'Tap the icon beside the address, then Permissions.'],
+    [UA.firefox, 0, 'Next to Send notifications, remove Blocked'],
+    [UA.macSafari, 0, 'Safari › Settings › Websites › Notifications'],
+  ])('gives the steps for this browser (%s)', async (userAgent, touchPoints, step) => {
+    setUserAgent(userAgent, touchPoints);
+    stubPushBrowser({ permission: 'default', answer: 'denied' });
+    renderBanner();
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const help = await screen.findByRole('region', { name: 'Notifications are blocked' });
+    expect(help.textContent).toContain(step);
+    fireEvent.click(within(help).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+  });
+
   it('treats a closed browser prompt like Not now', async () => {
     stubPushBrowser({ permission: 'default', answer: 'default' });
     renderBanner();
     fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
     await waitFor(() => expect(pushRegion()).toBeNull());
-    expect(storedMemory()?.push.count).toBe(1);
+    expect(storedDismissed().push).toBe(true);
     expect(notifyError).not.toHaveBeenCalled();
   });
 
@@ -423,11 +469,24 @@ describe('install banner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     await waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
     // Dismissing the browser prompt counts as Not now for install only; push stays.
-    await waitFor(() => expect(storedMemory()?.install.count).toBe(1));
+    await waitFor(() => expect(storedDismissed()).toEqual({ push: false, install: true }));
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Install StudiPod' })).toBeNull(),
     );
     expect(pushRegion()).toBeTruthy();
+  });
+
+  it('asks for notifications straight away once installed, even after Not now', async () => {
+    renderBanner();
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(pushRegion()).toBeNull());
+    dispatchInstallPrompt('accepted');
+    fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Install StudiPod' })).toBeNull(),
+    );
+    expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
+    expect(storedDismissed().push).toBe(false);
   });
 
   it('thanks the candidate once installed', async () => {
@@ -453,12 +512,22 @@ describe('install banner', () => {
     expect(screen.queryByRole('region', { name: 'Install StudiPod' })).toBeNull();
   });
 
-  it('stops after the second Not now', async () => {
-    seedMemory({ ...settled(), install: { count: 2, lastAt: Date.now() - 365 * DAY } });
-    renderBanner();
-    dispatchInstallPrompt('accepted');
+  it('stays away for this visit after Not now or close, and comes back on the next open', async () => {
+    seedDismissed({ push: false, install: true });
+    const view = renderBanner();
+    dispatchInstallPrompt('dismissed');
     expect(await screen.findByRole('region', { name: 'Turn on notifications' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Install StudiPod' })).toBeNull();
+    view.unmount();
+
+    reopenApp();
+    renderBanner();
+    const region = await screen.findByRole('region', { name: 'Install StudiPod' });
+    fireEvent.click(within(region).getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Install StudiPod' })).toBeNull(),
+    );
+    expect(storedDismissed().install).toBe(true);
   });
 
   it('shows the Home Screen steps in Safari on iPhone, and no push banner there', async () => {
@@ -476,7 +545,7 @@ describe('install banner', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
-    expect(storedMemory()?.install.count).toBe(1);
+    expect(storedDismissed().install).toBe(true);
   });
 
   it('shows nothing in browsers that cannot install when push is not set up', async () => {

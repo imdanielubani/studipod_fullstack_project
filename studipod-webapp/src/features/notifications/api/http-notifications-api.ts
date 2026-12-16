@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
 import { withAccessToken } from '@/features/authentication/api/session-request';
+import { isApiError } from '@/lib/api/api-error';
 import { apiRequest } from '@/lib/api/http-client';
 
 import {
+  NOTIFICATIONS_ERROR_CODES,
   NOTIFICATIONS_PAGE_SIZE,
   PREFERENCE_GROUPS,
+  type ClearResult,
   type NotificationPreferences,
   type NotificationsApi,
   type NotificationsPage,
@@ -19,6 +22,7 @@ export const NOTIFICATIONS_ENDPOINTS = {
   read: '/notifications/read',
   preferences: '/notifications/preferences',
   pushSubscriptions: '/notifications/push-subscriptions',
+  testPush: '/notifications/push-subscriptions/test',
 } as const;
 
 const isoDate = z.iso.datetime({ offset: true });
@@ -61,8 +65,14 @@ export const preferencesSchema = z.object({
   push: z.object({ isAvailable: z.boolean(), publicKey: z.string().min(1).nullable() }),
 }) satisfies z.ZodType<NotificationPreferences>;
 
+export const clearResultSchema = z.object({
+  deleted: z.number().int().nonnegative(),
+  unreadCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<ClearResult>;
+
 const countSchema = z.object({ count: z.number().int().nonnegative() });
 const idSchema = z.object({ id: z.string().min(1) });
+export const testPushSchema = z.object({ sent: z.number().int().nonnegative() });
 
 /** `?cursor=…&limit=…` for a page of notifications. */
 export function listSearch(options: { cursor?: string | null; limit?: number } = {}): string {
@@ -70,6 +80,24 @@ export function listSearch(options: { cursor?: string | null; limit?: number } =
   if (options.cursor) params.set('cursor', options.cursor);
   params.set('limit', String(options.limit ?? NOTIFICATIONS_PAGE_SIZE));
   return `?${params.toString()}`;
+}
+
+/** `/notifications/<id>`, with the id escaped. */
+export function notificationPath(id: string): string {
+  return `${NOTIFICATIONS_ENDPOINTS.list}/${encodeURIComponent(id)}`;
+}
+
+/** `/notifications?upTo=…` for "Clear all" (plain `/notifications` clears every one). */
+export function clearPath(upTo?: string): string {
+  if (!upTo) return NOTIFICATIONS_ENDPOINTS.list;
+  return `${NOTIFICATIONS_ENDPOINTS.list}?${new URLSearchParams({ upTo }).toString()}`;
+}
+
+/** The API says it isn't theirs or is already deleted: either way it is gone. */
+export function isAlreadyGone(error: unknown): boolean {
+  return (
+    isApiError(error) && error.status === 404 && error.code === NOTIFICATIONS_ERROR_CODES.notFound
+  );
 }
 
 export function createHttpNotificationsApi(baseUrl: string): NotificationsApi {
@@ -92,6 +120,14 @@ export function createHttpNotificationsApi(baseUrl: string): NotificationsApi {
         body: ids ? { ids: [...ids] } : {},
       });
     },
+    remove: async (id) => {
+      try {
+        await call(notificationPath(id), null, { method: 'DELETE' });
+      } catch (error: unknown) {
+        if (!isAlreadyGone(error)) throw error;
+      }
+    },
+    clear: ({ upTo } = {}) => call(clearPath(upTo), clearResultSchema, { method: 'DELETE' }),
     preferences: () => call(NOTIFICATIONS_ENDPOINTS.preferences, preferencesSchema),
     updatePreferences: (change) =>
       call(NOTIFICATIONS_ENDPOINTS.preferences, preferencesSchema, {
@@ -109,5 +145,10 @@ export function createHttpNotificationsApi(baseUrl: string): NotificationsApi {
         body: { endpoint },
       });
     },
+    sendTestPush: (endpoint) =>
+      call(NOTIFICATIONS_ENDPOINTS.testPush, testPushSchema, {
+        method: 'POST',
+        body: endpoint ? { endpoint } : {},
+      }),
   };
 }

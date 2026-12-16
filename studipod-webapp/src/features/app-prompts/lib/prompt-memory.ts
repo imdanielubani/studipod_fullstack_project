@@ -1,116 +1,75 @@
 /**
- * What this device remembers about the push and install banners, per candidate, in
- * `localStorage` (`studipod.prompts.<candidate id>`): when they first opened the app here and
- * each banner's Not now count and time. Nothing personal is stored. (`momentAt` is kept only
- * so older stored values still read; nothing waits on it any more.)
+ * Which banners the candidate put away with Not now (or the close button) during this visit,
+ * per candidate, in `sessionStorage` (`studipod.prompts.dismissed.<candidate id>`). A reload
+ * keeps it; opening the app again (a new tab, window or launch) starts afresh, so a banner
+ * comes back on the next open, with no waiting period and no limit. Nothing personal is
+ * stored. The day-based memory older versions kept in `localStorage` is removed on read.
  */
 
 export type PromptKind = 'push' | 'install';
 
-/** How often a banner was put off with Not now, and when last. */
-export type SnoozeRecord = { count: number; lastAt: number | null };
+/** Whether each banner was put away during this visit. */
+export type Dismissed = Readonly<Record<PromptKind, boolean>>;
 
-export type PromptMemory = {
-  /** First time this candidate opened the app on this device (ms). */
-  firstSeenAt: number;
-  /** When they first had a conversation or a confirmed session (ms), or null. */
-  momentAt: number | null;
-  push: SnoozeRecord;
-  install: SnoozeRecord;
-};
+export const NOTHING_DISMISSED: Dismissed = { push: false, install: false };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const KEY_PREFIX = 'studipod.prompts.dismissed.';
+/** Where older versions kept Not now counts and times (14 and 30 days). */
+const LEGACY_KEY_PREFIX = 'studipod.prompts.';
 
-/** Not now hides a banner for a while; after enough of them it stops for good. */
-export const SNOOZE_RULES: Record<PromptKind, { windowMs: number; maxCount: number }> = {
-  push: { windowMs: 14 * DAY_MS, maxCount: 3 },
-  install: { windowMs: 30 * DAY_MS, maxCount: 2 },
-};
-
-const KEY_PREFIX = 'studipod.prompts.';
-
-export function promptMemoryKey(candidateId: string): string {
+export function dismissedKey(candidateId: string): string {
   return `${KEY_PREFIX}${candidateId}`;
 }
 
-const EMPTY_RECORD: SnoozeRecord = { count: 0, lastAt: null };
-
-export function freshMemory(now: number): PromptMemory {
-  return { firstSeenAt: now, momentAt: null, push: EMPTY_RECORD, install: EMPTY_RECORD };
+export function legacyMemoryKey(candidateId: string): string {
+  return `${LEGACY_KEY_PREFIX}${candidateId}`;
 }
 
-function isTime(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
-}
-
-function recordOf(value: unknown): SnoozeRecord {
-  if (typeof value !== 'object' || value === null) return EMPTY_RECORD;
-  const { count, lastAt } = value as Record<string, unknown>;
-  return {
-    count: isTime(count) ? Math.floor(count) : 0,
-    lastAt: isTime(lastAt) ? lastAt : null,
-  };
-}
-
-/** Reads what was stored, checking every field (storage can be edited or out of date). */
-export function parseMemory(raw: string | null): PromptMemory | null {
-  if (!raw) return null;
+/** Reads what was stored, checking every field (storage can be edited). */
+export function parseDismissed(raw: string | null): Dismissed {
+  if (!raw) return NOTHING_DISMISSED;
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
-    return null;
+    return NOTHING_DISMISSED;
   }
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== 'object' || value === null) return NOTHING_DISMISSED;
   const data = value as Record<string, unknown>;
-  if (!isTime(data.firstSeenAt)) return null;
-  return {
-    firstSeenAt: data.firstSeenAt,
-    momentAt: isTime(data.momentAt) ? data.momentAt : null,
-    push: recordOf(data.push),
-    install: recordOf(data.install),
-  };
+  return { push: data.push === true, install: data.install === true };
 }
 
-function storage(): Storage | null {
+function storage(kind: 'sessionStorage' | 'localStorage'): Storage | null {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage;
+    return typeof window === 'undefined' ? null : window[kind];
   } catch {
     return null;
   }
 }
 
-/** This candidate's memory, started now on their first visit here. */
-export function loadMemory(candidateId: string, now: number): PromptMemory {
-  const store = storage();
-  let stored: PromptMemory | null = null;
+/** This candidate's choices in this visit (none on a new open). */
+export function loadDismissed(candidateId: string): Dismissed {
   try {
-    stored = parseMemory(store?.getItem(promptMemoryKey(candidateId)) ?? null);
+    storage('localStorage')?.removeItem(legacyMemoryKey(candidateId));
   } catch {
-    stored = null;
+    // Storage blocked: nothing old to remove.
   }
-  if (stored) return stored;
-  const fresh = freshMemory(now);
-  saveMemory(candidateId, fresh);
-  return fresh;
-}
-
-export function saveMemory(candidateId: string, memory: PromptMemory): void {
   try {
-    storage()?.setItem(promptMemoryKey(candidateId), JSON.stringify(memory));
+    return parseDismissed(storage('sessionStorage')?.getItem(dismissedKey(candidateId)) ?? null);
   } catch {
-    // Private mode or a full disk: the banner then simply follows this visit's choices.
+    return NOTHING_DISMISSED;
   }
 }
 
-/** Not now: one more strike, starting the quiet period from now. */
-export function withSnooze(memory: PromptMemory, kind: PromptKind, now: number): PromptMemory {
-  return { ...memory, [kind]: { count: memory[kind].count + 1, lastAt: now } };
+export function saveDismissed(candidateId: string, dismissed: Dismissed): void {
+  try {
+    storage('sessionStorage')?.setItem(dismissedKey(candidateId), JSON.stringify(dismissed));
+  } catch {
+    // Private mode or a full disk: the choice then lasts until this page is reloaded.
+  }
 }
 
-/** Whether Not now still keeps this banner away (for its window, or for good). */
-export function isSnoozed(record: SnoozeRecord, kind: PromptKind, now: number): boolean {
-  const rule = SNOOZE_RULES[kind];
-  if (record.count >= rule.maxCount) return true;
-  return record.lastAt !== null && now - record.lastAt < rule.windowMs;
+/** Not now or close: put away until the next open. `false` brings it back in this visit. */
+export function withDismissed(dismissed: Dismissed, kind: PromptKind, value = true): Dismissed {
+  return dismissed[kind] === value ? dismissed : { ...dismissed, [kind]: value };
 }

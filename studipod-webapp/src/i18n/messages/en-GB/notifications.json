@@ -2,6 +2,7 @@
   "Notifications": {
     "title": "Notifications",
     "markAllRead": "Mark all as read",
+    "clearAll": "Clear all",
     "viewAll": "View all notifications",
     "settings": "Settings",
     "summary": "{count, plural, =0 {Nothing unread} other {# unread}}. Choose how you’re told in Notification settings.",
@@ -18,13 +19,13 @@
     "empty": {
       "all": "You’re all caught up.",
       "unread": "No unread notifications.",
-      "requests": "No session requests waiting for you.",
+      "requests": "No requests waiting for you.",
       "sessions": "No session updates yet.",
       "messages": "No message notifications yet.",
       "account": "Nothing about your account."
     },
-    "emptyTitle": "Nothing new yet",
-    "emptyBody": "When someone writes to you, asks to practise or a session changes, you’ll see it here.",
+    "emptyTitle": "You’re all caught up",
+    "emptyBody": "New messages, requests and reminders will show here.",
     "errorTitle": "We couldn’t load your notifications",
     "errorBody": "Check your connection and try again.",
     "retry": "Try again",
@@ -48,9 +49,11 @@
     "categories": {
       "messages": "Messages",
       "requests": "Session request",
+      "partners": "Partners",
       "sessions": "Sessions",
       "reminders": "Reminder",
       "account": "Account",
+      "announcements": "StudiPod",
       "other": "StudiPod"
     },
     "allReadTitle": "All caught up",
@@ -58,6 +61,24 @@
     "markReadFailedTitle": "We couldn’t mark them as read",
     "markReadFailedBody": "Check your connection and try again.",
     "dismiss": "Dismiss",
+    "actions": {
+      "label": "Options for {title}",
+      "delete": "Delete"
+    },
+    "deleted": {
+      "title": "Notification deleted",
+      "undo": "Undo",
+      "failedTitle": "We couldn’t delete that notification",
+      "failedBody": "It’s back in your list. Check your connection and try again."
+    },
+    "clear": {
+      "title": "Clear all notifications?",
+      "body": "This removes every notification, read and unread. You can’t undo this.",
+      "cancel": "Cancel",
+      "confirm": "Clear all",
+      "failedTitle": "We couldn’t clear your notifications",
+      "failedBody": "They’re back in your list. Check your connection and try again."
+    },
     "HowNotified": {
       "title": "How you’re notified",
       "inApp": "In-app",
@@ -67,6 +88,10 @@
       "push": "Push",
       "turnOnPush": "Turn on push notifications",
       "settingsLink": "Notification settings"
+    },
+    "Popup": {
+      "open": "Open",
+      "dismiss": "Dismiss"
     },
     "Preferences": {
       "title": "Notification settings",
@@ -104,6 +129,13 @@
       "dismissedBody": "You can turn it on whenever you like.",
       "pushFailedTitle": "We couldn’t turn on push",
       "pushFailedBody": "Try again in a moment.",
+      "sendTest": "Send a test notification",
+      "sendingTest": "Sending a test notification",
+      "testSentTitle": "Test notification sent",
+      "testSentBody": "It should appear on this device in a few seconds.",
+      "testFailedTitle": "We couldn’t send a test notification",
+      "testFailedBody": "Try again in a moment.",
+      "testNoDeviceBody": "Push isn’t on in this browser any more. Turn it off, then on again.",
       "stillBlockedTitle": "Still blocked",
       "stillBlockedBody": "Allow Notifications for StudiPod in the browser’s site settings, then try again.",
       "what": "What",
@@ -118,9 +150,17 @@
           "title": "Sessions",
           "body": "Requests, bookings, new times and cancellations"
         },
+        "partners": {
+          "title": "Partner requests",
+          "body": "When someone asks to be your partner or accepts your request"
+        },
         "reminders": {
           "title": "Reminders",
           "body": "Before each session and when the room opens"
+        },
+        "announcements": {
+          "title": "News from StudiPod",
+          "body": "Announcements from the StudiPod team. Always shown in the app."
         },
         "account": {
           "title": "Your account",

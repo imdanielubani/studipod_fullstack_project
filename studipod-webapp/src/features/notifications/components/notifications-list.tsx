@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Bone } from '@/features/app-shell/components/page-states';
@@ -9,6 +9,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
 import type { NotificationView } from '../api';
+import { notificationRowSelector, useDeleteNotification } from '../hooks/use-delete-notifications';
 import {
   useMarkRead,
   useNotificationsFeed,
@@ -22,6 +23,7 @@ import {
   type NotificationFilter,
 } from '../lib/notification-kinds';
 import { groupByDay } from '../lib/notification-time';
+import { isPendingDelete, usePendingDeletes } from '../lib/pending-deletes';
 import type { NotificationsPreview } from '../lib/preview';
 import { NotificationRow } from './notification-row';
 
@@ -36,8 +38,9 @@ type NotificationsListProps = {
 
 /**
  * Notifications from the API, newest first: filters over the rows, then "Show older
- * notifications" for the next 20. Opening one marks it read and follows its link. Loading,
- * empty and couldn't load states fill the list's place.
+ * notifications" for the next 20. Opening one marks it read and follows its link; deleting
+ * one folds it away with an Undo toast, and focus moves to the row after it. Loading, empty
+ * and couldn't load states fill the list's place.
  */
 export function NotificationsList({
   variant,
@@ -48,21 +51,44 @@ export function NotificationsList({
   const t = useTranslations('Notifications');
   const feed = useNotificationsFeed({ enabled: preview === 'default' });
   const markRead = useMarkRead();
+  const deleteNotification = useDeleteNotification();
+  const pending = usePendingDeletes((state) => state.pending);
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const unread = useUnreadNotifications();
+  const rootRef = useRef<HTMLDivElement>(null);
   // Times are counted from when the list last loaded, so they don't change under the pointer.
   const now = feed.dataUpdatedAt;
 
   const items = preview === 'empty' ? [] : feedItems(feed.data);
+  const isRemoved = (item: NotificationView) => isPendingDelete(pending, item.id);
+  const kept = items.filter((item) => !isRemoved(item));
+  // Deleted rows waiting for Undo no longer count as unread here.
+  const removedUnread = items.filter((item) => item.isUnread && isRemoved(item)).length;
   const unreadCount =
     preview === 'default'
-      ? (unread.data ?? items.filter((item) => item.isUnread).length)
-      : items.filter((item) => item.isUnread).length;
-  const visible = items.filter((item) => matchesFilter(item, filter));
+      ? Math.max(0, (unread.data ?? kept.filter((item) => item.isUnread).length) - removedUnread)
+      : kept.filter((item) => item.isUnread).length;
+  // Deleted rows stay in place (folded) so Undo can unfold them where they were.
+  const shown = items.filter((item) => matchesFilter(item, filter));
+  const visible = shown.filter((item) => !isRemoved(item));
 
   const open = (item: NotificationView) => {
     if (item.isUnread) markRead.mutate([item.id]);
     onOpened?.();
+  };
+
+  const remove = (item: NotificationView) => {
+    const index = visible.findIndex((entry) => entry.id === item.id);
+    const neighbour = visible[index + 1] ?? visible[index - 1];
+    deleteNotification(item);
+    // The row folds away: focus moves to the next one, or to the filters when none is left.
+    requestAnimationFrame(() => {
+      const root = rootRef.current;
+      const target = neighbour
+        ? root?.querySelector<HTMLElement>(notificationRowSelector(neighbour.id))
+        : root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      target?.focus();
+    });
   };
 
   const isLoading = preview === 'loading' || (preview === 'default' && feed.isPending);
@@ -72,7 +98,7 @@ export function NotificationsList({
     if (isError)
       return <ListError onRetry={() => void feed.refetch()} isRetrying={feed.isFetching} />;
     if (isLoading) return <ListSkeleton rows={variant === 'panel' ? 4 : 6} />;
-    if (items.length === 0) return <ListEmpty variant={variant} />;
+    if (kept.length === 0) return <ListEmpty variant={variant} />;
     if (visible.length === 0) {
       return (
         <p className="animate-fade-in px-5 py-10 text-center text-body-sm text-fg-tertiary">
@@ -82,21 +108,32 @@ export function NotificationsList({
     }
     const rows = (list: NotificationView[]) =>
       list.map((item) => (
-        <NotificationRow key={item.id} item={item} now={now} onOpen={open} density={variant} />
+        <NotificationRow
+          key={item.id}
+          item={item}
+          now={now}
+          onOpen={open}
+          density={variant}
+          onDelete={preview === 'default' ? remove : undefined}
+          isRemoved={isRemoved(item)}
+        />
       ));
     return (
       <div className="animate-fade-in">
         {variant === 'page' ? (
-          groupByDay(visible, now).map(({ group, items: groupItems }) => (
-            <section key={group} aria-label={t(`days.${group}`)}>
-              <h3 className="border-b border-line bg-canvas px-5 py-2 text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-tertiary uppercase">
-                {t(`days.${group}`)}
-              </h3>
-              <ul>{rows(groupItems)}</ul>
-            </section>
-          ))
+          groupByDay(shown, now)
+            // A day whose every row is deleted loses its heading too.
+            .filter(({ items: groupItems }) => groupItems.some((item) => !isRemoved(item)))
+            .map(({ group, items: groupItems }) => (
+              <section key={group} aria-label={t(`days.${group}`)}>
+                <h3 className="border-b border-line bg-canvas px-5 py-2 text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-tertiary uppercase">
+                  {t(`days.${group}`)}
+                </h3>
+                <ul>{rows(groupItems)}</ul>
+              </section>
+            ))
         ) : (
-          <ul>{rows(visible)}</ul>
+          <ul>{rows(shown)}</ul>
         )}
         {feed.hasNextPage ? (
           <LoadMore
@@ -110,7 +147,7 @@ export function NotificationsList({
   })();
 
   return (
-    <div className={cn('flex min-h-0 flex-col', className)}>
+    <div ref={rootRef} className={cn('flex min-h-0 flex-col', className)}>
       <FilterTabs
         filters={variant === 'panel' ? PANEL_FILTERS : PAGE_FILTERS}
         value={filter}

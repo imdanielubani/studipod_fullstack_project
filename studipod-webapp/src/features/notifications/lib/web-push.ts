@@ -99,12 +99,81 @@ export async function turnOffPush(api: NotificationsApi): Promise<void> {
 
 /**
  * Hands this browser's subscription to the API again (it may have been removed after the push
- * service reported it expired, or the worker renewed it while no page was open).
+ * service reported it expired, the worker renewed it while no page was open, or it was saved
+ * before the API linked subscriptions to the sign-in). True when one was sent.
  */
-export async function resyncPush(api: NotificationsApi): Promise<void> {
+export async function resyncPush(api: NotificationsApi): Promise<boolean> {
   const worker = await registration();
-  if (!worker || Notification.permission !== 'granted') return;
+  if (!worker || Notification.permission !== 'granted') return false;
   const subscription = await worker.pushManager.getSubscription();
   const body = subscription ? subscriptionBody(subscription) : null;
-  if (body) await api.subscribePush(body);
+  if (!body) return false;
+  await api.subscribePush(body);
+  return true;
+}
+
+/** This browser's push endpoint, or null without a subscription (or push APIs). */
+export async function thisBrowserEndpoint(): Promise<string | null> {
+  const worker = await registration();
+  try {
+    return (await worker?.pushManager.getSubscription())?.endpoint ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Log out: this browser stops getting push for the account. The API forgets the
+ * subscription (while the access token still works) and the browser drops it, both at once.
+ * Never throws: a failure here must not keep anyone signed in.
+ */
+export async function forgetThisBrowserPush(api: NotificationsApi | null): Promise<void> {
+  const worker = await registration();
+  let subscription: PushSubscription | null = null;
+  try {
+    subscription = (await worker?.pushManager.getSubscription()) ?? null;
+  } catch {
+    subscription = null;
+  }
+  if (!subscription) return;
+  const { endpoint } = subscription;
+  await Promise.allSettled([
+    api ? api.unsubscribePush(endpoint) : Promise.resolve(),
+    subscription.unsubscribe(),
+  ]);
+}
+
+/** This browser has no push subscription to send a test to. */
+export class NoPushSubscriptionError extends Error {
+  constructor() {
+    super('This browser has no push subscription');
+    this.name = 'NoPushSubscriptionError';
+  }
+}
+
+/** Sends the test notification to this browser. Rejects with the API's error. */
+export async function sendTestPush(api: NotificationsApi): Promise<{ sent: number }> {
+  const endpoint = await thisBrowserEndpoint();
+  if (!endpoint) throw new NoPushSubscriptionError();
+  return api.sendTestPush(endpoint);
+}
+
+/**
+ * Where the service worker finds the API's public key when the browser renews a subscription
+ * (`pushsubscriptionchange`) while no page is open. The key is public; nothing else is kept.
+ */
+export const PUSH_KEY_CACHE = 'studipod-push';
+export const PUSH_KEY_PATH = '/__studipod/push-public-key';
+
+export async function rememberPushKey(publicKey: string): Promise<void> {
+  try {
+    if (typeof caches === 'undefined') return;
+    const cache = await caches.open(PUSH_KEY_CACHE);
+    await cache.put(
+      PUSH_KEY_PATH,
+      new Response(publicKey, { headers: { 'content-type': 'text/plain' } }),
+    );
+  } catch {
+    // Storage blocked: the worker then reuses the key of the subscription it replaces.
+  }
 }

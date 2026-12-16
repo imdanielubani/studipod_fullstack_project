@@ -1,7 +1,6 @@
 import type { PushView } from '@/features/notifications/components/push-channel';
 
 import type { InstallPlatform } from './install-state';
-import { isSnoozed, type PromptMemory } from './prompt-memory';
 
 /**
  * Which banners invite the candidate to install StudiPod and to turn on push. Both show as
@@ -18,17 +17,17 @@ export type InstallInput = {
   platform: InstallPlatform;
   /** A captured `beforeinstallprompt` is waiting. */
   hasInstallPrompt: boolean;
-  memory: PromptMemory;
-  now: number;
+  /** Put away with Not now or close during this visit. */
+  isDismissed: boolean;
 };
 
 /**
  * Install banner: never once installed; the browser's prompt where one was captured
  * (Android and desktop Chromium); the steps in Safari on iPhone and iPad; nothing in other
- * browsers. Not now keeps it away for 30 days, and after the second it stops.
+ * browsers. Not now (or close) puts it away until the app is next opened.
  */
 export function installVariantFor(input: InstallInput): InstallVariant | null {
-  if (input.isInstalled || isSnoozed(input.memory.install, 'install', input.now)) return null;
+  if (input.isInstalled || input.isDismissed) return null;
   if (input.hasInstallPrompt) return 'prompt';
   return input.platform === 'iosSafari' ? 'iosSteps' : null;
 }
@@ -38,21 +37,20 @@ export type PushInput = {
   pushView: PushView | null;
   isInstalled: boolean;
   platform: InstallPlatform;
-  memory: PromptMemory;
-  now: number;
+  /** Put away with Not now or close during this visit. */
+  isDismissed: boolean;
 };
 
 /**
  * Push banner, from the first open (installed app or browser tab): whenever push is set up on
  * the API and this browser could turn it on but hasn't (`off`). Never in an iPhone or iPad
  * browser tab, where push only works in the Home Screen app (the install banner covers it).
- * Not now keeps it away for 14 days, and after the third it stops (Settings › Notifications
- * still has Turn on).
+ * Not now (or close) puts it away until the app is next opened (Settings › Notifications
+ * still has Turn on). Installing StudiPod in this visit brings it straight back.
  */
 export function isPushEligible(input: PushInput): boolean {
-  if (input.pushView !== 'off') return false;
-  if (!input.isInstalled && input.platform !== 'other') return false;
-  return !isSnoozed(input.memory.push, 'push', input.now);
+  if (input.pushView !== 'off' || input.isDismissed) return false;
+  return input.isInstalled || input.platform === 'other';
 }
 
 export type ChoiceInput = {

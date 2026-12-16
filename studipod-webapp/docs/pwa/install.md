@@ -42,8 +42,10 @@ apply, both show: push first, then install. Each leaves on its own.
 | Safari on iPhone or iPad (no prompt event)   | Steps: tap Share, then Add to Home Screen, with the icons; Got it and Not now |
 | Any other browser (Firefox, iOS Chrome, …)   | Nothing                                                                       |
 
-Not now, Got it, or closing the browser's install prompt hide it for **30 days**; after the
-**second** time it stops for good. Accepting shows "StudiPod is installed".
+Not now, Got it, the close (X) button, or closing the browser's install prompt hide it
+**until the app is next opened** (no waiting period, no limit). Accepting shows "StudiPod is
+installed", and the **Turn on notifications** card shows straight away in the same visit
+(even if Not now put it away earlier in this visit) when push is off here.
 
 ### Turn on notifications
 
@@ -54,31 +56,48 @@ Settings › Notifications (its own Turn on is there).
 
 - **Installed app:** from the first open.
 - **Browser tab:** from the first open too (no conversation or session needed).
+- **Just installed in this tab** (Android, desktop): straight away, in the same visit.
 - **iPhone or iPad browser tab:** never (web push needs the Home Screen app there); the
   install card's steps say notifications need it.
 
 Turn on calls `turnOnPush` from the click (browsers need a user gesture for the permission
 prompt):
 
-| Result                  | What happens                                                                                                                      |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `on`                    | "Notifications are on" toast; the card leaves                                                                                     |
-| `blocked`               | The card turns into short help on allowing notifications in the site settings, with a link to Settings › Notifications and Got it |
-| `dismissed`             | Treated like Not now                                                                                                              |
-| `failed`, `unsupported` | "We couldn’t turn on notifications" toast; the card stays                                                                         |
+| Result                  | What happens                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `on`                    | "Notifications are on" toast; the card leaves                                                                      |
+| `blocked`               | The card turns into help with steps for this browser (below), a link to Settings › Notifications, Got it and close |
+| `dismissed`             | Treated like Not now                                                                                               |
+| `failed`, `unsupported` | "We couldn’t turn on notifications" toast; the card stays                                                          |
 
 The browser's push state is shared through the query cache
 (`notificationsKeys.browserPush`), so Settings › Notifications and the bell's page update
 too; the preferences are loaded again after Turn on.
 
-Not now hides it for **14 days**; after the **third** it stops (Settings › Notifications
-still has Turn on).
+Not now or the close (X) button hide it **until the app is next opened**, however often
+(Settings › Notifications still has Turn on).
+
+### Blocked help: steps per browser
+
+`blockedHelpPlatformOf` (`lib/blocked-help.ts`) reads the User-Agent only to pick the steps;
+each ends with "Then choose Turn on in Settings › Notifications."
+
+| Browser                               | Steps                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Android Chrome (tab or installed app) | The icon beside the address › Permissions (installed: press and hold the icon › App info); Allow |
+| iPhone and iPad (Home Screen app)     | Settings app › Notifications › StudiPod › Allow Notifications                                    |
+| Desktop Chrome and Edge               | The icon beside the address › Site settings; Allow, then reload                                  |
+| Firefox                               | The icon beside the address; remove Blocked next to Send notifications, then reload              |
+| Safari on Mac                         | Safari › Settings › Websites › Notifications (Dock app: System Settings › Notifications); Allow  |
+| Anything else                         | The site settings from the icon beside the address, or the app's settings; Allow                 |
 
 ## What is remembered
 
-`localStorage` key `studipod.prompts.<candidate id>` (per device, nothing personal):
-`firstSeenAt`, `momentAt`, and for `push` and `install` a Not now `count` and `lastAt`
-timestamp. Stored values are validated when read; broken data starts again.
+`sessionStorage` key `studipod.prompts.dismissed.<candidate id>`: `{ push, install }`, true
+when put away in this visit. A reload keeps it; a new tab, window or launch of the installed
+app starts with nothing put away. Nothing personal is stored, and values are validated when
+read. The day-based memory older versions kept in `localStorage`
+(`studipod.prompts.<candidate id>`) is removed when read.
 
 ## Copy
 
@@ -89,8 +108,9 @@ timestamp. Stored values are validated when read; broken data starts again.
   "Choose Add to Home Screen, then open StudiPod from there." / Got it, Not now.
 - Push: "Turn on notifications" / "Get told when a partner messages you or a session is about
   to start." / Turn on, Not now.
-- Blocked: "Notifications are blocked" / how to allow them in the site settings /
-  Notification settings, Got it.
+- Blocked: "Notifications are blocked" / "Your browser is blocking notifications from
+  StudiPod. To allow them:" / the steps for this browser / Notification settings, Got it.
+- Every card has a close (X) button named "Close" (described by the card's title).
 
 ## Design and accessibility
 
@@ -101,4 +121,6 @@ buttons under the text; from 640px they sit at the end of the row. Each card is 
 `role="region"` labelled by its title, never takes focus when it appears (and never
 focuses a field), and rises in with `animate-enter` and leaves with `animate-leave`
 (160ms); with reduced motion both are plain fades. When the blocked help replaces the card,
-focus moves to its Got it button so keyboard users are not left on a removed button.
+focus moves to its Got it button so keyboard users are not left on a removed button. The
+close (X) button sits in the top corner (36px target, focus ring), and the card keeps room for
+it at 390, 834 and 1440px.

@@ -28,10 +28,13 @@ export function createUnavailableNotificationsApi(): NotificationsApi {
     list: unavailable,
     unreadCount: unavailable,
     markRead: unavailable,
+    remove: unavailable,
+    clear: unavailable,
     preferences: unavailable,
     updatePreferences: unavailable,
     subscribePush: unavailable,
     unsubscribePush: unavailable,
+    sendTestPush: unavailable,
   };
 }
 

@@ -29,10 +29,13 @@ const api = {
   list: vi.fn<NotificationsApi['list']>(),
   unreadCount: vi.fn<NotificationsApi['unreadCount']>(),
   markRead: vi.fn<NotificationsApi['markRead']>(),
+  remove: vi.fn<NotificationsApi['remove']>(),
+  clear: vi.fn<NotificationsApi['clear']>(),
   preferences: vi.fn<NotificationsApi['preferences']>(),
   updatePreferences: vi.fn<NotificationsApi['updatePreferences']>(),
   subscribePush: vi.fn<NotificationsApi['subscribePush']>(),
   unsubscribePush: vi.fn<NotificationsApi['unsubscribePush']>(),
+  sendTestPush: vi.fn<NotificationsApi['sendTestPush']>(),
 } satisfies NotificationsApi;
 
 vi.mock('@/features/notifications/api', async (importOriginal) => ({

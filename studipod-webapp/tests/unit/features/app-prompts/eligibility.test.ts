@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { blockedHelpPlatformOf } from '@/features/app-prompts/lib/blocked-help';
 import {
   chooseAppPrompts,
   installVariantFor,
@@ -7,28 +8,22 @@ import {
   type PushInput,
 } from '@/features/app-prompts/lib/eligibility';
 import {
-  freshMemory,
-  isSnoozed,
-  loadMemory,
-  parseMemory,
-  promptMemoryKey,
-  SNOOZE_RULES,
-  withSnooze,
-  type PromptMemory,
+  dismissedKey,
+  legacyMemoryKey,
+  loadDismissed,
+  NOTHING_DISMISSED,
+  parseDismissed,
+  saveDismissed,
+  withDismissed,
 } from '@/features/app-prompts/lib/prompt-memory';
-
-const DAY = 24 * 60 * 60 * 1000;
-const NOW = 1_800_000_000_000;
-/** Someone who first opened the app a week ago. */
-const SETTLED: PromptMemory = freshMemory(NOW - 7 * DAY);
+import { resetPromptStore, usePromptStore } from '@/features/app-prompts/lib/prompt-store';
 
 function push(overrides: Partial<PushInput> = {}): PushInput {
   return {
     pushView: 'off',
     isInstalled: false,
     platform: 'other',
-    memory: SETTLED,
-    now: NOW,
+    isDismissed: false,
     ...overrides,
   };
 }
@@ -47,9 +42,8 @@ describe('push banner eligibility', () => {
   });
 
   it('asks from the very first open, in the installed app and in a browser tab', () => {
-    const firstOpen = freshMemory(NOW);
-    expect(isPushEligible(push({ isInstalled: true, memory: firstOpen }))).toBe(true);
-    expect(isPushEligible(push({ isInstalled: false, memory: firstOpen }))).toBe(true);
+    expect(isPushEligible(push({ isInstalled: true }))).toBe(true);
+    expect(isPushEligible(push({ isInstalled: false }))).toBe(true);
   });
 
   it('never asks in an iPhone or iPad browser tab, but does in the Home Screen app', () => {
@@ -58,19 +52,10 @@ describe('push banner eligibility', () => {
     expect(isPushEligible(push({ platform: 'iosSafari', isInstalled: true }))).toBe(true);
   });
 
-  it('hides for 14 days after Not now', () => {
-    const memory = withSnooze(SETTLED, 'push', NOW);
-    expect(isPushEligible(push({ memory, now: NOW + 13 * DAY }))).toBe(false);
-    expect(isPushEligible(push({ memory, now: NOW + 14 * DAY }))).toBe(true);
-  });
-
-  it('stops after the third Not now', () => {
-    let memory = SETTLED;
-    for (let strike = 0; strike < 3; strike += 1) memory = withSnooze(memory, 'push', NOW);
-    expect(memory.push.count).toBe(3);
-    expect(isPushEligible(push({ memory, now: NOW + 365 * DAY }))).toBe(false);
-    const twice = withSnooze(withSnooze(SETTLED, 'push', NOW), 'push', NOW);
-    expect(isPushEligible(push({ memory: twice, now: NOW + 15 * DAY }))).toBe(true);
+  it('hides after Not now for this visit only, with no limit on how often', () => {
+    expect(isPushEligible(push({ isDismissed: true }))).toBe(false);
+    // The next open starts with nothing dismissed, however many times it was put away before.
+    expect(isPushEligible(push({ isDismissed: false }))).toBe(true);
   });
 });
 
@@ -79,8 +64,7 @@ describe('install banner', () => {
     isInstalled: false,
     platform: 'other' as const,
     hasInstallPrompt: true,
-    memory: SETTLED,
-    now: NOW,
+    isDismissed: false,
   };
 
   it('offers the browser prompt where one was captured', () => {
@@ -102,12 +86,9 @@ describe('install banner', () => {
     expect(installVariantFor({ ...base, isInstalled: true, platform: 'iosSafari' })).toBeNull();
   });
 
-  it('hides for 30 days after Not now, and stops after the second', () => {
-    const once = withSnooze(SETTLED, 'install', NOW);
-    expect(installVariantFor({ ...base, memory: once, now: NOW + 29 * DAY })).toBeNull();
-    expect(installVariantFor({ ...base, memory: once, now: NOW + 30 * DAY })).toBe('prompt');
-    const twice = withSnooze(once, 'install', NOW);
-    expect(installVariantFor({ ...base, memory: twice, now: NOW + 365 * DAY })).toBeNull();
+  it('hides after Not now for this visit only', () => {
+    expect(installVariantFor({ ...base, isDismissed: true })).toBeNull();
+    expect(installVariantFor({ ...base, isDismissed: false })).toBe('prompt');
   });
 });
 
@@ -129,36 +110,81 @@ describe('choosing banners', () => {
   });
 });
 
-describe('prompt memory', () => {
-  it('starts on the first visit and keeps it per candidate', () => {
-    window.localStorage.clear();
-    const first = loadMemory('c1', NOW);
-    expect(first).toEqual(freshMemory(NOW));
-    expect(loadMemory('c1', NOW + DAY).firstSeenAt).toBe(NOW);
-    expect(loadMemory('c2', NOW + DAY).firstSeenAt).toBe(NOW + DAY);
-    expect(window.localStorage.getItem(promptMemoryKey('c1'))).toContain(String(NOW));
+describe('Not now memory (this visit only)', () => {
+  it('keeps choices for this visit in session storage, per candidate', () => {
+    window.sessionStorage.clear();
+    expect(loadDismissed('c1')).toEqual(NOTHING_DISMISSED);
+    saveDismissed('c1', withDismissed(NOTHING_DISMISSED, 'push'));
+    expect(loadDismissed('c1')).toEqual({ push: true, install: false });
+    expect(loadDismissed('c2')).toEqual(NOTHING_DISMISSED);
+    expect(window.sessionStorage.getItem(dismissedKey('c1'))).toBe(
+      JSON.stringify({ push: true, install: false }),
+    );
+    expect(window.localStorage.getItem(dismissedKey('c1'))).toBeNull();
+  });
+
+  it('removes the day-based memory older versions kept', () => {
+    window.sessionStorage.clear();
+    window.localStorage.setItem(
+      legacyMemoryKey('c1'),
+      JSON.stringify({ firstSeenAt: 1, push: { count: 3, lastAt: 1 } }),
+    );
+    expect(loadDismissed('c1').push).toBe(false);
+    expect(window.localStorage.getItem(legacyMemoryKey('c1'))).toBeNull();
   });
 
   it('ignores broken or edited storage', () => {
-    expect(parseMemory(null)).toBeNull();
-    expect(parseMemory('not json')).toBeNull();
-    expect(parseMemory('[]')).toBeNull();
-    expect(parseMemory(JSON.stringify({ firstSeenAt: 'soon' }))).toBeNull();
-    expect(
-      parseMemory(JSON.stringify({ firstSeenAt: 5, push: { count: -1, lastAt: 'x' }, install: 7 })),
-    ).toEqual({
-      firstSeenAt: 5,
-      momentAt: null,
-      push: { count: 0, lastAt: null },
-      install: { count: 0, lastAt: null },
+    expect(parseDismissed(null)).toEqual(NOTHING_DISMISSED);
+    expect(parseDismissed('not json')).toEqual(NOTHING_DISMISSED);
+    expect(parseDismissed('[]')).toEqual(NOTHING_DISMISSED);
+    expect(parseDismissed(JSON.stringify({ push: 'yes', install: true }))).toEqual({
+      push: false,
+      install: true,
     });
   });
 
-  it('counts each banner on its own', () => {
-    const memory = withSnooze(SETTLED, 'install', NOW);
-    expect(isSnoozed(memory.install, 'install', NOW)).toBe(true);
-    expect(isSnoozed(memory.push, 'push', NOW)).toBe(false);
-    expect(SNOOZE_RULES.push.maxCount).toBe(3);
-    expect(SNOOZE_RULES.install.maxCount).toBe(2);
+  it('puts a banner away and brings it back (after installing)', () => {
+    window.sessionStorage.clear();
+    resetPromptStore();
+    const store = usePromptStore.getState();
+    store.load('c1');
+    store.setDismissed('c1', 'push', true);
+    expect(usePromptStore.getState().dismissed.c1).toEqual({ push: true, install: false });
+    usePromptStore.getState().setDismissed('c1', 'push', false);
+    expect(usePromptStore.getState().dismissed.c1).toEqual(NOTHING_DISMISSED);
+    expect(withDismissed(NOTHING_DISMISSED, 'install', false)).toBe(NOTHING_DISMISSED);
+  });
+});
+
+describe('blocked help steps', () => {
+  const agents = {
+    androidChrome:
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    iPhone:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+    desktopChrome:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+    firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    macSafari:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+  };
+
+  it.each([
+    [agents.androidChrome, 0, 'androidChrome'],
+    [agents.iPhone, 5, 'iosHomeScreen'],
+    // iPadOS asks for desktop sites and reports a Mac with a touch screen.
+    [agents.macSafari, 5, 'iosHomeScreen'],
+    [agents.desktopChrome, 0, 'desktopChromium'],
+    [agents.edge, 0, 'desktopChromium'],
+    [agents.firefox, 0, 'firefox'],
+    [agents.macSafari, 0, 'macSafari'],
+    ['SomethingElse/1.0', 0, 'other'],
+  ] as const)('%s → %s', (userAgent, maxTouchPoints, expected) => {
+    expect(blockedHelpPlatformOf({ userAgent, maxTouchPoints })).toBe(expected);
+  });
+
+  it('falls back to general steps without a browser', () => {
+    expect(blockedHelpPlatformOf(undefined)).toBe('other');
   });
 });
