@@ -341,11 +341,13 @@ describe('Notification preferences', () => {
     expect(data<Preferences>(response)).toEqual({
       groups: [
         { group: 'messages', email: true, push: true, canChange: true },
+        { group: 'groups', email: true, push: true, canChange: true },
         { group: 'sessions', email: true, push: true, canChange: true },
         { group: 'partners', email: true, push: true, canChange: true },
         { group: 'reminders', email: true, push: true, canChange: true },
         { group: 'announcements', email: true, push: true, canChange: true },
         { group: 'account', email: true, push: true, canChange: false },
+        { group: 'updates', email: true, push: true, canChange: true },
       ],
       quietHours: null,
       push: { isAvailable: false, publicKey: null },

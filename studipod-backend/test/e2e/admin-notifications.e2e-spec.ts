@@ -536,6 +536,72 @@ describe('Admin reminder rules', () => {
   });
 });
 
+describe('Admin reminder rules: getting started and updates', () => {
+  it('returns the defaults: everything on, new people by email and push digests off', async () => {
+    const rules = data<Record<string, Record<string, unknown>>>(
+      await call('GET', `${BASE}/reminder-rules`, token),
+    );
+    expect(rules.setup).toEqual({
+      finishSetup: true,
+      finishSetupFirstHours: 24,
+      finishSetupSecondDays: 3,
+      examCountdown: true,
+      availabilityNudge: true,
+      availabilityFirstDays: 2,
+      availabilitySecondDays: 7,
+      sendAtHour: 9,
+      updatedAt: null,
+      updatedBy: null,
+    });
+    expect(rules.digests).toMatchObject({
+      newPeople: true,
+      newPeopleEmail: false,
+      newExams: true,
+      newExamsPush: false,
+      weeklySummary: true,
+      weeklySummaryPush: false,
+    });
+  });
+
+  it('changes them without a reason and checks ranges and order', async () => {
+    const saved = await call('PUT', `${BASE}/reminder-rules/setup`, token, {
+      settings: { finishSetupFirstHours: 48, finishSetupSecondDays: 5, sendAtHour: 8 },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(data<{ setup: Record<string, unknown> }>(saved).setup).toMatchObject({
+      finishSetupFirstHours: 48,
+      finishSetupSecondDays: 5,
+      sendAtHour: 8,
+      updatedBy: { name: 'Daniel Ubani' },
+    });
+    const store = t.app.get(NotificationSettingsStore, { strict: false });
+    expect((await store.rules()).setup.sendAtHour).toBe(8);
+
+    const order = await call('PUT', `${BASE}/reminder-rules/setup`, token, {
+      settings: { availabilityFirstDays: 7, availabilitySecondDays: 3 },
+    });
+    expect(order.statusCode).toBe(400);
+    expect(errorOf(order)).toMatchObject({
+      code: 'notifications.reminder_order',
+      meta: { field: 'availabilitySecondDays' },
+    });
+
+    const range = await call('PUT', `${BASE}/reminder-rules/setup`, token, {
+      settings: { sendAtHour: 3 },
+    });
+    expect(errorOf(range).details?.[0]?.field).toBe('settings.sendAtHour');
+
+    const digests = await call('PUT', `${BASE}/reminder-rules/digests`, token, {
+      settings: { newPeopleEmail: true, weeklySummary: false },
+    });
+    expect(data<{ digests: Record<string, unknown> }>(digests).digests).toMatchObject({
+      newPeopleEmail: true,
+      weeklySummary: false,
+      newExams: true,
+    });
+  });
+});
+
 describe('Admin notifications permissions', () => {
   it('lets notifications.view read but not change, and refuses everyone else', async () => {
     const role = await roleWith('notification-viewer', ['notifications.view']);

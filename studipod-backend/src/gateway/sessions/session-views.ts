@@ -17,6 +17,11 @@ import {
   type Visibility,
 } from '../../modules/bookings/bookings.constants';
 import type { SessionRecord, SeatRecord } from '../../modules/bookings/bookings-store.service';
+import {
+  feedbackSummary,
+  type FeedbackSummary,
+  type GivenFeedback,
+} from '../../modules/feedback/feedback-rules';
 import { joinOpensAt, noShowOpensAt, phaseOf } from '../../modules/bookings/session-rules';
 import { fullName, type CandidateAnswers } from '../../modules/matching/matching-pool.service';
 import { cityOf, initialsOf, professionOf } from '../partners/partner-views';
@@ -82,6 +87,8 @@ export interface SessionView {
   readonly joinOpensAt: string;
   readonly canMarkNoShowAt: string;
   readonly dispute: { readonly status: 'open' | 'upheld' | 'reversed' } | null;
+  /** "Rate" (open), the rating given, or closed; null when feedback doesn't apply. */
+  readonly feedback: FeedbackSummary | null;
   readonly timeline: readonly TimelineStepView[];
 }
 
@@ -95,6 +102,8 @@ export interface SessionViewContext {
   readonly answers: ReadonlyMap<string, CandidateAnswers>;
   /** The viewer's active partners. */
   readonly partnerIds: ReadonlySet<string>;
+  /** The viewer's own feedback, by session id. */
+  readonly feedback?: ReadonlyMap<string, GivenFeedback>;
   photoUrl(key: string | null): string | null;
 }
 
@@ -205,6 +214,12 @@ export function sessionView(session: SessionRecord, ctx: SessionViewContext): Se
     joinOpensAt: joinOpensAt(session.startsAt, ctx.settings).toISOString(),
     canMarkNoShowAt: noShowOpensAt(session.startsAt, ctx.settings).toISOString(),
     dispute: disputeOf(session, me),
+    feedback: feedbackSummary(
+      session,
+      ctx.viewerId,
+      ctx.feedback?.get(session.id) ?? null,
+      ctx.now,
+    ),
     timeline: timeline(session, ctx.viewerId),
   };
 }

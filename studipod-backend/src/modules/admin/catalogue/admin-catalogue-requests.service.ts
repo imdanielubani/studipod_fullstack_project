@@ -17,6 +17,7 @@ import { EmailService } from '../../email/email.service';
 import type { TemplateData } from '../../email/content/template-definition';
 import type { EmailTemplateKey } from '../../email/content/template-registry';
 import { EmailContentService } from '../../email/email-content.service';
+import { NotificationEvents } from '../../notifications/notification-events.service';
 import type { AuthenticatedAdministrator } from '../../authentication/admin/admin-session.service';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { AdminCatalogueListsService } from './admin-catalogue-lists.service';
@@ -90,6 +91,7 @@ export class AdminCatalogueRequestsService {
     private readonly audit: AuditLogService,
     private readonly mailer: EmailService,
     private readonly content: EmailContentService,
+    private readonly events: NotificationEvents,
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
   ) {}
 
@@ -259,6 +261,9 @@ export class AdminCatalogueRequestsService {
       const reason = DECLINE_REASON_TEXT[input.reason];
       this.inBackground(id, () =>
         this.forEachAsker(id, (asker) => {
+          if (updated.type === CatalogueRequestType.EXAM) {
+            void this.events.examRequestResolved(asker.userId, id, 'declined');
+          }
           this.send('candidate.request-declined', asker, {
             asked: updated.name,
             reason,
@@ -344,6 +349,9 @@ export class AdminCatalogueRequestsService {
     this.inBackground(request.id, () =>
       this.forEachAsker(request.id, async (asker) => {
         const given = await applyRequestResult(this.prisma, result, asker.userId);
+        if (notify && kind === 'exam') {
+          await this.events.examRequestResolved(asker.userId, request.id, 'added');
+        }
         if (notify) {
           this.send(matched ? 'candidate.request-matched' : 'candidate.request-added', asker, {
             asked: request.name,

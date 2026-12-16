@@ -18,6 +18,7 @@ import {
 import type { PersonRecord, SessionRecord } from '../../bookings/bookings-store.service';
 import { phaseOf } from '../../bookings/session-rules';
 import { fullName, maskEmail } from '../users/admin-users-present';
+import type { AdminSessionFeedback } from './admin-session-feedback';
 
 // What admin Bookings returns. Candidates' cancellation messages never appear here.
 
@@ -111,6 +112,8 @@ export interface AdminSessionDetail extends AdminSession {
   readonly timeline: readonly AdminTimelineStep[];
   readonly reschedules: readonly AdminReschedule[];
   readonly dispute: AdminDispute | null;
+  /** Each participant's feedback, comments included (private to StudiPod, not to admins). */
+  readonly feedback: readonly AdminSessionFeedback[];
 }
 
 export interface AdminViewContext {
@@ -283,6 +286,7 @@ export function adminDispute(
 export function adminSessionDetail(
   session: SessionRecord,
   ctx: AdminViewContext,
+  feedback: readonly AdminSessionFeedback[] = [],
 ): AdminSessionDetail {
   const latest = [...session.disputes].sort(
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
@@ -292,5 +296,6 @@ export function adminSessionDetail(
     timeline: timelineOf(session),
     reschedules: reschedulesOf(session, ctx),
     dispute: latest ? adminDispute(latest, session, ctx) : null,
+    feedback,
   };
 }

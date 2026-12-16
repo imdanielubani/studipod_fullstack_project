@@ -240,6 +240,14 @@ class ReplyDoc {
   @ApiProperty({ example: false }) isDeleted!: boolean;
 }
 
+class MentionDoc {
+  @ApiProperty({ example: ID }) userId!: string;
+  @ApiProperty({ example: 'Sarah Okafor', description: 'Their full name, as written after "@".' })
+  name!: string;
+  @ApiProperty({ example: false, description: 'The candidate reading is the one mentioned.' })
+  isMe!: boolean;
+}
+
 class ReactionDoc {
   @ApiProperty({ enum: MESSAGING_RULES.reactions, example: '👍' }) emoji!: string;
   @ApiProperty({ example: 1 }) count!: number;
@@ -296,6 +304,12 @@ export class MessageDoc {
     description: 'Emojis on it, in the order they are offered. Empty when removed or deleted.',
   })
   reactions!: ReactionDoc[];
+  @ApiProperty({
+    type: [MentionDoc],
+    description:
+      'People mentioned with "@Full Name" in a study group’s chat, in the order they were stored. The app highlights "@" plus each name in the text. Empty in one-to-one conversations and when removed or deleted.',
+  })
+  mentions!: MentionDoc[];
   @ApiProperty({
     example: false,
     description:

@@ -26,6 +26,7 @@ import {
   spotsLeft,
 } from '../../modules/groups/group-rules';
 import type { InviteSkipReason } from '../../modules/groups/groups.constants';
+import { EventNotifications } from '../../modules/notifications/event-notifications.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { ChangeRoleDto, InviteToGroupDto, TransferGroupDto } from './dto/groups.dto';
 import {
@@ -71,6 +72,7 @@ export class GroupMembersService {
     private readonly storage: ObjectStorage,
     private readonly events: NotificationEvents,
     private readonly groups: GroupsService,
+    private readonly notices: EventNotifications,
   ) {}
 
   /** Invitations waiting for the candidate's answer (active groups only), newest first. */
@@ -216,6 +218,12 @@ export class GroupMembersService {
       });
     });
     this.events.groupChanged(members, group.conversationId);
+    await this.notices.groupMemberChanged({
+      key: 'group.removed',
+      groupId,
+      userId: memberId,
+      actorId: userId,
+    });
   }
 
   /**
@@ -231,7 +239,7 @@ export class GroupMembersService {
     const group = await loadGroup(this.prisma, userId, groupId);
     requireMember(group);
     requireActive(group);
-    await this.prisma.$transaction(async (tx) => {
+    const before = await this.prisma.$transaction(async (tx) => {
       await this.lockActive(tx, groupId);
       const [actor, target] = await Promise.all([
         roleIn(tx, groupId, userId),
@@ -246,8 +254,17 @@ export class GroupMembersService {
       });
       if (count === 0) throw notAllowed();
       if (body.role === 'member') await cancelInvitationsFromIn(tx, groupId, memberId, new Date());
+      return ROLE_TO_API[target];
     });
     await this.groups.tellMembers(group);
+    if (before !== body.role) {
+      await this.notices.groupMemberChanged({
+        key: body.role === 'moderator' ? 'group.made-moderator' : 'group.no-longer-moderator',
+        groupId,
+        userId: memberId,
+        actorId: userId,
+      });
+    }
     return this.groups.detail(userId, groupId);
   }
 
@@ -279,6 +296,12 @@ export class GroupMembersService {
       });
     });
     await this.groups.tellMembers(group);
+    await this.notices.groupMemberChanged({
+      key: 'group.made-owner',
+      groupId,
+      userId: body.userId,
+      actorId: userId,
+    });
     return this.groups.detail(userId, groupId);
   }
 

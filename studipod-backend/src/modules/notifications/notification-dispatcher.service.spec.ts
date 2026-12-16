@@ -38,6 +38,7 @@ function setup(
     subscriptions?: (typeof SUBSCRIPTION)[];
     quietHours?: QuietHours | null;
     sendResult?: () => Promise<{ statusCode: number }>;
+    ignoreQuietHours?: boolean;
   } = {},
 ) {
   const sendNotification = jest.fn(
@@ -84,7 +85,15 @@ function setup(
       timeZone: () => Promise.resolve('UTC'),
     } as unknown as NotificationContentService,
     {
-      rules: () => Promise.resolve(REMINDER_RULE_DEFAULTS),
+      rules: () =>
+        Promise.resolve({
+          ...REMINDER_RULE_DEFAULTS,
+          session: {
+            ...REMINDER_RULE_DEFAULTS.session,
+            ignoreQuietHours:
+              options.ignoreQuietHours ?? REMINDER_RULE_DEFAULTS.session.ignoreQuietHours,
+          },
+        }),
       template: () =>
         Promise.resolve({
           title: '{{partnerName}} accepted',
@@ -265,6 +274,29 @@ describe('NotificationDispatcher push', () => {
     const { dispatcher, sendNotification } = setup({ quietHours });
     await dispatcher.deliver({ ...INPUT, key: 'session.reminder' }, false);
     expect(sendNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends "partner waiting" through quiet hours like reminders, or skips it, never later', async () => {
+    const hour = new Date().getUTCHours();
+    const quietHours = {
+      start: `${String(hour).padStart(2, '0')}:00`,
+      end: `${String((hour + 1) % 24).padStart(2, '0')}:00`,
+    };
+    const waiting = { ...INPUT, key: 'session.partner-waiting' };
+    const through = setup({ quietHours, ignoreQuietHours: true });
+    await through.dispatcher.deliver(waiting, false);
+    expect(through.sendNotification).toHaveBeenCalledTimes(1);
+
+    const held = setup({ quietHours, ignoreQuietHours: false });
+    await expect(held.dispatcher.deliver(waiting, false)).resolves.toMatchObject({
+      status: 'skipped',
+    });
+    expect(held.sendNotification).not.toHaveBeenCalled();
+    expect(held.producer.deliver).not.toHaveBeenCalled();
+    expect(held.log.update).toHaveBeenCalledWith('d1', {
+      status: 'skipped',
+      reason: 'quiet-hours',
+    });
   });
 });
 

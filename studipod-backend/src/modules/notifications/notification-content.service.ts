@@ -2,8 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from '../../config/app.config';
 import { PrismaService } from '../../database/prisma.service';
+import { GROUPED_NOTICE_KEYS } from './event-notification-catalogue';
 import { hrefFor, messagePreview, type NotificationData } from './notification-catalogue';
 import { NOTIFICATION_RULES } from './notifications.constants';
+import {
+  loadScheduledLookups,
+  scheduledFields,
+  type ScheduledLookups,
+} from './scheduled-notice-fields';
 
 /** One notification to put into words: its key, who gets it and the ids it carries. */
 export interface ContentItem {
@@ -45,6 +51,8 @@ export interface ContentLookups {
   readonly groups?: ReadonlyMap<string, string>;
   /** Administrator announcements by id: their title and message. */
   readonly announcements?: ReadonlyMap<string, { readonly title: string; readonly body: string }>;
+  /** Exam and exam-request names for scheduled reminders and digests. */
+  readonly scheduled?: ScheduledLookups;
 }
 
 const PERSON_SELECT = {
@@ -170,6 +178,7 @@ export class NotificationContentService {
       timeZones: new Map(onboarding.map((row) => [row.userId, timeZoneOf(row.answers)])),
       groups: new Map(groupRows.map((row) => [row.id, row.name])),
       announcements: new Map(announcementRows.map((row) => [row.id, row])),
+      scheduled: await loadScheduledLookups(this.prisma, items),
     };
   }
 
@@ -219,6 +228,14 @@ export class NotificationContentService {
     }
     const count = item.data.count;
     if (typeof count === 'number' || typeof count === 'string') data.count = String(count);
+    const reaction = str(item.data.reaction);
+    if (reaction) data.reaction = reaction;
+    // Grouped notices name the latest person and how many others: "Sarah Okafor and 2 others".
+    const others = Number(count ?? 1) - 1;
+    if (actor && GROUPED_NOTICE_KEYS.has(item.key) && others > 0) {
+      data.partnerName = `${data.partnerName} and ${others} ${others === 1 ? 'other' : 'others'}`;
+    }
+    Object.assign(data, scheduledFields(item.key, item.data, lookups.scheduled));
     return { data, actor };
   }
 

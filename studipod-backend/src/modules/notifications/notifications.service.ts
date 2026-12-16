@@ -7,6 +7,7 @@ import { findEntry, hrefFor, renderCopy, type NotificationKey } from './notifica
 import { NotificationContentService, fullNameOf } from './notification-content.service';
 import { NotificationDeliveryLog } from './notification-delivery-log';
 import { NotificationSettingsStore } from './notification-settings.store';
+import { NOTIFICATION_RULES as RULES } from './notifications.constants';
 
 export interface NotificationActorView {
   readonly id: string;
@@ -45,8 +46,12 @@ type Data = Record<string, string | number | boolean>;
 
 const MESSAGE_KEY: NotificationKey = 'message.received';
 const GROUP_MESSAGE_KEY: NotificationKey = 'group.message';
+const MENTION_KEY: NotificationKey = 'group.mention';
+const REACTION_KEY: NotificationKey = 'message.reaction';
 /** Notices that stand for a conversation: reading it reads them. */
-const CONVERSATION_KEYS: readonly string[] = [MESSAGE_KEY, GROUP_MESSAGE_KEY];
+const CONVERSATION_KEYS: readonly string[] = [MESSAGE_KEY, GROUP_MESSAGE_KEY, MENTION_KEY];
+/** People named by a grouped notice, newest last; older ones drop off past this. */
+const MAX_GROUPED_ACTORS = 50;
 
 /**
  * In-app notifications (the bell and the Notifications page). Written synchronously by the
@@ -92,7 +97,7 @@ export class NotificationsService {
   async messageReceived(
     userId: string,
     message: { conversationId: string; messageId: string; actorId: string; groupId?: string },
-    key: 'message.received' | 'group.message' = 'message.received',
+    key: 'message.received' | 'group.message' | 'group.mention' = 'message.received',
   ): Promise<CreatedNotification | null> {
     const now = new Date();
     const unread = await this.prisma.notification.findFirst({
@@ -130,6 +135,60 @@ export class NotificationsService {
     return this.announce(userId, row.id, true, false);
   }
 
+  /**
+   * One unread notice per `threadKey` (a group for new members, a message for reactions):
+   * someone else acting adds them to it ("Sarah Okafor and 2 others") and brings it to the
+   * top. `isNew` is true when it was created or its hour had passed, so the caller sends one
+   * push per thread per hour (`groupedNoticeWindowMs`).
+   */
+  async grouped(
+    userId: string,
+    key: NotificationKey,
+    threadKey: string,
+    ref: Data & { readonly actorId: string },
+    now = new Date(),
+  ): Promise<CreatedNotification | null> {
+    const unread = await this.prisma.notification.findFirst({
+      where: { userId, type: key, threadKey, readAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, data: true },
+    });
+    if (unread) {
+      const previous = (unread.data ?? {}) as Data;
+      const actors = mergeActors(previous.actorIds, ref.actorId);
+      const startedAt = Date.parse(String(previous.startedAt ?? ''));
+      const isNewWindow =
+        !Number.isFinite(startedAt) || now.getTime() - startedAt >= RULES.groupedNoticeWindowMs;
+      await this.prisma.notification.update({
+        where: { id: unread.id },
+        data: {
+          data: {
+            ...previous,
+            ...ref,
+            actorIds: actors.join(','),
+            count: actors.length,
+            ...(isNewWindow ? { startedAt: now.toISOString() } : {}),
+          },
+          createdAt: now,
+        },
+      });
+      return this.announce(userId, unread.id, isNewWindow, false);
+    }
+    if (!(await this.enabled(userId, key, ref))) return null;
+    const row = await this.prisma.notification.create({
+      data: {
+        userId,
+        type: key,
+        threadKey,
+        data: { ...ref, actorIds: ref.actorId, count: 1, startedAt: now.toISOString() },
+        createdAt: now,
+      },
+      select: { id: true },
+    });
+    await this.log.open({ key, channel: 'inApp', userId, ref: refOf(ref), status: 'delivered' });
+    return this.announce(userId, row.id, true, false);
+  }
+
   /** Remembers that the unread-message email is planned, so it is planned once until read. */
   async markEmailPlanned(notificationId: string): Promise<void> {
     const row = await this.prisma.notification.findUnique({
@@ -148,9 +207,12 @@ export class NotificationsService {
     const { count } = await this.prisma.notification.updateMany({
       where: {
         userId,
-        type: { in: [...CONVERSATION_KEYS] },
-        threadKey: conversationId,
         readAt: null,
+        OR: [
+          { type: { in: [...CONVERSATION_KEYS] }, threadKey: conversationId },
+          // Reactions are grouped per message; they carry their conversation.
+          { type: REACTION_KEY, data: { path: ['conversationId'], equals: conversationId } },
+        ],
       },
       data: { readAt: new Date() },
     });
@@ -299,6 +361,12 @@ export class NotificationsService {
     this.realtime.notificationCreated(userId, id, unreadCount);
     return { id, unreadCount, isNew, emailPlanned };
   }
+}
+
+/** The distinct people of a grouped notice, newest last, at most 50. */
+export function mergeActors(saved: unknown, actorId: string): string[] {
+  const previous = typeof saved === 'string' && saved ? saved.split(',') : [];
+  return [...previous.filter((id) => id !== actorId), actorId].slice(-MAX_GROUPED_ACTORS);
 }
 
 /** Only the ids of a notification's data, for the delivery log. */

@@ -6,15 +6,15 @@
 
 ## What lives here
 
-| File | What it does |
-|---|---|
-| `bookings.constants.ts` | Wire enums (statuses, phases, visibility, kinds, cancel reasons, timeline kinds), their database mappings, the default rules and their allowed ranges, fixed rules and candidate error codes. |
-| `booking-settings.ts` | Pure rule checks (`checkBookingSettings`, problems as `{ field, issue }`), reading stored rules over the defaults, the public rules the webapp gets, and allowed lengths. |
-| `booking-settings.service.ts` | The rules in force (one `booking_settings` row over the defaults, cached for 30 seconds). |
-| `booking-settings.dto.ts` | Validation and Swagger shapes of the rules, shared by the candidate and admin APIs. |
-| `session-rules.ts` | Pure timing rules: phase, lazy sweep, late cancellation, join and no-show windows, dispute window, strike counting, weekly usage and proposal expiry. |
-| `free-times.ts` | Times partners are all free (see below). |
-| `bookings-store.service.ts` | Loads sessions with everything the views need, runs the lazy sweep, counts strikes and finds active restrictions. |
+| File                          | What it does                                                                                                                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bookings.constants.ts`       | Wire enums (statuses, phases, visibility, kinds, cancel reasons, timeline kinds), their database mappings, the default rules and their allowed ranges, fixed rules and candidate error codes. |
+| `booking-settings.ts`         | Pure rule checks (`checkBookingSettings`, problems as `{ field, issue }`), reading stored rules over the defaults, the public rules the webapp gets, and allowed lengths.                     |
+| `booking-settings.service.ts` | The rules in force (one `booking_settings` row over the defaults, cached for 30 seconds).                                                                                                     |
+| `booking-settings.dto.ts`     | Validation and Swagger shapes of the rules, shared by the candidate and admin APIs.                                                                                                           |
+| `session-rules.ts`            | Pure timing rules: phase, lazy sweep, late cancellation, join and no-show windows, dispute window, strike counting, weekly usage and proposal expiry.                                         |
+| `free-times.ts`               | Times partners are all free (see below).                                                                                                                                                      |
+| `bookings-store.service.ts`   | Loads sessions with everything the views need, runs the lazy sweep, counts strikes and finds active restrictions.                                                                             |
 
 ## Who uses it
 
@@ -24,15 +24,15 @@
 
 ## Lifecycle
 
-| Status | Meaning |
-|---|---|
-| `proposed` | Waiting for invitees. Booked proposals lapse after `requestExpiryDays` (never after the start); Practise now invitations after `practiseNowExpirySeconds`. |
-| `confirmed` | Accepted. Phase follows the clock: `upcoming`, `inProgress`, `past`. |
-| `completed` | Confirmed and over. |
-| `cancelled` | Cancelled by a participant (reason, optional message to the others, late or not) or by StudiPod (reason `admin`, never late). |
-| `declined` | Every invitee declined. |
-| `expired` | Nobody answered in time. |
-| `noShow` | Fewer than two people turned up. |
+| Status      | Meaning                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proposed`  | Waiting for invitees. Booked proposals lapse after `requestExpiryDays` (never after the start); Practise now invitations after `practiseNowExpirySeconds`. |
+| `confirmed` | Accepted. Phase follows the clock: `upcoming`, `inProgress`, `past`.                                                                                       |
+| `completed` | Confirmed and over.                                                                                                                                        |
+| `cancelled` | Cancelled by a participant (reason, optional message to the others, late or not) or by StudiPod (reason `admin`, never late).                              |
+| `declined`  | Every invitee declined.                                                                                                                                    |
+| `expired`   | Nobody answered in time.                                                                                                                                   |
+| `noShow`    | Fewer than two people turned up.                                                                                                                           |
 
 Withdrawn proposals are kept as `WITHDRAWN` in the database but are never returned by any API.
 
@@ -65,6 +65,6 @@ Someone without a time zone or exam days means no slots. When weekly availabilit
 
 ## Data
 
-`booking_settings`, `study_sessions`, `study_session_participants`, `study_session_events`, `booking_disputes` and `booking_restrictions` (migration `20261212180000_bookings`). The timeline is built from `study_session_events` plus the derived `expired` and `completed` steps.
+`booking_settings`, `study_sessions`, `study_session_participants`, `study_session_events`, `booking_disputes` and `booking_restrictions` (migration `20261212180000_bookings`). The timeline is built from `study_session_events` plus the derived `expired` and `completed` steps. Feedback on finished sessions lives in `session_feedback` (migration `20261216150000_session_feedback`, see the feedback module README); each session view carries the viewer's `feedback` summary, and admin session details list everyone's feedback.
 
 Follow the module conventions in [backend-architecture.md](../../../docs/architecture/backend-architecture.md#module-conventions).

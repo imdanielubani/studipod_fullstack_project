@@ -9,6 +9,7 @@ import { ADMIN_BOOKINGS_RULES as RULES } from './admin-bookings.constants';
 import { AdminBookingSessionsService } from './admin-booking-sessions.service';
 import { restrictionView, type RestrictionView } from './admin-bookings-problems.service';
 import { adminSession, type AdminSession } from './admin-booking-views';
+import { feedbackTotalsOf, type FeedbackTotals } from './admin-session-feedback';
 
 export interface UserSessionsView {
   readonly totals: {
@@ -19,7 +20,7 @@ export interface UserSessionsView {
     /** In the reliability window. */
     readonly strikes: number;
     readonly minutesPractised: number;
-  };
+  } & FeedbackTotals;
   readonly restriction: RestrictionView | null;
   readonly recent: readonly AdminSession[];
 }
@@ -42,7 +43,7 @@ export class AdminUserSessionsService {
     const held = {
       participants: { some: { userId, response: 'ACCEPTED' as const, leftAt: null } },
     };
-    const [completed, cancelled, practised, seats, settings, restriction, recent, ctx] =
+    const [completed, cancelled, practised, seats, settings, restriction, recent, ctx, feedback] =
       await Promise.all([
         this.prisma.studySession.count({ where: { ...held, status: 'COMPLETED' } }),
         this.prisma.studySession.count({
@@ -72,6 +73,7 @@ export class AdminUserSessionsService {
           take: RULES.userRecent,
         }),
         this.sessions.context(now),
+        feedbackTotalsOf(this.prisma, userId),
       ]);
     const allTime = countStrikes(seats, null);
     const recentStrikes = countStrikes(seats, reliabilitySince(settings, now));
@@ -83,6 +85,7 @@ export class AdminUserSessionsService {
         lateCancellations: allTime.lateCancellations,
         strikes: recentStrikes.strikes,
         minutesPractised: practised._sum.minutes ?? 0,
+        ...feedback,
       },
       restriction: restriction ? restrictionView(restriction) : null,
       recent: recent.map((session) => adminSession(session, ctx)),

@@ -381,10 +381,36 @@ describe('requests', () => {
     expect((await waitForEmail('bola@example.com')).subject).toBe(
       'MRCEM Primary is on your StudiPod profile',
     );
+    // Besides the email, an in-app notice for each candidate who asked.
+    const notices = await eventually(
+      () => t.prisma.notification.findMany({ where: { type: 'exam.request-added' } }),
+      (rows) => rows.length === 2,
+    );
+    expect(notices.map((row) => row.userId).sort()).toEqual([a.id, b.id].sort());
+    expect(notices[0]?.data).toEqual({ requestId: id });
 
     expect(
       errorOf(await call('POST', `/requests/${id}/decline`, admin, { reason: 'duplicate' })).code,
     ).toBe('REQUEST_ALREADY_RESOLVED');
+  });
+
+  it('tells candidates in the app when their exam request is declined', async () => {
+    const a = await candidate('amara@example.com');
+    await webapp('PUT', '/onboarding/steps/location', a.token, LOCATION);
+    await webapp('POST', '/catalogue/exams/requests', a.token, { country: 'GB', name: 'Exam X' });
+    const [request] = data<{ id: string }[]>(await call('GET', '/requests', admin));
+    const declined = await call('POST', `/requests/${request?.id}/decline`, admin, {
+      reason: 'not-supported',
+    });
+    expect(declined.statusCode).toBe(200);
+    const notices = await eventually(
+      () => t.prisma.notification.findMany({ where: { userId: a.id } }),
+      (rows) => rows.length === 1,
+    );
+    expect(notices[0]).toMatchObject({
+      type: 'exam.request-declined',
+      data: { requestId: request?.id },
+    });
   });
 
   it('matches a profession request to an existing one', async () => {
@@ -481,6 +507,8 @@ describe('requests', () => {
       declineReason: 'not-supported',
     });
     expect((await waitForEmail('amara@example.com')).text).toContain('Not yet.');
+    // Professions get the email only; the in-app notice is for exam requests.
+    expect(await t.prisma.notification.count({ where: { userId: a.id } })).toBe(0);
     expect(data<unknown[]>(await call('GET', '/requests?status=declined', admin))).toHaveLength(1);
 
     const b = await candidate('bola@example.com');

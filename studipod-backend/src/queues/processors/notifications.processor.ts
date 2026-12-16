@@ -12,7 +12,11 @@ import { findEntry } from '../../modules/notifications/notification-catalogue';
 import { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
 import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notifications.constants';
 import { NotificationsService } from '../../modules/notifications/notifications.service';
+import { EventNotifications } from '../../modules/notifications/event-notifications.service';
+import { ScheduledNoticesService } from '../../modules/notifications/scheduled-notices.service';
+import { feedbackStatus, othersWhoTookPart } from '../../modules/feedback/feedback-rules';
 import {
+  EVENT_NOTICE_JOBS,
   NOTIFICATION_JOBS,
   type AnnouncementJob,
   type AnnouncementStartJob,
@@ -20,7 +24,9 @@ import {
   type DeliverJob,
   type JobRef,
   type MessageEmailJob,
+  type PartnerWaitingJob,
   type RoomOpenJob,
+  type SessionFeedbackJob,
   type SessionReminderJob,
 } from '../jobs/notification-jobs';
 import { NotificationsProducer } from '../producers/notifications.producer';
@@ -35,6 +41,19 @@ export interface ProcessedJob<T = unknown> {
 }
 
 const DAY_MS = 86_400_000;
+/** Group notices for people who aren't (or are no longer) members. */
+const NOT_MEMBER_GROUP_KEYS: ReadonlySet<string> = new Set([
+  'group.invited',
+  'group.removed',
+  'group.deleted',
+]);
+/** Notices naming someone: nothing once either person blocked the other after queueing. */
+const BLOCK_CHECKED_KEYS: ReadonlySet<string> = new Set([
+  'group.member-joined',
+  'group.mention',
+  'message.reaction',
+  'session.partner-waiting',
+]);
 const BATCH_SIZE = 500;
 
 /**
@@ -55,6 +74,8 @@ export class NotificationsProcessor {
     private readonly verifyReminders: VerificationRemindersService,
     private readonly dataExports: DataExportBuilder,
     private readonly announcements: AnnouncementSender,
+    private readonly eventNotices: EventNotifications,
+    private readonly scheduledNotices: ScheduledNoticesService,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -67,6 +88,12 @@ export class NotificationsProcessor {
         return this.sessionReminder(job.data as SessionReminderJob);
       case NOTIFICATION_JOBS.roomOpen:
         return this.roomOpen(job.data as RoomOpenJob);
+      case NOTIFICATION_JOBS.sessionFeedback:
+        return this.sessionFeedback(job.data as SessionFeedbackJob, now);
+      case EVENT_NOTICE_JOBS.partnerWaiting:
+        return this.partnerWaiting(job.data as PartnerWaitingJob, now);
+      case EVENT_NOTICE_JOBS.requestExpirySweep:
+        return this.eventNotices.requestsExpiring(now);
       case NOTIFICATION_JOBS.purge:
         return this.purge(now);
       case NOTIFICATION_JOBS.comeBack:
@@ -88,6 +115,10 @@ export class NotificationsProcessor {
         return this.announcements.start((job.data as AnnouncementStartJob).announcementId, now);
       case NOTIFICATION_JOBS.announcementSweep:
         return this.announcements.sweep(now);
+      case NOTIFICATION_JOBS.scheduledNotices:
+        return this.scheduledNotices.runHourly(now);
+      case NOTIFICATION_JOBS.examDirectory:
+        return this.scheduledNotices.runDaily(now);
       default:
         this.logger.warn(`Unknown job "${job.name}" ignored`);
         return null;
@@ -135,7 +166,7 @@ export class NotificationsProcessor {
    */
   private async leftTheGroup(job: DeliverJob): Promise<boolean> {
     const { notificationKey: key, userId, ref } = job;
-    if (!key.startsWith('group.') || key === 'group.invited') return false;
+    if (!key.startsWith('group.') || NOT_MEMBER_GROUP_KEYS.has(key)) return false;
     if (key === 'group.message') {
       if (!ref.conversationId) return true;
       const member = await this.prisma.conversationMember.findUnique({
@@ -155,7 +186,8 @@ export class NotificationsProcessor {
   /** Partner notices: nothing once either person blocked the other after it was queued. */
   private async blockedSince(job: DeliverJob): Promise<boolean> {
     const { notificationKey: key, userId, ref } = job;
-    if (!key.startsWith('partner.') || !ref.actorId) return false;
+    const checked = key.startsWith('partner.') || BLOCK_CHECKED_KEYS.has(key);
+    if (!checked || !ref.actorId) return false;
     const blocks = await this.prisma.userBlock.count({
       where: {
         OR: [
@@ -257,6 +289,69 @@ export class NotificationsProcessor {
     }
     await this.notify(job.userId, 'session.room-open', { sessionId: job.sessionId });
     return { status: 'queued' };
+  }
+
+  /**
+   * 15 minutes after the end: "Rate your session" to someone who took part, once, unless the
+   * rule is off, the session moved, the 7 days passed or they already gave feedback. Named
+   * after the first other person who took part (the organiser first) and isn't blocked
+   * either way.
+   */
+  async sessionFeedback(job: SessionFeedbackJob, now: Date): Promise<unknown> {
+    const rule = (await this.settings.rules()).session;
+    if (!rule.rateSession) return { status: 'skipped' };
+    const { sessionId, userId } = job;
+    const session = await this.prisma.studySession.findUnique({
+      where: { id: sessionId },
+      select: {
+        status: true,
+        endsAt: true,
+        participants: {
+          select: {
+            userId: true,
+            response: true,
+            leftAt: true,
+            noShowAt: true,
+            noShowReversedAt: true,
+          },
+          orderBy: [{ role: 'asc' }, { userId: 'asc' }],
+        },
+      },
+    });
+    if (!session || session.endsAt.toISOString() !== job.endsAt) return { status: 'skipped' };
+    if (feedbackStatus(session, userId, null, now) !== 'open') return { status: 'skipped' };
+    const [given, asked] = await Promise.all([
+      this.prisma.sessionFeedback.count({ where: { sessionId, userId } }),
+      this.prisma.notification.count({
+        where: {
+          userId,
+          type: 'session.feedback',
+          data: { path: ['sessionId'], equals: sessionId },
+        },
+      }),
+    ]);
+    if (given > 0 || asked > 0) return { status: 'skipped' };
+    const others = othersWhoTookPart(session, userId).map((seat) => seat.userId);
+    const blocks = await this.prisma.userBlock.findMany({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: { in: others } },
+          { blockedId: userId, blockerId: { in: others } },
+        ],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+    const blocked = new Set(blocks.flatMap((block) => [block.blockerId, block.blockedId]));
+    // Nobody to name who isn't blocked either way: no nudge (Sessions still offers "Rate").
+    const actorId = others.find((id) => !blocked.has(id));
+    if (!actorId) return { status: 'skipped' };
+    await this.notify(userId, 'session.feedback', { sessionId, actorId });
+    return { status: 'queued' };
+  }
+
+  /** "Your partner is waiting in the room" to those booked in who haven't joined yet. */
+  async partnerWaiting(job: PartnerWaitingJob, now: Date): Promise<{ told: number }> {
+    return { told: await this.eventNotices.partnerWaiting(job.sessionId, job.userId, now) };
   }
 
   /** Deliveries older than 30 days and notifications older than 90 days. */

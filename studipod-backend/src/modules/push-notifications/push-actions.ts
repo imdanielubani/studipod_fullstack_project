@@ -2,8 +2,16 @@ import type { PushAction } from './push-sender';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const SESSION_KEYS: ReadonlySet<string> = new Set(['session.reminder', 'session.room-open']);
-const MESSAGE_KEYS: ReadonlySet<string> = new Set(['message.received', 'group.message']);
+const SESSION_KEYS: ReadonlySet<string> = new Set([
+  'session.reminder',
+  'session.room-open',
+  'session.partner-waiting',
+]);
+const MESSAGE_KEYS: ReadonlySet<string> = new Set([
+  'message.received',
+  'group.message',
+  'group.mention',
+]);
 
 /**
  * The buttons a push shows under its text. They only open a page (the notification itself
@@ -26,4 +34,18 @@ export function pushActionsFor(
     return [{ action: 'view', href }];
   }
   return [];
+}
+
+/**
+ * The push tag of grouped and per-person notices, so a later push replaces the earlier one
+ * of the same thread only: a reaction per message, new members per group, a mention apart
+ * from the group's messages. Null for the usual tag (conversation, session, request …).
+ */
+export function eventPushTag(key: string, ref: Readonly<Record<string, string>>): string | null {
+  if (key === 'message.reaction' && ref.messageId) return `reaction:${ref.messageId}`;
+  if (key === 'group.mention' && ref.conversationId) return `mention:${ref.conversationId}`;
+  if (key.startsWith('group.') && key !== 'group.message' && ref.groupId) {
+    return `${key}:${ref.groupId}`;
+  }
+  return null;
 }

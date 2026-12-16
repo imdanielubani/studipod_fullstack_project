@@ -14,9 +14,11 @@ import {
   checkRule,
   resolveRule,
   type BillingRule,
+  type DigestsRule,
   type InactivityRule,
   type ReminderRuleKey,
   type SessionRule,
+  type SetupRule,
 } from '../../notifications/reminder-rules';
 import { AuditLogService, AuditOutcome } from '../audit-logs/audit-log.service';
 import { ADMIN_SELECT, changedBy, type ChangedBy } from './admin-notifications.shared';
@@ -31,6 +33,10 @@ export interface ReminderRulesView {
   readonly inactivity: InactivityRule & Stamp;
   /** Shown for planning: billing doesn't exist yet, so nothing is ever sent. */
   readonly billing: BillingRule & Stamp & { readonly isLive: false };
+  /** Getting started: finish setting up, exam countdown, availability nudge. */
+  readonly setup: SetupRule & Stamp;
+  /** Updates: new people on your exam, new exams, weekly summary. */
+  readonly digests: DigestsRule & Stamp;
 }
 
 /** Settings › Notifications › Reminder rules. */
@@ -59,6 +65,8 @@ export class AdminReminderRulesService {
       session: view('session'),
       inactivity: view('inactivity'),
       billing: { ...view('billing'), isLive: false },
+      setup: view('setup'),
+      digests: view('digests'),
     };
   }
 
@@ -86,7 +94,7 @@ export class AdminReminderRulesService {
     });
     const next = { ...resolveRule(ruleKey, current?.settings), ...body.settings };
     const problem = checkRule(ruleKey, next);
-    if (problem?.problem === 'order') throw reminderOrder();
+    if (problem?.problem === 'order') throw reminderOrder(problem.field);
     if (problem) {
       throw invalidField(
         `settings.${problem.field}`,

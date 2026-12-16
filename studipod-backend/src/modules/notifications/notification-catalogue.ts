@@ -5,6 +5,9 @@ import {
   type NotificationGroup,
   type TemplateChannel,
 } from './notifications.constants';
+import { EVENT_NOTIFICATIONS, eventHrefFor } from './event-notification-catalogue';
+import { SCHEDULED_NOTIFICATIONS, scheduledHrefFor } from './scheduled-notification-catalogue';
+import { FEEDBACK_NOTIFICATIONS, feedbackHrefFor } from './feedback-notification-catalogue';
 
 // Every notification StudiPod sends, with the default push and in-app words. Keys are used
 // everywhere: the Notification rows, the delivery log, the admin Templates list and the
@@ -32,6 +35,26 @@ export const NOTIFICATION_KEYS = [
   'partner.request-received',
   'partner.request-accepted',
   'account.announcement',
+  'group.removed',
+  'group.made-moderator',
+  'group.no-longer-moderator',
+  'group.made-owner',
+  'group.deleted',
+  'group.member-joined',
+  'group.mention',
+  'session.partner-waiting',
+  'partner.request-expiring',
+  'message.reaction',
+  'account.finish-setup',
+  'exam.countdown',
+  'exam.tomorrow',
+  'exam.request-added',
+  'exam.request-declined',
+  'account.availability-nudge',
+  'partner.new-on-exam',
+  'exam.new-in-directory',
+  'account.weekly-summary',
+  'session.feedback',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
@@ -51,6 +74,17 @@ export const NOTIFICATION_FIELDS = [
     key: 'announcementBody',
     label: 'Announcement message',
     example: 'Create a study group for your exam and invite your partners.',
+  },
+  { key: 'reaction', label: 'Reaction', example: '👍' },
+  { key: 'examName', label: 'Exam name', example: 'Final FRCA' },
+  { key: 'examMonth', label: 'Exam month', example: 'March 2027' },
+  { key: 'days', label: 'Days', example: '30' },
+  { key: 'newPeople', label: 'New people', example: '3 new people' },
+  { key: 'newExams', label: 'New exams', example: 'Final FRCA and 2 more exams' },
+  {
+    key: 'weekSummary',
+    label: 'Week summary',
+    example: '2 sessions this week, 1 new partner and 41 days to Final FRCA',
   },
 ] as const;
 export type NotificationFieldKey = (typeof NOTIFICATION_FIELDS)[number]['key'];
@@ -294,7 +328,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
   },
   {
     key: 'group.invited',
-    group: 'messages',
+    group: 'groups',
     channels: ['inApp', 'push'],
     isAlwaysOn: false,
     name: 'Group invitation',
@@ -305,7 +339,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
   },
   {
     key: 'group.suspended',
-    group: 'messages',
+    group: 'groups',
     channels: ['inApp', 'push'],
     isAlwaysOn: false,
     name: 'Group suspended',
@@ -320,7 +354,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
   },
   {
     key: 'group.restored',
-    group: 'messages',
+    group: 'groups',
     channels: ['inApp', 'push'],
     isAlwaysOn: false,
     name: 'Group restored',
@@ -368,6 +402,9 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
     defaults: both('{{announcementTitle}}', '{{announcementBody}}'),
     fallbackBody: 'News from StudiPod.',
   },
+  ...EVENT_NOTIFICATIONS,
+  ...SCHEDULED_NOTIFICATIONS,
+  ...FEEDBACK_NOTIFICATIONS,
 ];
 
 const BY_KEY = new Map<string, CatalogueEntry>(NOTIFICATION_CATALOGUE.map((e) => [e.key, e]));
@@ -478,6 +515,12 @@ export function hrefFor(key: string, data: Readonly<Record<string, unknown>>): s
     return `/messages/${data.conversationId}`;
   }
   if (key === 'group.invited') return '/groups?tab=invitations';
+  const eventHref = eventHrefFor(key, data);
+  if (eventHref) return eventHref;
+  const scheduledHref = scheduledHrefFor(key, data);
+  if (scheduledHref) return scheduledHref;
+  const feedbackHref = feedbackHrefFor(key, data);
+  if (feedbackHref) return feedbackHref;
   if (key.startsWith('group.') && typeof data.groupId === 'string') {
     return `/groups/${data.groupId}`;
   }

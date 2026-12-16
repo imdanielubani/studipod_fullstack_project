@@ -41,6 +41,11 @@ session's `candidate.plan`.
 | Plan changes | Administrators change a plan with a required reason, and it is audited; there is no emailed code (by design for now).                                                                                                                                                                                                                                                                                        |
 | Reports      | `POST /v1/groups/:id/report` reports the whole group (spam, harassment, offensive, other) into `group_reports`: members other than the owner, or anyone who could find it in Discover. One open report per person per group (a partial unique index); confidential. Admins resolve them with a note (`POST /v1/admin/groups/:id/reports/:reportId/resolve`); admins with `groups.view` get `groups:summary`. |
 
+Notifications (group `groups` in Settings; see `src/modules/notifications/README.md`): removed
+(`group.removed`), made or no longer a moderator, made the owner, group deleted (every other member)
+and, to the owner and moderators, new members (`group.member-joined`, one per group per hour).
+None of them names who made the change.
+
 Tables: `study_groups`, `group_members`, `group_invitations`, `group_removals`, `study_group_events`,
 `group_reports`, and the group's `conversations` row (`group_id`). Reports about a member go
 through their messages (`POST /v1/messages/reports`, source `groups`); the report keeps the

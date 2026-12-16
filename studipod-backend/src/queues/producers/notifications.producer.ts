@@ -13,6 +13,7 @@ import { redisConfig } from '../../config/redis.config';
 import { attachConnectionLogging } from '../../shared/redis/redis.module';
 import {
   DEFAULT_JOB_OPTIONS,
+  EVENT_NOTICE_JOBS,
   NOTIFICATION_JOBS,
   NOTIFICATIONS_QUEUE,
   ONE_OFF_JOB_OPTIONS,
@@ -27,7 +28,9 @@ import {
   type DataExportJob,
   type DeliverJob,
   type MessageEmailJob,
+  type PartnerWaitingJob,
   type RoomOpenJob,
+  type SessionFeedbackJob,
   type SessionReminderJob,
 } from '../jobs/notification-jobs';
 
@@ -80,6 +83,24 @@ export class NotificationsProducer {
       ...ONE_OFF_JOB_OPTIONS,
       delay: Math.max(0, at.getTime() - now.getTime()),
       jobId: reminderJobId('room-open', job.sessionId, job.userId),
+    });
+  }
+
+  /** "Rate your session" at `at` (15 minutes after the end); one per session and person. */
+  sessionFeedback(job: SessionFeedbackJob, at: Date, now: Date): Promise<boolean> {
+    return this.add(NOTIFICATION_JOBS.sessionFeedback, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      delay: Math.max(0, at.getTime() - now.getTime()),
+      jobId: reminderJobId('session-feedback', job.sessionId, job.userId),
+    });
+  }
+
+  /** "Your partner is waiting" check at `at`; one per session and person who joined. */
+  partnerWaiting(job: PartnerWaitingJob, at: Date, now: Date): Promise<boolean> {
+    return this.add(EVENT_NOTICE_JOBS.partnerWaiting, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      delay: Math.max(0, at.getTime() - now.getTime()),
+      jobId: reminderJobId('partner-waiting', job.sessionId, job.userId),
     });
   }
 

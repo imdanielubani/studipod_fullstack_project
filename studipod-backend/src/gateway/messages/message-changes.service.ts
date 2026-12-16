@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { ObjectStorage } from '../../integrations/cloudflare-r2/object-storage';
 import { MESSAGING_RULES as RULES } from '../../modules/messaging/messaging.constants';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
+import { EventNotifications } from '../../modules/notifications/event-notifications.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import { messageViews, type MessageRow, type MessageView } from './message-views';
 import {
@@ -35,6 +36,7 @@ export class MessageChangesService {
     private readonly cases: ModerationCasesService,
     private readonly events: NotificationEvents,
     private readonly storage: ObjectStorage,
+    private readonly notices: EventNotifications,
   ) {}
 
   async edit(
@@ -113,6 +115,13 @@ export class MessageChangesService {
       update: { emoji, createdAt: new Date() },
     });
     this.events.messageChanged(audience, conversationId, message.id);
+    // The sender hears it (grouped per message); never their own reaction.
+    await this.notices.messageReacted({
+      conversationId,
+      messageId: message.id,
+      reactorId: userId,
+      emoji,
+    });
     return this.reload(message.id, userId);
   }
 

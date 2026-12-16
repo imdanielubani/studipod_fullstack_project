@@ -8,6 +8,7 @@ import {
   TIMELINE_KINDS,
   VISIBILITIES,
 } from '../../../bookings/bookings.constants';
+import { FEEDBACK_TAGS } from '../../../feedback/feedback.constants';
 
 // Swagger shapes of the admin Bookings responses.
 
@@ -130,10 +131,34 @@ export class AdminDisputeDoc {
   @ApiProperty({ type: String, nullable: true, description: 'The administrator’s note.' })
   note!: string | null;
 }
+class AdminSessionFeedbackDoc {
+  @ApiProperty({ example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e' }) id!: string;
+  @ApiProperty({ type: AdminPersonDoc, description: 'Who gave it.' }) author!: AdminPersonDoc;
+  @ApiProperty({ example: 4, minimum: 1, maximum: 5 }) rating!: number;
+  @ApiProperty({ enum: FEEDBACK_TAGS, isArray: true, example: ['wellPrepared'] }) tags!: string[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Plain text. Private to StudiPod: the other participants never see it.',
+  })
+  comment!: string | null;
+  @ApiProperty({ type: Boolean, nullable: true, description: '“Would study with them again”.' })
+  studyAgain!: boolean | null;
+  @ApiProperty({ example: false, description: 'A problem was reported to Moderation with it.' })
+  reported!: boolean;
+  @ApiProperty({ example: '2026-12-16T20:20:00.000Z' }) createdAt!: string;
+  @ApiProperty({ example: '2026-12-16T20:20:00.000Z' }) updatedAt!: string;
+}
+
 export class AdminSessionDetailDoc extends AdminSessionDoc {
   @ApiProperty({ type: [AdminTimelineStepDoc] }) timeline!: AdminTimelineStepDoc[];
   @ApiProperty({ type: [RescheduleDoc] }) reschedules!: RescheduleDoc[];
   @ApiProperty({ type: AdminDisputeDoc, nullable: true }) dispute!: AdminDisputeDoc | null;
+  @ApiProperty({
+    type: [AdminSessionFeedbackDoc],
+    description: 'Each participant’s feedback, oldest first.',
+  })
+  feedback!: AdminSessionFeedbackDoc[];
 }
 
 export class DisputePageDoc {
@@ -213,6 +238,19 @@ class UserTotalsDoc {
   @ApiProperty({ example: 1, description: 'All time, not cleared.' }) lateCancellations!: number;
   @ApiProperty({ example: 1, description: 'In the reliability window.' }) strikes!: number;
   @ApiProperty({ example: 720 }) minutesPractised!: number;
+  @ApiProperty({
+    example: 9,
+    description: 'Feedback others gave on sessions they took part in.',
+  })
+  feedbackReceived!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 4.3,
+    description: 'Average of that feedback, one decimal.',
+  })
+  averageRating!: number | null;
+  @ApiProperty({ example: 11 }) feedbackGiven!: number;
 }
 export class UserSessionsDoc {
   @ApiProperty({ type: UserTotalsDoc }) totals!: UserTotalsDoc;

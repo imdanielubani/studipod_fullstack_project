@@ -42,12 +42,12 @@ export const testEmailOnly = (): ApiException =>
 export const notResendable = (message = 'This message can’t be sent again.'): ApiException =>
   new ApiException({ status: HttpStatus.CONFLICT, code: CODES.notResendable, message });
 
-export const reminderOrder = (): ApiException =>
+export const reminderOrder = (field = 'secondBefore'): ApiException =>
   new ApiException({
     status: HttpStatus.BAD_REQUEST,
     code: CODES.reminderOrder,
     message: 'The second reminder must come after the first one.',
-    meta: { field: 'secondBefore' },
+    meta: { field },
   });
 
 export const notificationNotFound = (what = 'message'): ApiException =>

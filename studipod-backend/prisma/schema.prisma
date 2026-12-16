@@ -410,6 +410,7 @@ model User {
   messagesSent        Message[]
   messageHides        MessageHide[]
   messageReactions    MessageReaction[]
+  messageMentions     MessageMention[]
   moderationCases     ModerationCase[]           @relation("CaseSubject")
   moderationDecisions ModerationDecision[]
   moderationAppeals   ModerationAppeal[]
@@ -429,6 +430,8 @@ model User {
   groupReportsMade    GroupReport[]
   emailChange         UserEmailChange?
   dataExports         UserDataExport[]
+  scheduledNotices    ScheduledNotice[]
+  sessionFeedback     SessionFeedback[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -615,26 +618,28 @@ enum CatalogueStatus {
 
 model CatalogueExam {
   /// Stable slug, e.g. "gb-final-frca". Stored in onboarding answers.
-  id           String          @id @db.VarChar(120)
-  name         String          @db.Citext
-  countryCode  String          @map("country_code") @db.Char(2)
+  id                  String          @id @db.VarChar(120)
+  name                String          @db.Citext
+  countryCode         String          @map("country_code") @db.Char(2)
   /// The category (a profession group) the Exam directory lists it under. Null: only under "All".
-  groupId      String?         @map("group_id") @db.VarChar(60)
+  groupId             String?         @map("group_id") @db.VarChar(60)
   /// The body that sets the exam ("Royal College of Anaesthetists"). Empty until an admin adds it.
-  organisation String          @default("") @db.VarChar(120)
+  organisation        String          @default("") @db.VarChar(120)
   /// One line for the Exam directory card.
-  summary      String          @default("") @db.VarChar(160)
+  summary             String          @default("") @db.VarChar(160)
   /// "About this exam" on its Exam directory page.
-  about        String          @default("") @db.VarChar(1000)
+  about               String          @default("") @db.VarChar(1000)
   /// "What it covers": subjects from the official syllabus, in order.
-  covers       String[]        @default([])
+  covers              String[]        @default([])
   /// Months it is usually sat (1-12, ascending). All twelve: all year. Empty: not stated.
-  usualMonths  Int[]           @default([]) @map("usual_months")
-  status       CatalogueStatus @default(LIVE)
-  sortOrder    Int             @default(0) @map("sort_order")
-  updatedById  String?         @map("updated_by_id") @db.Uuid
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  usualMonths         Int[]           @default([]) @map("usual_months")
+  /// When candidates in its country were told it is new in the Exam directory (once).
+  directoryNotifiedAt DateTime?       @map("directory_notified_at") @db.Timestamptz(3)
+  status              CatalogueStatus @default(LIVE)
+  sortOrder           Int             @default(0) @map("sort_order")
+  updatedById         String?         @map("updated_by_id") @db.Uuid
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   group     CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
   updatedBy Administrator?            @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
@@ -1077,18 +1082,20 @@ enum ConnectionRequestStatus {
 
 /// Find partners › Connect: one candidate asking another to study together.
 model ConnectionRequest {
-  id           String                  @id @default(uuid(7)) @db.Uuid
-  senderId     String                  @map("sender_id") @db.Uuid
-  recipientId  String                  @map("recipient_id") @db.Uuid
-  examId       String                  @map("exam_id") @db.VarChar(80)
+  id               String                  @id @default(uuid(7)) @db.Uuid
+  senderId         String                  @map("sender_id") @db.Uuid
+  recipientId      String                  @map("recipient_id") @db.Uuid
+  examId           String                  @map("exam_id") @db.VarChar(80)
   /// The match score when the request was sent.
-  matchPercent Int                     @map("match_percent") @db.SmallInt
+  matchPercent     Int                     @map("match_percent") @db.SmallInt
   /// Private to the two candidates; never returned to administrators.
-  note         String?                 @db.VarChar(1000)
-  status       ConnectionRequestStatus @default(PENDING)
-  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt    DateTime                @map("expires_at") @db.Timestamptz(3)
-  respondedAt  DateTime?               @map("responded_at") @db.Timestamptz(3)
+  note             String?                 @db.VarChar(1000)
+  status           ConnectionRequestStatus @default(PENDING)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt        DateTime                @map("expires_at") @db.Timestamptz(3)
+  respondedAt      DateTime?               @map("responded_at") @db.Timestamptz(3)
+  /// When the recipient was reminded that it expires in 24 hours (once per request).
+  expiryRemindedAt DateTime?               @map("expiry_reminded_at") @db.Timestamptz(3)
 
   sender      User         @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
   recipient   User         @relation("RequestRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
@@ -1098,6 +1105,7 @@ model ConnectionRequest {
   @@index([recipientId, status])
   @@index([status, createdAt])
   @@index([createdAt])
+  @@index([status, expiresAt])
   @@map("connection_requests")
 }
 
@@ -1315,6 +1323,7 @@ model StudySession {
   participants      StudySessionParticipant[]
   events            StudySessionEvent[]
   disputes          BookingDispute[]
+  feedback          SessionFeedback[]
 
   @@index([organiserId, createdAt])
   @@index([status, startsAt])
@@ -1344,6 +1353,10 @@ model StudySessionParticipant {
   noShowAt           DateTime?                  @map("no_show_at") @db.Timestamptz(3)
   noShowMarkedById   String?                    @map("no_show_marked_by_id") @db.Uuid
   noShowReversedAt   DateTime?                  @map("no_show_reversed_at") @db.Timestamptz(3)
+  /// First time they joined the video room for this session.
+  roomJoinedAt       DateTime?                  @map("room_joined_at") @db.Timestamptz(3)
+  /// When they were told a partner is waiting in the room (once per session).
+  waitingNoticeAt    DateTime?                  @map("waiting_notice_at") @db.Timestamptz(3)
 
   session      StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user         User         @relation("SessionSeat", fields: [userId], references: [id], onDelete: Cascade)
@@ -1524,6 +1537,7 @@ model Message {
   reports      UserReportMessage[]
   edits        MessageEdit[]
   reactions    MessageReaction[]
+  mentions     MessageMention[]
   attachment   MessageAttachment?
 
   @@index([conversationId, createdAt])
@@ -1559,6 +1573,21 @@ model MessageReaction {
   @@id([messageId, userId])
   @@index([userId])
   @@map("message_reactions")
+}
+
+/// Someone named with "@" in a study group message: they get "mentioned you" instead of the
+/// plain group message notice, even when they muted the group.
+model MessageMention {
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_mentions")
 }
 
 /// Who may send someone a message request (people who aren't their partners).
@@ -2249,4 +2278,51 @@ model GroupReport {
   // Raw SQL in 20261213190000_group_reports: a partial unique index allows one OPEN report
   // per person per group (group_reports_open_key).
   @@map("group_reports")
+}
+
+/// A participant's feedback on a completed study session: one per person per session, given
+/// within 7 days of the end and editable for 24 hours. Private to StudiPod: the other
+/// participants never see the rating, tags or comment. Administrators with bookings.view do.
+model SessionFeedback {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  sessionId  String    @map("session_id") @db.Uuid
+  /// Who gave it.
+  userId     String    @map("user_id") @db.Uuid
+  /// Overall rating, 1 to 5.
+  rating     Int       @db.SmallInt
+  /// From the fixed list in the feedback module, for example "wellPrepared".
+  tags       String[]  @default([]) @db.VarChar(40)
+  /// Plain text, at most 1000 characters. Only StudiPod sees it.
+  comment    String?   @db.VarChar(1000)
+  /// "Would you study with them again?"; null when skipped.
+  studyAgain Boolean?  @map("study_again")
+  /// When a "Report a problem" from this feedback was filed into Moderation.
+  reportedAt DateTime? @map("reported_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([userId, createdAt])
+  @@map("session_feedback")
+}
+
+/// Scheduled reminders and digests sent to a candidate, one row per notice and occasion
+/// (for example "account.finish-setup" + "first", or "exam.countdown" + "gb-final-frca:2027-03:30").
+/// The worker inserts the row before sending: a row that already exists means it was sent.
+model ScheduledNotice {
+  userId    String   @map("user_id") @db.Uuid
+  /// A catalogue key, for example "account.weekly-summary".
+  key       String   @db.VarChar(60)
+  /// Which time it is for: "first", a date, or exam and countdown.
+  occasion  String   @db.VarChar(160)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key, occasion])
+  @@index([key, createdAt])
+  @@map("scheduled_notices")
 }

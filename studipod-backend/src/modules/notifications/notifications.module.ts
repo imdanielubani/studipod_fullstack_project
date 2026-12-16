@@ -8,10 +8,15 @@ import { PushNotificationsModule } from '../push-notifications/push-notification
 import { NotificationContentService } from './notification-content.service';
 import { NotificationDeliveryLog } from './notification-delivery-log';
 import { NotificationDispatcher } from './notification-dispatcher.service';
+import { EventNotifications } from './event-notifications.service';
 import { NotificationEvents } from './notification-events.service';
 import { NotificationPreferencesService } from './notification-preferences.service';
 import { NotificationSettingsStore } from './notification-settings.store';
 import { NotificationsService } from './notifications.service';
+import { DigestNoticesService } from './digest-notices.service';
+import { ScheduledNoticeSender } from './scheduled-notice-sender';
+import { ScheduledNoticesService } from './scheduled-notices.service';
+import { SetupRemindersService } from './setup-reminders.service';
 
 /**
  * Notifications: in-app records, preferences, the delivery log, the catalogue and the
@@ -28,19 +33,26 @@ import { NotificationsService } from './notifications.service';
     NotificationsService,
     NotificationPreferencesService,
     NotificationEvents,
+    EventNotifications,
     NotificationDispatcher,
     AnnouncementSender,
+    ScheduledNoticeSender,
+    SetupRemindersService,
+    DigestNoticesService,
+    ScheduledNoticesService,
     // The worker audits scheduled announcements it starts.
     AuditLogService,
   ],
   exports: [
     AnnouncementSender,
+    ScheduledNoticesService,
     NotificationSettingsStore,
     NotificationContentService,
     NotificationDeliveryLog,
     NotificationsService,
     NotificationPreferencesService,
     NotificationEvents,
+    EventNotifications,
     NotificationDispatcher,
     PushNotificationsModule,
   ],

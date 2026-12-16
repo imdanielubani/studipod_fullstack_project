@@ -28,6 +28,7 @@ import {
   VISIBILITY_FROM_API,
 } from '../../modules/groups/group-rules';
 import { GROUP_RULES } from '../../modules/groups/groups.constants';
+import { EventNotifications } from '../../modules/notifications/event-notifications.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import { myExamChoices } from '../exams/my-exams-answers';
 import type { OnboardingAnswers } from '../onboarding/onboarding.types';
@@ -81,6 +82,7 @@ export class GroupsService {
     private readonly catalogue: CatalogueStore,
     private readonly storage: ObjectStorage,
     private readonly events: NotificationEvents,
+    private readonly notices: EventNotifications,
   ) {}
 
   /** The groups they are in, newest activity first, and whether they can create one. */
@@ -289,15 +291,17 @@ export class GroupsService {
     const group = await loadGroup(this.prisma, userId, groupId);
     requireAbility(requireMember(group) === 'owner', 'Only the owner can delete this group.');
     const members = await this.memberIds(groupId);
-    await this.prisma.$transaction(async (tx) => {
+    const deleted = await this.prisma.$transaction(async (tx) => {
       await lockGroupIn(tx, groupId);
       if ((await roleIn(tx, groupId, userId)) !== GroupMemberRole.OWNER) {
         requireAbility(false, 'Only the owner can delete this group.');
       }
-      if (!(await deleteGroupIn(tx, groupId, new Date()))) return;
+      if (!(await deleteGroupIn(tx, groupId, new Date()))) return false;
       await recordEvent(tx, { groupId, kind: StudyGroupEventKind.DELETED, actorId: userId });
+      return true;
     });
     this.events.groupChanged(members, group.conversationId);
+    if (deleted) await this.notices.groupDeleted(groupId, members, userId);
   }
 
   /**
@@ -394,6 +398,7 @@ export class GroupsService {
       throw error;
     }
     this.events.groupChanged(await this.memberIds(groupId), conversationId);
+    await this.notices.groupMemberJoined(groupId, userId);
   }
 
   /** Everyone in the group's chat reloads it (name, members or roles changed). */

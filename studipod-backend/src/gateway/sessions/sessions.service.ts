@@ -258,13 +258,17 @@ export class SessionsService {
     const ids = [
       ...new Set(sessions.flatMap((session) => session.participants.map((seat) => seat.userId))),
     ];
-    const [catalogue, settings, members, partnerships] = await Promise.all([
+    const [catalogue, settings, members, partnerships, feedback] = await Promise.all([
       this.catalogue.snapshot(),
       this.settings.current(),
       this.pool.members(ids),
       this.prisma.partnership.findMany({
         where: { endedAt: null, OR: [{ userAId: viewerId }, { userBId: viewerId }] },
         select: { userAId: true, userBId: true },
+      }),
+      this.prisma.sessionFeedback.findMany({
+        where: { userId: viewerId, sessionId: { in: sessions.map((session) => session.id) } },
+        select: { sessionId: true, rating: true, createdAt: true },
       }),
     ]);
     return {
@@ -276,6 +280,7 @@ export class SessionsService {
       partnerIds: new Set(
         partnerships.map((p) => (p.userAId === viewerId ? p.userBId : p.userAId)),
       ),
+      feedback: new Map(feedback.map((row) => [row.sessionId, row])),
       photoUrl: (key) => this.storage.publicUrlOrNull(key),
     };
   }

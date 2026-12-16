@@ -12,6 +12,7 @@ import {
 import { ROLE_TO_API } from '../../modules/groups/group-rules';
 import type { GroupRole } from '../../modules/groups/groups.constants';
 import { fullName } from '../../modules/matching/matching-pool.service';
+import { mentionName } from '../../modules/messaging/message-mentions';
 import { deliveryStatus } from '../../modules/messaging/message-rules';
 import {
   MESSAGING_RULES as RULES,
@@ -59,6 +60,15 @@ export interface ReactionView {
   readonly isMine: boolean;
 }
 
+/** Someone named with "@" in a study group message. */
+export interface MentionView {
+  readonly userId: string;
+  /** Their full name, as written after "@" in the text. */
+  readonly name: string;
+  /** The person reading. */
+  readonly isMe: boolean;
+}
+
 export interface MessageView {
   readonly id: string;
   readonly fromMe: boolean;
@@ -81,6 +91,8 @@ export interface MessageView {
   readonly editedAt: string | null;
   readonly replyTo: ReplyView | null;
   readonly reactions: ReactionView[];
+  /** People mentioned with "@" (study group chats); empty when none or the text is gone. */
+  readonly mentions: MentionView[];
   /**
    * In a study group's chat: this person blocked the sender. Never says whether the sender
    * blocked them. False in one-to-one conversations and on their own messages.
@@ -127,6 +139,8 @@ export interface MessageDetails {
   readonly senders: ReadonlyMap<string, MessageSenderView>;
   /** Senders this person blocked (one direction only). */
   readonly blockedByMe: ReadonlySet<string>;
+  /** People mentioned in each message: user id and full name. */
+  readonly mentions?: ReadonlyMap<string, readonly { userId: string; name: string }[]>;
 }
 
 const NO_DETAILS: MessageDetails = {
@@ -212,6 +226,12 @@ export function messageView(
         }
       : null,
     reactions: gone ? [] : reactionViews(details.reactions.get(row.id) ?? [], userId),
+    mentions: gone
+      ? []
+      : (details.mentions?.get(row.id) ?? []).map((mention) => ({
+          ...mention,
+          isMe: mention.userId === userId,
+        })),
     senderBlockedByYou: groupId !== undefined && !fromMe && details.blockedByMe.has(row.senderId),
   };
 }
@@ -225,7 +245,7 @@ export async function loadDetails(
   if (rows.length === 0) return NO_DETAILS;
   const replyIds = [...new Set(rows.flatMap((row) => (row.replyToId ? [row.replyToId] : [])))];
   const shownIds = rows.filter((row) => !isGone(row)).map((row) => row.id);
-  const [quoted, reactions, attachments] = await Promise.all([
+  const [quoted, reactions, attachments, mentionRows] = await Promise.all([
     replyIds.length === 0
       ? Promise.resolve([])
       : prisma.message.findMany({
@@ -245,7 +265,23 @@ export async function loadDetails(
           where: { messageId: { in: [...new Set([...shownIds, ...replyIds])] } },
           select: ATTACHMENT_SELECT,
         }),
+    shownIds.length === 0
+      ? Promise.resolve([])
+      : prisma.messageMention.findMany({
+          where: { messageId: { in: shownIds } },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            messageId: true,
+            userId: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+        }),
   ]);
+  const mentions = new Map<string, { userId: string; name: string }[]>();
+  for (const row of mentionRows) {
+    const list = mentions.get(row.messageId) ?? [];
+    mentions.set(row.messageId, [...list, { userId: row.userId, name: mentionName(row.user) }]);
+  }
   const byMessage = new Map<string, { userId: string; emoji: string }[]>();
   for (const reaction of reactions) {
     byMessage.set(reaction.messageId, [...(byMessage.get(reaction.messageId) ?? []), reaction]);
@@ -262,6 +298,7 @@ export async function loadDetails(
     links,
     receiptsOff: NO_DETAILS.receiptsOff,
     blockedByMe: NO_DETAILS.blockedByMe,
+    mentions,
     ...(await groupSenders(prisma, storage, rows, quoted)),
   };
 }

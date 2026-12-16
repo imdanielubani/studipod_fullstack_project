@@ -32,6 +32,7 @@ import {
   POLICY_TO_API,
 } from '../../modules/messaging/message-policy';
 import { ModerationCasesService } from '../../modules/moderation/moderation-cases.service';
+import { mentionTargets } from '../../modules/messaging/message-mentions';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import { RealtimePublisher } from '../../websocket/realtime-publisher';
 import {
@@ -409,6 +410,7 @@ export class MessagesService {
     text: string,
     replyToId?: string,
     outgoing?: OutgoingFile,
+    mentions?: readonly string[],
   ): Promise<MessageView> {
     const row = await this.member(userId, conversationId);
     const now = new Date();
@@ -452,6 +454,10 @@ export class MessagesService {
         throw invalidField('replyToId', 'unavailable', 'You can’t reply to this message.');
       }
     }
+    // Study group chats only: people named "@Full Name" who are in the group.
+    const mentionIds = isDirect(row)
+      ? []
+      : await mentionTargets(this.prisma, conversationId, body, mentions, userId);
     const stored = outgoing ? await this.storeFile(conversationId, outgoing) : null;
     let message;
     try {
@@ -484,6 +490,11 @@ export class MessagesService {
         if (stored) {
           await tx.messageAttachment.create({ data: { messageId: created.id, ...stored } });
         }
+        if (mentionIds.length > 0) {
+          await tx.messageMention.createMany({
+            data: mentionIds.map((mentionedId) => ({ messageId: created.id, userId: mentionedId })),
+          });
+        }
         // Archived chats stay archived; the sender has read everything up to their own message.
         await tx.conversationMember.update({
           where: { conversationId_userId: { conversationId, userId } },
@@ -509,6 +520,7 @@ export class MessagesService {
         conversationId,
         messageId: message.id,
         senderId: userId,
+        mentionedIds: mentionIds,
       });
     }
     const [view] = await messageViews(this.prisma, this.storage, [message], userId);

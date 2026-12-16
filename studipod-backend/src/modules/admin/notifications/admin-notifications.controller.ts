@@ -384,7 +384,7 @@ export class AdminNotificationsController {
   @Get('reminder-rules')
   @view(
     'Reminder rules',
-    'Session reminders, inactivity messages and billing (not live, never sent), with who changed them last.',
+    'Session reminders, inactivity messages, billing (not live, never sent), getting started (finish setting up, exam countdown, availability nudge) and updates (new people, new exams, weekly summary), with who changed them last.',
   )
   @ApiDataResponse(HttpStatus.OK, ReminderRulesDoc, 'The rules.')
   getRules(): Promise<ReminderRulesView> {
@@ -394,7 +394,7 @@ export class AdminNotificationsController {
   @Put('reminder-rules/:key')
   @change(
     'Change a reminder rule',
-    '`session`, `inactivity` or `billing`. A reason is required for session. New session timings apply to sessions booked or moved from now on.',
+    '`session`, `inactivity`, `billing`, `setup` or `digests`. A reason is required for session. New session timings apply to sessions booked or moved from now on.',
     E.validation,
     E.reminderOrder,
     E.notFound,

@@ -29,6 +29,7 @@ import {
   type AdminSessionDetail,
   type AdminViewContext,
 } from './admin-booking-views';
+import { sessionFeedbackFor } from './admin-session-feedback';
 import type { SessionsQueryDto } from './dto/admin-bookings.dto';
 
 export interface AdminSessionPage {
@@ -93,7 +94,8 @@ export class AdminBookingSessionsService {
   async detail(sessionId: string, now = new Date()): Promise<AdminSessionDetail> {
     await this.store.sweep(now);
     const session = await this.load(sessionId);
-    return adminSessionDetail(session, await this.context(now));
+    const ctx = await this.context(now);
+    return adminSessionDetail(session, ctx, await sessionFeedbackFor(this.prisma, session.id, ctx));
   }
 
   /** Cancels for everyone. Never late and never a strike; both sides are told by the app. */

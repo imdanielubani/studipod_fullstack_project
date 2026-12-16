@@ -22,6 +22,7 @@ import {
   type MessagePolicyValue,
   type MessageReactionEmoji,
 } from '../../../modules/messaging/messaging.constants';
+import { MAX_MENTIONS } from '../../../modules/messaging/message-mentions';
 import {
   MODERATION_RULES,
   REPORT_REASONS,
@@ -94,6 +95,19 @@ export class SendMessageDto {
   @IsOptional()
   @IsUUID()
   replyToId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: [ID],
+    maxItems: MAX_MENTIONS,
+    description:
+      'Study group chats: the ids of members mentioned as "@Full Name" in `text`. Kept only for current members (not the sender) whose "@Full Name" is in the text; ignored in one-to-one conversations. They get "mentioned you" instead of the new group message notice, even when they muted the group.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTIONS)
+  @IsUUID('all', { each: true })
+  mentions?: string[];
 }
 
 export class EditMessageDto {

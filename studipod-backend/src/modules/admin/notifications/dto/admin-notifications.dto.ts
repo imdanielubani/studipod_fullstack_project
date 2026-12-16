@@ -115,7 +115,7 @@ export class UpdateReminderRuleDto {
   @ApiProperty({
     example: { firstBefore: '24h', secondBefore: '1h' },
     description:
-      'session: firstBefore (48h, 24h, 12h, 6h), secondBefore (2h, 1h, 30m or null, after the first), roomOpen, missedSession, ignoreQuietHours. inactivity: comeBack, comeBackAfterDays (3 to 90), examDays. billing: renewalReminder, renewalBeforeDays (1 to 30), paymentFailed. Fields left out keep their value.',
+      'session: firstBefore (48h, 24h, 12h, 6h), secondBefore (2h, 1h, 30m or null, after the first), roomOpen, missedSession, ignoreQuietHours, rateSession (“Rate your session” 15 minutes after a completed session). inactivity: comeBack, comeBackAfterDays (3 to 90), examDays. billing: renewalReminder, renewalBeforeDays (1 to 30), paymentFailed. setup: finishSetup, finishSetupFirstHours (12 to 72), finishSetupSecondDays (2 to 14, later than the first), examCountdown, availabilityNudge, availabilityFirstDays (1 to 14), availabilitySecondDays (2 to 30, later than the first), sendAtHour (7 to 12, local time). digests: newPeople, newPeopleEmail, newExams, newExamsPush, weeklySummary, weeklySummaryPush. Fields left out keep their value.',
   })
   @IsObject()
   settings!: Record<string, unknown>;

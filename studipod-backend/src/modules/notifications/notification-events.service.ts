@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { FEEDBACK_RULES } from '../feedback/feedback.constants';
 import { NotificationsProducer } from '../../queues/producers/notifications.producer';
 import { ChatPresence } from '../../websocket/presence';
 import { RealtimePublisher } from '../../websocket/realtime-publisher';
@@ -26,6 +27,8 @@ export interface SentGroupMessage {
   readonly conversationId: string;
   readonly messageId: string;
   readonly senderId: string;
+  /** Members named with "@": they get `group.mention` instead, even in a muted group. */
+  readonly mentionedIds?: readonly string[];
 }
 
 export type SessionNoticeKey = Extract<
@@ -114,7 +117,8 @@ export class NotificationEvents {
    * A message in a study group's chat: every member's app loads it; the others (not the
    * sender, nobody who muted the group, nobody blocked either way with the sender) get one
    * in-app notice per group until they read it, and a push (their settings and quiet hours
-   * apply in the worker). No email for group messages.
+   * apply in the worker). No email for group messages. People mentioned with "@" get
+   * `group.mention` instead (its own notice per group), even when they muted the group.
    */
   async groupMessageSent(message: SentGroupMessage): Promise<void> {
     await this.safely('group message sent', async () => {
@@ -135,7 +139,10 @@ export class NotificationEvents {
         conversationId,
         messageId,
       });
-      const others = members.filter((m) => m.userId !== senderId && m.mutedAt === null);
+      const mentioned = new Set(message.mentionedIds ?? []);
+      const others = members.filter(
+        (m) => m.userId !== senderId && (m.mutedAt === null || mentioned.has(m.userId)),
+      );
       if (others.length === 0) return;
       const blocks = await this.prisma.userBlock.findMany({
         where: {
@@ -153,13 +160,9 @@ export class NotificationEvents {
         others
           .filter(({ userId }) => !blocked.has(userId))
           .map(async ({ userId }) => {
-            await this.notifications.messageReceived(userId, ref, 'group.message');
-            await this.producer.deliver({
-              notificationKey: 'group.message',
-              userId,
-              ref,
-              channels: ['push'],
-            });
+            const key = mentioned.has(userId) ? 'group.mention' : 'group.message';
+            await this.notifications.messageReceived(userId, ref, key);
+            await this.producer.deliver({ notificationKey: key, userId, ref, channels: ['push'] });
           }),
       );
     });
@@ -383,6 +386,7 @@ export class NotificationEvents {
       select: {
         status: true,
         startsAt: true,
+        endsAt: true,
         participants: { select: { userId: true, response: true, leftAt: true } },
       },
     });
@@ -414,6 +418,15 @@ export class NotificationEvents {
       }
       if (times.roomOpen && times.roomOpen > now) {
         await this.producer.roomOpen({ sessionId, userId, startsAt }, times.roomOpen, now);
+      }
+      // "Rate your session": planned whatever the rule says; the worker checks it on the day.
+      const askAt = new Date(session.endsAt.getTime() + FEEDBACK_RULES.askDelayMs);
+      if (askAt > now) {
+        await this.producer.sessionFeedback(
+          { sessionId, userId, endsAt: session.endsAt.toISOString() },
+          askAt,
+          now,
+        );
       }
     }
   }
@@ -489,6 +502,29 @@ export class NotificationEvents {
     for (const row of rows) {
       this.realtime.conversationUpdated(userId, { conversationId: row.conversationId });
     }
+  }
+
+  // Exam requests
+
+  /**
+   * An administrator added (or matched) or declined an exam someone asked for with
+   * "Request it": the in-app notice and a push, besides the email the catalogue sends.
+   */
+  async examRequestResolved(
+    userId: string,
+    requestId: string,
+    outcome: 'added' | 'declined',
+  ): Promise<void> {
+    await this.safely('exam request resolved', async () => {
+      const key = outcome === 'added' ? 'exam.request-added' : 'exam.request-declined';
+      await this.notifications.create(userId, key, { requestId });
+      await this.producer.deliver({
+        notificationKey: key,
+        userId,
+        ref: { requestId },
+        channels: ['push'],
+      });
+    });
   }
 
   private async safely(label: string, work: () => Promise<void>): Promise<void> {

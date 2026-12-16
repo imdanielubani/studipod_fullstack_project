@@ -13,7 +13,8 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-const GROUP_MESSAGE_KEY = 'group.message';
+/** Unread chat notices of a group (new messages and mentions) go with its chat. */
+const GROUP_CHAT_KEYS = ['group.message', 'group.mention'];
 
 /** The group as it is under the lock: status, limit and live counts. */
 export interface LockedGroup {
@@ -148,7 +149,12 @@ export async function removeMemberIn(
   await cancelInvitationsFromIn(tx, groupId, userId, now);
   if (conversation) {
     await tx.notification.deleteMany({
-      where: { userId, type: GROUP_MESSAGE_KEY, threadKey: conversation.id, readAt: null },
+      where: {
+        userId,
+        type: { in: GROUP_CHAT_KEYS },
+        threadKey: conversation.id,
+        readAt: null,
+      },
     });
   }
   return count;
@@ -218,7 +224,7 @@ export async function deleteGroupIn(tx: Tx, groupId: string, now: Date): Promise
   await tx.conversationMember.deleteMany({ where: { conversation: { groupId } } });
   if (conversation) {
     await tx.notification.deleteMany({
-      where: { type: GROUP_MESSAGE_KEY, threadKey: conversation.id, readAt: null },
+      where: { type: { in: GROUP_CHAT_KEYS }, threadKey: conversation.id, readAt: null },
     });
   }
   return true;

@@ -65,8 +65,12 @@ import { PartnerRequestsService } from './partners/partner-requests.service';
 import { PartnersContextService } from './partners/partners-context.service';
 import { PartnersDiscoverService } from './partners/partners-discover.service';
 import { PartnersController } from './partners/partners.controller';
+import { SessionFeedbackController } from './feedback/session-feedback.controller';
+import { SessionFeedbackService } from './feedback/session-feedback.service';
 import { SessionActionsService } from './sessions/session-actions.service';
 import { SessionsController } from './sessions/sessions.controller';
+import { SessionRoomController } from './sessions/session-room.controller';
+import { SessionRoomService } from './sessions/session-room.service';
 import { SessionsService } from './sessions/sessions.service';
 import { SupportTicketsService } from './support/support-tickets.service';
 import { SupportContactController } from './support/support-contact.controller';
@@ -111,6 +115,8 @@ import { SupportController } from './support/support.controller';
     DataExportController,
     PartnersController,
     SessionsController,
+    SessionRoomController,
+    SessionFeedbackController,
     MessagesController,
     GroupsController,
     HomeController,
@@ -142,6 +148,8 @@ import { SupportController } from './support/support.controller';
     PartnerConnectionsService,
     SessionsService,
     SessionActionsService,
+    SessionRoomService,
+    SessionFeedbackService,
     MessagesService,
     MessageSearchService,
     GroupsService,

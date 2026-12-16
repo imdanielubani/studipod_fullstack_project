@@ -42,6 +42,14 @@ export const tooEarly = (opensAt: Date): ApiException =>
     meta: { opensAt: opensAt.toISOString() },
   });
 
+export const roomClosed = (opensAt: Date): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.roomClosed,
+    message: 'The room isn’t open for this session now.',
+    meta: { opensAt: opensAt.toISOString() },
+  });
+
 export const alreadyDisputed = (): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,

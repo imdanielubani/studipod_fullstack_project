@@ -24,6 +24,7 @@ import {
 } from '../../groups/group-lifecycle';
 import { STATUS_FROM_API, VISIBILITY_FROM_API } from '../../groups/group-rules';
 import { ADMIN_GROUPS_AUDIT, GROUP_RULES } from '../../groups/groups.constants';
+import { EventNotifications } from '../../notifications/event-notifications.service';
 import { NotificationEvents } from '../../notifications/notification-events.service';
 import { AuditLogService } from '../audit-logs/audit-log.service';
 import { referenceDigits } from '../users/admin-users-present';
@@ -84,6 +85,7 @@ export class AdminGroupsService {
     private readonly catalogue: CatalogueStore,
     private readonly audit: AuditLogService,
     private readonly events: NotificationEvents,
+    private readonly notices: EventNotifications,
   ) {}
 
   async list(query: AdminGroupsQueryDto): Promise<AdminGroupPage> {
@@ -321,6 +323,7 @@ export class AdminGroupsService {
     });
     await this.record(admin, ADMIN_GROUPS_AUDIT.deleted, group, reason, context);
     this.events.groupChanged(members, group.conversationId);
+    await this.notices.groupDeleted(groupId, members, null);
     return this.detail(groupId);
   }
 
@@ -350,6 +353,7 @@ export class AdminGroupsService {
       userId,
     });
     this.events.groupChanged(members, group.conversationId);
+    await this.notices.groupMemberChanged({ key: 'group.removed', groupId, userId, actorId: null });
     return this.detail(groupId);
   }
 
@@ -397,6 +401,12 @@ export class AdminGroupsService {
       toUserId: userId,
     });
     this.events.groupChanged(await this.memberIds(groupId), group.conversationId);
+    await this.notices.groupMemberChanged({
+      key: 'group.made-owner',
+      groupId,
+      userId,
+      actorId: null,
+    });
     return this.detail(groupId);
   }
 

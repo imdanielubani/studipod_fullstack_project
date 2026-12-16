@@ -11,6 +11,7 @@ import { Redis } from 'ioredis';
 import { redisConfig } from '../../config/redis.config';
 import { attachConnectionLogging } from '../../shared/redis/redis.module';
 import {
+  EVENT_NOTICE_JOBS,
   NOTIFICATION_JOBS,
   NOTIFICATIONS_QUEUE,
   SCHEDULES,
@@ -36,6 +37,21 @@ const REPEATABLE = [
     id: 'notifications-announcement-sweep',
     name: NOTIFICATION_JOBS.announcementSweep,
     pattern: SCHEDULES.announcementSweep,
+  },
+  {
+    id: 'notifications-request-expiry',
+    name: EVENT_NOTICE_JOBS.requestExpirySweep,
+    pattern: SCHEDULES.requestExpirySweep,
+  },
+  {
+    id: 'notifications-scheduled-notices',
+    name: NOTIFICATION_JOBS.scheduledNotices,
+    pattern: SCHEDULES.scheduledNotices,
+  },
+  {
+    id: 'notifications-exam-directory',
+    name: NOTIFICATION_JOBS.examDirectory,
+    pattern: SCHEDULES.examDirectory,
   },
 ] as const;
 

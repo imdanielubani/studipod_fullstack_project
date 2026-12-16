@@ -3,11 +3,15 @@
 
 export const NOTIFICATION_GROUPS = [
   'messages',
+  /** Study group membership: invitations, roles, new members, removal and deletion. */
+  'groups',
   'sessions',
   'partners',
   'reminders',
   'announcements',
   'account',
+  /** Updates for you: new people on your exam, new exams, the weekly summary, exam requests. */
+  'updates',
 ] as const;
 export type NotificationGroup = (typeof NOTIFICATION_GROUPS)[number];
 
@@ -101,6 +105,14 @@ export const NOTIFICATION_RULES = {
   announcementScheduleMaxAheadMs: 30 * 86_400_000,
   /** Countries and exams an announcement's audience may list. */
   announcementAudienceMaxItems: 20,
+  /** New members and reactions: one notice (and one push) per group or message per hour. */
+  groupedNoticeWindowMs: 60 * 60_000,
+  /** "Your partner is waiting": this long after the start (or their join, when later). */
+  partnerWaitingAfterMs: 2 * 60_000,
+  /** A pending partner request is reminded this long before it expires. */
+  requestExpiryReminderMs: 24 * 3_600_000,
+  /** No expiry reminder in a request's first 12 hours (short expiry settings). */
+  requestExpiryMinAgeMs: 12 * 3_600_000,
 } as const;
 
 /** Push and in-app limits for a title and a body, in characters. */

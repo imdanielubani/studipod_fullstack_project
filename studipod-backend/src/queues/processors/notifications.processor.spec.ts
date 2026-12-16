@@ -8,6 +8,8 @@ import {
 } from '../../modules/notifications/notification-dispatcher.service';
 import type { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
 import type { NotificationsService } from '../../modules/notifications/notifications.service';
+import type { ScheduledNoticesService } from '../../modules/notifications/scheduled-notices.service';
+import type { EventNotifications } from '../../modules/notifications/event-notifications.service';
 import { REMINDER_RULE_DEFAULTS } from '../../modules/notifications/reminder-rules';
 import type { DeliverJob } from '../jobs/notification-jobs';
 import type { NotificationsProducer } from '../producers/notifications.producer';
@@ -31,6 +33,14 @@ function setup(session: unknown = null) {
     start: jest.fn(() => Promise.resolve({ status: 'started' })),
     sweep: jest.fn(() => Promise.resolve({ started: 1 })),
   };
+  const scheduledNotices = {
+    runHourly: jest.fn(() => Promise.resolve({ finishSetup: 1 })),
+    runDaily: jest.fn(() => Promise.resolve({ newExams: 0 })),
+  };
+  const eventNotices = {
+    partnerWaiting: jest.fn(() => Promise.resolve(1)),
+    requestsExpiring: jest.fn(() => Promise.resolve({ reminded: 2 })),
+  };
   const prisma = {
     userBlock: { count: jest.fn(() => Promise.resolve(0)) },
     studySession: { findUnique: jest.fn(() => Promise.resolve(session)) },
@@ -48,6 +58,8 @@ function setup(session: unknown = null) {
     verifyReminders as unknown as VerificationRemindersService,
     dataExports as unknown as DataExportBuilder,
     announcements as unknown as AnnouncementSender,
+    eventNotices as unknown as EventNotifications,
+    scheduledNotices as unknown as ScheduledNoticesService,
   );
   return {
     processor,
@@ -58,6 +70,8 @@ function setup(session: unknown = null) {
     verifyReminders,
     dataExports,
     announcements,
+    scheduledNotices,
+    eventNotices,
   };
 }
 
@@ -258,5 +272,24 @@ describe('NotificationsProcessor', () => {
     const { processor, producer } = setup();
     await expect(processor.comeBack(new Date())).resolves.toEqual({ sent: 0 });
     expect(producer.deliver).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotificationsProcessor scheduled notices', () => {
+  const plain = (name: string): ProcessedJob => ({
+    name,
+    data: {},
+    attemptsMade: 0,
+    opts: {},
+    updateData: () => Promise.resolve(),
+  });
+
+  it('runs the hourly reminders and the daily exam directory notices', async () => {
+    const { processor, scheduledNotices } = setup();
+    const now = new Date('2026-12-21T09:05:00Z');
+    expect(await processor.process(plain('scheduled-notices'), now)).toEqual({ finishSetup: 1 });
+    expect(scheduledNotices.runHourly).toHaveBeenCalledWith(now);
+    expect(await processor.process(plain('exam-directory'), now)).toEqual({ newExams: 0 });
+    expect(scheduledNotices.runDaily).toHaveBeenCalledWith(now);
   });
 });

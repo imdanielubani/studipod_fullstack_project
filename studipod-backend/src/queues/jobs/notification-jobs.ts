@@ -24,8 +24,29 @@ export const NOTIFICATION_JOBS = {
   announcementStart: 'announcement-start',
   /** Every 5 minutes: starts scheduled announcements whose time passed (lost jobs, restarts). */
   announcementSweep: 'announcement-sweep',
+  /** "Rate your session", 15 minutes after a session ends (a delayed job per person). */
+  sessionFeedback: 'session-feedback',
+  /** Hourly: finish setting up, exam countdown, availability, new people, weekly summary. */
+  scheduledNotices: 'scheduled-notices',
+  /** Daily: new exams in the Exam directory, per home country. */
+  examDirectory: 'exam-directory',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
+
+/** Event notices run by the worker (see EventNotifications). */
+export const EVENT_NOTICE_JOBS = {
+  /** 2 minutes after the start (or a later join): "your partner is waiting in the room". */
+  partnerWaiting: 'partner-waiting',
+  /** Hourly: pending partner requests that expire within 24 hours remind their recipient. */
+  requestExpirySweep: 'partner-request-expiry',
+} as const;
+
+/** Someone joined the session room; the others who haven't joined by then hear it. */
+export interface PartnerWaitingJob {
+  readonly sessionId: string;
+  /** The person who joined. */
+  readonly userId: string;
+}
 
 /** Ids that explain why a message is sent, for example { sessionId, actorId }. */
 export type JobRef = Readonly<Record<string, string>>;
@@ -59,6 +80,13 @@ export interface RoomOpenJob {
   readonly startsAt: string;
 }
 
+/** "Rate your session"; a session that moved (another end time) skips it. */
+export interface SessionFeedbackJob {
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly endsAt: string;
+}
+
 /** Only the request id: the worker reads everything else. */
 export interface DataExportJob {
   readonly exportId: string;
@@ -89,7 +117,13 @@ export const announcementStartJobId = (announcementId: string, at: Date): string
 export type EmptyJob = Record<string, never>;
 
 /** The kinds of reminder scheduled per session and person; job id = `<kind>:<sessionId>:<userId>`. */
-export const REMINDER_KINDS = ['session-reminder', 'session-reminder-second', 'room-open'] as const;
+export const REMINDER_KINDS = [
+  'session-reminder',
+  'session-reminder-second',
+  'room-open',
+  'session-feedback',
+  'partner-waiting',
+] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const reminderJobId = (kind: ReminderKind, sessionId: string, userId: string): string =>
@@ -126,6 +160,12 @@ export const SCHEDULES = {
   dataExportSweep: '40 * * * *',
   /** Every 5 minutes: scheduled announcements whose start job was lost. */
   announcementSweep: '*/5 * * * *',
+  /** Hourly: partner requests that expire within 24 hours. */
+  requestExpirySweep: '50 * * * *',
+  /** Hourly: scheduled reminders and digests, each in the person's own morning. */
+  scheduledNotices: '5 * * * *',
+  /** Daily: new exams in the Exam directory. */
+  examDirectory: '0 8 * * *',
 } as const;
 
 export const WORKER_CONCURRENCY = 10;

@@ -8,6 +8,7 @@ import {
   TIMELINE_KINDS,
   VISIBILITIES,
 } from '../../../modules/bookings/bookings.constants';
+import { SessionFeedbackSummaryDoc } from '../../feedback/dto/feedback.responses';
 
 // Swagger shapes of the webapp Sessions responses.
 
@@ -100,6 +101,13 @@ export class SessionDoc {
     description: 'Only on a no-show marked against the candidate.',
   })
   dispute!: DisputeDoc | null;
+  @ApiProperty({
+    type: SessionFeedbackSummaryDoc,
+    nullable: true,
+    description:
+      'The candidate’s own feedback on a finished session: open (show “Rate”, until closesAt), given (with their rating) or closed. Null when feedback doesn’t apply.',
+  })
+  feedback!: SessionFeedbackSummaryDoc | null;
   @ApiProperty({ type: [TimelineStepDoc] }) timeline!: TimelineStepDoc[];
 }
 

@@ -1,0 +1,176 @@
+import type { CatalogueEntry, TemplateCopy } from './notification-catalogue';
+
+// Notices about things people do to each other: study group membership (removed, roles,
+// owner, deleted, new members), @mentions and reactions in Messages, a partner waiting in the
+// session room, and a partner request about to expire. Part of NOTIFICATION_CATALOGUE; kept
+// here so the main catalogue stays readable. Type-only imports: no import cycle at runtime.
+
+const both = (title: string, body: string, push?: TemplateCopy) => ({
+  inApp: { title, body },
+  push: push ?? { title, body },
+});
+
+/** Grouped notices: people acting within the window share one notice and one push. */
+export const GROUPED_NOTICE_KEYS: ReadonlySet<string> = new Set([
+  'group.member-joined',
+  'message.reaction',
+]);
+
+export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
+  {
+    key: 'group.removed',
+    group: 'groups',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Removed from a group',
+    sentWhen:
+      'The owner, a moderator or StudiPod removes you from a study group. The words never name who did it.',
+    emailTemplate: 'candidate.group-removed',
+    defaults: both(
+      'Removed from a study group',
+      'You were removed from {{groupName}}. You can still join other groups.',
+    ),
+    fallbackBody: 'You were removed from a study group.',
+  },
+  {
+    key: 'group.made-moderator',
+    group: 'groups',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Made a moderator',
+    sentWhen: 'The owner of a study group makes you a moderator.',
+    emailTemplate: null,
+    defaults: both(
+      'You’re a moderator now',
+      'You’re now a moderator of {{groupName}}. You can invite people and remove members.',
+    ),
+    fallbackBody: 'You’re now a moderator of a study group.',
+  },
+  {
+    key: 'group.no-longer-moderator',
+    group: 'groups',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'No longer a moderator',
+    sentWhen:
+      'The owner of a study group makes you a member again. Invitations you sent and nobody answered are withdrawn.',
+    emailTemplate: null,
+    defaults: both(
+      'You’re no longer a moderator',
+      'You’re a member of {{groupName}} again. Invitations you sent were withdrawn.',
+    ),
+    fallbackBody: 'You’re a member of a study group again.',
+  },
+  {
+    key: 'group.made-owner',
+    group: 'groups',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Made the owner',
+    sentWhen: 'The owner hands a study group on to you, or StudiPod makes you its owner.',
+    emailTemplate: 'candidate.group-owner',
+    defaults: both(
+      'You own a study group now',
+      'You’re now the owner of {{groupName}}. You can edit it, choose moderators and invite people.',
+    ),
+    fallbackBody: 'You’re now the owner of a study group.',
+  },
+  {
+    key: 'group.deleted',
+    group: 'groups',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Group deleted',
+    sentWhen:
+      'The owner or StudiPod deletes a study group you are in. Never to the person who deleted it.',
+    emailTemplate: 'candidate.group-deleted',
+    defaults: both('Study group deleted', '{{groupName}} was deleted and its chat is closed.'),
+    fallbackBody: 'A study group you were in was deleted.',
+  },
+  {
+    key: 'group.member-joined',
+    group: 'groups',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'New group member',
+    sentWhen:
+      'Someone joins a study group you own or moderate, or accepts its invitation. People joining within an hour share one notice and one push per group.',
+    emailTemplate: null,
+    defaults: both('New member in {{groupName}}', '{{partnerName}} joined {{groupName}}.'),
+    fallbackBody: 'Someone joined your study group.',
+  },
+  {
+    key: 'group.mention',
+    group: 'messages',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Mentioned in a group',
+    sentWhen:
+      'Someone mentions you with @ in a study group chat. Sent instead of the new group message notice, even when you muted the group. One in-app notice per group until you read it.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} mentioned you in {{groupName}}', '{{messagePreview}}', {
+      title: '{{groupName}}',
+      body: '{{partnerName}} mentioned you: {{messagePreview}}',
+    }),
+    fallbackBody: 'Open the group chat to read it.',
+  },
+  {
+    key: 'session.partner-waiting',
+    group: 'sessions',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Partner waiting in the room',
+    sentWhen:
+      'Someone joined the room of your booked session and you haven’t joined 2 minutes after the start. Once per session.',
+    emailTemplate: null,
+    defaults: both(
+      '{{partnerName}} is waiting for you',
+      '{{sessionTitle}} has started and {{partnerName}} is in the room. Join now.',
+    ),
+    fallbackBody: 'Your partner is waiting in the room.',
+  },
+  {
+    key: 'partner.request-expiring',
+    group: 'partners',
+    channels: ['inApp', 'push', 'email'],
+    isAlwaysOn: false,
+    name: 'Partner request expiring',
+    sentWhen:
+      'A partner request you haven’t answered expires in 24 hours. Once per request; never between people who blocked each other.',
+    emailTemplate: 'candidate.partner-request-expiring',
+    defaults: both(
+      'Partner request expires soon',
+      '{{partnerName}}’s request expires tomorrow. Accept or decline it in Find partners.',
+    ),
+    fallbackBody: 'Open Find partners › Requests to answer.',
+  },
+  {
+    key: 'message.reaction',
+    group: 'messages',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Reaction to your message',
+    sentWhen:
+      'Someone reacts to your message. Reactions to one message within an hour share one notice and one push. Never your own reactions or between people who blocked each other; muted conversations get the in-app notice only.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} reacted to your message', '{{reaction}} {{messagePreview}}', {
+      title: '{{partnerName}} reacted {{reaction}}',
+      body: '{{messagePreview}}',
+    }),
+    fallbackBody: 'Open the conversation to see it.',
+  },
+];
+
+/** Where the notices above open in the webapp, or null for the usual rules. */
+export function eventHrefFor(key: string, data: Readonly<Record<string, unknown>>): string | null {
+  if (key === 'group.removed' || key === 'group.deleted') return '/groups';
+  const conversationId = typeof data.conversationId === 'string' ? data.conversationId : null;
+  if ((key === 'group.mention' || key === 'message.reaction') && conversationId) {
+    return `/messages/${conversationId}`;
+  }
+  if (key === 'session.partner-waiting' && typeof data.sessionId === 'string') {
+    return `/sessions/${data.sessionId}`;
+  }
+  if (key === 'partner.request-expiring') return '/partners?tab=requests';
+  return null;
+}

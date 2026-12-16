@@ -125,6 +125,11 @@ class SessionRuleDoc {
   @ApiProperty({ example: true }) roomOpen!: boolean;
   @ApiProperty({ example: true }) missedSession!: boolean;
   @ApiProperty({ example: true }) ignoreQuietHours!: boolean;
+  @ApiProperty({
+    example: true,
+    description: '“Rate your session”, 15 minutes after a completed session.',
+  })
+  rateSession!: boolean;
   @ApiProperty({ type: String, nullable: true, example: AT }) updatedAt!: string | null;
   @ApiProperty({ type: ChangedByDoc, nullable: true }) updatedBy!: ChangedByDoc | null;
 }
@@ -147,10 +152,69 @@ class BillingRuleDoc {
   @ApiProperty({ type: ChangedByDoc, nullable: true }) updatedBy!: ChangedByDoc | null;
 }
 
+class SetupRuleDoc {
+  @ApiProperty({ example: true, description: 'Finish setting up reminders after sign-up.' })
+  finishSetup!: boolean;
+  @ApiProperty({
+    example: 24,
+    minimum: 12,
+    maximum: 72,
+    description: 'First one, hours after sign-up.',
+  })
+  finishSetupFirstHours!: number;
+  @ApiProperty({
+    example: 3,
+    minimum: 2,
+    maximum: 14,
+    description: 'Second (last) one, days after sign-up.',
+  })
+  finishSetupSecondDays!: number;
+  @ApiProperty({
+    example: true,
+    description: '30 and 7 days before an exam month, and the day before.',
+  })
+  examCountdown!: boolean;
+  @ApiProperty({
+    example: true,
+    description: 'Add your study days, after finishing set-up without any.',
+  })
+  availabilityNudge!: boolean;
+  @ApiProperty({ example: 2, minimum: 1, maximum: 14 }) availabilityFirstDays!: number;
+  @ApiProperty({ example: 7, minimum: 2, maximum: 30 }) availabilitySecondDays!: number;
+  @ApiProperty({
+    example: 9,
+    minimum: 7,
+    maximum: 12,
+    description: 'Day-based notices go from this local hour to 21:00.',
+  })
+  sendAtHour!: number;
+  @ApiProperty({ type: String, nullable: true, example: null }) updatedAt!: string | null;
+  @ApiProperty({ type: ChangedByDoc, nullable: true }) updatedBy!: ChangedByDoc | null;
+}
+
+class DigestsRuleDoc {
+  @ApiProperty({ example: true, description: 'New people on your exam, at most weekly.' })
+  newPeople!: boolean;
+  @ApiProperty({ example: false, description: 'Also by email (off by default).' })
+  newPeopleEmail!: boolean;
+  @ApiProperty({ example: true, description: 'New exams in the Exam directory, daily.' })
+  newExams!: boolean;
+  @ApiProperty({ example: false, description: 'Also by push (off by default).' })
+  newExamsPush!: boolean;
+  @ApiProperty({ example: true, description: 'Weekly summary, Monday morning local time.' })
+  weeklySummary!: boolean;
+  @ApiProperty({ example: false, description: 'Also by push (off by default).' })
+  weeklySummaryPush!: boolean;
+  @ApiProperty({ type: String, nullable: true, example: null }) updatedAt!: string | null;
+  @ApiProperty({ type: ChangedByDoc, nullable: true }) updatedBy!: ChangedByDoc | null;
+}
+
 export class ReminderRulesDoc {
   @ApiProperty({ type: SessionRuleDoc }) session!: SessionRuleDoc;
   @ApiProperty({ type: InactivityRuleDoc }) inactivity!: InactivityRuleDoc;
   @ApiProperty({ type: BillingRuleDoc }) billing!: BillingRuleDoc;
+  @ApiProperty({ type: SetupRuleDoc }) setup!: SetupRuleDoc;
+  @ApiProperty({ type: DigestsRuleDoc }) digests!: DigestsRuleDoc;
 }
 
 class ChannelCountsDoc {

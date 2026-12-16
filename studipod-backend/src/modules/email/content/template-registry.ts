@@ -1,6 +1,8 @@
 import { ACCOUNT_SETTINGS_TEMPLATES } from './account-settings-templates';
 import { CANDIDATE_TEMPLATES } from './candidate-templates';
+import { EVENT_EMAIL_TEMPLATES } from './event-email-templates';
 import { NOTIFICATION_EMAIL_TEMPLATES } from './notification-email-templates';
+import { SCHEDULED_EMAIL_TEMPLATES } from './scheduled-email-templates';
 import { STAFF_TEMPLATES } from './staff-templates';
 import {
   FIELD_LIMITS,
@@ -14,6 +16,8 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...CANDIDATE_TEMPLATES,
   ...ACCOUNT_SETTINGS_TEMPLATES,
   ...NOTIFICATION_EMAIL_TEMPLATES,
+  ...SCHEDULED_EMAIL_TEMPLATES,
+  ...EVENT_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -58,6 +62,15 @@ export type EmailTemplateKey =
   | 'candidate.partner-request'
   | 'candidate.partner-accepted'
   | 'candidate.announcement'
+  | 'candidate.group-removed'
+  | 'candidate.group-owner'
+  | 'candidate.group-deleted'
+  | 'candidate.partner-request-expiring'
+  | 'candidate.finish-setup'
+  | 'candidate.exam-countdown'
+  | 'candidate.availability-nudge'
+  | 'candidate.new-people'
+  | 'candidate.weekly-summary'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

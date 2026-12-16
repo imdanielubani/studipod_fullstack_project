@@ -53,6 +53,13 @@ export const SESSIONS_DOC_ERRORS = {
     when: 'Before the start plus the no-show delay. `meta.opensAt` says when it becomes possible.',
     meta: { opensAt: '2026-12-12T19:10:00.000Z' },
   },
+  roomClosed: {
+    status: HttpStatus.CONFLICT,
+    code: CODES.roomClosed,
+    message: 'The room isn’t open for this session now.',
+    when: 'The session isn’t booked (still a request, cancelled or over), Join hasn’t opened yet, or it has ended. `meta.opensAt` says when Join opens.',
+    meta: { opensAt: '2026-12-12T18:50:00.000Z' },
+  },
   alreadyDisputed: {
     status: HttpStatus.CONFLICT,
     code: CODES.alreadyDisputed,

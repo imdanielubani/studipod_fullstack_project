@@ -65,8 +65,11 @@ export const TIMELINE_KINDS = [
 ] as const;
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
 
-/** `groups`: messages reported from a study group's chat. */
-export const REPORT_SOURCES = ['partners', 'messages', 'groups', 'admin'] as const;
+/**
+ * `groups`: messages reported from a study group's chat. `sessions`: "Report a problem" on
+ * the session feedback screen.
+ */
+export const REPORT_SOURCES = ['partners', 'messages', 'groups', 'admin', 'sessions'] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 
 /** Upper-snake database value to camelCase ("UNDER_REVIEW" -> "underReview"). */

@@ -192,4 +192,6 @@ export const SESSIONS_ERROR_CODES = {
   restricted: 'sessions.restricted',
   tooEarly: 'sessions.too_early',
   alreadyDisputed: 'sessions.already_disputed',
+  /** The session room isn't open: before Join opens, after the end, or not booked. */
+  roomClosed: 'sessions.room_closed',
 } as const;

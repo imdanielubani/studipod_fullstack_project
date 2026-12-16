@@ -6,7 +6,7 @@ import { RealtimePublisher } from '../../websocket/realtime-publisher';
 import { isInvalidAddress } from '../email/email-delivery-recorder';
 import { EmailContentService } from '../email/email-content.service';
 import { EmailService } from '../email/email.service';
-import { pushActionsFor } from '../push-notifications/push-actions';
+import { eventPushTag, pushActionsFor } from '../push-notifications/push-actions';
 import { PushSender, type PushPayload } from '../push-notifications/push-sender';
 import { LIVE_SESSION_PUSH_FILTER } from '../push-notifications/session-push-subscriptions';
 import { findEntry, hrefFor, renderCopy, type CatalogueEntry } from './notification-catalogue';
@@ -15,6 +15,7 @@ import { NotificationDeliveryLog } from './notification-delivery-log';
 import { channelAllowed, quietHoursDelayMs } from './notification-preferences';
 import { NotificationPreferencesService } from './notification-preferences.service';
 import { NotificationSettingsStore } from './notification-settings.store';
+import { scheduledRuleAllows } from './scheduled-notices.rules';
 import {
   NOTIFICATION_RULES as RULES,
   type DeliveryReason,
@@ -57,7 +58,13 @@ export function deliveryChannels(job: DeliverJob): NotificationChannel[] {
   return (entry?.channels ?? []).filter((channel) => channel !== 'inApp');
 }
 
-const REMINDER_KEYS: ReadonlySet<string> = new Set(['session.reminder', 'session.room-open']);
+const REMINDER_KEYS: ReadonlySet<string> = new Set([
+  'session.reminder',
+  'session.room-open',
+  'session.partner-waiting',
+]);
+/** Useless later: in quiet hours they are skipped, never held back. */
+const NOW_OR_NEVER_KEYS: ReadonlySet<string> = new Set(['session.partner-waiting']);
 
 /**
  * Sends one message on one channel in the worker: checks the account, the administrator's
@@ -169,6 +176,7 @@ export class NotificationDispatcher {
     if (entry.key === 'session.missed' && !rules.session.missedSession) return false;
     if (entry.key === 'account.come-back' && !rules.inactivity.comeBack) return false;
     if (entry.key === 'account.exam-day' && !rules.inactivity.examDays) return false;
+    if (!scheduledRuleAllows(entry.key, channel, rules)) return false;
     if (entry.isAlwaysOn) return true;
     if (channel === 'email') {
       return entry.emailTemplate ? this.settings.emailEnabled(entry.emailTemplate) : false;
@@ -210,6 +218,7 @@ export class NotificationDispatcher {
       body: copy.body,
       href,
       tag:
+        eventPushTag(entry.key, input.ref) ??
         input.ref.conversationId ??
         input.ref.sessionId ??
         input.ref.requestId ??
@@ -261,6 +270,7 @@ export class NotificationDispatcher {
       await this.content.timeZone(person.id),
     );
     if (delay <= 0) return null;
+    if (NOW_OR_NEVER_KEYS.has(entry.key)) return this.finish(deliveryId, 'skipped', 'quiet-hours');
     const created = deliveryId
       ? await this.prisma.notificationDelivery.findUnique({
           where: { id: deliveryId },
