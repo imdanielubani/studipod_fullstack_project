@@ -15,16 +15,12 @@ const WINTER = new Date('2026-12-12T12:00:00Z');
 const ctx: ScoreContext = {
   now: WINTER,
   examName: (id) => (id === 'gb-final-frca' ? 'Final FRCA' : id),
-  professionGroup: (id) =>
-    ({ 'medical-doctor': 'health', nurse: 'health', lawyer: 'law' })[id] ?? null,
-  professionName: (id) => (id === 'medical-doctor' ? 'Medical doctor' : null),
 };
 const weights = DEFAULT_MATCHING_SETTINGS.weights;
 
 function candidate(overrides: Partial<MatchAnswers> = {}): MatchAnswers {
   return {
     location: { homeCountry: 'GB', timezone: 'Europe/London' },
-    profession: { professionId: 'medical-doctor' },
     exam: { exams: [{ examId: 'gb-final-frca', month: '2027-09' }] },
     subjects: { subjects: ['Physiology', 'Pharmacology'], weakAreas: ['Pharmacology'] },
     'exam-days': {
@@ -33,7 +29,7 @@ function candidate(overrides: Partial<MatchAnswers> = {}): MatchAnswers {
         { date: '2027-09-16', slot: 'evening' },
       ],
     },
-    visibility: { showProfession: true },
+    visibility: { showAvailability: true },
     ...overrides,
   };
 }
@@ -56,7 +52,6 @@ describe('scoreMatch', () => {
       ['availability', 100],
       ['subjects', 100],
       ['weakAreas', 100],
-      ['profession', 100],
       ['timezone', 100],
     ]);
     expect(result?.factors.find((f) => f.key === 'exam')?.detail).toBe(
@@ -70,7 +65,6 @@ describe('scoreMatch', () => {
   it('weighs each factor and explains it', () => {
     const other = candidate({
       location: { homeCountry: 'NG', timezone: 'Africa/Lagos' },
-      profession: { professionId: 'nurse' },
       exam: { exams: [{ examId: 'gb-final-frca', month: null }] },
       subjects: { subjects: ['Physiology'], weakAreas: [] },
       'exam-days': { days: [{ date: '2027-09-14', slot: 'evening' }] },
@@ -81,22 +75,45 @@ describe('scoreMatch', () => {
     expect(byKey.availability).toMatchObject({ score: 50, detail: '1 exam day in common' });
     expect(byKey.subjects).toMatchObject({ score: 50, detail: '1 subject in common' });
     expect(byKey.weakAreas).toMatchObject({ score: 0, detail: 'Not strong in your weak areas' });
-    expect(byKey.profession).toMatchObject({ score: 60, detail: 'Related profession' });
     expect(byKey.timezone).toMatchObject({ score: 85, detail: '1 hour ahead of you' });
-    // 25×70 + 25×50 + 15×50 + 15×0 + 10×60 + 10×85 = 5200
-    expect(result?.percent).toBe(52);
+    expect(byKey).not.toHaveProperty('profession');
+    // 25×70 + 25×50 + 20×50 + 20×0 + 10×85 = 4850
+    expect(result?.percent).toBe(49);
   });
 
-  it('stays neutral when answers are missing or the profession is hidden', () => {
-    const other = candidate({
-      'exam-days': undefined,
-      visibility: { showProfession: false },
-      location: undefined,
-    });
+  it('stays neutral when answers are missing', () => {
+    const other = candidate({ 'exam-days': undefined, location: undefined });
     const byKey = Object.fromEntries(
       scoreMatch(candidate(), other, weights, ctx)?.factors.map((f) => [f.key, f.score]) ?? [],
     );
-    expect(byKey).toMatchObject({ availability: 50, profession: 50, timezone: 50 });
+    expect(byKey).toMatchObject({ availability: 50, timezone: 50 });
+  });
+
+  it('matches on exams only: profession never changes the score or the reasons', () => {
+    const withProfession = (professionId: string | null, showProfession: boolean) =>
+      ({
+        ...candidate(),
+        profession: { professionId, educationLevelId: 'postgraduate' },
+        visibility: { showProfession, showAvailability: true },
+      }) as MatchAnswers;
+    const doctor = withProfession('medical-doctor', true);
+    const results = [
+      withProfession('medical-doctor', true),
+      withProfession('lawyer', true),
+      withProfession(null, true),
+      withProfession('nurse', false),
+    ].map((other) => scoreMatch(doctor, other, weights, ctx));
+    for (const result of results) expect(result).toEqual(results[0]);
+    expect(results[0]?.factors.map((factor) => factor.key)).toEqual([
+      'exam',
+      'availability',
+      'subjects',
+      'weakAreas',
+      'timezone',
+    ]);
+    const lawyer = results[1];
+    const reasons = reasonsFor(lawyer?.factors ?? [], weights, doctor);
+    expect(reasons.map((reason) => reason.text).join(' ')).not.toMatch(/profession/i);
   });
 
   it('uses the subjects of a later exam from My exams', () => {
@@ -125,7 +142,6 @@ describe('scoreMatch', () => {
       availability: 0,
       subjects: 0,
       weakAreas: 0,
-      profession: 0,
       timezone: 0,
     };
     const other = candidate({ exam: { exams: [{ examId: 'gb-final-frca', month: null }] } });
@@ -147,9 +163,9 @@ describe('helpers', () => {
   });
 
   it('caps the weighted percent at 99', () => {
-    const full = (
-      ['exam', 'availability', 'subjects', 'weakAreas', 'profession', 'timezone'] as const
-    ).map((key) => ({ key, score: 100, detail: '' }));
+    const full = (['exam', 'availability', 'subjects', 'weakAreas', 'timezone'] as const).map(
+      (key) => ({ key, score: 100, detail: '' }),
+    );
     expect(weightedPercent(full, weights)).toBe(99);
   });
 
@@ -173,7 +189,6 @@ describe('helpers', () => {
         { key: 'availability', score: 100, detail: '2 exam days in common' },
         { key: 'subjects', score: 100, detail: '2 subjects in common' },
         { key: 'weakAreas', score: 0, detail: 'Not strong in your weak areas' },
-        { key: 'profession', score: 100, detail: 'Same profession' },
         { key: 'timezone', score: 40, detail: '3 hours ahead of you' },
       ],
       weights,
@@ -181,13 +196,13 @@ describe('helpers', () => {
     );
     expect(reasons).toEqual([
       { kind: 'check', text: '2 subjects in common' },
-      { kind: 'check', text: 'Same profession' },
+      { kind: 'check', text: 'Same exam: Final FRCA' },
       { kind: 'time', text: 'Tue & Thu evenings' },
     ]);
   });
 
   it('leaves study days off the card when they hide when they are usually free', () => {
-    const hidden = candidate({ visibility: { showProfession: true, showAvailability: false } });
+    const hidden = candidate({ visibility: { showAvailability: false } });
     const reasons = reasonsFor(
       [{ key: 'subjects', score: 100, detail: '2 subjects in common' }],
       weights,

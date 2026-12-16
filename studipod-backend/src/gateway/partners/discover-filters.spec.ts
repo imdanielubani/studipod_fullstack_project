@@ -18,7 +18,6 @@ const ANY: DiscoverFilters = {
   matchSchedule: false,
   timezone: 'any',
   nearTimezoneHours: 2,
-  education: [],
   language: null,
   country: null,
   onlyMyCountry: false,
@@ -131,6 +130,26 @@ describe('country', () => {
     const viewer = viewerOf(answers({ location: undefined }), NOW);
     expect(countryWanted(viewer, { ...ANY, onlyMyCountry: true })).toBeNull();
     expect(passes(entry({ location: PARIS }), { onlyMyCountry: true }, viewer)).toBe(true);
+  });
+});
+
+describe('exams only', () => {
+  it('never filters anyone by profession or education level', () => {
+    const viewer = viewerOf(answers(), NOW);
+    const people = [
+      entry({ profession: { professionId: 'lawyer', educationLevelId: 'doctorate' } }),
+      entry({ profession: { professionId: null, educationLevelId: null } }),
+      entry({
+        profession: { professionId: 'nurse', educationLevelId: 'bachelors' },
+        visibility: {
+          visibility: 'same-exam',
+          showProfession: false,
+          showEducationLevel: false,
+          showExamDate: true,
+        },
+      }),
+    ];
+    expect(people.every((person) => passesFilters(person, viewer, ANY, NOW))).toBe(true);
   });
 });
 

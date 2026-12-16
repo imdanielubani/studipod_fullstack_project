@@ -73,8 +73,10 @@ export class DiscoverQueryDto {
   timezone?: TimezoneRange;
 
   @ApiPropertyOptional({
+    deprecated: true,
     example: 'bachelors,postgraduate',
-    description: 'Education level ids, comma separated.',
+    description:
+      'Removed. Partners are found by exam only, so Discover no longer filters by education level (or profession). Older webapps that still send it are accepted and it is ignored: it never hides anyone.',
     type: String,
   })
   @IsOptional()

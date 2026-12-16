@@ -22,7 +22,6 @@ export interface DiscoverFilters {
   readonly matchSchedule: boolean;
   readonly timezone: TimezoneRange;
   readonly nearTimezoneHours: number;
-  readonly education: readonly string[];
   readonly language: string | null;
   readonly country: string | null;
   readonly onlyMyCountry: boolean;
@@ -84,20 +83,16 @@ function timezoneFits(
   return filters.timezone === 'same' ? distance === 0 : distance <= filters.nearTimezoneHours;
 }
 
-function educationFits(theirs: CandidateAnswers, levels: readonly string[]): boolean {
-  if (levels.length === 0) return true;
-  if (theirs.visibility?.showEducationLevel === false) return false;
-  const level = theirs.profession?.educationLevelId;
-  return !!level && levels.includes(level);
-}
-
 /** The country asked for: `country` wins over "only my country"; null for every country. */
 export function countryWanted(viewer: DiscoverViewer, filters: DiscoverFilters): string | null {
   if (filters.country) return filters.country;
   return filters.onlyMyCountry ? viewer.homeCountry : null;
 }
 
-/** Schedule, timezone and education: everything but the place filters. */
+/**
+ * Schedule and timezone: everything but the place filters. Partners are found by exam, so
+ * nothing here looks at profession or education level (the old education filter is gone).
+ */
 export function passesCoreFilters(
   entry: DiscoverEntry,
   viewer: DiscoverViewer,
@@ -108,8 +103,7 @@ export function passesCoreFilters(
   if (filters.matchSchedule && viewer.slots.size > 0 && !sharesSchedule(viewer, theirs)) {
     return false;
   }
-  if (!timezoneFits(viewer, theirs, filters, now)) return false;
-  return educationFits(theirs, filters.education);
+  return timezoneFits(viewer, theirs, filters, now);
 }
 
 /** Language and country. */

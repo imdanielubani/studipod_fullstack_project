@@ -1,9 +1,11 @@
 import {
   DEFAULT_MATCHING_SETTINGS,
   FACTOR_KEYS,
+  LEGACY_DEFAULT_WEIGHTS,
   MATCHING_LIMITS,
   SORT_OPTIONS,
   WEEKDAYS,
+  type FactorKey,
   type MatchingSettings,
 } from './matching.constants';
 
@@ -14,6 +16,9 @@ export interface SettingsProblem {
   readonly field: string;
   readonly issue: SettingsIssue;
 }
+
+/** The weights always add up to this. */
+const WEIGHT_TOTAL = 100;
 
 type Range = { readonly min: number; readonly max: number };
 
@@ -40,7 +45,7 @@ function weightProblems(settings: MatchingSettings): SettingsProblem[] {
   ).map((key) => ({ field: `weights.${key}`, issue: 'range' }));
   if (problems.length > 0) return problems;
   const total = FACTOR_KEYS.reduce((sum, key) => sum + settings.weights[key], 0);
-  return total === 100 ? [] : [{ field: 'weights', issue: 'sum' }];
+  return total === WEIGHT_TOTAL ? [] : [{ field: 'weights', issue: 'sum' }];
 }
 
 function ratingProblems(settings: MatchingSettings): SettingsProblem[] {
@@ -89,10 +94,61 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Weights scaled to add up to exactly `total`, as whole numbers (largest remainder). */
+function scaledWeights(
+  weights: Readonly<Record<FactorKey, number>>,
+  total: number,
+): MatchingSettings['weights'] {
+  const sum = FACTOR_KEYS.reduce((acc, key) => acc + weights[key], 0);
+  const parts = FACTOR_KEYS.map((key) => {
+    const exact = (weights[key] * total) / sum;
+    return { key, whole: Math.floor(exact), rest: exact - Math.floor(exact) };
+  });
+  const missing = total - parts.reduce((acc, part) => acc + part.whole, 0);
+  const roundedUp = new Set(
+    [...parts]
+      .sort((a, b) => b.rest - a.rest)
+      .slice(0, missing)
+      .map((part) => part.key),
+  );
+  return Object.fromEntries(
+    parts.map(({ key, whole }) => [key, whole + (roundedUp.has(key) ? 1 : 0)]),
+  ) as MatchingSettings['weights'];
+}
+
+/**
+ * Stored weights as the current factors. Profession was a factor until December 2026, so
+ * weights saved before then carry a `profession` key: it is dropped and the rest are scaled
+ * back up to 100. Weights still at the old defaults become the new defaults. Anything else
+ * (no `profession` key) is returned over the defaults unchanged, for the rules check to judge.
+ */
+export function weightsFromStored(stored: unknown): MatchingSettings['weights'] {
+  const base = DEFAULT_MATCHING_SETTINGS.weights;
+  if (!isRecord(stored)) return base;
+  const merged: Record<string, unknown> = { ...base, ...stored };
+  if (!('profession' in stored)) {
+    return Object.fromEntries(
+      FACTOR_KEYS.map((key) => [key, merged[key]]),
+    ) as unknown as MatchingSettings['weights'];
+  }
+  const legacy = Object.entries(LEGACY_DEFAULT_WEIGHTS).every(
+    ([key, value]) => stored[key] === value,
+  );
+  if (legacy) return base;
+  const numbers = FACTOR_KEYS.map((key) => merged[key]);
+  const usable = numbers.every(
+    (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100,
+  );
+  const remaining = usable ? (numbers as number[]).reduce((acc, value) => acc + value, 0) : 0;
+  if (remaining <= 0) return base;
+  return scaledWeights(merged as Record<FactorKey, number>, WEIGHT_TOTAL);
+}
+
 /**
  * Stored rules over the defaults. Anything unreadable, or a result that breaks a rule,
  * falls back to the defaults so Find partners always works. Keys no longer used (such as
- * the old `discoverDefaults`) are dropped by `pickSettings`.
+ * the old `discoverDefaults`) are dropped by `pickSettings`; the old `profession` weight is
+ * dropped by `weightsFromStored`, which scales the other weights back up to 100.
  */
 export function settingsFromStored(stored: unknown): MatchingSettings {
   if (!isRecord(stored)) return DEFAULT_MATCHING_SETTINGS;
@@ -100,7 +156,7 @@ export function settingsFromStored(stored: unknown): MatchingSettings {
   const merged = {
     ...base,
     ...stored,
-    weights: { ...base.weights, ...(isRecord(stored.weights) ? stored.weights : {}) },
+    weights: weightsFromStored(stored.weights),
     ratings: { ...base.ratings, ...(isRecord(stored.ratings) ? stored.ratings : {}) },
   } as MatchingSettings;
   if (!Array.isArray(merged.sortOptions)) return base;

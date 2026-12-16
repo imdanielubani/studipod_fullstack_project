@@ -9,14 +9,14 @@ import { utcOffsetHours } from './timezones';
 
 // The match score between two candidates (0..99) and why. Pure: the catalogue and the
 // clock come in through ScoreContext, so the same numbers show in onboarding, Discover
-// and the admin Match checker.
+// and the admin Match checker. Partners are matched on exams: only people sharing an exam
+// are scored, and profession never counts (it is profile information, not a factor).
 
 type Slot = 'morning' | 'afternoon' | 'evening';
 
 /** The onboarding answers the score reads (the same shape as OnboardingAnswers). */
 export interface MatchAnswers {
   readonly location?: { readonly homeCountry: string; readonly timezone: string };
-  readonly profession?: { readonly professionId: string | null };
   readonly exam?: {
     readonly exams: readonly {
       readonly examId: string;
@@ -34,7 +34,6 @@ export interface MatchAnswers {
     readonly days: readonly { readonly date: string; readonly slot: Slot }[];
   };
   readonly visibility?: {
-    readonly showProfession: boolean;
     /** Off: their study days are left off their card and profile. */
     readonly showAvailability?: boolean;
   };
@@ -43,9 +42,6 @@ export interface MatchAnswers {
 export interface ScoreContext {
   readonly now: Date;
   examName(examId: string): string;
-  /** The category of a profession, or null when unknown. */
-  professionGroup(professionId: string): string | null;
-  professionName(professionId: string): string | null;
 }
 
 export interface FactorScore {
@@ -165,33 +161,6 @@ function weakAreasFactor(mine: MatchAnswers, theirs: MatchAnswers, examId: strin
   return { key: 'weakAreas', score: Math.round((covered.length / weakAreas.length) * 100), detail };
 }
 
-function professionFactor(
-  mine: MatchAnswers,
-  theirs: MatchAnswers,
-  ctx: ScoreContext,
-): FactorScore {
-  if (theirs.visibility && !theirs.visibility.showProfession) {
-    return { key: 'profession', score: NEUTRAL, detail: 'Profession hidden' };
-  }
-  const myId = mine.profession?.professionId;
-  const theirId = theirs.profession?.professionId;
-  if (!myId || !theirId)
-    return { key: 'profession', score: NEUTRAL, detail: 'Profession not shared' };
-  if (myId === theirId) {
-    const name = ctx.professionName(theirId);
-    return {
-      key: 'profession',
-      score: 100,
-      detail: name ? `Same profession: ${name}` : 'Same profession',
-    };
-  }
-  const group = ctx.professionGroup(myId);
-  if (group && group === ctx.professionGroup(theirId)) {
-    return { key: 'profession', score: 60, detail: 'Related profession' };
-  }
-  return { key: 'profession', score: 20, detail: 'Different profession' };
-}
-
 /** "GMT+1", "GMT-3:30", "GMT+0". */
 export function gmtLabel(offset: number): string {
   const sign = offset < 0 ? '-' : '+';
@@ -249,7 +218,6 @@ export function scoreForExam(
     availability: availabilityFactor(mine, theirs),
     subjects: subjectsFactor(mine, theirs, examId),
     weakAreas: weakAreasFactor(mine, theirs, examId),
-    profession: professionFactor(mine, theirs, ctx),
     timezone: timezoneFactor(mine, theirs, ctx),
   };
   const factors = FACTOR_KEYS.map((key) => byKey[key]);

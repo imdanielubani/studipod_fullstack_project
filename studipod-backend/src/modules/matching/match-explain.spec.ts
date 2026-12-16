@@ -18,8 +18,6 @@ const EXAMS: Record<string, string> = {
 const scoring: ScoreContext = {
   now: NOW,
   examName: (id) => EXAMS[id] ?? id,
-  professionGroup: () => null,
-  professionName: () => null,
 };
 const settings = DEFAULT_MATCHING_SETTINGS;
 
@@ -95,9 +93,8 @@ describe('explainDirection', () => {
       '  [info] Score: 51% fair on Final FRCA (gb-final-frca), recommended (minimum 40%)',
       '         exam          70 x  25% =  17.5  Same exam: Final FRCA',
       '         availability  50 x  25% =  12.5  Exam days not chosen yet',
-      '         subjects      50 x  15% =   7.5  Subjects not chosen yet',
-      '         weakAreas     50 x  15% =   7.5  Weak areas not chosen yet',
-      '         profession    50 x  10% =   5.0  Profession not shared',
+      '         subjects      50 x  20% =  10.0  Subjects not chosen yet',
+      '         weakAreas     50 x  20% =  10.0  Weak areas not chosen yet',
       '         timezone      10 x  10% =   1.0  11 hours ahead of you',
       '  Answer: visible',
     ]);

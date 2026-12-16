@@ -19,7 +19,14 @@ class ExamOptionDoc {
   @ApiProperty({ example: 'Final FRCA' }) name!: string;
 }
 class FilterOptionsDoc {
-  @ApiProperty({ type: [OptionDoc] }) educationLevels!: OptionDoc[];
+  @ApiProperty({
+    type: [OptionDoc],
+    example: [],
+    deprecated: true,
+    description:
+      'Always empty. Partners are found by exam only, so Discover has no education level filter any more; kept so older webapps keep working.',
+  })
+  educationLevels!: OptionDoc[];
   @ApiProperty({
     type: [CodeOptionDoc],
     description: 'Every catalogue language. Discover’s `facets.languages` narrows it to one exam.',
@@ -84,7 +91,12 @@ export class PartnersOverviewDoc {
 
 class ReasonDoc {
   @ApiProperty({ enum: ['check', 'time'] }) kind!: string;
-  @ApiProperty({ example: 'Same exam: Final FRCA' }) text!: string;
+  @ApiProperty({
+    example: 'Same exam: Final FRCA',
+    description:
+      'Why they match: the strongest exam based factors (exam, subjects, weak areas, timezone), or when they are usually free. Never profession.',
+  })
+  text!: string;
 }
 
 export class PersonSummaryDoc {
@@ -152,7 +164,7 @@ export class DiscoverPageDoc {
   @ApiProperty({
     type: DiscoverFacetsDoc,
     description:
-      'The Language and Country choices for the chosen exam (or all of the candidate’s exams): people passing the schedule, timezone and education filters, before the language and country filters and the search. Values with no one are left out.',
+      'The Language and Country choices for the chosen exam (or all of the candidate’s exams): people passing the schedule and timezone filters, before the language and country filters and the search. Values with no one are left out.',
   })
   facets!: DiscoverFacetsDoc;
 }
@@ -211,7 +223,12 @@ export class CandidateProfileDoc extends CandidateCardDoc {
   about!: string | null;
   @ApiProperty({ type: [String], example: ['Physiology'] }) subjects!: string[];
   @ApiProperty({ type: [String], example: ['Pharmacology'] }) weakAreas!: string[];
-  @ApiProperty({ type: [FactorDoc] }) factors!: FactorDoc[];
+  @ApiProperty({
+    type: [FactorDoc],
+    description:
+      'Why you match, factor by factor: exam, availability, subjects, weakAreas and timezone. Profession is not a factor.',
+  })
+  factors!: FactorDoc[];
   @ApiProperty({ type: [String], example: ['2027-09-14'] }) examDays!: string[];
   @ApiProperty({ type: Object, nullable: true, example: null, description: 'Not tracked yet.' })
   attendance!: null;

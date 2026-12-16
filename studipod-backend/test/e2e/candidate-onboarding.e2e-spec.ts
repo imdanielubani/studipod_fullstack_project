@@ -1,6 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
 import sharp from 'sharp';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { MatchingSettingsService } from '../../src/modules/matching/matching-settings.service';
 import { createTestApp, resetState, type TestApp } from './support/test-app';
 
 const API = '/api/v1';
@@ -575,6 +576,44 @@ describe('finish and start again', () => {
       availability: 'free Tue & Thu evenings',
       matchPercent: 55,
     });
+  });
+
+  it('fills suggestions with the best of the rest when few reach the minimum score', async () => {
+    // Chidi (55) is under a minimum of 59 but still suggested, after Sarah (60), like Home's
+    // Recommended partners. Profession never counts: Sarah has none, Chidi's is a lawyer.
+    await t.prisma.matchingSettings.upsert({
+      where: { id: 1 },
+      create: { id: 1, rules: { minimumScore: 59 } },
+      update: { rules: { minimumScore: 59 } },
+    });
+    t.app.get(MatchingSettingsService).invalidate();
+    const chidi = await candidate('chidi@example.com', 'Chidi', 'Obi');
+    await finishWith(chidi, {
+      profession: { professionId: 'lawyer', educationLevelId: 'doctorate' },
+      'exam-days': {
+        days: [
+          { date: '2027-09-14', slot: 'evening', start: '18:00', end: '21:00' },
+          { date: '2027-09-16', slot: 'evening', start: '18:00', end: '21:00' },
+        ],
+      },
+    });
+    const sarah = await candidate('sarah@example.com', 'Sarah', 'King');
+    await finishWith(sarah, { exam: { exams: [{ examId: 'gb-final-frca', month: null }] } });
+
+    const amara = await candidate('amara@example.com');
+    const done = await finishWith(amara, {
+      profession: { professionId: 'medical-doctor', educationLevelId: 'postgraduate' },
+      'exam-days': {
+        days: [{ date: '2027-09-14', slot: 'morning', start: '09:00', end: '12:00' }],
+      },
+    });
+    const { matches } = done.json<{ data: { matches: Match[] } }>().data;
+    expect(matches.map((match) => [match.displayName, match.matchPercent])).toEqual([
+      ['Sarah King', 60],
+      ['Chidi Obi', 55],
+    ]);
+    await t.prisma.matchingSettings.delete({ where: { id: 1 } });
+    t.app.get(MatchingSettingsService).invalidate();
   });
 });
 

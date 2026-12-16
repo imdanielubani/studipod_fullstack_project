@@ -44,6 +44,7 @@ export interface PartnersOverviewView {
   readonly viewer: { readonly hasTimezone: boolean; readonly hasSchedule: boolean };
   readonly myExams: readonly { id: string; name: string }[];
   readonly options: {
+    /** Deprecated and always empty: Discover no longer filters by education level. */
     readonly educationLevels: readonly { id: string; label: string }[];
     readonly languages: readonly { code: string; label: string }[];
     readonly countries: readonly { code: string; label: string }[];
@@ -106,9 +107,7 @@ export class PartnersDiscoverService {
       viewer: { hasTimezone: viewer.offset !== null, hasSchedule: viewer.slots.size > 0 },
       myExams: examIds.map((id) => ({ id, name: catalogue.exam(id)?.name ?? id })),
       options: {
-        educationLevels: catalogue
-          .listEducationLevels()
-          .map((level) => ({ id: level.id, label: level.label })),
+        educationLevels: [],
         languages: catalogue
           .listLanguages()
           .map((language) => ({ code: language.code, label: language.name })),
@@ -342,7 +341,6 @@ function filtersFrom(query: DiscoverQueryDto, settings: ViewContext['settings'])
     matchSchedule: query.matchSchedule ?? false,
     timezone: query.timezone ?? 'any',
     nearTimezoneHours: settings.nearTimezoneHours,
-    education: query.education ?? [],
     language: query.language ?? null,
     country: query.country ?? null,
     onlyMyCountry: query.onlyMyCountry ?? false,

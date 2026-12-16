@@ -35,13 +35,28 @@ import {
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
+/**
+ * The score factors. Partners are found by exam, so there is no `profession` weight any more
+ * (removed December 2026): sending one is refused with VALIDATION_FAILED
+ * (`weights.profession`, `whitelistValidation`) rather than silently ignored, because the
+ * other weights would then no longer add up to 100.
+ */
 export class MatchingWeightsDto {
-  @ApiProperty({ example: 25 }) @IsInt() exam!: number;
-  @ApiProperty({ example: 25 }) @IsInt() availability!: number;
-  @ApiProperty({ example: 15 }) @IsInt() subjects!: number;
-  @ApiProperty({ example: 15 }) @IsInt() weakAreas!: number;
-  @ApiProperty({ example: 10 }) @IsInt() profession!: number;
-  @ApiProperty({ example: 10 }) @IsInt() timezone!: number;
+  @ApiProperty({ example: 25, description: 'Same exam; more when the exam month matches too.' })
+  @IsInt()
+  exam!: number;
+  @ApiProperty({ example: 25, description: 'Exam days and parts of the day in common.' })
+  @IsInt()
+  availability!: number;
+  @ApiProperty({ example: 20, description: 'Subjects of the shared exam in common.' })
+  @IsInt()
+  subjects!: number;
+  @ApiProperty({ example: 20, description: 'Strong in the other person’s weak areas.' })
+  @IsInt()
+  weakAreas!: number;
+  @ApiProperty({ example: 10, description: 'How close their timezones are.' })
+  @IsInt()
+  timezone!: number;
 }
 
 export class MatchingRatingsDto {
@@ -51,7 +66,11 @@ export class MatchingRatingsDto {
 }
 
 export class MatchingSettingsDto {
-  @ApiProperty({ type: MatchingWeightsDto, description: 'Whole numbers adding up to 100.' })
+  @ApiProperty({
+    type: MatchingWeightsDto,
+    description:
+      'Whole numbers adding up to 100: exam, availability, subjects, weakAreas and timezone. Defaults 25, 25, 20, 20 and 10. There is no `profession` weight (partners are found by exam only); sending one is refused. Rules saved with one before it was removed are read with it dropped and the other weights scaled back up to 100 (rules still at the old defaults read as the new defaults).',
+  })
   @ValidateNested()
   @Type(() => MatchingWeightsDto)
   weights!: MatchingWeightsDto;

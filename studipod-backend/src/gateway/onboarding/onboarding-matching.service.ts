@@ -15,6 +15,29 @@ export function availabilityPhrase(answers: OnboardingAnswers): string {
   return days ? `free ${days}` : 'flexible';
 }
 
+/** Someone sharing an exam, with their best score on a shared exam. */
+export interface ScoredSuggestion<T> {
+  readonly other: T;
+  readonly percent: number;
+}
+
+/**
+ * The partners to suggest, like Home › Recommended partners (`recommendedFirst` for
+ * `GET /partners/discover?recommended=true`): people at or above the minimum score come
+ * first, best match first, and when fewer than `limit` reach it the best of the rest fill
+ * the list. Nobody sharing an exam is cut for a low score, so the list is only empty when
+ * nobody shares an exam.
+ */
+export function rankSuggestions<T>(
+  scored: readonly ScoredSuggestion<T>[],
+  minimumScore: number,
+  limit: number,
+): ScoredSuggestion<T>[] {
+  const best = [...scored].sort((a, b) => b.percent - a.percent);
+  const reaches = (item: ScoredSuggestion<T>) => item.percent >= minimumScore;
+  return [...best.filter(reaches), ...best.filter((item) => !reaches(item))].slice(0, limit);
+}
+
 /** Suggested study partners shown after onboarding ("All set" or "No matches yet"). */
 @Injectable()
 export class OnboardingMatchingService {
@@ -36,17 +59,17 @@ export class OnboardingMatchingService {
       this.settings.current(),
     ]);
     const context = scoreContext(catalogue, new Date());
-    return others
-      .map((other) => ({
-        other,
-        percent: scoreMatch(mine, other.answers, settings.weights, context)?.percent ?? 0,
-      }))
-      .filter((item) => item.percent > 0 && item.percent >= settings.minimumScore)
-      .sort((a, b) => b.percent - a.percent)
-      .slice(0, ONBOARDING_RULES.maxSuggestedPartners)
-      .map(({ other, percent }) =>
-        this.view(catalogue, other.user, other.answers as OnboardingAnswers, percent),
-      );
+    const scored = others.flatMap((other) => {
+      const result = scoreMatch(mine, other.answers, settings.weights, context);
+      return result ? [{ other, percent: result.percent }] : [];
+    });
+    return rankSuggestions(
+      scored,
+      settings.minimumScore,
+      ONBOARDING_RULES.maxSuggestedPartners,
+    ).map(({ other, percent }) =>
+      this.view(catalogue, other.user, other.answers as OnboardingAnswers, percent),
+    );
   }
 
   private view(

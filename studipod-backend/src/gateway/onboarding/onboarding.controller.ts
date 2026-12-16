@@ -99,7 +99,11 @@ export class OnboardingController {
   }
 
   @Put('steps/profession')
-  @ApiOperation({ summary: 'Step 3 · Profession', description: 'Both IDs optional (null).' })
+  @ApiOperation({
+    summary: 'Step 3 · Profession',
+    description:
+      'Both IDs optional (null). Shown on cards and profiles as who the candidate is (unless they hide it); never used to find or score partners, which is by exam only.',
+  })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
   @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
   saveProfession(
@@ -168,7 +172,7 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Step 8 · Visibility (also Settings › Privacy & visibility)',
     description:
-      'Who can find the candidate, and what they see. Saved again from Settings › Privacy & visibility after onboarding, with two more choices: `showAvailability` and `useActivity` (left out: the saved choice stays, true when never saved). Takes effect in Find partners at once: `invite-only` hides the candidate from Discover, profiles and suggestions (people they already study with still see them); `showProfession`, `showEducationLevel` and `showExamDate` false leave those details off their card and profile, and a hidden education level never matches the education level filter.',
+      'Who can find the candidate, and what they see. Saved again from Settings › Privacy & visibility after onboarding, with two more choices: `showAvailability` and `useActivity` (left out: the saved choice stays, true when never saved). Takes effect in Find partners at once: `invite-only` hides the candidate from Discover, profiles and suggestions (people they already study with still see them); `showProfession`, `showEducationLevel` and `showExamDate` false leave those details off their card and profile. None of them changes who is matched or the match score: partners are found by exam only.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
   @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.rateLimited)
@@ -221,7 +225,7 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Finish onboarding and get suggested partners',
     description:
-      'Needs Where you are and Your exam. Sets the account’s `onboardingCompleted`, so log in opens Home from now on. Returns up to 3 suggested partners: finished, active candidates sharing an exam who are not invite-only. No request body.',
+      'Needs Where you are and Your exam. Sets the account’s `onboardingCompleted`, so log in opens Home from now on. Returns up to 3 suggested partners: finished, active, email verified candidates sharing an exam who are not invite-only, scored like Find partners (by exam; profession and education level never count). Ordered like Home’s Recommended partners (`GET /partners/discover?recommended=true`): people at or above the minimum score in Matching › Configuration first, best match first, then the best of the rest fill the list, so nobody sharing an exam is cut for a low score and the list is only empty when nobody shares an exam. No request body.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingFinishDoc, 'Finished.')
   @ApiErrorResponses(E.unauthenticated, E.incomplete, E.rateLimited)

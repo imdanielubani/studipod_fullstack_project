@@ -90,7 +90,10 @@ export class AdminMatchingController {
   ) {}
 
   @Get('matching/settings')
-  @view('Matching rules', 'The rules in force, the defaults, and who changed them last.')
+  @view(
+    'Matching rules',
+    'The rules in force, the defaults, and who changed them last. Weights are for exam, availability, subjects, weakAreas and timezone only: partners are found by exam, and profession is not a factor. Rules saved with the old `profession` weight are returned without it, the other weights scaled back up to 100 (rules still at the old defaults come back as the new defaults); the next save stores them that way.',
+  )
   @ApiDataResponse(HttpStatus.OK, MatchingSettingsViewDoc, 'The rules.')
   getSettings(): Promise<MatchingSettingsView> {
     return this.settings.get();
@@ -101,7 +104,7 @@ export class AdminMatchingController {
   @ApiOperation({
     summary: 'Change the matching rules',
     description:
-      'Send every rule. Weights add up to 100; Excellent > Very good > Good; the minimum score is below Good. Find partners uses them within 30 seconds. Audited. `discoverDefaults` was removed (Discover opens with no filters); older dashboards that still send it are accepted and it is ignored.',
+      'Send every rule. Weights add up to 100; Excellent > Very good > Good; the minimum score is below Good. Find partners uses them within 30 seconds. Audited. `discoverDefaults` was removed (Discover opens with no filters); older dashboards that still send it are accepted and it is ignored. `weights.profession` was removed too (partners are found by exam only) and is refused with VALIDATION_FAILED (`weights.profession`, `whitelistValidation`), because ignoring it would leave the other weights short of 100.',
   })
   @ApiErrorResponses(E.unauthenticated, E.forbidden, E.rateLimited, E.validation)
   @ApiDataResponse(HttpStatus.OK, MatchingSettingsViewDoc, 'The saved rules.')
@@ -117,7 +120,7 @@ export class AdminMatchingController {
   @HttpCode(HttpStatus.OK)
   @view(
     'Match checker',
-    'The score between two candidates, factor by factor, and every reason one wouldn’t see the other in Discover. The score never hides anyone there: the minimum score only limits recommendations. Send `settings` to preview unsaved rules. Emails are masked.',
+    'The score between two candidates, factor by factor (exam, availability, subjects, weakAreas, timezone; profession is not a factor), and every reason one wouldn’t see the other in Discover. The score never hides anyone there: the minimum score only orders recommendations. Send `settings` to preview unsaved rules (a `profession` weight is refused, as for saving). Emails are masked.',
     E.validation,
     E.userNotFound,
   )

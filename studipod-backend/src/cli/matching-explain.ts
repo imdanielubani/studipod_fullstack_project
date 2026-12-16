@@ -140,7 +140,7 @@ async function run(): Promise<void> {
       lines.push(...formatExplanation(explanation, settings.weights), '');
     }
     lines.push(
-      'Discover starts with no filters. A filter the viewer picks (schedule, timezone, level, language, country, search) can still hide someone.',
+      'Discover starts with no filters. A filter the viewer picks (schedule, timezone, language, country, search) can still hide someone. Profession and education level never hide anyone or change the score.',
     );
     process.stdout.write(`${lines.join('\n')}\n`);
   } finally {

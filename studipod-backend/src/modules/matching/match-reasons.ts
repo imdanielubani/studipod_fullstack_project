@@ -48,7 +48,5 @@ export function scoreContext(catalogue: CatalogueSnapshot, now: Date): ScoreCont
   return {
     now,
     examName: (examId) => catalogue.exam(examId)?.name ?? examId,
-    professionGroup: (professionId) => catalogue.categoryOfProfession(professionId),
-    professionName: (professionId) => catalogue.profession(professionId)?.label ?? null,
   };
 }

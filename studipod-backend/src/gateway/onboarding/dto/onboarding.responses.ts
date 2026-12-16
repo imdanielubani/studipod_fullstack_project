@@ -81,13 +81,22 @@ export class PartnerMatchDoc {
   id!: string;
   @ApiProperty({ example: 'Chidi Okafor', description: 'First and last name.' })
   displayName!: string;
-  @ApiProperty({ example: 'Medical doctor', description: 'Empty when they hide their profession.' })
+  @ApiProperty({
+    example: 'Medical doctor',
+    description:
+      'Who they are, shown on the card; not a reason they were suggested. Empty when they hide their profession.',
+  })
   profession!: string;
   @ApiProperty({ example: 'Yorkshire and the Humber' })
   city!: string;
   @ApiProperty({ example: 'free Tue & Thu evenings' })
   availability!: string;
-  @ApiProperty({ example: 94, minimum: 0, maximum: 99 })
+  @ApiProperty({
+    example: 94,
+    minimum: 0,
+    maximum: 99,
+    description: 'The Find partners score on their best shared exam; may be under the minimum.',
+  })
   matchPercent!: number;
   @ApiProperty({ type: String, nullable: true, example: null })
   photoUrl!: string | null;
@@ -99,7 +108,8 @@ export class OnboardingFinishDoc {
 
   @ApiProperty({
     type: [PartnerMatchDoc],
-    description: 'Up to 3 suggested partners; empty shows "No matches yet".',
+    description:
+      'Up to 3 suggested partners sharing an exam: at or above the minimum score first, then the best of the rest. Empty (shows "No matches yet") only when nobody shares an exam.',
   })
   matches!: PartnerMatchDoc[];
 }

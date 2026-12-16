@@ -236,7 +236,7 @@ describe('Find partners', () => {
       allowance: { limit: number; used: number };
       rules: { noteMaxLength: number; requestExpiryDays: number };
       counts: { partners: number; received: number };
-      options: { countries: { code: string }[] };
+      options: { countries: { code: string }[]; educationLevels: unknown[] };
     }>(await call('GET', '/partners/overview', amara.token));
     expect(overview.myExams).toEqual([{ id: EXAM, name: 'Final FRCA' }]);
     expect(overview).toMatchObject({
@@ -245,6 +245,8 @@ describe('Find partners', () => {
       counts: { partners: 0, received: 0 },
     });
     expect(overview.options.countries.map((c) => c.code)).toEqual(['GB']);
+    // Partners are found by exam only: there is no education level filter to offer.
+    expect(overview.options.educationLevels).toEqual([]);
     // Discover has no admin defaults any more: it opens with no filters.
     expect(overview.rules).not.toHaveProperty('discoverDefaults');
 
@@ -254,8 +256,14 @@ describe('Find partners', () => {
     }>(await discover(amara.token, '&sort=best&matchSchedule=true&timezone=near'));
     expect(page.total).toBe(2);
     expect(page.items.map((item) => item.name).sort()).toEqual(['Chidi Obi', 'Sarah King']);
-    expect(page.items[0]).toMatchObject({ relation: 'none', match: 85, rating: 'excellent' });
+    // Same exam and month, days, subjects and timezone; no weak area covered:
+    // 25 + 25 + 20 + 0 + 10 = 80.
+    expect(page.items[0]).toMatchObject({ relation: 'none', match: 80, rating: 'veryGood' });
     expect(page.items[0]?.reasons.length).toBeGreaterThan(0);
+    // An education level filter from an older webapp is accepted and hides nobody.
+    const withLevel = await discover(amara.token, '&education=doctorate');
+    expect(withLevel.statusCode).toBe(200);
+    expect(names(withLevel).sort()).toEqual(['Chidi Obi', 'Sarah King']);
     expect(names(await discover(amara.token, '&q=sarah'))).toEqual(['Sarah King']);
     const wrongExam = await call('GET', '/partners/discover?examId=gb-primary-frca', amara.token);
     expect(wrongExam.statusCode).toBe(400);
@@ -495,8 +503,9 @@ describe('Find partners', () => {
     );
 
     // The minimum score limits recommendations only. Discover lists everyone sharing an exam
-    // whatever the score, and their profile opens: Priya (78) stays below a minimum of 80.
-    expect(byName.get('Priya Sharma')?.match).toBe(78);
+    // whatever the score, and their profile opens: Priya (73) stays below a minimum of 80.
+    // 25×70 + 25×100 + 20×50 + 20×50 + 10×100 = 7250, rounded up.
+    expect(byName.get('Priya Sharma')?.match).toBe(73);
     const token = await admin();
     const stricter = await settingsWith(token, {
       ratings: { excellent: 98, veryGood: 97, good: 96 },
@@ -512,7 +521,7 @@ describe('Find partners', () => {
     expect((await call('GET', `/partners/candidates/${priya.id}`, amara.token)).statusCode).toBe(
       200,
     );
-    // Home's Recommended partners put the 85s (at or above the minimum) first and fill the
+    // Home's Recommended partners put the 80s (at or above the minimum) first and fill the
     // page with the best of the rest, so Priya comes last rather than not at all.
     const recommended = names(
       await call('GET', '/partners/discover?recommended=true', amara.token),
@@ -964,7 +973,6 @@ describe('Admin matching', () => {
         availability: 25,
         subjects: 15,
         weakAreas: 15,
-        profession: 10,
         timezone: 10,
       },
       minimumScore: 70,
@@ -1034,6 +1042,92 @@ describe('Admin matching', () => {
     expect(draft.statusCode).toBe(200);
   });
 
+  it('loads rules saved with the old profession weight without it, scaled back up to 100', async () => {
+    const token = await admin();
+    const legacy = {
+      exam: 40,
+      availability: 20,
+      subjects: 10,
+      weakAreas: 10,
+      profession: 20,
+      timezone: 0,
+    };
+    await t.prisma.matchingSettings.upsert({
+      where: { id: 1 },
+      create: { id: 1, rules: { weights: legacy, minimumScore: 35 } },
+      update: { rules: { weights: legacy, minimumScore: 35 } },
+    });
+    t.app.get(MatchingSettingsService).invalidate();
+    type View = { settings: { weights: Record<string, number>; minimumScore: number } };
+    const loaded = data<View>(await call('GET', '/admin/matching/settings', token)).settings;
+    expect(loaded.weights).toEqual({
+      exam: 50,
+      availability: 25,
+      subjects: 13,
+      weakAreas: 12,
+      timezone: 0,
+    });
+    expect(loaded.minimumScore).toBe(35);
+    const defaults = data<{ defaults: View['settings'] }>(
+      await call('GET', '/admin/matching/settings', token),
+    ).defaults;
+    expect(defaults.weights).toEqual({
+      exam: 25,
+      availability: 25,
+      subjects: 20,
+      weakAreas: 20,
+      timezone: 10,
+    });
+
+    // Weights still at the old defaults load as the new defaults.
+    const oldDefaults = {
+      exam: 25,
+      availability: 25,
+      subjects: 15,
+      weakAreas: 15,
+      profession: 10,
+      timezone: 10,
+    };
+    await t.prisma.matchingSettings.update({
+      where: { id: 1 },
+      data: { rules: { weights: oldDefaults } },
+    });
+    expect(
+      data<View>(await call('GET', '/admin/matching/settings', token)).settings.weights,
+    ).toEqual(defaults.weights);
+
+    // The next save stores the weights without profession.
+    expect((await settingsWith(token, { pageSize: 12 })).statusCode).toBe(200);
+    const row = await t.prisma.matchingSettings.findUniqueOrThrow({ where: { id: 1 } });
+    expect((row.rules as { weights: object }).weights).not.toHaveProperty('profession');
+  });
+
+  it('refuses a profession weight: matching is by exam only', async () => {
+    const token = await admin();
+    const current = data<{ settings: { weights: Record<string, number> } }>(
+      await call('GET', '/admin/matching/settings', token),
+    ).settings;
+    const withProfession = { ...current.weights, exam: 15, profession: 10 };
+    const saved = await call('PUT', '/admin/matching/settings', token, {
+      ...current,
+      weights: withProfession,
+    });
+    expect(saved.statusCode).toBe(400);
+    expect(errorOf(saved).code).toBe('VALIDATION_FAILED');
+    expect(errorOf(saved).details).toContainEqual({
+      field: 'weights.profession',
+      issue: 'whitelistValidation',
+    });
+    const amara = await candidate('Amara', 'Okafor');
+    const chidi = await candidate('Chidi', 'Obi');
+    const preview = await call('POST', '/admin/matching/check', token, {
+      firstUserId: amara.id,
+      secondUserId: chidi.id,
+      settings: { ...current, weights: withProfession },
+    });
+    expect(preview.statusCode).toBe(400);
+  });
+
   it('needs matching.manage to change the rules', async () => {
     const token = await admin(VIEWER, [await viewerRole()]);
     expect((await call('GET', '/admin/matching/settings', token)).statusCode).toBe(200);
@@ -1068,7 +1162,13 @@ describe('Admin matching', () => {
       expect.objectContaining({ name: 'Amara Okafor', email: 'a•••@e•••.com' }),
     );
     expect(check.percent).toBeGreaterThan(0);
-    expect(check.factors).toHaveLength(6);
+    expect(check.factors.map((factor) => factor.key)).toEqual([
+      'exam',
+      'availability',
+      'subjects',
+      'weakAreas',
+      'timezone',
+    ]);
     expect(check.firstSeesSecond).toEqual({ visible: false, reasons: ['They chose invite only'] });
     expect(check.secondSeesFirst.visible).toBe(true);
 
@@ -1240,5 +1340,23 @@ describe('Admin matching', () => {
     expect(Object.keys(send?.responses ?? {})).toEqual(
       expect.arrayContaining(['201', '400', '401', '403', '404', '409', '429']),
     );
+
+    // Matching is by exam only: no profession weight, and the education filter is deprecated.
+    type Schema = { properties?: Record<string, { deprecated?: boolean }>; required?: string[] };
+    const schemas = (document.components?.schemas ?? {}) as Record<string, Schema>;
+    expect(Object.keys(schemas.MatchingWeightsDto?.properties ?? {})).toEqual([
+      'exam',
+      'availability',
+      'subjects',
+      'weakAreas',
+      'timezone',
+    ]);
+    const discover = (
+      document.paths['/api/v1/partners/discover'] as Record<
+        string,
+        { parameters?: { name: string; deprecated?: boolean }[] }
+      >
+    ).get;
+    expect(discover?.parameters?.find((p) => p.name === 'education')?.deprecated).toBe(true);
   });
 });
