@@ -62,3 +62,18 @@ export function formatClockAt(
   const minute = Number(parts.find((part) => part.type === 'minute')?.value ?? 0);
   return formatClockMinutes(hour * 60 + minute, format);
 }
+
+const TWELVE_HOUR_TIME = /\b(1[0-2]|0?[1-9]):([0-5]\d)\s?(AM|PM)\b/g;
+
+/**
+ * Text written by the server ("Thu 26 Nov, 7:00 PM to 8:00 PM") in the chosen format: with
+ * 24-hour, every "7:00 PM" becomes "19:00". Times people typed themselves ("See you at
+ * 19:00!") are their words and stay as written.
+ */
+export function formatClocksInText(text: string, format: ClockFormat = currentFormat): string {
+  if (format === '12h') return text;
+  return text.replace(TWELVE_HOUR_TIME, (_match, hour: string, minute: string, half: string) => {
+    const hour12 = Number(hour) % 12;
+    return formatClockMinutes((half === 'PM' ? hour12 + 12 : hour12) * 60 + Number(minute), format);
+  });
+}

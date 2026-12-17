@@ -11,6 +11,7 @@ import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components
 import { useLongPress } from '@/features/messaging/hooks/use-long-press';
 import { toneFor } from '@/features/sessions/lib/session-mapper';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { formatClocksInText } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 import { TOUCH_SCREEN_QUERY } from '@/lib/utilities/focus';
 
@@ -129,11 +130,13 @@ export function NotificationRow({
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-body-sm font-medium break-words text-fg">
-              {item.title}
+              {formatClocksInText(item.title)}
               {item.isUnread ? <span className="sr-only">, {t('unread')}</span> : null}
             </span>
             {item.body ? (
-              <span className="text-body-sm break-words text-fg-secondary">{item.body}</span>
+              <span className="text-body-sm break-words text-fg-secondary">
+                {formatClocksInText(item.body)}
+              </span>
             ) : null}
             <span className="text-caption text-fg-tertiary">
               {t(`categories.${kind.category}`)} ·{' '}

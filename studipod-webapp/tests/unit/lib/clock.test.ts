@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatClock, formatClockAt, formatClockMinutes } from '@/lib/utilities/clock';
+import {
+  formatClock,
+  formatClockAt,
+  formatClockMinutes,
+  formatClocksInText,
+} from '@/lib/utilities/clock';
 
 describe('clock times', () => {
   it('writes 24-hour times with AM and PM', () => {
@@ -31,5 +36,24 @@ describe('clock times', () => {
     expect(formatClockAt(instant, 'Europe/London')).toBe('7:30 PM');
     expect(formatClockAt(instant, 'Africa/Lagos')).toBe('8:30 PM');
     expect(formatClockAt(instant, 'America/New_York')).toBe('2:30 PM');
+  });
+});
+
+describe('formatClocksInText', () => {
+  it('turns server-written 12-hour times into 24-hour when that is chosen', () => {
+    expect(
+      formatClocksInText('Thu 26 Nov, 7:00 PM to 8:00 PM. The room opens at 6:50 PM.', '24h'),
+    ).toBe('Thu 26 Nov, 19:00 to 20:00. The room opens at 18:50.');
+    expect(formatClocksInText('Starts 12:30 AM, ends 12:15 PM', '24h')).toBe(
+      'Starts 00:30, ends 12:15',
+    );
+  });
+
+  it('leaves 12-hour text and times people typed as they are', () => {
+    expect(formatClocksInText('Sun 29 Nov, 2:00 PM to 3:00 PM', '12h')).toBe(
+      'Sun 29 Nov, 2:00 PM to 3:00 PM',
+    );
+    expect(formatClocksInText('“See you at 19:00!”', '24h')).toBe('“See you at 19:00!”');
+    expect(formatClocksInText('Score 13:45 AM', '24h')).toBe('Score 13:45 AM');
   });
 });
