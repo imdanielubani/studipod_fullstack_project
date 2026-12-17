@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { newSessionHref } from '@/features/app-shell/lib/navigation';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
@@ -82,12 +82,11 @@ type ThreadHeaderProps = {
 };
 
 /**
- * Who the conversation is with. Tablet and desktop: avatar, name, status line, Group info
- * (groups) and ⋯. Phones: the top bar has the name and ⋯, so a status strip sits under it
- * (a group's opens Group info).
+ * Who the conversation is with. Tablet and desktop: avatar, name, status line and ⋯ (a
+ * group's ⋯ has Group info). Phones: the top bar has the name and ⋯, so a status strip
+ * sits under it (a group's opens Group info).
  */
 export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {
-  const t = useTranslations('Messages.thread');
   const status = useConversationStatus(conversation);
   const isGroup = conversation.kind === 'group';
   const statusTone = status.isOnline ? 'text-success-fg' : 'text-fg-tertiary';
@@ -101,12 +100,6 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
           <h2 className="truncate text-body-md font-medium text-fg">{titleOf(conversation)}</h2>
           <p className={cn('truncate text-caption', statusTone)}>{status.line}</p>
         </div>
-        {isGroup ? (
-          <Button variant="secondary" size="sm" onClick={onOpenGroupInfo} className="shrink-0">
-            <ShellIcon name="groups" size={16} />
-            {t('groupInfo')}
-          </Button>
-        ) : null}
         {menu}
       </header>
 

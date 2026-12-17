@@ -292,7 +292,9 @@ describe('Messages on tablet and desktop', () => {
   it('shows group info with its members in a centred popup', async () => {
     renderMessages({ conversationId: 'final-frca-sep-2027' });
     expect(screen.getByText('2 new messages')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Group info' })[0]!);
+    const thread = screen.getByRole('region', { name: 'Conversation with Final FRCA, Sep 2027' });
+    fireEvent.click(within(thread).getAllByRole('button', { name: 'Conversation options' })[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Group info' }));
     const dialog = await screen.findByRole('dialog', { name: 'Final FRCA, Sep 2027' });
     expect(isCentred(dialog)).toBe(true);
     expect(within(dialog).getByText('Moderator')).toBeTruthy();

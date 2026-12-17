@@ -44,7 +44,8 @@ const isListed = () =>
   useMessagesStore.getState().conversations.some((entry) => entry.id === 'final-frca-sep-2027');
 
 async function openGroupInfo() {
-  fireEvent.click(within(thread()).getAllByRole('button', { name: 'Group info' })[0]!);
+  fireEvent.click(within(thread()).getAllByRole('button', { name: 'Conversation options' })[0]!);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Group info' }));
   return screen.findByRole('dialog', { name: 'Final FRCA, Sep 2027' });
 }
 
