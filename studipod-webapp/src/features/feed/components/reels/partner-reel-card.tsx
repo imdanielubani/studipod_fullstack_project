@@ -124,10 +124,10 @@ export function PartnerReelCard({
 
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-2 top-2 flex gap-1 md:inset-x-3"
+        className="pointer-events-none absolute inset-x-2 top-2 flex gap-1 md:inset-x-3 md:top-3"
       >
         {group.reels.map((entry, position) => (
-          <span key={entry.id} className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/35">
+          <span key={entry.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/35">
             <span
               ref={position === reelIndex ? barRef : undefined}
               className={cn(
@@ -139,13 +139,13 @@ export function PartnerReelCard({
         ))}
       </div>
 
-      <div className="absolute inset-x-3 top-5 flex items-center gap-2.5">
+      <div className="absolute inset-x-3 top-5 flex items-center gap-2.5 md:top-[26px]">
         <Link
           href={profileHref(person.id)}
           aria-label={tReels('openProfile', { name: person.name })}
           className={cn('shrink-0 rounded-full', ON_DARK_FOCUS)}
         >
-          <FeedAvatar person={person} size={32} className="ring-2 ring-white" />
+          <FeedAvatar person={person} size={32} className="ring-2 ring-white md:size-9" />
         </Link>
         <p className={cn('flex min-w-0 items-baseline gap-1.5', SHADOW)}>
           <Link

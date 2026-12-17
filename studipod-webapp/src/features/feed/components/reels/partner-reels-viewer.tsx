@@ -186,7 +186,7 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
       <div
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="flex h-full items-center justify-center gap-4 md:px-6 md:pt-20 md:pb-12 lg:gap-6 lg:pt-10 lg:pb-10"
+        className="flex h-full items-center justify-center gap-4 md:px-6 md:py-[100px] lg:gap-6 lg:py-10"
       >
         <PreviewCard group={previousGroup} onOpen={() => goToGroup(position.group - 1)} />
         <ScreenButton
