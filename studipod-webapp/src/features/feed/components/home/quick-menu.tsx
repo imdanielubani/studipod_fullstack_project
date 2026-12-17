@@ -4,12 +4,14 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { ShellIcon, type ShellIconName } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
+import { useIsClient } from '../reels/reel-hooks';
 
 type QuickMenuProps = {
   /** Open on arrival (the `quickMenu` preview). */
@@ -61,6 +63,7 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const menuId = useId();
+  const isClient = useIsClient();
 
   const close = (returnFocus = true) => {
     setIsOpen(false);
@@ -92,16 +95,20 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
     { href: FEED_ROUTES.myProfile, icon: 'settings', label: t('myProfile') },
   ];
 
-  return (
+  if (!isClient) return null;
+
+  // On the page itself, not inside the content column: the column is its own layer, so a scrim
+  // drawn there would stop at its edges and leave the side menu and top bar uncovered.
+  return createPortal(
     <>
       {isOpen ? (
         <div
           aria-hidden
           onClick={() => close()}
-          className="fixed inset-0 z-40 animate-in bg-[rgb(15_23_41/0.21)] animation-duration-200 fade-in-0"
+          className="fixed inset-0 z-50 animate-in bg-[rgb(15_23_41/0.21)] animation-duration-200 fade-in-0"
         />
       ) : null}
-      <div className="fixed right-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-4 md:right-8 md:bottom-8">
+      <div className="fixed right-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-4 md:right-8 md:bottom-8">
         {isOpen ? (
           <ul
             ref={listRef}
@@ -156,6 +163,7 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
           </span>
         </button>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

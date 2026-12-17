@@ -108,7 +108,13 @@ export function PostHeader({ post, isOnDark, hasMenu = true }: PostHeaderProps) 
           )}
         >
           <span>
-            {t('meta', { profession: author.profession, exam: author.exam, ago: post.ago })}
+            {/* Phones leave the exam out: "Medical doctor · 2 hours ago". */}
+            <span className="md:hidden">
+              {t('metaShort', { profession: author.profession, ago: post.ago })}
+            </span>
+            <span className="max-md:hidden">
+              {t('meta', { profession: author.profession, exam: author.exam, ago: post.ago })}
+            </span>
           </span>
           {post.status === 'inReview' ? (
             <span className="inline-flex items-center gap-1">

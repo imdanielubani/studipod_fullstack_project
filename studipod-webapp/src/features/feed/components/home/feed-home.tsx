@@ -27,9 +27,11 @@ function useFeedPhoneHeader(view: FeedPreview) {
   const t = useTranslations('Feed');
   const tHome = useTranslations('Feed.Home');
   const isRemoved = view === 'removed';
+  // A post's own page (removed, or no longer there): its own title, back to the Feed, no Search.
+  const isPostPage = isRemoved || view === 'postNotAvailable';
   const trailing = useMemo(
     () =>
-      isRemoved ? undefined : (
+      isPostPage ? undefined : (
         <Link
           href={FEED_ROUTES.search}
           aria-label={tHome('search')}
@@ -38,11 +40,11 @@ function useFeedPhoneHeader(view: FeedPreview) {
           <ShellIcon name="search" size={22} />
         </Link>
       ),
-    [isRemoved, tHome],
+    [isPostPage, tHome],
   );
   usePhonePageHeader({
-    title: isRemoved ? t('States.removedBar') : t('title'),
-    backHref: SHELL_ROUTES.home,
+    title: isRemoved ? t('States.removedBar') : isPostPage ? t('States.postBar') : t('title'),
+    backHref: isPostPage ? FEED_ROUTES.feed : SHELL_ROUTES.home,
     hasTabBar: true,
     trailing,
   });
@@ -70,6 +72,15 @@ function WithRail({ children, hasRail }: { children: ReactNode; hasRail: boolean
  * Tablet and desktop: the title and line under it, then the feed with Suggested for you
  * beside it from 1280px. Phones: the shell's bar says Feed, with Back, Search and the tab bar.
  */
+/**
+ * The Quick button shows over the working Feed only (design 20B, section 1): not while it
+ * loads or failed, nor beside a notice that you cannot post (offline, email not verified, a
+ * post in review, posting paused) or the end of the feed.
+ */
+function hasQuickButton(view: FeedPreview): boolean {
+  return view === 'default' || view === 'newPosts' || view === 'quickMenu';
+}
+
 export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
   const t = useTranslations('Feed');
   const [view, setView] = useState<FeedPreview>(preview);
@@ -102,7 +113,7 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
   return (
     <section
       aria-labelledby="feed-title"
-      className="flex flex-1 flex-col gap-4 max-md:pb-4 md:gap-5"
+      className="flex flex-1 flex-col gap-4 max-md:-mt-4 max-md:pb-4 md:gap-5"
     >
       <header className="flex flex-col gap-1 max-md:sr-only">
         <h1
@@ -134,7 +145,9 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
           ) : null}
         </WithRail>
       )}
-      <QuickMenu isInitiallyOpen={preview === 'quickMenu'} onPostingBlocked={onPostingBlocked} />
+      {hasQuickButton(view) && !isLoading ? (
+        <QuickMenu isInitiallyOpen={preview === 'quickMenu'} onPostingBlocked={onPostingBlocked} />
+      ) : null}
     </section>
   );
 }

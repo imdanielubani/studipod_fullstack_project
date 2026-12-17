@@ -57,9 +57,9 @@ export function SuggestionsRail({ className }: { className?: string }) {
         <p className="text-body-sm text-fg-secondary">{t('railBody')}</p>
       </div>
       {groups.map((source) => (
-        <div key={source} className="flex flex-col gap-3">
+        <div key={source} className="flex flex-col gap-3.5">
           <h3 className={OVERLINE}>{t(`groups.${source}`)}</h3>
-          <ul className="flex enter-stagger flex-col gap-3">
+          <ul className="flex enter-stagger flex-col gap-1.5">
             {suggestions[source].slice(0, RAIL_PER_GROUP).map((person) => (
               <li key={person.id}>
                 <SuggestionRow person={person} />

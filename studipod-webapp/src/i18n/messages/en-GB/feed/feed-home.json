@@ -82,6 +82,7 @@
     "notAvailableBody": "It may have been deleted, or its author changed who can see it.",
     "backToFeed": "Back to feed",
     "removedBar": "Post removed",
+    "postBar": "Post",
     "removedTitle": "Your post was removed",
     "removedBody": "An admin removed your post on {date} because it broke the StudiPod rules. Only you can see this page.",
     "reason": "Reason",

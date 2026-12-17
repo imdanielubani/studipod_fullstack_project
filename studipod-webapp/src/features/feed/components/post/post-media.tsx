@@ -9,6 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
 import type { AspectRatio, FeedMedia } from '../../lib/types';
+import { useDragSwipe } from './use-drag-swipe';
 
 export const ASPECT_CLASS: Readonly<Record<AspectRatio, string>> = {
   '1:1': 'aspect-square',
@@ -42,6 +43,9 @@ type VideoProps = {
   media: Extract<FeedMedia, { kind: 'video' }>;
   sizes: string;
   isPriority?: boolean;
+  /** Opens the post viewer when the video itself is clicked (not its controls). */
+  onOpen?: () => void;
+  openLabel?: string;
 };
 
 /**
@@ -49,7 +53,7 @@ type VideoProps = {
  * top left, pause or play and the length bottom left, and sound bottom right. Videos play
  * muted; one sound choice applies to every video in the Feed.
  */
-export function FeedVideo({ media, sizes, isPriority }: VideoProps) {
+export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: VideoProps) {
   const t = useTranslations('Feed.PostCard');
   const [isPlaying, setIsPlaying] = useState(true);
   const isMuted = useFeedStore((state) => state.isMuted);
@@ -63,10 +67,19 @@ export function FeedVideo({ media, sizes, isPriority }: VideoProps) {
         fill
         sizes={sizes}
         priority={isPriority}
+        draggable={false}
         className="object-cover"
       />
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={openLabel}
+          className="absolute inset-0 cursor-pointer focus-visible:shadow-[inset_0_0_0_3px_rgb(37_99_235/0.6)] focus-visible:outline-none"
+        />
+      ) : null}
       {media.isReel ? (
-        <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-xl bg-black/55 px-2 py-1 text-caption font-medium text-white">
+        <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1 rounded-xl bg-black/55 px-2 py-1 text-caption font-medium text-white">
           <ShellIcon name="video" size={14} />
           {t('reel')}
         </span>
@@ -148,6 +161,8 @@ export function PostMedia({
     event.preventDefault();
   };
 
+  const dragSwipe = useDragSwipe(trackRef, index, total, goTo);
+
   return (
     <div
       role={total > 1 ? 'region' : undefined}
@@ -162,12 +177,16 @@ export function PostMedia({
     >
       <div
         ref={trackRef}
+        {...dragSwipe}
         onScroll={(event) => {
           const track = event.currentTarget;
           const next = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
           if (next !== index) setIndex(next);
         }}
-        className="scrollbar-none flex size-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+        className={cn(
+          'scrollbar-none flex size-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain',
+          total > 1 && 'select-none',
+        )}
       >
         {media.map((item, position) => (
           <div
@@ -183,10 +202,17 @@ export function PostMedia({
                 fill
                 sizes={sizes}
                 priority={isPriority && position === 0}
+                draggable={false}
                 className="object-cover"
               />
             ) : (
-              <FeedVideo media={item} sizes={sizes} isPriority={isPriority && position === 0} />
+              <FeedVideo
+                media={item}
+                sizes={sizes}
+                isPriority={isPriority && position === 0}
+                onOpen={onOpen}
+                openLabel={t('openPhoto')}
+              />
             )}
             {onOpen && item.kind === 'photo' ? (
               <button

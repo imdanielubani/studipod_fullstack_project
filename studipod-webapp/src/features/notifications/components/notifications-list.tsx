@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
@@ -50,6 +51,8 @@ export function NotificationsList({
   const deleteNotification = useDeleteNotification();
   const pending = usePendingDeletes((state) => state.pending);
   const [filter, setFilter] = useState<NotificationFilter>('all');
+  // On the Feed, an empty list speaks about feed activity (design 20B, Notifications).
+  const isOnFeed = /^\/(feed|people)(\/|$)/.test(usePathname() ?? '');
   const unread = useUnreadCount();
   const rootRef = useRef<HTMLDivElement>(null);
   // Times are counted from when the list last loaded, so they don't change under the pointer.
@@ -91,7 +94,9 @@ export function NotificationsList({
     if (isError)
       return <ListError onRetry={() => void feed.refetch()} isRetrying={feed.isFetching} />;
     if (isLoading) return <ListSkeleton rows={variant === 'panel' ? 4 : 6} />;
-    if (kept.length === 0) return <ListEmpty variant={variant} />;
+    if (kept.length === 0) {
+      return isOnFeed ? <FeedActivityEmpty /> : <ListEmpty variant={variant} />;
+    }
     if (visible.length === 0) {
       if (filter === 'feed') return <FeedActivityEmpty />;
       return (

@@ -37,8 +37,8 @@ export function FeedError({ onRetry }: { onRetry: () => void }) {
         <ShellIcon name="alert" size={22} />
       </span>
       <h2 className="text-h4 font-semibold text-fg">{t('errorTitle')}</h2>
-      <p className="max-w-[340px] text-body-md text-fg-secondary">{t('errorBody')}</p>
-      <Button size="md" onClick={onRetry} className="mt-1 h-12 w-full md:h-10 md:w-auto">
+      <p className="max-w-[400px] text-body-md text-fg-secondary">{t('errorBody')}</p>
+      <Button size="md" onClick={onRetry} className="mt-1 h-9 w-auto px-4">
         {t('tryAgain')}
       </Button>
     </section>
@@ -86,7 +86,7 @@ export function RemovedPostPage() {
   const t = useTranslations('Feed.States');
   const longDate = useLongDate();
   return (
-    <div className="mx-auto flex w-full max-w-[534px] flex-col gap-3">
+    <div className="flex w-full flex-col gap-3 lg:mx-auto lg:max-w-[640px]">
       <BackToFeed />
       <section
         aria-labelledby="removed-title"

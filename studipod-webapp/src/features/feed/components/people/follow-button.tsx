@@ -48,7 +48,7 @@ export function FollowButton({ person, isFullWidth = false, className }: FollowB
 
   const base = cn(
     buttonVariants({ variant: state === 'follow' ? 'primary' : 'secondary', size: 'sm' }),
-    'min-w-[84px] text-body-sm',
+    'min-w-20 text-body-sm',
     isFullWidth && 'w-full',
     className,
   );
@@ -111,11 +111,11 @@ function PersonLine({ person, detail }: PersonLineProps) {
     <div className="flex min-w-0 flex-1 flex-col">
       <Link
         href={profileHref(person.id)}
-        className="w-fit max-w-full truncate rounded-sm text-body-md font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        className="w-fit max-w-full truncate rounded-sm text-body-sm font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
       >
         {person.name}
       </Link>
-      <p className="line-clamp-2 text-body-sm text-fg-secondary">{detail}</p>
+      <p className="line-clamp-2 text-caption text-fg-tertiary">{detail}</p>
     </div>
   );
 }

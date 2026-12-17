@@ -72,6 +72,8 @@ export function FeedStream({ view, onPostingBlocked, onBackToTop }: FeedStreamPr
       <PartnerReels
         isPostingBlocked={onPostingBlocked !== null}
         onPostingBlocked={() => onPostingBlocked?.()}
+        // Just after posting, the Feed opens on your post: the row is left out (tablet keeps it).
+        className={view === 'inReview' ? 'max-md:hidden lg:hidden' : undefined}
       />
       {view === 'verifyEmail' ? <VerifyEmailNotice /> : null}
       {view === 'cantPost' ? <PostingPausedNotice /> : <ComposerRow onBlocked={onPostingBlocked} />}

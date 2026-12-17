@@ -174,6 +174,31 @@ describe('Feed home', () => {
     );
   });
 
+  it('shows the Quick button over the working Feed only', () => {
+    const quickName = messages.Feed.Quick.open;
+    for (const preview of [
+      'loading',
+      'error',
+      'offline',
+      'verifyEmail',
+      'inReview',
+      'cantPost',
+    ] as const) {
+      const { unmount } = renderHome(preview);
+      expect(screen.queryByRole('button', { name: quickName })).toBeNull();
+      unmount();
+    }
+    renderHome('default');
+    expect(screen.getByRole('button', { name: quickName })).toBeTruthy();
+  });
+
+  it('puts the Quick menu on the page itself, so its scrim covers the side menu too', () => {
+    const { container } = renderHome('quickMenu');
+    const list = screen.getByRole('list', { name: messages.Feed.Quick.menuLabel });
+    expect(container.contains(list)).toBe(false);
+    expect(document.body.contains(list)).toBe(true);
+  });
+
   it('opens New reel from Quick', () => {
     renderHome('quickMenu');
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Quick.createReel }));

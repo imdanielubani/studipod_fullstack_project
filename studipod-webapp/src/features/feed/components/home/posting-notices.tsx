@@ -76,7 +76,8 @@ export function FeedNotice({ tone, icon, title, body, action, className }: Notic
         size={20}
         className={cn('mt-0.5 shrink-0', tone === 'info' ? 'text-icon-brand' : 'text-icon-warning')}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      {/* Phones: the text takes the row, so an action drops under it, lined up with the text. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-[calc(100%-2rem)]">
         <p className="text-body-md font-medium text-fg">{title}</p>
         <p className="text-[13px] leading-[18px] text-fg-secondary">{body}</p>
       </div>

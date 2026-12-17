@@ -114,6 +114,7 @@ function PartnerTile({ reel, isSeen }: { reel: FeedReel; isSeen: boolean }) {
 type PartnerReelsProps = {
   isPostingBlocked: boolean;
   onPostingBlocked: () => void;
+  className?: string;
 };
 
 /**
@@ -122,7 +123,7 @@ type PartnerReelsProps = {
  * card is a real link or button, so Tab walks along it. Phones show the title and the line
  * under it only; "4 new" and "Watch all reels" join them from tablet up.
  */
-export function PartnerReels({ isPostingBlocked, onPostingBlocked }: PartnerReelsProps) {
+export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: PartnerReelsProps) {
   const t = useTranslations('Feed.Home.reels');
   const seen = useFeedStore((state) => state.seenReels);
   const blocked = useFeedStore((state) => state.blocked);
@@ -134,12 +135,15 @@ export function PartnerReels({ isPostingBlocked, onPostingBlocked }: PartnerReel
   return (
     <section
       aria-labelledby="partner-reels-title"
-      className="flex flex-col gap-3 border-b border-line bg-surface py-4 md:rounded-2xl md:border md:p-4"
+      className={cn(
+        'flex flex-col gap-2.5 border-b border-line bg-surface py-[13px] md:gap-3 md:rounded-2xl md:border md:p-4',
+        className,
+      )}
     >
       <div className="flex items-center gap-3 px-4 md:px-0">
         <h2
           id="partner-reels-title"
-          className="flex-1 text-body-sm text-fg-secondary md:text-body-md md:font-medium md:text-fg"
+          className="flex-1 text-caption text-fg-secondary md:text-body-md md:font-medium md:text-fg"
         >
           {t('title')}
         </h2>
@@ -155,12 +159,10 @@ export function PartnerReels({ isPostingBlocked, onPostingBlocked }: PartnerReel
           {t('watchAll')}
         </Link>
       </div>
-      <p className="px-4 text-body-sm text-fg-secondary md:px-0 md:text-caption">
-        {t('description')}
-      </p>
+      <p className="px-4 text-caption text-fg-secondary md:px-0">{t('description')}</p>
       <ul
         aria-label={t('listLabel')}
-        className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto overscroll-x-contain px-4 md:scroll-px-0 md:px-0"
+        className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto overscroll-x-contain px-4 md:scroll-px-0 md:gap-3.5 md:px-0"
       >
         <YourReelTile isBlocked={isPostingBlocked} onBlocked={onPostingBlocked} />
         {ordered.map((reel) => (
