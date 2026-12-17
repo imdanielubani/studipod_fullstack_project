@@ -248,8 +248,7 @@ type HeldActionsProps = {
 
 /**
  * A held conversation's actions, the same as its ⋯ (View profile, Book a session, Mute, Mark
- * as unread, Archive, Block, Report; for groups Group info, Mute, Mark as unread, Archive
- * group) in the centred popup, with the popups they open. Stays mounted after the actions
+ * as unread, Archive, Block, Report; for groups Mute, Mark as unread, Archive group) in the centred popup, with the popups they open. Stays mounted after the actions
  * popup closes so those popups can finish; closed without a choice, focus returns to the row.
  */
 function HeldConversationActions({ conversation, isLive, isOpen, onOpenChange }: HeldActionsProps) {

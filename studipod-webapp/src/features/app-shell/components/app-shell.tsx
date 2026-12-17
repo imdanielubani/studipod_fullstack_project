@@ -213,6 +213,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             title={mobileTitle}
             backHref={pageHeader?.backHref ?? SHELL_ROUTES.home}
             trailing={pushedPage ? undefined : storedHeader?.trailing}
+            onTitleClick={pushedPage ? undefined : storedHeader?.onTitleClick}
           />
         ) : (
           <MobileTopBar

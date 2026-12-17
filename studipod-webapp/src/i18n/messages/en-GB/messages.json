@@ -190,7 +190,6 @@
       "unarchive": "Unarchive conversation",
       "archiveGroup": "Archive group",
       "unarchiveGroup": "Unarchive group",
-      "groupInfo": "Group info",
       "block": "Block {name}",
       "report": "Report {name}"
     },
@@ -312,7 +311,7 @@
       "leave": "Leave group",
       "report": "Report group",
       "view": "View group page",
-      "ownedBy": "owned by {name}",
+      "ownedBy": "Admin: {name}",
       "membersFailed": "We couldn’t load the members. Open the group page to see them.",
       "loadingMembers": "Loading members"
     },

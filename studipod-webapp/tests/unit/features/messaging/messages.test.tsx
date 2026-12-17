@@ -293,8 +293,12 @@ describe('Messages on tablet and desktop', () => {
     renderMessages({ conversationId: 'final-frca-sep-2027' });
     expect(screen.getByText('2 new messages')).toBeTruthy();
     const thread = screen.getByRole('region', { name: 'Conversation with Final FRCA, Sep 2027' });
+    // Group info isn't in ⋯ any more: the group's name opens it.
     fireEvent.click(within(thread).getAllByRole('button', { name: 'Conversation options' })[0]!);
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Group info' }));
+    expect(await screen.findByRole('menuitem', { name: 'Archive group' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Group info' })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.click(within(thread).getByRole('button', { name: 'Final FRCA, Sep 2027' }));
     const dialog = await screen.findByRole('dialog', { name: 'Final FRCA, Sep 2027' });
     expect(isCentred(dialog)).toBe(true);
     expect(within(dialog).getByText('Moderator')).toBeTruthy();

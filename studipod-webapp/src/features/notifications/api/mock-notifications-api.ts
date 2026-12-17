@@ -329,7 +329,7 @@ const EVENT_SEEDS: readonly Seed[] = [
   {
     type: 'group.made-owner',
     title: 'You own a study group now',
-    body: 'You’re now the owner of Pharmacology circle. You can edit it, choose moderators and invite people.',
+    body: 'You’re now the admin of Pharmacology circle. You can edit it, choose moderators and invite people.',
     href: '/groups/g-pharmacology-circle',
     isUnread: false,
     actor: null,

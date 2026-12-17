@@ -48,7 +48,7 @@ import {
 import { nameOf } from './thread-items';
 
 export type ConversationAction =
-  'viewProfile' | 'book' | 'groupInfo' | 'mute' | 'markUnread' | 'archive' | 'block' | 'report';
+  'viewProfile' | 'book' | 'mute' | 'markUnread' | 'archive' | 'block' | 'report';
 
 export type MessageAction = 'reply' | 'copy' | 'edit' | 'report' | 'delete' | 'deleteEveryone';
 
@@ -226,7 +226,6 @@ export function useConversationActions(
 
   const conversationMenu: ActionMenuItem<ConversationAction>[] = isGroup
     ? [
-        { id: 'groupInfo', label: t('menu.groupInfo'), icon: 'info' },
         { id: 'mute', label: t(conversation.isMuted ? 'menu.unmute' : 'menu.mute'), icon: 'bell' },
         { id: 'markUnread', label: t('menu.markUnread'), icon: 'mail' },
         {
@@ -272,9 +271,6 @@ export function useConversationActions(
         break;
       case 'book':
         router.push(newSessionHref(conversation.personId));
-        break;
-      case 'groupInfo':
-        setIsGroupInfoOpen(true);
         break;
       case 'mute':
         setMuted(!conversation.isMuted);

@@ -12,6 +12,8 @@ export type PhonePageHeader = {
   hasTabBar: boolean;
   /** An action at the right of the bar (a conversation's ⋯); otherwise a spacer. */
   trailing?: ReactNode;
+  /** Makes the title a button (a group chat's name opens Group info). */
+  onTitleClick?: () => void;
 };
 
 /**
@@ -78,9 +80,12 @@ export function usePhonePageHeader({
   backHref,
   hasTabBar,
   trailing,
+  onTitleClick,
 }: PhonePageHeader): void {
   useLayoutEffect(() => {
-    usePageHeaderStore.setState({ header: { title, backHref, hasTabBar, trailing } });
-  }, [title, backHref, hasTabBar, trailing]);
+    usePageHeaderStore.setState({
+      header: { title, backHref, hasTabBar, trailing, onTitleClick },
+    });
+  }, [title, backHref, hasTabBar, trailing, onTitleClick]);
   useLayoutEffect(() => () => usePageHeaderStore.setState({ header: null }), []);
 }

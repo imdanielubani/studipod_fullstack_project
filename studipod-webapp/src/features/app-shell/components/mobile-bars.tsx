@@ -36,7 +36,14 @@ type MobileTopBarProps =
       data: ShellData;
       onOpenAccount: () => void;
     }
-  | { kind: 'page'; title: string; backHref: string; trailing?: ReactNode };
+  | {
+      kind: 'page';
+      title: string;
+      backHref: string;
+      trailing?: ReactNode;
+      /** Makes the title a button (a group chat's name opens Group info). */
+      onTitleClick?: () => void;
+    };
 
 /**
  * Phone top bar (design "Mobile Top Bar", 56px). Tab pages: app icon, title, Search,
@@ -64,7 +71,18 @@ export function MobileTopBar(props: MobileTopBarProps) {
         >
           <ShellIcon name="chev-left" size={24} />
         </button>
-        <p className="min-w-0 flex-1 truncate text-h4 font-semibold text-fg">{props.title}</p>
+        {props.onTitleClick ? (
+          <button
+            type="button"
+            onClick={props.onTitleClick}
+            aria-haspopup="dialog"
+            className="min-h-11 min-w-0 flex-1 cursor-pointer truncate rounded-lg text-left text-h4 font-semibold text-fg transition-colors duration-150 focus-visible:shadow-focus focus-visible:outline-none active:text-link motion-reduce:transition-none"
+          >
+            {props.title}
+          </button>
+        ) : (
+          <p className="min-w-0 flex-1 truncate text-h4 font-semibold text-fg">{props.title}</p>
+        )}
         {/* An action of the page (a conversation's ⋯), else a spacer that keeps the title
             optically centred between Back and the edge. */}
         {props.trailing ?? <span aria-hidden className="size-11 shrink-0" />}

@@ -200,7 +200,7 @@ describe('press and hold a conversation', { timeout: 20_000 }, () => {
     renderMessages();
     holdRow('final-frca-sep-2027');
     const dialog = screen.getByRole('dialog', { name: 'Final FRCA, Sep 2027' });
-    expect(within(dialog).getByRole('button', { name: 'Group info' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Group info' })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Archive group' })).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /Block/ })).toBeNull();
   });

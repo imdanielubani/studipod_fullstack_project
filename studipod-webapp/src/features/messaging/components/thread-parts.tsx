@@ -78,14 +78,16 @@ type ThreadHeaderProps = {
   conversation: Conversation;
   leading: ReactNode;
   menu: ReactNode;
+  /** A group chat's name opens Group info. */
+  onOpenGroupInfo: () => void;
 };
 
 /**
- * Who the conversation is with. Tablet and desktop: avatar, name, status line and ⋯ (a
- * group's ⋯ has Group info). Phones: the top bar has the name and ⋯, so a status strip
- * sits under it.
+ * Who the conversation is with. Tablet and desktop: avatar, name, status line and ⋯; a
+ * group's name opens Group info. Phones: the top bar has the name (a group's opens Group
+ * info) and ⋯, so a status strip sits under it.
  */
-export function ThreadHeader({ conversation, leading, menu }: ThreadHeaderProps) {
+export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {
   const status = useConversationStatus(conversation);
   const isGroup = conversation.kind === 'group';
   const statusTone = status.isOnline ? 'text-success-fg' : 'text-fg-tertiary';
@@ -96,7 +98,20 @@ export function ThreadHeader({ conversation, leading, menu }: ThreadHeaderProps)
       <header className="hidden shrink-0 items-center gap-3 border-b border-line bg-surface px-5 py-3 md:flex">
         {leading}
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-body-md font-medium text-fg">{titleOf(conversation)}</h2>
+          <h2 className="truncate text-body-md font-medium text-fg">
+            {isGroup ? (
+              <button
+                type="button"
+                onClick={onOpenGroupInfo}
+                aria-haspopup="dialog"
+                className="max-w-full cursor-pointer truncate rounded-sm text-left underline-offset-2 transition-colors duration-150 hover:text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none"
+              >
+                {titleOf(conversation)}
+              </button>
+            ) : (
+              titleOf(conversation)
+            )}
+          </h2>
           <p className={cn('truncate text-caption', statusTone)}>{status.line}</p>
         </div>
         {menu}

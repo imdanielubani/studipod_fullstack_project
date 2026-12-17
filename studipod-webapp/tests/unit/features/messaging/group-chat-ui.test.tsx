@@ -238,11 +238,11 @@ describe('a live study group chat', () => {
     renderMessages({ conversationId: 'c-group-final-frca' });
     const thread = await region();
     await within(thread).findByText('Chidi Okafor · Moderator');
-    fireEvent.click(within(thread).getAllByRole('button', { name: 'Conversation options' })[0]!);
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Group info' }));
+    const groupName = (thread.getAttribute('aria-label') ?? '').replace('Conversation with ', '');
+    fireEvent.click(within(thread).getByRole('button', { name: groupName }));
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Sarah Kelly')).toBeTruthy();
-    expect(within(dialog).getByText('Owner')).toBeTruthy();
+    expect(within(dialog).getByText('Admin')).toBeTruthy();
     expect(within(dialog).getByRole('link', { name: 'View group page' }).getAttribute('href')).toBe(
       '/groups/g-final-frca-sep-2027',
     );
@@ -256,8 +256,8 @@ const lastSuccess = () =>
 async function openGroupInfo() {
   const thread = await region();
   await within(thread).findByText('Chidi Okafor · Moderator');
-  fireEvent.click(within(thread).getAllByRole('button', { name: 'Conversation options' })[0]!);
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Group info' }));
+  const groupName = (thread.getAttribute('aria-label') ?? '').replace('Conversation with ', '');
+  fireEvent.click(within(thread).getByRole('button', { name: groupName }));
   const dialog = await screen.findByRole('dialog');
   await within(dialog).findByText('Sarah Kelly');
   return dialog;

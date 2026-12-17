@@ -105,7 +105,7 @@ describe('Groups page', () => {
       .getByRole('link', { name: /Pharmacology/ })
       .closest('li');
     expect(pharmacology).toBeTruthy();
-    expect(within(pharmacology as HTMLElement).getByText('Owner')).toBeTruthy();
+    expect(within(pharmacology as HTMLElement).getByText('Admin')).toBeTruthy();
     expect(within(list).getAllByText(/of 50 members/).length).toBeGreaterThan(2);
     expect(within(list).getByText('Suspended')).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Invitations/ })).toBeTruthy();

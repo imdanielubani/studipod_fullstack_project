@@ -55,7 +55,7 @@ export function GroupAvatar({
   );
 }
 
-/** "Owner" and "Moderator" in blue, "Member" in grey. */
+/** "Admin" and "Moderator" in blue, "Member" in grey. */
 export function RoleBadge({ role }: { role: GroupRole }) {
   const t = useTranslations('Groups.roles');
   return <Pill tone={role === 'member' ? 'neutral' : 'brand'}>{t(role)}</Pill>;

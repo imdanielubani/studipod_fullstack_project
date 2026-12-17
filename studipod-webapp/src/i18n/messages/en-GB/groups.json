@@ -13,7 +13,7 @@
       "discover": "Discover"
     },
     "roles": {
-      "owner": "Owner",
+      "owner": "Admin",
       "moderator": "Moderator",
       "member": "Member"
     },
@@ -36,7 +36,7 @@
       "emptyTitle": "You’re not in any groups yet",
       "emptyBody": "Find an open group for your exam, or start one and invite your partners.",
       "emptyDiscover": "Discover groups",
-      "ownedNote": "You own {count} of {limit} groups."
+      "ownedNote": "You’re the admin of {count} of {limit} groups."
     },
     "invitations": {
       "listLabel": "Invitations waiting for you",
@@ -45,7 +45,7 @@
       "accept": "Accept",
       "decline": "Decline",
       "emptyTitle": "No invitations",
-      "emptyBody": "When the owner or a moderator of a group invites you, it shows here.",
+      "emptyBody": "When the admin or a moderator of a group invites you, it shows here.",
       "acceptedTitle": "You joined {name}",
       "acceptedBody": "Its chat is now in Messages.",
       "declinedTitle": "Invitation declined",
@@ -76,8 +76,8 @@
       "emailNotVerifiedTitle": "Verify your email to create a group",
       "emailNotVerifiedBody": "Confirm the email address on your account first. It only takes a minute.",
       "emailNotVerifiedAction": "Verify email",
-      "groupLimitTitle": "You own {limit} groups, the most you can",
-      "groupLimitBody": "Delete a group you own or hand it to another member, then you can create a new one.",
+      "groupLimitTitle": "You’re the admin of {limit} groups, the most you can",
+      "groupLimitBody": "Delete a group you’re the admin of or hand it to another member, then you can create a new one.",
       "close": "Close"
     },
     "form": {
@@ -155,7 +155,7 @@
       "memberMenu": "Options for {name}",
       "makeModerator": "Make moderator",
       "removeModerator": "Remove as moderator",
-      "makeOwner": "Make owner",
+      "makeOwner": "Make admin",
       "removeMember": "Remove from group",
       "report": "Report group"
     },
@@ -170,11 +170,11 @@
       "removeTitle": "Remove {name}?",
       "removeBody": "They leave the group and its chat. Their messages stay. They can only come back if they’re invited again.",
       "removeAction": "Remove",
-      "transferTitle": "Make {name} the owner?",
+      "transferTitle": "Make {name} the admin?",
       "transferBody": "They’ll be able to edit, delete and hand on the group. You’ll become a moderator.",
-      "transferAction": "Make owner",
+      "transferAction": "Make admin",
       "ownerMustTransferTitle": "Hand the group on first",
-      "ownerMustTransferBody": "You own this group, so make another member the owner before you leave. Or delete the group.",
+      "ownerMustTransferBody": "You’re this group’s admin, so make another member the admin before you leave. Or delete the group.",
       "ok": "OK"
     },
     "invite": {
@@ -215,7 +215,7 @@
       "roleTitle": "Role changed",
       "moderatorBody": "{name} is now a moderator.",
       "memberBody": "{name} is a member again.",
-      "transferredTitle": "{name} is now the owner",
+      "transferredTitle": "{name} is now the admin",
       "transferredBody": "You’re a moderator of the group.",
       "removedTitle": "{name} removed",
       "removedBody": "They’re no longer in the group.",
@@ -231,7 +231,7 @@
     "problems": {
       "emailNotVerified": "Confirm your email address first, then try again.",
       "planRequired": "Creating a group is part of StudiPod Plus.",
-      "limitReached": "You own 10 groups, the most you can. Delete one or hand it on first.",
+      "limitReached": "You’re the admin of 10 groups, the most you can. Delete one or hand it on first.",
       "notAllowed": "Your role in this group doesn’t allow this.",
       "suspended": "This group is suspended, so it can’t be changed for now.",
       "full": "This group is full.",
@@ -246,7 +246,7 @@
       "offline": "You’re offline. Check your connection and try again.",
       "other": "Something went wrong on our side. Try again in a moment.",
       "alreadyReported": "You’ve already reported this group. Our team is looking into it.",
-      "ownerCannotReport": "You own this group, so you can’t report it."
+      "ownerCannotReport": "You’re this group’s admin, so you can’t report it."
     },
     "states": {
       "loading": "Loading groups",

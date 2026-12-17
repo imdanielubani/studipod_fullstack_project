@@ -336,6 +336,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     backHref: SHELL_ROUTES.messages,
     hasTabBar: false,
     trailing: isWide ? undefined : menu,
+    onTitleClick: isGroup ? actions.openGroupInfo : undefined,
   });
 
   const deliver = (messageId: string) => {
@@ -703,6 +704,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     >
       <ThreadHeader
         conversation={conversation}
+        onOpenGroupInfo={actions.openGroupInfo}
         menu={isWide ? menu : null}
         leading={
           isGroup ? (
