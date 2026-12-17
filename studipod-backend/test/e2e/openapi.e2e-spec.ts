@@ -391,4 +391,52 @@ describe('OpenAPI document', () => {
       ]),
     );
   });
+  it('documents admin Feed under its own tag, behind the admin token', () => {
+    type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
+    const op = (path: string, method: 'get' | 'post') =>
+      (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method] as Op;
+    const routes: Array<[string, 'get' | 'post', string]> = [
+      ['admin/feed/summary', 'get', '200'],
+      ['admin/feed/filters', 'get', '200'],
+      ['admin/feed/content', 'get', '200'],
+      ['admin/feed/content/{id}', 'get', '404'],
+      ['admin/feed/content/{id}/approve', 'post', '409'],
+      ['admin/feed/content/{id}/decline', 'post', '409'],
+      ['admin/feed/content/{id}/decision', 'post', '409'],
+      ['admin/feed/content/{id}/{action}', 'post', '409'],
+      ['admin/feed/comments', 'get', '200'],
+      ['admin/feed/comments/{id}', 'get', '404'],
+      ['admin/feed/comments/{id}/decision', 'post', '200'],
+      ['admin/feed/comments/{id}/{action}', 'post', '409'],
+      ['admin/feed/photos', 'get', '200'],
+      ['admin/feed/photos/{id}', 'get', '404'],
+      ['admin/feed/photos/{id}/decision', 'post', '200'],
+      ['admin/feed/photos/{id}/{action}', 'post', '409'],
+      ['admin/feed/posting-access', 'get', '200'],
+      ['admin/feed/posting-access', 'post', '200'],
+      ['admin/feed/posting-access/{id}/end-date', 'post', '409'],
+      ['admin/feed/posting-access/{id}/restore', 'post', '409'],
+      ['admin/feed/activity', 'get', '200'],
+      ['admin/feed/challenges/{id}/confirm', 'post', '423'],
+      ['admin/feed/challenges/{id}/resend', 'post', '429'],
+    ];
+    for (const [path, method, status] of routes) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual(['Admin feed']);
+      expect(Object.keys(documented.responses)).toEqual(
+        expect.arrayContaining([status, '401', '403']),
+      );
+      expect(JSON.stringify(documented.security)).toContain('accessToken');
+    }
+    expect(Object.keys(document.components?.schemas ?? {})).toEqual(
+      expect.arrayContaining([
+        'FeedContentPageDoc',
+        'FeedContentDoc',
+        'FeedAccessPageDoc',
+        'FeedActivityPageDoc',
+        'FeedChallengeWrapDoc',
+        'FeedChangeDoc',
+      ]),
+    );
+  });
 });

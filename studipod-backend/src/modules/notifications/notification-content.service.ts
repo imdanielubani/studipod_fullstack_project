@@ -4,6 +4,7 @@ import { appConfig } from '../../config/app.config';
 import { PrismaService } from '../../database/prisma.service';
 import { formatClockAt } from '../email/content/format';
 import { GROUPED_NOTICE_KEYS } from './event-notification-catalogue';
+import { feedFields, loadFeedLookups, type FeedLookups } from './feed-notice-fields';
 import { hrefFor, messagePreview, type NotificationData } from './notification-catalogue';
 import { NOTIFICATION_RULES } from './notifications.constants';
 import {
@@ -54,6 +55,8 @@ export interface ContentLookups {
   readonly announcements?: ReadonlyMap<string, { readonly title: string; readonly body: string }>;
   /** Exam and exam-request names for scheduled reminders and digests. */
   readonly scheduled?: ScheduledLookups;
+  /** Feed Activity entries and pauses on posting that feed notices refer to. */
+  readonly feed?: FeedLookups;
 }
 
 const PERSON_SELECT = {
@@ -177,6 +180,7 @@ export class NotificationContentService {
       groups: new Map(groupRows.map((row) => [row.id, row.name])),
       announcements: new Map(announcementRows.map((row) => [row.id, row])),
       scheduled: await loadScheduledLookups(this.prisma, items),
+      feed: await loadFeedLookups(this.prisma, items),
     };
   }
 
@@ -234,6 +238,7 @@ export class NotificationContentService {
       data.partnerName = `${data.partnerName} and ${others} ${others === 1 ? 'other' : 'others'}`;
     }
     Object.assign(data, scheduledFields(item.key, item.data, lookups.scheduled));
+    Object.assign(data, feedFields(item.key, item.data, lookups.feed, timeZone));
     return { data, actor };
   }
 

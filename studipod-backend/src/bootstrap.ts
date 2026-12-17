@@ -190,6 +190,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Sidebar › Moderation: the Queue (severity and due times), the Case page (reports without who sent them, evidence, escalation, decision and history), reading reported private messages (moderation.messages, a reason and an emailed code, 30 minutes, other Super Admins emailed), Blocks, History and appeals (answered by a different administrator), and the Moderation tab of a user’s profile. Reading needs moderation.view; changes need moderation.manage; restrict, suspend and block need an emailed code. Everything is audited.',
         )
         .addTag(
+          'Admin feed',
+          'Sidebar › Feed: posts, reels, comments and photos candidates share (tabs, search, filters and stats), each item with its reports (never who sent them), decision and history, posts held for review, pauses on posting, and Activity. Reading needs feed.view; hiding, removing, restoring, comments, photos and decisions need feed.act; approving or declining a first post needs feed.review; pausing needs feed.posting_access. Removing a post, reel or comment, every decision, pausing and changing a pause end need an emailed code. Authors and reporters are told in the app, and by email for removals and pauses. Everything is recorded in Activity and audited.',
+        )
+        .addTag(
           'Notifications',
           'Webapp notifications: the bell and the Notifications page (newest first, a cursor, the unread count), marking read, deleting one or clearing all, Settings › Notifications (email and push for messages, sessions, partner requests, reminders and news from StudiPod; account notices are always on; quiet hours) and this browser’s push subscription. Live updates arrive over Socket.IO on the /notifications namespace. Needs the candidate access token.',
         )

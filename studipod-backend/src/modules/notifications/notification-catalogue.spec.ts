@@ -15,7 +15,7 @@ import { TEMPLATE_LIMITS } from './notifications.constants';
 describe('notification catalogue', () => {
   it('has the 21 contract keys, each once', () => {
     expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
-    expect(new Set(NOTIFICATION_KEYS).size).toBe(41);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(53);
   });
 
   it('opens group notifications on the group chat, the invitations or the group', () => {

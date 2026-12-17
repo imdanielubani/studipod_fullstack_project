@@ -242,6 +242,23 @@ export class EventNotifications {
   // Helpers
 
   /** In-app now and the other channels through the worker, to an active person only. */
+  // Feed
+
+  /**
+   * An administrator acted on the feed: the author hears what happened to their post, reel,
+   * comment or photo, or to their posting, and people who reported it hear the outcome. Only
+   * active accounts are told. The ref holds ids only (a Feed Activity entry or a pause).
+   */
+  async feedNotice(
+    key: Extract<NotificationKey, `feed.${string}`>,
+    userIds: readonly string[],
+    ref: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    await this.safely(key, async () => {
+      for (const userId of new Set(userIds)) await this.tell(userId, key, ref);
+    });
+  }
+
   private async tell(
     userId: string,
     key: NotificationKey,

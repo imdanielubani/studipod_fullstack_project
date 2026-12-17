@@ -161,7 +161,7 @@ describe('Email templates', () => {
     const list = data<{ key: string; audience: string; customised: boolean }[]>(
       await call('GET', '/admin/email-templates', token),
     );
-    expect(list).toHaveLength(47);
+    expect(list).toHaveLength(60);
     expect(list[0]).toMatchObject({
       key: 'candidate.verify-email',
       audience: 'candidate',

@@ -12,6 +12,7 @@
 | `audit-logs/`     | Append-only record of privileged and security-relevant actions                         |
 | `users/`          | Users › All users: candidate list, profiles, deactivation queue and account actions    |
 | `moderation/`     | Moderation: Queue, Case, Private messages, Blocks, History and appeals (see below)     |
+| `feed/`           | Feed: posts, reels, comments, photos, posting access and Activity (see below)          |
 
 ## Users (`users/`)
 
@@ -34,11 +35,30 @@
 
 See [authentication-architecture.md](../../../docs/security/authentication-architecture.md) and [security-standards.md](../../../docs/security/security-standards.md#audit-logging).
 
-## Feed permissions
+## Feed (`feed/`)
 
-- `feed.view`, `feed.act` (sensitive), `feed.review` and `feed.posting_access` (sensitive) are
-  in the catalogue so the Feed section of the dashboard can be granted. There are no Feed
-  endpoints yet; the dashboard's Feed pages run on sample data until they are connected.
+- Tables: `feed_posts` (posts and reels), `feed_photos`, `feed_comments`, `feed_reports`,
+  `feed_decisions`, `feed_posting_pauses`, `feed_activity` and `feed_challenges`. Candidates'
+  feed endpoints are not built yet; these are the admin side.
+- Every `GET /admin/feed/*` needs `feed.view`: `summary` (the sidebar count), `filters`,
+  `content?kind=post|reel`, `comments`, `photos`, `posting-access`, `activity`, and one item
+  at `content/{id}`, `comments/{id}` and `photos/{id}`. Lists take `tab`, their filters, `q`,
+  `page` and `pageSize` (8 by default, 50 at most) and return the page, the count of every tab,
+  the area total and the header numbers. People who reported something are never named.
+- Hide, unhide, remove, restore, turn comments off or on, dismiss reports, ask for a photo
+  description and decide need `feed.act` (sensitive). Approving or declining a first post
+  needs `feed.review`. Pausing posting, moving its end date and restoring it early need
+  `feed.posting_access` (sensitive).
+- Removing a post, reel or comment, deciding on a report, pausing posting and moving a pause's
+  end email the administrator a 6-digit code (`POST /admin/feed/challenges/{id}/confirm`), with
+  the same rules as the Users actions. The permission is checked again when the code is
+  confirmed.
+- Reported items are due 4 hours after the first report. "Remove and pause" pauses the author
+  for 7 days; pauses last 3, 7, 14 or 30 days and can be moved up to a year ahead. A pause that
+  runs out is written to Activity as "Pause ended".
+- Every change writes an `admin.feed.*` audit entry and a line in Activity (kept 12 months),
+  and tells the candidate in the app (and by email for removals and pauses), using the
+  `feed.*` notifications.
 
 ## Moderation (`moderation/`)
 

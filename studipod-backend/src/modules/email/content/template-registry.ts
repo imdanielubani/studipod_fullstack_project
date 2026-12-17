@@ -1,6 +1,7 @@
 import { ACCOUNT_SETTINGS_TEMPLATES } from './account-settings-templates';
 import { CANDIDATE_TEMPLATES } from './candidate-templates';
 import { EVENT_EMAIL_TEMPLATES } from './event-email-templates';
+import { FEED_EMAIL_TEMPLATES } from './feed-email-templates';
 import { NOTIFICATION_EMAIL_TEMPLATES } from './notification-email-templates';
 import { SCHEDULED_EMAIL_TEMPLATES } from './scheduled-email-templates';
 import { STAFF_TEMPLATES } from './staff-templates';
@@ -18,6 +19,7 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...NOTIFICATION_EMAIL_TEMPLATES,
   ...SCHEDULED_EMAIL_TEMPLATES,
   ...EVENT_EMAIL_TEMPLATES,
+  ...FEED_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -71,6 +73,10 @@ export type EmailTemplateKey =
   | 'candidate.availability-nudge'
   | 'candidate.new-people'
   | 'candidate.weekly-summary'
+  | 'candidate.feed-removed'
+  | 'candidate.feed-posting-paused'
+  | 'candidate.feed-pause-changed'
+  | 'candidate.feed-posting-restored'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

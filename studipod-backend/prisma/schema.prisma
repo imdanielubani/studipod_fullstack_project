@@ -91,6 +91,14 @@ model Administrator {
   reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
   announcements         Announcement[]             @relation("AnnouncementSender")
   announcementCancels   Announcement[]             @relation("AnnouncementCanceller")
+  feedPostsModerated    FeedPost[]                 @relation("FeedPostModerator")
+  feedPhotosModerated   FeedPhoto[]                @relation("FeedPhotoModerator")
+  feedCommentsModerated FeedComment[]              @relation("FeedCommentModerator")
+  feedDecisions         FeedDecision[]             @relation("FeedDecisionMaker")
+  feedPausesCreated     FeedPostingPause[]         @relation("FeedPauseCreator")
+  feedPausesEnded       FeedPostingPause[]         @relation("FeedPauseEnder")
+  feedActivity          FeedActivity[]             @relation("FeedActivityAdmin")
+  feedChallenges        FeedChallenge[]            @relation("FeedChallengeOwner")
   groupEvents           StudyGroupEvent[]
   groupRemovals         GroupRemoval[]
   groupReportsResolved  GroupReport[]
@@ -434,6 +442,11 @@ model User {
   dataExports         UserDataExport[]
   scheduledNotices    ScheduledNotice[]
   sessionFeedback     SessionFeedback[]
+  feedPosts           FeedPost[]                 @relation("FeedPostAuthor")
+  feedComments        FeedComment[]              @relation("FeedCommentAuthor")
+  feedReports         FeedReport[]               @relation("FeedReporter")
+  feedPostingPauses   FeedPostingPause[]         @relation("FeedPostingPauses")
+  feedActivity        FeedActivity[]             @relation("FeedActivityPerson")
 
   @@index([status, createdAt])
   @@index([plan])
@@ -646,6 +659,7 @@ model CatalogueExam {
   group     CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
   updatedBy Administrator?            @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
   groups    StudyGroup[]
+  feedPosts FeedPost[]
 
   @@unique([countryCode, name])
   @@index([countryCode, status])
@@ -2375,4 +2389,311 @@ model ScheduledNotice {
   @@id([userId, key, occasion])
   @@index([key, createdAt])
   @@map("scheduled_notices")
+}
+
+// ─── Feed ────────────────────────────────────────────────────────────────────────────────
+// Posts and reels candidates share, their photos and comments, reports on them, what
+// administrators decided, and pauses on someone's posting. Administrators moderate them in
+// the admin dashboard (Sidebar › Feed). The candidate feed endpoints come later.
+
+enum FeedPostKind {
+  POST
+  REEL
+}
+
+enum FeedPostCategory {
+  QUESTION
+  NOTES
+  WIN
+  TIP
+}
+
+/// Who a post is shared with: everyone, or people preparing for one exam.
+enum FeedAudience {
+  EVERYONE
+  EXAM
+}
+
+/// Posts, reels and photos use every value; comments are only LIVE or REMOVED.
+/// "Reported" isn't stored: it is a LIVE item with reports nobody has decided yet.
+enum FeedItemStatus {
+  LIVE
+  /// A first post from a new account, waiting for an administrator.
+  HELD
+  /// Out of every feed; the author still sees it, marked "Hidden by StudiPod".
+  HIDDEN
+  REMOVED
+}
+
+enum FeedTargetType {
+  POST
+  COMMENT
+  PHOTO
+}
+
+enum FeedDecisionKind {
+  REMOVE
+  /// Remove, and pause the author's posting for 7 days.
+  REMOVE_AND_PAUSE
+  HIDE
+  /// Keep it up: it doesn't break the feed rules.
+  DISMISS
+}
+
+enum FeedActivityArea {
+  POSTS
+  REELS
+  COMMENTS
+  PHOTOS
+  ACCESS
+}
+
+enum FeedChallengePurpose {
+  REMOVE
+  DECIDE
+  PAUSE
+  CHANGE_END
+}
+
+/// A post or a reel in the candidate feed. Numbers are shown as POST-3121 or REEL-2207.
+model FeedPost {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  number           Int               @unique @default(autoincrement())
+  kind             FeedPostKind
+  authorId         String            @map("author_id") @db.Uuid
+  /// Posts only.
+  category         FeedPostCategory?
+  text             String            @db.VarChar(5000)
+  audience         FeedAudience      @default(EVERYONE)
+  /// The exam it is shared with when audience is EXAM.
+  examId           String?           @map("exam_id") @db.VarChar(120)
+  /// Reels only: the video in the private storage bucket and its length.
+  videoKey         String?           @map("video_key") @db.VarChar(255)
+  durationSeconds  Int?              @map("duration_seconds") @db.SmallInt
+  status           FeedItemStatus    @default(LIVE)
+  commentsOff      Boolean           @default(false) @map("comments_off")
+  /// Who last hid, removed, approved, declined or restored it, when and why.
+  moderatedById    String?           @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?         @map("moderated_at") @db.Timestamptz(3)
+  moderationReason String?           @map("moderation_reason") @db.VarChar(500)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  author      User           @relation("FeedPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  exam        CatalogueExam? @relation(fields: [examId], references: [id], onDelete: SetNull)
+  moderatedBy Administrator? @relation("FeedPostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  photos      FeedPhoto[]
+  comments    FeedComment[]
+  reports     FeedReport[]
+  decisions   FeedDecision[]
+
+  @@index([kind, status, createdAt])
+  @@index([authorId, createdAt])
+  @@map("feed_posts")
+}
+
+/// A photo in a post, in order. Shown as PHOTO-5530.
+model FeedPhoto {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  number             Int            @unique @default(autoincrement())
+  postId             String         @map("post_id") @db.Uuid
+  /// 1-based place in the post.
+  position           Int            @db.SmallInt
+  /// Object key in the storage bucket.
+  fileKey            String         @map("file_key") @db.VarChar(255)
+  fileName           String         @map("file_name") @db.VarChar(255)
+  sizeBytes          Int            @map("size_bytes")
+  /// The words for screen readers; null when the author didn't add any.
+  description        String?        @db.VarChar(500)
+  /// When an administrator last asked the author to describe it.
+  descriptionAskedAt DateTime?      @map("description_asked_at") @db.Timestamptz(3)
+  /// LIVE, HELD (with a held post) or REMOVED.
+  status             FeedItemStatus @default(LIVE)
+  moderatedById      String?        @map("moderated_by_id") @db.Uuid
+  moderatedAt        DateTime?      @map("moderated_at") @db.Timestamptz(3)
+  moderationReason   String?        @map("moderation_reason") @db.VarChar(500)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  post        FeedPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  moderatedBy Administrator? @relation("FeedPhotoModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  reports     FeedReport[]
+  decisions   FeedDecision[]
+
+  @@index([postId, position])
+  @@index([status, createdAt])
+  @@map("feed_photos")
+}
+
+/// A comment on a post or reel. Shown as COMMENT-8841.
+model FeedComment {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  number           Int            @unique @default(autoincrement())
+  postId           String         @map("post_id") @db.Uuid
+  authorId         String         @map("author_id") @db.Uuid
+  text             String         @db.VarChar(2000)
+  /// LIVE or REMOVED.
+  status           FeedItemStatus @default(LIVE)
+  moderatedById    String?        @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?      @map("moderated_at") @db.Timestamptz(3)
+  moderationReason String?        @map("moderation_reason") @db.VarChar(500)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  post        FeedPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author      User           @relation("FeedCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  moderatedBy Administrator? @relation("FeedCommentModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  reports     FeedReport[]
+  decisions   FeedDecision[]
+
+  @@index([postId, createdAt])
+  @@index([authorId, createdAt])
+  @@index([status, createdAt])
+  @@map("feed_comments")
+}
+
+/// A candidate reporting a post, reel, comment or photo. Administrators never see who.
+/// Exactly one of postId, commentId and photoId is set, matching targetType.
+model FeedReport {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  targetType FeedTargetType @map("target_type")
+  postId     String?        @map("post_id") @db.Uuid
+  commentId  String?        @map("comment_id") @db.Uuid
+  photoId    String?        @map("photo_id") @db.Uuid
+  reporterId String         @map("reporter_id") @db.Uuid
+  /// The reason they picked, as shown to them ("Sharing questions from a live exam").
+  reason     String         @db.VarChar(120)
+  /// What they wrote, if anything.
+  note       String?        @db.VarChar(500)
+  /// When a decision closed it; open reports make the item "Reported".
+  resolvedAt DateTime?      @map("resolved_at") @db.Timestamptz(3)
+  decisionId String?        @map("decision_id") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post     FeedPost?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment  FeedComment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  photo    FeedPhoto?    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  reporter User          @relation("FeedReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  decision FeedDecision? @relation(fields: [decisionId], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, postId])
+  @@unique([reporterId, commentId])
+  @@unique([reporterId, photoId])
+  @@index([postId, resolvedAt])
+  @@index([commentId, resolvedAt])
+  @@index([photoId, resolvedAt])
+  @@map("feed_reports")
+}
+
+/// What an administrator decided on a reported item. It closes the reports open at the time.
+model FeedDecision {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  targetType  FeedTargetType   @map("target_type")
+  postId      String?          @map("post_id") @db.Uuid
+  commentId   String?          @map("comment_id") @db.Uuid
+  photoId     String?          @map("photo_id") @db.Uuid
+  kind        FeedDecisionKind
+  reason      String           @db.VarChar(500)
+  /// Whether the author was told, with the reason.
+  tellAuthor  Boolean          @map("tell_author")
+  decidedById String?          @map("decided_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post      FeedPost?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   FeedComment?   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  photo     FeedPhoto?     @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  decidedBy Administrator? @relation("FeedDecisionMaker", fields: [decidedById], references: [id], onDelete: SetNull)
+  reports   FeedReport[]
+
+  @@index([postId, createdAt])
+  @@index([commentId, createdAt])
+  @@index([photoId, createdAt])
+  @@map("feed_decisions")
+}
+
+/// A pause on a candidate's posting: they can still read, like and save. Paused while now is
+/// before `until` and it wasn't ended early; ended early when `endedAt` is set.
+model FeedPostingPause {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  reason         String    @db.VarChar(500)
+  startsAt       DateTime  @default(now()) @map("starts_at") @db.Timestamptz(3)
+  until          DateTime  @db.Timestamptz(3)
+  createdById    String?   @map("created_by_id") @db.Uuid
+  /// Set when an administrator let them post again before `until`.
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(3)
+  endedById      String?   @map("ended_by_id") @db.Uuid
+  endReason      String?   @map("end_reason") @db.VarChar(500)
+  /// When the Activity log got "Pause ended" for a pause that ran to its end.
+  expiryLoggedAt DateTime? @map("expiry_logged_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User           @relation("FeedPostingPauses", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy Administrator? @relation("FeedPauseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  endedBy   Administrator? @relation("FeedPauseEnder", fields: [endedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, until])
+  @@index([until])
+  @@map("feed_posting_pauses")
+}
+
+/// Sidebar › Feed › Activity: every action an administrator took in the feed, newest first.
+/// Words are saved as they were shown, so the log reads the same after items are deleted.
+model FeedActivity {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  area              FeedActivityArea
+  /// "Removed post", "Paused posting".
+  action            String           @db.VarChar(80)
+  /// "POST-3121", "IMG ward-list-2.jpg", or the candidate's name for posting access.
+  target            String           @db.VarChar(200)
+  /// The post, reel, comment or photo, so the log can open it.
+  itemId            String?          @map("item_id") @db.Uuid
+  /// Who it is about.
+  personId          String?          @map("person_id") @db.Uuid
+  /// Null when StudiPod did it (a pause finishing).
+  administratorId   String?          @map("administrator_id") @db.Uuid
+  reason            String           @db.VarChar(500)
+  /// "7 days", "Early", "Until Tue 22 Dec 2026".
+  detail            String?          @db.VarChar(160)
+  /// How the person was told, or null when they weren't.
+  told              String?          @db.VarChar(160)
+  confirmedWithCode Boolean          @default(false) @map("confirmed_with_code")
+  /// The item's History line: "<historyWord> by <administrator>", then historyDetail.
+  historyWord       String?          @map("history_word") @db.VarChar(60)
+  historyDetail     String?          @map("history_detail") @db.VarChar(700)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  person        User?          @relation("FeedActivityPerson", fields: [personId], references: [id], onDelete: SetNull)
+  administrator Administrator? @relation("FeedActivityAdmin", fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([area, createdAt])
+  @@index([itemId, createdAt])
+  @@index([administratorId, createdAt])
+  @@map("feed_activity")
+}
+
+/// An emailed 6-digit code for a sensitive Feed step: removing, deciding, pausing posting or
+/// changing when a pause ends. Same rules as Moderation codes.
+model FeedChallenge {
+  id                String               @id @default(uuid(7)) @db.Uuid
+  administratorId   String               @map("administrator_id") @db.Uuid
+  purpose           FeedChallengePurpose
+  /// What to carry out once the code is right.
+  payload           Json
+  codeDigest        String               @map("code_digest") @db.VarChar(128)
+  codeExpiresAt     DateTime             @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime             @map("resend_available_at") @db.Timestamptz(3)
+  resendCount       Int                  @default(0) @map("resend_count") @db.SmallInt
+  attemptsRemaining Int                  @map("attempts_remaining") @db.SmallInt
+  expiresAt         DateTime             @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime?            @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation("FeedChallengeOwner", fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, consumedAt])
+  @@map("feed_challenges")
 }

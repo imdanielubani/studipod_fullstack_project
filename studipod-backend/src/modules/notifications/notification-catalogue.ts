@@ -8,6 +8,7 @@ import {
 import { EVENT_NOTIFICATIONS, eventHrefFor } from './event-notification-catalogue';
 import { SCHEDULED_NOTIFICATIONS, scheduledHrefFor } from './scheduled-notification-catalogue';
 import { FEEDBACK_NOTIFICATIONS, feedbackHrefFor } from './feedback-notification-catalogue';
+import { FEED_NOTIFICATIONS, feedHrefFor } from './feed-notification-catalogue';
 
 // Every notification StudiPod sends, with the default push and in-app words. Keys are used
 // everywhere: the Notification rows, the delivery log, the admin Templates list and the
@@ -55,6 +56,18 @@ export const NOTIFICATION_KEYS = [
   'exam.new-in-directory',
   'account.weekly-summary',
   'session.feedback',
+  'feed.removed',
+  'feed.hidden',
+  'feed.restored',
+  'feed.approved',
+  'feed.declined',
+  'feed.comments-off',
+  'feed.comments-on',
+  'feed.describe-photo',
+  'feed.report-reviewed',
+  'feed.posting-paused',
+  'feed.pause-changed',
+  'feed.posting-restored',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
@@ -86,6 +99,14 @@ export const NOTIFICATION_FIELDS = [
     label: 'Week summary',
     example: '2 sessions this week, 1 new partner and 41 days to Final FRCA',
   },
+  { key: 'feedItem', label: 'Feed item', example: 'post' },
+  { key: 'feedReason', label: 'Feed reason', example: 'Shares answers to a live exam.' },
+  {
+    key: 'feedOutcome',
+    label: 'Report outcome',
+    example: 'We removed it from the feed.',
+  },
+  { key: 'pauseEnds', label: 'Pause ends', example: 'Tue 22 Dec 2026' },
 ] as const;
 export type NotificationFieldKey = (typeof NOTIFICATION_FIELDS)[number]['key'];
 export type NotificationData = Partial<Record<NotificationFieldKey, string>>;
@@ -405,6 +426,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
   ...EVENT_NOTIFICATIONS,
   ...SCHEDULED_NOTIFICATIONS,
   ...FEEDBACK_NOTIFICATIONS,
+  ...FEED_NOTIFICATIONS,
 ];
 
 const BY_KEY = new Map<string, CatalogueEntry>(NOTIFICATION_CATALOGUE.map((e) => [e.key, e]));
@@ -521,6 +543,8 @@ export function hrefFor(key: string, data: Readonly<Record<string, unknown>>): s
   if (scheduledHref) return scheduledHref;
   const feedbackHref = feedbackHrefFor(key, data);
   if (feedbackHref) return feedbackHref;
+  const feedHref = feedHrefFor(key);
+  if (feedHref) return feedHref;
   if (key.startsWith('group.') && typeof data.groupId === 'string') {
     return `/groups/${data.groupId}`;
   }
