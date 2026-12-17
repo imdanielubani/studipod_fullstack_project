@@ -135,7 +135,6 @@
       "resendTooSoon": "Wait a minute before sending another link."
     },
     "Profile": {
-      "completion": "{percent}%",
       "completionTitle": "Your profile is {percent}% complete",
       "completionBody": "Add a profile photo to reach 100%. Partners are more likely to accept.",
       "addPhoto": "Add photo",

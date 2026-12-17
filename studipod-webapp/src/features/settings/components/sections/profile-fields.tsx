@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { CompletionRing } from '@/components/ui/completion-ring';
 import { FieldMessage } from '@/components/ui/field-message';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
@@ -36,8 +37,9 @@ export const toOptions = (
 
 /**
  * "Your profile is 90% complete" with Add photo, shown until there is a photo (design
- * "Completion"). Phones: its own blue card, stacked. Tablet and desktop: a white row of the
- * panel, the percentage in a 56px circle beside the words and the button.
+ * "Completion"). A light blue card on every size so it stands out, with the same progress
+ * ring as the home dashboard (56px, white inside). Phones: stacked. Tablet and desktop:
+ * a row of the panel with the ring beside the words and the button.
  */
 export function CompletionCard({
   percent,
@@ -48,11 +50,14 @@ export function CompletionCard({
 }) {
   const t = useTranslations('Settings.Profile');
   return (
-    <SettingsCard tone="brand" className="animate-enter max-md:p-5 md:border-line md:bg-surface">
+    <SettingsCard tone="brand" className="animate-enter max-md:p-5">
       <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-4">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-surface text-body-md font-medium text-link">
-          {t('completion', { percent })}
-        </span>
+        <CompletionRing
+          percent={percent}
+          size={56}
+          trackClassName="stroke-line-brand"
+          className="bg-surface"
+        />
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-body-md font-medium text-fg">{t('completionTitle', { percent })}</p>
           <p className="text-body-sm text-fg-secondary">{t('completionBody')}</p>
