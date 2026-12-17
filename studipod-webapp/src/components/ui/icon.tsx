@@ -25,6 +25,7 @@ export const SHELL_ICONS = [
   'eye-off',
   'feed',
   'file',
+  'flag',
   'folder',
   'globe',
   'grid',

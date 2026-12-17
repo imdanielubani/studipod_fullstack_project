@@ -1,15 +1,13 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import { useFeedStore } from '../../lib/feed-store';
-import { profileHref } from '../../lib/feed-routes';
 import type { FeedOverlay } from '../../lib/feed-ui-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPost } from '../../lib/types';
 import type { MenuItem } from '../post/action-menu';
-import { closeOverlay, openFresh, openOver } from '../post/overlay-return';
+import { openFresh, openOver } from '../post/overlay-return';
 import { useSafetyToasts } from './use-safety-toasts';
 
 type Options = {
@@ -32,7 +30,6 @@ export function usePostMenuItems(
   { variant, returnTo }: Options,
 ): MenuItem[] {
   const t = useTranslations('Feed.Menu');
-  const router = useRouter();
   const toasts = useSafetyToasts();
   const isMuted = useFeedStore((state) => (post ? !!state.muted[post.authorId] : false));
   const isRequested = useFeedStore((state) => (post ? !!state.requested[post.authorId] : false));
@@ -78,7 +75,7 @@ export function usePostMenuItems(
   const report: MenuItem = {
     id: 'report',
     label: t('report'),
-    icon: 'alert',
+    icon: 'flag',
     isDanger: true,
     hasDivider: variant === 'feed',
     onSelect: () => openNext({ kind: 'report', target }),
@@ -92,16 +89,6 @@ export function usePostMenuItems(
       toasts.notInterested('post');
     },
   };
-  const goToProfile: MenuItem = {
-    id: 'profile',
-    label: t('profile', { name: author.name }),
-    icon: 'user',
-    onSelect: () => {
-      if (returnTo) closeOverlay({ isFinal: true });
-      router.push(profileHref(author.id));
-    },
-  };
-
   if (variant === 'viewer') return [report, notInterested, copyLink];
 
   return [
@@ -130,7 +117,6 @@ export function usePostMenuItems(
       },
     },
     copyLink,
-    goToProfile,
     ...(isRequested
       ? [
           {

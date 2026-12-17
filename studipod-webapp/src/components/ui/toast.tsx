@@ -149,6 +149,23 @@ function ToastBody({
   iconColour: string;
   onDismiss: () => void;
 }) {
+  const actionRow = (
+    <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {actions.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          onClick={() => {
+            item.onClick();
+            onDismiss();
+          }}
+          className={ACTION_CLASS}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div
       {...live}
@@ -161,24 +178,10 @@ function ToastBody({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body-md font-medium text-fg">{title}</p>
         {description ? <p className="text-body-sm text-fg-secondary">{description}</p> : null}
-        {actions.length > 0 ? (
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {actions.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => {
-                  item.onClick();
-                  onDismiss();
-                }}
-                className={ACTION_CLASS}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {actions.length > 0 && !isPhoneHidden ? actionRow : null}
       </div>
+      {/* The Feed's toasts put Undo beside the title (design 20B toasts). */}
+      {actions.length > 0 && isPhoneHidden ? actionRow : null}
       <button
         type="button"
         onClick={onDismiss}

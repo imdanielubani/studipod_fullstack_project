@@ -39,7 +39,8 @@ export function HiddenPostNotice({ post }: { post: FeedPost }) {
     <section
       aria-labelledby={titleId}
       className={cn(
-        'flex origin-top flex-col gap-3 border-y border-line bg-surface px-4 py-3.5 md:flex-row md:items-center md:rounded-2xl md:border',
+        // Phones: a grey card inset from the edges, Undo first (design Post hidden).
+        'm-4 flex origin-top flex-col gap-3 rounded-xl border border-line bg-subtle px-4 py-3.5 md:m-0 md:flex-row md:items-center md:rounded-2xl md:bg-surface',
         isLeaving
           ? 'animate-out animation-duration-220 fade-out-0 fill-mode-forwards zoom-out-95'
           : 'animate-in animation-duration-220 fade-in-0 zoom-in-[0.96]',
@@ -48,7 +49,7 @@ export function HiddenPostNotice({ post }: { post: FeedPost }) {
       <div className="flex min-w-0 flex-1 items-start gap-3 md:items-center">
         <span
           aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-subtle text-icon-strong"
+          className="grid size-5 shrink-0 place-items-center text-icon-strong md:size-10 md:rounded-full md:bg-subtle"
         >
           <ShellIcon name="eye-off" size={20} />
         </span>
@@ -59,7 +60,7 @@ export function HiddenPostNotice({ post }: { post: FeedPost }) {
           <p className="text-body-sm text-fg-secondary">{t('body', { name: author.name })}</p>
         </div>
       </div>
-      <div className="flex shrink-0 gap-2 pl-[52px] md:pl-0">
+      <div className="flex shrink-0 gap-2 pl-8 md:pl-0">
         <Button
           variant="secondary"
           size="sm"
@@ -70,14 +71,21 @@ export function HiddenPostNotice({ post }: { post: FeedPost }) {
             toasts.muted(author);
           }}
         >
-          {isMuted ? t('muted') : t('mute')}
+          {isMuted ? (
+            t('muted')
+          ) : (
+            <>
+              <span className="md:hidden">{t('muteName', { name: author.name })}</span>
+              <span className="max-md:hidden">{t('mute')}</span>
+            </>
+          )}
         </Button>
         <Button
           size="sm"
           onClick={undo}
           disabled={isLeaving}
           aria-label={t('undoLabel', { name: author.name })}
-          className="bg-brand-soft text-link shadow-none hover:bg-brand-soft/70"
+          className="bg-brand-soft text-link shadow-none hover:bg-brand-soft/70 max-md:order-first"
         >
           {t('undo')}
         </Button>

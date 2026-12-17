@@ -76,7 +76,9 @@ type SettingsPanelProps = {
 export function SettingsPanel({ title, subtitle, icon, tone, children }: SettingsPanelProps) {
   return (
     <PanelContext.Provider value={{ title }}>
-      <div className="flex min-w-0 flex-1 animate-enter flex-col gap-4 md:gap-0 md:overflow-hidden md:rounded-[20px] md:border md:border-line md:bg-surface">
+      {/* flex-auto, not flex-1: the card starts at its content's height and only grows to fill
+          the window, so a long setting overflows the pane and scrolls instead of being clipped. */}
+      <div className="flex min-w-0 flex-auto animate-enter flex-col gap-4 md:gap-0 md:overflow-hidden md:rounded-[20px] md:border md:border-line md:bg-surface">
         <header className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 md:gap-4 md:rounded-none md:border-0 md:border-b md:bg-canvas md:p-6">
           <ToneBadge
             icon={icon}
