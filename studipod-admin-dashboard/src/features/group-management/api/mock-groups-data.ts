@@ -134,7 +134,7 @@ const SEEDS: ReadonlyArray<Seed> = [
         resolved: {
           hoursAgo: 30,
           by: 'kemi',
-          note: 'The owner removed the course advert from the description.',
+          note: 'The group admin removed the course advert from the description.',
         },
       },
     ],

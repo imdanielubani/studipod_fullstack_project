@@ -33,7 +33,7 @@ const EFFECTS: Record<Plan, ReadonlyArray<string>> = {
   ],
   free: [
     'They can’t create new study groups',
-    'Groups they already own keep running, and they stay the owner',
+    'Groups where they’re the group admin keep running, and they stay the group admin',
     'Nobody is emailed. The change is recorded in the audit log',
   ],
 };

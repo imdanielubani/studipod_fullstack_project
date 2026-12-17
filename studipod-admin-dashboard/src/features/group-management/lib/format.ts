@@ -49,7 +49,7 @@ export const VISIBILITY_DETAILS: Record<GroupVisibility, string> = {
 };
 
 export const ROLE_LABELS: Record<GroupRole, string> = {
-  owner: 'Owner',
+  owner: 'Admin',
   moderator: 'Moderator',
   member: 'Member',
 };
@@ -101,7 +101,7 @@ export function historyText(entry: GroupEvent): string {
         ? `${who} deleted the group`
         : 'The group was deleted when its last member left';
     case 'ownershipTransferred':
-      return `${who} made ${subjectName(entry)} the owner`;
+      return `${who} made ${subjectName(entry)} the group admin`;
     case 'memberRemoved':
       return `${who} removed ${subjectName(entry)}`;
   }

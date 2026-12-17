@@ -45,7 +45,7 @@ type ActionCopy = {
 
 function copyFor(action: GroupAction, group: GroupRow, member: GroupMember | null): ActionCopy {
   const name = group.name;
-  const person = member?.fullName ?? 'the new owner';
+  const person = member?.fullName ?? 'the new group admin';
   switch (action) {
     case 'suspend':
       return {
@@ -115,28 +115,28 @@ function copyFor(action: GroupAction, group: GroupRow, member: GroupMember | nul
         pendingLabel: 'Removing…',
         isDestructive: true,
         stale:
-          'This can’t be done now. The group may be deleted, or they became the owner. Close this and check the group.',
+          'This can’t be done now. The group may be deleted, or they became the group admin. Close this and check the group.',
         toast: () => ({ title: `${person} was removed`, description: `They left ${name}.` }),
       };
     case 'transfer':
       return {
         icon: Crown,
         tone: 'brand',
-        title: 'Change the owner?',
-        description: `Another member becomes the owner of ${name}.`,
+        title: 'Change the group admin?',
+        description: `Another member becomes the group admin of ${name}.`,
         effects: [
-          'The new owner can edit, delete and manage the group',
+          'The new group admin can edit, delete and manage the group',
           group.owner
             ? `${group.owner.fullName} stays in the group as a moderator`
-            : 'The group has no owner now; nobody is moved',
+            : 'The group has no group admin now; nobody is moved',
         ],
-        confirmLabel: 'Change owner',
+        confirmLabel: 'Change group admin',
         pendingLabel: 'Changing…',
         isDestructive: false,
         stale:
-          'This can’t be done now. The group may be deleted, or they already own it. Close this and check the group.',
+          'This can’t be done now. The group may be deleted, or they’re already its group admin. Close this and check the group.',
         toast: (next) => ({
-          title: `${next.owner?.fullName ?? person} owns ${name} now`,
+          title: `${next.owner?.fullName ?? person} is now the group admin of ${name}`,
           description: 'Recorded in the group’s history.',
         }),
       };
@@ -175,7 +175,7 @@ export function GroupActionDialog({
   const isPending = change.isPending;
 
   const reasonError = hasTried && !reason.trim() ? 'Enter a reason before you continue.' : null;
-  const ownerError = hasTried && isTransfer && !chosen ? 'Choose the new owner.' : null;
+  const ownerError = hasTried && isTransfer && !chosen ? 'Choose the new group admin.' : null;
 
   const submit = () => {
     setHasTried(true);
@@ -235,7 +235,7 @@ export function GroupActionDialog({
     >
       {isTransfer ? (
         <SelectField
-          label="New owner"
+          label="New group admin"
           options={candidates.map((m) => ({
             value: m.id,
             label: `${m.fullName} (${ROLE_LABELS[m.role]})`,

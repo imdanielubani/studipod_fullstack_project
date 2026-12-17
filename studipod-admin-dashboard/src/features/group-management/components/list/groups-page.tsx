@@ -188,7 +188,7 @@ function GroupsList() {
             <SearchField
               value={searchInput}
               onChange={setSearchInput}
-              placeholder="Group, owner or user ID"
+              placeholder="Group, group admin or user ID"
               label="Search groups"
             />
             {canListExams ? (
@@ -252,7 +252,7 @@ const EMPTY_TABS: Record<Exclude<GroupFilter, 'all'>, { title: string; descripti
   },
   deleted: {
     title: 'No deleted groups',
-    description: 'Groups deleted by their owner or by StudiPod show here.',
+    description: 'Groups deleted by their group admin or by StudiPod show here.',
   },
 };
 
@@ -297,7 +297,7 @@ function GroupsTable({
       <ListState
         icon={SearchX}
         title={`No groups match “${search}”`}
-        description="Search by group name, or the owner’s name, email or user ID. Emails and user IDs must match exactly."
+        description="Search by group name, or the group admin’s name, email or user ID. Emails and user IDs must match exactly."
         action={
           <Button variant="secondary" onClick={onClearSearch}>
             Clear search

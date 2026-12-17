@@ -16,7 +16,7 @@ import { ADMINISTRATORS, emailOf, seedGroups } from './mock-groups-data';
  * Development-only study groups API (NEXT_PUBLIC_AUTH_MOCK=true). Data lives in memory for
  * the page load and follows the backend's rules: 20 groups a page, newest first; suspend
  * only an active group, restore only a suspended one; nothing changes on a deleted group;
- * the owner can't be removed (change the owner first); every change needs a reason.
+ * the group admin can't be removed (change the group admin first); every change needs a reason.
  */
 const DEFAULT_LATENCY_MS = 400;
 const PAGE_SIZE = 20;
@@ -210,7 +210,7 @@ export function createMockGroupsApi({
       const why = checkReason(reason);
       const group = findLive(id);
       const member = memberOf(group, userId);
-      if (member.role === 'owner') invalidState('Change the owner before removing them.');
+      if (member.role === 'owner') invalidState('Change the group admin before removing them.');
       const removed = save(group, {}, 'memberRemoved', why, userId);
       const members = removed.members.filter((m) => m.id !== userId);
       const next = { ...removed, members, memberCount: members.length };
@@ -223,7 +223,7 @@ export function createMockGroupsApi({
       const why = checkReason(reason);
       const group = findLive(id);
       const member = memberOf(group, userId);
-      if (member.role === 'owner') invalidState('This person already owns the group.');
+      if (member.role === 'owner') invalidState('This person is already the group admin.');
       const members = group.members
         .map((m) => {
           if (m.id === userId) return { ...m, role: 'owner' as const };

@@ -103,7 +103,12 @@ export function MembersCard({
     member.role === 'owner'
       ? []
       : [
-          { key: 'owner', label: 'Make owner', icon: Crown, onSelect: () => onMakeOwner(member) },
+          {
+            key: 'owner',
+            label: 'Make group admin',
+            icon: Crown,
+            onSelect: () => onMakeOwner(member),
+          },
           {
             key: 'remove',
             label: 'Remove from group',
@@ -117,12 +122,12 @@ export function MembersCard({
     <SettingsCard
       index={index}
       title="Members"
-      subtitle={`${plural(group.memberCount, 'member')}, up to ${group.memberLimit}. The owner can’t be removed; change the owner first.`}
+      subtitle={`${plural(group.memberCount, 'member')}, up to ${group.memberLimit}. The group admin can’t be removed; change the group admin first.`}
       action={
         canChange && hasOthers ? (
           <Button variant="secondary" onClick={onChangeOwner} aria-haspopup="dialog">
             <Crown aria-hidden className="size-4" />
-            Change owner
+            Change group admin
           </Button>
         ) : undefined
       }

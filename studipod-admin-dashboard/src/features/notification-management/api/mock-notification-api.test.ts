@@ -349,7 +349,7 @@ describe('createMockNotificationApi notices about things people do', () => {
     expect(reaction.fields.map((field) => field.key)).toContain('reaction');
     const email = await api.listTemplates({ channel: 'email', search: 'group', page: 1 });
     expect(email.items.map((row) => row.name)).toEqual(
-      expect.arrayContaining(['Removed from a group', 'Made the owner', 'Group deleted']),
+      expect.arrayContaining(['Removed from a group', 'Made the group admin', 'Group deleted']),
     );
     const mention = await api.listTemplates({ channel: 'email', search: 'mentioned', page: 1 });
     expect(mention.items).toHaveLength(0);

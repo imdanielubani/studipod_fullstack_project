@@ -162,7 +162,7 @@ describe('GroupDetailPage', () => {
     await screen.findByRole('heading', { level: 1, name: 'Morning study hall' });
     expect(screen.queryByRole('button', { name: 'Suspend' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Change owner' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change group admin' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
     expect(screen.getByText('You can view this group')).toBeInTheDocument();
   });

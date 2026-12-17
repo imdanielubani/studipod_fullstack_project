@@ -55,7 +55,7 @@ describe('historyText', () => {
       ),
     ).toBe('Daniel Ubani removed Daniel Mensah');
     expect(historyText(event({ kind: 'ownershipTransferred', actor: person('Aisha Khan') }))).toBe(
-      'Aisha Khan made a former member the owner',
+      'Aisha Khan made a former member the group admin',
     );
     expect(historyText(event({ kind: 'deleted' }))).toBe(
       'The group was deleted when its last member left',

@@ -67,19 +67,19 @@ export const GROUP_COLUMNS: ReadonlyArray<Column<GroupRow>> = [
   },
   {
     key: 'owner',
-    header: 'Owner',
+    header: 'Group admin',
     width: 190,
     cell: (g) =>
       g.owner ? (
         <TwoLine primary={g.owner.fullName} secondary={g.owner.reference} />
       ) : (
-        <span className="text-fg-tertiary">No owner</span>
+        <span className="text-fg-tertiary">No group admin</span>
       ),
     cardCell: (g) =>
       g.owner ? (
         <span className="truncate">{g.owner.fullName}</span>
       ) : (
-        <span className="text-fg-tertiary">No owner</span>
+        <span className="text-fg-tertiary">No group admin</span>
       ),
   },
   {
