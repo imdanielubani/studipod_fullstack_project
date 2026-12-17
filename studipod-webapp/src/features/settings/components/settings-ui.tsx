@@ -9,6 +9,7 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import { cn } from '@/lib/utilities/cn';
 
 import { SAMPLE_DELAY_MS, SAVE_ERROR_REFERENCE } from '../lib/sample-settings';
+import { useSettingsPanel } from './settings-panel';
 
 type SettingsCardProps = {
   title?: ReactNode;
@@ -29,7 +30,9 @@ type SettingsCardProps = {
 
 /**
  * Settings card (design "Settings main" cards): white, 1px border, radius 16, 20px padding
- * and 16px gaps, a 16/24 semibold title over a 13/18 grey subtitle.
+ * and 16px gaps, a 16/24 semibold title over a 13/18 grey subtitle. Inside a setting's
+ * panel on tablet and desktop it is one of the panel's rows instead (24px sides, a hairline
+ * under it), and a heading that only repeats the page's name is left to screen readers.
  */
 export function SettingsCard({
   title,
@@ -41,20 +44,33 @@ export function SettingsCard({
   className,
   children,
 }: SettingsCardProps) {
+  const panel = useSettingsPanel();
+  const isInPanel = panel !== null;
+  const repeatsPage = isInPanel && typeof title === 'string' && title === panel.title;
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
+      data-settings-row={isInPanel ? '' : undefined}
       className={cn(
         'flex w-full flex-col gap-4 rounded-2xl border p-4 md:p-5',
         tone === 'danger' && 'border-danger-subtle bg-surface',
         tone === 'brand' && 'border-line-brand bg-brand-soft',
         tone === 'default' && 'border-line bg-surface',
         isPlainOnPhone && 'max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0',
+        isInPanel &&
+          'md:rounded-none md:border-0 md:border-b md:border-line md:px-6 md:py-5 md:last:border-b-0',
+        isInPanel && tone !== 'brand' && 'md:bg-surface',
         className,
       )}
     >
       {title || aside ? (
-        <div className={cn('flex items-start gap-3', isPlainOnPhone && 'max-md:sr-only')}>
+        <div
+          className={cn(
+            'flex items-start gap-3',
+            isPlainOnPhone && 'max-md:sr-only',
+            repeatsPage && 'sr-only',
+          )}
+        >
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             {title ? (
               <h2
@@ -231,10 +247,13 @@ type FormActionsProps = {
  */
 export function FormActions({ onCancel, isSaving, isPristine = false }: FormActionsProps) {
   const t = useTranslations('Settings.Common');
+  const isInPanel = useSettingsPanel() !== null;
   return (
     <div
       className={cn(
         'flex justify-end gap-3',
+        // In a panel: the panel's 24px sides, at the foot of the setting.
+        isInPanel && 'md:px-6 md:py-5',
         'max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:mt-2 max-md:bg-canvas max-md:px-4 max-md:pt-3 max-md:pb-[max(16px,env(safe-area-inset-bottom))]',
       )}
     >
@@ -272,10 +291,14 @@ export function SaveErrorBanner({
   reference?: string | null;
 }) {
   const t = useTranslations('Settings.Common');
+  const isInPanel = useSettingsPanel() !== null;
   return (
     <div
       role="alert"
-      className="flex animate-enter flex-col gap-3 rounded-xl border border-danger-subtle bg-danger-bg px-4 py-3 sm:flex-row sm:items-center"
+      className={cn(
+        'flex animate-enter flex-col gap-3 rounded-xl border border-danger-subtle bg-danger-bg px-4 py-3 sm:flex-row sm:items-center',
+        isInPanel && 'md:mx-6 md:mt-5',
+      )}
     >
       <ShellIcon name="alert" size={20} className="shrink-0 text-icon-danger max-sm:hidden" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

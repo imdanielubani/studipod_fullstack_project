@@ -8,8 +8,8 @@ import { NotificationPreferences } from '@/features/notifications/components/not
 
 import type { SettingsPreview } from '../lib/sample-settings';
 import { settingsHref, type SettingsSection, type TermsDocument } from '../lib/sections';
+import { SettingsHomeView } from './home/settings-home';
 import { PhoneTitle } from './settings-frame';
-import { SettingsMenu } from './settings-menu';
 import { SettingsSkeleton } from './settings-ui';
 import { BlockedUsers } from './sections/blocked-users';
 import { ConnectedAccounts } from './sections/connected-accounts';
@@ -47,19 +47,13 @@ function SectionBody({ section, preview }: { section: SettingsSection; preview: 
   return <Section preview={preview} />;
 }
 
-/**
- * `/settings`: on phones the menu (with the tab bar); on tablet and desktop, Personal
- * information beside the side menu.
- */
+/** `/settings`: the Settings home on every screen (phones add the top bar and tab bar). */
 export function SettingsHome({ preview }: SectionProps) {
   const t = useTranslations('Settings');
   return (
     <>
       <PhoneTitle title={t('title')} backHref={SHELL_ROUTES.home} hasTabBar />
-      <SettingsMenu className="md:hidden" />
-      <div className="max-md:hidden">
-        <SectionBody section="personal" preview={preview} />
-      </div>
+      {preview === 'loading' ? <SettingsSkeleton /> : <SettingsHomeView />}
     </>
   );
 }

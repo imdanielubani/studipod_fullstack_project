@@ -193,17 +193,58 @@ describe('Delete account', () => {
   });
 });
 
-describe('Settings on phones', () => {
-  it('shows the menu with every group and Log out', () => {
-    globalThis.__mediaMatches = false;
+describe('Settings home', () => {
+  it('shows the account card, what needs attention, every group of tiles and Log out', async () => {
+    globalThis.__mediaMatches = true;
     renderWithIntl(<SettingsHome preview="default" />);
-    for (const group of ['Account', 'Preferences', 'Billing & data', 'Help']) {
-      expect(screen.getByRole('navigation', { name: group })).toBeTruthy();
-    }
-    expect(screen.getByRole('link', { name: 'Delete account' }).getAttribute('href')).toBe(
-      '/settings/delete-account',
+    const hero = screen.getByRole('region', { name: 'Your account' });
+    expect(within(hero).getAllByText('Daniel Ubani').length).toBeGreaterThan(0);
+    expect(within(hero).getAllByText('Email verified').length).toBeGreaterThan(0);
+    // Completion comes with the saved answers (the dev mock here), a moment later.
+    expect(
+      (await within(hero).findAllByText(/^Profile \d+% complete$/, {}, { timeout: 3_000 })).length,
+    ).toBeGreaterThan(0);
+
+    const attention = screen.getAllByRole('region', { name: 'Needs your attention' })[0]!;
+    expect(within(attention).getByText('Two-step verification is off')).toBeTruthy();
+    expect(within(attention).getByRole('link', { name: 'Turn on' }).getAttribute('href')).toBe(
+      '/settings/security',
     );
+    expect(within(attention).getByRole('link', { name: 'Upload photo' })).toBeTruthy();
+
+    for (const group of ['Account', 'Preferences', 'Plan & data', 'Help']) {
+      expect(screen.getAllByRole('region', { name: group }).length).toBeGreaterThan(0);
+    }
+    const deleteLinks = screen.getAllByRole('link', { name: /^Delete account/ });
+    expect(deleteLinks[0]!.getAttribute('href')).toBe('/settings/delete-account');
+    expect(screen.getAllByText('Two-step off').length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Plan & billing (another page)' })[0]!
+        .getAttribute('href'),
+    ).toBe('/subscription');
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+  });
+
+  it('filters the settings as you search, and says when nothing matches', () => {
+    renderWithIntl(<SettingsHome preview="default" />);
+    const [search] = screen.getAllByRole('searchbox', { name: 'Search settings' });
+    fireEvent.change(search!, { target: { value: 'block' } });
+    expect(screen.getAllByRole('link', { name: 'Blocked users' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'Notifications' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Needs your attention' })).toBeNull();
+
+    fireEvent.change(search!, { target: { value: 'zzz' } });
+    expect(screen.getByRole('status').textContent).toContain('No settings match “zzz”.');
+    fireEvent.keyDown(search!, { key: 'Escape' });
+    expect(screen.getAllByRole('link', { name: 'Notifications' }).length).toBeGreaterThan(0);
+  });
+
+  it('drops the two-step notice once two-step is on', () => {
+    useSettingsStore.setState((state) => ({ ...state, security: { isTwoStepOn: true } }));
+    renderWithIntl(<SettingsHome preview="default" />);
+    expect(screen.queryByText('Two-step verification is off')).toBeNull();
+    expect(screen.getAllByText('Two-step on').length).toBeGreaterThan(0);
   });
 
   it('shows the skeleton while loading', () => {

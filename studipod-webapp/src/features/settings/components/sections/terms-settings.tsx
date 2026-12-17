@@ -109,7 +109,7 @@ export function TermsDocumentView({ document }: { document: TermsDocument }) {
   const title = t(`documents.${document}`);
 
   return (
-    <article className="flex animate-enter flex-col gap-4 rounded-2xl border border-line bg-surface p-4 md:gap-5 md:p-6">
+    <article className="flex animate-enter flex-col gap-4 rounded-2xl border border-line bg-surface p-4 md:gap-5 md:rounded-none md:border-0 md:p-0">
       <nav aria-label={t('breadcrumb')} className="max-md:hidden">
         <ol className="flex flex-wrap items-center gap-1.5 text-body-sm text-fg-secondary">
           <li>

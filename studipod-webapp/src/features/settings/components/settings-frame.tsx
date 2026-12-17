@@ -12,8 +12,16 @@ import { useShellData } from '@/features/app-shell/lib/shell-data';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
-import { activeMenuItem, HELP_ROOT, SIDE_MENU, type MenuItem } from '../lib/sections';
+import {
+  activeMenuItem,
+  menuItem,
+  SETTINGS_MENU,
+  SETTINGS_ROOT,
+  type MenuItem,
+  type MenuItemId,
+} from '../lib/sections';
 import { useSettingsStore } from '../lib/settings-store';
+import { SettingsPanel, ToneBadge } from './settings-panel';
 
 const OVERLINE = 'text-[11px] leading-4 font-semibold tracking-[0.88px] text-fg-tertiary uppercase';
 
@@ -29,15 +37,14 @@ export function useAccountSummary() {
 }
 
 /**
- * Settings and Help pages (design 25 · Settings & Help). Tablet and desktop: the page title
- * over a 200–220px menu beside the page. Phones: the menu is its own page (`/settings`) and
- * every section opens full-width under the top bar, which names it.
+ * Settings and Help pages (design 25 · Settings & Help, redesigned 16 Dec 2026). The Settings
+ * home draws its own page. Every other page: "‹ Settings" over its name, then its panel (a
+ * coloured banner over the setting), beside the coloured side menu on wide screens. Phones:
+ * the top bar names the page and has Back, and the panel's banner opens the page.
  */
 export function SettingsFrame({ children }: { children: ReactNode }) {
   const t = useTranslations('Settings');
-  const th = useTranslations('Help');
   const pathname = usePathname();
-  const summary = useAccountSummary();
   const candidate = useSessionStore((state) => state.session?.candidate ?? null);
   const seedFromSession = useSettingsStore((state) => state.seedFromSession);
   useEffect(() => {
@@ -47,38 +54,57 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadCookieChoices();
   }, [loadCookieChoices]);
-  const isHelp = pathname === HELP_ROOT || pathname.startsWith(`${HELP_ROOT}/`);
-  const title = isHelp ? th('title') : t('title');
-  const subtitle = isHelp
-    ? th('subtitle')
-    : t('summary', { name: summary.name, email: summary.email, plan: summary.plan });
 
+  const active = activeMenuItem(pathname);
+  if (pathname === SETTINGS_ROOT || active === null) return <>{children}</>;
+
+  const item = menuItem(active);
+  const title = t(`Nav.items.${active}`);
+  // Help pages and legal documents aren't made of settings cards: they get the rows' padding.
+  const isFreeform = active === 'help' || pathname.split('/').length > 3;
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
-      <header className="hidden flex-col gap-1 md:flex">
-        <h1 className="text-h1 font-bold text-fg">{title}</h1>
-        <p className="text-body-md text-fg-secondary">{subtitle}</p>
+    <div className="flex flex-col gap-5">
+      <header className="hidden flex-col items-start gap-1.5 md:flex">
+        <Link
+          href={SETTINGS_ROOT}
+          className="flex items-center gap-1.5 rounded-sm text-body-md font-medium text-link transition-colors duration-150 ease-out hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          <ShellIcon name="chev-left" size={16} />
+          {t('title')}
+        </Link>
+        <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{title}</h1>
       </header>
       <h1 className="sr-only md:hidden">{title}</h1>
 
-      <div className="flex items-start gap-6">
-        <SideMenu
-          active={activeMenuItem(pathname)}
-          className="sticky top-0 hidden w-[200px] shrink-0 md:flex lg:w-[220px]"
-        />
-        <div className="@container flex min-w-0 flex-1 flex-col">{children}</div>
+      <div className="flex items-start gap-7">
+        <SideMenu active={active} className="sticky top-0 hidden w-[280px] shrink-0 xl:flex" />
+        <div className="@container flex min-w-0 flex-1 flex-col">
+          <SettingsPanel
+            key={active}
+            title={title}
+            subtitle={t(`Nav.banners.${active}`)}
+            icon={item.icon}
+            tone={item.tone}
+          >
+            {isFreeform ? <div className="md:p-6">{children}</div> : children}
+          </SettingsPanel>
+        </div>
       </div>
     </div>
   );
 }
 
-function SideMenu({ active, className }: { active: string | null; className?: string }) {
+/** Desktop: every setting in its group, each with its coloured badge (design "Settings menu"). */
+function SideMenu({ active, className }: { active: MenuItemId; className?: string }) {
   const t = useTranslations('Settings.Nav');
   return (
-    <nav aria-label={t('label')} className={cn('flex-col gap-2', className)}>
-      {SIDE_MENU.map((group) => (
-        <div key={group.id} className="flex flex-col gap-1 pb-2">
-          <p className={OVERLINE}>{t(`groups.${group.id}`)}</p>
+    <nav
+      aria-label={t('label')}
+      className={cn('flex-col gap-1 rounded-[20px] border border-line bg-surface p-3', className)}
+    >
+      {SETTINGS_MENU.map((group) => (
+        <div key={group.id} className="flex flex-col gap-1">
+          <p className={cn(OVERLINE, 'px-2.5 pt-2.5 pb-1')}>{t(`groups.${group.id}`)}</p>
           <ul className="flex flex-col gap-1">
             {group.items.map((item) => (
               <li key={item.id}>
@@ -101,15 +127,16 @@ function SideMenuLink({ item, isActive }: { item: MenuItem; isActive: boolean })
       aria-current={isActive ? 'page' : undefined}
       aria-label={item.isElsewhere ? t('elsewhere', { label }) : undefined}
       className={cn(
-        'flex items-center gap-1 rounded-lg px-3 py-2 text-body-sm',
-        'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
+        'flex items-center gap-3 rounded-xl px-2.5 py-2 text-body-md',
+        'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none',
         isActive
-          ? 'bg-brand-soft font-medium text-link'
-          : cn('hover:bg-subtle', item.isDanger ? 'text-danger-fg' : 'text-fg'),
+          ? 'bg-brand-soft font-medium text-info-fg'
+          : cn('hover:bg-canvas', item.isDanger ? 'text-danger-fg' : 'text-fg'),
       )}
     >
-      {label}
-      {item.isElsewhere ? <span aria-hidden>↗</span> : null}
+      <ToneBadge icon={item.icon} tone={item.tone} size="sm" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {isActive ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-link" /> : null}
     </Link>
   );
 }

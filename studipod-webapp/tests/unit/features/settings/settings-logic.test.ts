@@ -27,6 +27,8 @@ import {
 } from '@/features/settings/lib/sample-settings';
 import {
   activeMenuItem,
+  menuItem,
+  SETTINGS_MENU,
   isTermsDocument,
   sectionForSlug,
   SETTINGS_SECTIONS,
@@ -35,6 +37,7 @@ import {
 } from '@/features/settings/lib/sections';
 import { INITIAL_SETTINGS, useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
+import { describeDevice } from '@/features/settings/components/home/home-data';
 
 beforeEach(() => {
   useSettingsStore.getState().reset();
@@ -51,10 +54,39 @@ describe('settings sections', () => {
   });
 
   it('highlights the right menu entry for a path', () => {
-    expect(activeMenuItem('/settings')).toBe('personal');
+    // The Settings home is its own page, not one of the settings.
+    expect(activeMenuItem('/settings')).toBeNull();
     expect(activeMenuItem('/settings/blocked-users')).toBe('blocked');
     expect(activeMenuItem('/settings/terms/privacy')).toBe('terms');
     expect(activeMenuItem('/help/articles/video-pause')).toBe('help');
+  });
+
+  it('groups every setting once, as the design does, with a colour each', () => {
+    expect(SETTINGS_MENU.map((group) => group.id)).toEqual([
+      'account',
+      'preferences',
+      'planData',
+      'help',
+    ]);
+    const ids = SETTINGS_MENU.flatMap((group) => group.items.map((item) => item.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const section of SETTINGS_SECTIONS) expect(ids).toContain(section);
+    expect(menuItem('notifications')).toMatchObject({ icon: 'bell', tone: 'accent' });
+    expect(menuItem('delete')).toMatchObject({ tone: 'danger', isDanger: true });
+    expect(menuItem('plan')).toMatchObject({ href: '/subscription', isElsewhere: true });
+  });
+
+  it('names the browser and system a candidate is signed in on', () => {
+    const windowsChrome =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    const iphoneSafari =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    const macEdge =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+    expect(describeDevice(windowsChrome)).toEqual({ browser: 'Chrome', system: 'Windows' });
+    expect(describeDevice(iphoneSafari)).toEqual({ browser: 'Safari', system: 'iOS' });
+    expect(describeDevice(macEdge)).toEqual({ browser: 'Edge', system: 'macOS' });
+    expect(describeDevice('curl/8.0')).toEqual({ browser: 'your browser', system: 'this device' });
   });
 
   it('only accepts known legal documents', () => {

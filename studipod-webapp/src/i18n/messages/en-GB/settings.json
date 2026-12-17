@@ -12,9 +12,7 @@
       "groups": {
         "account": "Account",
         "preferences": "Preferences",
-        "billing": "Billing",
-        "data": "Your data",
-        "billingAndData": "Billing & data",
+        "planData": "Plan & data",
         "help": "Help"
       },
       "items": {
@@ -34,7 +32,24 @@
         "help": "Help & support",
         "terms": "Terms & privacy"
       },
-      "elsewhere": "{label} (another page)"
+      "elsewhere": "{label} (another page)",
+      "banners": {
+        "personal": "Your name is shown to other candidates. Your email and numbers are never shown.",
+        "profile": "Photo, bio and study details. This is what partners see.",
+        "location": "Where you live sets your timezone, calendar and availability.",
+        "security": "Keep your account safe: password, two-step and where you’re logged in.",
+        "connected": "Ways to log in and calendars you’ve linked.",
+        "standing": "How your account is doing, and any decisions about it.",
+        "notifications": "What we tell you about, and where.",
+        "language": "Your language, date and time format.",
+        "privacy": "Who can find you and what they see on your profile.",
+        "blocked": "People you’ve blocked can’t see you, message you or book with you.",
+        "plan": "Your plan, minutes and receipts.",
+        "data": "Get a copy of everything you’ve added to StudiPod.",
+        "delete": "Close your account. You have 30 days to change your mind.",
+        "help": "Guides, answers and ways to contact us.",
+        "terms": "How we use and protect your data."
+      }
     },
     "Menu": {
       "profileSummary": "{plan} · profile {percent}% complete",
@@ -616,6 +631,58 @@
       "retry": "Try again",
       "toSettings": "Go to Settings",
       "logIn": "Log in"
+    },
+    "Home": {
+      "subtitle": "Manage your account, privacy and plan in one place.",
+      "search": "Search settings",
+      "searchHint": "Press / to search",
+      "searchEmpty": "No settings match “{query}”.",
+      "searchClear": "Clear search",
+      "editProfile": "Edit profile",
+      "upgrade": "Upgrade to Plus",
+      "profileComplete": "Profile {percent}% complete",
+      "accountLabel": "Your account",
+      "attention": "Needs your attention",
+      "twoStepTitle": "Two-step verification is off",
+      "twoStepBody": "Add a code from your phone when you log in, so no one else can get in.",
+      "twoStepBodyShort": "Protect your account with a code from your phone.",
+      "twoStepAction": "Turn on",
+      "photoTitle": "Add a profile photo",
+      "photoBody": "Partners are more likely to accept when they can see who they are studying with.",
+      "photoAction": "Upload photo",
+      "logOut": "Log out",
+      "signedIn": "Signed in on {browser}, {system} · last active now",
+      "descriptions": {
+        "profile": "Photo, bio and study details",
+        "personal": "Name, email and phone",
+        "location": "Where you live and your time",
+        "security": "Password, two-step and devices",
+        "connected": "Google and Apple sign-in",
+        "standing": "Warnings, limits and appeals",
+        "notifications": "Email, push and reminders",
+        "language": "Language, date and time format",
+        "privacy": "Who finds you and what they see",
+        "blocked": "People you have blocked",
+        "plan": "Your plan, minutes and receipts",
+        "data": "Get a copy of everything",
+        "delete": "Close your account for good",
+        "help": "Guides, contact us and report a problem",
+        "terms": "How we use and protect your data"
+      },
+      "chips": {
+        "complete": "{percent}% complete",
+        "percent": "{percent}%",
+        "emailVerified": "Email verified",
+        "emailNotVerified": "Email not verified",
+        "place": "{place} · {offset}",
+        "twoStepOff": "Two-step off",
+        "twoStepOn": "Two-step on",
+        "plan": "{plan, select, plus {Plus} other {Free}}",
+        "dataSpeed": "Usually a few minutes",
+        "deleteGrace": "30 days to undo",
+        "replies": "{plan, select, plus {Replies in 1 working day} other {Replies in 3 working days}}",
+        "updated": "Updated {date}"
+      }
     }
   }
 }

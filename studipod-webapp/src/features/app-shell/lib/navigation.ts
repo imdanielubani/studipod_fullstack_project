@@ -90,10 +90,11 @@ export const STUDY_GROUP: NavGroup = {
   items: [item('myExams', 'book'), item('availability', 'clock'), item('resources', 'folder')],
 };
 
+/** Account opens Settings; Help & support is reached from there. */
 export const OTHERS_GROUP: NavGroup = {
   id: 'others',
   hasHeading: false,
-  items: [item('settings', 'settings'), item('help', 'help')],
+  items: [item('settings', 'user')],
 };
 
 export type TabItem = NavItem & { id: 'home' | 'partners' | 'sessions' | 'messages' };
@@ -123,6 +124,11 @@ export function isActivePath(pathname: string, href: string): boolean {
 
 /** The navigation entry for the current page, used for the phone top bar title. */
 export function navIdForPath(pathname: string): NavId | null {
-  const all = [...MAIN_GROUP.items, ...STUDY_GROUP.items, ...OTHERS_GROUP.items];
+  const all = [
+    ...MAIN_GROUP.items,
+    ...STUDY_GROUP.items,
+    ...OTHERS_GROUP.items,
+    item('help', 'help'),
+  ];
   return all.find((entry) => isActivePath(pathname, entry.href))?.id ?? null;
 }

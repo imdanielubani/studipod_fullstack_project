@@ -77,6 +77,8 @@
   --color-icon-danger: #dc2626;
   --color-icon-warning: #d97706;
   --color-icon-success: #16a34a;
+  /* Rose: the Notifications badge in Settings. */
+  --color-icon-accent: #e11d48;
 
   /* shadcn/ui mapping */
   --background: var(--color-bg-surface);
@@ -207,6 +209,7 @@
   --color-icon-danger: var(--color-icon-danger);
   --color-icon-warning: var(--color-icon-warning);
   --color-icon-success: var(--color-icon-success);
+  --color-icon-accent: var(--color-icon-accent);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

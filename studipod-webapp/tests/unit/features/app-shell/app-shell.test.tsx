@@ -137,6 +137,17 @@ describe('Sidebar', () => {
     ).toBe('42');
   });
 
+  it('ends with Account (Settings) and no Help & support link', () => {
+    pathname = '/settings/profile';
+    renderWithProviders(<Sidebar data={DATA} isCollapsed={false} onToggle={() => undefined} />);
+
+    const account = screen.getByRole('link', { name: 'Account' });
+    expect(account.getAttribute('href')).toBe('/settings');
+    expect(account.getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('link', { name: 'Help & support' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+  });
+
   it('on the rail keeps every link named and swaps the card for the sparkle button', () => {
     const onToggle = vi.fn();
     renderWithProviders(<Sidebar data={DATA} isCollapsed onToggle={onToggle} />);

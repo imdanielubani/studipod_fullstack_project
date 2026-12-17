@@ -57,24 +57,29 @@ export function slugForSection(section: SettingsSection): string {
 export type ExternalItem = 'plan' | 'help';
 export type MenuItemId = SettingsSection | ExternalItem;
 
+/** The colour of an item's icon badge (design: blue, slate, green, amber, rose or red). */
+export type SettingsTone = 'brand' | 'neutral' | 'success' | 'warning' | 'accent' | 'danger';
+
 export type MenuItem = {
   id: MenuItemId;
   href: Route;
   icon: ShellIconName;
-  /** Opens another part of the app (shown with ↗ on tablet and desktop). */
+  tone: SettingsTone;
+  /** Opens another part of the app (named so for screen readers). */
   isElsewhere?: boolean;
   isDanger?: boolean;
 };
 
 export type MenuGroup = {
-  id: 'account' | 'preferences' | 'billing' | 'data' | 'billingAndData' | 'help';
+  id: 'account' | 'preferences' | 'planData' | 'help';
   items: readonly MenuItem[];
 };
 
-const section = (id: SettingsSection, icon: ShellIconName): MenuItem => ({
+const section = (id: SettingsSection, icon: ShellIconName, tone: SettingsTone): MenuItem => ({
   id,
   href: settingsHref(id),
   icon,
+  tone,
   ...(id === 'delete' ? { isDanger: true } : {}),
 });
 
@@ -82,52 +87,59 @@ const PLAN: MenuItem = {
   id: 'plan',
   href: SHELL_ROUTES.subscription,
   icon: 'card',
+  tone: 'warning',
   isElsewhere: true,
 };
-const HELP: MenuItem = { id: 'help', href: HELP_ROOT, icon: 'help' };
-
-const ACCOUNT_ITEMS = [
-  section('personal', 'user'),
-  section('profile', 'search-user'),
-  section('location', 'clock'),
-  section('security', 'settings'),
-  section('connected', 'check-circle'),
-  section('standing', 'info'),
-];
-const PREFERENCE_ITEMS = [
-  section('notifications', 'bell'),
-  section('language', 'book'),
-  section('privacy', 'search-user'),
-  section('blocked', 'x'),
-];
-
-/** Tablet and desktop: the list beside every Settings and Help page. */
-export const SIDE_MENU: readonly MenuGroup[] = [
-  { id: 'account', items: ACCOUNT_ITEMS },
-  { id: 'preferences', items: PREFERENCE_ITEMS },
-  { id: 'billing', items: [PLAN] },
-  { id: 'data', items: [section('data', 'folder'), section('delete', 'trash')] },
-  { id: 'help', items: [HELP, section('terms', 'book')] },
-];
-
-/** Phones: the Settings page itself is this list (billing and data share a group). */
-export const PHONE_MENU: readonly MenuGroup[] = [
-  { id: 'account', items: ACCOUNT_ITEMS },
-  { id: 'preferences', items: PREFERENCE_ITEMS },
-  {
-    id: 'billingAndData',
-    items: [PLAN, section('data', 'folder'), section('delete', 'trash')],
-  },
-  { id: 'help', items: [HELP, section('terms', 'book')] },
-];
+const HELP: MenuItem = { id: 'help', href: HELP_ROOT, icon: 'help', tone: 'brand' };
 
 /**
- * The menu entry a path belongs to: `/settings` itself is Personal information on tablet
- * and desktop, and every Help page belongs to Help & support.
+ * Every Settings page, grouped as the design has them (Account, Preferences, Plan & data,
+ * Help): the Settings home's tiles, the phone list and the side menu on desktop.
+ */
+export const SETTINGS_MENU: readonly MenuGroup[] = [
+  {
+    id: 'account',
+    items: [
+      section('profile', 'user', 'brand'),
+      section('personal', 'user', 'neutral'),
+      section('location', 'map-pin', 'success'),
+      section('security', 'lock', 'warning'),
+      section('connected', 'link', 'neutral'),
+      section('standing', 'info', 'neutral'),
+    ],
+  },
+  {
+    id: 'preferences',
+    items: [
+      section('notifications', 'bell', 'accent'),
+      section('language', 'globe', 'brand'),
+      section('privacy', 'shield', 'success'),
+      section('blocked', 'ban', 'danger'),
+    ],
+  },
+  {
+    id: 'planData',
+    items: [PLAN, section('data', 'download', 'neutral'), section('delete', 'trash', 'danger')],
+  },
+  { id: 'help', items: [HELP, section('terms', 'book', 'neutral')] },
+];
+
+const ALL_ITEMS = SETTINGS_MENU.flatMap((group) => group.items);
+
+/** The menu entry for an id (every section and link has one). */
+export function menuItem(id: MenuItemId): MenuItem {
+  const found = ALL_ITEMS.find((entry) => entry.id === id);
+  if (!found) throw new Error(`No Settings menu item ${id}`);
+  return found;
+}
+
+/**
+ * The menu entry a path belongs to: every Help page belongs to Help & support, and the
+ * Settings home itself to none.
  */
 export function activeMenuItem(pathname: string): MenuItemId | null {
   if (pathname === HELP_ROOT || pathname.startsWith(`${HELP_ROOT}/`)) return 'help';
-  if (pathname === SETTINGS_ROOT) return 'personal';
+  if (pathname === SETTINGS_ROOT) return null;
   const slug = pathname.slice(SETTINGS_ROOT.length + 1).split('/')[0] ?? '';
   return sectionForSlug(slug);
 }
