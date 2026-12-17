@@ -87,7 +87,7 @@
       "offlineShort": "Offline",
       "statusWithNote": "{status} · {note}",
       "members": "{count} members · {names} and {more} more",
-      "membersPhone": "{count} members · tap for group info",
+      "membersPhone": "{count} members",
       "options": "Conversation options",
       "typing": "{firstName} is typing…",
       "newMessages": "{count, plural, one {# new message} other {# new messages}}",

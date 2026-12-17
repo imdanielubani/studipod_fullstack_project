@@ -704,7 +704,6 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       <ThreadHeader
         conversation={conversation}
         menu={isWide ? menu : null}
-        onOpenGroupInfo={actions.openGroupInfo}
         leading={
           isGroup ? (
             <GroupAvatars conversation={conversation} size={28} />

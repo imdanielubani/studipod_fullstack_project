@@ -78,15 +78,14 @@ type ThreadHeaderProps = {
   conversation: Conversation;
   leading: ReactNode;
   menu: ReactNode;
-  onOpenGroupInfo: () => void;
 };
 
 /**
  * Who the conversation is with. Tablet and desktop: avatar, name, status line and ⋯ (a
  * group's ⋯ has Group info). Phones: the top bar has the name and ⋯, so a status strip
- * sits under it (a group's opens Group info).
+ * sits under it.
  */
-export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {
+export function ThreadHeader({ conversation, leading, menu }: ThreadHeaderProps) {
   const status = useConversationStatus(conversation);
   const isGroup = conversation.kind === 'group';
   const statusTone = status.isOnline ? 'text-success-fg' : 'text-fg-tertiary';
@@ -104,15 +103,10 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
       </header>
 
       {isGroup ? (
-        <button
-          type="button"
-          onClick={onOpenGroupInfo}
-          className="sticky top-14 z-10 flex min-h-10 w-full cursor-pointer items-center gap-2 border-b border-line bg-surface px-4 text-left text-caption text-fg-tertiary active:bg-subtle md:hidden"
-        >
+        <p className="sticky top-14 z-10 flex min-h-10 items-center justify-center gap-2 border-b border-line bg-surface px-4 text-caption text-fg-tertiary md:hidden">
           <ShellIcon name="groups" size={14} className="shrink-0" />
           <span className="truncate">{status.phoneLine}</span>
-          <ShellIcon name="chev-right" size={14} className="ml-auto shrink-0" />
-        </button>
+        </p>
       ) : (
         <p
           className={cn(
