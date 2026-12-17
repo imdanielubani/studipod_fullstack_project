@@ -24,6 +24,9 @@ const BUTTON = cn(
   FOCUS,
 );
 
+/** Phones: 34px high with 12px labels (design "Mobile / Account — Your profile"). */
+const PHONE_BUTTON = 'h-[34px] px-3 text-caption font-medium';
+
 /** The photo, or the initials on brand blue, inside a thin white and grey ring. */
 function ProfileAvatar({ profile, className }: { profile: OwnProfile; className: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -32,7 +35,7 @@ function ProfileAvatar({ profile, className }: { profile: OwnProfile; className:
     <span
       aria-hidden
       className={cn(
-        'grid shrink-0 animate-pop place-items-center rounded-full border border-line bg-surface p-1',
+        'grid shrink-0 animate-pop place-items-center rounded-full border border-line bg-surface p-[3px] md:p-1',
         className,
       )}
     >
@@ -83,22 +86,25 @@ function useShareProfile() {
   };
 }
 
+/** Profession and exam, bio and place: 14px on tablet and desktop, 13px and 12px on phones. */
 function Details({ profile }: { profile: OwnProfile }) {
   return (
-    <div className="flex flex-col gap-1">
+    <>
       {profile.studyLine ? (
-        <p className="text-body-md font-semibold text-fg max-md:font-normal max-md:text-fg-secondary">
+        <p className="text-body-sm text-fg-secondary md:text-body-md md:font-medium md:text-fg">
           {profile.studyLine}
         </p>
       ) : null}
-      {profile.bio ? <p className="max-w-[460px] text-body-md text-fg">{profile.bio}</p> : null}
+      {profile.bio ? (
+        <p className="text-body-sm text-fg md:max-w-[480px] md:text-body-md">{profile.bio}</p>
+      ) : null}
       {profile.place ? (
-        <p className="flex items-center gap-1.5 text-body-sm text-fg-secondary">
-          <ShellIcon name="globe" size={14} />
+        <p className="flex items-center gap-1 text-caption text-fg-secondary md:text-body-sm">
+          <ShellIcon name="globe" size={14} className="max-md:size-3" />
           {profile.place}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -127,11 +133,11 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
   return (
     <header className="flex flex-col gap-4">
       {/* Tablet and desktop */}
-      <div className="flex items-start gap-6 max-md:hidden lg:gap-16">
-        <div className="flex w-40 shrink-0 justify-center lg:w-[290px]">
+      <div className="flex items-start max-md:hidden lg:gap-16">
+        <div className="flex w-[200px] shrink-0 justify-center lg:w-[290px]">
           <ProfileAvatar profile={profile} className="size-40 text-[56px]" />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-5 pt-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 pt-2">
           <h1 className="text-h3 font-semibold text-fg">{profile.name}</h1>
           <div className="flex flex-wrap gap-2">
             <Link href={EDIT_FROM_PROFILE_HREF} className={BUTTON}>
@@ -146,28 +152,33 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
             </Link>
           </div>
           <ProfileStats {...stats} />
-          <Details profile={profile} />
+          <div className="flex flex-col gap-1">
+            <Details profile={profile} />
+          </div>
         </div>
       </div>
 
       {/* Phones */}
       <div className="flex flex-col gap-3 md:hidden">
-        <div className="flex items-center gap-4">
-          <ProfileAvatar profile={profile} className="size-[88px] text-h2" />
+        <div className="flex items-center gap-5">
+          <ProfileAvatar
+            profile={profile}
+            className="size-[88px] text-[27px] tracking-[-0.015em]"
+          />
           <ProfileStats {...stats} className="flex-1" />
         </div>
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-body-md font-semibold text-fg">{profile.name}</h1>
+        <div className="flex flex-col gap-[3px]">
+          <h1 className="text-body-md font-medium text-fg">{profile.name}</h1>
           <Details profile={profile} />
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Link href={EDIT_FROM_PROFILE_HREF} className={cn(BUTTON, 'text-body-sm')}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Link href={EDIT_FROM_PROFILE_HREF} className={cn(BUTTON, PHONE_BUTTON)}>
             {t('editProfile')}
           </Link>
           <button
             type="button"
             onClick={share}
-            className={cn(BUTTON, 'cursor-pointer text-body-sm')}
+            className={cn(BUTTON, PHONE_BUTTON, 'cursor-pointer')}
           >
             {t('shareProfile')}
           </button>

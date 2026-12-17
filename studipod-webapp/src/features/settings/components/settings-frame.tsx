@@ -112,9 +112,10 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
           active={active}
           className="scrollbar-none hidden max-h-full w-[280px] shrink-0 overflow-y-auto xl:flex"
         />
+        {/* The setting keeps its full height (never squeezed to the window) so this pane scrolls. */}
         <div
           ref={scrollRef}
-          className="@container scrollbar-none flex min-w-0 flex-1 flex-col xl:-m-1 xl:max-h-[calc(100%+0.5rem)] xl:overflow-y-auto xl:p-1"
+          className="@container scrollbar-none flex min-w-0 flex-1 flex-col *:shrink-0 xl:-m-1 xl:max-h-[calc(100%+0.5rem)] xl:overflow-y-auto xl:p-1"
         >
           {isUnbannered ? (
             <div key={active} className="flex animate-enter flex-col gap-4 md:gap-5">

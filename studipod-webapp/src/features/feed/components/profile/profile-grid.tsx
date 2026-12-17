@@ -108,7 +108,7 @@ const keyOf = (item: GridItem) => (item.kind === 'post' ? item.post.id : item.re
  */
 export function PostGrid({ items, label }: { items: readonly GridItem[]; label: string }) {
   return (
-    <ul aria-label={label} className="grid grid-cols-3 gap-0.5 md:gap-1">
+    <ul aria-label={label} className="grid grid-cols-3 gap-[3px] md:gap-1">
       {items.map((item, index) => (
         <li
           key={keyOf(item)}

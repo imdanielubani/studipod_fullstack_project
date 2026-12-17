@@ -11,8 +11,11 @@ import { cn } from '@/lib/utilities/cn';
 import type { FeedCollection } from '../../lib/types';
 import { collectionHref } from './profile-data';
 
-const RING = 'grid size-[66px] shrink-0 place-items-center rounded-full border md:size-20';
-const LABEL = 'w-full truncate text-center text-caption font-medium text-fg';
+/** Phones show the design's 80% size: a 64px ring, 56px cover and 10px label. */
+const RING = 'grid size-16 shrink-0 place-items-center rounded-full border md:size-20';
+const LABEL =
+  'w-full truncate text-center text-[10px] leading-[13px] font-medium text-fg md:text-caption';
+const ITEM = 'flex w-[70px] flex-col items-center gap-1.5 md:w-[88px] md:gap-2';
 const FOCUS = 'focus-visible:shadow-focus focus-visible:outline-none';
 
 /** One collection (design "Profile/Collection"): a ringed photo cover, the video mark for Reels. */
@@ -28,13 +31,10 @@ function CollectionLink({
     <Link
       href={collectionHref(personId, collection.id)}
       aria-label={t('open', { title: collection.title })}
-      className={cn(
-        'group flex w-[66px] flex-col items-center gap-2 rounded-lg md:w-[88px]',
-        FOCUS,
-      )}
+      className={cn('group rounded-lg', ITEM, FOCUS)}
     >
       <span className={cn(RING, 'border-line bg-surface')}>
-        <span className="relative grid size-[58px] place-items-center overflow-hidden rounded-full md:size-[70px]">
+        <span className="relative grid size-14 place-items-center overflow-hidden rounded-full md:size-[70px]">
           {collection.cover ? (
             <Image
               src={collection.cover}
@@ -60,7 +60,7 @@ function NewCollection() {
   const t = useTranslations('Feed.Collections');
   const dismissLabel = useTranslations('Feed.ProfileToasts')('dismiss');
   return (
-    <li className="flex w-[66px] flex-col items-center gap-2 md:w-[88px]">
+    <li className={ITEM}>
       <button
         type="button"
         aria-label={t('newLabel')}
@@ -74,7 +74,7 @@ function NewCollection() {
         }
         className={cn(
           RING,
-          'cursor-pointer border-dashed border-line-strong p-[5px] transition-colors duration-150 ease-out',
+          'cursor-pointer border-dashed border-line-strong p-1 transition-colors duration-150 ease-out md:p-[5px]',
           FOCUS,
         )}
       >
@@ -103,7 +103,7 @@ export function CollectionsRow({ personId, collections, canAdd = false }: Collec
   return (
     <ul
       aria-label={t('label')}
-      className="-mx-4 flex enter-stagger gap-4 overflow-x-auto px-4 md:mx-0 md:gap-7 md:overflow-visible md:px-0 lg:pl-7"
+      className="-mx-4 flex enter-stagger gap-3 overflow-x-auto px-4 md:mx-0 md:gap-7 md:overflow-visible md:px-0 md:pl-6"
     >
       {collections.map((collection) => (
         <li key={collection.id}>

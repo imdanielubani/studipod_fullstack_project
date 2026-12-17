@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 
 import { ShellIcon, type ShellIconName } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
@@ -17,9 +17,10 @@ type ProfileTabsProps<TId extends string> = {
 };
 
 /**
- * Posts, Saved and About (design "Profile tabs"): small capitals with an icon, centred on
- * tablet and desktop, sharing the width on phones. The dark line above the chosen tab slides
- * to the next one over 200ms. Arrow keys, Home and End move between tabs.
+ * Posts, Saved and About (design "Profile tabs"): 11px capitals with an icon, centred, 28px
+ * apart on phones, 40px on tablets and 60px on desktops. The dark line above the chosen tab is
+ * as wide as its label and slides to the next one over 200ms. Arrow keys, Home and End move
+ * between tabs.
  */
 export function ProfileTabs<TId extends string>({
   tabs,
@@ -46,23 +47,32 @@ export function ProfileTabs<TId extends string>({
     refs.current[next]?.focus();
   };
 
-  const underline = {
-    width: `${100 / tabs.length}%`,
-    transform: `translateX(${activeIndex * 100}%)`,
-  } satisfies CSSProperties;
+  // The line follows the chosen tab's width and position (and the window's size).
+  const lineRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const tab = refs.current[activeIndex];
+      const line = lineRef.current;
+      if (!tab || !line) return;
+      line.style.width = `${tab.offsetWidth}px`;
+      line.style.transform = `translateX(${tab.offsetLeft}px)`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [activeIndex, tabs.length]);
 
   return (
     <div className="border-t border-line">
       <div
         role="tablist"
         aria-label={label}
-        className="relative -mt-px grid md:mx-auto md:w-fit"
-        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+        className="relative -mt-px flex justify-center gap-7 md:gap-10 lg:gap-[60px]"
       >
         <span
+          ref={lineRef}
           aria-hidden
-          style={underline}
-          className="absolute top-0 left-0 h-px bg-fg transition-transform duration-200 ease-out motion-reduce:transition-none"
+          className="absolute top-0 left-0 h-px bg-fg transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
         />
         {tabs.map((tab, index) => {
           const isActive = tab.id === active;
@@ -81,12 +91,12 @@ export function ProfileTabs<TId extends string>({
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
-                'flex h-12 cursor-pointer items-center justify-center gap-1.5 text-caption font-semibold tracking-[0.06em] uppercase md:h-[52px] md:w-[120px]',
+                'flex h-12 cursor-pointer items-center justify-center gap-1.5 text-[11px] leading-4 font-semibold tracking-[0.08em] uppercase',
                 'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none',
                 isActive ? 'text-fg' : 'text-fg-secondary hover:text-fg',
               )}
             >
-              <ShellIcon name={tab.icon} size={14} className="max-md:size-4" />
+              <ShellIcon name={tab.icon} size={14} />
               {tab.label}
             </button>
           );

@@ -23,8 +23,8 @@ type ProfileStatsProps = {
 
 const ITEM =
   'flex items-baseline gap-1 max-md:flex-1 max-md:flex-col max-md:items-center max-md:gap-0';
-const COUNT = 'text-body-md font-semibold text-fg max-md:text-h4';
-const WORD = 'text-body-md text-fg max-md:text-body-sm';
+const COUNT = 'text-body-md font-medium text-fg max-md:text-h4 max-md:font-semibold';
+const WORD = 'text-body-md text-fg max-md:text-caption';
 const PRESSABLE =
   'cursor-pointer rounded-md transition-opacity duration-150 ease-out hover:opacity-70 focus-visible:shadow-focus focus-visible:outline-none';
 
