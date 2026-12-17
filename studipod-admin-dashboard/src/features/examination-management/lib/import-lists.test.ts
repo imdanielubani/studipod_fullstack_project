@@ -209,6 +209,47 @@ describe('checkImport', () => {
     );
   });
 
+  it('keeps a profession’s popular, live and group when their cells are empty', () => {
+    const hidden: CatalogueSnapshot = {
+      ...data,
+      professions: [{ ...profession, popular: true, status: 'hidden' }],
+    };
+    const csv = 'name,group,popular,live\nDentist,,,\nDentist,,no,yes\nNew one,,,';
+    const check = checkImport('professions', 'p.csv', parseCsv(csv), hidden);
+    expect(check.rows.map((row) => [row.outcome, row.note])).toEqual([
+      ['unchanged', 'Already in the list'],
+      ['skipped', 'Same as row 2'],
+      ['skipped', 'Group is empty'],
+    ]);
+    expect(check.rows[0]?.display).toEqual({ item: 'Dentist', detail: 'Health', flag: 'No' });
+    const changed = checkImport(
+      'professions',
+      'p.csv',
+      parseCsv('name,popular,live\nDentist,no,yes'),
+      hidden,
+    );
+    expect(changed.rows[0]?.note).toBe('Removed from popular · Hidden → Live');
+    expect(fileProblem('professions', 'p.csv', parseCsv('name,popular\nDentist,yes'))).toBeNull();
+  });
+
+  it('keeps a language’s name and status when their cells are empty', () => {
+    const hidden: CatalogueSnapshot = {
+      ...data,
+      languages: [
+        { ...language, status: 'hidden' },
+        { ...language, code: 'fr', name: 'French' },
+      ],
+    };
+    const csv = 'code,name,live\nen,,\nen,,yes\nde,French,yes';
+    const check = checkImport('languages', 'l.csv', parseCsv(csv), hidden);
+    expect(check.rows.map((row) => [row.outcome, row.note])).toEqual([
+      ['unchanged', 'Already in the list'],
+      ['skipped', 'Same as row 2'],
+      ['skipped', 'French is already in the list with another code'],
+    ]);
+    expect(check.rows[0]?.display.flag).toBe('No');
+  });
+
   it('checks professions against groups and describes changes', () => {
     const csv =
       'name,group,popular,live\nDentist,Health,yes,yes\nRadiographer,Health,,\nPilot,Aviation,no,yes';
@@ -302,6 +343,24 @@ describe('helpers', () => {
     ]);
     const file = parseCsv(toCsv(LIST_INFO.exams.columns, [row!.cells]));
     expect(checkImport('exams', 'back.csv', file, detailed).rows[0]?.outcome).toBe('unchanged');
+  });
+
+  it('offers templates whose example rows are all new and valid', () => {
+    const withTech: CatalogueSnapshot = {
+      ...data,
+      groups: [...data.groups, { ...group, id: 'tech', name: 'Tech' }],
+    };
+    for (const list of ['exams', 'professions', 'languages'] as const) {
+      const { columns, templateRows } = LIST_INFO[list];
+      const file = parseCsv(toCsv(columns, templateRows));
+      expect(fileProblem(list, `${list}-template.csv`, file)).toBeNull();
+      expect(checkImport(list, 't.csv', file, withTech).rows.map((r) => r.outcome)).toEqual([
+        'new',
+        'new',
+      ]);
+    }
+    expect(LIST_INFO.professions.columns).toEqual(['name', 'group', 'popular', 'live']);
+    expect(LIST_INFO.languages.columns).toEqual(['code', 'name', 'live']);
   });
 
   it('offers a template with every exam form field', () => {

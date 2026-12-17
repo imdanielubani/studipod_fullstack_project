@@ -58,19 +58,30 @@ export const LIST_INFO: Record<ImportListKey, ListInfo> = {
       'Write "none" to clear a category, covers or usual months.',
     ],
     headers: { item: 'Exam', detail: 'Country', flag: 'Live' },
+    // Real exams that are not in the catalogue yet, so an unedited template changes nothing that exists.
     templateRows: [
       [
-        'Final FRCA',
+        'MRCEM Primary',
         'GB',
         'Health',
-        'Royal College of Anaesthetists',
-        'The final anaesthesia exam: written papers and structured oral exams.',
-        'The last Royal College of Anaesthetists exam before specialist training.',
-        'Clinical anaesthesia; Pharmacology; Physiology',
-        'Mar; Sep',
+        'Royal College of Emergency Medicine',
+        'Basic sciences for emergency medicine trainees.',
+        'A multiple choice exam on the sciences that underpin emergency medicine.',
+        'Anatomy; Physiology; Pharmacology; Pathology',
+        '',
         'yes',
       ],
-      ['USMLE Step 2 CK', 'US', '', '', '', '', '', 'All year', 'no'],
+      [
+        'NCLEX-PN',
+        'US',
+        'Health',
+        'National Council of State Boards of Nursing',
+        'The licensing exam for practical nurses in the United States.',
+        '',
+        '',
+        'All year',
+        'no',
+      ],
     ],
   },
   professions: {
@@ -78,13 +89,20 @@ export const LIST_INFO: Record<ImportListKey, ListInfo> = {
     one: 'profession',
     many: 'professions',
     columns: ['name', 'group', 'popular', 'live'],
-    required: ['name', 'group', 'popular', 'live'],
+    required: ['name'],
     templateNote:
       'Columns: name, group, popular, live. A row with the same name as an existing profession updates it.',
+    templateTips: [
+      'An empty cell keeps what the profession already has.',
+      'group: a profession group name, like Health or Tech. A new profession needs one.',
+      'popular: yes to show it in the first list candidates see. Empty for a new one: no.',
+      'live: yes or no. Empty for a new one: yes.',
+    ],
     headers: { item: 'Profession', detail: 'Group', flag: 'Live' },
+    // Not in the catalogue yet, so an unedited template changes nothing that exists.
     templateRows: [
-      ['Radiographer', 'Health', 'no', 'yes'],
-      ['Data analyst', 'Tech', 'yes', 'yes'],
+      ['Occupational therapist', 'Health', 'no', 'yes'],
+      ['Machine learning engineer', 'Tech', 'no', 'yes'],
     ],
   },
   languages: {
@@ -92,13 +110,19 @@ export const LIST_INFO: Record<ImportListKey, ListInfo> = {
     one: 'language',
     many: 'languages',
     columns: ['code', 'name', 'live'],
-    required: ['code', 'name', 'live'],
+    required: ['code', 'name'],
     templateNote:
       'Columns: code, name, live. A row with the same code as an existing language updates it.',
+    templateTips: [
+      'code: the 2-letter ISO 639-1 code, like tl.',
+      'An empty name or live keeps what the language already has.',
+      'live: yes or no. Empty for a new one: yes.',
+    ],
     headers: { item: 'Language', detail: 'Code', flag: 'Shown' },
+    // Not in the catalogue yet, so an unedited template changes nothing that exists.
     templateRows: [
       ['tl', 'Tagalog', 'yes'],
-      ['sw', 'Swahili', 'yes'],
+      ['am', 'Amharic', 'yes'],
     ],
   },
 };
@@ -292,28 +316,44 @@ function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowC
 function checkProfession(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
   const name = clean(cells.name);
   const groupName = clean(cells.group);
-  const popular = readYesNo(cells.popular ?? '', false);
-  const live = readYesNo(cells.live ?? '', true);
+  const popularCell = clean(cells.popular);
+  const liveCell = clean(cells.live);
+  // An empty cell keeps what an existing profession has; a new one is not popular and is live.
+  const popular = popularCell ? readYesNo(popularCell, false) : undefined;
+  const live = liveCell ? readYesNo(liveCell, true) : undefined;
+  const existing = data.professions.find((p) => same(p.name, name));
+  const wasLive = existing ? existing.status === 'live' : undefined;
+  const group = groupName ? data.groups.find((g) => same(g.name, groupName)) : undefined;
   const display = {
     item: name || '(empty)',
-    detail: groupName,
-    flag: live === null ? clean(cells.live) : yesNo(live),
+    detail: group?.name ?? (groupName || (existing?.groupName ?? '')),
+    flag: live === null ? liveCell : yesNo(live ?? wasLive ?? true),
   };
   const problem = nameProblem(name);
   if (problem) return skip(display, problem);
-  if (!groupName) return skip(display, 'Group is empty');
-  const group = data.groups.find((g) => same(g.name, groupName));
-  if (!group) return skip(display, `Unknown group ${groupName}`);
+  if (groupName && !group) return skip(display, `Unknown group ${groupName}`);
+  const groupId = group?.id ?? existing?.groupId;
+  if (!groupId) return skip(display, 'Group is empty');
   if (popular === null) return skip(display, '“popular” must be yes or no');
   if (live === null) return skip(display, '“live” must be yes or no');
-
-  const existing = data.professions.find((p) => same(p.name, name));
-  const change = { list: 'professions' as const, name, groupId: group.id, popular, live };
+  const change = {
+    list: 'professions' as const,
+    name,
+    groupId,
+    popular: popular ?? existing?.popular ?? false,
+    live: live ?? wasLive ?? true,
+  };
   if (!existing) return { display, outcome: 'new', note: null, change };
   const notes = [
-    existing.groupId === group.id ? null : `Group: ${existing.groupName} → ${group.name}`,
-    existing.popular === popular ? null : popular ? 'Added to popular' : 'Removed from popular',
-    liveChange(existing.status === 'live', live),
+    existing.groupId === groupId
+      ? null
+      : `Group: ${existing.groupName} → ${group?.name ?? groupId}`,
+    existing.popular === change.popular
+      ? null
+      : change.popular
+        ? 'Added to popular'
+        : 'Removed from popular',
+    liveChange(existing.status === 'live', change.live),
   ].filter((note): note is string => note !== null);
   return notes.length > 0
     ? {
@@ -327,24 +367,35 @@ function checkProfession(cells: Record<string, string>, data: CatalogueSnapshot)
 
 function checkLanguage(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
   const code = clean(cells.code).toLowerCase();
-  const name = clean(cells.name);
-  const live = readYesNo(cells.live ?? '', true);
+  const liveCell = clean(cells.live);
+  // An empty cell keeps what an existing language has; a new one is shown.
+  const live = liveCell ? readYesNo(liveCell, true) : undefined;
+  const existing = data.languages.find((l) => l.code === code);
+  const wasLive = existing ? existing.status === 'live' : undefined;
+  const name = clean(cells.name) || (existing?.name ?? '');
   const display = {
     item: name || '(empty)',
     detail: code,
-    flag: live === null ? clean(cells.live) : yesNo(live),
+    flag: live === null ? liveCell : yesNo(live ?? wasLive ?? true),
   };
   const problem = nameProblem(name);
   if (problem) return skip(display, problem);
   if (!/^[a-z]{2,3}$/.test(code)) return skip(display, 'Use the ISO 639-1 code, like tl');
   if (live === null) return skip(display, '“live” must be yes or no');
-
-  const existing = data.languages.find((l) => l.code === code);
-  const change = { list: 'languages' as const, exists: Boolean(existing), code, name, live };
+  // Names are unique: another language with this name would make the import fail.
+  if (data.languages.some((l) => l.code !== code && same(l.name, name)))
+    return skip(display, `${name} is already in the list with another code`);
+  const change = {
+    list: 'languages' as const,
+    exists: Boolean(existing),
+    code,
+    name,
+    live: live ?? wasLive ?? true,
+  };
   if (!existing) return { display, outcome: 'new', note: null, change };
   const notes = [
     existing.name === name ? null : `Renamed from ${existing.name}`,
-    liveChange(existing.status === 'live', live),
+    liveChange(existing.status === 'live', change.live),
   ].filter((note): note is string => note !== null);
   return notes.length > 0
     ? { display, outcome: 'update', note: notes.join(' · '), change }
@@ -357,11 +408,16 @@ const CHECKERS: Record<
 > = { exams: checkExam, professions: checkProfession, languages: checkLanguage };
 
 /** The key that makes two rows the same item, to catch repeats within one file. */
-function rowKey(change: RowChange | undefined): string | null {
-  if (!change) return null;
-  if (change.list === 'exams') return `${change.countryCode}|${change.name.toLowerCase()}`;
-  if (change.list === 'professions') return change.name.toLowerCase();
-  return change.code;
+function rowKey(
+  list: ImportListKey,
+  cells: Record<string, string>,
+  outcome: RowOutcome,
+): string | null {
+  if (outcome === 'skipped') return null;
+  if (list === 'exams')
+    return `${clean(cells.country_code).toUpperCase()}|${clean(cells.name).toLowerCase()}`;
+  if (list === 'professions') return clean(cells.name).toLowerCase();
+  return clean(cells.code).toLowerCase();
 }
 
 /** Checks every row of a file against the catalogue. Nothing changes until it is imported. */
@@ -378,7 +434,7 @@ export function checkImport(
     const row = index + 2;
     const values = columns.map((column) => byColumn[column] ?? '');
     const result = CHECKERS[list](byColumn, data);
-    const key = rowKey(result.change);
+    const key = rowKey(list, byColumn, result.outcome);
     if (key !== null) {
       const first = seen.get(key);
       if (first !== undefined)
