@@ -31,7 +31,10 @@ describe('mock matching API', () => {
 
   it('scores a pair and explains why one is hidden', async () => {
     const result = await api().check({ firstUserId: 'usr_sarah', secondUserId: 'usr_grace' });
-    expect(result.sharedExams).toEqual([{ id: 'final-frca', name: 'Final FRCA' }]);
+    expect(result.sharedExams).toEqual([
+      { id: 'final-frca', name: 'Final FRCA', primaryFor: ['first', 'second'] },
+    ]);
+    expect(result.sharedCount).toBe(1);
     expect(result.percent).toBeGreaterThan(0);
     expect(result.factors.map((factor) => factor.key)).toEqual([
       'exam',
@@ -53,8 +56,20 @@ describe('mock matching API', () => {
     expect(result.secondExamId).toBe('final-frca');
     expect(result.factors[0]).toMatchObject({
       score: 100,
-      detail: 'Same exam and month: Final FRCA',
+      detail: 'Same exam and month: Final FRCA, Sep 2027',
     });
+  });
+
+  it('lists every shared exam, marking whose primary exam each is', async () => {
+    const result = await api().check({ firstUserId: 'usr_rahul', secondUserId: 'usr_emily' });
+    expect(result.sharedExams).toEqual([
+      { id: 'final-frca', name: 'Final FRCA', primaryFor: ['first'] },
+      { id: 'primary-frca', name: 'Primary FRCA', primaryFor: ['second'] },
+      { id: 'plab-1', name: 'PLAB 1', primaryFor: [] },
+    ]);
+    expect(result.sharedCount).toBe(3);
+    expect(result.examId).toBe('final-frca');
+    expect(result.factors[0]?.detail).toBe('Same exam: Final FRCA, and 2 more shared exams');
   });
 
   it('matches exams in the same category and lists the related pairs', async () => {

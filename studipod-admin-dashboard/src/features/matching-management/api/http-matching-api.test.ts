@@ -139,11 +139,31 @@ describe('createHttpMatchingApi', () => {
       matchKind: 'exact',
       secondExamId: 'final-frca',
       relatedExams: [],
+      // No primaryFor or sharedCount yet: nobody's primary, and the list's length.
+      sharedExams: [{ id: 'final-frca', name: 'Final FRCA', primaryFor: [] }],
+      sharedCount: 1,
     });
     expect(exact.first.exams[0]?.category).toBeNull();
 
     const none = checkResultSchema.parse({ ...base, sharedExams: [], examId: null });
-    expect(none).toMatchObject({ matchKind: null, secondExamId: null, relatedExams: [] });
+    expect(none).toMatchObject({
+      matchKind: null,
+      secondExamId: null,
+      relatedExams: [],
+      sharedCount: 0,
+    });
+
+    const current = checkResultSchema.parse({
+      ...base,
+      sharedExams: [
+        { id: 'final-frca', name: 'Final FRCA', primaryFor: ['first'] },
+        { id: 'primary-frca', name: 'Primary FRCA', primaryFor: ['second'] },
+      ],
+      sharedCount: 2,
+      examId: 'final-frca',
+    });
+    expect(current.sharedExams.map((exam) => exam.primaryFor)).toEqual([['first'], ['second']]);
+    expect(current.sharedCount).toBe(2);
   });
 
   it('never sends a profession weight, even if a draft still holds one', async () => {

@@ -18,6 +18,7 @@ import {
   type MatchKind,
   type Rating,
   type RelatedExamPair,
+  type SharedExam,
   type RequestLogQuery,
   type RequestLogRow,
   type RequestStatus,
@@ -126,6 +127,8 @@ const CANDIDATES: MockCandidate[] = [
     id: 'usr_rahul',
     name: 'Rahul Mehta',
     email: 'rahul.mehta@nhs.net',
+    // Shares three exams with Emily Watson, whose primary exam is his second.
+    exams: [EXAMS.finalFrca, EXAMS.primaryFrca, EXAMS.plab1],
     examMonth: '2027-03',
     gmtOffset: 0,
     examDays: ['2027-01-13:morning'],
@@ -185,7 +188,7 @@ const CANDIDATES: MockCandidate[] = [
     id: 'usr_emily',
     name: 'Emily Watson',
     email: 'emily.watson@nhs.net',
-    exams: [EXAMS.primaryFrca],
+    exams: [EXAMS.primaryFrca, EXAMS.finalFrca, EXAMS.plab1],
     examMonth: '2027-05',
   }),
 ];
@@ -203,6 +206,16 @@ const share = (mine: readonly string[], theirs: readonly string[]) =>
   mine.filter((item) => theirs.includes(item));
 
 const plain = ({ id, name }: CategorisedExam) => ({ id, name });
+
+/** Like the backend: each shared exam marks whose primary exam (first in the list) it is. */
+const sharedWithPrimary = (a: MockCandidate, b: MockCandidate): SharedExam[] =>
+  sharedExamsOf(a, b).map((exam) => ({
+    ...plain(exam),
+    primaryFor: [
+      ...(a.exams[0]?.id === exam.id ? (['first'] as const) : []),
+      ...(b.exams[0]?.id === exam.id ? (['second'] as const) : []),
+    ],
+  }));
 
 const sharedExamsOf = (a: MockCandidate, b: MockCandidate) =>
   a.exams.filter((exam) => b.exams.some((other) => other.id === exam.id));
@@ -296,7 +309,7 @@ function examFactor(
     EXAM_SCORES.max,
   );
   const name = pairing.first.name;
-  const first = sameMonth ? `Same exam and month: ${name}` : `Same exam: ${name}`;
+  const first = month ? `Same exam and month: ${name}, ${monthLabel(month)}` : `Same exam: ${name}`;
   const more = extra > 0 ? `, and ${extra} more shared exam${extra === 1 ? '' : 's'}` : '';
   return { score, detail: `${first}${more}` };
 }
@@ -587,7 +600,7 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
       const rules = draft ?? settings;
       const first = find(firstUserId);
       const second = find(secondUserId);
-      const sharedExams = sharedExamsOf(first, second).map(plain);
+      const sharedExams = sharedWithPrimary(first, second);
       const pairing = bestPairing(first, second);
       const kind = pairing?.kind ?? null;
       const scores = factorScores(first, second);
@@ -603,6 +616,7 @@ export function createMockMatchingApi({ latencyMs = LATENCY_MS } = {}): Matching
         first: pick(first),
         second: pick(second),
         sharedExams,
+        sharedCount: sharedExams.length,
         examId: pairing?.first.id ?? null,
         secondExamId: pairing?.second.id ?? null,
         matchKind: kind,

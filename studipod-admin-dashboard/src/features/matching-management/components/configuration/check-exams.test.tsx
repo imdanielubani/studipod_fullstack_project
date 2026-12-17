@@ -30,6 +30,31 @@ describe('Match checker exams', () => {
     expect(screen.getByText('No exam or related exam in common')).toBeTruthy();
   });
 
+  it('lists every shared exam with a badge naming whose primary exam it is', async () => {
+    render(<MatchSummary result={await check('usr_rahul', 'usr_emily')} />);
+    expect(screen.getByText('Matched on Final FRCA, and 2 more shared')).toBeTruthy();
+
+    render(<ExamComparison result={await check('usr_rahul', 'usr_emily')} />);
+    expect(screen.getByText('Shared exams (3)')).toBeTruthy();
+    const shared = screen.getByRole('list', { name: 'Shared exams' });
+    const items = within(shared).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Final FRCA'),
+      expect.stringContaining('Primary FRCA'),
+      expect.stringContaining('PLAB 1'),
+    ]);
+    expect(items[0]?.textContent).toContain('Primary for Rahul Mehta');
+    expect(items[1]?.textContent).toContain('Primary for Emily Watson');
+    expect(items[2]?.textContent).not.toContain('Primary for');
+  });
+
+  it('marks an exam primary for both when it is', async () => {
+    render(<ExamComparison result={await check('usr_sarah', 'usr_chidi')} />);
+    const shared = screen.getByRole('list', { name: 'Shared exams' });
+    expect(within(shared).getByText('Primary for Sarah Okafor')).toBeTruthy();
+    expect(within(shared).getByText('Primary for Chidi Nwosu')).toBeTruthy();
+  });
+
   it('collapses a long exam list, matched exam first, and lists related pairs', async () => {
     render(<ExamComparison result={await check('usr_sarah', MANY_EXAMS_CANDIDATE_ID)} />);
 

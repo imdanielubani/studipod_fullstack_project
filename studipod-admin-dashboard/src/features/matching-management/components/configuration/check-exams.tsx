@@ -6,7 +6,13 @@ import { CollapsibleList } from '@/components/shared/collapsible-list';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
-import type { CategorisedExam, CheckResult, MatchKind } from '../../api/contract';
+import type {
+  CategorisedExam,
+  CheckResult,
+  MatchKind,
+  PrimaryFor,
+  SharedExam,
+} from '../../api/contract';
 
 const MATCH_KIND_BADGES: Record<MatchKind, { label: string; tone: BadgeTone }> = {
   exact: { label: 'Same exam', tone: 'success' },
@@ -34,7 +40,7 @@ export function MatchSummary({ result }: { result: CheckResult }) {
   const badge = MATCH_KIND_BADGES[matchKind];
   const firstExam = findExam(result.first.exams, result.examId);
   const secondExam = findExam(result.second.exams, result.secondExamId);
-  const extraShared = Math.max(result.sharedExams.length - 1, 0);
+  const extraShared = Math.max(result.sharedCount - 1, 0);
   const text =
     matchKind === 'exact'
       ? `Matched on ${firstExam?.name ?? result.sharedExams[0]?.name ?? 'a shared exam'}${
@@ -103,18 +109,46 @@ function PersonExams({
   );
 }
 
+/** A shared exam, with a "Primary for Sarah Okafor" badge for each person it is primary for. */
+function SharedExamChip({
+  exam,
+  isMatched,
+  names,
+}: {
+  exam: SharedExam;
+  isMatched: boolean;
+  names: Record<PrimaryFor, string>;
+}) {
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5">
+      <ExamChip exam={{ ...exam, category: null }} isMatched={isMatched} />
+      {exam.primaryFor.map((who) => (
+        <Badge
+          key={who}
+          tone="brand"
+          className="max-w-full whitespace-normal motion-safe:animate-in motion-safe:animation-duration-300 motion-safe:fade-in-0"
+        >
+          Primary for {names[who]}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
 /**
- * Exams behind the match: what they share, related pairs in the same category, and
+ * Exams behind the match: every exam they share (marking whose primary exam each is),
+ * related pairs in the same category, and
  * each person's exams (up to 1,000 each, so long lists collapse and open 50 at a time).
  */
 export function ExamComparison({ result }: { result: CheckResult }) {
-  const { first, second, relatedExams, sharedExams } = result;
+  const { first, second, relatedExams, sharedExams, sharedCount } = result;
+  const names = { first: first.name, second: second.name };
   return (
     <section aria-label="Exams" className="flex flex-col gap-4 rounded-lg bg-canvas p-3 md:p-4">
       {sharedExams.length > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-caption font-medium text-fg-secondary">
-            Shared exams ({sharedExams.length.toLocaleString('en-GB')})
+            Shared exams ({sharedCount.toLocaleString('en-GB')})
           </p>
           <CollapsibleList
             items={sharedExams}
@@ -123,7 +157,7 @@ export function ExamComparison({ result }: { result: CheckResult }) {
             layout="wrap"
             itemClassName="max-w-full"
             renderItem={(exam) => (
-              <ExamChip exam={{ ...exam, category: null }} isMatched={exam.id === result.examId} />
+              <SharedExamChip exam={exam} isMatched={exam.id === result.examId} names={names} />
             )}
           />
         </div>

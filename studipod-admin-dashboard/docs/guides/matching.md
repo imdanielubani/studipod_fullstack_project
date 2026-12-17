@@ -201,8 +201,13 @@ Use it to answer support questions like "why can't I find my colleague?".
      subjects, weak areas and timezone): its weight, score and contribution. For a related
      exam the exam factor reads, for example, "Related exam: Primary FRCA (Anaesthetics)",
      or "Related exam and month: Primary FRCA (Anaesthetics), Sep 2027" when they sit it in
-     the same month;
-   - **Exams**: the exams they share, the pairs of related exams in the same category (at
+     the same month. On a shared exam it names the exam the score is on and counts the
+     others, for example "Same exam: Final FRCA, and 2 more shared exams", worded exactly as
+     Find partners works it out;
+   - **Exams**: every exam they share, in the first candidate's order, with a **Primary for
+     Sarah Okafor** badge on each person's primary exam (the exam from their onboarding,
+     first in their list; one exam can be primary for both). The score is on the first
+     candidate's primary exam when they share it. Then the pairs of related exams in the same category (at
      most 50 pairs are listed), and each person's exams with the matched one marked and
      listed first. People can have up to 1,000 exams, so long lists show the first few with
      **Show all** (for example "Show all 37"). Very long lists open 50 at a time with

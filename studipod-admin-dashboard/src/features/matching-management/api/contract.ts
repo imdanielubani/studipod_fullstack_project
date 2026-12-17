@@ -209,6 +209,16 @@ const verdictSchema = z.object({ visible: z.boolean(), reasons: z.array(z.string
 export const MATCH_KINDS = ['exact', 'category'] as const;
 export type MatchKind = (typeof MATCH_KINDS)[number];
 
+/** Whose primary exam (their onboarding exam, first in their list) a shared exam is. */
+export const PRIMARY_FOR = ['first', 'second'] as const;
+export type PrimaryFor = (typeof PRIMARY_FOR)[number];
+
+/** An exam both prepare for. An older API sends no `primaryFor`: read as nobody's. */
+const sharedExamSchema = examSchema.extend({
+  primaryFor: z.array(z.enum(PRIMARY_FOR)).default([]),
+});
+export type SharedExam = z.infer<typeof sharedExamSchema>;
+
 const relatedExamSchema = z.object({
   first: examSchema,
   second: examSchema,
@@ -219,13 +229,14 @@ export type RelatedExamPair = z.infer<typeof relatedExamSchema>;
 /**
  * `examId` is the first person's exam in the best pairing and `secondExamId` the
  * second person's. An older API that only sends shared exams still reads: a shared
- * exam means an exact match on that same exam.
+ * exam means an exact match on that same exam, and `sharedCount` is the list's length.
  */
 export const checkResultSchema = z
   .object({
     first: checkPersonSchema,
     second: checkPersonSchema,
-    sharedExams: z.array(examSchema),
+    sharedExams: z.array(sharedExamSchema),
+    sharedCount: z.number().int().nonnegative().optional(),
     examId: z.string().nullable(),
     secondExamId: z.string().nullable().optional(),
     matchKind: lower(MATCH_KINDS).nullable().optional(),
@@ -236,11 +247,12 @@ export const checkResultSchema = z
     firstSeesSecond: verdictSchema,
     secondSeesFirst: verdictSchema,
   })
-  .transform(({ matchKind, secondExamId, ...result }) => {
+  .transform(({ matchKind, secondExamId, sharedCount, ...result }) => {
     const kind: MatchKind | null =
       matchKind !== undefined ? matchKind : result.sharedExams.length > 0 ? 'exact' : null;
     return {
       ...result,
+      sharedCount: sharedCount ?? result.sharedExams.length,
       matchKind: kind,
       secondExamId:
         secondExamId !== undefined ? secondExamId : kind === 'exact' ? result.examId : null,
