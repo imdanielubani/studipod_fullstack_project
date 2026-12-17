@@ -229,13 +229,20 @@ function CheckingCard({ file, onCancel }: { file: CheckingFile; onCancel: () => 
 
 /** "Exams template" with its columns and a download button. */
 function TemplateBox({ list, onDownload }: { list: ImportListKey; onDownload: () => void }) {
-  const { label, templateNote } = LIST_INFO[list];
+  const { label, templateNote, templateTips } = LIST_INFO[list];
   return (
     <div className="flex flex-col gap-3 rounded-[10px] bg-subtle py-3 pr-3 pl-4 sm:flex-row sm:items-center">
       <FileText aria-hidden className="size-5 shrink-0 text-icon max-sm:hidden" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-body-sm font-medium text-fg">{`${label} template`}</p>
         <p className="text-caption text-fg-secondary">{templateNote}</p>
+        {templateTips && (
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-caption text-fg-secondary">
+            {templateTips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+        )}
       </div>
       <Button variant="secondary" onClick={onDownload} className="shrink-0 max-sm:w-full">
         Download template

@@ -12,6 +12,7 @@ import {
   checkImport,
   exportRows,
   fileProblem,
+  LIST_INFO,
   previewRows,
   readYesNo,
   skippedFileName,
@@ -160,6 +161,54 @@ describe('checkImport', () => {
     });
   });
 
+  it('reads the exam directory columns and keeps what empty cells leave out', () => {
+    const csv = [
+      'name,country_code,category,exam_body,summary,about,covers,usual_months,live',
+      'MRCEM Primary,GB,health,RCEM,Basic sciences.,,"Anatomy; Physiology; anatomy","Sep, March",',
+      'MDCN Assessment,NG,Health,,,,,All year,',
+      'SQE1,GB,none,,,,none,none,',
+      'PLAB 2,GB,Cooking,,,,,,',
+      'PLAB 1,GB,,,,,,Smarch,',
+    ].join('\n');
+    const check = checkImport('exams', 'exams.csv', parseCsv(csv), data);
+    expect(check.rows.map((row) => [row.outcome, row.note])).toEqual([
+      ['new', null],
+      ['update', 'Category: No category → Health · Usual months: All year'],
+      ['unchanged', 'Already in the list'],
+      ['skipped', 'Unknown category Cooking'],
+      ['skipped', 'Unknown month smarch'],
+    ]);
+    expect(check.rows[0]?.change).toEqual({
+      list: 'exams',
+      name: 'MRCEM Primary',
+      countryCode: 'GB',
+      live: true,
+      groupId: 'health',
+      organisation: 'RCEM',
+      summary: 'Basic sciences.',
+      covers: ['Anatomy', 'Physiology'],
+      usualMonths: [3, 9],
+    });
+    // Empty "live" keeps a hidden exam hidden.
+    expect(check.rows[2]?.display.flag).toBe('No');
+    expect(check.rows[1]?.change).toEqual({
+      list: 'exams',
+      id: 'ng-mdcn',
+      name: 'MDCN Assessment',
+      countryCode: 'NG',
+      groupId: 'health',
+      usualMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    });
+  });
+
+  it('only needs name and country code, and refuses very long cells', () => {
+    expect(fileProblem('exams', 'a.csv', parseCsv('name,country_code\nX,GB'))).toBeNull();
+    const long = `name,country_code,about\nX,GB,${'a'.repeat(2001)}`;
+    expect(fileProblem('exams', 'a.csv', parseCsv(long))?.detail).toBe(
+      'Row 2 has a cell longer than 2,000 characters. Shorten it and try again.',
+    );
+  });
+
   it('checks professions against groups and describes changes', () => {
     const csv =
       'name,group,popular,live\nDentist,Health,yes,yes\nRadiographer,Health,,\nPilot,Aviation,no,yes';
@@ -216,10 +265,61 @@ describe('helpers', () => {
 
   it('exports in template columns, filtered by country and status', () => {
     expect(exportRows({ list: 'exams', scope: 'all', status: 'hidden' }, data)).toEqual([
-      { live: false, cells: ['SQE1', 'GB', 'no'] },
+      { live: false, cells: ['SQE1', 'GB', '', '', '', '', '', '', 'no'] },
     ]);
     expect(exportRows({ list: 'exams', scope: 'NG', status: 'all' }, data)).toEqual([
-      { live: true, cells: ['MDCN Assessment', 'NG', 'yes'] },
+      { live: true, cells: ['MDCN Assessment', 'NG', '', '', '', '', '', '', 'yes'] },
     ]);
+  });
+
+  it('exports every exam field so the file imports back unchanged', () => {
+    const detailed: CatalogueSnapshot = {
+      ...data,
+      exams: [
+        {
+          ...exam('gb-final-frca', 'Final FRCA', 'GB'),
+          groupId: 'health',
+          groupName: 'Health',
+          organisation: 'Royal College of Anaesthetists',
+          summary: 'The final anaesthesia exam.',
+          about: 'Line one.\nLine two.',
+          covers: ['Clinical anaesthesia', 'Pharmacology'],
+          usualMonths: [3, 9],
+        },
+      ],
+    };
+    const [row] = exportRows({ list: 'exams', scope: 'all', status: 'all' }, detailed);
+    expect(row?.cells).toEqual([
+      'Final FRCA',
+      'GB',
+      'Health',
+      'Royal College of Anaesthetists',
+      'The final anaesthesia exam.',
+      'Line one.\nLine two.',
+      'Clinical anaesthesia; Pharmacology',
+      'Mar; Sep',
+      'yes',
+    ]);
+    const file = parseCsv(toCsv(LIST_INFO.exams.columns, [row!.cells]));
+    expect(checkImport('exams', 'back.csv', file, detailed).rows[0]?.outcome).toBe('unchanged');
+  });
+
+  it('offers a template with every exam form field', () => {
+    expect(LIST_INFO.exams.columns).toEqual([
+      'name',
+      'country_code',
+      'category',
+      'exam_body',
+      'summary',
+      'about',
+      'covers',
+      'usual_months',
+      'live',
+    ]);
+    const template = parseCsv(toCsv(LIST_INFO.exams.columns, LIST_INFO.exams.templateRows));
+    expect(fileProblem('exams', 'exams-template.csv', template)).toBeNull();
+    expect(
+      checkImport('exams', 'exams-template.csv', template, data).rows.map((r) => r.outcome),
+    ).toEqual(['new', 'new']);
   });
 });

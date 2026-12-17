@@ -1,5 +1,6 @@
 import { subDays, subHours } from 'date-fns';
 
+import { EXAM_COLUMNS } from '../lib/exam-import-fields';
 import type { RowChange } from '../lib/import-lists';
 import type { CatalogueApi } from './contract';
 import type { ImportRecord, ImportsApi } from './imports';
@@ -23,17 +24,17 @@ function seedImports(now: Date): ImportRecord[] {
       by: { name: 'Daniel Ubani' },
       added: 12,
       updated: 3,
-      columns: ['name', 'country_code', 'live'],
+      columns: [...EXAM_COLUMNS],
       skipped: [
         {
           row: 6,
-          values: ['PLAB 3', 'ZZ', 'yes'],
+          values: ['PLAB 3', 'ZZ', '', '', '', '', '', '', 'yes'],
           note: 'Unknown country code ZZ',
           display: { item: 'PLAB 3', detail: 'ZZ', flag: 'Yes' },
         },
         {
           row: 7,
-          values: ['', 'NG', 'yes'],
+          values: ['', 'NG', '', '', '', '', '', '', 'yes'],
           note: 'Name is empty',
           display: { item: '(empty)', detail: 'NG', flag: 'Yes' },
         },
@@ -69,7 +70,7 @@ function seedImports(now: Date): ImportRecord[] {
       by: { name: 'Daniel Ubani' },
       added: 14,
       updated: 0,
-      columns: ['name', 'country_code', 'live'],
+      columns: [...EXAM_COLUMNS],
       skipped: [],
     },
   ];
@@ -77,13 +78,19 @@ function seedImports(now: Date): ImportRecord[] {
 
 async function applyChange(catalogue: CatalogueApi, change: RowChange): Promise<void> {
   if (change.list === 'exams') {
-    if (change.id) await catalogue.setExamLive(change.id, change.live);
-    else
-      await catalogue.createExam({
-        name: change.name,
-        countryCode: change.countryCode,
-        live: change.live,
-      });
+    const { id, name, countryCode, live } = change;
+    const { groupId, organisation, summary, about, covers, usualMonths } = change;
+    const details = Object.fromEntries(
+      Object.entries({ groupId, organisation, summary, about, covers, usualMonths }).filter(
+        ([, value]) => value !== undefined,
+      ),
+    );
+    if (!id) {
+      await catalogue.createExam({ ...details, name, countryCode, live: live ?? true });
+      return;
+    }
+    if (Object.keys(details).length > 0) await catalogue.updateExam(id, details);
+    if (live !== undefined) await catalogue.setExamLive(id, live);
     return;
   }
   if (change.list === 'professions') {

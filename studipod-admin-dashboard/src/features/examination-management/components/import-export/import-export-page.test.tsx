@@ -139,9 +139,10 @@ describe('ImportExportPage', () => {
       list: 'exams',
       fileName: 'exams-new.csv',
       changes: [{ list: 'exams', name: 'MRCEM Primary', countryCode: 'GB', live: true }],
+      // An older file without the directory columns: they go in template order, empty.
       rows: [
-        { row: 2, values: ['MRCEM Primary', 'GB', 'yes'] },
-        { row: 3, values: ['PLAB 3', 'ZZ', 'yes'] },
+        { row: 2, values: ['MRCEM Primary', 'GB', '', '', '', '', '', '', 'yes'] },
+        { row: 3, values: ['PLAB 3', 'ZZ', '', '', '', '', '', '', 'yes'] },
       ],
       by: { name: 'Daniel Ubani' },
     });

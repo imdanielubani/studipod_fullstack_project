@@ -7,13 +7,22 @@ import {
   type ProfessionGroup,
 } from '../api/contract';
 import type { CsvTable } from './csv';
+import {
+  coversText,
+  EXAM_COLUMNS,
+  EXAM_REQUIRED_COLUMNS,
+  examFieldDiff,
+  monthsText,
+  readExamFields,
+  type ExamFieldChanges,
+} from './exam-import-fields';
 
 /** The lists that can be imported from and exported to CSV. */
 export const IMPORT_LISTS = ['exams', 'professions', 'languages'] as const;
 export type ImportListKey = (typeof IMPORT_LISTS)[number];
 
 /** File limits, as the import card states them. */
-export const IMPORT_LIMITS = { rows: 1_000, bytes: 2 * 1024 * 1024 } as const;
+export const IMPORT_LIMITS = { rows: 1_000, bytes: 2 * 1024 * 1024, cell: 2_000 } as const;
 
 type ListInfo = {
   label: string;
@@ -21,8 +30,12 @@ type ListInfo = {
   one: string;
   many: string;
   columns: ReadonlyArray<string>;
+  /** Columns a file must have; any other column left out keeps what each item has. */
+  required: ReadonlyArray<string>;
   /** Template card text. */
   templateNote: string;
+  /** How to fill the harder columns, under the note. */
+  templateTips?: ReadonlyArray<string>;
   /** Check table headers: the item, its detail and the yes/no column. */
   headers: { item: string; detail: string; flag: string };
   templateRows: ReadonlyArray<ReadonlyArray<string>>;
@@ -33,13 +46,31 @@ export const LIST_INFO: Record<ImportListKey, ListInfo> = {
     label: 'Exams',
     one: 'exam',
     many: 'exams',
-    columns: ['name', 'country_code', 'live'],
+    columns: EXAM_COLUMNS,
+    required: EXAM_REQUIRED_COLUMNS,
     templateNote:
-      'Columns: name, country_code, live. A row with the same name and country as an existing exam updates it.',
+      'Columns: name, country_code, category, exam_body, summary, about, covers, usual_months, live. Only name and country_code are needed. A row with the same name and country as an existing exam updates it.',
+    templateTips: [
+      'An empty cell keeps what the exam already has.',
+      'category: a category name, like Health.',
+      'covers: subjects separated by ";", up to 12.',
+      'usual_months: like "Mar; Sep", or "All year".',
+      'Write "none" to clear a category, covers or usual months.',
+    ],
     headers: { item: 'Exam', detail: 'Country', flag: 'Live' },
     templateRows: [
-      ['MRCEM Primary', 'GB', 'yes'],
-      ['USMLE Step 2 CK', 'US', 'no'],
+      [
+        'Final FRCA',
+        'GB',
+        'Health',
+        'Royal College of Anaesthetists',
+        'The final anaesthesia exam: written papers and structured oral exams.',
+        'The last Royal College of Anaesthetists exam before specialist training.',
+        'Clinical anaesthesia; Pharmacology; Physiology',
+        'Mar; Sep',
+        'yes',
+      ],
+      ['USMLE Step 2 CK', 'US', '', '', '', '', '', 'All year', 'no'],
     ],
   },
   professions: {
@@ -47,6 +78,7 @@ export const LIST_INFO: Record<ImportListKey, ListInfo> = {
     one: 'profession',
     many: 'professions',
     columns: ['name', 'group', 'popular', 'live'],
+    required: ['name', 'group', 'popular', 'live'],
     templateNote:
       'Columns: name, group, popular, live. A row with the same name as an existing profession updates it.',
     headers: { item: 'Profession', detail: 'Group', flag: 'Live' },
@@ -60,6 +92,7 @@ export const LIST_INFO: Record<ImportListKey, ListInfo> = {
     one: 'language',
     many: 'languages',
     columns: ['code', 'name', 'live'],
+    required: ['code', 'name', 'live'],
     templateNote:
       'Columns: code, name, live. A row with the same code as an existing language updates it.',
     headers: { item: 'Language', detail: 'Code', flag: 'Shown' },
@@ -93,7 +126,14 @@ export type CheckedRow = {
 };
 
 export type RowChange =
-  | { list: 'exams'; id?: string; name: string; countryCode: string; live: boolean }
+  | ({
+      list: 'exams';
+      id?: string;
+      name: string;
+      countryCode: string;
+      /** Left out: an existing exam keeps its status. */
+      live?: boolean;
+    } & ExamFieldChanges)
   | {
       list: 'professions';
       id?: string;
@@ -128,7 +168,7 @@ export type FileProblem = { title: string; detail: string };
 
 /** Header columns the template needs that the file lacks. */
 export function missingColumns(list: ImportListKey, header: ReadonlyArray<string>): string[] {
-  return LIST_INFO[list].columns.filter((column) => !header.includes(column));
+  return LIST_INFO[list].required.filter((column) => !header.includes(column));
 }
 
 /** Checks the file as a whole before any row: columns, size and row count. */
@@ -155,6 +195,15 @@ export function fileProblem(
     return {
       title,
       detail: `It has ${table.rows.length.toLocaleString('en-GB')} rows; the limit is ${IMPORT_LIMITS.rows.toLocaleString('en-GB')}. Split it into smaller files.`,
+    };
+  }
+  const long = table.rows.findIndex((cells) =>
+    cells.some((cell) => cell.length > IMPORT_LIMITS.cell),
+  );
+  if (long >= 0) {
+    return {
+      title,
+      detail: `Row ${long + 2} has a cell longer than ${IMPORT_LIMITS.cell.toLocaleString('en-GB')} characters. Shorten it and try again.`,
     };
   }
   return null;
@@ -192,11 +241,14 @@ const nameProblem = (name: string) =>
 function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
   const name = clean(cells.name);
   const code = clean(cells.country_code).toUpperCase();
-  const live = readYesNo(cells.live ?? '', true);
+  const liveCell = clean(cells.live);
+  const live = liveCell ? readYesNo(liveCell, true) : undefined;
+  const existing = data.exams.find((e) => e.countryCode === code && same(e.name, name));
+  const wasLive = existing ? existing.status === 'live' : undefined;
   const display = {
     item: name || '(empty)',
     detail: code,
-    flag: live === null ? clean(cells.live) : yesNo(live),
+    flag: live === null ? liveCell : yesNo(live ?? wasLive ?? true),
   };
   const problem = nameProblem(name);
   if (problem) return skip(display, problem);
@@ -205,22 +257,34 @@ function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowC
   if (!data.countries.some((c) => c.code === code))
     return skip(display, `Unknown country code ${code}`);
   if (live === null) return skip(display, '“live” must be yes or no');
+  const read = readExamFields(cells, data.groups);
+  if ('note' in read) return skip(display, read.note);
 
-  const existing = data.exams.find((e) => e.countryCode === code && same(e.name, name));
   if (!existing)
     return {
       display,
       outcome: 'new',
       note: null,
-      change: { list: 'exams', name, countryCode: code, live },
+      change: { list: 'exams', name, countryCode: code, live: live ?? true, ...read.fields },
     };
-  const note = liveChange(existing.status === 'live', live);
-  return note
+  const groupName = (id: string | null) =>
+    id === null ? 'No category' : (data.groups.find((g) => g.id === id)?.name ?? id);
+  const { changes, notes } = examFieldDiff(read.fields, existing, groupName);
+  const status = live === undefined ? null : liveChange(existing.status === 'live', live);
+  if (status) notes.push(status);
+  return notes.length > 0
     ? {
         display,
         outcome: 'update',
-        note,
-        change: { list: 'exams', id: existing.id, name, countryCode: code, live },
+        note: notes.join(' · '),
+        change: {
+          list: 'exams',
+          id: existing.id,
+          name,
+          countryCode: code,
+          ...(status ? { live } : {}),
+          ...changes,
+        },
       }
     : { display, outcome: 'unchanged', note: 'Already in the list' };
 }
@@ -390,7 +454,17 @@ export function exportRows(filter: ExportFilter, data: CatalogueSnapshot): Expor
           .filter((e) => filter.scope === 'all' || e.countryCode === filter.scope)
           .map((e) => ({
             live: e.status === 'live',
-            cells: [e.name, e.countryCode, yes(e.status === 'live')],
+            cells: [
+              e.name,
+              e.countryCode,
+              e.groupName ?? '',
+              e.organisation,
+              e.summary,
+              e.about,
+              coversText(e.covers),
+              monthsText(e.usualMonths),
+              yes(e.status === 'live'),
+            ],
           }))
       : filter.list === 'professions'
         ? data.professions
