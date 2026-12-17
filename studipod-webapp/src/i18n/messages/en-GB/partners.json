@@ -183,7 +183,7 @@
       "compatibilityLabel": "{percent}% compatibility",
       "whyMatch": "Why you match",
       "factors": {
-        "exam": "Exam & format",
+        "exam": "Exam",
         "availability": "Availability",
         "subjects": "Subjects",
         "weakAreas": "Weak areas",

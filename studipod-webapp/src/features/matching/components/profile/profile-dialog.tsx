@@ -101,9 +101,9 @@ function ProfileLoading({ titleId }: { titleId: string }) {
         {t('loading')}
       </h2>
       <div aria-hidden className={cn(BAND, 'opacity-60')} />
-      <div className="-mt-12 flex flex-col items-center gap-3 px-5 md:flex-row md:items-end md:px-8">
+      <div className="-mt-12 flex flex-col items-center gap-3 px-5 md:flex-row md:items-start md:gap-5 md:px-8">
         <Bone className="size-24 rounded-full ring-4 ring-surface" />
-        <div className="flex flex-col items-center gap-2 md:items-start md:pb-1">
+        <div className="flex flex-col items-center gap-2 md:items-start md:pt-14">
           <Bone className="h-7 w-52" />
           <Bone className="h-3.5 w-72 max-w-full" />
         </div>
@@ -234,7 +234,8 @@ function ProfileBody({
           <ShellIcon name="x" size={20} />
         </button>
 
-        <div className="-mt-12 flex flex-col items-center gap-3 px-5 text-center md:flex-row md:items-end md:gap-5 md:px-8 md:text-left">
+        {/* Only the avatar overlaps the band; the name and the ring start below it, on the surface, so they always read. */}
+        <div className="-mt-12 flex flex-col items-center gap-3 px-5 text-center md:flex-row md:items-start md:gap-5 md:px-8 md:text-left">
           <PersonAvatar
             initials={profile.initials}
             tone={toneFor(profile.id)}
@@ -243,8 +244,8 @@ function ProfileBody({
             status={presence}
             className="animate-pop rounded-full ring-4 ring-surface [&>span:last-child]:right-1 [&>span:last-child]:bottom-1 [&>span:last-child]:size-5 [&>span:last-child]:border-[3px]"
           />
-          <div className="flex min-w-0 flex-1 flex-col items-center gap-1 md:items-start md:pb-1">
-            <h2 id={titleId} className="text-h2 font-bold text-fg">
+          <div className="flex min-w-0 flex-1 flex-col items-center gap-1 md:items-start md:pt-14">
+            <h2 id={titleId} className="text-h2 font-bold break-words text-fg">
               {profile.name}
             </h2>
             {headline.length > 0 ? (
@@ -260,7 +261,7 @@ function ProfileBody({
               ) : null}
             </p>
           </div>
-          <CompatibilityRing profile={profile} className="md:pb-1" />
+          <CompatibilityRing profile={profile} className="md:pt-14" />
         </div>
 
         <div className="flex flex-col items-center gap-2 px-5 pt-4 md:items-start md:px-8">
