@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+import { setClockFormat, type ClockFormat } from '@/lib/utilities/clock';
+import { readClockFormat, writeClockFormat } from '@/lib/utilities/clock-preference';
+
 import { readCookieChoices, writeCookieChoices } from './cookie-choices';
 
 import type { PartnerLevel } from './sample-settings';
@@ -44,7 +47,7 @@ export type Privacy = {
 };
 
 export type DateFormat = 'weekday' | 'numeric' | 'iso';
-export type TimeFormat = '24h' | '12h';
+export type TimeFormat = ClockFormat;
 export type WeekStart = 'monday' | 'sunday' | 'saturday';
 
 export type SettingsState = {
@@ -78,7 +81,7 @@ export const INITIAL_SETTINGS: SettingsState = {
     partnerLevel: 'similar',
   },
   location: { countryCode: 'GB', regionId: 'london' },
-  language: { app: 'en-GB', dateFormat: 'weekday', timeFormat: '24h', weekStart: 'monday' },
+  language: { app: 'en-GB', dateFormat: 'weekday', timeFormat: '12h', weekStart: 'monday' },
   privacy: {
     visibility: 'same-exam',
     showProfession: true,
@@ -113,6 +116,11 @@ type SettingsStore = SettingsState & {
   hasSeeded: boolean;
   /** Takes the cookie choices saved in this browser (after hydration, so nothing flickers). */
   loadCookieChoices: () => void;
+  /**
+   * Takes the 12- or 24-hour choice saved in this browser (after hydration, so the server's
+   * page and the first paint match); ignored while preference cookies are off.
+   */
+  loadTimeFormat: () => void;
   reset: () => void;
 };
 
@@ -143,16 +151,42 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     const saved = readCookieChoices();
     if (saved) set({ cookies: saved });
   },
+  loadTimeFormat: () => {
+    if (readCookieChoices()?.preferences === false) return;
+    const saved = readClockFormat();
+    if (!saved) return;
+    setClockFormat(saved);
+    set((state) =>
+      state.language.timeFormat === saved
+        ? state
+        : { language: { ...state.language, timeFormat: saved } },
+    );
+  },
   update: (key, patch) =>
     set((state) => {
       const next = Array.isArray(patch)
         ? patch
         : { ...(state[key] as object), ...(patch as object) };
       // Cookie choices outlive the visit: they're kept in this browser.
-      if (key === 'cookies') writeCookieChoices(next as SettingsState['cookies']);
+      if (key === 'cookies') {
+        const cookies = next as SettingsState['cookies'];
+        writeCookieChoices(cookies);
+        // Preference cookies cover the time format: kept while allowed, forgotten when not.
+        writeClockFormat(cookies.preferences ? state.language.timeFormat : null);
+      }
+      if (key === 'language') {
+        const { timeFormat } = next as SettingsState['language'];
+        // Set before anything redraws, so every time shown uses the new format.
+        setClockFormat(timeFormat);
+        const cookies = readCookieChoices() ?? state.cookies;
+        writeClockFormat(cookies.preferences ? timeFormat : null);
+      }
       return { [key]: next };
     }),
-  reset: () => set({ ...INITIAL_SETTINGS, hasSeeded: false }),
+  reset: () => {
+    setClockFormat(INITIAL_SETTINGS.language.timeFormat);
+    set({ ...INITIAL_SETTINGS, hasSeeded: false });
+  },
 }));
 
 /** Profile completeness: everything but the photo is filled in the sample (90%). */

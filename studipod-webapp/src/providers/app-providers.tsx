@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { Toaster } from '@/components/ui/toast';
 import { InstallPromptCapture } from '@/features/app-prompts/components/install-prompt-capture';
+import { ClockFormatBoundary } from '@/features/settings/components/clock-format-boundary';
 import { createQueryClient } from '@/lib/api/query-client';
 import { useSessionStore } from '@/stores/session-store';
 
@@ -51,7 +52,7 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
     >
       <QueryClientProvider client={queryClient}>
         <InstallPromptCapture />
-        {children}
+        <ClockFormatBoundary>{children}</ClockFormatBoundary>
         {isProduction ? null : <ReactQueryDevtools initialIsOpen={false} />}
         <Toaster />
       </QueryClientProvider>

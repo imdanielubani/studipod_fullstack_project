@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
@@ -23,6 +23,12 @@ const WEEK_STARTS: readonly WeekStart[] = ['monday', 'sunday', 'saturday'];
 /** The example day in the lists: an afternoon, so 24- and 12-hour differ. */
 const EXAMPLE = new Date(2026, 10, 26, 19, 0);
 
+/**
+ * A new time format redraws the page (so every time follows it); this brings focus back to
+ * the choice that was just made.
+ */
+let isTimeFormatJustChanged = false;
+
 /** "Thu 26 Nov 2026", "26/11/2026" or "2026-11-26" for one day. */
 export function formatWith(format: DateFormat, date: Date): string {
   if (format === 'weekday') return formatDay(date, { withYear: true });
@@ -41,15 +47,25 @@ export function LanguageSettings() {
   const toast = useSettingsToast();
   const titleId = useId();
   const timeLabelId = useId();
+  const timeFormatRef = useRef<HTMLDivElement>(null);
   const language = useSettingsStore((state) => state.language);
   const location = useSettingsStore((state) => state.location);
   const update = useSettingsStore((state) => state.update);
   const region = findRegion(findCountry(location.countryCode), location.regionId);
 
   const change = (patch: Partial<typeof language>) => {
+    if (patch.timeFormat && patch.timeFormat !== language.timeFormat) {
+      isTimeFormatJustChanged = true;
+    }
     update('language', patch);
     toast('settings-saved', tc('savedTitle'), tc('savedBody'));
   };
+
+  useEffect(() => {
+    if (!isTimeFormatJustChanged) return;
+    isTimeFormatJustChanged = false;
+    timeFormatRef.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
+  }, []);
 
   return (
     <SettingsCard title={t('title')} subtitle={t('subtitle')} titleId={titleId}>
@@ -93,15 +109,15 @@ export function LanguageSettings() {
         />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div ref={timeFormatRef} className="flex flex-col gap-2">
         <span id={timeLabelId} className="text-body-md font-medium text-fg">
           {t('timeFormat')}
         </span>
         <SegmentedControl<TimeFormat>
           labelledBy={timeLabelId}
           options={[
-            { value: '24h', label: t('time24', { example: '19:00' }) },
-            { value: '12h', label: t('time12', { example: formatClock('19:00') }) },
+            { value: '12h', label: t('time12', { example: formatClock('19:00', '12h') }) },
+            { value: '24h', label: t('time24', { example: formatClock('19:00', '24h') }) },
           ]}
           value={language.timeFormat}
           onChange={(timeFormat) => change({ timeFormat })}
