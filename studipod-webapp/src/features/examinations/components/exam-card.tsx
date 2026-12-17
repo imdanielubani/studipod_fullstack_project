@@ -13,7 +13,10 @@ import { ExamActions } from './exam-actions';
 import { ExamDates } from './exam-dates';
 
 type ExamCardProps = {
-  /** The main exam (the first) has a brand border and a blue book. */
+  /**
+   * The primary exam (the onboarding exam, first in the list) has a brand border, a blue book
+   * and a "Primary exam" badge: people sharing it are listed first in Find partners.
+   */
   exam: MyExam;
   /** Added from the Exam directory since the page loaded: a "New" badge. */
   isNew: boolean;
@@ -60,6 +63,15 @@ export function ExamCard({ exam, isNew, canRemove, now, onRemove }: ExamCardProp
           <h2 id={headingId} className="min-w-0 truncate text-h4 font-semibold text-fg md:text-h3">
             {exam.name}
           </h2>
+          {isPrimary ? (
+            <span
+              title={t('primaryHint')}
+              data-exam-primary
+              className="shrink-0 animate-fade-in rounded-full bg-brand-soft px-2 py-0.5 text-caption font-medium whitespace-nowrap text-link"
+            >
+              {t('primary')}
+            </span>
+          ) : null}
           {isNew ? (
             <span className="animate-pop rounded-full bg-brand-soft px-2 py-0.5 text-caption font-medium text-info-fg">
               {t('new')}

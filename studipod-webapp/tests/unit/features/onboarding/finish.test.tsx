@@ -58,6 +58,7 @@ const MATCHES: readonly PartnerMatch[] = [
     matchKind: 'exact',
     examName: 'Final FRCA',
     categoryName: null,
+    sharedExams: [{ id: 'gb-final-frca', name: 'Final FRCA', primary: true }],
   },
   {
     id: 'p2',
@@ -70,6 +71,11 @@ const MATCHES: readonly PartnerMatch[] = [
     matchKind: 'exact',
     examName: 'Final FRCA',
     categoryName: null,
+    sharedExams: [
+      { id: 'gb-final-frca', name: 'Final FRCA', primary: true },
+      { id: 'gb-primary-frca', name: 'Primary FRCA', primary: false },
+      { id: 'gb-fficm-final', name: 'FFICM Final', primary: false },
+    ],
   },
   {
     id: 'p3',
@@ -82,6 +88,7 @@ const MATCHES: readonly PartnerMatch[] = [
     matchKind: 'exact',
     examName: 'Final FRCA',
     categoryName: null,
+    sharedExams: [],
   },
 ];
 
@@ -196,6 +203,17 @@ describe('AllSetView', () => {
     expect(finish).not.toHaveBeenCalled();
   });
 
+  it('names every exam a suggestion shares, two at most and then how many more', async () => {
+    queryClient.setQueryData(finishKeys.matches, MATCHES);
+    renderView(<AllSetView />);
+
+    const rows = await screen.findAllByRole('listitem');
+    expect(within(rows[0]!).getByText('Also preparing for Final FRCA')).toBeTruthy();
+    expect(
+      within(rows[1]!).getByText('Also preparing for Final FRCA, Primary FRCA and 1 more'),
+    ).toBeTruthy();
+  });
+
   it('names a related exam suggestion and says the list includes related exams', async () => {
     const related: PartnerMatch = {
       id: 'p4',
@@ -208,6 +226,7 @@ describe('AllSetView', () => {
       matchKind: 'category',
       examName: 'Primary FRCA',
       categoryName: 'Anaesthetics',
+      sharedExams: [],
     };
     queryClient.setQueryData(finishKeys.matches, [...MATCHES, related]);
     renderView(<AllSetView />);

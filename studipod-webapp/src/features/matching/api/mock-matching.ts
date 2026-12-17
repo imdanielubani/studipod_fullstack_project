@@ -60,8 +60,19 @@ export type Matchable = {
   match: number;
 };
 
-/** How someone matched the viewer: the viewer's exam, theirs, and whether it's the same one. */
-export type MockMatch = { kind: MatchKind; examId: string; theirExamId: string };
+/**
+ * How someone matched the viewer: the viewer's exam, theirs, whether it's the same one, and
+ * every exam of the viewer's they share (primary first; empty for a related match).
+ */
+export type MockMatch = {
+  kind: MatchKind;
+  examId: string;
+  theirExamId: string;
+  sharedExamIds: readonly string[];
+};
+
+/** The viewer's primary exam in the mock: the onboarding exam, first in My exams. */
+export const MOCK_PRIMARY_EXAM_ID: string = MOCK_EXAMS[0].id;
 
 /**
  * Someone's best match on the viewer's exams (`myExamIds`, or just the chosen one): the same
@@ -69,17 +80,20 @@ export type MockMatch = { kind: MatchKind; examId: string; theirExamId: string }
  * when they match on neither.
  */
 export function matchOf(person: Matchable, myExamIds: readonly string[]): MockMatch | null {
-  for (const exam of person.exams) {
-    if (myExamIds.includes(exam.id)) {
-      return { kind: 'exact', examId: exam.id, theirExamId: exam.id };
-    }
-  }
+  const theirIds = new Set(person.exams.map((exam) => exam.id));
+  // Every shared exam in the viewer's order (primary first), whatever exam was chosen.
+  const sharedExamIds = MOCK_EXAMS.map((exam) => exam.id as string).filter((id) =>
+    theirIds.has(id),
+  );
+  const onChosen = sharedExamIds.filter((id) => myExamIds.includes(id));
+  const named = onChosen.includes(MOCK_PRIMARY_EXAM_ID) ? MOCK_PRIMARY_EXAM_ID : onChosen[0];
+  if (named) return { kind: 'exact', examId: named, theirExamId: named, sharedExamIds };
   if (person.visibility !== 'everyone') return null;
   for (const examId of myExamIds) {
     const category = categoryOf(examId);
     if (!category) continue;
     const related = person.exams.find((exam) => categoryOf(exam.id) === category);
-    if (related) return { kind: 'category', examId, theirExamId: related.id };
+    if (related) return { kind: 'category', examId, theirExamId: related.id, sharedExamIds: [] };
   }
   return null;
 }
@@ -89,24 +103,26 @@ type Matched<T> = { person: T; match: MockMatch };
 const byScore = <T extends Matchable>(a: Matched<T>, b: Matched<T>) =>
   b.person.match - a.person.match || a.person.id.localeCompare(b.person.id);
 
+/** Shared exams before related ones; more shared first; then the viewer's primary exam. */
+function byExams<T extends Matchable>(a: Matched<T>, b: Matched<T>): number {
+  const kind = Number(a.match.kind === 'category') - Number(b.match.kind === 'category');
+  const primary = (entry: Matched<T>) =>
+    Number(entry.match.sharedExamIds.includes(MOCK_PRIMARY_EXAM_ID));
+  return (
+    kind || b.match.sharedExamIds.length - a.match.sharedExamIds.length || primary(b) - primary(a)
+  );
+}
+
 /**
- * Discover's order: exact matches, best first, then related ones. Recommendations (Home):
- * exact at or above the minimum score, related at or above it, exact below, related below.
+ * Discover's order (Best match): exact matches before related ones; more shared exams first,
+ * then the viewer's primary exam, then the score. Recommendations (Home) put people at or
+ * above the minimum score before the rest right after the exams.
  */
 export function orderMatches<T extends Matchable>(
   matched: readonly Matched<T>[],
   recommended: boolean,
 ): Matched<T>[] {
-  const best = [...matched].sort(byScore);
-  const exact = best.filter((entry) => entry.match.kind === 'exact');
-  const related = best.filter((entry) => entry.match.kind === 'category');
-  if (!recommended) return [...exact, ...related];
-  const reaches = (entry: Matched<T>) => entry.person.match >= MOCK_MINIMUM_SCORE;
-  const below = (entry: Matched<T>) => !reaches(entry);
-  return [
-    ...exact.filter(reaches),
-    ...related.filter(reaches),
-    ...exact.filter(below),
-    ...related.filter(below),
-  ];
+  const below = (entry: Matched<T>) =>
+    recommended ? Number(entry.person.match < MOCK_MINIMUM_SCORE) : 0;
+  return [...matched].sort((a, b) => byExams(a, b) || below(a) - below(b) || byScore(a, b));
 }

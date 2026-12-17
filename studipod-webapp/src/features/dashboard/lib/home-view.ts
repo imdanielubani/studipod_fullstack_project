@@ -4,6 +4,8 @@ import type { MyExam } from '@/features/examinations/api';
 import type { GroupSummary } from '@/features/groups/api';
 import type { CandidateCard, MatchKind } from '@/features/matching/api';
 import { toneFor } from '@/features/matching/lib/discover-filters';
+import { partnerPresence } from '@/features/matching/lib/partner-presence';
+import type { PresenceStatus } from '@/lib/presence/presence-status';
 
 import { daysUntil } from './sample-home';
 
@@ -38,6 +40,11 @@ export type HomePartner = {
   reasonsShort?: readonly string[];
   /** A request from you is waiting for their answer. */
   isRequested: boolean;
+  /**
+   * Online, offline (with when last seen) or null when they or you hide it, as Find partners
+   * and Messages show it. Left out by the sample: nothing is shown.
+   */
+  presence?: PresenceStatus;
 };
 
 /**
@@ -74,6 +81,7 @@ export function partnerFromCard(card: CandidateCard, examName: string): HomePart
     match: card.match,
     reasons: card.reasons.map((reason) => reason.text),
     isRequested: card.relation === 'requested',
+    presence: partnerPresence(card),
   };
 }
 

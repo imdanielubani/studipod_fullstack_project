@@ -212,6 +212,7 @@ describe('mock matching', () => {
       kind: 'category',
       examId: 'final-frca',
       theirExamId: 'primary-frca',
+      sharedExamIds: [],
     });
     expect(matchOf(person('b', ['usmle-step-1', 'final-frca']), ['final-frca'])).toMatchObject({
       kind: 'exact',
@@ -238,6 +239,29 @@ describe('mock matching', () => {
     const ids = (recommended: boolean) =>
       orderMatches(matched, recommended).map((entry) => entry.person.id);
     expect(ids(false)).toEqual(['high-exact', 'low-exact', 'high-related']);
-    expect(ids(true)).toEqual(['high-exact', 'high-related', 'low-exact']);
+    // Every shared exam before any related one, on Home too.
+    expect(ids(true)).toEqual(['high-exact', 'low-exact', 'high-related']);
+  });
+
+  it('ranks more shared exams first, then the primary exam, naming the primary when shared', () => {
+    const both = person('both', ['primary-frca', 'final-frca'], 20);
+    const primaryOnly = person('primary-only', ['final-frca'], 40);
+    const otherOnly = person('other-only', ['primary-frca'], 90);
+    const mine = ['final-frca', 'primary-frca'];
+    expect(matchOf(both, mine)).toEqual({
+      kind: 'exact',
+      examId: 'final-frca',
+      theirExamId: 'final-frca',
+      sharedExamIds: ['final-frca', 'primary-frca'],
+    });
+    const matched = [otherOnly, primaryOnly, both].map((entry) => ({
+      person: entry,
+      match: matchOf(entry, mine)!,
+    }));
+    expect(orderMatches(matched, false).map((entry) => entry.person.id)).toEqual([
+      'both',
+      'primary-only',
+      'other-only',
+    ]);
   });
 });

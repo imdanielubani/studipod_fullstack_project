@@ -5,7 +5,8 @@ import { useState } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
-import { Avatar } from '@/features/app-shell/components/avatar';
+import { PersonAvatar } from '@/features/matching/components/partner-bits';
+import { PresenceStatusText } from '@/lib/presence/presence-status-text';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
@@ -143,11 +144,12 @@ function PartnerCard({ partner, isSent, onConnect }: PartnerCardProps) {
   return (
     <li className="flex w-[260px] shrink-0 animate-fade-in snap-start flex-col gap-3 rounded-lg border border-line bg-surface p-4 transition-[border-color,box-shadow] duration-150 ease-out hover:border-line-strong hover:shadow-elevation-sm md:w-auto">
       <div className="flex items-center gap-3">
-        <Avatar
+        <PersonAvatar
           initials={partner.initials}
           tone={partner.tone}
           photoUrl={partner.photoUrl}
           size={44}
+          status={partner.presence ?? null}
         />
         <div className="flex min-w-0 flex-col">
           <p className="truncate text-body-md font-medium text-fg">{partner.name}</p>
@@ -163,6 +165,7 @@ function PartnerCard({ partner, isSent, onConnect }: PartnerCardProps) {
         <span className={cn(PILL, 'bg-success-bg text-success-fg')}>
           {t('match', { percent: partner.match })}
         </span>
+        <PresenceStatusText status={partner.presence ?? null} name={partner.name} />
         {/* A related exam (same category): the first reason names it. */}
         {partner.matchKind === 'category' ? (
           <span className={cn(PILL, 'animate-fade-in bg-info-bg text-info-fg')}>

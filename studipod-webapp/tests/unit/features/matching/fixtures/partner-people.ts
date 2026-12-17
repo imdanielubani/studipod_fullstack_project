@@ -101,6 +101,8 @@ export type SampleSeed = {
   gmtOffset?: number | null;
   localTime?: string;
   isOnline?: boolean;
+  /** Offline: when they were last seen (ISO). */
+  lastSeenAt?: string;
   /** They turned off "Show my online status": never shown online. */
   hidesOnline?: boolean;
   /** Their exam days; SAMPLE_EXAM_DAYS when left out. */
@@ -174,6 +176,8 @@ export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): Candi
     match: seed.match,
     rating: ratingOf(seed.match),
     isOnline: (seed.isOnline ?? false) && !seed.hidesOnline,
+    lastSeenAt: seed.isOnline || seed.hidesOnline ? null : (seed.lastSeenAt ?? null),
+    presenceVisible: !seed.hidesOnline,
     sessions: seed.sessions ?? 12,
     joinedAt: joinedAt(seed.joined ?? 0),
     examId: seed.examId ?? 'final-frca',
@@ -183,6 +187,8 @@ export function sampleCard(seed: SampleSeed, relation: Relation = 'none'): Candi
     theirExamName:
       SAMPLE_EXAMS.find((exam) => exam.id === (seed.examId ?? 'final-frca'))?.name ?? '',
     categoryName: 'Anaesthetics',
+    sharedExams: [{ id: 'final-frca', name: 'Final FRCA', primary: true }],
+    sharedCount: 1,
     reasons: seed.reasons ?? [],
     relation,
   };
@@ -252,6 +258,9 @@ export function requestPerson(seed: SampleSeed): RequestPerson {
     city: card.city,
     gmtOffset: card.gmtOffset,
     match: card.match,
+    isOnline: card.isOnline,
+    lastSeenAt: card.lastSeenAt,
+    presenceVisible: card.presenceVisible,
   };
 }
 
@@ -463,6 +472,9 @@ export function samplePartner(entry: PartnerSeed): Partner {
     ],
     since: entry.since,
     sessions: entry.sessions,
+    isOnline: card.isOnline,
+    lastSeenAt: card.lastSeenAt,
+    presenceVisible: card.presenceVisible,
   };
 }
 

@@ -77,6 +77,10 @@ const matchSchema: z.ZodType<PartnerMatch> = z.object({
   matchKind: z.enum(['exact', 'category']).catch('exact'),
   examName: z.string().catch(''),
   categoryName: z.string().nullable().catch(null),
+  sharedExams: z
+    .array(z.object({ id: z.string(), name: z.string(), primary: z.boolean() }))
+    .catch([])
+    .default([]),
 });
 
 const finishSchema = z.object({ progress: progressSchema, matches: z.array(matchSchema) });

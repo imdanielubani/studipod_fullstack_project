@@ -326,5 +326,13 @@
       "loggingOut": "Logging out…",
       "tryAgain": "Try again"
     }
+  },
+  "Presence": {
+    "online": "Online",
+    "offline": "Offline",
+    "lastSeen": "Last seen {when}",
+    "onlineLabel": "{name} is online",
+    "offlineLabel": "{name} is offline",
+    "lastSeenLabel": "{name} is offline, last seen {when}"
   }
 }

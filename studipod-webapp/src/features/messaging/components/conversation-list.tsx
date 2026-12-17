@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { useMinuteNow, usePresenceWords } from '@/lib/presence/use-presence';
 import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
 
@@ -20,6 +21,7 @@ import {
   isReceivedRequest,
   isUnread,
   presenceOf,
+  presenceTextOf,
   previewOf,
   titleOf,
   type Conversation,
@@ -556,8 +558,12 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
   const hasUnread = isUnread(conversation);
   const count = conversation.unread;
   const preview = previewText(previewOf(conversation));
+  const presence = presenceOf(conversation);
+  // "Online", "Last seen 12 min ago" or "Offline", refreshed every minute; nothing when
+  // hidden (by either of you), blocked, or a group.
+  const status = presenceTextOf(conversation, usePresenceWords(), useMinuteNow());
   const extras = [
-    presenceOf(conversation) === 'online' ? t('online') : null,
+    status,
     count > 0 ? t('unread', { count }) : conversation.isMarkedUnread ? t('markedUnread') : null,
     conversation.isMuted ? t('muted') : null,
   ].filter(Boolean);
@@ -579,12 +585,7 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
         isSelected ? 'bg-brand-soft' : 'hover:bg-subtle active:bg-subtle',
       )}
     >
-      <PresenceAvatar
-        initials={avatar.initials}
-        tone={avatar.tone}
-        size={44}
-        presence={presenceOf(conversation)}
-      />
+      <PresenceAvatar initials={avatar.initials} tone={avatar.tone} size={44} presence={presence} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span
@@ -607,6 +608,20 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
             {conversation.timeLabel}
           </span>
         </span>
+        {status ? (
+          // Tablet and desktop: the status under the name. Phones keep rows compact: the
+          // avatar's dot shows it and the row's label says it.
+          <span
+            aria-hidden
+            data-presence-text={presence}
+            className={cn(
+              'hidden animate-fade-in truncate text-caption md:block',
+              presence === 'online' ? 'text-success-fg' : 'text-fg-tertiary',
+            )}
+          >
+            {status}
+          </span>
+        ) : null}
         <span className="flex items-center gap-2">
           <span
             className={cn(

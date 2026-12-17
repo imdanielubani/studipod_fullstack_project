@@ -56,6 +56,8 @@ function card(id: string, name: string, changes: Partial<CandidateCard> = {}): C
     match: 70,
     rating: 'good',
     isOnline: false,
+    lastSeenAt: null,
+    presenceVisible: true,
     sessions: 0,
     joinedAt: '2026-10-01T00:00:00.000Z',
     examId: 'final-frca',
@@ -64,6 +66,8 @@ function card(id: string, name: string, changes: Partial<CandidateCard> = {}): C
     theirExamId: 'final-frca',
     theirExamName: 'Final FRCA',
     categoryName: null,
+    sharedExams: [],
+    sharedCount: 1,
     reasons: [{ kind: 'check', text: 'Same exam: Final FRCA' }],
     relation: 'none',
     ...changes,
@@ -112,7 +116,7 @@ describe('Recommended partners on Home', () => {
     expect(await screen.findByRole('button', { name: 'Connect with Ifeoma Nwosu' })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Connect with/ })).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Connect with Tom Walker' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Connect with Hannah Lewis' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect with Kwame Mensah' })).toBeTruthy();
     // Chidi Obi is already a partner in the mock.
     expect(screen.queryByText('Chidi Obi')).toBeNull();
   });

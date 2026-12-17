@@ -49,13 +49,18 @@ describe('Last seen', () => {
       },
       NOW,
     );
-    expect(away).toMatchObject({ hasPresence: true, isOnline: false, lastSeen: 'today at 13:00' });
-    // Never seen and not online: nothing to say.
+    expect(away).toMatchObject({
+      hasPresence: true,
+      isOnline: false,
+      lastSeen: 'today at 13:00',
+      lastSeenMs: NOW - 2 * HOUR,
+    });
+    // Shared but never seen and not online: still "Offline", never hidden.
     const never = toMessagesPerson(
       { ...partner, presence: { isOnline: false, lastSeenAt: null } },
       NOW,
     );
-    expect(never.hasPresence).toBe(false);
+    expect(never).toMatchObject({ hasPresence: true, isOnline: false, lastSeenMs: null });
   });
 });
 

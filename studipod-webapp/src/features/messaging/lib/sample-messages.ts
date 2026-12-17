@@ -1,4 +1,5 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
+import { lastSeenOf, type PresenceWords } from '@/lib/presence/presence-status';
 
 import type {
   Attachment,
@@ -45,11 +46,16 @@ export type Person = {
   profession: string;
   city: string;
   isOnline: boolean;
-  /** "yesterday", "2h ago": shown as "Last seen …" when offline. */
+  /** "yesterday", "2h ago": shown as "Last seen …" when offline; empty when not known. */
   lastSeen: string;
   /**
-   * Whether online and last seen are known. The sample shows them; the API doesn't share
-   * presence yet, so live people show their profession and city instead.
+   * When they were last seen (API people), so the words refresh as time passes; the sample's
+   * people have only `lastSeen`. Null or missing: `lastSeen` is used.
+   */
+  lastSeenMs?: number | null;
+  /**
+   * Whether their online status is shared with you (neither of you hides it). Offline and
+   * never seen still shows "Offline"; not shared shows nothing, not even "Offline".
    */
   hasPresence: boolean;
   /** Profile shown by View profile (sample-profiles.ts in sample mode, the API when live). */
@@ -785,6 +791,37 @@ export function presenceOf(conversation: Conversation): PresenceState {
   const avatar = avatarOf(conversation);
   if (!avatar.hasPresence) return null;
   return avatar.isOnline ? 'online' : 'offline';
+}
+
+/**
+ * When someone offline was last seen, in words ("12 min ago", "yesterday at 09:30"), worked
+ * out from the time when known so it stays right as minutes pass; null when not known (they
+ * show as "Offline").
+ */
+export function lastSeenWordsOf(
+  person: Pick<Person, 'lastSeen' | 'lastSeenMs'>,
+  now: number = Date.now(),
+): string | null {
+  if (typeof person.lastSeenMs === 'number') return lastSeenOf(person.lastSeenMs, now);
+  return person.lastSeen || null;
+}
+
+/**
+ * The status words for a one-to-one conversation, the same as Find partners shows them:
+ * "Online", "Last seen 12 min ago" or "Offline"; null when hidden (by either of you),
+ * blocked, or a group.
+ */
+export function presenceTextOf(
+  conversation: Conversation,
+  words: PresenceWords,
+  now: number = Date.now(),
+): string | null {
+  const presence = presenceOf(conversation);
+  if (presence === null) return null;
+  if (presence === 'online') return words.online;
+  const person = conversation.personId ? personOf(conversation.personId) : null;
+  const when = person ? lastSeenWordsOf(person, now) : null;
+  return when ? words.lastSeen(when) : words.offline;
 }
 
 /**

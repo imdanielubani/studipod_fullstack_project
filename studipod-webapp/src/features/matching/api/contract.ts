@@ -83,7 +83,22 @@ export type Reason = { kind: 'check' | 'time'; text: string };
 export const MATCH_KINDS = ['exact', 'category'] as const;
 export type MatchKind = (typeof MATCH_KINDS)[number];
 
-export type CandidateCard = {
+/**
+ * Someone's online status as you may see it, worded like Messages ("Online", "Last seen …",
+ * "Offline"). `presenceVisible` false: they or you hide it, so nothing is shown, not even
+ * "Offline". Older APIs leave the last two out: hidden, with no time.
+ */
+export type PresenceFields = {
+  isOnline: boolean;
+  /** ISO time they were last seen, only while offline; null when unknown or hidden. */
+  lastSeenAt: string | null;
+  presenceVisible: boolean;
+};
+
+/** One exam you both prepare for; `primary` marks your primary (onboarding) exam. */
+export type SharedExam = { id: string; name: string; primary: boolean };
+
+export type CandidateCard = PresenceFields & {
   id: string;
   name: string;
   firstName: string;
@@ -99,12 +114,12 @@ export type CandidateCard = {
   localTime: string;
   match: number;
   rating: Rating;
-  isOnline: boolean;
   sessions: number;
   joinedAt: string;
   /**
-   * The viewer's own exam the match is on: the chosen one, or under "All my exams" the best
-   * one. Requests send it as `examId`.
+   * The viewer's own exam the match is on, the one a request names: the chosen one, or under
+   * "All my exams" their primary exam when shared, else the best shared one. Requests send
+   * it as `examId`.
    */
   examId: string;
   /** That exam's name; empty from an older API (look it up in My exams instead). */
@@ -116,7 +131,16 @@ export type CandidateCard = {
   theirExamName: string;
   /** The category of their exam ("Anaesthetics"); null when it has none. */
   categoryName: string | null;
-  /** The exam line first ("Also preparing for…" or "Preparing for a related exam…"). */
+  /**
+   * Every exam you both prepare for, your primary first; empty for a related match. Older
+   * APIs leave it out: then only `examName` is known.
+   */
+  sharedExams: SharedExam[];
+  sharedCount: number;
+  /**
+   * The exam line first ("Also preparing for Final FRCA and Primary FRCA", "… and 2 more",
+   * or "Preparing for a related exam…").
+   */
   reasons: Reason[];
   relation: Relation;
 };
@@ -176,7 +200,8 @@ export type RequestPerson = Pick<
   | 'city'
   | 'gmtOffset'
   | 'match'
->;
+> &
+  PresenceFields;
 
 export type ReceivedRequest = {
   id: string;
@@ -195,7 +220,7 @@ export type SentRequest = {
 
 export type PartnerRequests = { received: ReceivedRequest[]; sent: SentRequest[] };
 
-export type Partner = {
+export type Partner = PresenceFields & {
   /** The other candidate's user id. */
   id: string;
   name: string;

@@ -89,10 +89,41 @@ partners as unavailable. The unit tests bring their own people in
   study days and times (day and morning, afternoon or evening), as picked in onboarding or
   on the [Availability](availability.md) page. People who picked no study days are left out
   while it is on. Saving on Availability refreshes Find partners.
-- "Online" (the dot, the pill, the profile and the "Online now" order) follows Messages: it
-  shows only when both people share their online status (Settings › Privacy). Someone who
-  hides theirs is never shown online and sorts as offline; turning yours off hides everyone
-  else's from you too.
+- **Anyone sharing one exam is listed.** Someone who shares at least one of the candidate's
+  exams is a match, whichever it is; filtering by exam X lists everyone on X. The primary
+  exam is the onboarding exam (first in My exams, which marks it "Primary exam"; it can't be
+  changed). Order (set by the API):
+  - **Best match**: more shared exams first, then the primary exam shared, then the score.
+  - **Online now**, **Most sessions**, **Newest**: that order first, then the same exam
+    order, then the score.
+  - Related-exam matches always come after every shared-exam match, whatever the sort.
+  - Home and onboarding suggestions: the same exam order, then the minimum score, then the
+    score.
+  - The development mock orders the same way (`orderMatches` in `api/mock-matching.ts`).
+- **Every shared exam is named.** Cards carry `sharedExams` (`{id, name, primary}`, the
+  candidate's order) and `sharedCount`, and the exam reason reads "Also preparing for Final
+  FRCA and Primary FRCA", or "… Final FRCA, Primary FRCA and 2 more" beyond two. The exam a
+  request names (`examId`) is the primary exam when shared, otherwise the best shared one.
+  Onboarding's suggestions show the same line (`sharedExamsLine` in
+  `matching/lib/shared-exams.ts`). An older API sends none: `sharedExams: []`, `sharedCount:
+0`.
+- **Online and offline** (the dot, the status, the profile and the "Online now" order)
+  follow Messages: they show only when both people share their online status (Settings ›
+  Privacy). Discover cards, the profile popup, Home's Recommended partners, My partners and
+  both request lists show:
+  - online: a filled green dot and "Online";
+  - offline: a hollow grey ring and "Last seen 2 min ago" / "Last seen today at 13:00" /
+    "Last seen yesterday at 09:15" / "Last seen on Fri" / "Last seen on 4 Nov" (the
+    Messages wording, `lastSeenOf` in `lib/presence/presence-status.ts`), or "Offline" when
+    the time isn't known;
+  - nothing at all when either of them hides it (`presenceVisible: false`).
+    The dot is decorative; screen readers hear "Ifeoma Nwosu is offline, last seen today at
+    13:00" (never colour alone). "Last seen" text refreshes every minute (`useMinuteNow`) and
+    the status itself refreshes with the list. The API sends `isOnline`, `lastSeenAt` (ISO or
+    null) and `presenceVisible` on every person; an older API reads as hidden
+    (`partnerPresence` in `matching/lib/partner-presence.ts`). Someone who hides theirs is
+    never shown online and sorts as offline; turning yours off hides everyone else's from you
+    too. The dot fades and pops in; reduced motion shows it at once.
 - Matching is by exam. Everyone listed shares at least one exam with the candidate, and the
   score uses exam (and exam month), availability overlap, subjects, weak areas and timezone
   (weights 25, 25, 20, 20 and 10 by default, set in Matching › Configuration). The profile
@@ -165,8 +196,9 @@ When nothing matches, the empty state offers to loosen one thing at a time (clea
 search, other countries, any timezone, any schedule, All my exams) with how many
 people each brings back.
 
-Each card: avatar with the online dot, profession, city and timezone (left out when they
-gave none), match and online pills, the exam they matched on (with several exams), why you
+Each card: avatar with the status dot, profession, city and timezone (left out when they
+gave none), the match pill and their status (Online, Last seen …, Offline, or nothing when
+hidden), the exam they matched on (with several exams), why you
 match, usual times and Connect (then "Requested"). Connect asks about that exam. The name
 opens the profile.
 

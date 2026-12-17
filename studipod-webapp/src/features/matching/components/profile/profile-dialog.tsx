@@ -13,10 +13,12 @@ import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
+import { PresenceStatusText } from '@/lib/presence/presence-status-text';
 import { cn } from '@/lib/utilities/cn';
 
 import type { CandidateProfile } from '../../api/contract';
 import { gmtLabel, toneFor } from '../../lib/discover-filters';
+import { partnerPresence } from '../../lib/partner-presence';
 import { PartnerExamList, PersonAvatar, Pill } from '../partner-bits';
 import { CompatibilityPanel } from './compatibility-panel';
 import { ExamDaysCalendar } from './exam-days-calendar';
@@ -227,7 +229,7 @@ function ProfileBody({
           tone={toneFor(profile.id)}
           photoUrl={profile.photoUrl}
           size={72}
-          isOnline={profile.isOnline}
+          status={partnerPresence(profile)}
           className="[&>span:last-child]:size-4"
         />
         <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 md:items-start">
@@ -242,7 +244,12 @@ function ProfileBody({
             <Pill tone="success" className="md:hidden">
               {t('card.match', { percent: profile.match })}
             </Pill>
-            {profile.isOnline ? <Pill tone="success">{t('card.online')}</Pill> : null}
+            <PresenceStatusText
+              status={partnerPresence(profile)}
+              name={profile.name}
+              withDot
+              className="rounded-full bg-subtle px-2 py-0.5"
+            />
             <Pill tone="neutral">
               {profile.exam.date
                 ? t('profile.examBadge', { exam: profile.exam.name, date: profile.exam.date })

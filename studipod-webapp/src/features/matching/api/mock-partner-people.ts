@@ -9,7 +9,13 @@ import type {
   Relation,
   RequestPerson,
 } from './contract';
-import { MOCK_MY_MONTHS, categoryOf, examNameOf, type MockMatch } from './mock-matching';
+import {
+  MOCK_MY_MONTHS,
+  MOCK_PRIMARY_EXAM_ID,
+  categoryOf,
+  examNameOf,
+  type MockMatch,
+} from './mock-matching';
 
 /**
  * Made-up people for the development mock (NEXT_PUBLIC_AUTH_MOCK=true, never in production
@@ -45,6 +51,10 @@ export type MockPerson = {
   weakAreas: readonly string[];
   about: string | null;
   isOnline: boolean;
+  /** When they were last seen; left out: "Offline" with no time. */
+  lastSeenAt?: string;
+  /** They hide their online status: nothing is shown. */
+  hidesPresence?: boolean;
   sessions: number;
   joinedAt: string;
 };
@@ -281,10 +291,17 @@ function reasonsFor(person: MockPerson, match: MockMatch): Reason[] {
   const category = categoryOf(match.theirExamId);
   const theirMonth = person.exams.find((exam) => exam.id === match.theirExamId)?.month ?? null;
   const sameMonth = theirMonth !== null && theirMonth === MOCK_MY_MONTHS[match.examId];
+  const shared = match.sharedExamIds.map(examNameOf);
+  const several =
+    shared.length > 2
+      ? `${shared.slice(0, 2).join(', ')} and ${shared.length - 2} more`
+      : shared.join(' and ');
   const examLine =
     match.kind === 'category'
       ? `Preparing for a related exam: ${theirs}${category ? ` (${category})` : ''}`
-      : `Also preparing for ${theirs}${sameMonth ? ` in ${monthLabel(theirMonth)}` : ''}`;
+      : shared.length > 1
+        ? `Also preparing for ${several}`
+        : `Also preparing for ${theirs}${sameMonth ? ` in ${monthLabel(theirMonth)}` : ''}`;
   return [
     { kind: 'check', text: examLine },
     ...person.reasons.slice(0, 1).map((text): Reason => ({ kind: 'check', text })),
@@ -325,6 +342,18 @@ export function mockRequestPerson(person: MockPerson): RequestPerson {
     city: person.city,
     gmtOffset: person.gmtOffset,
     match: person.match,
+    ...mockPresence(person),
+  };
+}
+
+/** Their status as the API words it: online, last seen, or hidden. */
+function mockPresence(person: MockPerson) {
+  const presenceVisible = !person.hidesPresence;
+  const isOnline = presenceVisible && person.isOnline;
+  return {
+    isOnline,
+    lastSeenAt: presenceVisible && !isOnline ? (person.lastSeenAt ?? null) : null,
+    presenceVisible,
   };
 }
 
@@ -340,7 +369,6 @@ export function mockCard(
     countryLabel: person.countryLabel,
     localTime: localTime(person.gmtOffset, now),
     rating: ratingFor(person.match),
-    isOnline: person.isOnline,
     sessions: person.sessions,
     joinedAt: person.joinedAt,
     examId: match.examId,
@@ -349,6 +377,12 @@ export function mockCard(
     theirExamId: match.theirExamId,
     theirExamName: examNameOf(match.theirExamId),
     categoryName: categoryOf(match.theirExamId),
+    sharedExams: match.sharedExamIds.map((id, index) => ({
+      id,
+      name: examNameOf(id),
+      primary: index === 0 && id === MOCK_PRIMARY_EXAM_ID,
+    })),
+    sharedCount: match.sharedExamIds.length,
     reasons: reasonsFor(person, match),
     relation,
   };

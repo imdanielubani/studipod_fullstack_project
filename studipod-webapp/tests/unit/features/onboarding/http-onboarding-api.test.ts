@@ -124,9 +124,9 @@ describe('createHttpOnboardingApi', () => {
     const result = await api().finish();
     expect(sent(fetch, 0).url).toBe(`${BASE}/onboarding/steps/profession/skip`);
     expect(sent(fetch, 1).url).toBe(`${BASE}/onboarding/restart`);
-    // An older API: an exact match, their exam left empty.
+    // An older API: an exact match, their exam left empty, no shared exams named.
     expect(result.matches).toEqual([
-      { ...match, matchKind: 'exact', examName: '', categoryName: null },
+      { ...match, matchKind: 'exact', examName: '', categoryName: null, sharedExams: [] },
     ]);
     expect(result.progress.isFinished).toBe(true);
   });
@@ -143,6 +143,7 @@ describe('createHttpOnboardingApi', () => {
       matchKind: 'category',
       examName: 'Primary FRCA',
       categoryName: 'Anaesthetics',
+      sharedExams: [],
     };
     serve({
       status: 200,

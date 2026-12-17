@@ -3,7 +3,17 @@
 import { useTranslations } from 'next-intl';
 
 import type { PartnerMatch } from '../../api';
+import { sharedExamsLine } from '@/features/matching/lib/shared-exams';
+
 import { AVATAR_COLOURS, initialsOf } from './finish-data';
+
+/** "Also preparing for Final FRCA and Primary FRCA" (", … and 2 more" beyond two). */
+function SharedExams({ match }: { match: PartnerMatch }) {
+  const t = useTranslations('Onboarding.Finish.AllSet');
+  const line = sharedExamsLine(match.sharedExams.map((exam) => exam.name));
+  if (!line) return null;
+  return <span className="text-caption text-fg-secondary">{t(line.key, line.values)}</span>;
+}
 
 /**
  * Suggested partners (design 10 · All set): one bordered card, a row per partner with an
@@ -35,6 +45,7 @@ export function MatchList({ matches }: { matches: readonly PartnerMatch[] }) {
             <span className="text-caption text-fg-secondary">
               {[match.profession, match.city, match.availability].filter(Boolean).join(' · ')}
             </span>
+            {match.matchKind === 'exact' ? <SharedExams match={match} /> : null}
             {match.matchKind === 'category' && match.examName ? (
               <span className="mt-1 self-start rounded-full bg-info-bg px-2 py-0.5 text-caption font-medium text-info-fg">
                 {match.categoryName

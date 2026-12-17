@@ -1,4 +1,5 @@
 import type { ApiSession } from '@/features/sessions/api';
+import { lastSeenOf } from '@/lib/presence/presence-status';
 import { toneFor } from '@/features/sessions/lib/session-mapper';
 
 import type {
@@ -56,23 +57,8 @@ export function listTimeOf(ms: number, now: number, words: DayWords): string {
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
 }
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-
-/**
- * "Last seen …" words: "just now", "12 min ago", "today at 14:05", "yesterday at 09:30",
- * "on Fri", then "on 4 Nov".
- */
-export function lastSeenOf(ms: number, now: number = Date.now()): string {
-  const ago = Math.max(0, now - ms);
-  if (ago < MINUTE_MS) return 'just now';
-  if (ago < HOUR_MS) return `${Math.floor(ago / MINUTE_MS)} min ago`;
-  const days = daysApart(ms, now);
-  if (days <= 0) return `today at ${clockOf(ms)}`;
-  if (days === 1) return `yesterday at ${clockOf(ms)}`;
-  if (days < 7) return `on ${new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(ms)}`;
-  return `on ${new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms)}`;
-}
+// "Last seen …" words are shared with Find partners (Home, cards, profile, My partners).
+export { lastSeenOf };
 
 /**
  * A partner from the API as the Messages screens show people. Online status shows only when
@@ -80,7 +66,8 @@ export function lastSeenOf(ms: number, now: number = Date.now()): string {
  */
 export function toMessagesPerson(partner: MessagesPerson, now: number = Date.now()): Person {
   const presence = partner.presence;
-  const lastSeenAt = presence?.lastSeenAt ? Date.parse(presence.lastSeenAt) : null;
+  const parsed = presence?.lastSeenAt ? Date.parse(presence.lastSeenAt) : Number.NaN;
+  const lastSeenAt = Number.isNaN(parsed) ? null : parsed;
   return {
     id: partner.id,
     name: partner.fullName,
@@ -91,7 +78,9 @@ export function toMessagesPerson(partner: MessagesPerson, now: number = Date.now
     city: partner.city ?? '',
     isOnline: presence?.isOnline ?? false,
     lastSeen: lastSeenAt === null ? '' : lastSeenOf(lastSeenAt, now),
-    hasPresence: presence !== null && (presence.isOnline || lastSeenAt !== null),
+    lastSeenMs: lastSeenAt,
+    // Shared (neither of you hides it): online, last seen, or "Offline" when never seen.
+    hasPresence: presence !== null,
     profileId: partner.id,
   };
 }

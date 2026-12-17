@@ -6,10 +6,12 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { FULL_STATE } from '@/features/app-shell/components/page-states';
+import { PresenceStatusText } from '@/lib/presence/presence-status-text';
 import { cn } from '@/lib/utilities/cn';
 
 import type { Partner } from '../../api/contract';
 import { toneFor } from '../../lib/discover-filters';
+import { partnerPresence } from '../../lib/partner-presence';
 import { CARD, PartnerExamList, PersonAvatar, Pill } from '../partner-bits';
 import { PartnerActionsMenu, type PartnerAction } from './partner-actions-menu';
 
@@ -150,9 +152,13 @@ function PartnerRow({ partner, onAction }: PartnerRowProps) {
         tone={toneFor(partner.id)}
         photoUrl={partner.photoUrl}
         size={44}
+        status={partnerPresence(partner)}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body-md font-medium text-fg">{partner.name}</p>
+        <p className="flex flex-wrap items-center gap-x-2 text-body-md font-medium text-fg">
+          {partner.name}
+          <PresenceStatusText status={partnerPresence(partner)} name={partner.name} />
+        </p>
         {details ? (
           <p className="text-body-sm text-fg-secondary md:text-caption">{details}</p>
         ) : null}

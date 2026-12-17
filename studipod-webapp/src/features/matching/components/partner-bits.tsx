@@ -6,6 +6,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { ShowMoreButton } from '@/components/ui/show-more-button';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import type { PresenceStatus } from '@/lib/presence/presence-status';
 import { cn } from '@/lib/utilities/cn';
 import { pagedList } from '@/lib/utilities/paged-list';
 
@@ -34,17 +35,34 @@ export function Pill({
   return <span className={cn(PILL, PILL_TONES[tone], className)}>{children}</span>;
 }
 
-type PersonAvatarProps = ComponentProps<typeof Avatar> & { isOnline?: boolean };
+type PersonAvatarProps = ComponentProps<typeof Avatar> & {
+  /** Online dot only (older callers); `status` wins when given. */
+  isOnline?: boolean;
+  /** Online (green dot), offline (hollow grey ring) or null for no dot (hidden status). */
+  status?: PresenceStatus;
+};
 
-/** Initials avatar with the green "online" dot at the bottom right. */
-export function PersonAvatar({ isOnline, className, ...avatarProps }: PersonAvatarProps) {
+/**
+ * Initials avatar with the status dot at the bottom right: filled green online, a hollow grey
+ * ring offline, nothing when their status is hidden. Decorative: the words next to it (or
+ * the row's label) say the status for screen readers.
+ */
+export function PersonAvatar({ isOnline, status, className, ...avatarProps }: PersonAvatarProps) {
+  const state = status === undefined ? (isOnline ? 'online' : null) : (status?.state ?? null);
   return (
     <span className={cn('relative inline-flex shrink-0', className)}>
       <Avatar {...avatarProps} />
-      {isOnline ? (
+      {state ? (
         <span
           aria-hidden
-          className="absolute right-0 bottom-0 size-3 animate-pop rounded-full border-2 border-surface bg-icon-success"
+          data-presence={state}
+          className={cn(
+            'absolute right-0 bottom-0 size-3 animate-pop rounded-full border-2 border-surface',
+            'transition-colors duration-300 ease-out motion-reduce:transition-none',
+            state === 'online'
+              ? 'bg-icon-success'
+              : 'bg-surface shadow-[inset_0_0_0_2px_var(--color-line-strong)]',
+          )}
         />
       ) : null}
     </span>

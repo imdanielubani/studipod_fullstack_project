@@ -42,6 +42,9 @@ const partner = (id: string, name: string, since: string): Partner => ({
   exams: [],
   since,
   sessions: 0,
+  isOnline: false,
+  lastSeenAt: null,
+  presenceVisible: false,
 });
 
 function renderDialog(onStart = vi.fn()) {
@@ -92,5 +95,25 @@ describe('New message › partners without a conversation', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalled());
     expect(onStart).not.toHaveBeenCalled();
     expect(start().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('shows each partner’s status, and nothing for someone who hides it', async () => {
+    partnersApi.listPartners.mockResolvedValue([
+      { ...partner('u-1', 'Amara Okafor', '2026-11-01T09:00:00.000Z'), presenceVisible: true },
+      {
+        ...partner('u-2', 'Chidi Obi', '2026-12-10T09:00:00.000Z'),
+        isOnline: true,
+        presenceVisible: true,
+      },
+      partner('u-3', 'Grace Adeyemi', '2026-10-01T09:00:00.000Z'),
+    ]);
+    renderDialog();
+    expect((await screen.findByRole('radio', { name: /Chidi Obi/ })).textContent).toContain(
+      'Online',
+    );
+    expect(screen.getByRole('radio', { name: /Amara Okafor/ }).textContent).toContain('Offline');
+    const grace = screen.getByRole('radio', { name: /Grace Adeyemi/ }).textContent ?? '';
+    expect(grace).not.toContain('Offline');
+    expect(grace).not.toContain('Online');
   });
 });

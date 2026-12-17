@@ -165,6 +165,7 @@ const bestMatch = (person: MockPerson): MockMatch =>
     kind: 'exact',
     examId: MY_EXAM_IDS[0] ?? '',
     theirExamId: person.exams[0]?.id ?? '',
+    sharedExamIds: [],
   };
 
 function sentView(entry: StoredRequest, person: MockPerson): SentRequest {

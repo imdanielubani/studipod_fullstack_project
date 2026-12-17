@@ -84,6 +84,8 @@ const CARD: CandidateCard = {
   match: 93,
   rating: 'excellent',
   isOnline: false,
+  lastSeenAt: null,
+  presenceVisible: true,
   sessions: 4,
   joinedAt: '2026-10-01T00:00:00.000Z',
   examId: 'gb-final-frca',
@@ -92,6 +94,8 @@ const CARD: CandidateCard = {
   theirExamId: 'gb-final-frca',
   theirExamName: 'Final FRCA',
   categoryName: null,
+  sharedExams: [],
+  sharedCount: 1,
   reasons: [
     { kind: 'check', text: 'Same exam: Final FRCA' },
     { kind: 'time', text: 'Free Tue & Thu evenings' },

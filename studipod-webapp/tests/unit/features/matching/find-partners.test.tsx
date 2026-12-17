@@ -241,15 +241,24 @@ describe('the development mock', () => {
     const api = mock();
     const all = await api.discover(BASE);
     // Exact matches first, then people on a related exam who let everyone find them.
+    // Tom shares both my exams; Ifeoma and Kwame my primary (Final FRCA); Hannah and Priya
+    // my other exam; Amara and Grace are on related exams.
     expect(namesOf(all)).toEqual([
-      'Ifeoma Nwosu',
       'Tom Walker',
-      'Hannah Lewis',
+      'Ifeoma Nwosu',
       'Kwame Mensah',
+      'Hannah Lewis',
       'Priya Sharma',
       'Amara Eze',
       'Grace Adeyemi',
     ]);
+    const tom = all.items.find((item) => item.name === 'Tom Walker');
+    expect(tom).toMatchObject({ examId: 'final-frca', sharedCount: 2 });
+    expect(tom?.sharedExams.map((exam) => [exam.name, exam.primary])).toEqual([
+      ['Final FRCA', true],
+      ['Primary FRCA', false],
+    ]);
+    expect(tom?.reasons[0]?.text).toBe('Also preparing for Final FRCA and Primary FRCA');
     expect(all.items.every((item) => item.examName !== '')).toBe(true);
     // Chidi Obi is a partner: in My partners, never in Discover on any exam.
     expect((await api.listPartners()).map((partner) => partner.name)).toEqual(['Chidi Obi']);
@@ -261,19 +270,19 @@ describe('the development mock', () => {
 
   it('recommends people at or above the minimum score first, then the best of the rest', async () => {
     const page = await mock().discover({ ...BASE, recommended: true, limit: 3 });
-    expect(namesOf(page)).toEqual(['Ifeoma Nwosu', 'Tom Walker', 'Hannah Lewis']);
+    expect(namesOf(page)).toEqual(['Tom Walker', 'Ifeoma Nwosu', 'Kwame Mensah']);
     expect(page.total).toBe(7);
   });
 
-  it('puts related matches at or above the minimum before exact ones below it', async () => {
+  it('puts every shared exam match before any related one, even below the minimum', async () => {
     const page = await mock().discover({ ...BASE, recommended: true });
     expect(namesOf(page)).toEqual([
-      'Ifeoma Nwosu',
       'Tom Walker',
-      'Hannah Lewis',
+      'Ifeoma Nwosu',
       'Kwame Mensah',
-      'Amara Eze',
+      'Hannah Lewis',
       'Priya Sharma',
+      'Amara Eze',
       'Grace Adeyemi',
     ]);
   });
@@ -281,8 +290,8 @@ describe('the development mock', () => {
   it('lists people on the chosen exam, then on exams in the same category', async () => {
     const page = await mock().discover({ ...BASE, examId: 'final-frca' });
     expect(namesOf(page)).toEqual([
-      'Ifeoma Nwosu',
       'Tom Walker',
+      'Ifeoma Nwosu',
       'Kwame Mensah',
       'Amara Eze',
       'Hannah Lewis',

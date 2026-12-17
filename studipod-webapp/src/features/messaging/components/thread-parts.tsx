@@ -8,9 +8,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { newSessionHref } from '@/features/app-shell/lib/navigation';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
+import { useMinuteNow } from '@/lib/presence/use-presence';
 import { cn } from '@/lib/utilities/cn';
 
 import {
+  lastSeenWordsOf,
   memberCountOf,
   personOf,
   presenceOf,
@@ -19,9 +21,14 @@ import {
 } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
 
-/** "Online · Medical doctor · Manchester", "6 members · Chidi Okafor, Sarah Kelly, Rahul Patel and 3 more". */
+/**
+ * "Online · Medical doctor · Manchester", "Last seen 12 min ago · …", "Offline · …" (shared but
+ * never seen), "6 members · Chidi Okafor, Sarah Kelly, Rahul Patel and 3 more". The last seen
+ * time refreshes every minute.
+ */
 export function useConversationStatus(conversation: Conversation) {
   const t = useTranslations('Messages.thread');
+  const now = useMinuteNow();
   if (conversation.group) {
     const members = conversation.group.memberIds;
     const count = memberCountOf(conversation.group);
@@ -48,13 +55,16 @@ export function useConversationStatus(conversation: Conversation) {
     // Online status hidden (by either of you) or unknown: what they do and where.
     return { isOnline: false, line: about, phoneLine: conversation.statusNote ?? about };
   }
-  const short = person.isOnline ? t('onlineShort') : t('lastSeenShort', { when: person.lastSeen });
-  const line =
-    person.profession && person.city
-      ? person.isOnline
-        ? t('online', { profession: person.profession, city: person.city })
-        : t('lastSeen', { when: person.lastSeen, profession: person.profession, city: person.city })
-      : [short, about].filter(Boolean).join(' · ');
+  const when = person.isOnline ? null : lastSeenWordsOf(person, now);
+  let short = t('offlineShort');
+  if (person.isOnline) short = t('onlineShort');
+  else if (when) short = t('lastSeenShort', { when });
+  let line = [short, about].filter(Boolean).join(' · ');
+  if (person.profession && person.city) {
+    const where = { profession: person.profession, city: person.city };
+    if (person.isOnline) line = t('online', where);
+    else line = when ? t('lastSeen', { when, ...where }) : t('offline', where);
+  }
   return {
     isOnline: person.isOnline,
     line,
@@ -123,7 +133,9 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
               data-presence={presence}
               className={cn(
                 'size-2.5 shrink-0 animate-fade-in rounded-full transition-colors duration-300 ease-out motion-reduce:transition-none',
-                presence === 'online' ? 'bg-success-fg' : 'bg-line-strong',
+                presence === 'online'
+                  ? 'bg-success-fg'
+                  : 'border-[1.5px] border-line-strong bg-surface',
               )}
             />
           ) : null}

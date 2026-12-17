@@ -86,9 +86,14 @@ window, so a collapsed or expanded sidebar is handled for free.
   opens without putting the cursor in the message, so the keyboard only appears when they
   tap it. With no suggestions yet (or no exams): "No partner suggestions yet" and Browse
   partners. The suggestions are Discover's unfiltered list over all of the candidate's
-  exams; each asks about the exam it matched on. Order: exact matches at or above the
-  minimum, related-exam matches (same category, people who let everyone find them) at or
-  above it, then exact and related below it. A related match has a blue "Related exam" pill;
+  exams; each asks about the exam it matched on (the primary exam when shared). Order:
+  every shared-exam match before any related-exam match (same category, people who let
+  everyone find them); among shared-exam matches more shared exams first, then the primary
+  exam; then the minimum score, then the score. The first reason names every shared exam
+  ("Also preparing for Final FRCA and Primary FRCA"). Each card shows the person's status
+  next to the match pill, as Find partners does: a filled green dot and "Online", a hollow
+  grey ring and "Last seen …" or "Offline", or nothing when either of them hides it
+  (`HomePartner.presence`). A related match has a blue "Related exam" pill;
   its first reason names their exam and category, and the Connect note names both exams.
 - **Profile completion**: ring, how much is left, and a link to the first missing item
   (tablet and desktop). A missing onboarding step opens that step and returns to setup

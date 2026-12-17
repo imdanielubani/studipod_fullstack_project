@@ -5,10 +5,12 @@ import { useId, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { PresenceStatusText } from '@/lib/presence/presence-status-text';
 import { cn } from '@/lib/utilities/cn';
 
 import type { ReceivedRequest, SentRequest } from '../../api/contract';
 import { gmtLabel, toneFor } from '../../lib/discover-filters';
+import { partnerPresence } from '../../lib/partner-presence';
 import { CARD, PersonAvatar, Pill } from '../partner-bits';
 
 type RequestsViewProps = {
@@ -96,6 +98,7 @@ export function RequestsView({
                     tone={toneFor(request.candidate.id)}
                     photoUrl={request.candidate.photoUrl}
                     size={44}
+                    status={partnerPresence(request.candidate)}
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -107,6 +110,10 @@ export function RequestsView({
                         {ago(request.createdAt)}
                       </span>
                     </p>
+                    <PresenceStatusText
+                      status={partnerPresence(request.candidate)}
+                      name={request.candidate.name}
+                    />
                     <p className="text-caption text-fg-secondary">
                       {request.candidate.gmtOffset === null
                         ? t('detailsNoTimezone', {
@@ -177,9 +184,16 @@ export function RequestsView({
                   tone={toneFor(request.candidate.id)}
                   photoUrl={request.candidate.photoUrl}
                   size={40}
+                  status={partnerPresence(request.candidate)}
                 />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <p className="text-body-md font-medium text-fg">{request.candidate.name}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 text-body-md font-medium text-fg">
+                    {request.candidate.name}
+                    <PresenceStatusText
+                      status={partnerPresence(request.candidate)}
+                      name={request.candidate.name}
+                    />
+                  </p>
                   <p className="text-caption text-fg-tertiary">
                     {t('sentWaiting', { days: daysLeft(request.expiresAt) })}
                   </p>

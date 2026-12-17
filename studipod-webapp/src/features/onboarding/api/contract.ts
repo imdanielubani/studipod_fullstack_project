@@ -237,6 +237,11 @@ export type PartnerMatch = {
   examName: string;
   /** Their exam's category ("Anaesthetics"); null when it has none. */
   categoryName: string | null;
+  /**
+   * Every exam you both prepare for, your primary (onboarding) exam first; empty for a
+   * related match and from an older API.
+   */
+  sharedExams: { id: string; name: string; primary: boolean }[];
 };
 
 // ---------------------------------------------------------------------------------------

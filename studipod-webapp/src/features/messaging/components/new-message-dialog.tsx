@@ -12,6 +12,9 @@ import type { AvatarTone } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import type { Partner } from '@/features/matching/api';
 import { usePartnersList } from '@/features/matching/hooks/use-partners';
+import { partnerPresence } from '@/features/matching/lib/partner-presence';
+import { presenceText, type PresenceWords } from '@/lib/presence/presence-status';
+import { useMinuteNow, usePresenceWords } from '@/lib/presence/use-presence';
 import { cn } from '@/lib/utilities/cn';
 
 import { useLiveMessages } from '../hooks/use-live-messages';
@@ -20,6 +23,7 @@ import {
   PARTNER_IDS,
   personOf,
   presenceOf,
+  presenceTextOf,
   type Conversation,
   type PresenceState,
 } from '../lib/sample-messages';
@@ -51,6 +55,8 @@ type Option = {
   isNewPartner: boolean;
   /** Their online dot, when both of you share it. */
   presence: PresenceState;
+  /** "Online", "Last seen 12 min ago" or "Offline"; null when not shared (or a group). */
+  status: string | null;
 };
 
 /**
@@ -99,10 +105,15 @@ function livePartnerIds(conversations: readonly Conversation[]): string[] {
     .flatMap((entry) => (entry.personId ? [entry.personId] : []));
 }
 
-/** Partners with no conversation yet (or none in the list), the newest connections first. */
+/**
+ * Partners with no conversation yet (or none in the list), the newest connections first,
+ * with their status as My partners shows it (nothing when either of you hides it).
+ */
 function partnersWithoutConversation(
   partners: readonly Partner[],
   conversations: readonly Conversation[],
+  words: PresenceWords,
+  now: number,
 ): Option[] {
   const known = new Set(conversations.flatMap((entry) => (entry.personId ? [entry.personId] : [])));
   return [...partners]
@@ -117,8 +128,13 @@ function partnersWithoutConversation(
       initials: partner.initials,
       tone: 'blue',
       isNewPartner: false,
-      presence: null,
+      ...partnerStatus(partner, words, now),
     }));
+}
+
+function partnerStatus(partner: Partner, words: PresenceWords, now: number) {
+  const status = partnerPresence(partner);
+  return { presence: status?.state ?? null, status: presenceText(status, words, now) };
 }
 
 function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: FormProps) {
@@ -132,6 +148,8 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
   const [selected, setSelected] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const presenceWords = usePresenceWords();
+  const now = useMinuteNow();
 
   const partnerIds = isLive ? livePartnerIds(conversations) : PARTNER_IDS;
   const withConversation: Option[] = partnerIds.flatMap((personId) => {
@@ -151,12 +169,16 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
         tone: person.tone,
         isNewPartner: conversation.isNewPartner,
         presence: presenceOf(conversation),
+        status: presenceTextOf(conversation, presenceWords, now),
       },
     ];
   });
   const partners: Option[] =
     isLive && partnersList.data
-      ? [...withConversation, ...partnersWithoutConversation(partnersList.data, conversations)]
+      ? [
+          ...withConversation,
+          ...partnersWithoutConversation(partnersList.data, conversations, presenceWords, now),
+        ]
       : withConversation;
   const groups: Option[] = conversations.flatMap((conversation) =>
     conversation.group
@@ -171,6 +193,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
             tone: conversation.group.tone,
             isNewPartner: false,
             presence: null,
+            status: null,
           },
         ]
       : [],
@@ -241,7 +264,9 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
               ) : null}
             </span>
             <span className="truncate text-body-sm text-fg-tertiary">
-              {option.isNewPartner ? `${option.detail} · ${t('connectedToday')}` : option.detail}
+              {[option.status, option.detail, option.isNewPartner ? t('connectedToday') : null]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </span>
           {isSelected ? (

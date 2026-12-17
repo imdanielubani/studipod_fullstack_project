@@ -13,6 +13,8 @@
     },
     "showMore": "Show more",
     "new": "New",
+    "primary": "Primary exam",
+    "primaryHint": "Your onboarding exam. People sharing it are listed first in Find partners.",
     "examDay": "Exam day {date}",
     "daysToGo": "{days, plural, one {# day} other {# days}} to go",
     "examMonth": "Sitting in {month}",

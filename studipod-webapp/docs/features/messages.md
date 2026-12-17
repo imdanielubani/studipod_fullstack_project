@@ -57,7 +57,8 @@ conversation's ⋯ keeps it unread until it is opened again; only new messages a
 it's open are read.
 
 A row shows the avatar with the online dot, the name, the time (blue when
-unread), the last message ("You: …", "Chidi: …", "Session invitation · Sun 6 Dec, 14:00")
+unread), on tablet and desktop the status under the name ("Online", "Last seen 12 min ago"
+or "Offline"), the last message ("You: …", "Chidi: …", "Session invitation · Sun 6 Dec, 14:00")
 and the unread count or "New". The Archived view explains that archived chats only notify
 inside Archived (see the privacy decisions).
 
@@ -252,14 +253,24 @@ word, like an email address, doesn't open it.
   conversation's messages, 2 to 100 characters, 20 at a time with Show more messages.
   Conversations still match by name from the list. Choosing an older match loads older
   pages until it shows, then scrolls to it.
-- **Online status**: "Online" or "Last seen …" in the thread header and the dot on the
-  avatar (green online, grey offline; `PresenceAvatar`), only when both people show theirs
+- **Online status**: "Online", "Last seen …" or "Offline" (shared but never seen) in the
+  thread header and the dot on the avatar (filled green online, a hollow grey ring offline,
+  so it never relies on colour alone; `PresenceAvatar`), only when both people show theirs
   (Settings › Privacy & visibility, saved by `PATCH /messages/presence`) and neither blocked
   the other. The dot shows at every size: list rows, search matches, New message, the
   thread header on tablet and desktop, and beside "Online" or "Last seen …" in the phone
   status strip. Blocking someone hides it at once in all three data sources; group chats
   have none. `presence:updated` on the chat
   socket reloads the list.
+- **Offline and last seen** (December 2026): list rows say "Online", "Last seen …" or
+  "Offline" in their label for screen readers and, on tablet and desktop, visibly under the
+  name; phone rows stay compact (the dot plus the label). New message lists the same status
+  before what someone does and where. When the status is hidden (by them or by you) or one
+  of you blocked the other there is no dot and no words at all, not even "Offline". The
+  words come from one shared helper (`src/lib/presence/presence-status.ts`, `lastSeenOf`,
+  `presenceText`, `presenceLabel`), so Messages and Find partners read the same. "Last seen"
+  is worked out from the time (`Person.lastSeenMs`) and refreshes every minute on one shared
+  tick (`useMinuteNow`), which re-renders only the rows and header showing a status.
 - **Typing**: the composer sends `typing` over the chat socket at most every 2 seconds;
   "… is typing" shows for 4 quiet seconds or until their message arrives.
 
@@ -299,7 +310,7 @@ conversations yet, Find partners). The offline banner is the shell's.
 
 ## Motion
 
-Rows and members enter in a stagger; online dots fade in and ease between green and grey;
+Rows and members enter in a stagger; online dots fade in and ease between green and the hollow grey ring (no transition with reduced motion);
 filter badges pop when their count changes; a held row's actions pop in like any popup; new messages rise in (the candidate's pop from the
 corner); badges pop when counts change; reaction chips pop in; a quoted message briefly
 rings when you jump to it; the reply and edit bar rises in above the composer; the @mention list rises in above the message box and its highlight eases between people; the typing dots rise in turn; a message from someone you blocked rises in when you choose Show message; the report popup's details field rises in; menus pop from their

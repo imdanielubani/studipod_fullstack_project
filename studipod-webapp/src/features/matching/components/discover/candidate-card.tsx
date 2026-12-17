@@ -4,11 +4,13 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
+import { PresenceStatusText } from '@/lib/presence/presence-status-text';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
 import type { CandidateCard as CandidateCardData } from '../../api/contract';
 import { gmtLabel, toneFor } from '../../lib/discover-filters';
+import { partnerPresence } from '../../lib/partner-presence';
 import { CARD, PersonAvatar, Pill } from '../partner-bits';
 
 type CandidateCardProps = {
@@ -27,8 +29,9 @@ type CandidateCardProps = {
 };
 
 /**
- * One candidate (design "Partner card"): avatar with the online dot, name, profession, city
- * and timezone, the match and online pills (and "Related exam" for someone on another exam in
+ * One candidate (design "Partner card"): avatar with the status dot, name, profession, city
+ * and timezone, the match pill and their status ("Online", "Last seen 2 hours ago" or
+ * "Offline"; nothing when they or you hide it), "Related exam" for someone on another exam in
  * the same category), the exam they matched on (with several exams, or a related match), why
  * you match (ticks, their exam first) and their usual times (clock), then Connect. The name
  * opens the profile popup; the card lifts on hover.
@@ -46,6 +49,7 @@ export function CandidateCard({
   const relation = candidate.relation;
   const isDone = relation === 'requested' || relation === 'connected';
   const isRelated = candidate.matchKind === 'category';
+  const presence = partnerPresence(candidate);
 
   return (
     <li
@@ -63,7 +67,7 @@ export function CandidateCard({
           tone={toneFor(candidate.id)}
           photoUrl={candidate.photoUrl}
           size={44}
-          isOnline={candidate.isOnline}
+          status={presence}
         />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 id={nameId} className="text-body-md font-medium text-fg">
@@ -96,9 +100,7 @@ export function CandidateCard({
             {t('related')}
           </Pill>
         ) : null}
-        {candidate.isOnline ? (
-          <span className="text-caption font-medium text-success-fg">{t('online')}</span>
-        ) : null}
+        <PresenceStatusText status={presence} name={candidate.name} />
       </div>
 
       {examName ? (

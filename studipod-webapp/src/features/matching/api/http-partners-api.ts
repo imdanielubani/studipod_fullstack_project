@@ -76,6 +76,15 @@ function withTheirExam<
   };
 }
 
+/** Older APIs leave the last seen fields out: status hidden, no time. */
+const presenceFields = {
+  isOnline: z.boolean().default(false),
+  lastSeenAt: isoDate.nullable().catch(null).default(null),
+  presenceVisible: z.boolean().default(false),
+};
+
+const sharedExamSchema = z.object({ id: z.string(), name: z.string(), primary: z.boolean() });
+
 const cardFields = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -90,12 +99,15 @@ const cardFields = z.object({
   localTime: z.string(),
   match: z.number(),
   rating: z.enum(RATINGS),
-  isOnline: z.boolean(),
+  ...presenceFields,
   sessions: z.number().int().nonnegative(),
   joinedAt: isoDate,
   examId: z.string(),
   examName: z.string().default(''),
   ...matchFields,
+  // Older APIs leave them out: only the matched exam is known.
+  sharedExams: z.array(sharedExamSchema).default([]),
+  sharedCount: z.number().int().nonnegative().default(0),
   reasons: z.array(z.object({ kind: z.enum(['check', 'time']), text: z.string() })),
   relation: z.enum(RELATIONS),
 });
@@ -155,6 +167,9 @@ const requestPersonSchema = cardFields.pick({
   city: true,
   gmtOffset: true,
   match: true,
+  isOnline: true,
+  lastSeenAt: true,
+  presenceVisible: true,
 });
 
 export const sentRequestSchema = z.object({
@@ -180,6 +195,7 @@ export const partnerSchema = z.object({
   exams: z.array(personExamSchema).default([]),
   since: isoDate,
   sessions: z.number().int().nonnegative(),
+  ...presenceFields,
 }) satisfies z.ZodType<Partner, unknown>;
 
 const codeOption = z.object({ code: z.string(), label: z.string() });

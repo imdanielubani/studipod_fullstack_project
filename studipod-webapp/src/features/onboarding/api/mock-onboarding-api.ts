@@ -74,6 +74,7 @@ const MATCHES: readonly Omit<PartnerMatch, 'examName'>[] = [
     photoUrl: null,
     matchKind: 'exact',
     categoryName: null,
+    sharedExams: [],
   },
   {
     id: 'p2',
@@ -85,6 +86,7 @@ const MATCHES: readonly Omit<PartnerMatch, 'examName'>[] = [
     photoUrl: null,
     matchKind: 'exact',
     categoryName: null,
+    sharedExams: [],
   },
   {
     id: 'p3',
@@ -96,6 +98,7 @@ const MATCHES: readonly Omit<PartnerMatch, 'examName'>[] = [
     photoUrl: null,
     matchKind: 'exact',
     categoryName: null,
+    sharedExams: [],
   },
 ];
 
@@ -113,6 +116,7 @@ const RELATED_MATCHES: Readonly<Record<string, readonly PartnerMatch[]>> = {
       matchKind: 'category',
       examName: 'Primary FRCA',
       categoryName: 'Anaesthetics',
+      sharedExams: [],
     },
   ],
 };
