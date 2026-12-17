@@ -17,7 +17,7 @@ export type AccountSummary = {
   initials: string;
   photoUrl: string | null;
   roleLabel: string | null;
-  /** "Signed in today at 08:14 · Lagos, NG"; omitted when unknown. */
+  /** "Signed in today at 8:14 AM · Lagos, NG"; omitted when unknown. */
   signInLine: string | null;
 };
 

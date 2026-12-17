@@ -1,6 +1,7 @@
 import { format, isSameYear, isToday, isTomorrow, isYesterday } from 'date-fns';
 
 import type { BadgeTone } from '@/components/ui/badge';
+import { formatClockAt } from '@/lib/clock';
 import { isApiError } from '@/services/http/api-error';
 
 import {
@@ -34,17 +35,17 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
 
-/** "Today, 11:31", "Yesterday, 22:52", "Tomorrow, 04:31", "20 Nov, 22:15" or "20 Nov 2025, 22:15". */
+/** "Today, 11:31 AM", "Yesterday, 10:52 PM", "Tomorrow, 4:31 AM", "20 Nov, 10:15 PM" or "20 Nov 2025, 10:15 PM". */
 export function formatWhen(iso: string): string {
   const date = new Date(iso);
-  const time = format(date, 'HH:mm');
+  const time = formatClockAt(date);
   if (isToday(date)) return `Today, ${time}`;
   if (isYesterday(date)) return `Yesterday, ${time}`;
   if (isTomorrow(date)) return `Tomorrow, ${time}`;
   return `${format(date, isSameYear(date, new Date()) ? 'd MMM' : 'd MMM yyyy')}, ${time}`;
 }
 
-/** formatWhen in a sentence: "today, 11:31". */
+/** formatWhen in a sentence: "today, 11:31 AM". */
 export function formatWhenInSentence(iso: string): string {
   const text = formatWhen(iso);
   return /^(Today|Yesterday|Tomorrow)/.test(text)
@@ -58,8 +59,8 @@ export function formatDay(iso: string): string {
   return format(date, isSameYear(date, new Date()) ? 'd MMM' : 'd MMM yyyy');
 }
 
-/** "09:05". */
-export const formatTime = (iso: string) => format(new Date(iso), 'HH:mm');
+/** "9:05 AM". */
+export const formatTime = (iso: string) => formatClockAt(iso);
 
 /** "22 Nov 2026" for the watermark. */
 export const formatFullDay = (iso: string) => format(new Date(iso), 'd MMM yyyy');
@@ -110,7 +111,7 @@ export function blockTitle(block: Pick<CaseBlock, 'source'>): string {
   return `Blocked from ${BLOCK_SOURCE_LABELS[block.source]}`;
 }
 
-/** "In their conversation · sent with a report · today, 09:12 · unblocked 18 Dec, 10:01". */
+/** "In their conversation · sent with a report · today, 9:12 AM · unblocked 18 Dec, 10:01 AM". */
 export function blockDetail(
   block: Pick<CaseBlock, 'context' | 'group' | 'withReport' | 'createdAt' | 'unblockedAt'>,
 ): string {

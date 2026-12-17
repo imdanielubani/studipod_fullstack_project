@@ -141,13 +141,13 @@ describe('announcement composer helpers', () => {
   it('says when a scheduled one goes', () => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 30);
-    expect(scheduleWhen(today.toISOString())).toBe('Today at 23:30');
+    expect(scheduleWhen(today.toISOString())).toBe('Today at 11:30 PM');
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0);
-    expect(scheduleWhen(tomorrow.toISOString())).toBe('Tomorrow at 09:00');
-    expect(scheduleWhenInline(tomorrow.toISOString())).toBe('tomorrow at 09:00');
+    expect(scheduleWhen(tomorrow.toISOString())).toBe('Tomorrow at 9:00 AM');
+    expect(scheduleWhenInline(tomorrow.toISOString())).toBe('tomorrow at 9:00 AM');
     const later = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3, 9, 0);
     expect(scheduleWhen(later.toISOString())).toMatch(
-      /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+( \d{4})? at 09:00$/,
+      /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]+( \d{4})? at 9:00 AM$/,
     );
     expect(scheduleWhenInline(later.toISOString())).toMatch(/^on [A-Z][a-z]+day /);
   });
@@ -169,7 +169,7 @@ describe('announcement composer helpers', () => {
     expect(isWaiting('2026-12-16T10:05:00.000Z', now)).toBe(true);
     expect(isWaiting('2026-12-16T09:59:00.000Z', now)).toBe(false);
     expect(waitLine('2026-12-16T10:05:00.000Z')).toMatch(
-      /every 10 minutes\. .* at \d\d:\d\d, or schedule it for later\.$/,
+      /every 10 minutes\. .* at \d{1,2}:\d\d [AP]M, or schedule it for later\.$/,
     );
   });
 

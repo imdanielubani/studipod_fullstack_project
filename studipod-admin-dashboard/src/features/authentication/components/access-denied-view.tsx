@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Button, TextButton } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { getPublicLinks } from '@/config/env';
+import { formatClockAt } from '@/lib/clock';
 
 import { loadAuthApi } from '../api';
 import { initialsFromEmail } from '../lib/email';
@@ -45,7 +46,8 @@ function AccessDeniedContent({ denied }: { denied: AccessDeniedState }) {
   const { webAppUrl } = getPublicLinks();
   const [requestState, setRequestState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const copy = COPY[denied.reason];
-  const attemptedAt = format(new Date(denied.attemptedAt), 'd MMM yyyy, HH:mm');
+  const attemptedDate = new Date(denied.attemptedAt);
+  const attemptedAt = `${format(attemptedDate, 'd MMM yyyy')}, ${formatClockAt(attemptedDate)}`;
   const referenceLine = [
     denied.reference ? `Reference ${denied.reference}` : null,
     attemptedAt,

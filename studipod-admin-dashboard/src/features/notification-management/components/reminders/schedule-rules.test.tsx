@@ -58,7 +58,7 @@ describe('RemindersPage › Getting started', () => {
     fireEvent.change(screen.getByLabelText('Send from'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Send the exam countdown' }));
     expect(screen.getByText('2 unsaved changes')).toBeTruthy();
-    expect(screen.getByText('Was 09:00')).toBeTruthy();
+    expect(screen.getByText('Was 9:00 AM')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>

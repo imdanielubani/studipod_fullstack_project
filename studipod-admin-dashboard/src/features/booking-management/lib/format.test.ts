@@ -42,7 +42,7 @@ describe('booking formatting', () => {
   it('formats times in UTC and lengths in words', () => {
     expect(formatSlot('2026-11-26T19:00:00Z', '2026-11-26T20:00:00Z')).toEqual({
       day: 'Thu, 26 Nov 2026',
-      time: '19:00 to 20:00',
+      time: '7:00 PM to 8:00 PM',
     });
     expect(formatMinutes(90)).toBe('1 hour 30 min');
   });

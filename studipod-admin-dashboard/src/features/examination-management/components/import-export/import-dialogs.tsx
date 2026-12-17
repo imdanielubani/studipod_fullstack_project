@@ -4,6 +4,7 @@ import { CircleAlert, FileText, LoaderCircle } from 'lucide-react';
 import { format } from 'date-fns';
 
 import { Button, TextButton } from '@/components/ui/button';
+import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
 import type { ImportRecord } from '../../api/imports';
@@ -323,10 +324,10 @@ export function ImportingDialog({ total, done }: { total: number; done: number }
   );
 }
 
-/** "Imported into Exams by Daniel Ubani on 2 Dec 2026 at 10:14." */
+/** "Imported into Exams by Daniel Ubani on 2 Dec 2026 at 10:14 AM." */
 function importedLine(record: ImportRecord): string {
   const date = new Date(record.importedAt);
-  return `Imported into ${LIST_INFO[record.list].label} by ${record.by.name} on ${format(date, 'd MMM yyyy')} at ${format(date, 'HH:mm')}.`;
+  return `Imported into ${LIST_INFO[record.list].label} by ${record.by.name} on ${format(date, 'd MMM yyyy')} at ${formatClockAt(date)}.`;
 }
 
 /** One past import: totals and the rows that were skipped. */

@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, format, isToday, isYesterday } from 'date-fns';
 
 import type { BadgeTone } from '@/components/ui/badge';
+import { formatClockAt } from '@/lib/clock';
 
 import type { Plan, UserStatus } from '../api/contract';
 
@@ -24,11 +25,11 @@ export const formatDayMonth = (iso: string) => format(new Date(iso), 'd MMMM');
 export const formatLongDay = (iso: string) => format(new Date(iso), 'd MMMM yyyy');
 /** "19 Jun 2026". */
 export const formatDay = (iso: string) => format(new Date(iso), 'd MMM yyyy');
-/** "09:38". */
-export const formatTime = (iso: string) => format(new Date(iso), 'HH:mm');
+/** "9:38 AM". */
+export const formatTime = (iso: string) => formatClockAt(iso);
 
 /**
- * Last active, as in the users table: "Online now", "3 h ago", "Today, 08:57",
+ * Last active, as in the users table: "Online now", "3 h ago", "Today, 8:57 AM",
  * "Yesterday", "3 days ago", "1 week ago", "2 months ago". Null is "Never".
  */
 export function formatLastActive(iso: string | null, isOnline: boolean, now = new Date()): string {
@@ -38,7 +39,7 @@ export function formatLastActive(iso: string | null, isOnline: boolean, now = ne
   const elapsed = now.getTime() - at.getTime();
   if (elapsed < HOUR_MS) return `${Math.max(1, Math.floor(elapsed / MINUTE_MS))} min ago`;
   if (elapsed < 4 * HOUR_MS) return `${Math.floor(elapsed / HOUR_MS)} h ago`;
-  if (isToday(at)) return `Today, ${format(at, 'HH:mm')}`;
+  if (isToday(at)) return `Today, ${formatClockAt(at)}`;
   if (isYesterday(at)) return 'Yesterday';
   const days = differenceInCalendarDays(now, at);
   if (days < DAYS_IN_WEEK) return `${days} days ago`;
@@ -49,11 +50,11 @@ export function formatLastActive(iso: string | null, isOnline: boolean, now = ne
     : `${plural(Math.floor(months / 12), 'year')} ago`;
 }
 
-/** "Today, 09:28" / "Yesterday, 18:02" / "4 Nov 2026" (activity timestamps). */
+/** "Today, 9:28 AM" / "Yesterday, 6:02 PM" / "4 Nov 2026" (activity timestamps). */
 export function formatStamp(iso: string): string {
   const at = new Date(iso);
-  if (isToday(at)) return `Today, ${format(at, 'HH:mm')}`;
-  if (isYesterday(at)) return `Yesterday, ${format(at, 'HH:mm')}`;
+  if (isToday(at)) return `Today, ${formatClockAt(at)}`;
+  if (isYesterday(at)) return `Yesterday, ${formatClockAt(at)}`;
   return format(at, 'd MMM yyyy');
 }
 

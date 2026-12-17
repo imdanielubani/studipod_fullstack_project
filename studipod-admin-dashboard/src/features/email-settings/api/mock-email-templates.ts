@@ -516,7 +516,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
       {
         name: 'when',
         label: 'Date and time',
-        sample: '1 Dec 2026, 10:15 UTC',
+        sample: '1 Dec 2026, 10:15 AM UTC',
       },
     ],
     fields: [
@@ -612,7 +612,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
     ],
     sample: {
       firstName: 'Chiamaka',
-      when: '1 Dec 2026, 10:15 UTC',
+      when: '1 Dec 2026, 10:15 AM UTC',
       scope: 'everywhere',
     },
   },
@@ -1949,7 +1949,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
       {
         name: 'when',
         label: 'Date and time',
-        sample: '2026-12-01 10:15 UTC',
+        sample: '1 Dec 2026, 10:15 AM UTC',
       },
     ],
     fields: [
@@ -2044,7 +2044,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
     ],
     sample: {
       firstName: 'Daniel',
-      when: '2026-12-01 10:15 UTC',
+      when: '1 Dec 2026, 10:15 AM UTC',
       scope: 'everywhere',
     },
   },
@@ -2069,7 +2069,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
       {
         name: 'unlocksAt',
         label: 'Unlocks at',
-        sample: '2026-12-01 10:30 UTC',
+        sample: '1 Dec 2026, 10:30 AM UTC',
       },
       {
         name: 'ipAddress',
@@ -2149,7 +2149,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
     sample: {
       firstName: 'Daniel',
       lockedEmail: 'ada.lovelace@studipod.com',
-      unlocksAt: '2026-12-01 10:30 UTC',
+      unlocksAt: '1 Dec 2026, 10:30 AM UTC',
       ipAddress: '203.0.113.7',
     },
   },
@@ -2284,7 +2284,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
       {
         name: 'attemptAt',
         label: 'Attempt at',
-        sample: '2026-12-01 09:58 UTC',
+        sample: '1 Dec 2026, 9:58 AM UTC',
       },
       {
         name: 'from',
@@ -2365,7 +2365,7 @@ export const MOCK_TEMPLATE_DEFINITIONS: ReadonlyArray<MockTemplateDefinition> = 
       firstName: 'Daniel',
       reporterName: 'Nora Okafor',
       reporterEmail: 'nora.okafor@studipod.com',
-      attemptAt: '2026-12-01 09:58 UTC',
+      attemptAt: '1 Dec 2026, 9:58 AM UTC',
       from: 'Lagos, NG · 203.0.113.7',
     },
   },

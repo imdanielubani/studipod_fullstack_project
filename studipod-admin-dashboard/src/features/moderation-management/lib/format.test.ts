@@ -72,7 +72,7 @@ describe('block alerts', () => {
         createdAt: at,
         unblockedAt: null,
       }),
-    ).toMatch(/^When deleting a message request · 4 Mar 2025, \d\d:\d\d$/);
+    ).toMatch(/^When deleting a message request · 4 Mar 2025, \d{1,2}:\d\d [AP]M$/);
   });
 
   it('notes reports sent with it, the group, and unblocking', () => {
@@ -84,7 +84,7 @@ describe('block alerts', () => {
       unblockedAt: at,
     });
     expect(text).toMatch(
-      /^In study group Final FRCA, Sep 2027 · sent with a report · 4 Mar 2025, \d\d:\d\d · unblocked 4 Mar 2025, \d\d:\d\d$/,
+      /^In study group Final FRCA, Sep 2027 · sent with a report · 4 Mar 2025, \d{1,2}:\d\d [AP]M · unblocked 4 Mar 2025, \d{1,2}:\d\d [AP]M$/,
     );
     expect(
       blockDetail({
@@ -94,7 +94,7 @@ describe('block alerts', () => {
         createdAt: at,
         unblockedAt: null,
       }),
-    ).toMatch(/^4 Mar 2025, \d\d:\d\d$/);
+    ).toMatch(/^4 Mar 2025, \d{1,2}:\d\d [AP]M$/);
   });
 
   it('counts who blocked without naming them', () => {

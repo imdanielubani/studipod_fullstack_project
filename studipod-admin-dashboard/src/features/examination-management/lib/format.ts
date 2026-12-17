@@ -1,4 +1,5 @@
 import { differenceInCalendarDays, format, isToday, isYesterday } from 'date-fns';
+import { formatClockAt } from '@/lib/clock';
 
 import type { DeclineReason } from '../api/contract';
 
@@ -13,15 +14,15 @@ export function plural(count: number, one: string, many = `${one}s`): string {
 /** "12 Nov 2026". */
 export const formatDay = (iso: string) => format(new Date(iso), 'd MMM yyyy');
 
-/** "Today, 09:14", "Yesterday, 17:40" or "30 Nov 2026". */
+/** "Today, 9:14 AM", "Yesterday, 5:40 PM" or "30 Nov 2026". */
 export function formatRecent(iso: string): string {
   const date = new Date(iso);
-  if (isToday(date)) return `Today, ${format(date, 'HH:mm')}`;
-  if (isYesterday(date)) return `Yesterday, ${format(date, 'HH:mm')}`;
+  if (isToday(date)) return `Today, ${formatClockAt(date)}`;
+  if (isYesterday(date)) return `Yesterday, ${formatClockAt(date)}`;
   return formatDay(iso);
 }
 
-/** The same as formatRecent, in a sentence: "today, 09:14". */
+/** The same as formatRecent, in a sentence: "today, 9:14 AM". */
 export function formatRecentInSentence(iso: string): string {
   const text = formatRecent(iso);
   return text.startsWith('Today') || text.startsWith('Yesterday')

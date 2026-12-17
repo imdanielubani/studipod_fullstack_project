@@ -1,6 +1,7 @@
 import { format, isToday, isYesterday } from 'date-fns';
 
 import { initialsFromName } from '@/components/ui/avatar';
+import { formatClockAt } from '@/lib/clock';
 
 import type { Administrator, Session } from '../api/contract';
 
@@ -46,12 +47,12 @@ export function describeAdministrator(administrator: Administrator): Administrat
   };
 }
 
-/** "Signed in today at 08:14 · Lagos, NG" for the account menu footer. */
+/** "Signed in today at 8:14 AM · Lagos, NG" for the account menu footer. */
 export function describeSignIn(signIn: NonNullable<Session['currentSignIn']>): string {
   const at = new Date(signIn.at);
   const day = isToday(at) ? 'today' : isYesterday(at) ? 'yesterday' : `on ${format(at, 'd MMM')}`;
   const where = signIn.location ? ` · ${signIn.location}` : '';
-  return `Signed in ${day} at ${format(at, 'HH:mm')}${where}`;
+  return `Signed in ${day} at ${formatClockAt(at)}${where}`;
 }
 
 /** Time-of-day greeting used on the dashboard header. */

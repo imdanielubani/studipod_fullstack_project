@@ -6,6 +6,7 @@ import {
   isToday,
   isYesterday,
 } from 'date-fns';
+import { formatClockAt } from '@/lib/clock';
 
 const JUST_NOW_MS = 60_000;
 
@@ -30,10 +31,10 @@ export function formatDay(value: string, now: Date = new Date()): string {
   return differenceInCalendarDays(now, date) === 0 ? 'Today' : format(date, 'd MMM yyyy');
 }
 
-/** "Today, 08:14", "Yesterday, 22:41", "Mon 23 Nov, 10:02" or "23 Nov 2025, 10:02". */
+/** "Today, 8:14 AM", "Yesterday, 10:41 PM", "Mon 23 Nov, 10:02 AM" or "23 Nov 2025, 10:02 AM". */
 export function formatDayTime(value: string, now: Date = new Date()): string {
   const date = new Date(value);
-  const time = format(date, 'HH:mm');
+  const time = formatClockAt(date);
   if (isToday(date)) return `Today, ${time}`;
   if (isYesterday(date)) return `Yesterday, ${time}`;
   return isSameYear(date, now)

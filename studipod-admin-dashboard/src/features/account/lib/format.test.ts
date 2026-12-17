@@ -37,10 +37,10 @@ describe('dates and times', () => {
     const today = new Date(real.getFullYear(), real.getMonth(), real.getDate(), 8, 14);
     const yesterday = new Date(today.getTime() - 24 * 60 * 60_000);
     yesterday.setHours(22, 41);
-    expect(formatDayTime(today.toISOString(), real)).toBe('Today, 08:14');
-    expect(formatDayTime(yesterday.toISOString(), real)).toBe('Yesterday, 22:41');
+    expect(formatDayTime(today.toISOString(), real)).toBe('Today, 8:14 AM');
+    expect(formatDayTime(yesterday.toISOString(), real)).toBe('Yesterday, 10:41 PM');
     expect(formatDayTime(new Date(2025, 10, 23, 10, 2).toISOString(), NOW)).toBe(
-      '23 Nov 2025, 10:02',
+      '23 Nov 2025, 10:02 AM',
     );
   });
 

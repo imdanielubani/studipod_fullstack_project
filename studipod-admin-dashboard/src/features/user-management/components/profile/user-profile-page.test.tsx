@@ -359,7 +359,7 @@ describe('UserProfilePage', () => {
 
     expect(await screen.findByText('chiamaka.eze@gmail.com')).toBeTruthy();
     expect(api.confirmAction).toHaveBeenCalledWith('chl_1', '502719');
-    expect(screen.getByText(/^Shown to you until \d{2}:\d{2}\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Shown to you until \d{1,2}:\d\d [AP]M\.$/)).toBeTruthy();
 
     api.getUser.mockResolvedValue(buildProfile());
     fireEvent.click(screen.getByRole('button', { name: 'Hide details' }));

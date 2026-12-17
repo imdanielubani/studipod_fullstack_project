@@ -69,7 +69,7 @@ describe('describeSignIn', () => {
     const at = new Date();
     at.setHours(8, 14, 0, 0);
     expect(describeSignIn({ at: at.toISOString(), location: 'Lagos, NG' })).toBe(
-      'Signed in today at 08:14 · Lagos, NG',
+      'Signed in today at 8:14 AM · Lagos, NG',
     );
   });
 
@@ -77,7 +77,7 @@ describe('describeSignIn', () => {
     const at = new Date();
     at.setHours(9, 5, 0, 0);
     expect(describeSignIn({ at: at.toISOString(), location: null })).toBe(
-      'Signed in today at 09:05',
+      'Signed in today at 9:05 AM',
     );
   });
 });

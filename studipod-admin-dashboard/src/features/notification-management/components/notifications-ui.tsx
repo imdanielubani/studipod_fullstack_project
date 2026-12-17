@@ -84,7 +84,7 @@ export function ReasonField({
   );
 }
 
-/** Label and value lines in a bordered box ("Sent · Today, 09:04"). */
+/** Label and value lines in a bordered box ("Sent · Today, 9:04 AM"). */
 export function DetailList({
   rows,
   label,

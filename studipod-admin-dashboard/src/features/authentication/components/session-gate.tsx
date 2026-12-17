@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
+import { formatClockAt } from '@/lib/clock';
 
 import type { Session } from '../api';
 import { useAuthFlowStore } from '../session/auth-flow-store';
@@ -29,7 +30,7 @@ const MIN_REFRESH_DELAY_MS = 5_000;
 
 function describeLastSignIn(lastSignIn: NonNullable<Session['lastSignIn']>): string {
   const at = new Date(lastSignIn.at);
-  const time = format(at, 'HH:mm');
+  const time = formatClockAt(at);
   const day = isToday(at) ? 'Today' : isYesterday(at) ? 'Yesterday' : format(at, 'd MMM');
   const where = lastSignIn.location ? ` from ${lastSignIn.location}` : '';
   return `${day} at ${time}${where}. Not you? Change your password and tell a Super Admin.`;

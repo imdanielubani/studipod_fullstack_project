@@ -320,7 +320,7 @@ export const setupRuleSchema = z.object({
   /** Days after finishing onboarding (1 to 14, then 2 to 30 and later than the first). */
   availabilityFirstDays: z.number().int(),
   availabilitySecondDays: z.number().int(),
-  /** Day-based notices go from this local hour (7 to 12) until 21:00. */
+  /** Day-based notices go from this local hour (7 to 12) until 9:00 PM. */
   sendAtHour: z.number().int(),
 });
 export type SetupRule = z.infer<typeof setupRuleSchema>;

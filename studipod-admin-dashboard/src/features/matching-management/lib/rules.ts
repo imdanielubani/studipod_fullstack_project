@@ -1,3 +1,4 @@
+import { formatClockAt } from '@/lib/clock';
 import { isApiError } from '@/services/http/api-error';
 
 import {
@@ -220,16 +221,9 @@ export function formatDay(value: string): string {
   }).format(new Date(value));
 }
 
-/** "11 Dec 2026, 14:05" */
+/** "11 Dec 2026, 2:05 PM" */
 export function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  }).format(new Date(value));
+  return `${formatDay(value)}, ${formatClockAt(value, 'UTC')}`;
 }
 
 export const formatCount = (value: number) => value.toLocaleString('en-GB');

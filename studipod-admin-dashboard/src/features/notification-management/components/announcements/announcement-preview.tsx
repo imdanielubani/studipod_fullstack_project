@@ -66,7 +66,7 @@ function PushPreview({ title, body }: { title: string; body: string }) {
     >
       <div className="flex flex-col items-center text-on-sidebar" aria-hidden>
         <Smartphone className="mb-1 size-4" />
-        <span className="text-h2 font-semibold text-white">09:41</span>
+        <span className="text-h2 font-semibold text-white">9:41</span>
       </div>
       <div className="w-full max-w-[22rem] rounded-2xl bg-surface/95 p-3 shadow-elevation-lg">
         <div className="flex items-center gap-2 text-caption text-fg-secondary">

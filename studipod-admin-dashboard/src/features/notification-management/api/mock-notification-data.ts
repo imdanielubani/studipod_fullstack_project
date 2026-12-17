@@ -30,7 +30,7 @@ export const FIELD_LABELS: Record<string, { label: string; example: string }> = 
   firstName: { label: 'first name', example: 'Chiamaka' },
   partnerName: { label: 'partner name', example: 'Rahul Menon' },
   sessionTitle: { label: 'session title', example: 'IELTS Academic speaking' },
-  sessionTime: { label: 'session time', example: 'Thu 18 Dec, 19:00' },
+  sessionTime: { label: 'session time', example: 'Thu 18 Dec, 7:00 PM' },
   sessionLength: { label: 'session length', example: '45 minutes' },
   messagePreview: { label: 'message preview', example: 'Are you free on Thursday evening?' },
   count: { label: 'count', example: '3' },
@@ -969,7 +969,7 @@ export function seedAnnouncements(now: number): Announcement[] {
     {
       id: 'ann_2b47',
       title: 'Planned maintenance on Sunday',
-      body: 'StudiPod will be unavailable from 02:00 to 03:00 UTC this Sunday. Plan your sessions around it.',
+      body: 'StudiPod will be unavailable from 2:00 AM to 3:00 AM UTC this Sunday. Plan your sessions around it.',
       push: false,
       email: true,
       status: 'sent',

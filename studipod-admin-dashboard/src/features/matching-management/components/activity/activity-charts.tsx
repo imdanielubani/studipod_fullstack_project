@@ -3,6 +3,7 @@
 import { TriangleAlert } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
 import type { MatchingActivity } from '../../api/contract';
@@ -17,17 +18,11 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   timeZone: 'UTC',
 });
-const hourFormat = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
 
-/** "12 Dec" for a day, "09:00" for an hour (UTC, like the counts). */
+/** "12 Dec" for a day, "9:00 AM" for an hour (UTC, like the counts). */
 function bucketLabel(date: string, bucket: MatchingActivity['bucket']): string {
   return bucket === 'hour'
-    ? hourFormat.format(new Date(date))
+    ? formatClockAt(date, 'UTC')
     : dayFormat.format(new Date(`${date}T00:00:00Z`));
 }
 
@@ -137,7 +132,7 @@ export function DailyChart({
             </div>
           ))}
         </div>
-        <div className="flex justify-between text-caption text-fg-tertiary">
+        <div className="flex justify-between gap-2 text-caption whitespace-nowrap text-fg-tertiary">
           <span>{first ? dayLabel(first.date) : ''}</span>
           <span className="max-sm:hidden">{middle ? dayLabel(middle.date) : ''}</span>
           <span>{last ? dayLabel(last.date) : ''}</span>

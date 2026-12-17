@@ -71,9 +71,9 @@ describe('notification wording helpers', () => {
     expect(nextStep('invalid-address')).toBe('They must change it when they sign in');
     const at = new Date(2026, 11, 12, 7, 21).toISOString();
     expect(triedLine({ attempts: 3, lastTriedAt: at, createdAt: at })).toBe(
-      '3 times, last at 07:21',
+      '3 times, last at 7:21 AM',
     );
-    expect(triedLine({ attempts: 1, lastTriedAt: null, createdAt: at })).toBe('Once, 07:21');
+    expect(triedLine({ attempts: 1, lastTriedAt: null, createdAt: at })).toBe('Once, 7:21 AM');
   });
 
   it('quotes the request reference when there is one', () => {

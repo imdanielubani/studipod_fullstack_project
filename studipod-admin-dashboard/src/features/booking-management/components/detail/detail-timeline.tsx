@@ -105,7 +105,7 @@ const OUTCOMES: Record<
   pending: { label: 'Waiting for an answer', tone: 'warning' },
 };
 
-/** "19:00" from "19:00 to 20:00". */
+/** "7:00 PM" from "7:00 PM to 8:00 PM". */
 const startOf = (time: string) => time.split(' to ')[0] ?? time;
 
 /** Every new time someone suggested, and what happened to it. */

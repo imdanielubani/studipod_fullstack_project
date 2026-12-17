@@ -5,6 +5,7 @@ import {
   KpiTileSkeleton,
   WidgetSkeleton,
 } from '@/features/dashboard-overview/components/dashboard-widgets';
+import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
 import type { BookingSummary } from '../../api/contract';
@@ -16,15 +17,9 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   timeZone: 'UTC',
 });
-const hourFormat = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
 
 function bucketLabel(at: string, bucket: BookingSummary['range']['bucket']): string {
-  return bucket === 'hour' ? hourFormat.format(new Date(at)) : dayFormat.format(new Date(at));
+  return bucket === 'hour' ? formatClockAt(at, 'UTC') : dayFormat.format(new Date(at));
 }
 
 function tiles({ totals }: BookingSummary) {
@@ -139,7 +134,7 @@ function OutcomesChart({ summary, index }: { summary: BookingSummary; index: num
             );
           })}
         </div>
-        <div className="flex justify-between text-caption text-fg-tertiary">
+        <div className="flex justify-between gap-2 text-caption whitespace-nowrap text-fg-tertiary">
           <span>{first ? label(first.at) : ''}</span>
           <span className="max-sm:hidden">{middle ? label(middle.at) : ''}</span>
           <span>{last ? label(last.at) : ''}</span>

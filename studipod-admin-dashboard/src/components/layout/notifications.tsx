@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { useDismiss } from '@/hooks/use-dismiss';
+import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 
 export type NotificationKind = 'report' | 'payment' | 'access' | 'video' | 'users' | 'resolved';
@@ -55,7 +56,7 @@ const SEVERITY_STYLES: Record<NotificationSeverity, string> = {
 
 type Tab = 'all' | 'action' | 'updates';
 
-/** "23 min ago" and "3 h ago" today, "17:05" yesterday, "20 Nov" before. */
+/** "23 min ago" and "3 h ago" today, "5:05 PM" yesterday, "20 Nov" before. */
 export function formatNotificationTime(createdAt: Date, now: Date): string {
   if (isToday(createdAt)) {
     const minutes = Math.max(0, differenceInMinutes(now, createdAt));
@@ -63,7 +64,7 @@ export function formatNotificationTime(createdAt: Date, now: Date): string {
     if (minutes < 60) return `${minutes} min ago`;
     return `${Math.floor(minutes / 60)} h ago`;
   }
-  if (isYesterday(createdAt)) return format(createdAt, 'HH:mm');
+  if (isYesterday(createdAt)) return formatClockAt(createdAt);
   return format(createdAt, 'd MMM');
 }
 

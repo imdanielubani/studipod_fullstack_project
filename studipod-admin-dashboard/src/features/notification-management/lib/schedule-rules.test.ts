@@ -41,9 +41,9 @@ describe('getting started rule', () => {
         to: '48 hours after sign-up',
       },
       { label: 'Study days reminders', from: 'On', to: 'Off' },
-      { label: 'Sent from', from: '09:00', to: '10:00' },
+      { label: 'Sent from', from: '9:00 AM', to: '10:00 AM' },
     ]);
-    expect(hourLabel(7)).toBe('07:00');
+    expect(hourLabel(7)).toBe('7:00 AM');
   });
 });
 

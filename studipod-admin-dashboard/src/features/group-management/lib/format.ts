@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 
 import type { BadgeTone } from '@/components/ui/badge';
+import { formatClockAt } from '@/lib/clock';
 
 import type {
   GroupAction,
@@ -23,8 +24,8 @@ export function plural(count: number, one: string, many = `${one}s`): string {
 
 /** "19 Jun 2026". */
 export const formatDay = (iso: string) => format(new Date(iso), 'd MMM yyyy');
-/** "19 Jun 2026, 09:38". */
-export const formatDateTime = (iso: string) => format(new Date(iso), 'd MMM yyyy, HH:mm');
+/** "19 Jun 2026, 9:38 AM". */
+export const formatDateTime = (iso: string) => `${formatDay(iso)}, ${formatClockAt(iso)}`;
 
 export const STATUS_LABELS: Record<GroupStatus, string> = {
   active: 'Active',

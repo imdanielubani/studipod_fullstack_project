@@ -61,7 +61,7 @@ describe('formatNotificationTime', () => {
     expect(formatNotificationTime(new Date(now.getTime() - 23 * 60_000), now)).toMatch(
       /^(23 min ago|\d+ h ago)$/,
     );
-    expect(formatNotificationTime(new Date(yesterdayAt(17, 5)), now)).toBe('17:05');
+    expect(formatNotificationTime(new Date(yesterdayAt(17, 5)), now)).toBe('5:05 PM');
   });
 });
 

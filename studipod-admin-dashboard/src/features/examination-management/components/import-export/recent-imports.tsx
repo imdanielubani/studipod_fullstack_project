@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 import { isApiError } from '@/services/http/api-error';
 
@@ -34,7 +35,10 @@ const skippedLine = (record: ImportRecord) =>
     ? null
     : `${record.skipped.length} ${record.skipped.length === 1 ? 'row' : 'rows'} skipped`;
 
-const when = (record: ImportRecord) => format(new Date(record.importedAt), 'd MMM yyyy, HH:mm');
+const when = (record: ImportRecord) => {
+  const date = new Date(record.importedAt);
+  return `${format(date, 'd MMM yyyy')}, ${formatClockAt(date)}`;
+};
 
 function StatusBadge({ record }: { record: ImportRecord }) {
   return record.skipped.length > 0 ? (

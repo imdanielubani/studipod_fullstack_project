@@ -2,6 +2,7 @@ import { format, formatDistanceStrict, isSameDay } from 'date-fns';
 
 import type { HeaderStat } from '@/components/layout/page-header';
 import type { BadgeTone } from '@/components/ui/badge';
+import { formatClockAt } from '@/lib/clock';
 
 import type { DashboardOverview, SupportPriority, SupportTopic } from '../api/contract';
 
@@ -171,10 +172,12 @@ export function age(iso: string, now: Date): string {
   return formatDistanceStrict(date, now, { addSuffix: true });
 }
 
-/** "09:12" today, otherwise "3 Dec, 09:12". */
+/** "9:12 AM" today, otherwise "3 Dec, 9:12 AM". */
 export function clockTime(iso: string, now: Date): string {
   const date = new Date(iso);
-  return isSameDay(date, now) ? format(date, 'HH:mm') : format(date, 'd MMM, HH:mm');
+  return isSameDay(date, now)
+    ? formatClockAt(date)
+    : `${format(date, 'd MMM')}, ${formatClockAt(date)}`;
 }
 
 /** "updated just now", "updated 3 min ago". */

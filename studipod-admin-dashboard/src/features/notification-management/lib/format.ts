@@ -2,6 +2,7 @@ import { format, isSameYear, isToday } from 'date-fns';
 
 import type { BadgeTone } from '@/components/ui/badge';
 import { formatCount, formatWhen, plural } from '@/features/moderation-management/lib/format';
+import { formatClockAt } from '@/lib/clock';
 import { isApiError } from '@/services/http/api-error';
 
 import type {
@@ -111,9 +112,9 @@ const NEXT_STEPS: Record<string, string> = {
 export const nextStep = (reason: string | null) =>
   (reason && NEXT_STEPS[reason]) ?? 'Nothing to do here';
 
-/** "Once, 03:22" or "3 times, last at 07:21". */
+/** "Once, 3:22 AM" or "3 times, last at 7:21 AM". */
 export function triedLine(row: Pick<DeliveryRow, 'attempts' | 'lastTriedAt' | 'createdAt'>) {
-  const time = format(new Date(row.lastTriedAt ?? row.createdAt), 'HH:mm');
+  const time = formatClockAt(row.lastTriedAt ?? row.createdAt);
   if (row.attempts <= 1) return `Once, ${time}`;
   return `${formatCount(row.attempts)} times, last at ${time}`;
 }

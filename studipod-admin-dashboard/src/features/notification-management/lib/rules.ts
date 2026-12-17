@@ -1,3 +1,5 @@
+import { formatClockMinutes } from '@/lib/clock';
+
 import type {
   BillingRule,
   DigestsRule,
@@ -140,7 +142,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 export const hoursAfterLabel = (hours: number) => `${plural(hours, 'hour')} after sign-up`;
 export const daysAfterSignUpLabel = (days: number) => `${plural(days, 'day')} after sign-up`;
 export const daysAfterFinishingLabel = (days: number) => `${plural(days, 'day')} after finishing`;
-export const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+/** "7:00 AM" for the hour 7. */
+export const hourLabel = (hour: number) => formatClockMinutes(hour * 60);
 
 export type SetupProblems = Partial<
   Record<'finishSetupSecondDays' | 'availabilitySecondDays', string>

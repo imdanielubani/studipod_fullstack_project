@@ -1,6 +1,7 @@
 import { addHours, format, isSameYear, isToday, isTomorrow, startOfHour } from 'date-fns';
 
 import { formatTimeZone } from '@/features/account/lib/format';
+import { formatClockAt } from '@/lib/clock';
 
 import {
   ANNOUNCEMENT_LIMITS,
@@ -28,7 +29,7 @@ export type AnnouncementDraft = {
   exams: ReadonlyArray<string>;
   verifiedOnly: boolean;
   sendMode: SendMode;
-  /** "2026-12-18" and "09:30" in the administrator's time zone. */
+  /** "2026-12-18" and "09:30" (form values) in the administrator's time zone. */
   date: string;
   time: string;
 };
@@ -206,16 +207,16 @@ export const people = (count: number) =>
 export const audienceSentence = (audience: AnnouncementAudience, count: number) =>
   `${audienceWords(audience)}: ${people(count)}`;
 
-/** "Today at 14:30", "Tomorrow at 09:00" or "Friday 18 December at 09:00". */
+/** "Today at 2:30 PM", "Tomorrow at 9:00 AM" or "Friday 18 December at 9:00 AM". */
 export function scheduleWhen(iso: string): string {
   const date = new Date(iso);
-  const time = format(date, 'HH:mm');
+  const time = formatClockAt(date);
   if (isToday(date)) return `Today at ${time}`;
   if (isTomorrow(date)) return `Tomorrow at ${time}`;
   return `${format(date, isSameYear(date, new Date()) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy')} at ${time}`;
 }
 
-/** scheduleWhen inside a sentence: "tomorrow at 09:00", "on Friday 18 December at 09:00". */
+/** scheduleWhen inside a sentence: "tomorrow at 9:00 AM", "on Friday 18 December at 9:00 AM". */
 export function scheduleWhenInline(iso: string): string {
   const when = scheduleWhen(iso);
   return /^(Today|Tomorrow) /.test(when)
@@ -245,16 +246,16 @@ export function isWaiting(nextAllowedAt: string | null, now: number): boolean {
   return nextAllowedAt !== null && Date.parse(nextAllowedAt) > now;
 }
 
-/** "You can send the next one at 14:32." while the 10-minute gap runs. */
+/** "You can send the next one at 2:32 PM." while the 10-minute gap runs. */
 export function waitLine(nextAllowedAt: string): string {
-  return `One announcement can go out every 10 minutes. You can send the next one at ${format(new Date(nextAllowedAt), 'HH:mm')}, or schedule it for later.`;
+  return `One announcement can go out every 10 minutes. You can send the next one at ${formatClockAt(nextAllowedAt)}, or schedule it for later.`;
 }
 
-/** "Today, 09:04", "12 Dec, 18:30" or "12 Dec 2025, 18:30". */
+/** "Today, 9:04 AM", "12 Dec, 6:30 PM" or "12 Dec 2025, 6:30 PM". */
 export function announcementWhen(iso: string): string {
   const date = new Date(iso);
-  if (isToday(date)) return `Today, ${format(date, 'HH:mm')}`;
-  return format(date, isSameYear(date, new Date()) ? 'd MMM, HH:mm' : 'd MMM yyyy, HH:mm');
+  if (isToday(date)) return `Today, ${formatClockAt(date)}`;
+  return `${format(date, isSameYear(date, new Date()) ? 'd MMM' : 'd MMM yyyy')}, ${formatClockAt(date)}`;
 }
 
 /** "842 delivered, 391 skipped, 12 failed" for a channel that was used. */

@@ -1,6 +1,5 @@
 'use client';
 
-import { format } from 'date-fns';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
@@ -9,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { notify } from '@/components/ui/toast';
 import { notifyRequestFailure } from '@/features/authentication/lib/feedback';
 import { useDebouncedValue } from '@/features/email-settings/lib/hooks';
+import { formatClockAt } from '@/lib/clock';
 import { isApiError } from '@/services/http/api-error';
 
 import {
@@ -176,7 +176,7 @@ export function AnnouncementsPage() {
     if (isScheduled) {
       setServerProblems({
         schedule: `Another announcement goes out within 10 minutes of that time.${
-          availableAt ? ` The next free time is ${format(new Date(availableAt), 'HH:mm')}.` : ''
+          availableAt ? ` The next free time is ${formatClockAt(availableAt)}.` : ''
         }`,
       });
       setShowProblems(true);

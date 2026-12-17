@@ -1,7 +1,6 @@
 'use client';
 
 import { CloudOff, FolderPlus, ShieldAlert } from 'lucide-react';
-import { format } from 'date-fns';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { PageContent, PageHeader, type HeaderStat } from '@/components/layout/page-header';
@@ -12,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { hasPermission } from '@/config/navigation';
 import { greetingFor } from '@/features/authentication/lib/identity';
 import { useDisplayedSession } from '@/features/authentication/session/displayed-session';
+import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
 import { isApiError } from '@/services/http/api-error';
 
@@ -73,7 +73,7 @@ export function DashboardOverviewPage() {
   if (canView && overview) {
     stats = nowStats(overview);
     badge = isStale ? (
-      <Badge tone="warning">Last updated {format(query.dataUpdatedAt, 'HH:mm')}</Badge>
+      <Badge tone="warning">Last updated {formatClockAt(query.dataUpdatedAt)}</Badge>
     ) : isEmpty ? (
       <Badge tone="neutral">No data yet</Badge>
     ) : (
@@ -159,7 +159,7 @@ function Loaded({
   return (
     <>
       {isStale ? (
-        <Alert tone="warning" title={`These numbers are from ${format(updatedAt, 'HH:mm')}`}>
+        <Alert tone="warning" title={`These numbers are from ${formatClockAt(updatedAt)}`}>
           We’ll update them as soon as the connection is back.
         </Alert>
       ) : null}

@@ -1,4 +1,5 @@
 import type { BadgeTone } from '@/components/ui/badge';
+import { formatClockAt } from '@/lib/clock';
 import { isApiError } from '@/services/http/api-error';
 
 import {
@@ -37,25 +38,19 @@ const shortDayFormat = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   timeZone: 'UTC',
 });
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-  timeZone: 'UTC',
-});
 
 /** "11 Dec 2026" (UTC). */
 export const formatDay = (value: string) => shortDayFormat.format(new Date(value));
 
-/** "11 Dec 2026, 14:05" (UTC). */
+/** "11 Dec 2026, 2:05 PM" (UTC). */
 export const formatDateTime = (value: string) =>
-  `${shortDayFormat.format(new Date(value))}, ${timeFormat.format(new Date(value))}`;
+  `${shortDayFormat.format(new Date(value))}, ${formatClockAt(value, 'UTC')}`;
 
-/** "Thu 26 Nov 2026" and "19:00 to 20:00" (UTC), for a session's slot. */
+/** "Thu 26 Nov 2026" and "7:00 PM to 8:00 PM" (UTC), for a session's slot. */
 export function formatSlot(startsAt: string, endsAt: string): { day: string; time: string } {
   return {
     day: dayFormat.format(new Date(startsAt)),
-    time: `${timeFormat.format(new Date(startsAt))} to ${timeFormat.format(new Date(endsAt))}`,
+    time: `${formatClockAt(startsAt, 'UTC')} to ${formatClockAt(endsAt, 'UTC')}`,
   };
 }
 

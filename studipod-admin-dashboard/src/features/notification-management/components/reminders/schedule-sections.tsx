@@ -31,7 +31,7 @@ import {
 import { RuleSection } from './rule-sections';
 
 const was = (changed: boolean, label: string) =>
-  changed ? `Was ${label.toLowerCase()}` : undefined;
+  changed ? `Was ${label.charAt(0).toLowerCase()}${label.slice(1)}` : undefined;
 
 /** The preset choices plus the saved value, so a value set elsewhere still shows. */
 function numberOptions(presets: readonly number[], current: number, label: (n: number) => string) {
@@ -163,7 +163,7 @@ export function SetupSections({
           {timing('sendAtHour', 'Send from', SEND_AT_HOURS, hourLabel, false)}
         </div>
         <p className="text-body-sm text-fg-secondary">
-          Reminders, new people and the weekly summary go between this hour and 21:00. Quiet hours
+          Reminders, new people and the weekly summary go between this hour and 9:00 PM. Quiet hours
           still hold back push.
         </p>
       </RuleSection>

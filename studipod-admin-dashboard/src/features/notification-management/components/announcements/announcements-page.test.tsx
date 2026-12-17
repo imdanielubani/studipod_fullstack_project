@@ -167,7 +167,7 @@ describe('AnnouncementsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review and schedule' }));
 
     const review = await screen.findByRole('dialog', { name: 'Schedule this announcement?' });
-    expect(within(review).getByText(/at 14:00 \(/)).toBeTruthy();
+    expect(within(review).getByText(/at 2:00 PM \(/)).toBeTruthy();
     fireEvent.click(within(review).getByRole('button', { name: 'Send code' }));
     await screen.findByText(/to confirm scheduling this announcement/);
     enterCode('123456');
