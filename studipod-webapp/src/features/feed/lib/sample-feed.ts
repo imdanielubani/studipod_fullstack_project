@@ -679,8 +679,8 @@ export const DISCOVER_REELS: readonly FeedReel[] = [
     ago: '3 hours ago',
     isNew: true,
     comments: [
-      comment('c1', 'sarah-kelly', 'The cascade trick is so useful, thank you.', '3h', 5),
-      comment('c2', 'rahul-patel', 'Saving this for the viva next month.', '2h', 2),
+      comment('c1', 'sarah-kelly', 'The cascade trick is so useful, thank you.', '2h', 12),
+      comment('c2', 'rahul-patel', 'Saving this for the viva next month.', '1h', 5),
     ],
   },
   {

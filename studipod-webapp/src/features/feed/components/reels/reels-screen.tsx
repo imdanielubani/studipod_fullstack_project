@@ -80,8 +80,7 @@ export function ReelsScreen({ label, onKeyDown, className, children }: ReelsScre
         if (event.key !== 'Tab' && !isOwnedKey(event)) onKeyDown(event);
       }}
       className={cn(
-        'fixed inset-0 z-50 animate-fade-in overflow-hidden bg-[#0b1120] text-white focus:outline-none',
-        'md:bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#1e293b_0%,#0f172a_55%,#0b1120_100%)]',
+        'fixed inset-0 z-50 animate-fade-in overflow-hidden bg-[#0a0d14] text-white focus:outline-none',
         className,
       )}
     >

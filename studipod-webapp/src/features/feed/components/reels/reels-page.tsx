@@ -189,17 +189,23 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
   };
 
   return (
-    <ReelsScreen label={t('screenLabel')} onKeyDown={onKeyDown}>
+    <ReelsScreen
+      label={t('screenLabel')}
+      onKeyDown={onKeyDown}
+      // Desktop: a soft light behind the reel.
+      className="lg:bg-[radial-gradient(1029px_569px_at_50%_50%,#293040_0%,#191f2a_50%,#0a0d14_100%)]"
+    >
       <div className="flex h-full flex-col">
         <ReelsTopBar tab={tab} panelId={panelId} onClose={close} hasSound={isReady} />
-        <div className="relative flex min-h-0 flex-1 justify-center lg:gap-10">
+        <div className="relative flex min-h-0 flex-1 justify-center lg:gap-8">
           <div
             id={panelId}
             role="tabpanel"
             aria-label={tab === 'forYou' ? t('forYou') : t('partners')}
             className={cn(
               'h-full w-full',
-              comments.isMounted && isReady && 'lg:w-[calc((100dvh-124px)*9/16+64px)] lg:flex-none',
+              // The reel, a 24px gap and the 48px actions.
+              comments.isMounted && isReady && 'lg:w-[calc((100dvh-124px)*9/16+72px)] lg:flex-none',
             )}
           >
             {status === 'loading' ? (
@@ -297,7 +303,9 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
           ) : null}
 
           {isReady && !comments.isMounted && reels.length > 1 ? (
-            <div className="absolute top-1/2 right-8 hidden -translate-y-1/2 flex-col gap-4 lg:flex">
+            <div // Centred on the whole screen (this area starts under the 62px top bar).
+              className="absolute top-[calc(50%-31px)] right-10 hidden -translate-y-1/2 flex-col gap-4 lg:flex"
+            >
               <ScreenButton
                 label={t('previous')}
                 onClick={() => goTo(index - 1)}
@@ -319,13 +327,21 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
         </div>
 
         {isReady ? (
-          <div className="relative z-30 shrink-0 border-t border-white/10 bg-[#0b1120] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:border-0 md:bg-transparent md:px-6 lg:hidden">
+          <div
+            className={cn(
+              'relative z-30 shrink-0 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden',
+              // With comments open it is the bottom of the white sheet.
+              comments.isMounted
+                ? 'border-t border-line bg-surface'
+                : 'border-t border-white/10 bg-[#0b1120] md:border-0 md:bg-transparent md:px-6',
+            )}
+          >
             <ReelCommentInput
               key={activeReel.id}
               reel={activeReel}
               replyTarget={replyTarget}
               onPosted={() => setReplyTarget(null)}
-              isOnDark
+              isOnDark={!comments.isMounted}
             />
           </div>
         ) : null}
@@ -342,7 +358,11 @@ function activeIndexFrom(scroller: HTMLElement): number {
 
 /** Holds a state card where a reel would be: full screen on phones, a 9:16 card wider up. */
 function StateFrame({ children }: { children: ReactNode }) {
-  return <div className="flex h-full w-full justify-center md:pb-4 lg:pb-[62px]">{children}</div>;
+  return (
+    <div className="flex h-full w-full justify-center md:pt-2.5 md:pb-[84px] lg:pt-0 lg:pb-[62px]">
+      {children}
+    </div>
+  );
 }
 
 /** Stand-in while there is no reel, so the comments hook is always called the same way. */

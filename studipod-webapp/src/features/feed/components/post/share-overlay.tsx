@@ -156,10 +156,10 @@ function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string })
     <form onSubmit={onSubmit} className="flex min-h-0 flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 id={titleId} className="text-h3 font-semibold text-fg">
+          <h2 id={titleId} className="text-h4 font-semibold text-fg md:text-h3">
             {title}
           </h2>
-          <p className="text-body-sm text-fg-secondary">{body}</p>
+          <p className="text-body-sm text-fg-secondary max-md:hidden">{body}</p>
         </div>
         <button
           type="button"
@@ -242,11 +242,11 @@ function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string })
         className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-body-sm text-fg placeholder:text-fg-tertiary focus:border-focus focus:shadow-focus focus:outline-none"
       />
 
-      <div className="flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="flex items-center gap-3 md:justify-between">
         <Button
           variant="secondary"
           size="md"
-          className="h-12 md:h-10"
+          className="h-12 flex-1 md:h-10 md:flex-none"
           onClick={() => {
             void toasts.copyLink(target);
             closeOverlay();
@@ -255,7 +255,12 @@ function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string })
           <ShellIcon name="link" size={16} />
           {t('copyLink')}
         </Button>
-        <Button type="submit" size="md" disabled={picked.size === 0} className="h-12 md:h-10">
+        <Button
+          type="submit"
+          size="md"
+          disabled={picked.size === 0}
+          className="h-12 flex-1 md:h-10 md:flex-none"
+        >
           <ShellIcon name="send" size={16} />
           {t('send', { count: picked.size })}
         </Button>
@@ -279,7 +284,7 @@ export function ShareOverlay() {
       labelledBy={titleId}
       onDismiss={() => closeOverlay()}
       isSheetOnPhone
-      className="md:max-h-[calc(100dvh-48px)] md:w-[480px]"
+      className="md:max-h-[calc(100dvh-48px)] md:w-[520px]"
     >
       {shown ? (
         <ShareForm key={key} target={shown.target} titleId={titleId} />

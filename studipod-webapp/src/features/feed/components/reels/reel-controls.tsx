@@ -79,7 +79,7 @@ export function SoundButton({ isPlain, className }: { isPlain?: boolean; classNa
 }
 
 const RAIL_CIRCLE =
-  'grid size-11 place-items-center rounded-full bg-white/12 transition-[background-color,transform] duration-150 ease-out group-hover/rail:bg-white/20 group-active/rail:scale-95 md:size-12 md:bg-white/10';
+  'grid size-11 place-items-center rounded-full bg-white/12 transition-[background-color,transform] duration-150 ease-out group-hover/rail:bg-white/20 group-active/rail:scale-95 md:bg-white/10 lg:size-12';
 const RAIL_BUTTON = cn(
   'group/rail flex cursor-pointer flex-col items-center gap-1 rounded-full text-caption font-medium text-white',
   ON_DARK_FOCUS,

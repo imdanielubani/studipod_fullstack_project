@@ -50,15 +50,15 @@ export function ReelsTopBar({ tab, panelId, onClose, hasSound }: ReelsTopBarProp
   };
 
   return (
-    <header className="absolute inset-x-0 top-0 z-20 flex h-[62px] shrink-0 items-center px-2 md:relative md:px-4 lg:px-8">
-      <ScreenButton label={t('back')} onClick={onClose} className="size-10 lg:hidden">
+    <header className="absolute inset-x-0 top-0 z-20 flex h-[62px] shrink-0 items-center px-2 md:relative lg:px-8">
+      <ScreenButton label={t('back')} onClick={onClose} className="size-11 lg:hidden">
         <ShellIcon name="chev-left" size={24} />
       </ScreenButton>
       <div
         role="tablist"
         aria-label={t('tabsLabel')}
         onKeyDown={onTabKeyDown}
-        className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-0.5 rounded-full bg-black/45 p-1 backdrop-blur-sm md:bg-black/60"
+        className="absolute top-[33px] left-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1 rounded-full bg-black/45 p-1 backdrop-blur-sm md:bg-black/60 lg:top-1/2"
       >
         {TABS.map((entry, index) => {
           const isSelected = entry === tab;
@@ -75,7 +75,7 @@ export function ReelsTopBar({ tab, panelId, onClose, hasSound }: ReelsTopBarProp
               tabIndex={isSelected ? 0 : -1}
               onClick={() => select(entry)}
               className={cn(
-                'h-8 cursor-pointer rounded-full px-4 text-body-sm font-medium transition-[background-color,color] duration-200 ease-out md:h-7 md:text-caption',
+                'h-[30px] cursor-pointer rounded-full px-4 text-body-sm font-medium transition-[background-color,color] duration-200 ease-out',
                 isSelected ? 'bg-white text-[#0f172a]' : 'text-white hover:bg-white/10',
                 ON_DARK_FOCUS,
               )}
@@ -86,8 +86,12 @@ export function ReelsTopBar({ tab, panelId, onClose, hasSound }: ReelsTopBarProp
         })}
       </div>
       {hasSound ? <SoundButton isPlain className="ml-auto size-10 bg-black/35 md:hidden" /> : null}
-      <ScreenButton label={t('close')} onClick={onClose} className="ml-auto hidden size-10 lg:grid">
-        <ShellIcon name="x" size={22} />
+      <ScreenButton
+        label={t('close')}
+        onClick={onClose}
+        className="absolute top-7 right-10 hidden size-[52px] lg:grid"
+      >
+        <ShellIcon name="x" size={24} />
       </ScreenButton>
     </header>
   );

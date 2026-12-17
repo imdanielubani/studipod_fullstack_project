@@ -65,13 +65,13 @@ export function ReelSlide({
       aria-label={`${t('reelOf', { index: index + 1, total })}, ${t('reelBy', { name: author.name })}`}
       aria-hidden={!isActive || undefined}
       inert={!isActive}
-      className="relative flex h-full snap-start snap-always justify-center md:items-center md:pb-4 lg:pb-[62px]"
+      className="relative flex h-full snap-start snap-always justify-center md:items-center md:pt-2.5 md:pb-[22px] lg:pt-0 lg:pb-[62px]"
     >
-      <div className="relative flex h-full w-full items-end justify-center md:w-auto md:gap-4">
-        {/* Balances the actions on the right so the reel stays centred. */}
+      <div className="relative flex h-full w-full items-end justify-center md:w-auto md:gap-5 lg:gap-6">
+        {/* Desktop: balances the actions so the reel sits in the middle (tablets centre both). */}
         <span
           aria-hidden
-          className={cn('hidden w-12 shrink-0 md:block', isCommentsOpen && 'lg:hidden')}
+          className={cn('hidden w-12 shrink-0 lg:block', isCommentsOpen && 'lg:hidden')}
         />
         <div className="relative h-full w-full overflow-hidden bg-[#1e293b] md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl">
           <Image
@@ -127,7 +127,7 @@ export function ReelSlide({
             hasNoSampleComments={hasNoSampleComments}
             onOpenComments={onOpenComments}
             onOpenOptions={onOpenOptions}
-            className="absolute right-2 bottom-4 md:hidden"
+            className="absolute right-4 bottom-[22px] md:hidden"
           />
         </div>
         <ReelRail
@@ -136,7 +136,7 @@ export function ReelSlide({
           onOpenComments={onOpenComments}
           onOpenOptions={onOpenOptions}
           hasThumbnail={!isPartner}
-          className="hidden w-12 shrink-0 md:flex"
+          className="hidden w-11 shrink-0 md:flex lg:w-12"
         />
       </div>
     </section>
@@ -173,7 +173,7 @@ function ReelRail({
   const author = feedPerson(reel.authorId);
 
   return (
-    <div className={cn('flex-col items-center gap-4 md:gap-3.5', className)}>
+    <div className={cn('flex-col items-center gap-[18px] lg:gap-5', className)}>
       <RailLike isLiked={isLiked} count={count} onToggle={() => toggleLike(reel.id, isLiked)} />
       <RailButton
         icon="comment"
@@ -204,7 +204,7 @@ function ReelRail({
       {hasThumbnail ? (
         <span
           aria-hidden
-          className="relative mt-1 size-8 overflow-hidden rounded-lg border-2 border-white/80"
+          className="relative hidden size-8 overflow-hidden rounded-lg border-2 border-white/80 lg:block"
         >
           <Image src={reel.poster} alt="" fill sizes="32px" className="object-cover" />
         </span>

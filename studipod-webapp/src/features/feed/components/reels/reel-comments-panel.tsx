@@ -53,7 +53,7 @@ export function ReelCommentsPanel({
     <section
       aria-labelledby={titleId}
       className={cn(
-        'absolute inset-x-0 bottom-0 z-30 flex h-[min(455px,62%)] flex-col overflow-hidden rounded-t-3xl bg-surface text-fg shadow-elevation-xl md:h-[min(450px,55%)]',
+        'absolute inset-x-0 bottom-0 z-30 flex h-[min(393px,62%)] flex-col overflow-hidden rounded-t-3xl bg-surface text-fg shadow-elevation-xl md:h-[min(379px,55%)]',
         'lg:static lg:z-auto lg:mb-[62px] lg:h-auto lg:w-[460px] lg:min-w-[320px] lg:shrink lg:rounded-2xl',
         isClosing
           ? 'animate-out duration-200 ease-out fill-mode-forwards slide-out-to-bottom lg:duration-150 lg:fade-out-0 lg:slide-out-to-bottom-0 lg:slide-out-to-right-4'

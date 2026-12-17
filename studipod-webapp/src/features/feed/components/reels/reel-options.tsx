@@ -20,12 +20,12 @@ type ReelOptionsProps = {
 };
 
 const ITEM =
-  'flex h-12 w-full cursor-pointer items-center px-5 text-left text-body-md transition-colors duration-150 ease-out hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none active:bg-subtle md:h-[46px] md:justify-center md:px-4 md:text-center md:text-body-sm';
+  'flex h-[52px] w-full cursor-pointer items-center px-5 text-left text-body-md transition-colors duration-150 ease-out hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none active:bg-subtle md:justify-center md:px-4 md:text-center md:text-body-sm';
 
 /**
  * Reel options (design "Overlay / Reel options"): Report reel in red, Not interested, Copy
- * link, Go to profile and Cancel. A small popup on tablet and desktop, a bottom sheet on
- * phones. Your own reel only offers the link and the profile.
+ * link and Cancel. A small popup on tablet and desktop, a bottom sheet on phones. Your own
+ * reel offers the link and your profile instead.
  */
 export function ReelOptions({ reel, onClose }: ReelOptionsProps) {
   const t = useTranslations('Feed.Reels.Options');
@@ -61,7 +61,7 @@ export function ReelOptions({ reel, onClose }: ReelOptionsProps) {
       labelledBy={titleId}
       onDismiss={onClose}
       isSheetOnPhone
-      className="md:w-[250px] md:rounded-xl"
+      className="md:w-[400px] md:rounded-xl"
       contentClassName="gap-0 px-0 pt-3 md:gap-0 md:p-0"
     >
       <h2 id={titleId} className="sr-only">
@@ -91,11 +91,13 @@ export function ReelOptions({ reel, onClose }: ReelOptionsProps) {
             {t('copyLink')}
           </button>
         </li>
-        <li>
-          <button type="button" onClick={onProfile} className={cn(ITEM, 'text-fg')}>
-            {t('goToProfile')}
-          </button>
-        </li>
+        {isOwn ? (
+          <li>
+            <button type="button" onClick={onProfile} className={cn(ITEM, 'text-fg')}>
+              {t('goToProfile')}
+            </button>
+          </li>
+        ) : null}
         <li>
           <button type="button" data-autofocus onClick={onClose} className={cn(ITEM, 'text-fg')}>
             {t('cancel')}

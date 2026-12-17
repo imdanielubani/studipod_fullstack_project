@@ -51,7 +51,7 @@ function useReportCopy(target: FeedTarget, name: string) {
     case 'comment':
       return { title: t('titleComment'), body: t('bodyComment') };
     case 'reel':
-      return { title: t('titleReel'), body: t('bodyPost', { name }) };
+      return { title: t('titleReel'), body: t('bodyReel') };
     case 'post':
       return { title: t('titlePost'), body: t('bodyPost', { name }) };
   }
@@ -72,7 +72,8 @@ function ReportForm({ target, titleId, bodyId }: FormProps) {
   const name = person?.name ?? '';
   const copy = useReportCopy(target, name);
   const hasDetails = target.type === 'post' || target.type === 'reel';
-  const canBlock = hasDetails && !!person && person.relationship !== 'you';
+  // Reels report without a block option (design "Report reel").
+  const canBlock = target.type === 'post' && !!person && person.relationship !== 'you';
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -194,7 +195,7 @@ export function ReportOverlay() {
       describedBy={bodyId}
       onDismiss={() => closeOverlay()}
       isSheetOnPhone
-      className="md:max-h-[calc(100dvh-48px)] md:w-[460px]"
+      className="md:max-h-[calc(100dvh-48px)] md:w-[520px]"
     >
       {shown ? (
         <ReportForm key={key} target={shown.target} titleId={titleId} bodyId={bodyId} />

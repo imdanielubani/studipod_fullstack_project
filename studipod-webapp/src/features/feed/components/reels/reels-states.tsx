@@ -9,14 +9,14 @@ import { cn } from '@/lib/utilities/cn';
 
 /** The reel-shaped card the states sit in: full screen on phones, 9:16 on wider screens. */
 const STATE_CARD =
-  'relative flex h-full w-full flex-col overflow-hidden bg-white/[0.06] md:aspect-[9/16] md:w-auto md:rounded-2xl md:bg-[#1e293b]/80';
+  'relative flex h-full w-full flex-col overflow-hidden bg-white/[0.06] md:aspect-[9/16] md:w-auto md:rounded-2xl';
 
 /** A soft bar on the dark background that shimmers every 1.6s (still under reduced motion). */
 function DarkBone({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn('block rounded-full bg-white/10 motion-safe:animate-pulse', className)}
+      className={cn('block rounded-full bg-white/[0.14] motion-safe:animate-pulse', className)}
     />
   );
 }
@@ -27,12 +27,11 @@ export function ReelsLoading() {
   return (
     <div role="status" aria-busy="true" className={cn(STATE_CARD, 'animate-fade-in justify-end')}>
       <span className="sr-only">{t('loading')}</span>
-      <span aria-hidden className="absolute inset-0 bg-white/[0.03] motion-safe:animate-pulse" />
-      <div className="relative flex flex-col gap-2.5 p-5 pb-8 md:p-6">
-        <DarkBone className="size-8" />
-        <DarkBone className="h-2.5 w-2/5" />
-        <DarkBone className="h-2.5 w-4/5" />
-        <DarkBone className="h-2.5 w-1/2" />
+      <div className="relative flex flex-col items-start gap-3 px-8 pb-[100px] md:pb-8 lg:px-10">
+        <DarkBone className="size-10" />
+        <DarkBone className="h-3 w-40 lg:w-[180px]" />
+        <DarkBone className="h-2.5 w-80 max-w-full lg:w-[380px]" />
+        <DarkBone className="h-2.5 w-[200px] max-w-full lg:w-[260px]" />
       </div>
     </div>
   );
@@ -53,14 +52,14 @@ export function ReelsMessage({ icon, title, body, action, isAlert }: ReelsMessag
     <div className={cn(STATE_CARD, 'items-center justify-center')}>
       <div
         role={isAlert ? 'alert' : undefined}
-        className="flex max-w-[360px] animate-enter flex-col items-center gap-2 px-8 text-center"
+        className="flex animate-enter flex-col items-center gap-3 px-10 text-center"
       >
-        <span className="mb-2 grid size-11 place-items-center rounded-full bg-white/12 text-white">
-          <ShellIcon name={icon} size={20} />
+        <span className="grid size-14 place-items-center rounded-full bg-white/10 text-white">
+          <ShellIcon name={icon} size={26} />
         </span>
-        <h2 className="text-body-lg font-semibold text-white">{title}</h2>
-        <p className="text-body-sm text-white/70">{body}</p>
-        {action ? <div className="mt-2">{action}</div> : null}
+        <h2 className="text-h4 font-semibold text-white">{title}</h2>
+        <p className="text-body-md text-white/75">{body}</p>
+        {action}
       </div>
     </div>
   );
@@ -75,7 +74,11 @@ export function ReelsStateButton({
   children: ReactNode;
 }) {
   return (
-    <Button size="md" onClick={onClick} className="h-10 bg-[#2563eb] px-5 hover:bg-[#1d4ed8]">
+    <Button
+      size="md"
+      onClick={onClick}
+      className="h-[38px] rounded-[10px] bg-[#2563eb] px-[18px] text-body-sm font-medium hover:bg-[#1d4ed8]"
+    >
       {children}
     </Button>
   );

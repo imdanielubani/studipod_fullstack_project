@@ -135,7 +135,7 @@ export function useSafetyToasts() {
           target.type === 'comment'
             ? t('reportedComment')
             : target.type === 'reel'
-              ? t('reportedReel', { name })
+              ? t('reportedReel')
               : t('reportedPost', { name });
         notify.success({
           id: 'reported',

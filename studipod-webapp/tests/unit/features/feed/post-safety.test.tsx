@@ -346,3 +346,23 @@ describe('post page', () => {
     expect(screen.getByRole('link', { name: 'Back to Feed' }).getAttribute('href')).toBe('/feed');
   });
 });
+
+describe('reel reports', () => {
+  it('reports a reel without naming the poster and without a block option', () => {
+    render(withIntl(<FeedOverlayHost />));
+    openOverlay({ kind: 'report', target: { type: 'reel', id: 'reel-priya' } });
+    const dialog = screen.getByRole('dialog', { name: 'Report this reel' });
+    expect(
+      within(dialog).getByText(/The person who posted it won’t know who reported it/),
+    ).toBeTruthy();
+    expect(within(dialog).queryByLabelText(/Also block/)).toBeNull();
+
+    fireEvent.click(within(dialog).getByLabelText('Spam or advertising'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send report' }));
+
+    expect(useFeedStore.getState().blocked['priya-shah']).toBeFalsy();
+    expect(lastToast().description).toBe(
+      'We’ll review the reel. The person who posted it won’t know it was you.',
+    );
+  });
+});
