@@ -240,17 +240,22 @@ describe('Profile with an API', () => {
     renderLive(<ProfileSettings preview="default" />);
     expect(await screen.findByText('Medical doctor')).toBeTruthy();
     expect(screen.getByText('Health')).toBeTruthy();
-    expect((screen.getByLabelText('Exam') as HTMLInputElement).value).toBe('Final FRCA · Sep 2027');
+    expect(
+      screen
+        .getByRole('link', { name: 'Exam: Final FRCA · Sep 2027. Opens My examinations' })
+        .getAttribute('href'),
+    ).toBe('/my-exams');
     expect(screen.getByText('Your profile is 90% complete')).toBeTruthy();
     expect(screen.queryByText(/Medical doctor in London/)).toBeNull();
   });
 
   it('saves About you with the profession, and session length with the study style', async () => {
     renderLive(<ProfileSettings preview="default" />);
-    const about = await screen.findByLabelText('About you (optional)');
+    const about = await screen.findByLabelText('Bio (optional)');
     fireEvent.change(about, { target: { value: '  Happy to be the examiner.  ' } });
     fireEvent.click(screen.getByRole('radio', { name: '45 min' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Anyone preparing for my exam' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Partner level/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'Anyone preparing for my exam' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(api.saveStep).toHaveBeenCalledTimes(2));
@@ -269,7 +274,7 @@ describe('Profile with an API', () => {
 
   it('refuses HTML in About you before sending anything', async () => {
     renderLive(<ProfileSettings preview="default" />);
-    fireEvent.change(await screen.findByLabelText('About you (optional)'), {
+    fireEvent.change(await screen.findByLabelText('Bio (optional)'), {
       target: { value: '<script>x</script>' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -282,7 +287,7 @@ describe('Profile with an API', () => {
       new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'offline' }),
     );
     renderLive(<ProfileSettings preview="default" />);
-    const about = await screen.findByLabelText('About you (optional)');
+    const about = await screen.findByLabelText('Bio (optional)');
     fireEvent.change(about, { target: { value: 'Kept' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('We couldn’t save your changes')).toBeTruthy();

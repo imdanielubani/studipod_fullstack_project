@@ -2,13 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import { SelectField } from '@/components/ui/select-field';
 import { loadOnboardingApi, type OnboardingProgress } from '@/features/onboarding/api';
 import { CustomLengthDialog } from '@/features/onboarding/components/study-style/custom-length-dialog';
 import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
 import { isApiError } from '@/lib/api/api-error';
+import { useSessionStore } from '@/stores/session-store';
 
 import { useOwnProgress, useSaveAnswers } from '../../hooks/use-own-profile';
 import { detailsOf } from '../../hooks/use-profile-visibility';
@@ -28,9 +29,18 @@ import {
   ExamField,
   PartnerLevelField,
   SessionLengthField,
+  useOpenProfessionsAfterCategory,
   toOptions,
 } from './profile-fields';
-import { LiveProfilePhoto } from './profile-photo-live';
+import {
+  NameField,
+  PlaceField,
+  ProfileFormCard,
+  ProfileShowsCard,
+  StudyDetailsHeading,
+  placeFromSummary,
+} from './profile-extras';
+import { useLiveProfilePhoto } from './profile-photo-live';
 
 const FOREVER = Number.POSITIVE_INFINITY;
 
@@ -105,7 +115,8 @@ function ProfileForm({
   const t = useTranslations('Settings.Profile');
   const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
-  const titleId = useId();
+  const candidate = useSessionStore((state) => state.session?.candidate ?? null);
+  const { completion, photo } = useLiveProfilePhoto(progress);
   const saveAnswers = useSaveAnswers('profile');
   const [savedCategory, setSavedCategory] = useState(catalogue.savedCategoryId);
   const saved = profileDraftOf(progress, savedCategory);
@@ -137,6 +148,10 @@ function ProfileForm({
     hasTriedSave && draft.categoryId && !draft.professionId ? t('professionRequired') : null;
   const languageError =
     hasTriedSave && changed.studyStyle && !draft.studyLanguage ? t('studyLanguageRequired') : null;
+  const professionList = useOpenProfessionsAfterCategory(
+    draft.categoryId,
+    Boolean(professions.data),
+  );
   const set = <K extends keyof ProfileDraft>(key: K, value: ProfileDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
   const categoryLabel =
@@ -187,132 +202,129 @@ function ProfileForm({
     void save();
   };
 
+  const name = candidate ? `${candidate.firstName} ${candidate.lastName}`.trim() : '';
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 md:gap-0">
       {isError ? (
         <SaveErrorBanner onRetry={() => submit()} isRetrying={isSaving} reference={null} />
       ) : null}
 
-      <LiveProfilePhoto progress={progress} titleId={titleId}>
-        <form
-          noValidate
-          aria-labelledby={titleId}
-          onSubmit={submit}
-          className="flex flex-col gap-4 border-t border-line pt-4 md:gap-5 md:pt-5"
-        >
-          <div className="flex flex-col gap-4 @md:flex-row">
-            <SelectField
-              appearance="outline"
-              label={t('category')}
-              placeholder={t('category')}
-              sheetTitle={t('category')}
-              closeLabel={tc('close')}
-              options={toOptions(catalogue.categories)}
-              value={draft.categoryId}
-              onChange={(categoryId) => {
-                if (categoryId === draft.categoryId) return;
-                setDraft((current) => ({ ...current, categoryId, professionId: null }));
-              }}
-              className="@md:flex-1"
-            />
-            <SelectField
-              appearance="outline"
-              label={t('profession')}
-              placeholder={draft.categoryId ? t('professionPlaceholder') : t('categoryFirst')}
-              sheetTitle={t('profession')}
-              closeLabel={tc('close')}
-              search="panel"
-              searchPlaceholder={t('professionSearch')}
-              renderNoResults={(query) => (
-                <p className="px-3 py-2 text-body-sm text-fg-secondary">
-                  {t('noProfessions', { query })}
-                </p>
-              )}
-              options={toOptions(professions.data ?? [])}
-              value={draft.professionId}
-              onChange={(professionId) => set('professionId', professionId)}
-              disabled={!draft.categoryId}
-              error={professionError}
-              className="@md:flex-1"
-            />
-          </div>
-          {draft.categoryId !== saved.categoryId && !draft.professionId && !professionError ? (
-            <p role="status" className="-mt-2 animate-fade-in text-caption text-warning-fg">
-              {t('professionCleared', { category: categoryLabel })}
+      <ProfileFormCard completion={completion} onSubmit={submit}>
+        {photo}
+        <NameField name={name} />
+        <AboutField
+          value={draft.about}
+          onChange={(text) => {
+            set('about', text);
+            setServerAboutIssue(false);
+          }}
+          error={aboutError}
+        />
+        <PlaceField place={placeFromSummary(progress.summaries.location)} />
+
+        <StudyDetailsHeading />
+        <SelectField
+          appearance="outline"
+          label={t('category')}
+          placeholder={t('category')}
+          sheetTitle={t('category')}
+          closeLabel={tc('close')}
+          options={toOptions(catalogue.categories)}
+          value={draft.categoryId}
+          onChange={(categoryId) => {
+            if (categoryId === draft.categoryId) return;
+            setDraft((current) => ({ ...current, categoryId, professionId: null }));
+            professionList.openAfterChange();
+          }}
+        />
+        <SelectField
+          appearance="outline"
+          label={t('profession')}
+          triggerRef={professionList.triggerRef}
+          placeholder={draft.categoryId ? t('professionPlaceholder') : t('categoryFirst')}
+          sheetTitle={t('profession')}
+          closeLabel={tc('close')}
+          search="panel"
+          searchPlaceholder={t('professionSearch')}
+          renderNoResults={(query) => (
+            <p className="px-3 py-2 text-body-sm text-fg-secondary">
+              {t('noProfessions', { query })}
             </p>
-          ) : null}
+          )}
+          options={toOptions(professions.data ?? [])}
+          value={draft.professionId}
+          onChange={(professionId) => set('professionId', professionId)}
+          disabled={!draft.categoryId}
+          error={professionError}
+        />
+        {draft.categoryId !== saved.categoryId && !draft.professionId && !professionError ? (
+          <p role="status" className="-mt-2 animate-fade-in text-caption text-warning-fg">
+            {t('professionCleared', { category: categoryLabel })}
+          </p>
+        ) : null}
+        <SelectField
+          appearance="outline"
+          label={t('education')}
+          placeholder={t('educationPlaceholder')}
+          sheetTitle={t('education')}
+          closeLabel={tc('close')}
+          options={toOptions(catalogue.levels)}
+          value={draft.educationId}
+          onChange={(educationId) => set('educationId', educationId)}
+        />
+        <ExamField label={exam || t('examNone')} />
 
-          <div className="flex flex-col gap-4 @md:flex-row">
-            <SelectField
-              appearance="outline"
-              label={t('education')}
-              placeholder={t('educationPlaceholder')}
-              sheetTitle={t('education')}
-              closeLabel={tc('close')}
-              options={toOptions(catalogue.levels)}
-              value={draft.educationId}
-              onChange={(educationId) => set('educationId', educationId)}
-              className="@md:flex-1"
-            />
-            <ExamField label={exam || t('examNone')} />
-          </div>
+        <SessionLengthField
+          minutes={draft.sessionLength}
+          isCustom={draft.isCustomLength}
+          onPreset={(sessionLength) =>
+            setDraft((current) => ({ ...current, sessionLength, isCustomLength: false }))
+          }
+          onOpenCustom={() => setIsCustomOpen(true)}
+        />
 
-          <AboutField
-            value={draft.about}
-            onChange={(text) => {
-              set('about', text);
-              setServerAboutIssue(false);
-            }}
-            error={aboutError}
+        <div className="flex flex-col gap-4 @md:flex-row">
+          <SelectField
+            appearance="outline"
+            label={t('studyLanguage')}
+            placeholder={t('studyLanguagePlaceholder')}
+            sheetTitle={t('studyLanguage')}
+            closeLabel={tc('close')}
+            options={catalogue.languages.map((language) => ({
+              value: language.code,
+              label: language.name,
+            }))}
+            value={draft.studyLanguage}
+            onChange={(studyLanguage) => set('studyLanguage', studyLanguage)}
+            error={languageError}
+            className="@md:flex-1"
           />
-
-          <SessionLengthField
-            minutes={draft.sessionLength}
-            isCustom={draft.isCustomLength}
-            onPreset={(sessionLength) =>
-              setDraft((current) => ({ ...current, sessionLength, isCustomLength: false }))
-            }
-            onOpenCustom={() => setIsCustomOpen(true)}
+          <PartnerLevelField
+            value={draft.partnerLevel}
+            onChange={(level) => set('partnerLevel', level)}
           />
+        </div>
 
-          <div className="flex flex-col gap-4 @md:flex-row">
-            <SelectField
-              appearance="outline"
-              label={t('studyLanguage')}
-              placeholder={t('studyLanguagePlaceholder')}
-              sheetTitle={t('studyLanguage')}
-              closeLabel={tc('close')}
-              options={catalogue.languages.map((language) => ({
-                value: language.code,
-                label: language.name,
-              }))}
-              value={draft.studyLanguage}
-              onChange={(studyLanguage) => set('studyLanguage', studyLanguage)}
-              error={languageError}
-              className="@md:flex-1"
-            />
-            <PartnerLevelField
-              value={draft.partnerLevel}
-              onChange={(level) => set('partnerLevel', level)}
-            />
-          </div>
+        <ProfileShowsCard />
 
-          <FormActions
-            isSaving={isSaving}
-            isPristine={isPristine}
-            onCancel={() => {
-              setDraft(saved);
-              setHasTriedSave(false);
-              setServerAboutIssue(false);
-              setIsError(false);
-            }}
-          />
-        </form>
-      </LiveProfilePhoto>
+        <FormActions
+          placement="inCard"
+          isSaving={isSaving}
+          isPristine={isPristine}
+          onCancel={() => {
+            setDraft(saved);
+            setHasTriedSave(false);
+            setServerAboutIssue(false);
+            setIsError(false);
+          }}
+        />
+      </ProfileFormCard>
 
       <CustomLengthDialog
         open={isCustomOpen}
-        initialMinutes={draft.isCustomLength ? draft.sessionLength : null}
+        initialMinutes={draft.sessionLength}
+        isSheetOnPhone
         onCancel={() => setIsCustomOpen(false)}
         onSave={(minutes) => {
           setDraft((current) => ({ ...current, sessionLength: minutes, isCustomLength: true }));

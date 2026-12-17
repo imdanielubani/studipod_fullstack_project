@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FieldMessage } from '@/components/ui/field-message';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { TextField } from '@/components/ui/text-field';
+import { SelectField } from '@/components/ui/select-field';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
@@ -34,7 +34,11 @@ export const toOptions = (
     shortLabel: option.shortLabel,
   }));
 
-/** "Your profile is 90% complete" with Add photo, shown until there is a photo. */
+/**
+ * "Your profile is 90% complete" with Add photo, shown until there is a photo (design
+ * "Completion"). Phones: its own blue card, stacked. Tablet and desktop: a white row of the
+ * panel, the percentage in a 56px circle beside the words and the button.
+ */
 export function CompletionCard({
   percent,
   onAddPhoto,
@@ -44,26 +48,16 @@ export function CompletionCard({
 }) {
   const t = useTranslations('Settings.Profile');
   return (
-    <SettingsCard tone="brand" className="animate-enter">
-      <div className="flex flex-col gap-3 @md:flex-row @md:items-center">
-        <div
-          role="img"
-          aria-label={t('completion', { percent })}
-          className="grid size-12 shrink-0 place-items-center rounded-full text-body-sm font-semibold text-link"
-          style={{
-            background: `conic-gradient(var(--color-brand-primary) ${percent * 3.6}deg, var(--color-line) 0deg)`,
-          }}
-        >
-          <span className="grid size-10 place-items-center rounded-full bg-brand-soft" aria-hidden>
-            {t('completion', { percent })}
-          </span>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="text-body-md font-semibold text-fg">{t('completionTitle', { percent })}</p>
+    <SettingsCard tone="brand" className="animate-enter max-md:p-5 md:border-line md:bg-surface">
+      <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-4">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-surface text-body-md font-medium text-link">
+          {t('completion', { percent })}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="text-body-md font-medium text-fg">{t('completionTitle', { percent })}</p>
           <p className="text-body-sm text-fg-secondary">{t('completionBody')}</p>
         </div>
-        <Button size="md" onClick={onAddPhoto} className="gap-1.5 self-start @md:self-center">
-          <ShellIcon name="plus" size={16} />
+        <Button size="sm" onClick={onAddPhoto} className="shrink-0">
           {t('addPhoto')}
         </Button>
       </div>
@@ -71,7 +65,7 @@ export function CompletionCard({
   );
 }
 
-/** "About you": plain text with a character count; the error shows under it. */
+/** "Bio (optional)": plain text with a character count under it; an error shows above the count. */
 export function AboutField({
   value,
   onChange,
@@ -86,7 +80,7 @@ export function AboutField({
   const countId = useId();
   const errorId = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-body-md font-medium text-fg">
         {t('about')}
       </label>
@@ -100,17 +94,15 @@ export function AboutField({
         aria-describedby={error ? `${errorId} ${countId}` : countId}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          'min-h-[88px] w-full resize-y rounded-md border border-line-strong bg-surface px-4 py-3 text-body-md text-fg outline-none placeholder:text-fg-tertiary',
+          'min-h-[88px] w-full resize-y rounded-md border border-line-strong bg-surface p-3 text-body-md text-fg outline-none placeholder:text-fg-tertiary',
           'transition-[border-color,box-shadow] duration-150 ease-out focus:border-focus focus:shadow-focus',
           error && 'border-danger',
         )}
       />
-      <div className="flex items-start justify-between gap-3">
-        {error ? <FieldMessage id={errorId}>{error}</FieldMessage> : <span />}
-        <p id={countId} className="shrink-0 text-caption text-fg-tertiary tabular-nums">
-          {t('aboutCount', { count: value.length, max: ABOUT_MAX })}
-        </p>
-      </div>
+      {error ? <FieldMessage id={errorId}>{error}</FieldMessage> : null}
+      <p id={countId} className="text-caption text-fg-tertiary tabular-nums">
+        {t('aboutCount', { count: value.length, max: ABOUT_MAX })}
+      </p>
     </div>
   );
 }
@@ -174,38 +166,73 @@ export function PartnerLevelField({
   onChange: (level: PartnerLevel) => void;
 }) {
   const t = useTranslations('Settings.Profile');
-  const labelId = useId();
+  const tc = useTranslations('Settings.Common');
   return (
-    <div className="flex flex-col gap-2 @md:flex-1">
-      <span id={labelId} className="text-body-md font-medium text-fg">
-        {t('partnerLevel')}
+    <SelectField
+      appearance="outline"
+      label={t('partnerLevel')}
+      placeholder={t('partnerLevel')}
+      sheetTitle={t('partnerLevel')}
+      closeLabel={tc('close')}
+      options={PARTNER_LEVELS.map((level) => ({
+        value: level,
+        label: t(`partnerLevels.${level}`),
+      }))}
+      value={value}
+      onChange={(level) => {
+        const chosen = PARTNER_LEVELS.find((item) => item === level);
+        if (chosen) onChange(chosen);
+      }}
+      className="@md:flex-1"
+    />
+  );
+}
+
+/**
+ * The exam (design "Field/Exam"): it looks like the other lists, and opens My examinations,
+ * where exams are added and changed.
+ */
+export function ExamField({ label }: { label: string }) {
+  const t = useTranslations('Settings.Profile');
+  const hintId = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <span aria-hidden className="text-body-md font-medium text-fg">
+        {t('exam')}
       </span>
-      <SegmentedControl
-        labelledBy={labelId}
-        options={PARTNER_LEVELS.map((level) => ({
-          value: level,
-          label: t(`partnerLevels.${level}`),
-        }))}
-        value={value}
-        onChange={onChange}
-        className="[&_label]:text-caption"
-      />
+      <Link
+        href={SHELL_ROUTES.myExams}
+        aria-describedby={hintId}
+        aria-label={t('examOpen', { exam: label })}
+        className={cn(
+          'flex h-11 items-center gap-2 rounded-md border border-line-strong bg-surface pr-4 pl-3 text-body-md text-fg',
+          'transition-[border-color,box-shadow] duration-150 ease-out hover:border-fg-tertiary focus-visible:border-focus focus-visible:shadow-focus focus-visible:outline-none',
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <ShellIcon name="chev" size={16} className="text-icon" />
+      </Link>
+      <Hint id={hintId}>{t('examHint')}</Hint>
     </div>
   );
 }
 
-/** The exam, read only: it is changed in My examinations. */
-export function ExamField({ label }: { label: string }) {
-  const t = useTranslations('Settings.Profile');
-  return (
-    <div className="flex flex-col gap-1.5 @md:flex-1">
-      <TextField appearance="outline" label={t('exam')} value={label} readOnly disabled />
-      <Hint>
-        {t('examHintLead')}{' '}
-        <Link href={SHELL_ROUTES.myExams} className="font-medium text-link hover:underline">
-          {t('examHintLink')}
-        </Link>
-      </Hint>
-    </div>
-  );
+/**
+ * After a new category (design "category changed"), the Profession list opens on its own so
+ * the person picks a profession from it. `isReady` waits for that category's professions.
+ */
+export function useOpenProfessionsAfterCategory(categoryId: string | null, isReady: boolean) {
+  const triggerRef = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
+  const isPending = useRef(false);
+  useEffect(() => {
+    if (!isPending.current || !isReady || !categoryId) return;
+    isPending.current = false;
+    triggerRef.current?.click();
+  }, [categoryId, isReady]);
+  return {
+    triggerRef,
+    openAfterChange: () => {
+      isPending.current = true;
+    },
+  };
 }

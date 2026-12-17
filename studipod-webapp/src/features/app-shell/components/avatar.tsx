@@ -14,6 +14,7 @@ const SIZES = {
   40: 'size-10 text-body-md',
   44: 'size-11 text-body-md',
   48: 'size-12 text-body-md',
+  64: 'size-16 text-h3',
   72: 'size-18 text-h4',
   96: 'size-24 text-h2',
 } as const;

@@ -24,6 +24,8 @@ type SettingsCardProps = {
    * (Personal information, Location): no frame and no heading.
    */
   isPlainOnPhone?: boolean;
+  /** Show the heading even when it repeats the page's name (Profile's "Profile" section). */
+  keepTitle?: boolean;
   className?: string;
   children?: ReactNode;
 };
@@ -41,12 +43,13 @@ export function SettingsCard({
   aside,
   tone = 'default',
   isPlainOnPhone = false,
+  keepTitle = false,
   className,
   children,
 }: SettingsCardProps) {
   const panel = useSettingsPanel();
   const isInPanel = panel !== null;
-  const repeatsPage = isInPanel && typeof title === 'string' && title === panel.title;
+  const repeatsPage = !keepTitle && isInPanel && typeof title === 'string' && title === panel.title;
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
@@ -240,22 +243,38 @@ type FormActionsProps = {
   isSaving: boolean;
   /** Nothing changed yet: both buttons are off. */
   isPristine?: boolean;
+  /**
+   * `inCard`: the footer of the card it sits in (Profile). Tablet and desktop: full width
+   * under a hairline; phones: both buttons at the card's foot instead of the sticky Save.
+   */
+  placement?: 'page' | 'inCard';
 };
 
 /**
  * Cancel and Save changes, right-aligned on tablet and desktop. Phones: a full-width Save
  * pinned to the bottom edge while the form scrolls (Cancel is Back in the top bar).
  */
-export function FormActions({ onCancel, isSaving, isPristine = false }: FormActionsProps) {
+export function FormActions({
+  onCancel,
+  isSaving,
+  isPristine = false,
+  placement = 'page',
+}: FormActionsProps) {
   const t = useTranslations('Settings.Common');
   const isInPanel = useSettingsPanel() !== null;
+  const isInCard = placement === 'inCard';
   return (
     <div
       className={cn(
         'flex justify-end gap-3',
-        // In a panel: the panel's 24px sides, at the foot of the setting.
-        isInPanel && 'md:px-6 md:py-5',
-        'max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:mt-2 max-md:bg-canvas max-md:px-4 max-md:pt-3 max-md:pb-[max(16px,env(safe-area-inset-bottom))]',
+        isInCard
+          ? // The card's padding is 20px on phones and 20/24px in a panel: the footer spans it.
+            'pt-1 md:-mx-6 md:-mb-5 md:border-t md:border-line md:px-6 md:pt-4 md:pb-5'
+          : cn(
+              // In a panel: the panel's 24px sides, at the foot of the setting.
+              isInPanel && 'md:px-6 md:py-5',
+              'max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:mt-2 max-md:bg-canvas max-md:px-4 max-md:pt-3 max-md:pb-[max(16px,env(safe-area-inset-bottom))]',
+            ),
       )}
     >
       <Button
@@ -263,7 +282,7 @@ export function FormActions({ onCancel, isSaving, isPristine = false }: FormActi
         size="md"
         onClick={onCancel}
         disabled={isSaving || isPristine}
-        className="max-md:hidden"
+        className={isInCard ? undefined : 'max-md:hidden'}
       >
         {t('cancel')}
       </Button>
@@ -272,7 +291,7 @@ export function FormActions({ onCancel, isSaving, isPristine = false }: FormActi
         size="md"
         isLoading={isSaving}
         loadingLabel={t('saving')}
-        className="max-md:h-12 max-md:w-full"
+        className={isInCard ? undefined : 'max-md:h-12 max-md:w-full'}
       >
         {t('save')}
       </Button>

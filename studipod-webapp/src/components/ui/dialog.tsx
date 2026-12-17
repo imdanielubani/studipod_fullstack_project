@@ -26,6 +26,8 @@ type DialogProps = {
    * list, the More menu, a row's actions), never for a popup that asks or confirms something.
    */
   isSheetOnPhone?: boolean;
+  /** The sheet's grabber; Settings' sheets show their badge across the top instead. */
+  hasGrabber?: boolean;
   children: ReactNode;
 };
 
@@ -50,6 +52,7 @@ export function Dialog({
   className,
   contentClassName,
   isSheetOnPhone = false,
+  hasGrabber = true,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -147,7 +150,7 @@ export function Dialog({
             contentClassName,
           )}
         >
-          {isSheetOnPhone ? (
+          {isSheetOnPhone && hasGrabber ? (
             <span aria-hidden className="mx-auto h-1 w-10 rounded-[2px] bg-line-strong md:hidden" />
           ) : null}
           {children}

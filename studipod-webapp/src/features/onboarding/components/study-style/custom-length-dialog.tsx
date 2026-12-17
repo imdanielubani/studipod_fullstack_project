@@ -30,6 +30,11 @@ type CustomLengthDialogProps = {
   initialMinutes: number | null;
   onCancel: () => void;
   onSave: (minutes: number) => void;
+  /**
+   * Settings (design "custom session length (sheet)"): on phones a bottom sheet with the clock
+   * in a band across the top and Cancel and Save side by side.
+   */
+  isSheetOnPhone?: boolean;
 };
 
 /**
@@ -43,6 +48,7 @@ export function CustomLengthDialog({
   initialMinutes,
   onCancel,
   onSave,
+  isSheetOnPhone = false,
 }: CustomLengthDialogProps) {
   const t = useTranslations('Onboarding.StudyStyle.Custom');
   const isWide = useMediaQuery(TABLET_UP);
@@ -77,9 +83,20 @@ export function CustomLengthDialog({
       describedBy={bodyId}
       onDismiss={onCancel}
       className="md:w-[460px]"
+      isSheetOnPhone={isSheetOnPhone}
+      hasGrabber={false}
+      contentClassName={isSheetOnPhone ? 'max-md:gap-5 max-md:p-6' : undefined}
     >
       {isWide ? (
         <IconBadge icon="/icons/onboarding/clock-22-brand.svg" size="sm" tone="brand" />
+      ) : isSheetOnPhone ? (
+        <span
+          aria-hidden
+          className="flex h-11 w-full shrink-0 items-center justify-center rounded-full bg-brand-soft"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 22px icon */}
+          <img src="/icons/onboarding/clock-22-brand.svg" alt="" width={22} height={22} />
+        </span>
       ) : null}
       <div className="flex flex-col gap-2">
         <h2 id={titleId} className="text-h3 font-semibold text-fg">
@@ -130,14 +147,25 @@ export function CustomLengthDialog({
             </FieldMessage>
           )}
         </div>
-        <DialogActions>
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            {t('cancel')}
-          </Button>
-          <Button type="button" onClick={submit}>
-            {t('save')}
-          </Button>
-        </DialogActions>
+        {isSheetOnPhone && !isWide ? (
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={onCancel} className="h-11">
+              {t('cancel')}
+            </Button>
+            <Button type="button" onClick={submit} className="h-11">
+              {t('save')}
+            </Button>
+          </div>
+        ) : (
+          <DialogActions>
+            <Button type="button" variant="secondary" onClick={onCancel}>
+              {t('cancel')}
+            </Button>
+            <Button type="button" onClick={submit}>
+              {t('save')}
+            </Button>
+          </DialogActions>
+        )}
       </div>
     </Dialog>
   );

@@ -6,10 +6,11 @@ import { useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { FieldMessage } from '@/components/ui/field-message';
 import { Avatar } from '@/features/app-shell/components/avatar';
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
 import type { PhotoProblem } from '../../lib/profile-answers';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES } from '../../lib/sample-settings';
-import { Hint, TextButton } from '../settings-ui';
+import { TextButton } from '../settings-ui';
 
 type ProfilePhotoProps = {
   photoUrl: string | null;
@@ -67,7 +68,8 @@ export function ProfilePhoto({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-4">
+      {/* Phones: photo, words and button stacked. Tablet and desktop: one row, buttons on the right. */}
+      <div className="flex flex-col items-start gap-4 md:flex-row md:items-center">
         {photoUrl ? (
           // The saved photo, or a local preview while it uploads: already sized, not optimised.
           // eslint-disable-next-line @next/next/no-img-element
@@ -76,41 +78,49 @@ export function ProfilePhoto({
             src={photoUrl}
             alt={t('photoChosen')}
             aria-busy={busy === 'uploading' || undefined}
-            className="size-18 shrink-0 animate-fade-in rounded-full object-cover transition-opacity duration-200 ease-out aria-busy:opacity-60"
+            className="size-16 shrink-0 animate-fade-in rounded-full object-cover transition-opacity duration-200 ease-out aria-busy:opacity-60"
           />
         ) : (
-          <Avatar initials={initials} size={72} className="animate-fade-in" />
+          <Avatar
+            initials={initials}
+            size={64}
+            className="animate-fade-in text-h3 font-semibold tracking-[-0.1px]"
+          />
         )}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col md:flex-1">
           <p className="text-body-md font-medium text-fg">
             {photoUrl ? t('photoChosen') : t('noPhoto')}
           </p>
-          <Hint>{photoUrl ? t('photoChosenHint') : t('photoHint')}</Hint>
+          <p className="text-body-sm text-fg-secondary">
+            {photoUrl ? t('photoChosenHint') : t('photoHint')}
+          </p>
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 @md:pl-22">
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => inputRef.current?.click()}
-          isLoading={busy === 'uploading'}
-          loadingLabel={t('uploading')}
-          disabled={isBusy}
-        >
-          {photoUrl ? t('change') : t('upload')}
-        </Button>
-        {photoUrl ? (
-          <TextButton
-            tone="danger"
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => inputRef.current?.click()}
+            isLoading={busy === 'uploading'}
+            loadingLabel={t('uploading')}
             disabled={isBusy}
-            onClick={() => {
-              setFileProblem(null);
-              onRemove();
-            }}
+            className="gap-2"
           >
-            {busy === 'removing' ? t('removing') : t('remove')}
-          </TextButton>
-        ) : null}
+            {photoUrl ? null : <ShellIcon name="plus" size={16} />}
+            {photoUrl ? t('change') : t('upload')}
+          </Button>
+          {photoUrl ? (
+            <TextButton
+              tone="danger"
+              disabled={isBusy}
+              onClick={() => {
+                setFileProblem(null);
+                onRemove();
+              }}
+            >
+              {busy === 'removing' ? t('removing') : t('remove')}
+            </TextButton>
+          ) : null}
+        </div>
         <input
           ref={inputRef}
           type="file"

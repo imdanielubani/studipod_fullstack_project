@@ -86,7 +86,8 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
     <div
       // The shell lets a page marked data-fill-height fit the window and scroll inside.
       data-fill-height={isDesktop || undefined}
-      className="flex flex-col gap-5 xl:min-h-0 xl:flex-1 xl:gap-6"
+      // Design "Page header": 28px under the top bar on desktop, then the body 20px below.
+      className="flex flex-col gap-5 lg:pt-5 xl:min-h-0 xl:flex-1"
     >
       <header className="hidden flex-col items-start gap-1.5 md:flex">
         <Link
@@ -97,20 +98,16 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
           {t('title')}
         </Link>
         <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{title}</h1>
-        {/* Always one line here, so the side menu sits at the same height on every page. */}
-        <p
-          aria-hidden={unbannered ? undefined : true}
-          className="min-h-5 text-body-md text-fg-secondary"
-        >
-          {unbannered ? t(`Nav.pageSubtitles.${unbannered}`) : null}
-        </p>
+        {unbannered ? (
+          <p className="text-body-md text-fg-secondary">{t(`Nav.pageSubtitles.${unbannered}`)}</p>
+        ) : null}
       </header>
       <h1 className="sr-only md:hidden">{title}</h1>
 
       <div className="flex items-start gap-7 xl:min-h-0 xl:flex-1">
         <SideMenu
           active={active}
-          className="scrollbar-none hidden max-h-full w-[280px] shrink-0 overflow-y-auto xl:flex"
+          className="scrollbar-none hidden max-h-full w-[280px] shrink-0 self-stretch overflow-y-auto xl:flex"
         />
         {/* The setting keeps its full height (never squeezed to the window) so this pane scrolls. */}
         <div
