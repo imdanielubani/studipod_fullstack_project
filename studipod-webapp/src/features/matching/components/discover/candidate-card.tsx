@@ -16,8 +16,9 @@ import { CARD, PersonAvatar, Pill } from '../partner-bits';
 type CandidateCardProps = {
   candidate: CandidateCardData;
   /**
-   * The candidate's own exam the match is on: shown when they have more than one, and always
-   * for a related match ("Related to your Final FRCA"); null hides it.
+   * For a related match, which of your exams it is related to ("Related to your Final
+   * FRCA"); null hides it. Shared exams are named by the first reason ("Also preparing for
+   * Final FRCA and Primary FRCA"), so they get no line of their own.
    */
   examName: string | null;
   /** Unverified email: Connect shows but can't be used (design "email not verified"). */
@@ -32,8 +33,8 @@ type CandidateCardProps = {
  * One candidate (design "Partner card"): avatar with the status dot, name, profession, city
  * and timezone, the match pill and their status ("Online", "Last seen 2 hours ago" or
  * "Offline"; nothing when they or you hide it), "Related exam" for someone on another exam in
- * the same category), the exam they matched on (with several exams, or a related match), why
- * you match (ticks, their exam first) and their usual times (clock), then Connect. The name
+ * the same category), which of your exams a related match is related to, why you match
+ * (ticks, the shared exams first) and their usual times (clock), then Connect. The name
  * opens the profile popup; the card lifts on hover.
  */
 export function CandidateCard({
@@ -103,10 +104,10 @@ export function CandidateCard({
         <PresenceStatusText status={presence} name={candidate.name} />
       </div>
 
-      {examName ? (
+      {isRelated && examName ? (
         <p className="flex animate-fade-in items-center gap-1.5 text-caption font-medium text-fg">
           <ShellIcon name="book" size={14} className="shrink-0 text-icon-brand" />
-          {isRelated ? t('examRelated', { exam: examName }) : t('exam', { exam: examName })}
+          {t('examRelated', { exam: examName })}
         </p>
       ) : null}
 

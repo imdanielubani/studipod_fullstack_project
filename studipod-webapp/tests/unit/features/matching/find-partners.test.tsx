@@ -433,7 +433,7 @@ describe('Discover', () => {
     expect(screen.getByText('Strong in Physics, your weak area')).toBeTruthy();
   });
 
-  it('starts with everyone on all my exams, nothing filtered, each card naming its exam', async () => {
+  it('starts with everyone on all my exams, nothing filtered, each card naming the shared exams once', async () => {
     const discover = vi.fn();
     renderPage();
     const fake = partnersApi.current;
@@ -453,7 +453,9 @@ describe('Discover', () => {
       country: null,
     });
     expect(screen.getByText(/^Showing 6 of 9/)).toBeTruthy();
-    expect(within(list).getAllByText('Matched on Final FRCA').length).toBeGreaterThan(0);
+    // The first reason (from the API) names the exam; no separate "Matched on" line repeats it.
+    expect(within(list).getAllByText('Same exam: Final FRCA').length).toBeGreaterThan(0);
+    expect(within(list).queryByText(/^Matched on/)).toBeNull();
     const column = screen.getByRole('complementary', { name: 'Filters' });
     expect(await optionsOf(column, /^Exam/)).toEqual([
       'All my exams',
@@ -465,7 +467,8 @@ describe('Discover', () => {
     );
     expect(await screen.findByText(/^Showing 1 of 1/)).toBeTruthy();
     expect(screen.getByText('Priya Sharma')).toBeTruthy();
-    expect(screen.getByText('Matched on Primary FRCA')).toBeTruthy();
+    expect(screen.getByText('Same exam: Primary FRCA')).toBeTruthy();
+    expect(screen.queryByText(/^Matched on/)).toBeNull();
   });
 
   it('shows the add an exam state without any exam in My exams', async () => {

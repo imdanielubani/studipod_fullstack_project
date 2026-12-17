@@ -92,7 +92,6 @@
       "details": "{profession} · {city} · {gmt}",
       "detailsNoTimezone": "{profession} · {city}",
       "match": "{percent}% match",
-      "exam": "Matched on {exam}",
       "examRelated": "Related to your {exam}",
       "related": "Related exam",
       "online": "Online now",

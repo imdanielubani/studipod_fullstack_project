@@ -233,10 +233,9 @@ export function DiscoverView({ overview, onOpenProfile, onConnect, onRespond }: 
     candidate.examName ||
     overview.myExams.find((exam) => exam.id === candidate.examId)?.name ||
     examName;
-  // With more than one exam, each card says which exam it matched on; a related match always
-  // says which of yours it is related to.
-  const showsExam = (candidate: CandidateCardData) =>
-    overview.myExams.length > 1 || candidate.matchKind === 'category';
+  // A related match says which of your exams it is related to; shared exams are already named
+  // by the card's first reason ("Also preparing for Final FRCA and Primary FRCA").
+  const showsExam = (candidate: CandidateCardData) => candidate.matchKind === 'category';
   const labelOf = (list: readonly { code: string; label: string }[], code: string | null) =>
     list.find((entry) => entry.code === code)?.label ?? null;
   const countries = countryOptions(facets, overview, filters.country);

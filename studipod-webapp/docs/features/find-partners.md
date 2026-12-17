@@ -23,10 +23,12 @@ partners as unavailable. The unit tests bring their own people in
 
 - Discover starts with everyone preparing for any of the candidate's exams ("All my exams"),
   with nothing filtered. Each person appears once, scored on the exam they share that
-  matches best, and the card says which ("Matched on Final FRCA", shown when the candidate
-  has more than one exam). One exam from My exams can be picked instead. Best match is the
-  default order. Sharing an exam is enough: everyone on it is listed whatever their match
-  score, and their profile opens.
+  matches best. The card's first reason names the exams you share ("Also preparing for Final
+  FRCA and Primary FRCA", "… and 2 more" beyond two); there is no separate "Matched on" line,
+  so the exam is never said twice. A related match keeps its "Related exam" pill and says
+  which of your exams it relates to ("Related to your Final FRCA"). One exam from My exams can
+  be picked instead. Best match is the default order. Sharing an exam is enough: everyone on
+  it is listed whatever their match score, and their profile opens.
 - **Related exams (category matching).** After the people on the same exam come people on
   another exam in the same Exam directory category (the exam's profession group); exams with
   no category only match themselves. Exact matches always come first: with an exam chosen,

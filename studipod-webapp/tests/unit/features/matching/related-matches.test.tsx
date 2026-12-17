@@ -59,16 +59,22 @@ describe('a related exam match', () => {
     ).toBeTruthy();
   });
 
-  it('is not marked on an exact match', () => {
+  it('is not marked on an exact match, where the first reason already names the exam', () => {
     wrap(
       <CandidateCard
-        candidate={{ ...RELATED, matchKind: 'exact' }}
+        candidate={{
+          ...RELATED,
+          matchKind: 'exact',
+          reasons: [{ kind: 'check', text: 'Also preparing for Final FRCA and Primary FRCA' }],
+        }}
         examName="Final FRCA"
         {...cardProps}
       />,
     );
     expect(screen.queryByText('Related exam')).toBeNull();
-    expect(screen.getByText('Matched on Final FRCA')).toBeTruthy();
+    expect(screen.queryByText(/Related to your/)).toBeNull();
+    expect(screen.queryByText(/^Matched on/)).toBeNull();
+    expect(screen.getAllByText(/Final FRCA/)).toHaveLength(1);
   });
 
   it('writes the request for both exams', () => {
