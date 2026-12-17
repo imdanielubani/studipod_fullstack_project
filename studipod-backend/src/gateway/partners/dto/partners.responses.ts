@@ -233,6 +233,80 @@ export class DiscoverPageDoc {
   facets!: DiscoverFacetsDoc;
 }
 
+export class TimeWindowDoc {
+  @ApiProperty({ example: '2027-09-14', description: 'The date in their own time zone.' })
+  date!: string;
+  @ApiProperty({ enum: ['morning', 'afternoon', 'evening'], example: 'evening' }) slot!: string;
+  @ApiProperty({ example: '18:00', description: 'Start, HH:mm in their own time zone.' })
+  start!: string;
+  @ApiProperty({ example: '21:00', description: 'End, HH:mm in their own time zone.' })
+  end!: string;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2027-09-14T17:00:00.000Z',
+    description:
+      'The moment it starts, to show in the reader’s own time zone. Null when they gave no time zone (show `date`, `start` and `end` as they are).',
+  })
+  startsAt!: string | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2027-09-14T20:00:00.000Z',
+  })
+  endsAt!: string | null;
+}
+
+export class SuggestedTimeDoc extends TimeWindowDoc {
+  @ApiProperty({
+    example: true,
+    description:
+      '“You’re both free”: the other person’s study times overlap it. Always false when they keep their availability private.',
+  })
+  bothFree!: boolean;
+}
+
+class AvailabilityDoc {
+  @ApiProperty({
+    example: true,
+    description:
+      'False when they turned off “When you’re usually free” (Settings › Privacy): show that they keep it private, with no times.',
+  })
+  visible!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Europe/London',
+    description:
+      'Their IANA time zone (`start` and `end` are in it); null when hidden or not given.',
+  })
+  timezone!: string | null;
+  @ApiProperty({
+    type: [TimeWindowDoc],
+    description:
+      '“I’m available to study”: their study times still ahead (Availability), soonest first, at most 60. Empty when hidden or none are ahead.',
+  })
+  windows!: TimeWindowDoc[];
+}
+
+export class SuggestableTimesDoc {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Europe/London',
+    description: 'The candidate’s own time zone; null when they gave none.',
+  })
+  timezone!: string | null;
+  @ApiProperty({
+    type: [SuggestedTimeDoc],
+    description:
+      'The candidate’s own study times still ahead, at most 30: the ones the other person is free for too (`bothFree`) first, then soonest first. Empty when they have none: the Connect popup links to Availability.',
+  })
+  items!: SuggestedTimeDoc[];
+}
+
 class FactorDoc {
   @ApiProperty({ enum: FACTOR_KEYS }) key!: string;
   @ApiProperty({ example: 85, description: '0 to 100.' }) score!: number;
@@ -303,7 +377,19 @@ export class CandidateProfileDoc extends CandidateCardDoc {
       'Why you match, factor by factor: exam, availability, subjects, weakAreas and timezone. Profession is not a factor.',
   })
   factors!: FactorDoc[];
-  @ApiProperty({ type: [String], example: ['2027-09-14'] }) examDays!: string[];
+  @ApiProperty({
+    type: [String],
+    example: ['2027-09-14'],
+    description:
+      'Their study dates, for older webapps (empty when they keep their availability private). `availability` has the times.',
+  })
+  examDays!: string[];
+  @ApiProperty({
+    type: AvailabilityDoc,
+    description:
+      '“I’m available to study”: when they can study, with the times, as their privacy choice allows.',
+  })
+  availability!: AvailabilityDoc;
   @ApiProperty({ type: Object, nullable: true, example: null, description: 'Not tracked yet.' })
   attendance!: null;
   @ApiProperty({ type: String, nullable: true, example: null, description: 'Not tracked yet.' })
@@ -353,12 +439,24 @@ export class ReceivedRequestDoc {
   @ApiProperty({ type: String, nullable: true, example: 'Would you like to practise together?' })
   note!: string | null;
   @ApiProperty({ type: RequestPersonDoc }) candidate!: RequestPersonDoc;
+  @ApiProperty({
+    type: [SuggestedTimeDoc],
+    description:
+      'Up to 3 times the sender suggested, still ahead (past ones are left out), in the sender’s time zone with the real moments. `bothFree` when the candidate is free then too. Empty when none were suggested.',
+  })
+  suggestedTimes!: SuggestedTimeDoc[];
 }
 export class SentRequestDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) expiresAt!: string;
   @ApiProperty({ type: RequestPersonDoc }) candidate!: RequestPersonDoc;
+  @ApiProperty({
+    type: [SuggestedTimeDoc],
+    description:
+      'The times the candidate suggested, still ahead. `bothFree` when the recipient is free then too (false when they keep their availability private).',
+  })
+  suggestedTimes!: SuggestedTimeDoc[];
 }
 export class RequestsDoc {
   @ApiProperty({ type: [ReceivedRequestDoc] }) received!: ReceivedRequestDoc[];

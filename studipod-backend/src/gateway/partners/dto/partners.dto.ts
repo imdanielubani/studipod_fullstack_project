@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
   ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -12,6 +13,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import {
   SORT_OPTIONS,
@@ -26,6 +28,7 @@ import {
   type BlockSource,
   type ReportReason,
 } from '../partners.constants';
+import { DAY_SLOTS, MAX_SUGGESTED_TIMES, type DaySlot } from '../partner-times';
 
 const ID = /^[a-z0-9-]{1,80}$/;
 const trim = ({ value }: TransformFnParams): unknown =>
@@ -162,6 +165,25 @@ export class DiscoverQueryDto {
   limit?: number;
 }
 
+/** One of the sender's study times (Availability), exactly as saved there. */
+export class SuggestedTimeDto {
+  @ApiProperty({ example: '2027-09-14', description: 'The date, in the sender’s time zone.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date!: string;
+
+  @ApiProperty({ enum: DAY_SLOTS, example: 'evening' })
+  @IsIn(DAY_SLOTS)
+  slot!: DaySlot;
+
+  @ApiProperty({ example: '18:00', description: 'Start, 24-hour HH:mm in the sender’s time zone.' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  start!: string;
+
+  @ApiProperty({ example: '21:00', description: 'End, after the start.' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  end!: string;
+}
+
 export class SendRequestDto {
   @ApiProperty({ example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e' })
   @IsUUID()
@@ -185,6 +207,20 @@ export class SendRequestDto {
   @IsString()
   @MaxLength(PARTNERS_RULES.noteColumnMax)
   note?: string;
+
+  @ApiPropertyOptional({
+    type: [SuggestedTimeDto],
+    maxItems: MAX_SUGGESTED_TIMES,
+    example: [{ date: '2027-09-14', slot: 'evening', start: '18:00', end: '21:00' }],
+    description:
+      'Up to 3 times the sender is free to study, each one of their study times (Availability) still ahead, as `GET /v1/partners/candidates/{id}/times` lists them. Optional: leave it out (older webapps) or send an empty list for none. A time that isn’t one of theirs, or has passed, is refused (VALIDATION_FAILED, `suggestedTimes` `not_available`).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SUGGESTED_TIMES)
+  @ValidateNested({ each: true })
+  @Type(() => SuggestedTimeDto)
+  suggestedTimes?: SuggestedTimeDto[];
 }
 
 export class BlockDto {

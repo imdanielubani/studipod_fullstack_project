@@ -229,7 +229,7 @@ function availabilityFactor(mine: MatchAnswers, theirs: MatchAnswers): FactorSco
   const myDays = mine['exam-days']?.days ?? [];
   const theirDays = theirs['exam-days']?.days ?? [];
   if (myDays.length === 0 || theirDays.length === 0) {
-    return { key: 'availability', score: NEUTRAL, detail: 'Exam days not chosen yet' };
+    return { key: 'availability', score: NEUTRAL, detail: 'Study days not chosen yet' };
   }
   const theirSlots = new Set(theirDays.map((day) => `${day.date}|${day.slot}`));
   const shared = myDays.filter((day) => theirSlots.has(`${day.date}|${day.slot}`)).length;
@@ -238,8 +238,8 @@ function availabilityFactor(mine: MatchAnswers, theirs: MatchAnswers): FactorSco
     score: Math.round((shared / myDays.length) * 100),
     detail:
       shared > 0
-        ? `${plural(shared, 'exam day', 'exam days')} in common`
-        : 'No exam days in common',
+        ? `${plural(shared, 'study day', 'study days')} in common`
+        : 'No study days in common',
   };
 }
 

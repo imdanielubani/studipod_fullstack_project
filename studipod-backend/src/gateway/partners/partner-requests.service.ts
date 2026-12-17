@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma, type ConnectionRequest } from '../../database/prisma/generated/client';
 import { examIdsOf } from '../../modules/matching/match-score';
-import { MatchingPoolService, orderedPair } from '../../modules/matching/matching-pool.service';
+import {
+  MatchingPoolService,
+  orderedPair,
+  type CandidateAnswers,
+} from '../../modules/matching/matching-pool.service';
 import { NotificationEvents } from '../../modules/notifications/notification-events.service';
 import type { SendRequestDto } from './dto/partners.dto';
 import {
@@ -24,6 +28,15 @@ import {
   type PresenceView,
 } from './partner-views';
 import { partnerView } from './partner-connections.service';
+import {
+  checkSuggestedTimes,
+  readSuggestedTimes,
+  showsAvailability,
+  suggestedTimesView,
+  upcomingWindows,
+  type SuggestedTimeView,
+  type TimeWindowView,
+} from './partner-times';
 
 export interface SentRequestView {
   readonly id: string;
@@ -31,6 +44,11 @@ export interface SentRequestView {
   readonly expiresAt: string;
   /** The person, with their status as the viewer may see it (as on Discover cards). */
   readonly candidate: PersonSummary & PresenceView;
+  /**
+   * Up to 3 times the sender suggested, still ahead, in the sender's time zone with the real
+   * moments; `bothFree` when the other side is free then too (as far as the viewer may see).
+   */
+  readonly suggestedTimes: readonly SuggestedTimeView[];
 }
 export interface ReceivedRequestView extends SentRequestView {
   readonly note: string | null;
@@ -48,6 +66,7 @@ type RequestRow = {
   recipientId: string;
   matchPercent: number;
   note: string | null;
+  suggestedTimes: unknown;
   createdAt: Date;
   expiresAt: Date;
 };
@@ -79,6 +98,7 @@ export class PartnerRequestsService {
     if (!(answers.exam?.exams ?? []).some((exam) => exam.examId === body.examId)) {
       throw invalidField('examId', 'not_yours', 'Choose one of your exams.');
     }
+    const suggestedTimes = checkSuggestedTimes(body.suggestedTimes, answers, now);
     await this.context.expireStale(userId, now);
     const found = await this.discover.reachable(
       userId,
@@ -104,6 +124,7 @@ export class PartnerRequestsService {
           examId: body.examId,
           matchPercent: found.result.percent,
           note,
+          suggestedTimes: suggestedTimes as unknown as Prisma.InputJsonValue,
           expiresAt: new Date(now.getTime() + settings.requestExpiryDays * DAY_MS),
         },
       });
@@ -127,12 +148,18 @@ export class PartnerRequestsService {
         ...personSummary(found.member, created.matchPercent, ctx),
         ...hiddenUnless(presences.get(body.recipientId)),
       },
+      suggestedTimes: suggestedTimesView(suggestedTimes, freeOf(found.member.answers, now), now),
     };
   }
 
   async list(userId: string): Promise<RequestsView> {
-    const [ctx, { user }] = await Promise.all([this.context.view(), this.context.viewer(userId)]);
+    const [ctx, { user, answers }] = await Promise.all([
+      this.context.view(),
+      this.context.viewer(userId),
+    ]);
     await this.context.expireStale(userId, ctx.now);
+    // Received: the viewer's own times. Sent: the recipient's, as their privacy allows.
+    const mineFree = upcomingWindows(answers, ctx.now);
     const rows = await this.prisma.connectionRequest.findMany({
       where: { status: 'PENDING', OR: [{ senderId: userId }, { recipientId: userId }] },
       orderBy: { createdAt: 'desc' },
@@ -145,14 +172,20 @@ export class PartnerRequestsService {
       found.map((m) => m.user),
       ctx,
     );
-    const viewOf = (row: RequestRow, otherId: string) => {
+    const viewOf = (row: RequestRow, otherId: string): SentRequestView | null => {
       const member = members.get(otherId);
       if (!member) return null;
       const candidate = {
         ...personSummary(member, row.matchPercent, ctx),
         ...hiddenUnless(presences.get(otherId)),
       };
-      return { ...dates(row), candidate };
+      const free = row.recipientId === userId ? mineFree : freeOf(member.answers, ctx.now);
+      const suggestedTimes = suggestedTimesView(
+        readSuggestedTimes(row.suggestedTimes),
+        free,
+        ctx.now,
+      );
+      return { ...dates(row), candidate, suggestedTimes };
     };
     return {
       received: rows
@@ -274,6 +307,11 @@ export class PartnerRequestsService {
       throw requestCooldown(new Date(declined.respondedAt.getTime() + days * DAY_MS));
     }
   }
+}
+
+/** Someone's study times still ahead, as their privacy choice lets others see them. */
+function freeOf(answers: CandidateAnswers, now: Date): TimeWindowView[] {
+  return showsAvailability(answers) ? upcomingWindows(answers, now) : [];
 }
 
 /** Their status, or hidden when it couldn't be read. */

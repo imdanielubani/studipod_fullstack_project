@@ -20,6 +20,7 @@ import {
   type PoolMember,
 } from '../../modules/matching/matching-pool.service';
 import { localTime, utcOffsetHours } from '../../modules/matching/timezones';
+import { availabilityOf, type AvailabilityView } from './partner-times';
 
 // What Find partners returns: cards, profiles, requests and partners.
 
@@ -117,7 +118,13 @@ export interface ProfileDetailsView extends CandidateCardView {
   readonly subjects: readonly string[];
   readonly weakAreas: readonly string[];
   readonly factors: readonly { key: FactorKey; score: number; detail: string }[];
+  /** Their study dates (ISO), for older webapps; `availability` has the times. */
   readonly examDays: readonly string[];
+  /**
+   * "I'm available to study": their study times still ahead, with the real moments, or
+   * nothing (`visible` false) when they keep them private.
+   */
+  readonly availability: AvailabilityView;
   readonly attendance: null;
   readonly replyTime: null;
   readonly connectedSince: string | null;
@@ -387,6 +394,7 @@ export function profileView(
       visibility?.showAvailability === false
         ? []
         : [...new Set((answers['exam-days']?.days ?? []).map((day) => day.date))],
+    availability: availabilityOf(answers, ctx.now),
     attendance: null,
     replyTime: null,
     connectedSince: extras.connectedSince?.toISOString() ?? null,

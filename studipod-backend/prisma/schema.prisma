@@ -1092,6 +1092,9 @@ model ConnectionRequest {
   matchPercent     Int                     @map("match_percent") @db.SmallInt
   /// Private to the two candidates; never returned to administrators.
   note             String?                 @db.VarChar(1000)
+  /// Up to 3 times the sender is free to study, from their Availability when sent:
+  /// [{ date, slot, start, end, timezone }]. Private to the two candidates.
+  suggestedTimes   Json                    @default("[]") @map("suggested_times")
   status           ConnectionRequestStatus @default(PENDING)
   createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   expiresAt        DateTime                @map("expires_at") @db.Timestamptz(3)

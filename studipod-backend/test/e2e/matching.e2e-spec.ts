@@ -773,6 +773,103 @@ describe('Find partners', () => {
     expect(without.about).toBeNull();
   });
 
+  it('shows when someone is available to study on their profile, unless they keep it private', async () => {
+    type Window = { date: string; slot: string; start: string; startsAt: string | null };
+    type Availability = { visible: boolean; timezone: string | null; windows: Window[] };
+    const chidi = await candidate('Chidi', 'Okafor');
+    const amara = await candidate('Amara', 'Okafor');
+    const profile = data<{ availability: Availability; examDays: string[] }>(
+      await call('GET', `/partners/candidates/${chidi.id}`, amara.token),
+    );
+    expect(profile.availability.visible).toBe(true);
+    expect(profile.availability.timezone).toBe('Europe/London');
+    expect(profile.availability.windows).toEqual([
+      expect.objectContaining({
+        date: '2027-09-14',
+        slot: 'evening',
+        start: '18:00',
+        startsAt: '2027-09-14T17:00:00.000Z',
+      }),
+      expect.objectContaining({ date: '2027-09-16', startsAt: '2027-09-16T17:00:00.000Z' }),
+    ]);
+    expect(profile.examDays).toEqual(['2027-09-14', '2027-09-16']);
+
+    await patchAnswers(chidi.id, (answers) => ({
+      ...answers,
+      visibility: { ...(answers.visibility as object), showAvailability: false },
+    }));
+    const hidden = data<{ availability: Availability; examDays: string[] }>(
+      await call('GET', `/partners/candidates/${chidi.id}`, amara.token),
+    );
+    expect(hidden.availability).toEqual({ visible: false, timezone: null, windows: [] });
+    expect(hidden.examDays).toEqual([]);
+  });
+
+  it('suggests up to three of the sender’s own times with a request, both free first', async () => {
+    type Time = { date: string; slot: string; start: string; end: string; bothFree: boolean };
+    const later = { date: '2027-09-20', slot: 'morning', start: '09:00', end: '11:00' };
+    const amara = await candidate('Amara', 'Okafor', {
+      'exam-days': { days: [...DAYS.days, later] },
+    });
+    const chidi = await candidate('Chidi', 'Okafor');
+    const kwame = await candidate('Kwame', 'Mensah');
+
+    const times = data<{ timezone: string; items: Time[] }>(
+      await call('GET', `/partners/candidates/${chidi.id}/times`, amara.token),
+    );
+    expect(times.timezone).toBe('Europe/London');
+    expect(times.items.map((item) => [item.date, item.bothFree])).toEqual([
+      ['2027-09-14', true],
+      ['2027-09-16', true],
+      ['2027-09-20', false],
+    ]);
+    expect(
+      (await call('GET', `/partners/candidates/${amara.id}/times`, amara.token)).statusCode,
+    ).toBe(404);
+
+    const pick = ({ date, slot, start, end }: Time) => ({ date, slot, start, end });
+    const send = (suggestedTimes: object[], to = chidi) =>
+      call('POST', '/partners/requests', amara.token, {
+        recipientId: to.id,
+        examId: EXAM,
+        suggestedTimes,
+      });
+    const four = [...times.items.map(pick), { ...later, start: '10:00' }];
+    expect((await send(four)).statusCode).toBe(400);
+    const notMine = await send([{ ...later, start: '10:00' }]);
+    expect(notMine.statusCode).toBe(400);
+    expect(errorOf(notMine).details?.[0]).toEqual({
+      field: 'suggestedTimes',
+      issue: 'not_available',
+    });
+    expect((await send([{ ...later, date: '<b>2027</b>' }])).statusCode).toBe(400);
+    expect((await send([{ ...later, note: 'extra' }])).statusCode).toBe(400);
+
+    const sent = await send(times.items.slice(0, 2).map(pick));
+    expect(sent.statusCode).toBe(201);
+    expect(data<{ suggestedTimes: Time[] }>(sent).suggestedTimes).toHaveLength(2);
+    const received = data<{ received: { suggestedTimes: Time[] }[] }>(
+      await call('GET', '/partners/requests', chidi.token),
+    ).received;
+    expect(received[0]?.suggestedTimes).toEqual([
+      expect.objectContaining({
+        date: '2027-09-14',
+        start: '18:00',
+        startsAt: '2027-09-14T17:00:00.000Z',
+        bothFree: true,
+      }),
+      expect.objectContaining({ date: '2027-09-16', bothFree: true }),
+    ]);
+
+    // Older webapps send none: the request works and lists no times.
+    const plain = await call('POST', '/partners/requests', amara.token, {
+      recipientId: kwame.id,
+      examId: EXAM,
+    });
+    expect(plain.statusCode).toBe(201);
+    expect(data<{ suggestedTimes: Time[] }>(plain).suggestedTimes).toEqual([]);
+  });
+
   it('lists two people on the same exam to each other whatever their score', async () => {
     // Only the required steps (Where you are, Your exam), in countries far apart.
     const requiredOnly = (homeCountry: string, timezone: string) => () => ({

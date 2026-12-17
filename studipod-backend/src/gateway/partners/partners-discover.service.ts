@@ -28,6 +28,7 @@ import {
 } from './discover-filters';
 import { invalidField, partnerNotFound, type AllowanceView } from './partners.errors';
 import { PartnersContextService, type RelationInfo } from './partners-context.service';
+import { suggestableTimes, type SuggestableTimesView } from './partner-times';
 import {
   cardView,
   presenceView,
@@ -284,6 +285,18 @@ export class PartnersDiscoverService {
    * message request or an accepted one already joins them, or the other person's "Who can
    * message you" allows a new request. Blocks were ruled out before.
    */
+  /**
+   * The Connect popup's "Suggest times": the candidate's own study times still ahead, the
+   * ones the other person is free for too first (only when they show their availability).
+   * Anyone whose profile would open.
+   */
+  async suggestableTimes(userId: string, otherId: string): Promise<SuggestableTimesView> {
+    const ctx = await this.context.view();
+    const { answers } = await this.context.viewer(userId);
+    const found = await this.reachable(userId, answers, otherId, ctx);
+    return suggestableTimes(answers, found.member.answers, ctx.now);
+  }
+
   private async canRequest(userId: string, otherId: string): Promise<boolean> {
     const [userAId, userBId] = conversationPair(userId, otherId);
     const [conversation, other] = await Promise.all([

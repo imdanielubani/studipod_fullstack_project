@@ -32,6 +32,7 @@ import {
   PartnersOverviewDoc,
   RequestsDoc,
   SentRequestDoc,
+  SuggestableTimesDoc,
 } from './dto/partners.responses';
 import { PARTNERS_DOC_ERRORS as E } from './partners.docs';
 import { PartnerConnectionsService, type BlockedView } from './partner-connections.service';
@@ -46,6 +47,7 @@ import {
   type SentRequestView,
 } from './partner-requests.service';
 import type { CandidateProfileView, PartnerView } from './partner-views';
+import type { SuggestableTimesView } from './partner-times';
 
 type Candidate = AuthenticatedCandidate;
 const ID_PARAM = (name: string) =>
@@ -100,7 +102,7 @@ export class PartnersController {
   @ApiOperation({
     summary: 'A candidate’s profile',
     description:
-      'The profile popup with the compatibility breakdown. Opens for anyone Discover lists (sharing an exam, not invite only, whatever the score) and for partners and people with a request either way. `exams` lists every exam a partner prepares for (only the shared ones for anyone else), with `shared` marking the candidate’s own. Hidden details (profession, level, exam date) are left out as the person chose. The breakdown covers exam, availability, subjects, weak areas and timezone; profession is shown as who they are, never as a reason to match.',
+      'The profile popup with the compatibility breakdown. Opens for anyone Discover lists (sharing an exam, not invite only, whatever the score) and for partners and people with a request either way. `exams` lists every exam a partner prepares for (only the shared ones for anyone else), with `shared` marking the candidate’s own. `availability` (“I’m available to study”) lists their study times still ahead with the real moments, or `visible: false` and no times when they turned off “When you’re usually free”. Hidden details (profession, level, exam date) are left out as the person chose. The breakdown covers exam, availability, subjects, weak areas and timezone; profession is shown as who they are, never as a reason to match.',
   })
   @ApiDataResponse(HttpStatus.OK, CandidateProfileDoc, 'The profile.')
   @ApiErrorResponses(E.unauthenticated, E.partnerNotFound, E.rateLimited)
@@ -111,12 +113,28 @@ export class PartnersController {
     return this.discovery.profile(candidate.id, id);
   }
 
+  @Get('candidates/:id/times')
+  @ID_PARAM('id')
+  @ApiOperation({
+    summary: 'Times to suggest with a request',
+    description:
+      'For the Connect popup’s “Suggest times”: the candidate’s own study times (Availability) still ahead, at most 30. The ones the other person is free for too come first with `bothFree` (“You’re both free”), worked out only when they show their availability, so nothing private is revealed. Opens for anyone whose profile would open.',
+  })
+  @ApiDataResponse(HttpStatus.OK, SuggestableTimesDoc, 'The candidate’s times to pick from.')
+  @ApiErrorResponses(E.unauthenticated, E.partnerNotFound, E.rateLimited)
+  times(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+  ): Promise<SuggestableTimesView> {
+    return this.discovery.suggestableTimes(candidate.id, id);
+  }
+
   @Post('requests')
   @StrictRateLimit()
   @ApiOperation({
     summary: 'Send a connection request',
     description:
-      'Counts toward the weekly allowance. The request expires after the days set in Matching › Configuration. One connection per pair of people, whatever the exam: a request to a partner is refused with `ALREADY_CONNECTED`, and while a request between the two waits for a reply (sent either way, on any exam) another is refused with `ALREADY_REQUESTED`.',
+      'Counts toward the weekly allowance. The request expires after the days set in Matching › Configuration. One connection per pair of people, whatever the exam: a request to a partner is refused with `ALREADY_CONNECTED`, and while a request between the two waits for a reply (sent either way, on any exam) another is refused with `ALREADY_REQUESTED`. `suggestedTimes` (optional, up to 3) must be the sender’s own study times still ahead, as `GET /v1/partners/candidates/{id}/times` lists them; the recipient sees them on the request in Requests.',
   })
   @ApiDataResponse(HttpStatus.CREATED, SentRequestDoc, 'Sent.')
   @ApiErrorResponses(
@@ -139,7 +157,8 @@ export class PartnersController {
   @Get('requests')
   @ApiOperation({
     summary: 'Requests received and sent',
-    description: 'Only requests still waiting for a reply, newest first.',
+    description:
+      'Only requests still waiting for a reply, newest first. Each carries the times the sender suggested (`suggestedTimes`, past ones left out), `bothFree` marking the ones both are free for.',
   })
   @ApiDataResponse(HttpStatus.OK, RequestsDoc, 'Received and sent requests.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)

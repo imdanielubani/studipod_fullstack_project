@@ -29,3 +29,22 @@ export function localTime(timeZone: string, now: Date): string {
     return '';
   }
 }
+
+/**
+ * The moment a wall-clock time on a date happens in an IANA time zone ("2027-09-14", "18:00",
+ * "Europe/London" is 17:00 UTC in summer), or null when the zone is unknown. Daylight saving
+ * is read at that moment, so a time near a change uses the right offset.
+ */
+export function zonedInstant(date: string, time: string, timeZone: string): Date | null {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hours, minutes] = time.split(':').map(Number);
+  if ([year, month, day, hours, minutes].some((part) => part === undefined || Number.isNaN(part))) {
+    return null;
+  }
+  const wall = Date.UTC(year!, month! - 1, day, hours, minutes);
+  const first = utcOffsetHours(timeZone, new Date(wall));
+  if (first === null) return null;
+  const guess = wall - first * 3_600_000;
+  const second = utcOffsetHours(timeZone, new Date(guess));
+  return new Date(second === null || second === first ? guess : wall - second * 3_600_000);
+}

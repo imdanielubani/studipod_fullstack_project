@@ -205,7 +205,7 @@ describe('scoreMatch', () => {
     const byKey = Object.fromEntries(result?.factors.map((f) => [f.key, f]) ?? []);
     // The viewer's primary exam without the same month: 90.
     expect(byKey.exam).toMatchObject({ score: 90, detail: 'Same exam: Final FRCA' });
-    expect(byKey.availability).toMatchObject({ score: 50, detail: '1 exam day in common' });
+    expect(byKey.availability).toMatchObject({ score: 50, detail: '1 study day in common' });
     expect(byKey.subjects).toMatchObject({ score: 50, detail: '1 subject in common' });
     expect(byKey.weakAreas).toMatchObject({ score: 0, detail: 'Not strong in your weak areas' });
     expect(byKey.timezone).toMatchObject({ score: 85, detail: '1 hour ahead of you' });
@@ -319,7 +319,7 @@ describe('helpers', () => {
     const reasons = reasonsFor(
       result([
         { key: 'exam', score: 70, detail: 'Same exam: Final FRCA' },
-        { key: 'availability', score: 100, detail: '2 exam days in common' },
+        { key: 'availability', score: 100, detail: '2 study days in common' },
         { key: 'subjects', score: 100, detail: '2 subjects in common' },
         { key: 'weakAreas', score: 80, detail: 'Strong in Pharmacology, your weak area' },
         { key: 'timezone', score: 40, detail: '3 hours ahead of you' },
