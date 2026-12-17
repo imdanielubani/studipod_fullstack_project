@@ -112,7 +112,9 @@
         "blocked": "Blocked in this browser",
         "unsupported": "Not available in this browser",
         "notSetUp": "Not available yet",
-        "checking": "Checking this browser"
+        "checking": "Checking this browser",
+        "onDevice": "On · {browser} on this computer",
+        "offPhone": "Off on this phone"
       },
       "turnOn": "Turn on",
       "turningOn": "Turning on",
@@ -179,21 +181,146 @@
       "pushNote": "Push choices are saved and start working once push is on in this browser.",
       "quietTitle": "Quiet hours",
       "quietSummary": "{start} to {end}",
-      "quietBody": "Push waits until {end}. In-app notifications still appear and session reminders still arrive on time.",
+      "quietBody": "Push waits until {end}. In-app notifications still appear and session reminders still arrive on time. Times in {timezone} (from your region).",
       "quietOffBody": "Off. Push arrives whenever something happens.",
       "editTimes": "Edit times",
       "quietStart": "From",
-      "quietEnd": "Until",
+      "quietEnd": "To",
       "quietPlaceholder": "Choose a time",
       "quietClose": "Close",
-      "saveTimes": "Save times",
+      "saveTimes": "Save",
       "cancel": "Cancel",
       "dismiss": "Dismiss",
       "sameTimes": "Choose two different times.",
       "savedTitle": "Changes saved",
       "savedBody": "Your notification settings are up to date.",
       "saveFailedTitle": "We couldn’t save that",
-      "saveFailedBody": "Your earlier choice is back. Check your connection and try again."
+      "saveFailedBody": "Your earlier choice is back. Check your connection and try again.",
+      "inAppPhone": "Always on",
+      "emailVerified": "{email} · verified",
+      "pushOnBodyDevice": "We’ll send them to {browser} on this computer. Turn them off any time here.",
+      "quietPhoneSummary": "{start} to {end} · push waits",
+      "quietPopupBody": "Push waits until these hours end. In-app notifications still appear.",
+      "quietTimezone": "Time zone",
+      "quietTimezoneValue": "{timezone} (from your region)",
+      "quietSavedTitle": "Quiet hours saved",
+      "quietSavedBody": "Push waits from {start} to {end}.",
+      "sections": {
+        "sessions": "Sessions",
+        "partners": "Partners",
+        "messagesGroups": "Messages & groups",
+        "accountBilling": "Account & billing"
+      },
+      "rows": {
+        "bookingRequests": {
+          "title": "Booking requests",
+          "body": "When someone asks to practise with you"
+        },
+        "sessionReplies": {
+          "title": "Accepted & declined",
+          "body": "Replies to requests you sent"
+        },
+        "sessionReminders": {
+          "title": "Session reminders",
+          "body": "Before each confirmed session"
+        },
+        "sessionChanges": {
+          "title": "Rescheduled & cancelled",
+          "body": "Changes to a confirmed session"
+        },
+        "partnerRequests": {
+          "title": "Partner requests",
+          "body": "When someone wants to be your study partner"
+        },
+        "partnerReplies": {
+          "title": "Accepted & declined",
+          "body": "Replies to partner requests you sent"
+        },
+        "newMessages": {
+          "title": "New messages",
+          "body": "One-to-one and group chats"
+        },
+        "groupInvitations": {
+          "title": "Group invitations",
+          "body": "When someone invites you to a group"
+        },
+        "groupUpdates": {
+          "title": "Group updates",
+          "body": "New posts, files and group sessions"
+        },
+        "videoMinutes": {
+          "title": "Video minutes & plan",
+          "body": "Running low, renewals and plan changes"
+        },
+        "payments": {
+          "title": "Payments & receipts",
+          "body": "Receipts and failed payments (Plus only)"
+        },
+        "security": {
+          "title": "Security",
+          "body": "New sign-ins, password, two-step and log-outs"
+        },
+        "yourData": {
+          "title": "Your data & account",
+          "body": "Data downloads, email changes and account deletion"
+        },
+        "examRequests": {
+          "title": "Exam & profession requests",
+          "body": "When something you asked us to add is on StudiPod"
+        },
+        "reports": {
+          "title": "Reports you made",
+          "body": "When we’ve reviewed a report"
+        }
+      },
+      "inAppLower": "in-app",
+      "emailLower": "email",
+      "pushLower": "push",
+      "emailAlwaysLower": "email (always)",
+      "channelsOff": "Off",
+      "allChannels": "all channels",
+      "remindMe": "Remind me",
+      "reminders": {
+        "day": "24 hours before",
+        "hour": "1 hour before",
+        "tenMinutes": "10 minutes before"
+      },
+      "remindersShort": {
+        "day": "24 h",
+        "hour": "1 h",
+        "tenMinutes": "10 min"
+      },
+      "remindSummary": "{times} before · {channels}",
+      "noReminders": "No reminders",
+      "nextReminder": "Next reminder: today at {time} for {session} with {partner}.",
+      "sampleSession": "Pharmacology practice",
+      "digest": "Email digest",
+      "digestOptions": {
+        "instant": "As it happens",
+        "daily": "Daily at {time}",
+        "weekly": "Mondays at {time}"
+      },
+      "digestSummary": {
+        "instant": "{channels}",
+        "daily": "{channels} · daily email digest",
+        "weekly": "{channels} · weekly email digest"
+      },
+      "pushFirst": "Turn on push in this browser first",
+      "pushFirstPhone": "Turn on push on this phone first",
+      "rowSavedTitle": "Saved",
+      "PushPopup": {
+        "title": "Get reminders on this computer",
+        "titlePhone": "Get reminders on this phone",
+        "body": "Even when StudiPod isn’t open in a tab.",
+        "points": {
+          "reminder": "A heads-up 1 hour before each session",
+          "requests": "New booking requests and replies",
+          "messages": "Messages from your partners and groups"
+        },
+        "permission": "Your browser will ask for permission next. Choose “Allow”.",
+        "notNow": "Not now",
+        "turnOn": "Turn on"
+      }
     }
   }
 }

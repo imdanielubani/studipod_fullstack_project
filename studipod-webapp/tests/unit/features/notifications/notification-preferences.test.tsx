@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NotificationPreferences, NotificationsApi } from '@/features/notifications/api';
 import { NotificationPreferences as PreferencesSection } from '@/features/notifications/components/notification-preferences';
+import { nextReminder } from '@/features/notifications/components/notification-table';
+import { useNotificationRows } from '@/features/notifications/lib/notification-rows';
 import { keyBytes, subscriptionBody } from '@/features/notifications/lib/web-push';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
@@ -20,7 +22,9 @@ vi.mock('@/components/ui/toast', () => ({
   },
 }));
 
+let searchParams = '';
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(searchParams),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/settings/notifications',
 }));
@@ -114,6 +118,8 @@ const renderSection = () =>
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   notifySuccess.mockClear();
+  useNotificationRows.setState({ owner: null });
+  searchParams = '';
   notifyError.mockClear();
   api.preferences.mockResolvedValue(preferences());
   api.updatePreferences.mockImplementation(async (change) => {
@@ -152,82 +158,95 @@ afterEach(() => {
 });
 
 describe('notification preferences', () => {
-  it('toggles email and push for a group and confirms it', async () => {
+  it('shows in-app, email and push for each kind, grouped as the design does', async () => {
     stubPushBrowser('default', 'granted');
     renderSection();
-    const email = await screen.findByRole('switch', { name: 'Email for Messages' });
-    expect(email.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByText('daniel.ubani@nhs.net')).toBeTruthy();
-
-    fireEvent.click(email);
-    await waitFor(() => expect(email.getAttribute('aria-checked')).toBe('true'));
-    await waitFor(() =>
-      expect(api.updatePreferences).toHaveBeenCalledWith({
-        groups: [{ group: 'messages', email: true }],
-      }),
-    );
-    await waitFor(() =>
-      expect(notifySuccess).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Changes saved' }),
-      ),
-    );
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Push for Reminders' }));
-    await waitFor(() =>
-      expect(api.updatePreferences).toHaveBeenLastCalledWith({
-        groups: [{ group: 'reminders', push: false }],
-      }),
-    );
-  });
-
-  it('lets the updates group be turned off by email and push', async () => {
-    stubPushBrowser('default', 'granted');
-    api.preferences.mockResolvedValue(
-      preferences({
-        groups: [
-          ...preferences().groups,
-          { group: 'updates', email: true, push: true, canChange: true },
-        ],
-      }),
-    );
-    renderSection();
-    const email = await screen.findByRole('switch', { name: 'Email for Updates for you' });
+    const table = await screen.findByRole('region', { name: 'What' });
+    for (const name of ['Sessions', 'Partners', 'Messages & groups', 'Account & billing']) {
+      expect(within(table).getByRole('group', { name })).toBeTruthy();
+    }
+    expect(screen.getByText('daniel.ubani@nhs.net · verified')).toBeTruthy();
+    // Each kind starts from what's saved for its group.
     expect(
-      screen.getByText('New people on your exam, new exams, your weekly summary and exam requests'),
-    ).toBeTruthy();
-    fireEvent.click(email);
-    await waitFor(() =>
-      expect(api.updatePreferences).toHaveBeenLastCalledWith({
-        groups: [{ group: 'updates', email: false }],
-      }),
-    );
+      screen.getByRole('switch', { name: 'Email for New messages' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Email for Booking requests' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    const security = screen.getByText('Security').closest('li') as HTMLElement;
+    expect(within(security).getAllByText('Always')).toHaveLength(2);
+    expect(within(security).getAllByRole('switch')).toHaveLength(1);
   });
 
-  it('keeps account messages always on', async () => {
+  it('changes one kind at a time on this screen and says it’s saved', async () => {
     stubPushBrowser('default', 'granted');
     renderSection();
-    await screen.findByRole('switch', { name: 'Email for Messages' });
-    const row = screen.getByText('Your account').closest('li') as HTMLElement;
-    expect(within(row).queryByRole('switch')).toBeNull();
-    expect(within(row).getAllByText('Always')).toHaveLength(2);
-  });
-
-  it('puts a switch back and explains when saving fails', async () => {
-    stubPushBrowser('default', 'granted');
-    api.updatePreferences.mockRejectedValue(new Error('offline'));
-    renderSection();
-    const email = await screen.findByRole('switch', { name: 'Email for Sessions' });
+    const email = await screen.findByRole('switch', { name: 'Email for New messages' });
     fireEvent.click(email);
-    await waitFor(() =>
-      expect(notifyError).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'We couldn’t save that' }),
-      ),
-    );
     expect(email.getAttribute('aria-checked')).toBe('true');
+    expect(notifySuccess).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changes saved' }));
+    const sessions = screen.getAllByRole('switch', { name: 'Email for Accepted & declined' });
+    fireEvent.click(sessions[0]!);
+    expect(sessions[0]!.getAttribute('aria-checked')).toBe('false');
+    expect(sessions[1]!.getAttribute('aria-checked')).toBe('true');
+    expect(api.updatePreferences).not.toHaveBeenCalled();
   });
 
-  /** Opens a quiet hours select ("From" or "Until") and picks the option read as `label`. */
-  function chooseQuietTime(field: 'From' | 'Until', label: string) {
+  it('chooses when session reminders arrive and how group updates are emailed', async () => {
+    stubPushBrowser('default', 'granted');
+    renderSection();
+    const tenMinutes = await screen.findByRole('button', { name: '10 minutes before' });
+    expect(tenMinutes.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      screen.getByRole('button', { name: '24 hours before' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.click(tenMinutes);
+    expect(tenMinutes.getAttribute('aria-pressed')).toBe('true');
+    const digest = screen.getByLabelText('Email digest') as HTMLSelectElement;
+    expect(digest.value).toBe('daily');
+    expect(screen.getByRole('option', { name: 'Daily at 8:00 AM' })).toBeTruthy();
+    fireEvent.change(digest, { target: { value: 'weekly' } });
+    expect(digest.value).toBe('weekly');
+  });
+
+  it('lists each kind on phones, and opens one on its own page', async () => {
+    stubPushBrowser('default', 'granted');
+    globalThis.__mediaMatches = false;
+    const view = renderSection();
+    const reminders = await screen.findByRole('link', { name: /^Session reminders/ });
+    expect(reminders.getAttribute('href')).toBe('/settings/notifications?row=sessionReminders');
+    expect(reminders.textContent).toContain('24 h and 1 h before · all channels');
+    expect(screen.getByRole('link', { name: /^New messages/ }).textContent).toContain(
+      'In-app, push',
+    );
+    expect(screen.getByRole('link', { name: /^Group updates/ }).textContent).toContain(
+      'In-app, push · daily email digest',
+    );
+    expect(screen.queryByRole('region', { name: 'What' })).toBeNull();
+    view.unmount();
+
+    searchParams = 'row=sessionReminders';
+    renderSection();
+    expect(await screen.findByText('Before each confirmed session.')).toBeTruthy();
+    const tenMinutes = screen.getByLabelText('10 minutes before') as HTMLInputElement;
+    expect(tenMinutes.checked).toBe(false);
+    fireEvent.click(tenMinutes);
+    expect(tenMinutes.checked).toBe(true);
+    expect(screen.getByText('Turn on push on this phone first')).toBeTruthy();
+  });
+
+  it('names the next reminder before today’s session, if one is left', () => {
+    const at = (hours: number, minutes = 0) => new Date(2026, 11, 17, hours, minutes);
+    expect(nextReminder(['day', 'hour'], at(9))).toBe('18:00');
+    expect(nextReminder(['hour', 'tenMinutes'], at(18, 30))).toBe('18:50');
+    expect(nextReminder(['hour'], at(18, 30))).toBeNull();
+    expect(nextReminder([], at(9))).toBeNull();
+  });
+
+  /** Opens a quiet hours select ("From" or "To") and picks the option read as `label`. */
+  function chooseQuietTime(field: 'From' | 'To', label: string) {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field} `) }));
     fireEvent.click(screen.getByRole('option', { name: label }));
   }
@@ -235,18 +254,18 @@ describe('notification preferences', () => {
   it('changes quiet hours and turns them off', async () => {
     stubPushBrowser('default', 'granted');
     renderSection();
-    const quiet = await screen.findByRole('switch', {
-      name: 'Quiet hours · 10:00 PM to 7:00 AM',
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit times' }));
-    chooseQuietTime('From', '11:00 PM');
-    chooseQuietTime('Until', '11:00 PM');
-    expect(screen.getByRole('alert').textContent).toBe('Choose two different times.');
-    expect((screen.getByRole('button', { name: 'Save times' }) as HTMLButtonElement).disabled).toBe(
-      true,
+    const quiet = await screen.findByRole('switch', { name: /^Quiet hours/ });
+    expect(screen.getByText('Quiet hours').closest('label')?.textContent).toBe(
+      'Quiet hours · 10:00 PM to 7:00 AM',
     );
-    chooseQuietTime('Until', '6:30 AM');
-    fireEvent.click(screen.getByRole('button', { name: 'Save times' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit times' })[0]!);
+    expect(screen.getByText('Europe/London (from your region)')).toBeTruthy();
+    chooseQuietTime('From', '11:00 PM');
+    chooseQuietTime('To', '11:00 PM');
+    expect(screen.getByRole('alert').textContent).toBe('Choose two different times.');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    chooseQuietTime('To', '6:30 AM');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(api.updatePreferences).toHaveBeenCalledWith({
         quietHours: { start: '23:00', end: '06:30' },
@@ -263,11 +282,13 @@ describe('notification preferences', () => {
   it('lists quiet hours every half hour with 12-hour labels', async () => {
     stubPushBrowser('default', 'granted');
     renderSection();
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit times' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Edit times' }))[0]!);
     expect(screen.getByRole('button', { name: 'From 10:00 PM' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Until 7:00 AM' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'To 7:00 AM' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'From 10:00 PM' }));
-    const labels = screen.getAllByRole('option').map((option) => option.textContent);
+    const labels = within(screen.getByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
     expect(labels).toHaveLength(48);
     expect(labels.slice(0, 3)).toEqual(['12:00 AM', '12:30 AM', '1:00 AM']);
     expect(labels).toContain('12:00 PM');
@@ -281,14 +302,15 @@ describe('notification preferences', () => {
       preferences({ quietHours: { start: '22:15', end: '06:45' } }),
     );
     renderSection();
-    expect(
-      await screen.findByRole('switch', { name: 'Quiet hours · 10:15 PM to 6:45 AM' }),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit times' }));
+    await screen.findByRole('switch', { name: /^Quiet hours/ });
+    expect(screen.getByText('Quiet hours').closest('label')?.textContent).toBe(
+      'Quiet hours · 10:15 PM to 6:45 AM',
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit times' })[0]!);
     expect(screen.getByRole('button', { name: 'From 10:15 PM' })).toBeTruthy();
-    chooseQuietTime('Until', '7:00 AM');
-    chooseQuietTime('Until', '6:45 AM');
-    fireEvent.click(screen.getByRole('button', { name: 'Save times' }));
+    chooseQuietTime('To', '7:00 AM');
+    chooseQuietTime('To', '6:45 AM');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(api.updatePreferences).toHaveBeenCalledWith({
         quietHours: { start: '22:15', end: '06:45' },
@@ -299,8 +321,13 @@ describe('notification preferences', () => {
   it('turns on push in this browser with the public key', async () => {
     const { pushManager, notification } = stubPushBrowser('default', 'granted');
     renderSection();
-    expect(await screen.findByText('Off in this browser')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    const card = await screen.findByRole('region', { name: 'Push' });
+    expect(await within(card).findByText('Off in this browser')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Turn on' }));
+    // The design's popup comes first; the browser asks only after its Turn on.
+    expect(notification.requestPermission).not.toHaveBeenCalled();
+    expect(screen.getByText('Get reminders on this computer')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Turn on' }));
     await waitFor(() =>
       expect(api.subscribePush).toHaveBeenCalledWith({
         endpoint: 'https://push.example.com/abc',
@@ -311,7 +338,8 @@ describe('notification preferences', () => {
     expect(pushManager.subscribe).toHaveBeenCalledWith(
       expect.objectContaining({ userVisibleOnly: true }),
     );
-    expect(await screen.findByText('On in this browser')).toBeTruthy();
+    expect(await within(card).findByText(/^On · /)).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Send a test notification' })).toBeTruthy();
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Push notifications are on' }),
     );
@@ -320,9 +348,11 @@ describe('notification preferences', () => {
   it('explains when the browser blocks push', async () => {
     stubPushBrowser('default', 'denied');
     renderSection();
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const card = await screen.findByRole('region', { name: 'Push' });
+    fireEvent.click(await within(card).findByRole('button', { name: 'Turn on' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Turn on' }));
     expect(await screen.findByText('Push notifications are blocked in this browser')).toBeTruthy();
-    expect(screen.getByText('Blocked in this browser')).toBeTruthy();
+    expect(within(card).getByText('Blocked in this browser')).toBeTruthy();
     expect(api.subscribePush).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'I’ve allowed it' }));
@@ -337,16 +367,18 @@ describe('notification preferences', () => {
       preferences({ push: { isAvailable: false, publicKey: null } }),
     );
     renderSection();
-    expect(await screen.findByText('Not available yet')).toBeTruthy();
+    const card = await screen.findByRole('region', { name: 'Push' });
+    expect(await within(card).findByText('Not available yet')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
     expect(
-      (screen.getByRole('switch', { name: 'Push for Messages' }) as HTMLButtonElement).disabled,
+      (screen.getByRole('switch', { name: 'Push for New messages' }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 
   it('says push is not available in a browser without the Push API', async () => {
     renderSection();
-    expect(await screen.findByText('Not available in this browser')).toBeTruthy();
+    const card = await screen.findByRole('region', { name: 'Push' });
+    expect(await within(card).findByText('Not available in this browser')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
   });
 
@@ -362,7 +394,7 @@ describe('notification preferences', () => {
     ).toBeTruthy();
     api.preferences.mockResolvedValue(preferences());
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('switch', { name: 'Email for Messages' })).toBeTruthy();
+    expect(await screen.findByRole('switch', { name: 'Email for New messages' })).toBeTruthy();
   });
 });
 

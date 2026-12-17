@@ -1,10 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useState, useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { Popup } from '@/features/settings/components/dialogs/popup';
+import { describeDevice } from '@/features/settings/components/home/home-data';
+import { TextButton } from '@/features/settings/components/settings-ui';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
 import type { NotificationPreferences } from '../api';
@@ -46,14 +51,19 @@ export function PushChannelCard({
 }) {
   const t = useTranslations('Notifications.Preferences');
   const view = pushViewOf(preferences, push.state);
+  const browser = useBrowserName();
+  const [isAsking, setIsAsking] = useState(false);
   const toast = (kind: 'success' | 'error', title: string, description: string, id: string) =>
     notify[kind]({ id, title, description, dismissLabel: t('dismiss') });
 
   const turnOn = async () => {
     const publicKey = preferences.push.publicKey;
     if (!publicKey) return;
+    setIsAsking(false);
     const result = await push.turnOn(publicKey);
-    if (result === 'on') toast('success', t('pushOnTitle'), t('pushOnBody'), 'push-on');
+    if (result === 'on') {
+      toast('success', t('pushOnTitle'), t('pushOnBodyDevice', { browser }), 'push-on');
+    }
     if (result === 'dismissed') {
       toast('success', t('dismissedTitle'), t('dismissedBody'), 'push-dismissed');
     }
@@ -85,14 +95,14 @@ export function PushChannelCard({
 
   return (
     <ChannelCard icon="video" iconTint="text-icon-warning" title={t('push')}>
-      <p aria-live="polite" className={cn('text-caption font-medium', STATE_TONE[view])}>
-        {t(`pushState.${view}`)}
+      <p aria-live="polite" className={cn('text-caption', STATE_TONE[view])}>
+        {view === 'on' ? t('pushState.onDevice', { browser }) : t(`pushState.${view}`)}
       </p>
       {hint ? <p className="text-caption text-fg-secondary">{hint}</p> : null}
       {view === 'off' ? (
         <Button
           size="sm"
-          onClick={() => void turnOn()}
+          onClick={() => setIsAsking(true)}
           isLoading={push.isBusy}
           loadingLabel={t('turningOn')}
           className="mt-1 self-start"
@@ -102,30 +112,84 @@ export function PushChannelCard({
         </Button>
       ) : null}
       {view === 'on' ? (
-        <div className="mt-1 flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <TextButton
             onClick={() => void sendTest()}
-            isLoading={push.isTesting}
-            loadingLabel={t('sendingTest')}
-            disabled={push.isBusy}
+            disabled={push.isTesting || push.isBusy}
+            aria-busy={push.isTesting || undefined}
           >
-            <ShellIcon name="bell" size={14} />
-            {t('sendTest')}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
+            {push.isTesting ? t('sendingTest') : t('sendTest')}
+          </TextButton>
+          <TextButton
             onClick={() => void turnOff()}
-            isLoading={push.isBusy}
-            disabled={push.isTesting}
+            disabled={push.isBusy || push.isTesting}
+            className="text-fg-secondary"
           >
             {t('turnOff')}
-          </Button>
+          </TextButton>
         </div>
       ) : null}
+      <PushPopup
+        open={isAsking}
+        onTurnOn={() => void turnOn()}
+        onDismiss={() => setIsAsking(false)}
+      />
     </ChannelCard>
+  );
+}
+
+const subscribeNever = () => () => {};
+
+/** "Chrome" from this browser's user agent ("your browser" before it's known). */
+export function useBrowserName() {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => describeDevice(navigator.userAgent).browser,
+    () => describeDevice('').browser,
+  );
+}
+
+const PUSH_POINTS = ['reminder', 'requests', 'messages'] as const;
+
+/** "Get reminders on this computer" before the browser asks for permission. */
+export function PushPopup({
+  open,
+  onTurnOn,
+  onDismiss,
+}: {
+  open: boolean;
+  onTurnOn: () => void;
+  onDismiss: () => void;
+}) {
+  const t = useTranslations('Notifications.Preferences.PushPopup');
+  const isPhone = !useMediaQuery('(min-width: 768px)', true);
+  return (
+    <Popup
+      open={open}
+      width="lg"
+      title={isPhone ? t('titlePhone') : t('title')}
+      description={t('body')}
+      onDismiss={onDismiss}
+    >
+      <ul className="flex flex-col gap-2.5">
+        {PUSH_POINTS.map((point) => (
+          <li key={point} className="flex items-center gap-2 text-body-md text-fg">
+            <ShellIcon name="check-circle" size={16} className="shrink-0 text-icon-success" />
+            {t(`points.${point}`)}
+          </li>
+        ))}
+      </ul>
+      <p className="text-caption text-fg-secondary">{t('permission')}</p>
+      <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+        <Button variant="secondary" size="md" onClick={onDismiss} className="max-md:h-11">
+          {t('notNow')}
+        </Button>
+        <Button size="md" onClick={onTurnOn} className="gap-1.5 max-md:h-11">
+          <ShellIcon name="bell" size={16} />
+          {t('turnOn')}
+        </Button>
+      </div>
+    </Popup>
   );
 }
 
