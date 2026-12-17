@@ -57,9 +57,12 @@ export function ReelChooseStep({
 
   return (
     <div className="flex flex-col max-md:min-h-dvh">
-      <header className={cn('flex items-center gap-1 px-6 pt-5 pb-4', PHONE_BAR)}>
+      <header className={cn('flex items-center gap-1 px-6 pt-6 pb-4', PHONE_BAR)}>
         <IconButton icon="x" label={t('close')} onClick={onRequestClose} className="md:hidden" />
-        <h2 id={titleId} className="flex-1 text-h4 font-semibold text-fg md:text-h3">
+        <h2
+          id={titleId}
+          className="flex-1 text-body-md font-medium text-fg md:text-h4 md:font-semibold"
+        >
           {t('title')}
         </h2>
         <BarTextButton onClick={onNext} disabled={!video} className="md:hidden">
@@ -83,7 +86,7 @@ export function ReelChooseStep({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-[208px_1fr] gap-6 px-6 max-md:hidden">
+      <div className="grid grid-cols-[300px_1fr] gap-6 px-6 max-md:hidden">
         <div
           onDragOver={(event) => {
             if (!isFileDrag(event)) return;
@@ -138,9 +141,9 @@ export function ReelChooseStep({
       </div>
 
       <div className="flex flex-col gap-3 md:hidden">
-        <div className="px-4 pt-3">
-          <h3 className="text-body-md font-medium text-fg">{t('recentTitle')}</h3>
-          <p className="text-body-sm text-fg-secondary">{t('recentBody')}</p>
+        <div className="flex flex-col gap-1 px-4 pt-3">
+          <h3 className="text-body-sm font-medium text-fg">{t('recentTitle')}</h3>
+          <p className="text-caption text-fg-secondary">{t('recentBody')}</p>
         </div>
         <ul className="grid grid-cols-3 gap-0.5">
           <li>

@@ -53,7 +53,7 @@ export function CropStep({ controls, titleId, onDone, openPicker }: CropStepProp
 
   return (
     <div className="flex flex-col max-md:min-h-dvh max-md:bg-[#0b1220] max-md:text-white">
-      <header className="flex items-center gap-1 px-4 pt-4 pb-3 max-md:h-14 max-md:px-2 max-md:py-0 md:px-6 md:pt-5">
+      <header className="flex items-center gap-1 px-4 pt-4 pb-3 max-md:h-14 max-md:px-2 max-md:py-0 md:px-6 md:pt-6 md:pb-4">
         <IconButton icon="chev-left" label={t('back')} onClick={onDone} className="max-md:hidden" />
         <IconButton
           icon="x"
@@ -61,10 +61,10 @@ export function CropStep({ controls, titleId, onDone, openPicker }: CropStepProp
           onClick={onDone}
           className="text-white hover:bg-white/10 md:hidden"
         />
-        <h2 id={titleId} className="flex-1 text-h4 font-semibold">
+        <h2 id={titleId} className="flex-1 text-body-md font-medium md:text-h4 md:font-semibold">
           {t('title')}
         </h2>
-        <Button size="sm" onClick={onDone} className="h-9 max-md:hidden">
+        <Button size="sm" onClick={onDone} className="h-[38px] max-md:hidden">
           {t('next')}
         </Button>
         <BarTextButton onClick={onDone} className="text-white hover:bg-white/10 md:hidden">
@@ -72,8 +72,8 @@ export function CropStep({ controls, titleId, onDone, openPicker }: CropStepProp
         </BarTextButton>
       </header>
 
-      <div className="flex flex-1 flex-col gap-4 md:px-6 md:pb-6">
-        <div className="grid h-[min(62vh,440px)] place-items-center overflow-hidden bg-[#0b1220] max-md:h-auto max-md:min-h-[390px] md:rounded-lg">
+      <div className="flex flex-1 flex-col gap-4 max-md:gap-5 max-md:pt-10 md:px-6 md:pb-6">
+        <div className="grid h-[min(62vh,520px)] place-items-center overflow-hidden bg-[#0b1220] max-md:h-auto max-md:min-h-[390px] md:rounded-lg">
           {selected ? (
             <div
               className={cn(
@@ -102,7 +102,7 @@ export function CropStep({ controls, titleId, onDone, openPicker }: CropStepProp
                 aria-label={t(size.label)}
                 onClick={() => dispatch({ type: 'aspect', aspect: size.value })}
                 className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-body-sm font-medium transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-body-sm font-medium transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none md:h-[34px]',
                   isOn
                     ? 'border-line-brand bg-brand-soft text-link max-md:border-white max-md:bg-white max-md:text-fg'
                     : 'border-line-strong bg-surface text-fg hover:bg-subtle max-md:border-white/20 max-md:bg-white/10 max-md:text-white',

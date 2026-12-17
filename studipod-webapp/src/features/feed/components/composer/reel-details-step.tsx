@@ -34,7 +34,7 @@ type ReelDetailsStepProps = {
 };
 
 const ROW =
-  'flex h-14 w-full cursor-pointer items-center gap-3 border-b border-line text-left focus-visible:shadow-focus focus-visible:outline-none';
+  'flex w-full cursor-pointer items-center gap-3 border-b border-line py-3 text-left focus-visible:shadow-focus focus-visible:outline-none';
 
 /**
  * New reel, details (design 20B · Feed, section 4). Tablet and desktop: the reel with its
@@ -54,14 +54,17 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
 
   return (
     <div className="flex flex-col max-md:min-h-dvh">
-      <header className={cn('flex items-center gap-1 px-6 pt-5 pb-4', PHONE_BAR)}>
+      <header className={cn('flex items-center gap-1 px-6 pt-6 pb-4', PHONE_BAR)}>
         <IconButton
           icon="chev-left"
           label={t('back')}
           onClick={props.onBack}
           className="md:hidden"
         />
-        <h2 id={titleId} className="flex-1 text-h4 font-semibold text-fg md:text-h3">
+        <h2
+          id={titleId}
+          className="flex-1 text-body-md font-medium text-fg md:text-h4 md:font-semibold"
+        >
           {t('title')}
         </h2>
         <Button
@@ -69,7 +72,7 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
           onClick={props.onShare}
           isLoading={isSharing}
           aria-describedby={footerId}
-          className="h-9 md:hidden"
+          className="h-[38px] rounded-[10px] px-[18px] md:hidden"
         >
           {t('share')}
         </Button>
@@ -81,7 +84,7 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
         />
       </header>
 
-      <div className="grid gap-6 px-6 max-md:grid-cols-[96px_1fr] max-md:gap-3 max-md:px-4 max-md:pt-4 md:grid-cols-[208px_1fr]">
+      <div className="grid gap-6 px-6 max-md:grid-cols-[108px_1fr] max-md:gap-3 max-md:px-4 max-md:pt-2 md:grid-cols-[300px_1fr]">
         <div className="flex flex-col gap-3">
           <ReelPreview draft={draft} cover={cover} className="max-md:pointer-events-none" />
           <div className="max-md:hidden">
@@ -97,8 +100,11 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
         </div>
 
         <div className="flex flex-col gap-5 max-md:gap-0">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={captionId} className="text-body-md font-medium text-fg max-md:sr-only">
+          <div className="flex flex-col gap-1.5 md:gap-2">
+            <label
+              htmlFor={captionId}
+              className="text-body-md font-medium text-fg max-md:text-body-sm"
+            >
               {t('caption')}
             </label>
             <textarea
@@ -108,7 +114,7 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
               maxLength={CAPTION_MAX}
               onChange={(event) => props.onCaption(event.target.value)}
               placeholder={t('captionPlaceholder')}
-              className="min-h-[72px] w-full resize-none rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-body-md text-fg outline-none placeholder:text-fg-tertiary focus:border-line-brand focus:shadow-focus max-md:min-h-[150px]"
+              className="min-h-[72px] w-full resize-none rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-body-md text-fg outline-none placeholder:text-fg-tertiary focus:border-line-brand focus:shadow-focus max-md:min-h-20"
             />
           </div>
           <div className="flex flex-col gap-2 max-md:hidden">
@@ -130,14 +136,14 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
         </div>
       </div>
 
-      <div className="flex flex-col px-4 pt-4 md:hidden">
+      <div className="flex flex-col gap-[18px] px-4 pt-[18px] md:hidden">
         <button type="button" onClick={props.onOpenCoverSheet} className={ROW}>
           <ShellIcon name="image" size={20} className="text-icon-strong" />
           <span className="flex-1 text-body-md font-medium text-fg">{t('cover')}</span>
           <span className="text-body-sm text-fg-secondary">
             {t('coverFrame', { time: formatDuration(cover?.time ?? 0) })}
           </span>
-          <ShellIcon name="chev-right" size={18} className="text-icon" />
+          <ShellIcon name="chev-right" size={16} className="text-icon" />
         </button>
         <AudiencePicker
           choice={draft.audience}
@@ -157,7 +163,7 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
           <span className="text-body-sm text-fg-secondary">
             {draft.areCommentsOff ? t('commentsOff') : t('commentsOn')}
           </span>
-          <ShellIcon name="chev-right" size={18} className="text-icon" />
+          <ShellIcon name="chev-right" size={16} className="text-icon" />
         </button>
       </div>
 

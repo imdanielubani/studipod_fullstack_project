@@ -166,7 +166,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
       notify.success({
         id: 'reel-shared',
         title: t('toastTitle'),
-        description: draft.audience.audience === 'partners' ? t('toastPartners') : copy.toast,
+        description: copy.toast,
         dismissLabel: t('dismiss'),
         action: {
           label: t('view'),

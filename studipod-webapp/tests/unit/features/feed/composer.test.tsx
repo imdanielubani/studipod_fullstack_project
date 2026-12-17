@@ -428,8 +428,8 @@ describe('New reel', () => {
     expect(reel?.media[0]).toMatchObject({ kind: 'video', isReel: true, duration: '0:53' });
     expect(notifySuccess).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: 'Reel shared',
-        description: 'Your partners will see it in Partner reels.',
+        title: 'Reel shared. Your partners will see it in Partner reels.',
+        description: 'Your study partners can see it now.',
       }),
     );
   });
