@@ -23,11 +23,21 @@ export class AdminImportRowDto {
   row!: number;
 
   @ApiProperty({
-    example: ['MRCEM Primary', 'GB', 'yes'],
-    description: 'Cells in the template’s column order (see `columns`).',
+    example: [
+      'Final FRCA',
+      'GB',
+      'Health',
+      'Royal College of Anaesthetists',
+      'The final anaesthesia exam.',
+      '',
+      'Clinical anaesthesia; Pharmacology',
+      'Mar; Sep',
+      'yes',
+    ],
+    description: `Cells in the template’s column order, up to ${IMPORT_LIMITS.cell} characters each. A column the file left out is an empty cell.`,
   })
   @IsArray()
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(12)
   @IsString({ each: true })
   @MaxLength(IMPORT_LIMITS.cell, { each: true })
   values!: string[];
@@ -49,7 +59,10 @@ export class AdminRunImportDto {
     type: [AdminImportRowDto],
     maxItems: IMPORT_LIMITS.rows,
     description:
-      'Every row of the file, skipped ones included, so the import history can offer them for download. Columns: exams `name, country_code, live`; professions `name, group, popular, live`; languages `code, name, live`.',
+      'Every row of the file, skipped ones included, so the import history can offer them for download. ' +
+      'Columns: exams `name, country_code, category, exam_body, summary, about, covers, usual_months, live`; professions `name, group, popular, live`; languages `code, name, live`. ' +
+      'Exams need only `name` and `country_code`: for an exam already in the list an empty cell keeps what it has, and for a new one it stays empty (`live` empty: yes). ' +
+      '`category` is a category name, `covers` separates subjects with `;`, `usual_months` takes `Mar; Sep`, month numbers or `All year`; `none` clears a category, covers or usual months.',
   })
   @IsArray()
   @ArrayMinSize(1)
@@ -91,6 +104,20 @@ export class AdminImportDoc {
   @ApiProperty({ example: 3 }) updated!: number;
   @ApiProperty({ example: 4, description: 'Rows already in the list as they are.' })
   unchanged!: number;
-  @ApiProperty({ example: ['name', 'country_code', 'live'] }) columns!: string[];
+  @ApiProperty({
+    example: [
+      'name',
+      'country_code',
+      'category',
+      'exam_body',
+      'summary',
+      'about',
+      'covers',
+      'usual_months',
+      'live',
+    ],
+    description: 'Template columns, in the order of each skipped row’s values.',
+  })
+  columns!: string[];
   @ApiProperty({ type: [AdminSkippedRowDoc] }) skipped!: AdminSkippedRowDoc[];
 }

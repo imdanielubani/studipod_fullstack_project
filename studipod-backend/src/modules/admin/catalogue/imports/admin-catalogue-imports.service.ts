@@ -163,7 +163,18 @@ export class AdminCatalogueImportsService {
   private async catalogue(tx: Prisma.TransactionClient): Promise<ImportCatalogue> {
     const [exams, professions, groups, languages] = await Promise.all([
       tx.catalogueExam.findMany({
-        select: { id: true, name: true, countryCode: true, status: true },
+        select: {
+          id: true,
+          name: true,
+          countryCode: true,
+          status: true,
+          groupId: true,
+          organisation: true,
+          summary: true,
+          about: true,
+          covers: true,
+          usualMonths: true,
+        },
       }),
       tx.catalogueProfession.findMany({ include: { group: { select: { name: true } } } }),
       tx.catalogueProfessionGroup.findMany({ select: { id: true, name: true } }),
@@ -176,6 +187,12 @@ export class AdminCatalogueImportsService {
         name: e.name,
         countryCode: e.countryCode,
         live: live(e.status),
+        groupId: e.groupId,
+        organisation: e.organisation,
+        summary: e.summary,
+        about: e.about,
+        covers: e.covers,
+        usualMonths: e.usualMonths,
       })),
       countryCodes: new Set<string>(COUNTRY_CODES),
       professions: professions.map((p) => ({
@@ -213,20 +230,29 @@ export class AdminCatalogueImportsService {
     order: { exams: number; professions: number; languages: number },
   ): Promise<void> {
     if (change.list === 'exams') {
-      if (change.id) {
+      const { id: existingId, name, countryCode, live } = change;
+      // Undefined fields are left as they are.
+      const { groupId, organisation, summary, about, covers, usualMonths } = change;
+      const fields = { groupId, organisation, summary, about, covers, usualMonths };
+      if (existingId) {
         await tx.catalogueExam.update({
-          where: { id: change.id },
-          data: { status: status(change.live), updatedById: actorId },
+          where: { id: existingId },
+          data: {
+            ...fields,
+            ...(live === undefined ? {} : { status: status(live) }),
+            updatedById: actorId,
+          },
         });
         return;
       }
-      const id = freeId(`${change.countryCode.toLowerCase()}-${slugify(change.name)}`, ids.exams);
+      const id = freeId(`${countryCode.toLowerCase()}-${slugify(name)}`, ids.exams);
       await tx.catalogueExam.create({
         data: {
+          ...fields,
           id,
-          name: change.name,
-          countryCode: change.countryCode,
-          status: status(change.live),
+          name,
+          countryCode,
+          status: status(live ?? true),
           sortOrder: ++order.exams,
           updatedById: actorId,
         },

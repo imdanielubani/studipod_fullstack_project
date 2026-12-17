@@ -1,16 +1,33 @@
 // Row rules for catalogue CSV imports. The dashboard previews a file with the same rules;
 // the server checks every row again before anything is saved.
 
+import {
+  EXAM_COLUMNS,
+  EXAM_REQUIRED_COLUMNS,
+  examFieldDiff,
+  readExamFields,
+  type ExamFieldChanges,
+  type ExamFields,
+} from './exam-import-fields';
+
 export const IMPORT_LISTS = ['exams', 'professions', 'languages'] as const;
 export type ImportListKey = (typeof IMPORT_LISTS)[number];
 
 export const IMPORT_COLUMNS: Record<ImportListKey, readonly string[]> = {
-  exams: ['name', 'country_code', 'live'],
+  exams: EXAM_COLUMNS,
   professions: ['name', 'group', 'popular', 'live'],
   languages: ['code', 'name', 'live'],
 };
 
-export const IMPORT_LIMITS = { rows: 1_000, cell: 500, name: 120 } as const;
+/** Columns a file must have; the others may be left out. */
+export const REQUIRED_COLUMNS: Record<ImportListKey, readonly string[]> = {
+  exams: EXAM_REQUIRED_COLUMNS,
+  professions: IMPORT_COLUMNS.professions,
+  languages: IMPORT_COLUMNS.languages,
+};
+
+/** `cell` fits the longest field (About, 1,000 characters) with room to spare. */
+export const IMPORT_LIMITS = { rows: 1_000, cell: 2_000, name: 120 } as const;
 
 export type RowOutcome = 'new' | 'update' | 'unchanged' | 'skipped';
 export interface RowDisplay {
@@ -20,7 +37,14 @@ export interface RowDisplay {
 }
 
 export type RowChange =
-  | { list: 'exams'; id?: string; name: string; countryCode: string; live: boolean }
+  | ({
+      list: 'exams';
+      id?: string;
+      name: string;
+      countryCode: string;
+      /** Left out: an existing exam keeps its status. */
+      live?: boolean;
+    } & ExamFieldChanges)
   | {
       list: 'professions';
       id?: string;
@@ -42,7 +66,12 @@ export interface CheckedRow {
 
 /** What the catalogue holds now, live and hidden. */
 export interface ImportCatalogue {
-  readonly exams: readonly { id: string; name: string; countryCode: string; live: boolean }[];
+  readonly exams: readonly ({
+    id: string;
+    name: string;
+    countryCode: string;
+    live: boolean;
+  } & ExamFields)[];
   readonly countryCodes: ReadonlySet<string>;
   readonly professions: readonly {
     id: string;
@@ -88,11 +117,13 @@ const nameProblem = (name: string): string | null =>
 function checkExam(cells: Record<string, string>, data: ImportCatalogue): RowCheck {
   const name = clean(cells.name);
   const code = clean(cells.country_code).toUpperCase();
-  const live = readYesNo(cells.live ?? '', true);
+  const liveCell = clean(cells.live);
+  const live = liveCell ? readYesNo(liveCell, true) : undefined;
+  const existing = data.exams.find((e) => e.countryCode === code && same(e.name, name));
   const display = {
     item: name || '(empty)',
     detail: code,
-    flag: live === null ? clean(cells.live) : yesNo(live),
+    flag: live === null ? liveCell : yesNo(live ?? existing?.live ?? true),
   };
   const problem = nameProblem(name);
   if (problem) return skip(display, problem);
@@ -100,21 +131,34 @@ function checkExam(cells: Record<string, string>, data: ImportCatalogue): RowChe
   if (/^[A-Z]{3}$/.test(code)) return skip(display, 'Use the 2-letter country code, like US');
   if (!data.countryCodes.has(code)) return skip(display, `Unknown country code ${code}`);
   if (live === null) return skip(display, '“live” must be yes or no');
-  const existing = data.exams.find((e) => e.countryCode === code && same(e.name, name));
+  const read = readExamFields(cells, data.groups);
+  if ('note' in read) return skip(display, read.note);
+
   if (!existing)
     return {
       display,
       outcome: 'new',
       note: null,
-      change: { list: 'exams', name, countryCode: code, live },
+      change: { list: 'exams', name, countryCode: code, live: live ?? true, ...read.fields },
     };
-  const note = liveChange(existing.live, live);
-  return note
+  const groupName = (id: string | null): string =>
+    id === null ? 'No category' : (data.groups.find((g) => g.id === id)?.name ?? id);
+  const { changes, notes } = examFieldDiff(read.fields, existing, groupName);
+  const status = live === undefined ? null : liveChange(existing.live, live);
+  if (status) notes.push(status);
+  return notes.length > 0
     ? {
         display,
         outcome: 'update',
-        note,
-        change: { list: 'exams', id: existing.id, name, countryCode: code, live },
+        note: notes.join(' · '),
+        change: {
+          list: 'exams',
+          id: existing.id,
+          name,
+          countryCode: code,
+          ...(status ? { live } : {}),
+          ...changes,
+        },
       }
     : { display, outcome: 'unchanged', note: 'Already in the list' };
 }

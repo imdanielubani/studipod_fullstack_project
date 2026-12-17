@@ -523,20 +523,32 @@ describe('requests', () => {
 describe('imports', () => {
   const IMPORTS = '/imports';
   const rows = (...values: string[][]) => values.map((v, i) => ({ row: i + 2, values: v }));
+  /** An exams row with only name, country and live: the directory columns left empty. */
+  const exam = (name: string, code: string, live: string): string[] => [
+    name,
+    code,
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    live,
+  ];
 
   it('checks every row again, saves the changes together and keeps the skipped rows', async () => {
     const r = await call('POST', IMPORTS, admin, {
       list: 'exams',
       fileName: 'exams-nigeria-dec.csv',
       rows: rows(
-        ['MRCEM Primary', 'gb', 'yes'],
-        ['Final FRCA', 'GB', 'no'],
-        ['Primary FRCA', 'GB', 'yes'],
-        ['PLAB 3', 'ZZ', 'yes'],
-        ['', 'NG', 'yes'],
-        ['mrcem primary', 'GB', 'yes'],
-        ['USMLE Step 9', 'USA', 'yes'],
-        ['MDCN Part II', 'NG', 'maybe'],
+        exam('MRCEM Primary', 'gb', 'yes'),
+        exam('Final FRCA', 'GB', 'no'),
+        exam('Primary FRCA', 'GB', 'yes'),
+        exam('PLAB 3', 'ZZ', 'yes'),
+        exam('', 'NG', 'yes'),
+        exam('mrcem primary', 'GB', 'yes'),
+        exam('USMLE Step 9', 'USA', 'yes'),
+        exam('MDCN Part II', 'NG', 'maybe'),
       ),
     });
     expect(r.statusCode).toBe(201);
@@ -585,6 +597,77 @@ describe('imports', () => {
     expect(await t.prisma.auditLog.count({ where: { action: 'catalogue.import.completed' } })).toBe(
       1,
     );
+  });
+
+  it('imports every exam column, keeps what empty cells leave out and skips bad values', async () => {
+    const r = await call('POST', IMPORTS, admin, {
+      list: 'exams',
+      fileName: 'exams-directory.csv',
+      rows: rows(
+        [
+          'MRCEM Primary',
+          'GB',
+          'medical',
+          ' Royal College of Emergency Medicine ',
+          'Basic sciences for emergency medicine.',
+          'Line one.\nLine two.',
+          'Anatomy; Physiology; anatomy',
+          'Sep, March',
+          '',
+        ],
+        ['Final FRCA', 'GB', '', '', 'The final anaesthesia exam.', '', '', 'All year', ''],
+        ['Primary FRCA', 'GB', 'Cooking', '', '', '', '', '', ''],
+        ['MDCN Part II', 'NG', '', '', '', '', '', 'Smarch', ''],
+      ),
+    });
+    expect(r.statusCode).toBe(201);
+    expect(
+      data<{ added: number; updated: number; skipped: { row: number; note: string }[] }>(r),
+    ).toMatchObject({
+      added: 1,
+      updated: 1,
+      skipped: [
+        { row: 4, note: 'Unknown category Cooking' },
+        { row: 5, note: 'Unknown month smarch' },
+      ],
+    });
+    expect(
+      await t.prisma.catalogueExam.findUniqueOrThrow({ where: { id: 'gb-mrcem-primary' } }),
+    ).toMatchObject({
+      status: 'LIVE',
+      groupId: 'health',
+      organisation: 'Royal College of Emergency Medicine',
+      summary: 'Basic sciences for emergency medicine.',
+      about: 'Line one.\nLine two.',
+      covers: ['Anatomy', 'Physiology'],
+      usualMonths: [3, 9],
+    });
+    const before = await t.prisma.catalogueExam.findUniqueOrThrow({
+      where: { id: 'gb-final-frca' },
+    });
+    expect(before).toMatchObject({
+      status: 'LIVE',
+      summary: 'The final anaesthesia exam.',
+      usualMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    });
+
+    // "none" clears the category, covers and months; empty cells keep the rest.
+    const cleared = await call('POST', IMPORTS, admin, {
+      list: 'exams',
+      fileName: 'exams-clear.csv',
+      rows: rows(['MRCEM Primary', 'GB', 'none', '', '', '', 'none', 'none', 'no']),
+    });
+    expect(data<{ updated: number }>(cleared).updated).toBe(1);
+    expect(
+      await t.prisma.catalogueExam.findUniqueOrThrow({ where: { id: 'gb-mrcem-primary' } }),
+    ).toMatchObject({
+      status: 'HIDDEN',
+      groupId: null,
+      organisation: 'Royal College of Emergency Medicine',
+      summary: 'Basic sciences for emergency medicine.',
+      covers: [],
+      usualMonths: [],
+    });
   });
 
   it('imports professions by group name and languages by code', async () => {
@@ -645,7 +728,7 @@ describe('imports', () => {
     const denied = await call('POST', IMPORTS, viewer, {
       list: 'exams',
       fileName: 'a.csv',
-      rows: rows(['A', 'GB', 'yes']),
+      rows: rows(exam('A', 'GB', 'yes')),
     });
     expect(denied.statusCode).toBe(403);
     expect(errorOf(denied).meta).toMatchObject({ required: ['exams.import'] });
@@ -661,7 +744,7 @@ describe('imports', () => {
     ).toBe(400);
     const tooMany = Array.from({ length: 1001 }, (_, i) => ({
       row: i + 2,
-      values: ['X', 'GB', 'yes'],
+      values: exam('X', 'GB', 'yes'),
     }));
     expect(
       (await call('POST', IMPORTS, admin, { list: 'exams', fileName: 'a.csv', rows: tooMany }))
