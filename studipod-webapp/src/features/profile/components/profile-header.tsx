@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { ShellIcon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
-import { settingsHref } from '@/features/settings/lib/sections';
+import { EDIT_FROM_PROFILE_HREF } from '@/features/settings/hooks/use-return-to-profile';
 import { cn } from '@/lib/utilities/cn';
 
 import { SAMPLE_HIGHLIGHTS } from '../lib/sample-profile';
@@ -146,7 +146,7 @@ export function ProfileHeader({ profile }: { profile: OwnProfile }) {
         <div className="flex min-w-0 flex-1 flex-col gap-5 pt-1">
           <h1 className="text-h3 font-semibold text-fg">{profile.name}</h1>
           <div className="flex flex-wrap gap-2">
-            <Link href={settingsHref('profile')} className={BUTTON}>
+            <Link href={EDIT_FROM_PROFILE_HREF} className={BUTTON}>
               {t('editProfile')}
             </Link>
             <button type="button" onClick={share} className={cn(BUTTON, 'cursor-pointer')}>
@@ -173,7 +173,7 @@ export function ProfileHeader({ profile }: { profile: OwnProfile }) {
           <Details profile={profile} />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Link href={settingsHref('profile')} className={cn(BUTTON, 'text-body-sm')}>
+          <Link href={EDIT_FROM_PROFILE_HREF} className={cn(BUTTON, 'text-body-sm')}>
             {t('editProfile')}
           </Link>
           <button

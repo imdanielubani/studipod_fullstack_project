@@ -4,19 +4,22 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useShellData } from '@/features/app-shell/lib/shell-data';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
 
 import {
   activeMenuItem,
+  isPlanSubpage,
   menuItem,
   SETTINGS_MENU,
   SETTINGS_ROOT,
+  isUnbanneredSection,
   type MenuItem,
   type MenuItemId,
 } from '../lib/sections';
@@ -36,15 +39,23 @@ export function useAccountSummary() {
   return { name, firstName: personal.firstName, email, plan, planId: data.plan };
 }
 
+/** From here the side menu shows, stays still and only the setting beside it scrolls. */
+const DESKTOP_UP = '(min-width: 1280px)';
+
 /**
  * Settings and Help pages (design 25 · Settings & Help, redesigned 16 Dec 2026). The Settings
- * home draws its own page. Every other page: "‹ Settings" over its name, then its panel (a
- * coloured banner over the setting), beside the coloured side menu on wide screens. Phones:
- * the top bar names the page and has Back, and the panel's banner opens the page.
+ * home draws its own page, and so do the full-width Plan & billing pages (comparing plans,
+ * checkout, an invoice). Every other page: "‹ Settings" over its name, then its panel (a
+ * coloured banner over the setting), beside the coloured side menu on wide screens. There
+ * the page fits the window: the menu never moves and only the setting scrolls. Notifications
+ * and Plan & billing have a line under the name and their own cards instead of a banner.
+ * Phones: the top bar names the page and has Back, and the panel's banner opens the page.
  */
 export function SettingsFrame({ children }: { children: ReactNode }) {
   const t = useTranslations('Settings');
   const pathname = usePathname();
+  const isDesktop = useMediaQuery(DESKTOP_UP, false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const candidate = useSessionStore((state) => state.session?.candidate ?? null);
   const seedFromSession = useSettingsStore((state) => state.seedFromSession);
   useEffect(() => {
@@ -54,16 +65,28 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadCookieChoices();
   }, [loadCookieChoices]);
+  // Another setting opens at its top; the menu beside it stays where it is.
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [pathname]);
 
   const active = activeMenuItem(pathname);
-  if (pathname === SETTINGS_ROOT || active === null) return <>{children}</>;
+  if (pathname === SETTINGS_ROOT || active === null || isPlanSubpage(pathname)) {
+    return <>{children}</>;
+  }
 
   const item = menuItem(active);
   const title = t(`Nav.items.${active}`);
+  const unbannered = isUnbanneredSection(active) ? active : null;
+  const isUnbannered = unbannered !== null;
   // Help pages and legal documents aren't made of settings cards: they get the rows' padding.
   const isFreeform = active === 'help' || pathname.split('/').length > 3;
   return (
-    <div className="flex flex-col gap-5">
+    <div
+      // The shell lets a page marked data-fill-height fit the window and scroll inside.
+      data-fill-height={isDesktop || undefined}
+      className="flex flex-col gap-5 xl:min-h-0 xl:flex-1 xl:gap-6"
+    >
       <header className="hidden flex-col items-start gap-1.5 md:flex">
         <Link
           href={SETTINGS_ROOT}
@@ -73,21 +96,40 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
           {t('title')}
         </Link>
         <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{title}</h1>
+        {/* Always one line here, so the side menu sits at the same height on every page. */}
+        <p
+          aria-hidden={unbannered ? undefined : true}
+          className="min-h-5 text-body-md text-fg-secondary"
+        >
+          {unbannered ? t(`Nav.pageSubtitles.${unbannered}`) : null}
+        </p>
       </header>
       <h1 className="sr-only md:hidden">{title}</h1>
 
-      <div className="flex items-start gap-7">
-        <SideMenu active={active} className="sticky top-0 hidden w-[280px] shrink-0 xl:flex" />
-        <div className="@container flex min-w-0 flex-1 flex-col">
-          <SettingsPanel
-            key={active}
-            title={title}
-            subtitle={t(`Nav.banners.${active}`)}
-            icon={item.icon}
-            tone={item.tone}
-          >
-            {isFreeform ? <div className="md:p-6">{children}</div> : children}
-          </SettingsPanel>
+      <div className="flex items-start gap-7 xl:min-h-0 xl:flex-1">
+        <SideMenu
+          active={active}
+          className="scrollbar-none hidden max-h-full w-[280px] shrink-0 overflow-y-auto xl:flex"
+        />
+        <div
+          ref={scrollRef}
+          className="@container scrollbar-none flex min-w-0 flex-1 flex-col xl:-m-1 xl:max-h-[calc(100%+0.5rem)] xl:overflow-y-auto xl:p-1"
+        >
+          {isUnbannered ? (
+            <div key={active} className="flex animate-enter flex-col gap-4 md:gap-5">
+              {children}
+            </div>
+          ) : (
+            <SettingsPanel
+              key={active}
+              title={title}
+              subtitle={t(`Nav.banners.${active}`)}
+              icon={item.icon}
+              tone={item.tone}
+            >
+              {isFreeform ? <div className="md:p-6">{children}</div> : children}
+            </SettingsPanel>
+          )}
         </div>
       </div>
     </div>

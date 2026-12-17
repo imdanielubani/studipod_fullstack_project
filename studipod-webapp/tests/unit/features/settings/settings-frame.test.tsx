@@ -10,6 +10,7 @@ import { messages } from '@/i18n/messages';
 
 let pathname = '/settings/blocked-users';
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => pathname,
 }));

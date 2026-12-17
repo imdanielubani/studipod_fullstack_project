@@ -19,6 +19,7 @@ vi.mock('@/components/ui/toast', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/profile',
 }));
@@ -48,7 +49,7 @@ describe('Account (your profile)', () => {
     expect(screen.getAllByText('Medical doctor · Final FRCA').length).toBeGreaterThan(0);
     expect(screen.getAllByText('London, United Kingdom').length).toBeGreaterThan(0);
     const edit = screen.getAllByRole('link', { name: 'Edit profile' });
-    expect(edit[0]!.getAttribute('href')).toBe('/settings/profile');
+    expect(edit[0]!.getAttribute('href')).toBe('/settings/profile?from=profile');
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
     expect(screen.getAllByText('followers').length).toBeGreaterThan(0);
   });

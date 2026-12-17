@@ -10,6 +10,8 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'size'> & {
   label: ReactNode;
   /** Content to the right of the label (for example "Forgot password?"). */
   labelAside?: ReactNode;
+  /** Element inside the field before the input (for example a card icon). */
+  leading?: ReactNode;
   /** Element inside the field after the input (for example the "Show" toggle). */
   trailing?: ReactNode;
   /** Error under the field; also marks it invalid. */
@@ -29,6 +31,7 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'size'> & {
 export function TextField({
   label,
   labelAside,
+  leading,
   trailing,
   error,
   isInvalid = false,
@@ -69,6 +72,7 @@ export function TextField({
               ),
         )}
       >
+        {leading}
         <input
           id={inputId}
           disabled={disabled}

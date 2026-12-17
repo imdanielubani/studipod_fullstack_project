@@ -27,6 +27,7 @@ vi.mock('@/components/ui/toast', () => ({
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
   usePathname: () => '/settings',
 }));

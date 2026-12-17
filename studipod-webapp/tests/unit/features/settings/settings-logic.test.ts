@@ -73,7 +73,8 @@ describe('settings sections', () => {
     for (const section of SETTINGS_SECTIONS) expect(ids).toContain(section);
     expect(menuItem('notifications')).toMatchObject({ icon: 'bell', tone: 'accent' });
     expect(menuItem('delete')).toMatchObject({ tone: 'danger', isDanger: true });
-    expect(menuItem('plan')).toMatchObject({ href: '/subscription', isElsewhere: true });
+    expect(menuItem('plan')).toMatchObject({ href: '/settings/plan-and-billing', tone: 'warning' });
+    expect(menuItem('plan').isElsewhere).toBeUndefined();
   });
 
   it('names the browser and system a candidate is signed in on', () => {

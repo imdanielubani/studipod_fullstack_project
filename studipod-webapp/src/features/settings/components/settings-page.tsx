@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { AccountStanding } from '@/features/moderation/components/account-standing';
 import { NotificationPreferences } from '@/features/notifications/components/notification-preferences';
+import { PlanBilling } from '@/features/subscriptions/components/plan-billing';
 
 import type { SettingsPreview } from '../lib/sample-settings';
 import { settingsHref, type SettingsSection, type TermsDocument } from '../lib/sections';
@@ -36,6 +37,7 @@ const SECTIONS: Record<SettingsSection, (props: SectionProps) => React.ReactNode
   language: LanguageSettings,
   privacy: PrivacySettings,
   blocked: BlockedUsers,
+  plan: PlanBilling,
   data: DownloadData,
   delete: DeleteAccount,
   terms: TermsSettings,

@@ -79,8 +79,9 @@ export function NotificationPreferences({ preview }: { preview: SettingsPreview 
 
   return (
     <div className="flex animate-fade-in flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h2 className="text-h3 font-semibold text-fg max-md:sr-only">{t('title')}</h2>
+      {/* Tablet and desktop show this line under the page's name; phones show it here. */}
+      <header className="flex flex-col gap-1 md:hidden">
+        <h2 className="sr-only">{t('title')}</h2>
         <p className="text-body-md text-fg-secondary">{t('subtitle')}</p>
       </header>
 

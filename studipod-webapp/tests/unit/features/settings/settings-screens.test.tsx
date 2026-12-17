@@ -30,6 +30,7 @@ vi.mock('@/features/matching/api', async (importOriginal) => {
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace, back: vi.fn() }),
   usePathname: () => '/settings',
 }));
@@ -218,11 +219,9 @@ describe('Settings home', () => {
     const deleteLinks = screen.getAllByRole('link', { name: /^Delete account/ });
     expect(deleteLinks[0]!.getAttribute('href')).toBe('/settings/delete-account');
     expect(screen.getAllByText('Two-step off').length).toBeGreaterThan(0);
-    expect(
-      screen
-        .getAllByRole('link', { name: 'Plan & billing (another page)' })[0]!
-        .getAttribute('href'),
-    ).toBe('/subscription');
+    expect(screen.getAllByRole('link', { name: /^Plan & billing/ })[0]!.getAttribute('href')).toBe(
+      '/settings/plan-and-billing',
+    );
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
   });
 

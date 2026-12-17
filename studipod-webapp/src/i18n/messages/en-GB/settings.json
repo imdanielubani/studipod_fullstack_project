@@ -49,6 +49,10 @@
         "delete": "Close your account. You have 30 days to change your mind.",
         "help": "Guides, answers and ways to contact us.",
         "terms": "How we use and protect your data."
+      },
+      "pageSubtitles": {
+        "notifications": "Choose what we tell you about and where. Changes save automatically.",
+        "plan": "Your plan, video minutes and payments. Prices include VAT."
       }
     },
     "Menu": {

@@ -21,8 +21,10 @@ export const SHELL_ROUTES = {
   notifications: '/notifications' as Route,
   search: '/search' as Route,
   profile: '/profile' as Route,
-  subscription: '/subscription' as Route,
-  plans: '/subscription/plans' as Route,
+  /** Plan & billing lives in Settings; comparing plans and checkout open full width. */
+  subscription: '/settings/plan-and-billing' as Route,
+  plans: '/settings/plan-and-billing/plans' as Route,
+  checkout: '/settings/plan-and-billing/checkout' as Route,
 } as const satisfies Record<string, Route>;
 
 /** New session, with this partner already invited when there is one (`?with=`). */

@@ -98,6 +98,7 @@ const BADGE_TONES = {
   brand: 'bg-brand-soft text-link',
   warning: 'bg-warning-bg text-warning-fg',
   neutral: 'bg-neutral-bg text-fg-secondary',
+  danger: 'bg-danger-bg text-danger-fg',
 } as const;
 
 /** Small pill: "Verified", "Main", "This device", "Auto", "Recommended". */

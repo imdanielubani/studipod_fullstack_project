@@ -12,6 +12,7 @@ import { isApiError } from '@/lib/api/api-error';
 
 import { useOwnProgress, useSaveAnswers } from '../../hooks/use-own-profile';
 import { detailsOf } from '../../hooks/use-profile-visibility';
+import { useReturnToProfile } from '../../hooks/use-return-to-profile';
 import {
   aboutProblem,
   changedParts,
@@ -142,6 +143,7 @@ function ProfileForm({
     catalogue.categories.find((category) => category.id === draft.categoryId)?.label ?? '';
   const exam = detailsOf(progress).exam;
 
+  const returnToProfile = useReturnToProfile();
   const save = async () => {
     const style = studyStyleAnswerOf(draft, progress.answers['study-style']);
     const answers = [
@@ -160,6 +162,7 @@ function ProfileForm({
       // The server's cleaned text (trimmed, tidy line breaks), so the form reads as saved.
       if (latest) setDraft(profileDraftOf(latest, draft.categoryId));
       toast('settings-saved', tc('savedTitle'), tc('savedBody'));
+      returnToProfile();
     } catch (error) {
       // What was saved stays saved (the page shows the server's answers); the edits stay.
       const isAbout =
@@ -178,6 +181,7 @@ function ProfileForm({
     if (changed.studyStyle && !draft.studyLanguage) return;
     if (isPristine) {
       toast('settings-saved', tc('savedTitle'), tc('savedBody'));
+      returnToProfile();
       return;
     }
     void save();

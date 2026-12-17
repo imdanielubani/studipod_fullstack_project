@@ -118,7 +118,7 @@ describe('Groups page', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Create group' })[0] as HTMLElement);
     expect(await screen.findByText('Creating groups is a Plus feature')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe(
-      '/subscription/plans',
+      '/settings/plan-and-billing/plans',
     );
   });
 

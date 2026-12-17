@@ -3,6 +3,17 @@ import type { Route } from 'next';
 import type { ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 
+/**
+ * Pages whose design has no coloured banner: a line under the title instead, and their own
+ * cards (Notifications and Plan & billing, designed after the banner redesign).
+ */
+export const UNBANNERED_SECTIONS = ['notifications', 'plan'] as const;
+export type UnbanneredSection = (typeof UNBANNERED_SECTIONS)[number];
+
+export function isUnbanneredSection(id: string): id is UnbanneredSection {
+  return (UNBANNERED_SECTIONS as readonly string[]).includes(id);
+}
+
 /** Settings pages, in menu order. Each one lives at `/settings/<slug>`. */
 export const SETTINGS_SECTIONS = [
   'personal',
@@ -15,6 +26,7 @@ export const SETTINGS_SECTIONS = [
   'language',
   'privacy',
   'blocked',
+  'plan',
   'data',
   'delete',
   'terms',
@@ -32,6 +44,7 @@ const SLUGS: Record<SettingsSection, string> = {
   language: 'language',
   privacy: 'privacy',
   blocked: 'blocked-users',
+  plan: 'plan-and-billing',
   data: 'data',
   delete: 'delete-account',
   terms: 'terms',
@@ -54,7 +67,7 @@ export function slugForSection(section: SettingsSection): string {
 }
 
 /** Links in the Settings menu that are not Settings pages. */
-export type ExternalItem = 'plan' | 'help';
+export type ExternalItem = 'help';
 export type MenuItemId = SettingsSection | ExternalItem;
 
 /** The colour of an item's icon badge (design: blue, slate, green, amber, rose or red). */
@@ -83,13 +96,6 @@ const section = (id: SettingsSection, icon: ShellIconName, tone: SettingsTone): 
   ...(id === 'delete' ? { isDanger: true } : {}),
 });
 
-const PLAN: MenuItem = {
-  id: 'plan',
-  href: SHELL_ROUTES.subscription,
-  icon: 'card',
-  tone: 'warning',
-  isElsewhere: true,
-};
 const HELP: MenuItem = { id: 'help', href: HELP_ROOT, icon: 'help', tone: 'brand' };
 
 /**
@@ -119,7 +125,11 @@ export const SETTINGS_MENU: readonly MenuGroup[] = [
   },
   {
     id: 'planData',
-    items: [PLAN, section('data', 'download', 'neutral'), section('delete', 'trash', 'danger')],
+    items: [
+      section('plan', 'card', 'warning'),
+      section('data', 'download', 'neutral'),
+      section('delete', 'trash', 'danger'),
+    ],
   },
   { id: 'help', items: [HELP, section('terms', 'book', 'neutral')] },
 ];
@@ -142,6 +152,11 @@ export function activeMenuItem(pathname: string): MenuItemId | null {
   if (pathname === SETTINGS_ROOT) return null;
   const slug = pathname.slice(SETTINGS_ROOT.length + 1).split('/')[0] ?? '';
   return sectionForSlug(slug);
+}
+
+/** Full-width pages under Plan & billing (compare plans, checkout, an invoice): no side menu. */
+export function isPlanSubpage(pathname: string): boolean {
+  return pathname.startsWith(`${settingsHref('plan')}/`);
 }
 
 /** Documents under Terms & privacy, each at `/settings/terms/<document>`. */

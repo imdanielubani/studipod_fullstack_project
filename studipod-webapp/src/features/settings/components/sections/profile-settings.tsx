@@ -32,6 +32,7 @@ import {
   SessionLengthField,
   toOptions,
 } from './profile-fields';
+import { useReturnToProfile } from '../../hooks/use-return-to-profile';
 import { ProfilePhoto } from './profile-photo';
 import { LiveProfileSettings } from './profile-settings-live';
 
@@ -64,6 +65,7 @@ function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
   const [isCustomOpen, setIsCustomOpen] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
+  const returnToProfile = useReturnToProfile();
   const { isSaving, isError, save } = useSaveFlow({
     shouldFailFirst: preview === 'error',
     onSaved: () => {
@@ -72,6 +74,7 @@ function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
       setDraft(clean);
       setHasTriedSave(false);
       setWasCleared(false);
+      returnToProfile();
     },
   });
 
