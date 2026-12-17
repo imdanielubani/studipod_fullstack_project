@@ -175,11 +175,11 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Groups',
-          'Webapp Groups: study groups for an exam. My groups, Discover (open groups for My exams), creating (Plus plan and a confirmed email, up to 10 owned), editing, deleting, joining and leaving, invitations to partners, roles (owner, moderator, member), removing members and handing a group on. Each group has one chat in Messages. Needs the candidate access token.',
+          'Webapp Groups: study groups for an exam. My groups, Discover (open groups for My exams), creating (Plus plan and a confirmed email, admin of up to 10), editing, deleting, joining and leaving, invitations to partners, roles (admin `owner`, moderator, member), removing members and handing a group on. Each group has one chat in Messages. Needs the candidate access token.',
         )
         .addTag(
           'Admin groups',
-          'Sidebar › Groups: every study group with its owner, members, reports and history (message contents are never returned). Reading needs groups.view. Suspend, restore, delete, removing a member and changing the owner need groups.manage and a reason, and are audited. Members are told when a group is suspended or restored.',
+          'Sidebar › Groups: every study group with its group admin, members, reports and history (message contents are never returned). Reading needs groups.view. Suspend, restore, delete, removing a member and changing the group admin need groups.manage and a reason, and are audited. Members are told when a group is suspended or restored.',
         )
         .addTag(
           'Moderation',

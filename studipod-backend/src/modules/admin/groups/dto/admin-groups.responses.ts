@@ -95,7 +95,7 @@ class AdminGroupEventDoc {
   @ApiProperty({
     type: AdminGroupPersonDoc,
     nullable: true,
-    description: 'The member it was about (removed, or the new owner).',
+    description: 'The member it was about (removed, or the new group admin).',
   })
   subject!: AdminGroupPersonDoc | null;
   @ApiProperty({ type: String, nullable: true }) reason!: string | null;
@@ -138,7 +138,7 @@ export class AdminGroupDetailDoc extends AdminGroupRowDoc {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({
     type: [AdminGroupMemberDoc],
-    description: 'Owner first, then moderators, then members, each by when they joined.',
+    description: 'The group admin first, then moderators, then members, each by when they joined.',
   })
   members!: AdminGroupMemberDoc[];
   @ApiProperty({ example: 2 }) pendingInvitationsCount!: number;

@@ -164,7 +164,7 @@ describe('Event notices: study groups', () => {
     await call('POST', `/groups/${group.id}/transfer`, owner.token, { userId: amara.id });
     expect((await inbox(amara))[0]).toMatchObject({
       type: 'group.made-owner',
-      title: 'You own a study group now',
+      title: 'You’re a study group admin now',
     });
 
     expect((await call('DELETE', `/groups/${group.id}`, amara.token)).statusCode).toBe(204);

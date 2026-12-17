@@ -87,7 +87,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Discover groups',
     description:
-      'Open, active groups for `examId` (or every exam in My exams) that the candidate isn’t in, biggest first, 20 a page. Groups whose owner blocked them, or whom they blocked, are left out. With `includeJoined=true` (Home › Study groups) the active groups for those exams they are already in come first, invite-only ones included, each with `myRole` and `conversationId`; `total` counts both. Groups › Discover leaves it out.',
+      'Open, active groups for `examId` (or every exam in My exams) that the candidate isn’t in, biggest first, 20 a page. Groups whose admin blocked them, or whom they blocked, are left out. With `includeJoined=true` (Home › Study groups) the active groups for those exams they are already in come first, invite-only ones included, each with `myRole` and `conversationId`; `total` counts both. Groups › Discover leaves it out.',
   })
   @ApiDataResponse(HttpStatus.OK, DiscoverGroupsDoc, 'A page of groups.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -116,7 +116,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Create a group',
     description:
-      'Needs a confirmed email and the Plus plan; a candidate owns at most 10 groups and is in at most 50. They become its owner, and its chat appears in Messages. An open group needs an exam.',
+      'Needs a confirmed email and the Plus plan; a candidate is the admin of at most 10 groups and is in at most 50. They become its admin (`owner`), and its chat appears in Messages. An open group needs an exam.',
   })
   @ApiDataResponse(HttpStatus.CREATED, GroupDetailDoc, 'The new group.')
   @ApiErrorResponses(
@@ -140,7 +140,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Accept an invitation',
     description:
-      'The candidate joins the group (a confirmed email needed, at most 50 groups, no block either way with the owner). Plus isn’t needed. It also lets back someone who was removed, when the invitation is from a current owner or moderator.',
+      'The candidate joins the group (a confirmed email needed, at most 50 groups, no block either way with the admin). Plus isn’t needed. It also lets back someone who was removed, when the invitation is from a current admin or moderator.',
   })
   @ApiParam({ name: 'id', example: EXAMPLE_ID, description: 'The invitation.' })
   @ApiDataResponse(HttpStatus.OK, GroupDetailDoc, 'The group.')
@@ -178,7 +178,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'A group',
     description:
-      'Members see the group whole. Anyone else sees an active open group, or a group they hold an invitation to, without the member list (`members` is empty; `owner` and `memberCount` are shown). Someone blocked either way with the owner gets a 404. `can` says what the candidate may do.',
+      'Members see the group whole. Anyone else sees an active open group, or a group they hold an invitation to, without the member list (`members` is empty; `owner` (the admin) and `memberCount` are shown). Someone blocked either way with the admin gets a 404. `can` says what the candidate may do.',
   })
   @ApiDataResponse(HttpStatus.OK, GroupDetailDoc, 'The group.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)
@@ -194,7 +194,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Edit a group',
     description:
-      'Owner and moderators: name, about, exam and visibility. Members’ apps reload the group chat.',
+      'The admin and moderators: name, about, exam and visibility. Members’ apps reload the group chat.',
   })
   @ApiDataResponse(HttpStatus.OK, GroupDetailDoc, 'The group.')
   @ApiErrorResponses(
@@ -219,7 +219,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Delete a group',
     description:
-      'The owner deletes the group (also while suspended). It and its chat disappear for every member; pending invitations are withdrawn.',
+      'The admin deletes the group (also while suspended). It and its chat disappear for every member; pending invitations are withdrawn.',
   })
   @ApiNoContentResponse({ description: 'Deleted.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.notAllowed, E.rateLimited)
@@ -262,7 +262,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Leave a group',
     description:
-      'The candidate leaves the group and its chat (their messages stay). The owner hands the group on first while others remain; the last member leaving deletes it.',
+      'The candidate leaves the group and its chat (their messages stay). The admin hands the group on first while others remain; the last member leaving deletes it.',
   })
   @ApiNoContentResponse({ description: 'Left.' })
   @ApiErrorResponses(
@@ -283,7 +283,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Report a group',
     description:
-      'Reports the whole group to StudiPod (spam, harassment, offensive or other; other needs `details`). Members other than the owner can report it, and so can anyone who could find it in Discover (an active open group, no block either way with its owner); everyone else gets a 404. Confidential: the group never learns who reported it. One open report per candidate per group. `alsoLeave` also takes a member out of the group and its chat, as Leave does.',
+      'Reports the whole group to StudiPod (spam, harassment, offensive or other; other needs `details`). Members other than the admin can report it, and so can anyone who could find it in Discover (an active open group, no block either way with its admin); everyone else gets a 404. Confidential: the group never learns who reported it. One open report per candidate per group. `alsoLeave` also takes a member out of the group and its chat, as Leave does.',
   })
   @ApiNoContentResponse({ description: 'Reported (and left, with `alsoLeave`).' })
   @ApiErrorResponses(
@@ -307,7 +307,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Invite partners',
     description:
-      'The owner and moderators invite up to 20 of their partners at once. People who can’t be invited are listed in `skipped` with the reason; everyone invited must fit in the member limit (members plus pending invitations). Each invitee gets a notification.',
+      'The admin and moderators invite up to 20 of their partners at once. People who can’t be invited are listed in `skipped` with the reason; everyone invited must fit in the member limit (members plus pending invitations). Each invitee gets a notification.',
   })
   @ApiDataResponse(HttpStatus.CREATED, InviteResultDoc, 'Who was invited and who was skipped.')
   @ApiErrorResponses(
@@ -333,7 +333,7 @@ export class GroupsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Withdraw an invitation',
-    description: 'The owner or a moderator withdraws a pending invitation.',
+    description: 'The admin or a moderator withdraws a pending invitation.',
   })
   @ApiNoContentResponse({ description: 'Withdrawn.' })
   @ApiErrorResponses(
@@ -359,7 +359,7 @@ export class GroupsController {
   @ApiOperation({
     summary: 'Remove a member',
     description:
-      'The owner removes anyone else; moderators remove plain members. They leave the group chat (their messages stay).',
+      'The admin removes anyone else; moderators remove plain members. They leave the group chat (their messages stay).',
   })
   @ApiNoContentResponse({ description: 'Removed.' })
   @ApiErrorResponses(
@@ -383,7 +383,7 @@ export class GroupsController {
   @ApiParam({ name: 'userId', example: EXAMPLE_ID })
   @ApiOperation({
     summary: 'Change a member’s role',
-    description: 'The owner makes a member a moderator, or a moderator a member again.',
+    description: 'The admin makes a member a moderator, or a moderator a member again.',
   })
   @ApiDataResponse(HttpStatus.OK, GroupDetailDoc, 'The group.')
   @ApiErrorResponses(
@@ -408,7 +408,7 @@ export class GroupsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Hand the group on',
-    description: 'The owner makes another member the owner and becomes a moderator.',
+    description: 'The admin makes another member the admin and becomes a moderator.',
   })
   @ApiDataResponse(HttpStatus.OK, GroupDetailDoc, 'The group.')
   @ApiErrorResponses(

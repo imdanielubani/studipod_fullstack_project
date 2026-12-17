@@ -277,7 +277,7 @@ export class GroupMembersService {
     const group = await loadGroup(this.prisma, userId, groupId);
     requireMember(group);
     requireActive(group);
-    if (body.userId === userId) throw notAllowed('You already own this group.');
+    if (body.userId === userId) throw notAllowed('You’re already this group’s admin.');
     await this.prisma.$transaction(async (tx) => {
       await this.lockActive(tx, groupId);
       const [actor, target] = await Promise.all([
@@ -285,7 +285,7 @@ export class GroupMembersService {
         roleIn(tx, groupId, body.userId),
       ]);
       if (!actor) throw groupNotFound();
-      requireAbility(actor === GroupMemberRole.OWNER, 'Only the owner can hand the group on.');
+      requireAbility(actor === GroupMemberRole.OWNER, 'Only the admin can hand the group on.');
       if (!target) throw memberNotFound();
       await transferOwnershipIn(tx, groupId, userId, body.userId);
       await recordEvent(tx, {

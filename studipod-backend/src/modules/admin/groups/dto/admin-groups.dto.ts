@@ -25,7 +25,7 @@ const trim = ({ value }: TransformFnParams): unknown =>
 export class AdminGroupsQueryDto {
   @ApiPropertyOptional({
     maxLength: GROUP_RULES.searchMaxLength,
-    description: 'Group name, or the owner’s name, email or usr_ reference.',
+    description: 'Group name, or the group admin’s name, email or usr_ reference.',
   })
   @IsOptional()
   @Transform(trim)
@@ -71,14 +71,14 @@ export class AdminGroupReasonDto {
 }
 
 export class AdminTransferGroupDto extends AdminGroupReasonDto {
-  @ApiProperty({ format: 'uuid', description: 'A member of the group: the new owner.' })
+  @ApiProperty({ format: 'uuid', description: 'A member of the group: the new group admin.' })
   @IsUUID('all')
   userId!: string;
 }
 
 export class AdminResolveGroupReportDto {
   @ApiProperty({
-    example: 'Spoke to the owner; the group name was changed.',
+    example: 'Spoke to the group admin; the group name was changed.',
     minLength: 1,
     maxLength: GROUP_RULES.resolutionNoteMax,
     description:

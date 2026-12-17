@@ -343,7 +343,7 @@ export class AdminGroupsService {
       const role = await roleIn(tx, groupId, userId);
       if (!role) throw memberNotFound();
       if (role === GroupMemberRole.OWNER) {
-        throw invalidState('Change the owner before removing them.');
+        throw invalidState('Change the group admin before removing them.');
       }
       await removeMemberIn(tx, groupId, userId);
       await recordRemovalIn(tx, groupId, userId, { administratorId: admin.id });
@@ -372,7 +372,7 @@ export class AdminGroupsService {
       const role = await roleIn(tx, groupId, userId);
       if (!role) throw memberNotFound();
       if (role === GroupMemberRole.OWNER) {
-        throw invalidState('This person already owns the group.');
+        throw invalidState('This person is already the group admin.');
       }
       const owner = await tx.groupMember.findFirst({
         where: { groupId, role: GroupMemberRole.OWNER },

@@ -60,7 +60,7 @@ const GROUP_LINES: Record<string, string> = {
   'admin.groups.restored': 'Restored the study group',
   'admin.groups.deleted': 'Deleted the study group',
   'admin.groups.member_removed': 'Removed a member from the study group',
-  'admin.groups.ownership_transferred': 'Changed the owner of the study group',
+  'admin.groups.ownership_transferred': 'Changed the study group’s admin',
 };
 
 /** "Suspended the study group Final FRCA, Sep 2027". */

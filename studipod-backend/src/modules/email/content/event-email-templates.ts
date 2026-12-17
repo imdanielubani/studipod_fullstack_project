@@ -16,7 +16,7 @@ const groupRemoved = accountEmail({
   key: 'candidate.group-removed',
   name: 'Removed from a group',
   description:
-    'Sent when the owner, a moderator or StudiPod removes the candidate from a study group. It never says who did it.',
+    'Sent when the group admin, a moderator or StudiPod removes the candidate from a study group. It never says who did it.',
   group: 'Study groups',
   eyebrow: 'Study groups',
   variables: [groupName],
@@ -30,15 +30,15 @@ const groupRemoved = accountEmail({
 
 const groupOwner = accountEmail({
   key: 'candidate.group-owner',
-  name: 'Made the owner of a group',
+  name: 'Made the group admin',
   description:
-    'Sent when the owner hands a study group on to the candidate, or StudiPod makes them its owner.',
+    'Sent when the group admin hands a study group on to the candidate, or StudiPod makes them its admin.',
   group: 'Study groups',
   eyebrow: 'Study groups',
   variables: [groupName],
-  subject: 'You’re now the owner of {{groupName}}',
-  heading: 'You own a study group now',
-  body: 'You’re now the owner of {{groupName}}. You can edit the group, choose moderators, invite your partners and remove members.',
+  subject: 'You’re now the admin of {{groupName}}',
+  heading: 'You’re a study group admin now',
+  body: 'You’re now the admin of {{groupName}}. You can edit the group, choose moderators, invite your partners and remove members.',
   buttonLabel: 'Open the group',
   sample: { groupName: 'Final FRCA, Sep 2027', link: `${GROUPS_LINK}/group-id` },
   reason: SETTINGS_REASON,
@@ -48,7 +48,7 @@ const groupDeleted = accountEmail({
   key: 'candidate.group-deleted',
   name: 'Group deleted',
   description:
-    'Sent to every member when the owner or StudiPod deletes a study group, except the person who deleted it.',
+    'Sent to every member when the group admin or StudiPod deletes a study group, except the person who deleted it.',
   group: 'Study groups',
   eyebrow: 'Study groups',
   variables: [groupName],

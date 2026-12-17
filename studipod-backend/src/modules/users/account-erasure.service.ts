@@ -20,7 +20,7 @@ const BATCH_SIZE = 100;
 
 export const ACCOUNT_ERASED_AUDIT = 'admin.users.account_erased';
 
-const CLOSED_REASON = 'The owner’s account was closed.';
+const CLOSED_REASON = 'The group admin’s account was closed.';
 /** Deleting an account cascades through many tables. */
 const ERASE_TRANSACTION = { timeout: 30_000 };
 

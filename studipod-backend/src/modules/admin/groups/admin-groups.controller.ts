@@ -80,7 +80,7 @@ export class AdminGroupsController {
   @Get()
   @view(
     'Study groups',
-    'Every study group, newest first, 20 a page: search by group name or the owner’s name, email or usr_ reference; filter by status, exam and visibility. `counts` feeds the status tabs.',
+    'Every study group, newest first, 20 a page: search by group name or the group admin’s name, email or usr_ reference; filter by status, exam and visibility. `counts` feeds the status tabs.',
     E.validation,
   )
   @ApiDataResponse(HttpStatus.OK, AdminGroupPageDoc, 'A page of groups.')
@@ -92,7 +92,7 @@ export class AdminGroupsController {
   @GROUP_ID
   @view(
     'A study group',
-    'Members with roles, the owner, pending invitations, suspension, status history, Moderation cases about messages in its chat and candidates’ reports about the group itself. Never message contents.',
+    'Members with roles, the group admin, pending invitations, suspension, status history, Moderation cases about messages in its chat and candidates’ reports about the group itself. Never message contents.',
     E.notFound,
   )
   @ApiDataResponse(HttpStatus.OK, AdminGroupDetailDoc, 'The group.')
@@ -172,7 +172,7 @@ export class AdminGroupsController {
   @ApiParam({ name: 'userId', example: EXAMPLE_ID })
   @manage(
     'Remove a member',
-    'Anyone but the owner (change the owner first). They leave the group chat; their messages stay.',
+    'Anyone but the group admin (change the group admin first). They leave the group chat; their messages stay.',
   )
   removeMember(
     @Param('id') id: string,
@@ -186,8 +186,8 @@ export class AdminGroupsController {
 
   @Post(':id/transfer')
   @manage(
-    'Change the owner',
-    'Another member becomes the owner; the previous owner becomes a moderator.',
+    'Change the group admin',
+    'Another member becomes the group admin; the previous group admin becomes a moderator.',
   )
   transfer(
     @Param('id') id: string,

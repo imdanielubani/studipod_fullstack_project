@@ -308,12 +308,12 @@ export class GroupsService {
   /** Owner only (even while suspended). The group and its chat are gone for everyone. */
   async remove(userId: string, groupId: string): Promise<void> {
     const group = await loadGroup(this.prisma, userId, groupId);
-    requireAbility(requireMember(group) === 'owner', 'Only the owner can delete this group.');
+    requireAbility(requireMember(group) === 'owner', 'Only the admin can delete this group.');
     const members = await this.memberIds(groupId);
     const deleted = await this.prisma.$transaction(async (tx) => {
       await lockGroupIn(tx, groupId);
       if ((await roleIn(tx, groupId, userId)) !== GroupMemberRole.OWNER) {
-        requireAbility(false, 'Only the owner can delete this group.');
+        requireAbility(false, 'Only the admin can delete this group.');
       }
       if (!(await deleteGroupIn(tx, groupId, new Date()))) return false;
       await recordEvent(tx, { groupId, kind: StudyGroupEventKind.DELETED, actorId: userId });

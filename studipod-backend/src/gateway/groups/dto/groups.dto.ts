@@ -179,7 +179,7 @@ export class ChangeRoleDto {
 }
 
 export class TransferGroupDto {
-  @ApiProperty({ example: ID, description: 'A member of the group: the new owner.' })
+  @ApiProperty({ example: ID, description: 'A member of the group: the new admin.' })
   @IsUUID('all')
   userId!: string;
 }

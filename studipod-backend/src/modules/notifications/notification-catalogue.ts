@@ -332,7 +332,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
     channels: ['inApp', 'push'],
     isAlwaysOn: false,
     name: 'Group invitation',
-    sentWhen: 'The owner or a moderator of a study group invites you to join it.',
+    sentWhen: 'The admin or a moderator of a study group invites you to join it.',
     emailTemplate: null,
     defaults: both('Study group invitation', '{{partnerName}} invited you to join {{groupName}}.'),
     fallbackBody: 'Open Groups to answer.',

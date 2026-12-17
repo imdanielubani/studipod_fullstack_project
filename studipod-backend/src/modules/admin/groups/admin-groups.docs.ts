@@ -29,7 +29,7 @@ export const ADMIN_GROUPS_DOC_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: CODES.invalidState,
     message: 'This can’t be done in the group’s current state.',
-    when: 'Suspending a group that isn’t active, restoring one that isn’t suspended, changing a deleted group, removing the owner (change the owner first) or making the owner the owner again.',
+    when: 'Suspending a group that isn’t active, restoring one that isn’t suspended, changing a deleted group, removing the group admin (change the group admin first) or choosing the current group admin again.',
   },
   alreadyResolved: {
     status: HttpStatus.CONFLICT,

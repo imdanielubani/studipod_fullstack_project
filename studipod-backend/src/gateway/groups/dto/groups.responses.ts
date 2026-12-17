@@ -40,7 +40,7 @@ export class GroupSummaryDoc {
   @ApiProperty({
     enum: ['active', 'suspended'],
     example: 'active',
-    description: 'Suspended by StudiPod: read-only; members can only leave (the owner can delete).',
+    description: 'Suspended by StudiPod: read-only; members can only leave (the admin can delete).',
   })
   status!: string;
   @ApiProperty({ example: 6 }) memberCount!: number;
@@ -95,7 +95,7 @@ export class GroupDetailDoc extends GroupSummaryDoc {
   @ApiProperty({
     type: [GroupMemberDoc],
     description:
-      'Owner first, then moderators, then members, each by when they joined. Members only: empty for anyone else, who see `owner` and `memberCount` instead.',
+      'The admin first, then moderators, then members, each by when they joined. Members only: empty for anyone else, who see `owner` (the admin) and `memberCount` instead.',
   })
   members!: GroupMemberDoc[];
   @ApiProperty({
@@ -106,7 +106,8 @@ export class GroupDetailDoc extends GroupSummaryDoc {
   myInvitationId!: string | null;
   @ApiProperty({
     type: [PendingInvitationDoc],
-    description: 'Invitations waiting for an answer. Owner and moderators only; empty otherwise.',
+    description:
+      'Invitations waiting for an answer. The admin and moderators only; empty otherwise.',
   })
   pendingInvitations!: PendingInvitationDoc[];
   @ApiProperty({ type: GroupAbilitiesDoc, description: 'What the candidate can do here.' })
@@ -121,7 +122,7 @@ export class MyGroupsDoc {
     nullable: true,
     example: null,
     description:
-      'Why not, checked in this order: `emailNotVerified`, `planRequired` (Plus), `groupLimit` (they own 10).',
+      'Why not, checked in this order: `emailNotVerified`, `planRequired` (Plus), `groupLimit` (they’re already the admin of 10).',
   })
   cantCreateReason!: string | null;
   @ApiProperty({ example: 1 }) ownedCount!: number;
@@ -134,7 +135,7 @@ export class DiscoverGroupsDoc {
   @ApiProperty({
     type: [GroupSummaryDoc],
     description:
-      'Groups the candidate isn’t in have `myRole: null`. With `includeJoined=true`, the ones they are in come first with their `myRole` (`owner`, `moderator` or `member`) and `conversationId`.',
+      'Groups the candidate isn’t in have `myRole: null`. With `includeJoined=true`, the ones they are in come first with their `myRole` (`owner` for the admin, `moderator` or `member`) and `conversationId`.',
   })
   items!: GroupSummaryDoc[];
   @ApiProperty({

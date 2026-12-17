@@ -36,7 +36,7 @@ export const PERMISSION_CATALOGUE = [
   { key: 'groups.view', description: 'See study groups, their members and reports' },
   {
     key: 'groups.manage',
-    description: 'Suspend, restore and delete study groups, remove members and change owners',
+    description: 'Suspend, restore and delete study groups, remove members and change group admins',
   },
   { key: 'video.view', description: 'See video session records' },
   { key: 'moderation.view', description: 'See reports and moderation queues' },

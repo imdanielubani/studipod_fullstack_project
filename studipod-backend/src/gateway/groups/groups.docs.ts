@@ -18,7 +18,7 @@ export const GROUPS_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: CODES.notFound,
     message: 'We couldn’t find this group.',
-    when: 'No such group (or it was deleted), or the candidate can’t see it: not a member, not open and no invitation, or a block either way with the owner. Also an unknown invitation or member.',
+    when: 'No such group (or it was deleted), or the candidate can’t see it: not a member, not open and no invitation, or a block either way with the admin. Also an unknown invitation or member.',
   },
   emailNotVerified: {
     status: HttpStatus.FORBIDDEN,
@@ -35,21 +35,21 @@ export const GROUPS_DOC_ERRORS = {
   limitReached: {
     status: HttpStatus.CONFLICT,
     code: CODES.limitReached,
-    message: `You can own up to ${GROUP_RULES.maxOwnedGroups} study groups. Delete one or hand it to someone else first.`,
-    when: `The candidate already owns ${GROUP_RULES.maxOwnedGroups} groups.`,
+    message: `You can be the admin of up to ${GROUP_RULES.maxOwnedGroups} study groups. Delete one or hand it to someone else first.`,
+    when: `The candidate is already the admin of ${GROUP_RULES.maxOwnedGroups} groups.`,
     meta: { limit: GROUP_RULES.maxOwnedGroups },
   },
   notAllowed: {
     status: HttpStatus.FORBIDDEN,
     code: CODES.notAllowed,
     message: 'Your role in this group doesn’t allow this.',
-    when: 'Editing and inviting need the owner or a moderator; deleting, roles and handing on need the owner; moderators remove plain members only. Also an account that isn’t active.',
+    when: 'Editing and inviting need the admin or a moderator; deleting, roles and handing on need the admin; moderators remove plain members only. Also an account that isn’t active.',
   },
   suspended: {
     status: HttpStatus.CONFLICT,
     code: CODES.suspended,
     message: 'This group is suspended, so it can’t be changed for now.',
-    when: 'StudiPod suspended the group: members can only leave, and the owner can delete it.',
+    when: 'StudiPod suspended the group: members can only leave, and the admin can delete it.',
   },
   full: {
     status: HttpStatus.CONFLICT,
@@ -74,7 +74,7 @@ export const GROUPS_DOC_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: CODES.ownerMustTransfer,
     message: 'Hand the group to another member before you leave, or delete it.',
-    when: 'The owner leaves while others are still in the group.',
+    when: 'The admin leaves while others are still in the group.',
   },
   invitationClosed: {
     status: HttpStatus.CONFLICT,
@@ -86,20 +86,21 @@ export const GROUPS_DOC_ERRORS = {
     status: HttpStatus.FORBIDDEN,
     code: CODES.removed,
     message: 'You were removed from this group. You can join again if a member invites you.',
-    when: 'An owner, moderator or StudiPod removed the candidate from this group. A new invitation from a current owner or moderator lets them back.',
+    when: 'An admin, moderator or StudiPod removed the candidate from this group. A new invitation from a current admin or moderator lets them back.',
   },
   membershipLimit: {
     status: HttpStatus.CONFLICT,
     code: CODES.membershipLimit,
     message: `You can be in up to ${GROUP_RULES.maxMemberships} study groups. Leave one first.`,
-    when: `The candidate is already in ${GROUP_RULES.maxMemberships} groups (owned ones included). Also applies to creating a group.`,
+    when: `The candidate is already in ${GROUP_RULES.maxMemberships} groups (including ones they’re the admin of). Also applies to creating a group.`,
     meta: { limit: GROUP_RULES.maxMemberships },
   },
   ownerCannotReport: {
     status: HttpStatus.CONFLICT,
     code: CODES.ownerCannotReport,
-    message: 'You own this group, so you can’t report it. You can edit or delete it instead.',
-    when: 'The owner reports their own group.',
+    message:
+      'You’re this group’s admin, so you can’t report it. You can edit or delete it instead.',
+    when: 'The admin reports their own group.',
   },
   alreadyReported: {
     status: HttpStatus.CONFLICT,

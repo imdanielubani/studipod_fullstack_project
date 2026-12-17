@@ -28,7 +28,7 @@ export const limitReached = (): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,
     code: CODES.limitReached,
-    message: `You can own up to ${GROUP_RULES.maxOwnedGroups} study groups. Delete one or hand it to someone else first.`,
+    message: `You can be the admin of up to ${GROUP_RULES.maxOwnedGroups} study groups. Delete one or hand it to someone else first.`,
     meta: { limit: GROUP_RULES.maxOwnedGroups },
   });
 
@@ -108,7 +108,8 @@ export const ownerCannotReport = (): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,
     code: CODES.ownerCannotReport,
-    message: 'You own this group, so you can’t report it. You can edit or delete it instead.',
+    message:
+      'You’re this group’s admin, so you can’t report it. You can edit or delete it instead.',
   });
 
 export const alreadyReported = (): ApiException =>

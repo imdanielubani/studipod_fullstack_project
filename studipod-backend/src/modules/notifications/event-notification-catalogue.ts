@@ -24,7 +24,7 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     isAlwaysOn: false,
     name: 'Removed from a group',
     sentWhen:
-      'The owner, a moderator or StudiPod removes you from a study group. The words never name who did it.',
+      'The group admin, a moderator or StudiPod removes you from a study group. The words never name who did it.',
     emailTemplate: 'candidate.group-removed',
     defaults: both(
       'Removed from a study group',
@@ -38,7 +38,7 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     channels: ['inApp', 'push'],
     isAlwaysOn: false,
     name: 'Made a moderator',
-    sentWhen: 'The owner of a study group makes you a moderator.',
+    sentWhen: 'The admin of a study group makes you a moderator.',
     emailTemplate: null,
     defaults: both(
       'You’re a moderator now',
@@ -53,7 +53,7 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     isAlwaysOn: false,
     name: 'No longer a moderator',
     sentWhen:
-      'The owner of a study group makes you a member again. Invitations you sent and nobody answered are withdrawn.',
+      'The admin of a study group makes you a member again. Invitations you sent and nobody answered are withdrawn.',
     emailTemplate: null,
     defaults: both(
       'You’re no longer a moderator',
@@ -66,14 +66,14 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     group: 'groups',
     channels: ['inApp', 'push', 'email'],
     isAlwaysOn: false,
-    name: 'Made the owner',
-    sentWhen: 'The owner hands a study group on to you, or StudiPod makes you its owner.',
+    name: 'Made the group admin',
+    sentWhen: 'The group admin hands a study group on to you, or StudiPod makes you its admin.',
     emailTemplate: 'candidate.group-owner',
     defaults: both(
-      'You own a study group now',
-      'You’re now the owner of {{groupName}}. You can edit it, choose moderators and invite people.',
+      'You’re a study group admin now',
+      'You’re now the admin of {{groupName}}. You can edit it, choose moderators and invite people.',
     ),
-    fallbackBody: 'You’re now the owner of a study group.',
+    fallbackBody: 'You’re now the admin of a study group.',
   },
   {
     key: 'group.deleted',
@@ -82,7 +82,7 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     isAlwaysOn: false,
     name: 'Group deleted',
     sentWhen:
-      'The owner or StudiPod deletes a study group you are in. Never to the person who deleted it.',
+      'The group admin or StudiPod deletes a study group you are in. Never to the person who deleted it.',
     emailTemplate: 'candidate.group-deleted',
     defaults: both('Study group deleted', '{{groupName}} was deleted and its chat is closed.'),
     fallbackBody: 'A study group you were in was deleted.',
@@ -94,7 +94,7 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     isAlwaysOn: false,
     name: 'New group member',
     sentWhen:
-      'Someone joins a study group you own or moderate, or accepts its invitation. People joining within an hour share one notice and one push per group.',
+      'Someone joins a study group where you’re the admin or a moderator, or accepts its invitation. People joining within an hour share one notice and one push per group.',
     emailTemplate: null,
     defaults: both('New member in {{groupName}}', '{{partnerName}} joined {{groupName}}.'),
     fallbackBody: 'Someone joined your study group.',
