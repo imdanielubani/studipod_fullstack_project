@@ -71,7 +71,7 @@ const emailChangeNotice: TemplateDefinition = {
   variables: [
     firstName,
     variable('newEmail', 'New address (partly hidden)', 'c•••@g•••.com'),
-    variable('when', 'Date and time', '2026-12-15 10:15 UTC'),
+    variable('when', 'Date and time', '15 Dec 2026, 10:15 AM UTC'),
   ],
   fields: [
     common.subject('Your StudiPod email is being changed'),
@@ -92,7 +92,7 @@ const emailChangeNotice: TemplateDefinition = {
     ),
     common.reason(REASON),
   ],
-  sample: { firstName: 'Chiamaka', newEmail: 'c•••@g•••.com', when: '2026-12-15 10:15 UTC' },
+  sample: { firstName: 'Chiamaka', newEmail: 'c•••@g•••.com', when: '15 Dec 2026, 10:15 AM UTC' },
   build: (c) => ({
     ...frame(c),
     blocks: [
@@ -114,7 +114,7 @@ const signInMethodAdded: TemplateDefinition = {
   variables: [
     firstName,
     variable('provider', 'Google or Apple', 'Google'),
-    variable('when', 'Date and time', '2026-12-15 10:15 UTC'),
+    variable('when', 'Date and time', '15 Dec 2026, 10:15 AM UTC'),
   ],
   fields: [
     common.subject('{{provider}} is now connected to StudiPod'),
@@ -135,7 +135,7 @@ const signInMethodAdded: TemplateDefinition = {
     ),
     common.reason(REASON),
   ],
-  sample: { firstName: 'Chiamaka', provider: 'Google', when: '2026-12-15 10:15 UTC' },
+  sample: { firstName: 'Chiamaka', provider: 'Google', when: '15 Dec 2026, 10:15 AM UTC' },
   build: (c) => ({
     ...frame(c),
     blocks: [

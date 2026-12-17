@@ -232,7 +232,7 @@ const passwordChanged: TemplateDefinition = {
   group: 'Sign-up and sign-in',
   name: 'Password changed',
   description: 'Sent after a password is reset or changed in Settings.',
-  variables: [firstName, variable('when', 'Date and time', '1 Dec 2026, 10:15 UTC')],
+  variables: [firstName, variable('when', 'Date and time', '1 Dec 2026, 10:15 AM UTC')],
   fields: [
     common.subject('Your StudiPod password was changed'),
     common.preview('Your StudiPod password was changed on {{when}}.'),
@@ -263,7 +263,7 @@ const passwordChanged: TemplateDefinition = {
     ),
     common.reason(REASON),
   ],
-  sample: { firstName: 'Chiamaka', when: '1 Dec 2026, 10:15 UTC', scope: 'everywhere' },
+  sample: { firstName: 'Chiamaka', when: '1 Dec 2026, 10:15 AM UTC', scope: 'everywhere' },
   build: (c, d) => {
     const scope =
       d.scope === 'everywhere'

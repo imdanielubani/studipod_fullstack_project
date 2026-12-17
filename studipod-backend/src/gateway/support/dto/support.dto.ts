@@ -36,7 +36,7 @@ export class CreateSupportTicketDto {
   message!: string;
 
   @ApiPropertyOptional({
-    example: 'Physiology SOE with Maya Thompson · Sun 29 Nov, 14:00',
+    example: 'Physiology SOE with Maya Thompson · Sun 29 Nov, 2:00 PM',
     maxLength: SUPPORT_RULES.relatedSessionMax,
     description: 'The study session it’s about, as the candidate saw it. Leave out for none.',
   })

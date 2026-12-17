@@ -63,7 +63,7 @@ export const NOTIFICATION_FIELDS = [
   { key: 'firstName', label: 'First name', example: 'Chiamaka' },
   { key: 'partnerName', label: 'Partner name', example: 'Daniel Ubani' },
   { key: 'sessionTitle', label: 'Session title', example: 'Pharmacology practice' },
-  { key: 'sessionTime', label: 'Session time', example: 'Tue 14 Sep, 18:00' },
+  { key: 'sessionTime', label: 'Session time', example: 'Tue 14 Sep, 6:00 PM' },
   { key: 'sessionLength', label: 'Session length', example: '60 minutes' },
   { key: 'messagePreview', label: 'Message preview', example: 'Shall we go through receptors?' },
   { key: 'count', label: 'Count', example: '3' },

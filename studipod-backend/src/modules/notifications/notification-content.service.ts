@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from '../../config/app.config';
 import { PrismaService } from '../../database/prisma.service';
+import { formatClockAt } from '../email/content/format';
 import { GROUPED_NOTICE_KEYS } from './event-notification-catalogue';
 import { hrefFor, messagePreview, type NotificationData } from './notification-catalogue';
 import { NOTIFICATION_RULES } from './notifications.constants';
@@ -70,25 +71,22 @@ export function fullNameOf(person: { firstName: string; lastName: string }): str
   return [person.firstName.trim(), person.lastName.trim()].filter(Boolean).join(' ');
 }
 
-/** "Tue 14 Sep, 18:00" in the person's time zone (UTC when unknown). */
+/** "Tue 14 Sep, 6:00 PM" in the person's time zone (UTC when unknown). */
 export function formatSessionTime(at: Date, timeZone: string | null): string {
-  const format = (zone: string) =>
+  const day = (zone: string) =>
     new Intl.DateTimeFormat('en-GB', {
       timeZone: zone,
       weekday: 'short',
       day: 'numeric',
       month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-      .format(at)
-      .replace(/,? at /, ', ');
+    }).format(at);
+  let zone = timeZone ?? 'UTC';
   try {
-    return format(timeZone ?? 'UTC');
+    day(zone);
   } catch {
-    return format('UTC');
+    zone = 'UTC';
   }
+  return `${day(zone).replace(',', '')}, ${formatClockAt(at, zone)}`;
 }
 
 /**

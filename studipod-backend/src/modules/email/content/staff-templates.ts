@@ -128,7 +128,7 @@ const passwordChanged: TemplateDefinition = {
   group: 'Sign-in and security',
   name: 'Password changed',
   description: 'Sent after an administrator’s password is reset or changed.',
-  variables: [firstName, variable('when', 'Date and time', '2026-12-01 10:15 UTC')],
+  variables: [firstName, variable('when', 'Date and time', '1 Dec 2026, 10:15 AM UTC')],
   fields: [
     common.subject('Your StudiPod Admin password was changed'),
     common.preview('Your StudiPod Admin password was changed on {{when}}.'),
@@ -154,7 +154,7 @@ const passwordChanged: TemplateDefinition = {
     ),
     common.reason(ADMIN_REASON),
   ],
-  sample: { firstName: 'Daniel', when: '2026-12-01 10:15 UTC', scope: 'everywhere' },
+  sample: { firstName: 'Daniel', when: '1 Dec 2026, 10:15 AM UTC', scope: 'everywhere' },
   build: (c, d) => {
     const scope = d.scope === 'everywhere' ? c.signedOutEverywhere : c.signedOutOtherDevices;
     return {
@@ -178,7 +178,7 @@ const accountLocked: TemplateDefinition = {
   variables: [
     firstName,
     variable('lockedEmail', 'Locked account', 'ada.lovelace@studipod.com'),
-    variable('unlocksAt', 'Unlocks at', '2026-12-01 10:30 UTC'),
+    variable('unlocksAt', 'Unlocks at', '1 Dec 2026, 10:30 AM UTC'),
     variable('ipAddress', 'IP address', '203.0.113.7'),
   ],
   fields: [
@@ -202,7 +202,7 @@ const accountLocked: TemplateDefinition = {
   sample: {
     firstName: 'Daniel',
     lockedEmail: 'ada.lovelace@studipod.com',
-    unlocksAt: '2026-12-01 10:30 UTC',
+    unlocksAt: '1 Dec 2026, 10:30 AM UTC',
     ipAddress: '203.0.113.7',
   },
   build: (c, d) => ({

@@ -11,12 +11,12 @@ const SESSIONS_LINK = 'https://app.studipod.com/sessions';
 
 const partnerName = variable('partnerName', 'Partner name', 'Daniel Ubani');
 const sessionTitle = variable('sessionTitle', 'Session title', 'Pharmacology practice');
-const sessionTime = variable('sessionTime', 'Session time', 'Tue 14 Sep, 18:00 (Europe/London)');
+const sessionTime = variable('sessionTime', 'Session time', 'Tue 14 Sep, 6:00 PM (Europe/London)');
 const sessionLength = variable('sessionLength', 'Session length', '60 minutes');
 const SESSION_SAMPLE = {
   partnerName: 'Daniel Ubani',
   sessionTitle: 'Pharmacology practice',
-  sessionTime: 'Tue 14 Sep, 18:00 (Europe/London)',
+  sessionTime: 'Tue 14 Sep, 6:00 PM (Europe/London)',
   sessionLength: '60 minutes',
   link: SESSIONS_LINK,
 };
