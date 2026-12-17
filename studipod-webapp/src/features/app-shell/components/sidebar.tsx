@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utilities/cn';
 
 import {
-  isActivePath,
+  isNavItemActive,
   MAIN_GROUP,
   OTHERS_GROUP,
   SHELL_ROUTES,
@@ -62,7 +62,7 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
         <NavLink
           key={item.id}
           item={item}
-          isActive={isActivePath(pathname, item.href)}
+          isActive={isNavItemActive(pathname, item)}
           isCollapsed={isCollapsed}
           count={item.badge ? data.counts[item.badge] : 0}
           onNavigate={onNavigate}

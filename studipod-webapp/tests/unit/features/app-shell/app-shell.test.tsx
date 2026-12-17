@@ -137,12 +137,12 @@ describe('Sidebar', () => {
     ).toBe('42');
   });
 
-  it('ends with Account (Settings) and no Help & support link', () => {
+  it('ends with Account (your profile), which stays current on Settings and Help', () => {
     pathname = '/settings/profile';
     renderWithProviders(<Sidebar data={DATA} isCollapsed={false} onToggle={() => undefined} />);
 
     const account = screen.getByRole('link', { name: 'Account' });
-    expect(account.getAttribute('href')).toBe('/settings');
+    expect(account.getAttribute('href')).toBe('/profile');
     expect(account.getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('link', { name: 'Help & support' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
@@ -200,9 +200,9 @@ describe('AppShell', () => {
     const menu = screen.getByRole('menu', { name: 'Account' });
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      'My profile',
+      'Account',
       'My exams',
-      'Subscription & billing',
+      'Plan & billing',
       'Settings',
       'Help & support',
       'Log out',

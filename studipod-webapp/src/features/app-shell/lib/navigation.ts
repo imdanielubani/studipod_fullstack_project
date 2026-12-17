@@ -42,6 +42,7 @@ export type NavId =
   | 'myExams'
   | 'availability'
   | 'resources'
+  | 'account'
   | 'settings'
   | 'help';
 
@@ -53,6 +54,8 @@ export type NavItem = {
   href: Route;
   icon: ShellIconName;
   badge?: BadgeSource;
+  /** Other pages that belong to this link (Account covers Settings and Help). */
+  alsoActiveOn?: readonly Route[];
 };
 
 export type NavGroup = {
@@ -62,7 +65,11 @@ export type NavGroup = {
   items: readonly NavItem[];
 };
 
-const item = (id: NavId, icon: ShellIconName, badge?: BadgeSource): NavItem => ({
+const item = (
+  id: Exclude<NavId, 'account'>,
+  icon: ShellIconName,
+  badge?: BadgeSource,
+): NavItem => ({
   id,
   href: SHELL_ROUTES[id],
   icon,
@@ -90,12 +97,26 @@ export const STUDY_GROUP: NavGroup = {
   items: [item('myExams', 'book'), item('availability', 'clock'), item('resources', 'folder')],
 };
 
-/** Account opens Settings; Help & support is reached from there. */
+/** Account opens your profile; Settings and Help are reached from there and stay under it. */
+const ACCOUNT_ITEM: NavItem = {
+  id: 'account',
+  href: SHELL_ROUTES.profile,
+  icon: 'user',
+  alsoActiveOn: [SHELL_ROUTES.settings, SHELL_ROUTES.help],
+};
+
 export const OTHERS_GROUP: NavGroup = {
   id: 'others',
   hasHeading: false,
-  items: [item('settings', 'user')],
+  items: [ACCOUNT_ITEM],
 };
+
+/** The link is the current page, or one of the pages it covers. */
+export function isNavItemActive(pathname: string, navItem: NavItem): boolean {
+  return [navItem.href, ...(navItem.alsoActiveOn ?? [])].some((href) =>
+    isActivePath(pathname, href),
+  );
+}
 
 export type TabItem = NavItem & { id: 'home' | 'partners' | 'sessions' | 'messages' };
 
@@ -128,6 +149,7 @@ export function navIdForPath(pathname: string): NavId | null {
     ...MAIN_GROUP.items,
     ...STUDY_GROUP.items,
     ...OTHERS_GROUP.items,
+    item('settings', 'settings'),
     item('help', 'help'),
   ];
   return all.find((entry) => isActivePath(pathname, entry.href))?.id ?? null;

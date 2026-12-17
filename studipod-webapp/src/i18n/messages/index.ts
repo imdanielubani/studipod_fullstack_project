@@ -18,6 +18,7 @@ import onboardingLocation from './en-GB/onboarding-location.json';
 import onboardingProfessionExam from './en-GB/onboarding-profession-exam.json';
 import onboardingSubjectsStyle from './en-GB/onboarding-subjects-style.json';
 import partners from './en-GB/partners.json';
+import profile from './en-GB/profile.json';
 import settings from './en-GB/settings.json';
 import sessions from './en-GB/sessions.json';
 import sessionsNew from './en-GB/sessions-new.json';
@@ -29,7 +30,7 @@ import sessionsRequests from './en-GB/sessions-requests.json';
  * "Onboarding" namespace here. The app shell ("Shell") and its install and push invitations ("AppPrompts"), Home ("Home"), My examinations
  * ("Exams"), the Exam directory ("ExamDirectory"), Find partners ("Partners"), Messages
  * ("Messages"), Groups ("Groups"), account standing and appeals ("Moderation"), the bell and notification
- * settings ("Notifications"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
+ * settings ("Notifications"), your profile ("Profile"), Settings ("Settings") and Help & support ("Help") keep theirs in en-GB/ too.
  * Sessions ("Sessions") is split by area: the page and Upcoming, Requests and History, and
  * New session. Session feedback ("Feedback"), Calendar ("Calendar") and Availability
  * ("Availability") have their own files.
@@ -47,6 +48,7 @@ export const messages = {
   ...moderation,
   ...notifications,
   ...settings,
+  ...profile,
   ...help,
   Sessions: { ...sessions.Sessions, ...sessionsRequests, ...sessionsNew },
   ...feedback,

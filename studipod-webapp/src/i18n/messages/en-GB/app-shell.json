@@ -18,7 +18,8 @@
       "myExams": "My exams",
       "availability": "Availability",
       "resources": "Resources",
-      "settings": "Account",
+      "account": "Account",
+      "settings": "Settings",
       "help": "Help & support"
     },
     "Groups": {
@@ -69,9 +70,9 @@
         "free": "Free",
         "plus": "Plus"
       },
-      "profile": "My profile",
+      "profile": "Account",
       "myExams": "My exams",
-      "subscription": "Subscription & billing",
+      "subscription": "Plan & billing",
       "settings": "Settings",
       "help": "Help & support",
       "logOut": "Log out"

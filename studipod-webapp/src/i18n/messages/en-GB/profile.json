@@ -1,0 +1,59 @@
+{
+  "Profile": {
+    "metaTitle": "Account",
+    "title": "Account",
+    "editProfile": "Edit profile",
+    "shareProfile": "Share profile",
+    "settings": "Settings",
+    "openSettings": "Open Settings",
+    "stats": {
+      "label": "Profile numbers",
+      "posts": "{count, plural, one {post} other {posts}}",
+      "followers": "{count, plural, one {follower} other {followers}}",
+      "following": "following"
+    },
+    "highlights": {
+      "label": "Highlights",
+      "physics": "Physics",
+      "mockOrals": "Mock orals",
+      "new": "New",
+      "newLabel": "New highlight",
+      "soonTitle": "Highlights are coming soon",
+      "soonBody": "You’ll be able to pin your best posts here."
+    },
+    "share": {
+      "copiedTitle": "Profile link copied",
+      "copiedBody": "Paste it anywhere to share your profile.",
+      "failedTitle": "Couldn’t copy the link",
+      "failedBody": "Copy it from the address bar instead."
+    },
+    "tabs": {
+      "label": "Profile sections",
+      "posts": "Posts",
+      "questions": "Questions",
+      "saved": "Saved",
+      "about": "About"
+    },
+    "photo": "Photo post: {caption}",
+    "multiple": "More than one photo",
+    "savedNote": "Only you can see what you’ve saved.",
+    "emptyQuestions": "No questions yet",
+    "emptyQuestionsBody": "Questions you ask the community will show here.",
+    "about": {
+      "profession": "Profession",
+      "exam": "Preparing for",
+      "education": "Education",
+      "language": "Studies in",
+      "sessionLength": "Usual session",
+      "sessionMinutes": "{minutes} minutes",
+      "location": "Lives in",
+      "joined": "Joined",
+      "partnerLevel": "Looking for",
+      "partnerLevels": {
+        "similar": "Partners at a similar level",
+        "any": "Partners at any level"
+      }
+    },
+    "dismiss": "Dismiss"
+  }
+}
