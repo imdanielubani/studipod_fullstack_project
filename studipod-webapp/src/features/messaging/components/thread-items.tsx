@@ -9,6 +9,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { MessageMention } from '../api';
 import { useLongPress } from '../hooks/use-long-press';
@@ -258,7 +259,7 @@ export function BubbleRow({
           {isFailed ? (
             <>
               <ShellIcon name="info" size={14} />
-              <span>{t('notSent', { time: item.time })}</span>
+              <span>{t('notSent', { time: formatClock(item.time) })}</span>
               <span aria-hidden>·</span>
               <button
                 type="button"
@@ -270,7 +271,7 @@ export function BubbleRow({
             </>
           ) : (
             <>
-              <span>{item.time}</span>
+              <span>{formatClock(item.time)}</span>
               {isEdited ? (
                 <>
                   <span aria-hidden>·</span>

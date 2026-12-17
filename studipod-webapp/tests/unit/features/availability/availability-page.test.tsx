@@ -98,7 +98,7 @@ describe('AvailabilityPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Availability' })).toBeTruthy();
     expect(screen.getByText('Sat 19 Dec 2026')).toBeTruthy();
     expect(screen.queryByText('Thu 10 Dec 2026')).toBeNull();
-    expect(screen.getByText('2 study days ahead · next Thu 17 Dec, 18:00–21:00')).toBeTruthy();
+    expect(screen.getByText('2 study days ahead · next Thu 17 Dec, 6:00 PM–9:00 PM')).toBeTruthy();
     expect(day('Thursday 17 December 2026').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Times are in Europe/London (GMT+0).')).toBeTruthy();
     expect(
@@ -117,7 +117,7 @@ describe('AvailabilityPage', () => {
 
     expect(screen.getByText('You have changes that aren’t saved yet.')).toBeTruthy();
     expect(
-      screen.getByText('3 study days ahead · mostly evenings · next Thu 17 Dec, 18:00–21:00'),
+      screen.getByText('3 study days ahead · mostly evenings · next Thu 17 Dec, 6:00 PM–9:00 PM'),
     ).toBeTruthy();
     fireEvent.click(saveButton());
 
@@ -211,9 +211,9 @@ describe('AvailabilityPage', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
     expect(screen.getByText('14 Dec – 20 Dec 2026')).toBeTruthy();
-    expect(day('Thursday 17 December 2026, evening 18:00–21:00').getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      day('Thursday 17 December 2026, evening 6:00 PM–9:00 PM').getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(day('Monday 14 December 2026, today').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('heading', { name: 'Study days this week' })).toBeTruthy();
     expect(screen.queryByText('Sat 26 Dec 2026')).toBeNull();
@@ -229,7 +229,7 @@ describe('AvailabilityPage', () => {
     fireEvent.click(day('Tuesday 22 December 2026'));
     expect(screen.getByText('Tue 22 Dec 2026')).toBeTruthy();
     expect(
-      screen.getByText('3 study days ahead · mostly mornings · next Thu 17 Dec, 18:00–21:00'),
+      screen.getByText('3 study days ahead · mostly mornings · next Thu 17 Dec, 6:00 PM–9:00 PM'),
     ).toBeTruthy();
   });
 
@@ -253,7 +253,7 @@ describe('AvailabilityPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Repeat' }));
 
     expect(await screen.findByText('Thu 7 Jan 2027')).toBeTruthy();
-    expect(screen.getByText('Every Thursday, evening 18:00–21:00')).toBeTruthy();
+    expect(screen.getByText('Every Thursday, evening 6:00 PM–9:00 PM')).toBeTruthy();
     expect(screen.getByText('4 days, Thu 17 Dec 2026 to Thu 7 Jan 2027')).toBeTruthy();
 
     fireEvent.click(saveButton());
@@ -274,7 +274,7 @@ describe('AvailabilityPage', () => {
     }));
     await withProgress([...weekly, SATURDAY]);
     renderPage();
-    await screen.findByText('Every Thursday, evening 18:00–21:00');
+    await screen.findByText('Every Thursday, evening 6:00 PM–9:00 PM');
 
     fireEvent.click(
       screen.getByRole('button', {

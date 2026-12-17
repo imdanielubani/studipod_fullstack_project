@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { Route } from 'next';
 
@@ -77,7 +78,7 @@ export function SearchResults({
   const td = useTranslations('Messages.days');
   const local = searchMessages(conversations, query);
   const remote = useMessageSearch(query, isLive);
-  // Times read "16:33", "Yesterday", "Fri" against when the search opened.
+  // Times read "4:33 PM", "Yesterday", "Fri" against when the search opened.
   const [now] = useState(Date.now);
 
   const matches = useMemo<Match[]>(() => {
@@ -88,7 +89,7 @@ export function SearchResults({
         messageId: message.id,
         isMine: message.from === ME,
         text,
-        time: message.time,
+        time: formatClock(message.time),
       }));
     }
     const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]));

@@ -4,6 +4,7 @@ import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import type { CandidateProfile } from '../../api/contract';
@@ -50,7 +51,11 @@ export function AvailabilityBody({ profile }: AvailabilitySectionProps) {
 
   const times = availability.windows.map((window) => showTime(window, locale, timeZone));
   const hasTimes = times.some((time) => time.start);
-  const rangeOf = (time: ShownTime) => t('availableRange', { start: time.start, end: time.end });
+  const rangeOf = (time: ShownTime) =>
+    t('availableRange', {
+      start: formatClock(time.start),
+      end: formatClock(time.end),
+    });
   const week = weekPattern(times, rangeOf);
   const next = times.filter((time) => time.start).slice(0, NEXT_SHOWN);
   const isTheirClock = times.every((time) => time.isTheirClock);
@@ -124,7 +129,14 @@ export function AvailabilityBody({ profile }: AvailabilitySectionProps) {
                   <span className="w-10 shrink-0 font-semibold text-fg">
                     {t(`weekdays.${weekday}`)}
                   </span>
-                  <span className="text-fg-secondary">{ranges.join(', ')}</span>
+                  <span className="text-fg-secondary">
+                    {ranges.map((range, index) => (
+                      <span key={range} className="whitespace-nowrap">
+                        {range}
+                        {index < ranges.length - 1 ? ', ' : null}
+                      </span>
+                    ))}
+                  </span>
                 </li>
               ))}
           </ul>
@@ -144,7 +156,7 @@ export function AvailabilityBody({ profile }: AvailabilitySectionProps) {
               >
                 <ShellIcon name="clock" size={12} className="text-icon-brand" />
                 <span className="font-medium text-fg">{time.dayLabel}</span>
-                <span className="text-fg-secondary">{rangeOf(time)}</span>
+                <span className="whitespace-nowrap text-fg-secondary">{rangeOf(time)}</span>
               </li>
             ))}
           </ul>

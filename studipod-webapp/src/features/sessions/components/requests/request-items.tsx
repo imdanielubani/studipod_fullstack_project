@@ -6,6 +6,7 @@ import type { ReactNode, Ref } from 'react';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components/action-menu';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/sample-sessions';
 import { MORE_BUTTON, StatusBadge } from '../session-bits';
@@ -89,15 +90,18 @@ export function IncomingRequestItem({
         <p className="text-body-sm text-fg-secondary">
           {t('whenExam', {
             date: request.date,
-            start: request.start,
-            end: request.end,
+            start: formatClock(request.start),
+            end: formatClock(request.end),
             minutes: request.minutes,
             exam: request.exam,
           })}
         </p>
         {request.replaces ? (
           <p className="text-caption text-fg-secondary">
-            {t('newTime', { date: request.replaces.date, start: request.replaces.start })}
+            {t('newTime', {
+              date: request.replaces.date,
+              start: formatClock(request.replaces.start),
+            })}
           </p>
         ) : null}
         {/* Why it suits you, when known (the sample works it out from your availability). */}
@@ -111,7 +115,7 @@ export function IncomingRequestItem({
           <p key={request.suggested.id} className="animate-fade-in text-caption text-fg-tertiary">
             {t('suggested', {
               date: request.suggested.date,
-              start: request.suggested.start,
+              start: formatClock(request.suggested.start),
               firstName: partner.firstName,
             })}
           </p>
@@ -168,8 +172,8 @@ export function SentRequestItem({
         <p className="text-body-sm text-fg-secondary">
           {t('when', {
             date: session.date,
-            start: session.start,
-            end: session.end,
+            start: formatClock(session.start),
+            end: formatClock(session.end),
             minutes: session.minutes,
           })}
         </p>

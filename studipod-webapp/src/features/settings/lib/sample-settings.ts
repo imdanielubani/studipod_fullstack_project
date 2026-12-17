@@ -5,6 +5,8 @@
  * API instead (api/account).
  */
 
+import { formatClockAt } from '@/lib/utilities/clock';
+
 /** Design states reachable with `?preview=` on any Settings page. */
 export const SETTINGS_PREVIEWS = ['default', 'loading', 'error', 'empty', 'ready'] as const;
 export type SettingsPreview = (typeof SETTINGS_PREVIEWS)[number];
@@ -212,14 +214,9 @@ export function hasDaylightSaving(timezone: string, year: number): boolean {
   return january !== july;
 }
 
-/** "16:45" in a zone. */
+/** "4:45 PM" in a zone. */
 export function clockIn(timezone: string, at: Date): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(at);
+  return formatClockAt(at, timezone);
 }
 
 // Dates -----------------------------------------------------------------------------------

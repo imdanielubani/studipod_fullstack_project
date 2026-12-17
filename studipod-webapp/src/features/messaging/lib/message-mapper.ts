@@ -1,6 +1,7 @@
 import type { ApiSession } from '@/features/sessions/api';
 import { lastSeenOf } from '@/lib/presence/presence-status';
 import { toneFor } from '@/features/sessions/lib/session-mapper';
+import { formatClockAt } from '@/lib/utilities/clock';
 
 import type {
   ConversationGroup,
@@ -29,10 +30,9 @@ import {
 const DAY_MS = 86_400_000;
 const LOCALE = 'en-GB';
 
-/** "16:33" on the device clock. */
+/** "4:33 PM" on the device clock. */
 export function clockOf(ms: number): string {
-  const date = new Date(ms);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return formatClockAt(new Date(ms));
 }
 
 function startOfDay(ms: number): number {
@@ -48,7 +48,7 @@ function daysApart(earlier: number, later: number): number {
 
 export type DayWords = { today: string; yesterday: string };
 
-/** The list's time: "16:33" today, then "Yesterday", "Fri" this week, then "4 Nov". */
+/** The list's time: "4:33 PM" today, then "Yesterday", "Fri" this week, then "4 Nov". */
 export function listTimeOf(ms: number, now: number, words: DayWords): string {
   const days = daysApart(ms, now);
   if (days <= 0) return clockOf(ms);

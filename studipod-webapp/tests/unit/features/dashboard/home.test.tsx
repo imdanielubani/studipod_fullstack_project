@@ -134,15 +134,15 @@ describe('HomeDashboard', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Good afternoon, Daniel' })).toBeTruthy();
     expect(screen.getByText('Final FRCA · 15 Sep 2027 · 293 days to go')).toBeTruthy();
     const tiles = screen.getByRole('list', { name: 'This week at a glance' });
-    expect(within(tiles).getByText('Next: today, 19:00')).toBeTruthy();
+    expect(within(tiles).getByText('Next: today, 7:00 PM')).toBeTruthy();
     expect(within(tiles).getByText('Waiting in Messages')).toBeTruthy();
     expect(within(tiles).getByText('Booked this week')).toBeTruthy();
     expect(within(tiles).getByText('1 h')).toBeTruthy();
     expect(screen.getByText('Profile 90% complete')).toBeTruthy();
 
     const session = screen.getByRole('region', { name: 'Your next session' });
-    expect(within(session).getByText('Today · 19:00–20:00 · 60 min')).toBeTruthy();
-    expect(within(session).getByText('Opens at 18:50')).toBeTruthy();
+    expect(within(session).getByText('Today · 7:00 PM–8:00 PM · 60 min')).toBeTruthy();
+    expect(within(session).getByText('Opens at 6:50 PM')).toBeTruthy();
     expect(within(session).getByRole('button', { name: /Join/ })).toHaveProperty('disabled', true);
 
     expect(screen.queryAllByRole('button', { name: /^Connect with/ })).toHaveLength(0);
@@ -155,7 +155,7 @@ describe('HomeDashboard', () => {
     renderHome();
     const session = screen.getByRole('region', { name: 'Your next session' });
     expect(within(session).getByText('Pharmacology practice')).toBeTruthy();
-    expect(within(session).getByText('Today · 19:00–20:00 · 60 min')).toBeTruthy();
+    expect(within(session).getByText('Today · 7:00 PM–8:00 PM · 60 min')).toBeTruthy();
     expect(within(session).getByText('12')).toBeTruthy();
     expect(useSessionsStore.getState().upcoming[0]?.date).toBe('Sat 12 Dec');
   });
@@ -165,9 +165,9 @@ describe('HomeDashboard', () => {
     act(() => useSessionsStore.getState().cancelSession('pharmacology-practice'));
     const session = screen.getByRole('region', { name: 'Your next session' });
     expect(within(session).getByText('Exam practice')).toBeTruthy();
-    expect(within(session).getByText('Tue 1 Dec · 19:00–20:00 · 60 min')).toBeTruthy();
+    expect(within(session).getByText('Tue 1 Dec · 7:00 PM–8:00 PM · 60 min')).toBeTruthy();
     const tiles = screen.getByRole('list', { name: 'This week at a glance' });
-    expect(within(tiles).getByText('Next: Tue 1 Dec, 19:00')).toBeTruthy();
+    expect(within(tiles).getByText('Next: Tue 1 Dec, 7:00 PM')).toBeTruthy();
   });
 
   it('opens Join ten minutes before the start', () => {

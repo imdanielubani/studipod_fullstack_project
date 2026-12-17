@@ -321,7 +321,8 @@ describe('account helpers', () => {
 
   it('words times, sizes and places', () => {
     const now = new Date('2026-12-15T12:00:00');
-    expect(formatWhen('2026-12-15T08:12:00', now)).toEqual({ kind: 'today', text: '08:12' });
+    expect(formatWhen('2026-12-15T08:12:00', now)).toEqual({ kind: 'today', text: '8:12 AM' });
+    expect(formatWhen('2026-12-15T00:05:00', now)).toEqual({ kind: 'today', text: '12:05 AM' });
     expect(formatWhen('2026-12-14T08:12:00', now).kind).toBe('yesterday');
     expect(formatWhen('2026-11-23T08:12:00', now)).toEqual({ kind: 'day', text: 'Mon 23 Nov' });
     expect(formatBytes(48_213)).toBe('47 KB');

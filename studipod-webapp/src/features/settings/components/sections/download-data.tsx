@@ -10,7 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { ACCOUNT_ERROR_CODES as CODES, type DataExport } from '../../api/account';
 import { useAccount, useDataExport, useRequestDataExport } from '../../hooks/use-account';
-import { formatBytes, formatWhen } from '../../lib/account-format';
+import { clock, formatBytes, formatWhen } from '../../lib/account-format';
 import {
   EXPORT_LINK_DAYS,
   addDays,
@@ -120,7 +120,7 @@ function ExportStatus({ state }: { state: DataExport }) {
   })();
   const nextLine = (() => {
     if (!canAskAt || canAsk) return null;
-    const time = `${String(canAskAt.getHours()).padStart(2, '0')}:${String(canAskAt.getMinutes()).padStart(2, '0')}`;
+    const time = clock(canAskAt);
     const tomorrow = new Date(now);
     tomorrow.setDate(now.getDate() + 1);
     const when =

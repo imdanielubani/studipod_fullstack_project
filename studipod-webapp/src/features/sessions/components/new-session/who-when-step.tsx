@@ -10,6 +10,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { maxInviteesFor, personOf, type UpcomingSession } from '../../lib/sample-sessions';
 import { useBookingRules, useSessionsStore } from '../../lib/sessions-store';
@@ -136,8 +137,8 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
             onChange={() => onChange({ slotId: slot.id, customDate: null, customStart: null })}
             title={tWhen('slot', {
               date: slot.date,
-              start: slot.start,
-              end: addMinutes(slot.start, draft.minutes),
+              start: formatClock(slot.start),
+              end: formatClock(addMinutes(slot.start, draft.minutes)),
             })}
             description={
               draft.invitees.length > 0 ? (
@@ -174,7 +175,7 @@ function ScheduledWhoWhen({ draft, onChange, showErrors, clash }: WhoWhenStepPro
               placeholder={tWhen('startPlaceholder')}
               sheetTitle={tWhen('start')}
               closeLabel={tDetails('close')}
-              options={START_TIMES.map((time) => ({ value: time, label: time }))}
+              options={START_TIMES.map((time) => ({ value: time, label: formatClock(time) }))}
               value={draft.customStart}
               onChange={(customStart) => chooseCustom({ customStart })}
               isInvalid={isCustomInvalid && (Boolean(clash) || problems.when === 'startRequired')}
@@ -216,7 +217,11 @@ function ClashAlert({ clash }: { clash: UpcomingSession }) {
           {t('clashTitle', { title: clash.title, name: partner.name })}
         </p>
         <p className="text-fg">
-          {t('clashBody', { date: clash.date, start: clash.start, end: clash.end })}
+          {t('clashBody', {
+            date: clash.date,
+            start: formatClock(clash.start),
+            end: formatClock(clash.end),
+          })}
         </p>
       </div>
     </div>

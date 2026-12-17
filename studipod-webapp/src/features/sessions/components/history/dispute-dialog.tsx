@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { DISPUTE_WINDOW_DAYS } from '../../api/contract';
 import { personOf, type PastSession } from '../../lib/sample-sessions';
@@ -64,7 +65,7 @@ export function DisputeDialog({
                 name: partner.name,
                 subject: shown.subject,
                 date: shown.date,
-                start: shown.start,
+                start: formatClock(shown.start),
               })}
             </p>
           </div>

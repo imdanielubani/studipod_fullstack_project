@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { StatusBadge, type BadgeTone } from '@/features/sessions/components/session-bits';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { CalendarEvent, EventStatus } from '../lib/calendar-events';
 
@@ -67,8 +68,8 @@ export function useEventLabel(): (event: CalendarEvent, date: string) => string 
       title: event.title,
       name: personOf(event.partnerId).name,
       date,
-      start: event.start,
-      end: event.end,
+      start: formatClock(event.start),
+      end: formatClock(event.end),
       status: tStatus(event.status),
     });
 }

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
+import { formatClockAt } from '@/lib/utilities/clock';
+
 const MINUTE_MS = 60_000;
 
 /** "GMT+0", "GMT−5", "GMT+5:30" (U+2212 minus) for a zone at the given moment. */
@@ -17,15 +19,10 @@ export function formatGmtOffset(timeZone: string, at: number): string {
   }
 }
 
-/** Local 24-hour time in the zone, "19:42". */
+/** Local time in the zone, "7:42 PM"; empty when the zone isn't known. */
 export function formatZoneTime(timeZone: string, at: number): string {
   try {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(at);
+    return formatClockAt(new Date(at), timeZone);
   } catch {
     return '';
   }

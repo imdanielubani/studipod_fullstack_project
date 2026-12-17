@@ -21,6 +21,8 @@ import type {
   TimelineStep,
   UpcomingSession,
 } from './sample-sessions';
+import { formatClock } from '@/lib/utilities/clock';
+
 import { groupFor } from './session-dates';
 
 /**
@@ -123,16 +125,17 @@ export function partnerOf(session: ApiSession): SessionPerson | null {
   );
 }
 
-/** "Wed 25 Nov, 20:22", or "Today, 20:22". */
+/** "Wed 25 Nov, 8:22 PM", or "Today, 8:22 PM". */
 function stepAt(iso: string, ctx: MapContext): string {
   const at = zoned(iso, ctx.timeZone);
-  return at.date === ctx.today ? `Today, ${at.clock}` : `${at.label}, ${at.clock}`;
+  const clock = formatClock(at.clock);
+  return at.date === ctx.today ? `Today, ${clock}` : `${at.label}, ${clock}`;
 }
 
-/** "Wed 2 Dec", or "today at 17:07" for a deadline later today. */
+/** "Wed 2 Dec", or "today at 5:07 PM" for a deadline later today. */
 function deadline(iso: string, ctx: MapContext): string {
   const at = zoned(iso, ctx.timeZone);
-  return at.date === ctx.today ? `today at ${at.clock}` : at.label;
+  return at.date === ctx.today ? `today at ${formatClock(at.clock)}` : at.label;
 }
 
 function byOf(actor: ApiSession['timeline'][number]['actor'] | undefined): 'you' | 'partner' {
@@ -180,7 +183,9 @@ function timelineOf(
     {
       kind: 'inProgress',
       startsAt:
-        start.date === ctx.today ? `today at ${start.clock}` : `${start.label} at ${start.clock}`,
+        start.date === ctx.today
+          ? `today at ${formatClock(start.clock)}`
+          : `${start.label} at ${formatClock(start.clock)}`,
     },
     { kind: 'completed' },
   );

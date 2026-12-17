@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
+import { formatClock } from '@/lib/utilities/clock';
 import { useSessionStore } from '@/stores/session-store';
 
 import type { ExamDay, OnboardingProgress } from '../../api';
@@ -73,7 +74,7 @@ export function VisibilityPreview({
           .map((day) =>
             t('dayWithTime', {
               date: shortDate(day.date),
-              time: usesPresetHours(day) ? tDays(`slotsLower.${day.slot}`) : day.start,
+              time: usesPresetHours(day) ? tDays(`slotsLower.${day.slot}`) : formatClock(day.start),
             }),
           )
           .join(t('separator'))

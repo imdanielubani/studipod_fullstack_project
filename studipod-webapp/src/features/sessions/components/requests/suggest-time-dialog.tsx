@@ -8,6 +8,7 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type IncomingRequest, type TimeSlot } from '../../lib/sample-sessions';
 import { useSessionsStore } from '../../lib/sessions-store';
@@ -69,7 +70,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
     t('messageDefault', {
       firstName: partner.firstName,
       date: request.date,
-      start: request.start,
+      start: formatClock(request.start),
     }),
   );
 
@@ -94,7 +95,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
               subject: request.subject,
               name: partner.name,
               date: request.date,
-              start: request.start,
+              start: formatClock(request.start),
             })}
           </p>
         </div>
@@ -152,7 +153,7 @@ function SuggestForm({ request, titleId, onCancel, onSend }: SuggestFormProps) {
                 {isChosen ? (
                   <ShellIcon name="check" size={14} className="animate-pop text-link" />
                 ) : null}
-                {t('slot', { date: slot.date, start: slot.start })}
+                {t('slot', { date: slot.date, start: formatClock(slot.start) })}
               </button>
             );
           })}

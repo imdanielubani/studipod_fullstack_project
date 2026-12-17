@@ -205,7 +205,7 @@ describe('Messages on tablet and desktop', () => {
     expect(lastToast()).toMatchObject({
       title: 'Session confirmed',
       description:
-        'Mock exam (90 min) with Chidi Okafor · Sun 6 Dec, 14:00. Added to your calendar.',
+        'Mock exam (90 min) with Chidi Okafor · Sun 6 Dec, 2:00 PM. Added to your calendar.',
     });
   });
 
@@ -349,7 +349,7 @@ describe('Messages on phones', () => {
   it('opens a conversation full-screen: its name and ⋯ in the top bar, status underneath', () => {
     renderMessages({ conversationId: 'sarah' });
     expect(screen.queryByRole('list', { name: 'Conversations' })).toBeNull();
-    expect(screen.getByText('Online · Pharmacology practice today at 19:00')).toBeTruthy();
+    expect(screen.getByText('Online · Pharmacology practice today at 7:00 PM')).toBeTruthy();
     const header = usePageHeaderStore.getState().header;
     expect(header).toMatchObject({ title: 'Sarah Kelly', backHref: '/messages', hasTabBar: false });
     expect(header?.trailing).toBeTruthy();

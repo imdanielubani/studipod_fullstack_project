@@ -77,8 +77,8 @@ describe('a Discover card shows offline people too', () => {
         {...cardProps}
       />,
     );
-    expect(screen.getByText('Last seen today at 13:00')).toBeTruthy();
-    expect(screen.getByText('Ifeoma Nwosu is offline, last seen today at 13:00')).toBeTruthy();
+    expect(screen.getByText('Last seen today at 1:00 PM')).toBeTruthy();
+    expect(screen.getByText('Ifeoma Nwosu is offline, last seen today at 1:00 PM')).toBeTruthy();
     expect(document.querySelector('[data-presence="offline"]')).toBeTruthy();
   });
 

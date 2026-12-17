@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ShellIcon } from '@/components/ui/icon';
 import { dateParts } from '@/features/onboarding/components/exam-days/exam-days-utils';
 import { useExamDayFormat } from '@/features/onboarding/components/exam-days/use-exam-days-format';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { WeeklyPattern } from '../lib/study-days';
 
@@ -15,7 +16,7 @@ type WeeklyPatternsProps = {
 
 /**
  * "Every week": each run of three or more days on the same weekday with the same times, as
- * one line ("Every Tuesday, evening 18:00–21:00 · 12 days, Tue 15 Dec 2026 to Tue 2 Mar
+ * one line ("Every Tuesday, evening 6:00 PM–9:00 PM · 12 days, Tue 15 Dec 2026 to Tue 2 Mar
  * 2027") with Remove, which takes every day of the run off the list. Hidden when there are
  * none. Worked out from the days themselves, so it updates as days are added or changed.
  */
@@ -49,8 +50,8 @@ export function WeeklyPatterns({ patterns, onRemove }: WeeklyPatternsProps) {
                   {t('Patterns.row', {
                     weekday,
                     slot: tDays(`slotsLower.${pattern.slot}`),
-                    start: pattern.start,
-                    end: pattern.end,
+                    start: formatClock(pattern.start),
+                    end: formatClock(pattern.end),
                   })}
                 </span>
                 <span className="text-caption text-fg-tertiary">

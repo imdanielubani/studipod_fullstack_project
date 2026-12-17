@@ -95,7 +95,8 @@ describe('location and time', () => {
     expect(gmtOffset('Africa/Lagos', winter)).toBe('GMT+1');
     expect(hasDaylightSaving('Europe/London', 2026)).toBe(true);
     expect(hasDaylightSaving('Africa/Accra', 2026)).toBe(false);
-    expect(clockIn('Europe/London', winter)).toBe('16:45');
+    expect(clockIn('Europe/London', winter)).toBe('4:45 PM');
+    expect(clockIn('Africa/Lagos', winter)).toBe('5:45 PM');
   });
 
   it('counts distinct timezones per country', () => {

@@ -184,6 +184,8 @@
       "editTimes": "Edit times",
       "quietStart": "From",
       "quietEnd": "Until",
+      "quietPlaceholder": "Choose a time",
+      "quietClose": "Close",
       "saveTimes": "Save times",
       "cancel": "Cancel",
       "dismiss": "Dismiss",

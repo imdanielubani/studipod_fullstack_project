@@ -136,7 +136,7 @@ export type UpcomingSession = {
   /** Calendar tile: "Thu" over "26". */
   weekday: string;
   dayOfMonth: number;
-  /** "Thu 26 Nov" and "19:00", "20:00". */
+  /** "Thu 26 Nov" and "19:00", "20:00" (24-hour values; screens show "7:00 PM"). */
   date: string;
   start: string;
   end: string;
@@ -184,9 +184,9 @@ export const UPCOMING_SESSIONS: readonly UpcomingSession[] = [
     visibility: 'private',
     joinOpensAt: '18:50',
     timeline: [
-      { kind: 'proposed', by: 'partner', at: 'Wed 25 Nov, 20:22' },
-      { kind: 'confirmed', by: 'you', at: 'Wed 25 Nov, 20:25' },
-      { kind: 'inProgress', startsAt: 'today at 19:00' },
+      { kind: 'proposed', by: 'partner', at: 'Wed 25 Nov, 8:22 PM' },
+      { kind: 'confirmed', by: 'you', at: 'Wed 25 Nov, 8:25 PM' },
+      { kind: 'inProgress', startsAt: 'today at 7:00 PM' },
       { kind: 'completed' },
     ],
   },
@@ -209,9 +209,9 @@ export const UPCOMING_SESSIONS: readonly UpcomingSession[] = [
     expires: 'Wed 2 Dec',
     joinOpensAt: '09:50',
     timeline: [
-      { kind: 'proposed', by: 'you', at: 'Wed 25 Nov, 18:40' },
+      { kind: 'proposed', by: 'you', at: 'Wed 25 Nov, 6:40 PM' },
       { kind: 'partnerAnswers' },
-      { kind: 'inProgress', startsAt: 'Sat 28 Nov at 10:00' },
+      { kind: 'inProgress', startsAt: 'Sat 28 Nov at 10:00 AM' },
       { kind: 'completed' },
     ],
   },
@@ -233,9 +233,9 @@ export const UPCOMING_SESSIONS: readonly UpcomingSession[] = [
     visibility: 'private',
     joinOpensAt: '18:50',
     timeline: [
-      { kind: 'proposed', by: 'partner', at: 'Fri 20 Nov, 20:14' },
-      { kind: 'confirmed', by: 'you', at: 'Fri 20 Nov, 20:30' },
-      { kind: 'inProgress', startsAt: 'Tue 1 Dec at 19:00' },
+      { kind: 'proposed', by: 'partner', at: 'Fri 20 Nov, 8:14 PM' },
+      { kind: 'confirmed', by: 'you', at: 'Fri 20 Nov, 8:30 PM' },
+      { kind: 'inProgress', startsAt: 'Tue 1 Dec at 7:00 PM' },
       { kind: 'completed' },
     ],
   },
@@ -270,7 +270,7 @@ export type IncomingRequest = {
   start: string;
   end: string;
   minutes: number;
-  /** Why it suits you, from your availability: "Fits your Monday 18:00–22:00". */
+  /** Why it suits you, from your availability: "Fits your Monday 6:00 PM–10:00 PM". */
   fit: string;
   sent: string;
   expires: string;
@@ -307,7 +307,7 @@ export const INCOMING_REQUESTS: readonly IncomingRequest[] = [
     start: '20:00',
     end: '21:00',
     minutes: 60,
-    fit: 'your Monday 18:00–22:00',
+    fit: 'your Monday 6:00 PM–10:00 PM',
     sent: 'Tue 24 Nov',
     expires: 'Tue 1 Dec',
   },

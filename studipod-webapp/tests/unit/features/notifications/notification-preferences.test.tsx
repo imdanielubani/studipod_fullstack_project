@@ -226,15 +226,26 @@ describe('notification preferences', () => {
     expect(email.getAttribute('aria-checked')).toBe('true');
   });
 
+  /** Opens a quiet hours select ("From" or "Until") and picks the option read as `label`. */
+  function chooseQuietTime(field: 'From' | 'Until', label: string) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${field} `) }));
+    fireEvent.click(screen.getByRole('option', { name: label }));
+  }
+
   it('changes quiet hours and turns them off', async () => {
     stubPushBrowser('default', 'granted');
     renderSection();
-    const quiet = await screen.findByRole('switch', { name: 'Quiet hours · 22:00 to 07:00' });
+    const quiet = await screen.findByRole('switch', {
+      name: 'Quiet hours · 10:00 PM to 7:00 AM',
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Edit times' }));
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '23:00' } });
-    fireEvent.change(screen.getByLabelText('Until'), { target: { value: '23:00' } });
+    chooseQuietTime('From', '11:00 PM');
+    chooseQuietTime('Until', '11:00 PM');
     expect(screen.getByRole('alert').textContent).toBe('Choose two different times.');
-    fireEvent.change(screen.getByLabelText('Until'), { target: { value: '06:30' } });
+    expect((screen.getByRole('button', { name: 'Save times' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    chooseQuietTime('Until', '6:30 AM');
     fireEvent.click(screen.getByRole('button', { name: 'Save times' }));
     await waitFor(() =>
       expect(api.updatePreferences).toHaveBeenCalledWith({
@@ -247,6 +258,42 @@ describe('notification preferences', () => {
       expect(api.updatePreferences).toHaveBeenLastCalledWith({ quietHours: null }),
     );
     expect(quiet).toBeTruthy();
+  });
+
+  it('lists quiet hours every half hour with 12-hour labels', async () => {
+    stubPushBrowser('default', 'granted');
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit times' }));
+    expect(screen.getByRole('button', { name: 'From 10:00 PM' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Until 7:00 AM' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'From 10:00 PM' }));
+    const labels = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(labels).toHaveLength(48);
+    expect(labels.slice(0, 3)).toEqual(['12:00 AM', '12:30 AM', '1:00 AM']);
+    expect(labels).toContain('12:00 PM');
+    expect(labels.at(-1)).toBe('11:30 PM');
+    expect(labels.some((label) => /\b(1[3-9]|2[0-3]):/.test(label ?? ''))).toBe(false);
+  });
+
+  it('keeps a saved time that isn’t on the half hour', async () => {
+    stubPushBrowser('default', 'granted');
+    api.preferences.mockResolvedValue(
+      preferences({ quietHours: { start: '22:15', end: '06:45' } }),
+    );
+    renderSection();
+    expect(
+      await screen.findByRole('switch', { name: 'Quiet hours · 10:15 PM to 6:45 AM' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit times' }));
+    expect(screen.getByRole('button', { name: 'From 10:15 PM' })).toBeTruthy();
+    chooseQuietTime('Until', '7:00 AM');
+    chooseQuietTime('Until', '6:45 AM');
+    fireEvent.click(screen.getByRole('button', { name: 'Save times' }));
+    await waitFor(() =>
+      expect(api.updatePreferences).toHaveBeenCalledWith({
+        quietHours: { start: '22:15', end: '06:45' },
+      }),
+    );
   });
 
   it('turns on push in this browser with the public key', async () => {

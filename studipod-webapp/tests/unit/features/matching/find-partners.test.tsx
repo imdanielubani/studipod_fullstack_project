@@ -661,15 +661,27 @@ describe('Discover', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
     const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
-    // Their two study evenings (14 and 16 Sep 2027, 18:00 to 21:00 London time).
+    // Their two study evenings (14 and 16 Sep 2027, 6:00 PM to 9:00 PM London time).
     const week = within(section).getByRole('list', { name: 'Usual week' });
-    expect(within(week).getAllByText('18:00 to 21:00')).toHaveLength(2);
+    expect(within(week).getAllByText('6:00 PM to 9:00 PM')).toHaveLength(2);
     expect(within(week).getAllByText('No study times')).toHaveLength(5);
     expect(within(section).getByText('Tue 14 Sept')).toBeTruthy();
     expect(
       within(section).getByText('Shown in your time. Ifeoma is on London time (GMT+0).'),
     ).toBeTruthy();
     expect(within(section).getByText('Tuesday 14 September 2027, Ifeoma can study')).toBeTruthy();
+  });
+
+  it('shows their study times and local time in 12-hour time with AM and PM', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
+    const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
+
+    // The weekday lines and the "Next times" pills under the week strip.
+    expect(within(section).getAllByText(/^6:00 PM to 9:00 PM/).length).toBeGreaterThanOrEqual(3);
+    expect(section.textContent).not.toMatch(/\b\d\d:\d\d\b/);
+    expect(within(dialog).getByText(/^\d{1,2}:\d\d [AP]M local time \(GMT/)).toBeTruthy();
   });
 
   it('says so, and shows no times, when they keep their availability private', async () => {
@@ -1120,7 +1132,7 @@ describe('Requests', () => {
     const items = within(times).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(items[0]?.textContent).toContain('Tue 14 Sept');
-    expect(items[0]?.textContent).toContain('18:00 to 21:00');
+    expect(items[0]?.textContent).toContain('6:00 PM to 9:00 PM');
     expect(items[0]?.textContent).toContain('You’re both free');
     expect(items[1]?.textContent).not.toContain('You’re both free');
   });

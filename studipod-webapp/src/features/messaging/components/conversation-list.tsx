@@ -12,6 +12,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useMinuteNow, usePresenceWords } from '@/lib/presence/use-presence';
 import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
+import { formatClock } from '@/lib/utilities/clock';
 
 import {
   avatarOf,
@@ -248,7 +249,8 @@ type HeldActionsProps = {
 
 /**
  * A held conversation's actions, the same as its ⋯ (View profile, Book a session, Mute, Mark
- * as unread, Archive, Block, Report; for groups Mute, Mark as unread, Archive group) in the centred popup, with the popups they open. Stays mounted after the actions
+ * as unread, Archive, Block, Report; for groups Group info, Mute, Mark as unread, Archive
+ * group) in the centred popup, with the popups they open. Stays mounted after the actions
  * popup closes so those popups can finish; closed without a choice, focus returns to the row.
  */
 function HeldConversationActions({ conversation, isLive, isOpen, onOpenChange }: HeldActionsProps) {
@@ -575,7 +577,7 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
       {...hold.handlers}
       data-conversation-id={conversation.id}
       aria-current={isSelected ? 'page' : undefined}
-      aria-label={[title, preview, conversation.timeLabel, ...extras].join(', ')}
+      aria-label={[title, preview, formatClock(conversation.timeLabel), ...extras].join(', ')}
       className={cn(
         'flex items-center gap-3 px-4 py-3 outline-none',
         // A held row shows its actions: no text selection or the browser's link menu.
@@ -604,7 +606,7 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
               hasUnread ? 'font-medium text-link' : 'text-fg-tertiary',
             )}
           >
-            {conversation.timeLabel}
+            {formatClock(conversation.timeLabel)}
           </span>
         </span>
         {status ? (

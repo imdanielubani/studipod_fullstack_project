@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { UpcomingSession } from '../../lib/sample-sessions';
 import { CARD } from '../session-bits';
@@ -123,8 +124,12 @@ export function SessionSummary({
   let when: ReactNode = notChosen;
   if (draft.type === 'now') when = t('now');
   else if (clash && time) {
-    when = <span className="text-danger-fg">{t('clashes', time)}</span>;
-  } else if (time) when = `${time.date} · ${time.start}–${time.end}`;
+    when = (
+      <span className="text-danger-fg">
+        {t('clashes', { ...time, start: formatClock(time.start), end: formatClock(time.end) })}
+      </span>
+    );
+  } else if (time) when = `${time.date} · ${formatClock(time.start)}–${formatClock(time.end)}`;
 
   return (
     <aside

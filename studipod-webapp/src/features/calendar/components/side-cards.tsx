@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { SAMPLE_TODAY, today } from '../lib/calendar-clock';
 import {
@@ -48,7 +49,7 @@ export function ExamDaysCard({
           <li key={day.id} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 flex-col">
               <span className="text-caption text-fg-secondary">
-                {t('when', { date: shortDateWithYear(day.date), time: day.time })}
+                {t('when', { date: shortDateWithYear(day.date), time: formatClock(day.time) })}
               </span>
               <span className="text-body-sm font-medium text-fg">
                 {t('name', { exam: EXAM_NAME, number: day.number })}
@@ -99,7 +100,7 @@ export function ComingUpCard({
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="text-caption text-fg-secondary">
-                    {whenOf(event.date, event.start, t)}
+                    {whenOf(event.date, formatClock(event.start), t)}
                   </span>
                   <span
                     className={cn(

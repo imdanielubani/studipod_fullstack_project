@@ -5,6 +5,7 @@ import { useId, type ReactNode } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { PresenceStatusText } from '@/lib/presence/presence-status-text';
+import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import type { ReceivedRequest, SentRequest, SuggestedTime } from '../../api/contract';
@@ -75,7 +76,7 @@ function EmptyLine({ title, body }: { title: string; body: string }) {
 }
 
 /**
- * The times suggested with a request, in your own time zone: "Thu 18 Dec 18:30 to 21:00",
+ * The times suggested with a request, in your own time zone: "Thu 18 Dec 6:30 PM to 9:00 PM",
  * with "You're both free" on the ones that suit both of you.
  */
 function SuggestedTimes({
@@ -113,7 +114,9 @@ function SuggestedTimes({
               )}
             >
               <span className="font-medium text-fg">{view.dayLabel}</span>
-              <span>{t('range', { start: view.start, end: view.end })}</span>
+              <span className="whitespace-nowrap">
+                {t('range', { start: formatClock(view.start), end: formatClock(view.end) })}
+              </span>
               {view.isTheirClock ? <span>{t('theirClock', { firstName })}</span> : null}
               {time.bothFree ? (
                 <span className="inline-flex items-center gap-0.5 font-medium">

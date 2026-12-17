@@ -40,7 +40,7 @@ export type ShownTime = {
 export const studyTimeKey = (time: StudyTime): string =>
   `${time.date}|${time.slot}|${time.start}|${time.end}`;
 
-/** "18:00" in a time zone (the reader's when left out). */
+/** 24-hour "18:00" in a time zone (the reader’s when left out); shown with formatClock. */
 function clockOf(iso: string, locale: string, timeZone: string | undefined): string {
   return new Intl.DateTimeFormat(locale, {
     hour: '2-digit',

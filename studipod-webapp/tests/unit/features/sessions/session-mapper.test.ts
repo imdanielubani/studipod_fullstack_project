@@ -75,7 +75,17 @@ describe('session mapper: upcoming', () => {
     expect(mapped?.timeline[1]).toEqual({
       kind: 'confirmed',
       by: 'partner',
-      at: 'Thu 10 Dec, 20:22',
+      at: 'Thu 10 Dec, 8:22 PM',
+    });
+  });
+
+  it('keeps times as 24-hour values but words the timeline in 12-hour time', () => {
+    const mapped = toUpcoming(session(), CTX);
+    // Values the calendar places and compares stay "HH:mm".
+    expect(mapped).toMatchObject({ start: '19:00', end: '20:00', joinOpensAt: '18:50' });
+    expect(mapped?.timeline.find((step) => step.kind === 'inProgress')).toEqual({
+      kind: 'inProgress',
+      startsAt: 'today at 7:00 PM',
     });
   });
 
@@ -108,7 +118,7 @@ describe('session mapper: upcoming', () => {
       session({ status: 'proposed', kind: 'instant', expiresAt: '2026-12-12T10:02:00.000Z' }),
       CTX,
     );
-    expect(today?.expires).toBe('today at 10:02');
+    expect(today?.expires).toBe('today at 10:02 AM');
     expect(today?.live?.isInstant).toBe(true);
   });
 });

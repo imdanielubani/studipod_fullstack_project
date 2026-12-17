@@ -7,6 +7,7 @@ import {
   toMinutes,
   type IsoDate,
 } from '@/features/calendar/lib/calendar-dates';
+import { formatClock, formatClockMinutes } from '@/lib/utilities/clock';
 
 import {
   DEFAULT_BOOKING_RULES,
@@ -152,9 +153,9 @@ export function isLive(): boolean {
   return useSessionsStore.getState().status !== 'sample';
 }
 
-/** "Today, 17:05" for timeline steps that happen now. */
+/** "Today, 5:05 PM" for timeline steps that happen now. */
 function nowStep(): string {
-  return `Today, ${toClock(nowMinutes())}`;
+  return `Today, ${formatClockMinutes(nowMinutes())}`;
 }
 
 /** Day fields that follow from a session's date label, and where it sits in Upcoming. */
@@ -320,7 +321,7 @@ export const useSessionsStore = create<SessionsState & SessionsActions>((set, ge
       timeline: [
         { kind: 'proposed', by: 'partner', at: `${request.sent}` },
         { kind: 'confirmed', by: 'you', at: nowStep() },
-        { kind: 'inProgress', startsAt: `${request.date} at ${request.start}` },
+        { kind: 'inProgress', startsAt: `${request.date} at ${formatClock(request.start)}` },
         { kind: 'completed' },
       ],
     };

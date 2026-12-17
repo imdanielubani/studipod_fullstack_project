@@ -7,6 +7,7 @@ import {
   shortDateWithYear,
   shortWeekday,
 } from '@/features/calendar/lib/calendar-dates';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { BookingRules, NewSessionInput } from '../../api/contract';
 import {
@@ -281,7 +282,7 @@ export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[]
   const isNow = draft.type === 'now';
   const { practiseNowExpirySeconds, requestExpiryDays, joinOpensMinutes } = rules();
   const expires = isNow
-    ? `today at ${addMinutes(nowClock(), Math.ceil(practiseNowExpirySeconds / 60))}`
+    ? `today at ${formatClock(addMinutes(nowClock(), Math.ceil(practiseNowExpirySeconds / 60)))}`
     : calendarDay(requestExpiryDays).label;
   sentCount += 1;
   return inviteesOf(draft).map((person) => ({
@@ -307,7 +308,10 @@ export function buildProposedSessions(draft: NewSessionDraft): UpcomingSession[]
       { kind: 'partnerAnswers' },
       {
         kind: 'inProgress',
-        startsAt: offset === 0 ? `today at ${time.start}` : `${time.date} at ${time.start}`,
+        startsAt:
+          offset === 0
+            ? `today at ${formatClock(time.start)}`
+            : `${time.date} at ${formatClock(time.start)}`,
       },
       { kind: 'completed' },
     ],

@@ -58,7 +58,7 @@ describe('Rate your session', () => {
     renderWith(<FeedbackScreen sessionId="h1" />);
     expect(await screen.findByText('With Rahul Patel')).toBeTruthy();
     expect(screen.getByText('Physics & clinical measurement')).toBeTruthy();
-    expect(screen.getByText('Mon 23 Nov, 19:00 to 20:00 · 60 min')).toBeTruthy();
+    expect(screen.getByText('Mon 23 Nov, 7:00 PM to 8:00 PM · 60 min')).toBeTruthy();
     expect(
       screen.getByText(
         'Only the StudiPod team sees this. Your partner never sees your rating or comment.',
@@ -177,7 +177,7 @@ describe('Rate your session', () => {
       updatedAt: at,
     });
     renderWith(<FeedbackScreen sessionId="h1" />);
-    expect(await screen.findByText('You can change it until Fri 27 Nov at 15:45.')).toBeTruthy();
+    expect(await screen.findByText('You can change it until Fri 27 Nov at 3:45 PM.')).toBeTruthy();
     expect(screen.getByText('You reported a problem. The StudiPod team has it.')).toBeTruthy();
     fireEvent.click(button('Edit feedback'));
 

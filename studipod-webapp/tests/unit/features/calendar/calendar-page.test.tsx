@@ -173,7 +173,7 @@ describe('Calendar on tablet and desktop', () => {
     renderCalendar();
     const block = pharmacology();
     expect(block.textContent?.replaceAll('\u00AD', '')).toContain('Pharmacology practice');
-    expect(block.textContent).toContain('19:00–20:00');
+    expect(block.textContent).toContain('7:00 PM–8:00 PM');
     expect(block.getAttribute('style')).toContain('height: 60px');
   });
 
@@ -192,22 +192,22 @@ describe('Calendar on tablet and desktop', () => {
     renderCalendar();
     fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     expect(screen.getAllByText('November 2026').length).toBeGreaterThan(0);
-    expect(screen.getByText('19:00 Pharmacology practice')).toBeTruthy();
+    expect(screen.getByText('7:00 PM Pharmacology practice')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Open Thursday 26 November in Day view' }));
     expect(screen.getByText('Thursday 26 November 2026')).toBeTruthy();
-    expect(screen.getByText('19:00–20:00 · Sarah Kelly')).toBeTruthy();
-    expect(screen.getByText('Join opens 18:50')).toBeTruthy();
+    expect(screen.getByText('7:00 PM–8:00 PM · Sarah Kelly')).toBeTruthy();
+    expect(screen.getByText('Join opens 6:50 PM')).toBeTruthy();
   });
 
   it('opens a session’s details with Join greyed until it opens', () => {
     renderCalendar();
     fireEvent.click(pharmacology());
     const details = screen.getByRole('dialog', { name: 'Pharmacology practice' });
-    expect(within(details).getByText('Today, Thu 26 Nov · 19:00–20:00')).toBeTruthy();
-    expect(within(details).getByText('Sarah’s time: 19:00 (same timezone)')).toBeTruthy();
+    expect(within(details).getByText('Today, Thu 26 Nov · 7:00 PM–8:00 PM')).toBeTruthy();
+    expect(within(details).getByText('Sarah’s time: 7:00 PM (same timezone)')).toBeTruthy();
     expect(
       within(details)
-        .getByRole('button', { name: /Join · opens at 18:50/ })
+        .getByRole('button', { name: /Join · opens at 6:50 PM/ })
         .matches(':disabled'),
     ).toBe(true);
     expect(
@@ -229,7 +229,7 @@ describe('Calendar on tablet and desktop', () => {
     expect(lastToast().title).toBe('Session cancelled');
     expect(
       screen.getByRole('button', {
-        name: /^Pharmacology with Sarah Kelly, Thu 26 Nov, 19:00–20:00, Cancelled/,
+        name: /^Pharmacology with Sarah Kelly, Thu 26 Nov, 7:00 PM–8:00 PM, Cancelled/,
       }),
     ).toBeTruthy();
   });
@@ -281,7 +281,9 @@ describe('Calendar on tablet and desktop', () => {
       }),
     );
     expect(screen.getByRole('heading', { name: 'Calendar sync' })).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'Busy in Google Calendar, 08:00–17:30' })).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: 'Busy in Google Calendar, 8:00 AM–5:30 PM' }),
+    ).toBeTruthy();
   });
 
   it('shows the sync stopped banner and status', () => {
@@ -289,6 +291,30 @@ describe('Calendar on tablet and desktop', () => {
     expect(screen.getByText('Google Calendar sync stopped')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     expect(screen.getByRole('dialog', { name: 'Reconnect Google Calendar' })).toBeTruthy();
+  });
+
+  it('labels the week’s hours in 12-hour time, on one line each', () => {
+    renderCalendar();
+    const hours = within(screen.getByRole('list', { name: 'Hours' })).getAllByRole('listitem');
+    expect(hours.map((hour) => hour.textContent)).toEqual([
+      '7:00 AM',
+      '8:00 AM',
+      '9:00 AM',
+      '10:00 AM',
+      '11:00 AM',
+      '12:00 PM',
+      '1:00 PM',
+      '2:00 PM',
+      '3:00 PM',
+      '4:00 PM',
+      '5:00 PM',
+      '6:00 PM',
+      '7:00 PM',
+      '8:00 PM',
+      '9:00 PM',
+      '10:00 PM',
+    ]);
+    expect(hours[0]?.className).toContain('whitespace-nowrap');
   });
 
   it('adds New York beside your own time', () => {
@@ -299,7 +325,7 @@ describe('Calendar on tablet and desktop', () => {
         'Left column: New York (GMT−5). Right column: your time, Europe/London (GMT+0).',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('02:00')).toBeTruthy();
+    expect(screen.getByText('2:00 AM')).toBeTruthy();
     expect(screen.getByText('Also showing New York (GMT−5)')).toBeTruthy();
   });
 });
@@ -315,7 +341,7 @@ describe('Calendar on phones', () => {
     expect(screen.getByRole('heading', { name: 'Your exam days' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Thursday 26 November' })).toBeTruthy();
     expect(screen.getByText('Final FRCA · exam days')).toBeTruthy();
-    expect(screen.getByText('15 Sep 2027 (morning) · 16 Sep (13:30)')).toBeTruthy();
+    expect(screen.getByText('15 Sep 2027 (morning) · 16 Sep (1:30 PM)')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sync calendar' }).getAttribute('href')).toBe(
       '/calendar/sync',
     );
@@ -333,7 +359,7 @@ describe('Calendar on phones', () => {
     renderCalendar();
     fireEvent.click(screen.getByRole('button', { name: /Final FRCA · exam days/ }));
     expect(screen.getByRole('heading', { name: 'Exam days · Final FRCA' })).toBeTruthy();
-    expect(screen.getByText('Exam day 2 · 13:30')).toBeTruthy();
+    expect(screen.getByText('Exam day 2 · 1:30 PM')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to November 2026' }));
     expect(screen.getByRole('heading', { name: 'Thursday 26 November' })).toBeTruthy();
   });
@@ -359,17 +385,17 @@ describe('Calendar follows the device clock', () => {
     expect(
       screen.getByRole('button', { name: /^Pharmacology practice with Sarah Kelly, Sat 12 Dec/ }),
     ).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'Now, 10:00' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Now, 10:00 AM' })).toBeTruthy();
   });
 
   it('moves the now-line as time passes', () => {
     renderCalendar();
-    expect(screen.getByRole('img', { name: 'Now, 16:45' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Now, 4:45 PM' })).toBeTruthy();
     act(() => {
       vi.setSystemTime(new Date(2026, 10, 26, 17, 30));
       vi.advanceTimersByTime(30_000);
     });
-    expect(screen.getByRole('img', { name: 'Now, 17:30' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Now, 5:30 PM' })).toBeTruthy();
   });
 
   it('says when a session’s time has passed instead of offering Join', () => {
@@ -425,7 +451,7 @@ describe('Free slots open New session', () => {
   it('shows where the session would go while hovering', () => {
     renderCalendar();
     fireEvent.mouseMove(screen.getByTestId('day-2026-11-28'), { clientY: NINETEEN + 30 });
-    expect(screen.getByText('+ 19:30')).toBeTruthy();
+    expect(screen.getByText('+ 7:30 PM')).toBeTruthy();
   });
 
   it('leaves today and past days alone', () => {

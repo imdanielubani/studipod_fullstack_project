@@ -12,6 +12,7 @@ import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { nowMinutes, SAMPLE_TODAY, today } from '../lib/calendar-clock';
 import {
@@ -241,8 +242,8 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
                   key={event.id}
                   event={event}
                   line={t('dayLine', {
-                    start: event.start,
-                    end: event.end,
+                    start: formatClock(event.start),
+                    end: formatClock(event.end),
                     name: personOf(event.partnerId).name,
                   })}
                   onSelect={onSelect}
@@ -257,7 +258,7 @@ function PhoneMonth({ date, events, go, onSelect }: PhoneViewProps) {
                 event={event}
                 line={t('eventLine', {
                   date: event.date === today() ? t('today') : shortDate(event.date),
-                  time: event.start,
+                  time: formatClock(event.start),
                   name: personOf(event.partnerId).name,
                 })}
                 onSelect={onSelect}
@@ -282,7 +283,13 @@ function examDaysLine(): string {
   if (!first || !second) return '';
   const firstDate = shortDateWithYear(first.date).split(' ').slice(1).join(' ');
   const secondDate = shortDate(second.date).split(' ').slice(1).join(' ');
-  return `${firstDate} (${first.time.toLowerCase()}) · ${secondDate} (${second.time})`;
+  return `${firstDate} (${examTimeWords(first.time)}) · ${secondDate} (${formatClock(second.time)})`;
+}
+
+/** "morning" mid-sentence, or a start time as "1:30 PM". */
+function examTimeWords(time: string): string {
+  const clock = formatClock(time);
+  return clock === time ? time.toLowerCase() : clock;
 }
 
 function PhoneWeek({ date, events, go, onSelect }: PhoneViewProps) {
@@ -316,8 +323,8 @@ function PhoneWeek({ date, events, go, onSelect }: PhoneViewProps) {
                 key={event.id}
                 event={event}
                 line={t('phone.dayLine', {
-                  start: event.start,
-                  end: event.end,
+                  start: formatClock(event.start),
+                  end: formatClock(event.end),
                   name: personOf(event.partnerId).name,
                 })}
                 onSelect={onSelect}
@@ -456,7 +463,7 @@ function ExamDayCard({ day }: { day: ExamDay }) {
       <span aria-hidden className="w-1 self-stretch rounded-full bg-danger-fg" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body-md font-medium text-fg">
-          {t('examDayTitle', { number: day.number, time: day.time })}
+          {t('examDayTitle', { number: day.number, time: formatClock(day.time) })}
         </span>
         <span className="text-caption text-fg-secondary">{shortDateWithYear(day.date)}</span>
       </span>

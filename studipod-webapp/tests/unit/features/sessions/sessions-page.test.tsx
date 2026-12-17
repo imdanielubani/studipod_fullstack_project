@@ -139,7 +139,7 @@ describe('Sessions: Upcoming', () => {
     expect(within(panel).getByRole('heading', { name: 'Pharmacology practice' })).toBeTruthy();
     expect(
       within(panel)
-        .getByRole('button', { name: /Join · opens at 18:50/ })
+        .getByRole('button', { name: /Join · opens at 6:50 PM/ })
         .matches(':disabled'),
     ).toBe(true);
 
@@ -190,12 +190,12 @@ describe('Sessions: Upcoming', () => {
     chooseAction('Exam practice', 'Reschedule');
     const dialog = screen.getByRole('dialog', { name: 'Suggest a new time' });
     expect(within(dialog).getByText(/Tuesday stays booked until Chidi accepts/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('radio', { name: 'Sat 5 Dec · 10:00' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Sat 5 Dec · 10:00 AM' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send new time' }));
 
     expect(lastToast()).toMatchObject({ title: 'New time sent' });
     expect(lastToast().description).toBe(
-      'Chidi Okafor can accept Sat 5 Dec, 10:00. Tuesday stays booked until then.',
+      'Chidi Okafor can accept Sat 5 Dec, 10:00 AM. Tuesday stays booked until then.',
     );
     expect(screen.getByText('Rescheduled · waiting for Chidi')).toBeTruthy();
   });

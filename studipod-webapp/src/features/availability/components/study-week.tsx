@@ -10,6 +10,7 @@ import {
   parseIsoDate,
 } from '@/features/onboarding/components/exam-days/exam-days-utils';
 import { useExamDayFormat } from '@/features/onboarding/components/exam-days/use-exam-days-format';
+import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import { weekDates } from '../lib/study-days';
@@ -22,6 +23,9 @@ type StudyWeekProps = {
   onToggle: (date: string) => void;
   onWeekChange: (weekStart: string) => void;
 };
+
+/** "9:00\u00a0AM": a no-break space so a narrow day column wraps after the dash, never inside a time. */
+const keepTogether = (hhmm: string) => formatClock(hhmm).replace(' ', '\u00a0');
 
 const NAV_BUTTON =
   'grid size-8 cursor-pointer place-items-center rounded-md border border-line bg-surface text-fg transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
@@ -88,8 +92,8 @@ export function StudyWeek({ weekStart, today, days, onToggle, onWeekChange }: St
           const time = day
             ? t('slotTime', {
                 slot: tDays(`slotsLower.${day.slot}`),
-                start: day.start,
-                end: day.end,
+                start: formatClock(day.start),
+                end: formatClock(day.end),
               })
             : 'none';
           return (
@@ -135,7 +139,7 @@ export function StudyWeek({ weekStart, today, days, onToggle, onWeekChange }: St
                   >
                     <span className="text-caption font-medium">{tDays(`slots.${day.slot}`)}</span>
                     <span className="text-caption">
-                      {t('range', { start: day.start, end: day.end })}
+                      {t('range', { start: keepTogether(day.start), end: keepTogether(day.end) })}
                     </span>
                   </span>
                 ) : isPast ? null : (

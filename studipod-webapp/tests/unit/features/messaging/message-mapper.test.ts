@@ -105,6 +105,14 @@ describe('listTimeOf', () => {
   });
 });
 
+describe('clockOf', () => {
+  it('reads the device clock in 12-hour time', () => {
+    expect(clockOf(new Date(2026, 10, 26, 16, 33).getTime())).toBe('4:33 PM');
+    expect(clockOf(new Date(2026, 10, 26, 0, 5).getTime())).toBe('12:05 AM');
+    expect(clockOf(new Date(2026, 10, 26, 12, 0).getTime())).toBe('12:00 PM');
+  });
+});
+
 describe('mapMessages', () => {
   it('maps messages and keeps ones still sending or failed', () => {
     const pending: ThreadItem = {

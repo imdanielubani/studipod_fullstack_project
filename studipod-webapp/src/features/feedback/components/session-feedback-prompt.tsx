@@ -10,6 +10,7 @@ import {
   type PastSession,
 } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { StarIcon } from './rating-stars';
 
@@ -30,7 +31,8 @@ export function SessionFeedbackPrompt({ session }: { session: PastSession }) {
         </p>
         <h1 className="text-h3 font-semibold break-words text-fg">{session.subject}</h1>
         <p className="text-body-sm text-fg-secondary">
-          {tHistory('dateTime', { date: session.date, start: session.start })} · {partner.name}
+          {tHistory('dateTime', { date: session.date, start: formatClock(session.start) })} ·{' '}
+          {partner.name}
         </p>
       </div>
       <div className="flex flex-col gap-3 rounded-xl bg-brand-soft p-4 md:flex-row md:items-center">

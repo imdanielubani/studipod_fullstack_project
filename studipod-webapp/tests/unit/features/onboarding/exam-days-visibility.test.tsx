@@ -125,6 +125,31 @@ describe('ExamDaysStep', () => {
     expect(day('Wednesday 15 September 2027').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('shows the time choices in 12-hour time with AM and PM, and keeps 24-hour values', () => {
+    renderStep(<ExamDaysStep progress={progressWith(BASE_ANSWERS)} />);
+
+    fireEvent.click(day('Wednesday 15 September 2027'));
+    const select = (name: string) => screen.getByLabelText(name) as HTMLSelectElement;
+    const start = select('Start time for Wed 15 Sep 2027');
+    const labels = Array.from(start.options, (option) => option.textContent);
+    const values = Array.from(start.options, (option) => option.value);
+
+    expect(labels[0]).toBe('6:00 AM');
+    expect(labels).toContain('9:30 AM');
+    expect(labels.at(-1)).toBe('12:00 PM');
+    expect(values[0]).toBe('06:00');
+    expect(values.at(-1)).toBe('12:00');
+    expect(labels.some((label) => /^\d\d:\d\d$/.test(label ?? ''))).toBe(false);
+    expect(start.selectedOptions[0]?.textContent).toBe('9:00 AM');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Evening' }));
+    const end = select('End time for Wed 15 Sep 2027');
+    fireEvent.change(end, { target: { value: '23:30' } });
+    expect(end.value).toBe('23:30');
+    expect(end.selectedOptions[0]?.textContent).toBe('11:30 PM');
+    expect(screen.getByText('Any time between 6:00 PM and 11:30 PM')).toBeTruthy();
+  });
+
   it('lets each part of the day be narrowed to the candidate’s own times', async () => {
     const api = await loadOnboardingApi();
     const saveStep = vi.spyOn(api, 'saveStep');
@@ -140,7 +165,7 @@ describe('ExamDaysStep', () => {
     // Morning: only morning times, starting from the preset hours.
     expect(optionsOf(start)[0]).toBe('06:00');
     expect(optionsOf(start).at(-1)).toBe('12:00');
-    expect(screen.getByText('Any time between 06:00 and 12:00')).toBeTruthy();
+    expect(screen.getByText('Any time between 6:00 AM and 12:00 PM')).toBeTruthy();
 
     // Afternoon: switches to the afternoon hours and window.
     fireEvent.click(screen.getByRole('radio', { name: 'Afternoon' }));
@@ -322,7 +347,7 @@ describe('VisibilityStep', () => {
     ).toBeTruthy();
     expect(await screen.findByText('Final FRCA · 15–16 Sep 2027')).toBeTruthy();
     expect(await screen.findByText(/^London, UK · GMT[+-]\d+$/)).toBeTruthy();
-    expect(screen.getByText('Wed 15 Sep (morning) · Thu 16 Sep (13:30)')).toBeTruthy();
+    expect(screen.getByText('Wed 15 Sep (morning) · Thu 16 Sep (1:30 PM)')).toBeTruthy();
   });
 
   it('hides preview lines as the switches turn off', async () => {

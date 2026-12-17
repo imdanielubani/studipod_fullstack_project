@@ -1,6 +1,8 @@
+import { formatClockMinutes } from '@/lib/utilities/clock';
+
 import { formatDay } from './sample-settings';
 
-// How Settings words account times and sizes: "today 08:12", "yesterday", "Mon 23 Nov";
+// How Settings words account times and sizes: "today 8:12 AM", "yesterday", "Mon 23 Nov";
 // "48 KB", "4.2 MB".
 
 const BYTES_PER_KB = 1024;
@@ -14,11 +16,12 @@ function sameDay(a: Date, b: Date): boolean {
   );
 }
 
-function clock(date: Date): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+/** "8:12 AM" on the device clock. */
+export function clock(date: Date): string {
+  return formatClockMinutes(date.getHours() * 60 + date.getMinutes());
 }
 
-/** A recent moment as the device list words it: "today 08:12", "yesterday", "Mon 23 Nov". */
+/** A recent moment as the device list words it: "today 8:12 AM", "yesterday", "Mon 23 Nov". */
 export function formatWhen(
   iso: string,
   now: Date = new Date(),

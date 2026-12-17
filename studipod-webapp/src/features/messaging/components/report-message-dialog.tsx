@@ -11,6 +11,7 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard } from '@/lib/utilities/focus';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, REPORT_DETAILS_MAX, type PersonId } from '../lib/sample-messages';
 import { nameOf } from './thread-items';
@@ -117,7 +118,7 @@ function ReportForm({ message, canBlock, titleId, onCancel, onSend }: ReportForm
         <Avatar initials={sender.initials} tone={sender.tone} size={28} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <figcaption className="text-caption text-fg-tertiary">
-            {t('meta', { name, time: message.time })}
+            {t('meta', { name, time: formatClock(message.time) })}
           </figcaption>
           <blockquote className="text-body-sm break-words text-fg">{message.text}</blockquote>
         </div>

@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { today } from '../lib/calendar-clock';
 import {
@@ -89,8 +90,8 @@ export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: Mon
                   {dayOfMonth(day)}
                 </span>
                 {examDay ? (
-                  <span className="pointer-events-none relative rounded-sm border border-danger-subtle bg-danger-bg px-1.5 py-0.5 text-caption text-danger-fg">
-                    {t('grid.examPill', { exam: EXAM_NAME, time: examDay.time })}
+                  <span className="pointer-events-none relative truncate rounded-sm border border-danger-subtle bg-danger-bg px-1.5 py-0.5 text-caption text-danger-fg">
+                    {t('grid.examPill', { exam: EXAM_NAME, time: formatClock(examDay.time) })}
                   </span>
                 ) : null}
                 {onDay.slice(0, MAX_PILLS).map((event) => (
@@ -127,13 +128,13 @@ export function MonthGrid({ date, events, selectedId, onSelect, onOpenDay }: Mon
 
 type Translate = ReturnType<typeof useTranslations<'Calendar'>>;
 
-/** "19:00 Pharmacology practice", "Physics", "10:00 Physics" struck, "Missed · Ben Turner". */
+/** "7:00 PM Pharmacology practice", "Physics", "10:00 AM Physics" struck, "Missed · Ben Turner". */
 function pillText(event: CalendarEvent, t: Translate): string {
   if (event.status === 'missed') {
     return t('grid.missedPill', { name: personOf(event.partnerId).name });
   }
   if (isUpcoming(event) || event.status === 'cancelled') {
-    return t('grid.timedPill', { time: event.start, title: event.title });
+    return t('grid.timedPill', { time: formatClock(event.start), title: event.title });
   }
   return event.title;
 }

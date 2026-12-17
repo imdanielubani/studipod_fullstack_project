@@ -6,6 +6,7 @@ import { useId, type ReactNode } from 'react';
 
 import { FieldMessage } from '@/components/ui/field-message';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import { DAY_SLOTS, type DaySlot, type ExamDay } from '../../api';
@@ -24,7 +25,8 @@ type ExamDayCardProps = {
  * One picked exam day (design 2.5): the date and a remove ✕, the part of the day (Morning,
  * Afternoon, Evening), then "From [time] to [time]" boxes for the candidate's preferred
  * hours in 30-minute steps. Each part starts at its usual hours and offers only times inside
- * it (Morning 06:00 – 12:00, Afternoon 12:00 – 18:00, Evening 18:00 – 23:30). Enters with a
+ * it (Morning 6:00 AM – 12:00 PM, Afternoon 12:00 PM – 6:00 PM, Evening 6:00 PM – 11:30 PM).
+ * Option values stay 24-hour "HH:mm"; their labels read "7:00 PM". Enters with a
  * fade and an 8px rise when the day is picked; the times crossfade when the part changes.
  */
 export function ExamDayCard({ day, onChange, onRemove, footer }: ExamDayCardProps) {
@@ -108,7 +110,12 @@ function DayTimes({
       </div>
       {isValid ? null : <FieldMessage id={errorId}>{t('endBeforeStart')}</FieldMessage>}
       {isValid ? (
-        <p className="text-caption text-fg-tertiary">{t('windowHint', SLOT_WINDOWS[day.slot])}</p>
+        <p className="text-caption text-fg-tertiary">
+          {t('windowHint', {
+            start: formatClock(SLOT_WINDOWS[day.slot].start),
+            end: formatClock(SLOT_WINDOWS[day.slot].end),
+          })}
+        </p>
       ) : null}
     </div>
   );
@@ -147,14 +154,14 @@ function TimeSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          'h-full w-full min-w-0 cursor-pointer appearance-none rounded-md border bg-surface py-2 pr-7 pl-2.5 text-body-sm text-fg',
+          'h-full w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border bg-surface py-2 pr-7 pl-2.5 text-body-sm text-fg',
           'transition-[border-color,box-shadow] duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
           isInvalid ? 'border-danger' : 'border-line hover:border-line-strong',
         )}
       >
         {options.map((time) => (
           <option key={time} value={time}>
-            {time}
+            {formatClock(time)}
           </option>
         ))}
       </select>

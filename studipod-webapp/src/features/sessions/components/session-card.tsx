@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components/action-menu';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, SESSIONS_ROUTES, type UpcomingSession } from '../lib/sample-sessions';
 import { hasEnded } from '../lib/session-dates';
@@ -28,7 +29,7 @@ type SessionCardProps = {
 
 /**
  * One session in Upcoming (design "session card"): the date tile, the title with its status,
- * the time, the partner and a caption ("Join opens at 18:50"), with a ⋯ menu. The whole card
+ * the time, the partner and a caption ("Join opens at 6:50 PM"), with a ⋯ menu. The whole card
  * opens the details; the selected one has a blue border. Phones show a shorter version with
  * the caption on the right.
  */
@@ -44,7 +45,11 @@ export function SessionCard({
   const t = useTranslations('Sessions');
   const partner = personOf(session.partnerId);
   const items = useSessionMenuItems(isInCalendar, session);
-  const times = { date: session.date, start: session.start, end: session.end };
+  const times = {
+    date: session.date,
+    start: formatClock(session.start),
+    end: formatClock(session.end),
+  };
   const when = session.isToday
     ? t('card.whenToday', { ...times, minutes: session.minutes })
     : t('card.when', { ...times, minutes: session.minutes });
@@ -58,7 +63,7 @@ export function SessionCard({
         ? t('status.rescheduledShort')
         : hasEnded(session)
           ? t('card.ended')
-          : t('card.joinOpens', { time: session.joinOpensAt });
+          : t('card.joinOpens', { time: formatClock(session.joinOpensAt) });
 
   // Phones and tablets have no selection: today's session is the one picked out.
   const isPickedOut = opensInPanel ? isSelected : session.isToday;
@@ -147,13 +152,16 @@ function captionOf(
 ): string {
   if (isWaiting) return t('noShow.inRoom');
   if (session.status === 'rescheduled' && session.proposedTime) {
-    return t('card.newTime', session.proposedTime);
+    return t('card.newTime', {
+      date: session.proposedTime.date,
+      start: formatClock(session.proposedTime.start),
+    });
   }
   if (session.status === 'proposed' && session.expires) {
     return t('card.youProposed', { date: session.expires });
   }
   if (hasEnded(session)) return t('card.ended');
-  return t('card.joinOpens', { time: session.joinOpensAt });
+  return t('card.joinOpens', { time: formatClock(session.joinOpensAt) });
 }
 
 /** Reschedule, Add to calendar and Cancel session (red, after a divider). */

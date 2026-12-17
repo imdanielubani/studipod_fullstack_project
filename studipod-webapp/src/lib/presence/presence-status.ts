@@ -2,15 +2,17 @@
 // Requests), so both read the same: "Online", "Last seen 12 min ago", or "Offline" when the
 // time isn't known. Pure: the clock comes in as `now`.
 
+import { formatClockMinutes } from '@/lib/utilities/clock';
+
 const LOCALE = 'en-GB';
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
-/** "16:33" on the device clock. */
+/** "4:33 PM" on the device clock. */
 function clockOf(ms: number): string {
   const date = new Date(ms);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return formatClockMinutes(date.getHours() * 60 + date.getMinutes());
 }
 
 function startOfDay(ms: number): number {
@@ -20,7 +22,7 @@ function startOfDay(ms: number): number {
 }
 
 /**
- * "Last seen …" words: "just now", "12 min ago", "today at 14:05", "yesterday at 09:30",
+ * "Last seen …" words: "just now", "12 min ago", "today at 2:05 PM", "yesterday at 9:30 AM",
  * "on Fri", then "on 4 Nov".
  */
 export function lastSeenOf(ms: number, now: number = Date.now()): string {

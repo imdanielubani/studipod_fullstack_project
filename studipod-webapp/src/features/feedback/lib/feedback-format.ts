@@ -1,4 +1,5 @@
 import { zoned } from '@/features/sessions/lib/session-mapper';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { FeedbackPartner } from '../api/contract';
 
@@ -12,8 +13,8 @@ export function namesOf(partners: readonly Pick<FeedbackPartner, 'fullName'>[]):
   }
 }
 
-/** "Mon 30 Nov" and "20:00" for an instant, in the device's time zone. */
+/** "Mon 30 Nov" and "8:00 PM" for an instant, in the device's time zone. */
 export function dayAndTime(iso: string): { date: string; time: string } {
   const at = zoned(iso);
-  return { date: at.label, time: at.clock };
+  return { date: at.label, time: formatClock(at.clock) };
 }

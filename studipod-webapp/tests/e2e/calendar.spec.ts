@@ -62,8 +62,8 @@ test('desktop: views, a session’s details, cancelling and connecting Google', 
   const session = page.getByRole('button', { name: /^Pharmacology practice with Sarah Kelly/ });
   await session.click();
   const details = page.getByRole('dialog', { name: 'Pharmacology practice' });
-  await expect(details.getByText('Today, Thu 26 Nov · 19:00–20:00')).toBeVisible();
-  await expect(details.getByRole('button', { name: /Join · opens at 18:50/ })).toBeDisabled();
+  await expect(details.getByText('Today, Thu 26 Nov · 7:00 PM–8:00 PM')).toBeVisible();
+  await expect(details.getByRole('button', { name: /Join · opens at 6:50 PM/ })).toBeDisabled();
 
   await details.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Cancel session' }).click();
@@ -78,7 +78,7 @@ test('desktop: views, a session’s details, cancelling and connecting Google', 
   await connect.getByRole('button', { name: 'Continue with Google' }).click();
   await expect(page.getByText('Google Calendar connected')).toBeVisible();
   await expect(
-    page.getByRole('img', { name: 'Busy in Google Calendar, 08:00–17:30' }),
+    page.getByRole('img', { name: 'Busy in Google Calendar, 8:00 AM–5:30 PM' }),
   ).toBeVisible();
 });
 

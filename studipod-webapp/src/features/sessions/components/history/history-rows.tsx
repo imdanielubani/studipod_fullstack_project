@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { Avatar } from '@/features/app-shell/components/avatar';
 import { HistoryFeedback } from '@/features/feedback/components/history-feedback';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type PastSession } from '../../lib/sample-sessions';
 import { OVERLINE, StatusBadge, type BadgeTone } from '../session-bits';
@@ -130,7 +131,7 @@ export function HistoryTable({
             return (
               <tr key={session.id} className="border-t border-line">
                 <td className={`${CELL} text-body-sm text-fg`}>
-                  {t('dateTime', { date: session.date, start: session.start })}
+                  {t('dateTime', { date: session.date, start: formatClock(session.start) })}
                 </td>
                 <td className={CELL}>
                   <span className="block text-body-sm font-medium text-fg">{session.subject}</span>
@@ -189,7 +190,8 @@ export function HistoryCards({
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <p className="text-body-md font-medium text-fg">{session.subject}</p>
               <p className="text-body-sm text-fg-secondary">
-                {t('dateTime', { date: session.date, start: session.start })} · {partner.name}
+                {t('dateTime', { date: session.date, start: formatClock(session.start) })} ·{' '}
+                {partner.name}
               </p>
               <p className="text-caption text-fg-tertiary">
                 {t('lengthLabel', { length: lengthOf(session) })}

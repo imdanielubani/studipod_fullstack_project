@@ -1,3 +1,5 @@
+import { formatClockAt } from '@/lib/utilities/clock';
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -36,15 +38,15 @@ export function timeAgo(iso: string, now: number, words: TimeWords): string {
   return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' }).format(ms);
 }
 
-/** The full date and time, for the row's `<time>` title. */
+/** The full date and time, for the row's `<time>` title: "Thu 26 Nov, 7:00 PM". */
 export function fullTime(iso: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  const at = new Date(Date.parse(iso));
+  const day = new Intl.DateTimeFormat(LOCALE, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(Date.parse(iso));
+  }).format(at);
+  return `${day}, ${formatClockAt(at)}`;
 }
 
 /** Day groups on the Notifications page. */

@@ -12,7 +12,7 @@ import { pagedList } from '@/lib/utilities/paged-list';
 
 import type { PersonExam } from '../api/contract';
 
-/** Small rounded label: "93% match", "Online now", "Next: Today · 19:00". */
+/** Small rounded label: "93% match", "Online now", "Next: Today · 7:00 PM". */
 export const PILL =
   'inline-flex items-center rounded-full px-2 py-0.5 text-caption font-medium whitespace-nowrap';
 

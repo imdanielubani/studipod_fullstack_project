@@ -12,6 +12,7 @@ import {
 
 import { personOf } from '@/features/sessions/lib/sample-sessions';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock, formatClockMinutes } from '@/lib/utilities/clock';
 
 import { nowMinutes, today } from '../lib/calendar-clock';
 import {
@@ -76,7 +77,8 @@ export function TimeGrid({
     (_, index) => layout.startHour + index,
   );
   const bodyHeight = hours.length * layout.hourHeight;
-  const gutter = showSecondTimezone ? 'w-24' : 'w-14';
+  // Wide enough for "10:00 AM" (and the second time zone's hours beside it) on one line.
+  const gutter = showSecondTimezone ? 'w-32' : 'w-16';
   const isWeek = variant === 'week';
 
   return (
@@ -96,15 +98,15 @@ export function TimeGrid({
             {hours.map((hour, index) => (
               <li
                 key={hour}
-                className="absolute inset-x-0 flex -translate-y-1/2 gap-2 pr-2 text-caption text-fg-secondary"
+                className="absolute inset-x-0 flex -translate-y-1/2 gap-2 pr-2 text-caption whitespace-nowrap text-fg-secondary"
                 style={{ top: index * layout.hourHeight }}
               >
                 {showSecondTimezone ? (
-                  <span className="w-10 text-link">
-                    {toClock((hour + SECOND_TIMEZONE.offsetHours) * 60)}
+                  <span className="w-14 text-link">
+                    {formatClockMinutes((hour + SECOND_TIMEZONE.offsetHours) * 60)}
                   </span>
                 ) : null}
-                <span className="ml-auto">{toClock(hour * 60)}</span>
+                <span className="ml-auto">{formatClockMinutes(hour * 60)}</span>
               </li>
             ))}
           </ol>
@@ -146,7 +148,7 @@ function GutterHeading({ isVisible, className }: { isVisible: boolean; className
     <div className={cn('flex shrink-0 items-end gap-2 pr-2 pb-1 text-caption', className)}>
       {isVisible ? (
         <>
-          <span className="w-10 text-link">{SECOND_TIMEZONE.short}</span>
+          <span className="w-14 text-link">{SECOND_TIMEZONE.short}</span>
           <span className="ml-auto text-fg-secondary">{t('homeShort')}</span>
         </>
       ) : null}
@@ -254,7 +256,10 @@ function DayColumn({ date, events, busy, layout, variant, selectedId, onSelect }
         <div
           key={block.id}
           role="img"
-          aria-label={t('grid.busyLabel', { start: block.start, end: block.end })}
+          aria-label={t('grid.busyLabel', {
+            start: formatClock(block.start),
+            end: formatClock(block.end),
+          })}
           className="absolute inset-x-1 z-0 overflow-hidden rounded-md border border-dashed border-line-strong bg-subtle px-2 py-1 text-caption text-fg-secondary"
           style={positionOf(toMinutes(block.start), toMinutes(block.end), layout)}
         >
@@ -344,7 +349,8 @@ function EventBlock({
   const label = useEventLabel();
   const name = personOf(event.partnerId).name;
   const status = t(`status.${event.status}`);
-  const times = t('event.times', { start: event.start, end: event.end });
+  const start = formatClock(event.start);
+  const times = t('event.times', { start, end: formatClock(event.end) });
 
   const dayLines = Math.floor((height - 12 - 20) / LINE);
   const weekLines = Math.floor((height - 8) / LINE);
@@ -370,13 +376,13 @@ function EventBlock({
           <EventTitle event={event} className="block text-body-md font-medium" />
           {dayLines >= 1 ? (
             <span className="block truncate">
-              {t('event.timesName', { start: event.start, end: event.end, name })}
+              {t('event.timesName', { start, end: formatClock(event.end), name })}
             </span>
           ) : null}
           {dayLines >= 2 ? (
             <span className="block truncate opacity-90">
               {isUpcoming(event) && event.session
-                ? t('event.joinOpens', { time: event.session.joinOpensAt })
+                ? t('event.joinOpens', { time: formatClock(event.session.joinOpensAt) })
                 : status}
             </span>
           ) : null}
@@ -395,9 +401,9 @@ function EventBlock({
           {weekLines >= 2 ? (
             <span className="block truncate tabular-nums">
               {/* A narrow column shows the start time alone rather than a cut-off range. */}
-              <span className="@max-[72px]:hidden">{times}</span>
-              <span aria-hidden className="hidden @max-[72px]:inline">
-                {event.start}
+              <span className="@max-[124px]:hidden">{times}</span>
+              <span aria-hidden className="hidden @max-[124px]:inline">
+                {start}
               </span>
             </span>
           ) : null}
@@ -418,7 +424,7 @@ const LAST_START = 22 * 60;
 const SLOT_MINUTES = 30;
 
 /**
- * Empty space on a day from tomorrow on is a free slot: hovering shows "+ 19:00" at the half
+ * Empty space on a day from tomorrow on is a free slot: hovering shows "+ 7:00 PM" at the half
  * hour under the pointer and a click opens New session on that day and time. Sessions and
  * busy blocks keep their own clicks. (Keyboard users have New session in Sessions.)
  */
@@ -455,7 +461,7 @@ function useSlotPicker(date: IsoDate, layout: TimeGridLayout) {
         className="pointer-events-none absolute inset-x-1 z-0 flex animate-fade-in items-start gap-1 rounded-md border border-dashed border-action-primary bg-brand-soft px-1.5 py-0.5 text-caption font-medium text-link"
         style={positionOf(hovered, hovered + SLOT_MINUTES, layout)}
       >
-        {t('newAt', { time: toClock(hovered) })}
+        {t('newAt', { time: formatClockMinutes(hovered) })}
       </div>
     );
   return { isEnabled, handlers, ghost };
@@ -467,15 +473,15 @@ function NowLine({ layout, hasLabel }: { layout: TimeGridLayout; hasLabel: boole
   return (
     <div
       role="img"
-      aria-label={t('now', { time: toClock(nowMinutes()) })}
+      aria-label={t('now', { time: formatClockMinutes(nowMinutes()) })}
       className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
       style={{ top: top - 1 }}
     >
       <span className="-ml-1 size-2 shrink-0 rounded-full bg-danger" />
       <span className="h-0.5 flex-1 bg-danger" />
       {hasLabel ? (
-        <span className="rounded-full bg-danger px-1.5 text-caption font-medium text-on-brand">
-          {toClock(nowMinutes())}
+        <span className="rounded-full bg-danger px-1.5 text-caption font-medium whitespace-nowrap text-on-brand">
+          {formatClockMinutes(nowMinutes())}
         </span>
       ) : null}
     </div>

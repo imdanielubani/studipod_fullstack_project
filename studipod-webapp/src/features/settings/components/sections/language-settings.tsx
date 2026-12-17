@@ -6,6 +6,7 @@ import { useId } from 'react';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { SelectField } from '@/components/ui/select-field';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { settingsHref } from '../../lib/sections';
 import { findCountry, findRegion, formatDay, isoDay } from '../../lib/sample-settings';
@@ -100,7 +101,7 @@ export function LanguageSettings() {
           labelledBy={timeLabelId}
           options={[
             { value: '24h', label: t('time24', { example: '19:00' }) },
-            { value: '12h', label: t('time12', { example: '7:00 pm' }) },
+            { value: '12h', label: t('time12', { example: formatClock('19:00') }) },
           ]}
           value={language.timeFormat}
           onChange={(timeFormat) => change({ timeFormat })}

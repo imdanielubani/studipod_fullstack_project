@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { useBookingRules } from '../../lib/sessions-store';
 import { chosenTime, type NewSessionDraft } from './new-session-data';
@@ -41,7 +42,12 @@ export function ReviewStep({ draft, onChange }: ReviewStepProps) {
       value: isNow
         ? t('nowValue', { minutes: draft.minutes })
         : time
-          ? t('whenValue', { ...time, minutes: draft.minutes })
+          ? t('whenValue', {
+              ...time,
+              start: formatClock(time.start),
+              end: formatClock(time.end),
+              minutes: draft.minutes,
+            })
           : '',
     },
     {

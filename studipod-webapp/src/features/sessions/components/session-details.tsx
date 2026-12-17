@@ -11,6 +11,7 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { ActionMenu } from '@/features/messaging/components/action-menu';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type TimelineStep, type UpcomingSession } from '../lib/sample-sessions';
 import { hasEnded } from '../lib/session-dates';
@@ -60,14 +61,18 @@ export function SessionDetails({
     ? 'max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface max-md:p-4'
     : '';
 
-  const times = { date: session.date, start: session.start, end: session.end };
+  const times = {
+    date: session.date,
+    start: formatClock(session.start),
+    end: formatClock(session.end),
+  };
   const when =
     session.status === 'rescheduled' && session.proposedTime
       ? t('detail.whenRescheduled', {
           date: session.date,
-          start: session.start,
+          start: formatClock(session.start),
           newDate: session.proposedTime.date,
-          newStart: session.proposedTime.start,
+          newStart: formatClock(session.proposedTime.start),
         })
       : session.isToday
         ? t('detail.whenToday', times)
@@ -80,8 +85,11 @@ export function SessionDetails({
       : session.status !== 'confirmed'
         ? t('detail.joinAfterAnswer', { name: partner.firstName })
         : session.isToday
-          ? t('detail.joinOpensToday', { time: session.joinOpensAt })
-          : t('detail.joinOpensOn', { day: session.weekday, time: session.joinOpensAt });
+          ? t('detail.joinOpensToday', { time: formatClock(session.joinOpensAt) })
+          : t('detail.joinOpensOn', {
+              day: session.weekday,
+              time: formatClock(session.joinOpensAt),
+            });
 
   return (
     <section
@@ -251,7 +259,7 @@ function Timeline({ session, isWaiting }: { session: UpcomingSession; isWaiting:
           key,
           title: t('inProgress'),
           detail: isWaiting
-            ? tn('joinedAt', { time: '18:58', firstName: partner.firstName })
+            ? tn('joinedAt', { time: formatClock('18:58'), firstName: partner.firstName })
             : t('startsAt', { when: step.startsAt }),
           isDone: isWaiting,
         };

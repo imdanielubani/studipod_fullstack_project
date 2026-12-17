@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, SESSIONS_ROUTES, type UpcomingSession } from '../lib/sample-sessions';
 import { messageHrefOf } from './session-details';
@@ -42,7 +43,7 @@ export function NoShowBanner({
             {t('title', { name: partner.name })}
           </p>
           <p className="text-body-sm text-fg">
-            {t('body', { title: session.title, minutes: 11, now: '19:11' })}
+            {t('body', { title: session.title, minutes: 11, now: formatClock('19:11') })}
           </p>
         </div>
       </div>

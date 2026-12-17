@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type Ref } from 'react';
 
 import { notify } from '@/components/ui/toast';
+import { formatClock } from '@/lib/utilities/clock';
 
 import {
   personOf,
@@ -74,7 +75,7 @@ export function RequestsView() {
         subject: request.subject,
         name: partner.name,
         date: request.date,
-        start: request.start,
+        start: formatClock(request.start),
       }),
       dismissLabel,
     });
@@ -100,7 +101,7 @@ export function RequestsView() {
       description: t('toasts.suggestedBody', {
         name: personOf(request.partnerId).name,
         date: slot.date,
-        start: slot.start,
+        start: formatClock(slot.start),
       }),
       dismissLabel,
     });

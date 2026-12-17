@@ -26,6 +26,7 @@ import {
   usePrimaryExamName,
 } from '@/features/onboarding/components/exam-days/use-exam-days-format';
 import { settingsHref } from '@/features/settings/lib/sections';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { useSaveStudyDays } from '../hooks/use-save-study-days';
 import {
@@ -149,7 +150,13 @@ export function StudyDaysEditor({ progress }: StudyDaysEditorProps) {
   const summary = [
     t('summary', { count: days.length }),
     slot ? t('mostly', { slot }) : null,
-    next ? t('next', { date: shortDate(next.date), start: next.start, end: next.end }) : null,
+    next
+      ? t('next', {
+          date: shortDate(next.date),
+          start: formatClock(next.start),
+          end: formatClock(next.end),
+        })
+      : null,
   ]
     .filter(Boolean)
     .join(t('separator'));

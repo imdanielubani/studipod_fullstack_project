@@ -24,6 +24,7 @@ import { messageHrefOf } from '@/features/sessions/components/session-details';
 import { personOf, type UpcomingSession } from '@/features/sessions/lib/sample-sessions';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { nowMinutes, today } from '../lib/calendar-clock';
 import { shortDate, toMinutes } from '../lib/calendar-dates';
@@ -177,8 +178,8 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
   const date = shortDate(event.date);
   const when = t('when', {
     date: event.date === today() ? t('today', { date }) : date,
-    start: event.start,
-    end: event.end,
+    start: formatClock(event.start),
+    end: formatClock(event.end),
   });
   const joinOpens = session?.joinOpensAt ?? event.start;
   const hasEnded =
@@ -190,8 +191,8 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
   } else if (!canJoin) {
     joinLabel =
       event.date === today()
-        ? t('joinOpens', { time: joinOpens })
-        : t('joinOpensOn', { date, time: joinOpens });
+        ? t('joinOpens', { time: formatClock(joinOpens) })
+        : t('joinOpensOn', { date, time: formatClock(joinOpens) });
   }
 
   const join = () => {
@@ -237,14 +238,14 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
           <DetailLine icon="refresh">
             {t('newTime', {
               date: session.proposedTime.date,
-              start: session.proposedTime.start,
+              start: formatClock(session.proposedTime.start),
               firstName: partner.firstName,
             })}
           </DetailLine>
         ) : null}
         {isUpcoming(event) ? (
           <DetailLine icon="clock">
-            {t('partnerTime', { firstName: partner.firstName, time: event.start })}
+            {t('partnerTime', { firstName: partner.firstName, time: formatClock(event.start) })}
           </DetailLine>
         ) : null}
         <DetailLine icon="book">

@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
 import { notify } from '@/components/ui/toast';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
 import { useSessionsStore, type CancelDetails } from '../lib/sessions-store';
@@ -55,8 +56,8 @@ export function useSessionActions({ onCancelled, onClosed }: Options = {}): {
           title: session.title,
           name: personOf(session.partnerId).name,
           date: session.date,
-          start: session.start,
-          end: session.end,
+          start: formatClock(session.start),
+          end: formatClock(session.end),
         }),
         dismissLabel: t('dismiss'),
       });
@@ -84,7 +85,7 @@ export function useSessionActions({ onCancelled, onClosed }: Options = {}): {
       description: t('rescheduledBody', {
         name: personOf(session.partnerId).name,
         date: slot.date,
-        start: slot.start,
+        start: formatClock(slot.start),
         oldDay: longWeekday(session.weekday),
       }),
       dismissLabel: t('dismiss'),

@@ -9,6 +9,7 @@ import { RadioCard } from '@/components/ui/radio-card';
 import type { ExamDay } from '@/features/onboarding/api';
 import { addDays, dateParts } from '@/features/onboarding/components/exam-days/exam-days-utils';
 import { useExamDayFormat } from '@/features/onboarding/components/exam-days/use-exam-days-format';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { REPEAT_WEEKS, repeatUntil, weeklyCopies, type RepeatChoice } from '../lib/study-days';
 
@@ -100,8 +101,8 @@ function RepeatChoices({
         <p id="repeat-weekly-body" className="text-body-md text-fg-secondary">
           {t('body', {
             slot: tDays(`slots.${day.slot}`),
-            start: day.start,
-            end: day.end,
+            start: formatClock(day.start),
+            end: formatClock(day.end),
             weekday,
             date: cardDate(day.date),
           })}

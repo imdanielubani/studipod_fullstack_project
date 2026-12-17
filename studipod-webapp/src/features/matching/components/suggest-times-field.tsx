@@ -8,6 +8,7 @@ import { ShowMoreButton } from '@/components/ui/show-more-button';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import { MAX_SUGGESTED_TIMES, type StudyTime, type SuggestedTime } from '../api/contract';
@@ -146,8 +147,11 @@ export function SuggestTimesField({
                     />
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-body-sm font-medium text-fg">{view.dayLabel}</span>
-                      <span className="text-body-sm text-fg-secondary">
-                        {t('timesRange', { start: view.start, end: view.end })}
+                      <span className="text-body-sm whitespace-nowrap text-fg-secondary">
+                        {t('timesRange', {
+                          start: formatClock(view.start),
+                          end: formatClock(view.end),
+                        })}
                       </span>
                       {time.bothFree ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-success-bg px-2 py-0.5 text-caption font-medium text-success-fg">

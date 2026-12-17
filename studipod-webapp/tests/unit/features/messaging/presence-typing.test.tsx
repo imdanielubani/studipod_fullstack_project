@@ -20,8 +20,8 @@ describe('Last seen', () => {
   it('reads like a person would say it', () => {
     expect(lastSeenOf(NOW - 20_000, NOW)).toBe('just now');
     expect(lastSeenOf(NOW - 12 * MINUTE, NOW)).toBe('12 min ago');
-    expect(lastSeenOf(new Date(2026, 11, 12, 9, 5).getTime(), NOW)).toBe('today at 09:05');
-    expect(lastSeenOf(new Date(2026, 11, 11, 22, 30).getTime(), NOW)).toBe('yesterday at 22:30');
+    expect(lastSeenOf(new Date(2026, 11, 12, 9, 5).getTime(), NOW)).toBe('today at 9:05 AM');
+    expect(lastSeenOf(new Date(2026, 11, 11, 22, 30).getTime(), NOW)).toBe('yesterday at 10:30 PM');
     expect(lastSeenOf(new Date(2026, 11, 9, 8, 0).getTime(), NOW)).toBe('on Wed');
     expect(lastSeenOf(new Date(2026, 10, 4, 8, 0).getTime(), NOW)).toBe('on 4 Nov');
   });
@@ -52,7 +52,7 @@ describe('Last seen', () => {
     expect(away).toMatchObject({
       hasPresence: true,
       isOnline: false,
-      lastSeen: 'today at 13:00',
+      lastSeen: 'today at 1:00 PM',
       lastSeenMs: NOW - 2 * HOUR,
     });
     // Shared but never seen and not online: still "Offline", never hidden.

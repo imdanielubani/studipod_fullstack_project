@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import { personOf, type IncomingRequest, type UpcomingSession } from '../../lib/sample-sessions';
 
@@ -146,8 +147,8 @@ export function AcceptRequestDialog({
       body={t('accept.body', {
         subject: shown.subject,
         date: shown.date,
-        start: shown.start,
-        end: shown.end,
+        start: formatClock(shown.start),
+        end: formatClock(shown.end),
         minutes: shown.minutes,
         exam: shown.exam,
         firstName: partner.firstName,
@@ -182,7 +183,7 @@ export function DeclineRequestDialog({
       body={t('decline.body', {
         firstName: partner.firstName,
         date: shown.date,
-        start: shown.start,
+        start: formatClock(shown.start),
       })}
       note={t('decline.note')}
       cancelLabel={t('decline.keep')}
@@ -221,8 +222,8 @@ export function WithdrawRequestDialog({
       body={t('withdraw.body', {
         subject: shown.subject,
         date: shown.date,
-        start: shown.start,
-        end: shown.end,
+        start: formatClock(shown.start),
+        end: formatClock(shown.end),
         firstName: partner.firstName,
       })}
       note={t('withdraw.note', { firstName: partner.firstName })}

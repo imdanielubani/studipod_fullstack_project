@@ -11,6 +11,7 @@ import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useSessionsToday } from '@/features/sessions/components/use-sessions-today';
 import { SESSIONS_ROUTES } from '@/features/sessions/lib/sample-sessions';
 import { toneFor, zoned } from '@/features/sessions/lib/session-mapper';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { FeedbackState } from '../api/contract';
 import { useFeedbackQuery } from '../hooks/use-feedback';
@@ -217,8 +218,8 @@ function SessionCard({ state }: { state: FeedbackState }) {
         <p className="text-body-sm text-fg-tertiary">
           {t('when', {
             date: start.label,
-            start: start.clock,
-            end: end.clock,
+            start: formatClock(start.clock),
+            end: formatClock(end.clock),
             minutes: session.minutes,
           })}
         </p>

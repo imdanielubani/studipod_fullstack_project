@@ -190,15 +190,15 @@ describe('New session: Who & when', () => {
     renderFlow('chidi');
     completeDetails();
     chooseOption(/^Date/, 'Tue 1 Dec 2026');
-    chooseOption(/^Start/, '19:00');
+    chooseOption(/^Start/, '7:00 PM');
     expect(screen.getByRole('alert').textContent).toContain(
       'This clashes with Exam practice with Chidi Okafor',
     );
     const nextButton = screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement;
     expect(nextButton.disabled).toBe(true);
-    expect(screen.getByText('Tue 1 Dec · 19:00 · clashes')).toBeTruthy();
+    expect(screen.getByText('Tue 1 Dec · 7:00 PM · clashes')).toBeTruthy();
 
-    chooseOption(/^Start/, '20:00');
+    chooseOption(/^Start/, '8:00 PM');
     expect(screen.queryByRole('alert')).toBeNull();
     next();
     expect(screen.getByRole('heading', { name: 'Check and send' })).toBeTruthy();

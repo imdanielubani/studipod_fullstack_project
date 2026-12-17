@@ -14,6 +14,7 @@ import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/s
 import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { PresenceStatusText } from '@/lib/presence/presence-status-text';
+import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import type { CandidateProfile } from '../../api/contract';
@@ -214,8 +215,11 @@ function ProfileBody({
   const local = !profile.localTime
     ? null
     : profile.gmtOffset === null
-      ? t('profile.localTimeShort', { time: profile.localTime })
-      : t('profile.localTime', { time: profile.localTime, gmt: gmtLabel(profile.gmtOffset) });
+      ? t('profile.localTimeShort', { time: formatClock(profile.localTime) })
+      : t('profile.localTime', {
+          time: formatClock(profile.localTime),
+          gmt: gmtLabel(profile.gmtOffset),
+        });
   // A partner's exams, all of them; anyone else's once there's more than the shared ones.
   const hasRelated = profile.exams.some((exam) => exam.related);
   const showsExams =

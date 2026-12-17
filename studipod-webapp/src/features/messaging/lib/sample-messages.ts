@@ -1,5 +1,6 @@
 import type { AvatarTone } from '@/features/app-shell/components/avatar';
 import { lastSeenOf, type PresenceWords } from '@/lib/presence/presence-status';
+import { formatClockMinutes } from '@/lib/utilities/clock';
 
 import type {
   Attachment,
@@ -214,9 +215,9 @@ export type InviteStatus = 'confirmed' | 'pending' | 'waiting' | 'declined';
 
 export type Invite = {
   title: string;
-  /** "Thu 26 Nov · 19:00–20:00 your time · 60 min" */
+  /** "Thu 26 Nov · 7:00 PM–8:00 PM your time · 60 min" */
   when: string;
-  /** "Thu 26 Nov, 19:00": the list preview and the confirmation toast. */
+  /** "Thu 26 Nov, 7:00 PM": the list preview and the confirmation toast. */
   short: string;
   /** "Final FRCA · with Sarah Kelly" */
   meta: string;
@@ -340,7 +341,7 @@ export type Conversation = {
   items: readonly ThreadItem[];
   /** Sort key: the newest conversation is first. */
   updatedAt: number;
-  /** "16:33", "Yesterday", "Fri", "4 Nov". */
+  /** "4:33 PM", "Yesterday", "Fri", "4 Nov". */
   timeLabel: string;
   unread: number;
   /** A new partner nobody has written to yet ("New partner — say hello"). */
@@ -353,7 +354,7 @@ export type Conversation = {
   isBlocked: boolean;
   /** Someone typing right now. */
   typing?: PersonId;
-  /** Phones: the line under the top bar ("Pharmacology practice today at 19:00"). */
+  /** Phones: the line under the top bar ("Pharmacology practice today at 7:00 PM"). */
   statusNote?: string;
   /** Suggested first messages for a new partner. */
   starters?: readonly string[];
@@ -396,7 +397,7 @@ const SARAH: Conversation = {
   isMuted: false,
   isBlocked: false,
   typing: 'sarah',
-  statusNote: 'Pharmacology practice today at 19:00',
+  statusNote: 'Pharmacology practice today at 7:00 PM',
   items: [
     { kind: 'date', id: 's-d1', label: 'Wednesday 25 Nov', shortLabel: 'Wed 25 Nov' },
     {
@@ -421,8 +422,8 @@ const SARAH: Conversation = {
       time: '20:22',
       invite: {
         title: 'Pharmacology practice',
-        when: 'Thu 26 Nov · 19:00–20:00 your time · 60 min',
-        short: 'Thu 26 Nov, 19:00',
+        when: 'Thu 26 Nov · 7:00 PM–8:00 PM your time · 60 min',
+        short: 'Thu 26 Nov, 7:00 PM',
         meta: 'Final FRCA · with Sarah Kelly',
         status: 'confirmed',
       },
@@ -430,7 +431,7 @@ const SARAH: Conversation = {
     {
       kind: 'system',
       id: 's-4',
-      text: 'You accepted this session · Wed 20:25',
+      text: 'You accepted this session · Wed 8:25 PM',
       tone: 'success',
     },
     { ...TODAY, id: 's-d2' },
@@ -533,7 +534,7 @@ const RAHUL: Conversation = {
   isArchived: false,
   isMuted: false,
   isBlocked: false,
-  statusNote: 'Invitation sent for Sat 28 Nov at 10:00',
+  statusNote: 'Invitation sent for Sat 28 Nov at 10:00 AM',
   items: [
     { kind: 'date', id: 'r-d1', label: 'Yesterday', shortLabel: 'Yesterday' },
     {
@@ -558,8 +559,8 @@ const RAHUL: Conversation = {
       time: '18:11',
       invite: {
         title: 'Respiratory physiology',
-        when: 'Sat 28 Nov · 10:00–11:00 your time · 60 min',
-        short: 'Sat 28 Nov, 10:00',
+        when: 'Sat 28 Nov · 10:00 AM–11:00 AM your time · 60 min',
+        short: 'Sat 28 Nov, 10:00 AM',
         meta: 'Final FRCA · with Rahul Patel',
         status: 'waiting',
       },
@@ -574,8 +575,8 @@ const CHIDI_PRACTICE: ThreadItem = {
   time: '20:14',
   invite: {
     title: 'Exam practice',
-    when: 'Tue 1 Dec · 19:00–20:00 your time · 60 min',
-    short: 'Tue 1 Dec, 19:00',
+    when: 'Tue 1 Dec · 7:00 PM–8:00 PM your time · 60 min',
+    short: 'Tue 1 Dec, 7:00 PM',
     meta: 'Final FRCA · with Chidi Okafor',
     status: 'confirmed',
     isInCalendar: true,
@@ -595,7 +596,7 @@ const CHIDI: Conversation = {
   isArchived: false,
   isMuted: false,
   isBlocked: false,
-  statusNote: 'Exam practice on Tue 1 Dec at 19:00',
+  statusNote: 'Exam practice on Tue 1 Dec at 7:00 PM',
   items: [
     { kind: 'date', id: 'c-d1', label: 'Friday 20 Nov', shortLabel: 'Fri 20 Nov' },
     CHIDI_PRACTICE,
@@ -633,8 +634,8 @@ const CHIDI_INVITING: Conversation = {
       time: '16:41',
       invite: {
         title: 'Mock exam (90 min)',
-        when: 'Sun 6 Dec · 14:00–15:30 your time · 90 min',
-        short: 'Sun 6 Dec, 14:00',
+        when: 'Sun 6 Dec · 2:00 PM–3:30 PM your time · 90 min',
+        short: 'Sun 6 Dec, 2:00 PM',
         meta: 'Final FRCA · with Chidi Okafor',
         status: 'pending',
       },
@@ -967,9 +968,9 @@ export function searchMessages(
   return { conversations: byName, messages };
 }
 
-/** "16:46" from the device clock: the time a message is sent. */
+/** "4:46 PM" from the device clock: the time a message is sent. */
 export function clockTime(date: Date = new Date()): string {
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return formatClockMinutes(date.getHours() * 60 + date.getMinutes());
 }
 
 export function parsePreview(value: string | string[] | undefined): MessagesPreview {

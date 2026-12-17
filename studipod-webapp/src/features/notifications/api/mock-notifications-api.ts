@@ -70,7 +70,7 @@ const SEEDS: readonly Seed[] = [
   {
     type: 'session.requested',
     title: 'Maya Thompson wants to practise Physiology',
-    body: 'Sun 29 Nov, 14:00 to 15:00',
+    body: 'Sun 29 Nov, 2:00 PM to 3:00 PM',
     href: '/sessions?tab=requests',
     isUnread: true,
     actor: MAYA,
@@ -97,7 +97,7 @@ const SEEDS: readonly Seed[] = [
   {
     type: 'session.reminder',
     title: 'Tomorrow: Pharmacology practice with Sarah Kelly',
-    body: 'Thu 26 Nov, 19:00 to 20:00. The room opens at 18:50.',
+    body: 'Thu 26 Nov, 7:00 PM to 8:00 PM. The room opens at 6:50 PM.',
     href: '/sessions',
     isUnread: false,
     actor: null,
@@ -124,7 +124,7 @@ const SEEDS: readonly Seed[] = [
   {
     type: 'session.accepted',
     title: 'Chidi Okafor accepted your session',
-    body: 'Exam practice, Tue 1 Dec, 19:00 to 20:00',
+    body: 'Exam practice, Tue 1 Dec, 7:00 PM to 8:00 PM',
     href: '/sessions',
     isUnread: false,
     actor: CHIDI,
@@ -142,7 +142,7 @@ const SEEDS: readonly Seed[] = [
   {
     type: 'session.moved',
     title: 'Chidi Okafor moved Exam practice',
-    body: 'Fri 20 Nov, now 19:00 to 20:00 (was 18:00)',
+    body: 'Fri 20 Nov, now 7:00 PM to 8:00 PM (was 6:00 PM)',
     href: '/sessions',
     isUnread: false,
     actor: CHIDI,
@@ -151,7 +151,7 @@ const SEEDS: readonly Seed[] = [
   {
     type: 'session.declined',
     title: 'Ben Taylor declined your request',
-    body: 'Clinical anaesthesia, Sat 21 Nov, 10:00',
+    body: 'Clinical anaesthesia, Sat 21 Nov, 10:00 AM',
     href: '/sessions',
     isUnread: false,
     actor: BEN,
@@ -160,7 +160,7 @@ const SEEDS: readonly Seed[] = [
   {
     type: 'session.cancelled',
     title: 'Rahul Patel cancelled Pharmacology',
-    body: 'Thu 5 Nov, 19:00. Cancelled 5 hours before.',
+    body: 'Thu 5 Nov, 7:00 PM. Cancelled 5 hours before.',
     href: '/sessions',
     isUnread: false,
     actor: RAHUL,
@@ -369,7 +369,7 @@ function olderReminders(count: number): Seed[] {
   return Array.from({ length: count }, (_, index) => ({
     type: 'session.reminder',
     title: 'Reminder: Physiology practice with Maya Thompson',
-    body: 'Today at 19:00. The room opens at 18:50.',
+    body: 'Today at 7:00 PM. The room opens at 6:50 PM.',
     href: '/sessions',
     isUnread: false,
     actor: null,

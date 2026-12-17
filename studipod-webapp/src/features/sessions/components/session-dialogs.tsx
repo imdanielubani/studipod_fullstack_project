@@ -8,6 +8,7 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { TEXTAREA } from '@/features/matching/components/partner-bits';
 import { cn } from '@/lib/utilities/cn';
+import { formatClock } from '@/lib/utilities/clock';
 
 import type { CandidateCancelReason } from '../api/contract';
 import { longWeekday, personOf, type TimeSlot, type UpcomingSession } from '../lib/sample-sessions';
@@ -64,7 +65,9 @@ export function CancelSessionDialog({
   }
 
   const partner = shown ? personOf(shown.partnerId) : null;
-  const times = shown ? { date: shown.date, start: shown.start, end: shown.end } : null;
+  const times = shown
+    ? { date: shown.date, start: formatClock(shown.start), end: formatClock(shown.end) }
+    : null;
   const late = shown ? lateCancellation(shown, today, rules.lateCancellationHours) : null;
 
   return (
@@ -106,7 +109,7 @@ export function CancelSessionDialog({
             {late?.isLate
               ? t('late', { hours: rules.lateCancellationHours })
               : t('notLate', {
-                  time: late?.from ?? shown.start,
+                  time: formatClock(late?.from ?? shown.start),
                   hours: rules.lateCancellationHours,
                 })}
           </p>
@@ -212,7 +215,7 @@ export function RescheduleDialog({
                   title: shown.title,
                   name: partner.name,
                   date: shown.date,
-                  start: shown.start,
+                  start: formatClock(shown.start),
                 })}
               </p>
             </div>
@@ -227,7 +230,7 @@ export function RescheduleDialog({
               onChange={setSlotId}
               options={freeTimes.map((entry) => ({
                 value: entry.id,
-                label: t('slot', { date: entry.date, start: entry.start }),
+                label: t('slot', { date: entry.date, start: formatClock(entry.start) }),
               }))}
             />
           </div>

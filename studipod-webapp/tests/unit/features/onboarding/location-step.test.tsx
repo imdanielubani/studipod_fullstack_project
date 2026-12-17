@@ -122,7 +122,9 @@ describe('LocationStep', () => {
     expect(await screen.findByText(/^Europe\/London · GMT/)).toBeTruthy();
     expect(screen.getByText('Auto')).toBeTruthy();
     expect(
-      screen.getByText(/^Set from London · now \d\d:\d\d\. Updates for daylight saving\.$/),
+      screen.getByText(
+        /^Set from London · now \d{1,2}:\d\d [AP]M\. Updates for daylight saving\.$/,
+      ),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -225,7 +227,7 @@ describe('LocationStep', () => {
     expect(within(countryGroup()).getAllByRole('radio')).toHaveLength(10);
     expect(isChosen('Ghana')).toBe(true);
     expect(await screen.findByText(/^Africa\/Accra · GMT\+0$/)).toBeTruthy();
-    expect(screen.getByText(/^Set from Greater Accra · now \d\d:\d\d\.$/)).toBeTruthy();
+    expect(screen.getByText(/^Set from Greater Accra · now \d{1,2}:\d\d [AP]M\.$/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Other country' }));
     const dialog = await screen.findByRole('dialog', { name: 'Choose your country' });
@@ -254,6 +256,8 @@ describe('zone time', () => {
     expect(formatGmtOffset('Europe/London', january)).toBe('GMT+0');
     expect(formatGmtOffset('America/New_York', january)).toBe('GMT−5');
     expect(formatGmtOffset('Asia/Kolkata', january)).toBe('GMT+5:30');
-    expect(formatZoneTime('America/Chicago', january)).toBe('06:00');
+    expect(formatZoneTime('America/Chicago', january)).toBe('6:00 AM');
+    expect(formatZoneTime('Asia/Kolkata', january)).toBe('5:30 PM');
+    expect(formatZoneTime('Not/AZone', january)).toBe('');
   });
 });

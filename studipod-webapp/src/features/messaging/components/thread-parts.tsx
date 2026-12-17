@@ -84,7 +84,7 @@ type ThreadHeaderProps = {
 
 /**
  * Who the conversation is with. Tablet and desktop: avatar, name, status line and ⋯; a
- * group's name opens Group info. Phones: the top bar has the name (a group's opens Group
+ * group's name opens Group info, as its ⋯ does. Phones: the top bar has the name (a group's opens Group
  * info) and ⋯, so a status strip sits under it.
  */
 export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {

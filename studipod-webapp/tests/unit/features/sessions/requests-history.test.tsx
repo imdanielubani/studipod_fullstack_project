@@ -54,7 +54,7 @@ describe('Requests', () => {
     renderWith(<RequestsView />);
     expect(screen.getByRole('heading', { name: 'Waiting for your answer' })).toBeTruthy();
     expect(screen.getByText('Maya Thompson · Physiology')).toBeTruthy();
-    expect(screen.getByText('Fits your Monday 18:00–22:00')).toBeTruthy();
+    expect(screen.getByText('Fits your Monday 6:00 PM–10:00 PM')).toBeTruthy();
     expect(screen.getAllByText('Sent Wed 25 Nov · expires Wed 2 Dec')).toHaveLength(2);
     expect(screen.getByText('Rahul Patel · Physics & clinical measurement')).toBeTruthy();
     expect(screen.getAllByText('Waiting for Rahul').length).toBeGreaterThan(0);
@@ -78,7 +78,7 @@ describe('Requests', () => {
     expect(state.upcoming.some((entry) => entry.id === 'session-maya-physiology')).toBe(true);
     expect(lastToast()).toMatchObject({
       title: 'Session confirmed',
-      description: 'Physiology with Maya Thompson · Sun 29 Nov, 14:00. Added to your calendar.',
+      description: 'Physiology with Maya Thompson · Sun 29 Nov, 2:00 PM. Added to your calendar.',
     });
   });
 
@@ -115,21 +115,21 @@ describe('Requests', () => {
     chooseAction('Actions for request from Maya Thompson', 'Suggest another time');
     const dialog = await screen.findByRole('dialog');
     const times = within(dialog).getByRole('radiogroup', { name: 'Times you’re both free' });
-    expect(within(times).getByRole('radio', { name: 'Thu 3 Dec · 19:00' })).toHaveProperty(
+    expect(within(times).getByRole('radio', { name: 'Thu 3 Dec · 7:00 PM' })).toHaveProperty(
       'ariaChecked',
       'true',
     );
-    fireEvent.click(within(times).getByRole('radio', { name: 'Sat 5 Dec · 10:00' }));
+    fireEvent.click(within(times).getByRole('radio', { name: 'Sat 5 Dec · 10:00 AM' }));
     const message = within(dialog).getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement;
     expect(message.value).not.toContain('—');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send suggestion' }));
 
     expect(
-      await screen.findByText('You suggested Sat 5 Dec, 10:00 · waiting for Maya'),
+      await screen.findByText('You suggested Sat 5 Dec, 10:00 AM · waiting for Maya'),
     ).toBeTruthy();
     expect(lastToast()).toMatchObject({
       title: 'New time suggested',
-      description: 'Maya Thompson can pick Sat 5 Dec, 10:00 or keep the original time.',
+      description: 'Maya Thompson can pick Sat 5 Dec, 10:00 AM or keep the original time.',
     });
   });
 
