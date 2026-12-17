@@ -8,6 +8,7 @@ import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
 import { useDashboardOverview } from '@/features/dashboard-overview/api/queries';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
+import { useFeedWaitingCount } from '@/features/feed-moderation/api/queries';
 import { useLiveOpenReports } from '@/features/moderation-management/api/use-live-open-reports';
 import { useAdminRealtimeConnection } from '@/services/realtime/use-admin-realtime';
 
@@ -49,14 +50,18 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     ? hasPermission(administrator.permissions, 'moderation.view')
     : false;
   const openReports = useLiveOpenReports(canSeeModeration && !hasEnded);
+  // Reported and held feed items waiting for an admin.
+  const canSeeFeed = administrator ? hasPermission(administrator.permissions, 'feed.view') : false;
+  const feedWaiting = useFeedWaitingCount(canSeeFeed && !hasEnded);
   const navCounts = useMemo<NavCounts>(
     () => ({
       'catalogue-requests': waiting,
       support: pendingTickets,
       tickets: pendingTickets,
       moderation: openReports,
+      feed: feedWaiting,
     }),
-    [waiting, pendingTickets, openReports],
+    [waiting, pendingTickets, openReports, feedWaiting],
   );
 
   const handleSignOut = useCallback(() => {

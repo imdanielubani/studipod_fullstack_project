@@ -13,7 +13,7 @@ import {
 const allPages = NAVIGATION.flatMap((section) => section.groups.flatMap((group) => group.pages));
 
 describe('navigation config', () => {
-  it('matches the designed structure: 5 sections, 15 groups, 41 pages', () => {
+  it('matches the designed structure: 5 sections, 16 groups, 47 pages', () => {
     expect(NAVIGATION.map((section) => section.label)).toEqual([
       'Operate',
       'Intelligence',
@@ -21,8 +21,8 @@ describe('navigation config', () => {
       'Business',
       'Platform',
     ]);
-    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(15);
-    expect(allPages).toHaveLength(41);
+    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(16);
+    expect(allPages).toHaveLength(47);
     // Dashboard, Users, Study groups and Analytics are single links in the sidebar.
     expect(
       NAVIGATION.flatMap((section) => section.groups)
@@ -66,6 +66,8 @@ describe('catchAllAddresses', () => {
     expect(addresses).not.toContain('/moderation');
     expect(addresses).not.toContain('/moderation/blocks');
     expect(addresses).not.toContain('/moderation/history');
+    // Every Feed page has its own screen.
+    expect(addresses.filter((address) => address.startsWith('/feed'))).toEqual([]);
     // Notifications Templates, Delivery log, Reminder rules and Announcements have their own screens.
     expect(addresses).not.toContain('/notifications');
     expect(addresses).not.toContain('/notifications/delivery-log');
@@ -108,7 +110,7 @@ describe('filterNavigation', () => {
 
   it('does not change the source configuration', () => {
     filterNavigation([]);
-    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(15);
+    expect(NAVIGATION.flatMap((section) => section.groups)).toHaveLength(16);
   });
 });
 
