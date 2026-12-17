@@ -333,8 +333,8 @@ function factorScores(
     availability: {
       score: Math.round((days.length / Math.max(a.examDays.length, 1)) * 100),
       detail: days.length
-        ? `${days.length} exam ${days.length === 1 ? 'day' : 'days'} in common`
-        : 'No exam days in common',
+        ? `${days.length} study ${days.length === 1 ? 'day' : 'days'} in common`
+        : 'No study days in common',
     },
     subjects: {
       score: Math.round((subjects.length / Math.max(a.subjects.length, 1)) * 100),

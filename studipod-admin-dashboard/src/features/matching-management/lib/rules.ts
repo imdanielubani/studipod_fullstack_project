@@ -21,7 +21,7 @@ export const FACTOR_LABELS: Record<FactorKey, { label: string; description: stri
   },
   availability: {
     label: 'Availability',
-    description: 'Exam days and times of day they both picked in onboarding.',
+    description: 'Study days and times of day they both picked in onboarding or Availability.',
   },
   subjects: { label: 'Subjects', description: 'Subjects they are both studying.' },
   weakAreas: {

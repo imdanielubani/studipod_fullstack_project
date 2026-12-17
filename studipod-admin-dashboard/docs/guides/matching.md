@@ -112,13 +112,13 @@ list; the score then ranks them. It is built from five factors,
 all about the exam and how they would study together, and you choose how much each one
 counts. The five weights must add up to exactly 100%.
 
-| Factor          | What it measures                                          | Default |
-| --------------- | --------------------------------------------------------- | ------- |
-| Exam and format | Same exam (or a related one), more in the same month      | 25%     |
-| Availability    | Exam days and times of day they both picked in onboarding | 25%     |
-| Subjects        | Subjects they are both studying for the shared exam       | 20%     |
-| Weak areas      | The other person is strong where this candidate is weak   | 20%     |
-| Timezone        | How close their local times are                           | 10%     |
+| Factor          | What it measures                                                           | Default |
+| --------------- | -------------------------------------------------------------------------- | ------- |
+| Exam and format | Same exam (or a related one), more in the same month                       | 25%     |
+| Availability    | Study days and times of day they both picked in onboarding or Availability | 25%     |
+| Subjects        | Subjects they are both studying for the shared exam                        | 20%     |
+| Weak areas      | The other person is strong where this candidate is weak                    | 20%     |
+| Timezone        | How close their local times are                                            | 10%     |
 
 When a candidate hasn't shared something (for example no exam days or no timezone), that
 factor counts as neutral rather than as a mismatch.
