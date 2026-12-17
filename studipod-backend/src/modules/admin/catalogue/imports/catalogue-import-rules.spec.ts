@@ -110,6 +110,80 @@ describe('exam import rows', () => {
   });
 });
 
+describe('profession and language import rows', () => {
+  const data: ImportCatalogue = {
+    ...catalogue,
+    professions: [
+      {
+        id: 'dentist',
+        name: 'Dentist',
+        groupId: 'health',
+        groupName: 'Health',
+        popular: true,
+        live: false,
+      },
+    ],
+    languages: [
+      { code: 'en', name: 'English', live: false },
+      { code: 'fr', name: 'French', live: true },
+    ],
+  };
+
+  it('keeps a profession’s group, popular and live when their cells are empty', () => {
+    const checked = checkRows(
+      'professions',
+      [
+        { row: 2, values: ['Dentist', '', '', ''] },
+        { row: 3, values: ['Nurse', '', '', ''] },
+        { row: 4, values: ['Barrister', 'law', '', ''] },
+      ],
+      data,
+    );
+    expect(checked.map((r) => [r.outcome, r.note])).toEqual([
+      ['unchanged', 'Already in the list'],
+      ['skipped', 'Group is empty'],
+      ['new', null],
+    ]);
+    expect(checked[2]?.change).toEqual({
+      list: 'professions',
+      name: 'Barrister',
+      groupId: 'law',
+      popular: false,
+      live: true,
+    });
+    const [changed] = checkRows(
+      'professions',
+      [{ row: 2, values: ['dentist', 'Law', 'no', 'yes'] }],
+      data,
+    );
+    expect(changed?.note).toBe('Group: Health → Law · Removed from popular · Hidden → Live');
+  });
+
+  it('keeps a language’s name and status when their cells are empty', () => {
+    const checked = checkRows(
+      'languages',
+      [
+        { row: 2, values: ['en', '', ''] },
+        { row: 3, values: ['de', 'French', 'yes'] },
+        { row: 4, values: ['am', 'Amharic', ''] },
+      ],
+      data,
+    );
+    expect(checked.map((r) => [r.outcome, r.note])).toEqual([
+      ['unchanged', 'Already in the list'],
+      ['skipped', 'French is already in the list with another code'],
+      ['new', null],
+    ]);
+    expect(checked[2]?.change).toEqual({
+      list: 'languages',
+      exists: false,
+      code: 'am',
+      name: 'Amharic',
+      live: true,
+    });
+  });
+});
+
 describe('exam import fields', () => {
   it('reads months in names, numbers or all year, and writes them back', () => {
     expect(readMonths('March, sept 3')).toEqual({ kind: 'set', value: [3, 9] });

@@ -3,7 +3,6 @@
 
 import {
   EXAM_COLUMNS,
-  EXAM_REQUIRED_COLUMNS,
   examFieldDiff,
   readExamFields,
   type ExamFieldChanges,
@@ -17,13 +16,6 @@ export const IMPORT_COLUMNS: Record<ImportListKey, readonly string[]> = {
   exams: EXAM_COLUMNS,
   professions: ['name', 'group', 'popular', 'live'],
   languages: ['code', 'name', 'live'],
-};
-
-/** Columns a file must have; the others may be left out. */
-export const REQUIRED_COLUMNS: Record<ImportListKey, readonly string[]> = {
-  exams: EXAM_REQUIRED_COLUMNS,
-  professions: IMPORT_COLUMNS.professions,
-  languages: IMPORT_COLUMNS.languages,
 };
 
 /** `cell` fits the longest field (About, 1,000 characters) with room to spare. */
@@ -166,28 +158,45 @@ function checkExam(cells: Record<string, string>, data: ImportCatalogue): RowChe
 function checkProfession(cells: Record<string, string>, data: ImportCatalogue): RowCheck {
   const name = clean(cells.name);
   const groupName = clean(cells.group);
-  const popular = readYesNo(cells.popular ?? '', false);
-  const live = readYesNo(cells.live ?? '', true);
+  const popularCell = clean(cells.popular);
+  const liveCell = clean(cells.live);
+  // An empty cell keeps what an existing profession has; a new one is not popular and is live.
+  const popular = popularCell ? readYesNo(popularCell, false) : undefined;
+  const live = liveCell ? readYesNo(liveCell, true) : undefined;
+  const existing = data.professions.find((p) => same(p.name, name));
+  const wasLive = existing ? existing.live : undefined;
+  const group = groupName ? data.groups.find((g) => same(g.name, groupName)) : undefined;
   const display = {
     item: name || '(empty)',
-    detail: groupName,
-    flag: live === null ? clean(cells.live) : yesNo(live),
+    detail: group?.name ?? (groupName || (existing?.groupName ?? '')),
+    flag: live === null ? liveCell : yesNo(live ?? wasLive ?? true),
   };
   const problem = nameProblem(name);
   if (problem) return skip(display, problem);
-  if (!groupName) return skip(display, 'Group is empty');
-  const group = data.groups.find((g) => same(g.name, groupName));
-  if (!group) return skip(display, `Unknown group ${groupName}`);
+  if (groupName && !group) return skip(display, `Unknown group ${groupName}`);
+  const groupId = group?.id ?? existing?.groupId;
+  if (!groupId) return skip(display, 'Group is empty');
   if (popular === null) return skip(display, '“popular” must be yes or no');
   if (live === null) return skip(display, '“live” must be yes or no');
-  const existing = data.professions.find((p) => same(p.name, name));
-  const change = { list: 'professions' as const, name, groupId: group.id, popular, live };
+  const change = {
+    list: 'professions' as const,
+    name,
+    groupId,
+    popular: popular ?? existing?.popular ?? false,
+    live: live ?? wasLive ?? true,
+  };
   if (!existing) return { display, outcome: 'new', note: null, change };
   const notes = [
-    existing.groupId === group.id ? null : `Group: ${existing.groupName} → ${group.name}`,
-    existing.popular === popular ? null : popular ? 'Added to popular' : 'Removed from popular',
-    liveChange(existing.live, live),
-  ].filter((n): n is string => n !== null);
+    existing.groupId === groupId
+      ? null
+      : `Group: ${existing.groupName} → ${group?.name ?? groupId}`,
+    existing.popular === change.popular
+      ? null
+      : change.popular
+        ? 'Added to popular'
+        : 'Removed from popular',
+    liveChange(existing.live, change.live),
+  ].filter((note): note is string => note !== null);
   return notes.length > 0
     ? {
         display,
@@ -200,29 +209,36 @@ function checkProfession(cells: Record<string, string>, data: ImportCatalogue): 
 
 function checkLanguage(cells: Record<string, string>, data: ImportCatalogue): RowCheck {
   const code = clean(cells.code).toLowerCase();
-  const name = clean(cells.name);
-  const live = readYesNo(cells.live ?? '', true);
+  const liveCell = clean(cells.live);
+  // An empty cell keeps what an existing language has; a new one is shown.
+  const live = liveCell ? readYesNo(liveCell, true) : undefined;
+  const existing = data.languages.find((l) => l.code === code);
+  const wasLive = existing ? existing.live : undefined;
+  const name = clean(cells.name) || (existing?.name ?? '');
   const display = {
     item: name || '(empty)',
     detail: code,
-    flag: live === null ? clean(cells.live) : yesNo(live),
+    flag: live === null ? liveCell : yesNo(live ?? wasLive ?? true),
   };
   const problem = nameProblem(name);
   if (problem) return skip(display, problem);
   if (!/^[a-z]{2,3}$/.test(code)) return skip(display, 'Use the ISO 639-1 code, like tl');
   if (live === null) return skip(display, '“live” must be yes or no');
-  const existing = data.languages.find((l) => l.code === code);
-  const change = { list: 'languages' as const, exists: Boolean(existing), code, name, live };
-  if (!existing) {
-    // Another language already has this name: the unique name would reject it.
-    if (data.languages.some((l) => same(l.name, name)))
-      return skip(display, `${name} is already in the list with another code`);
-    return { display, outcome: 'new', note: null, change };
-  }
+  // Names are unique: another language with this name would make the import fail.
+  if (data.languages.some((l) => l.code !== code && same(l.name, name)))
+    return skip(display, `${name} is already in the list with another code`);
+  const change = {
+    list: 'languages' as const,
+    exists: Boolean(existing),
+    code,
+    name,
+    live: live ?? wasLive ?? true,
+  };
+  if (!existing) return { display, outcome: 'new', note: null, change };
   const notes = [
     existing.name === name ? null : `Renamed from ${existing.name}`,
-    liveChange(existing.live, live),
-  ].filter((n): n is string => n !== null);
+    liveChange(existing.live, change.live),
+  ].filter((note): note is string => note !== null);
   return notes.length > 0
     ? { display, outcome: 'update', note: notes.join(' · '), change }
     : { display, outcome: 'unchanged', note: 'Already in the list' };
@@ -237,11 +253,17 @@ const CHECKERS: Record<
   languages: checkLanguage,
 };
 
-function rowKey(change: RowChange | undefined): string | null {
-  if (!change) return null;
-  if (change.list === 'exams') return `${change.countryCode}|${change.name.toLowerCase()}`;
-  if (change.list === 'professions') return change.name.toLowerCase();
-  return change.code;
+/** The key that makes two rows the same item, to catch repeats within one file. */
+function rowKey(
+  list: ImportListKey,
+  cells: Record<string, string>,
+  outcome: RowOutcome,
+): string | null {
+  if (outcome === 'skipped') return null;
+  if (list === 'exams')
+    return `${clean(cells.country_code).toUpperCase()}|${clean(cells.name).toLowerCase()}`;
+  if (list === 'professions') return clean(cells.name).toLowerCase();
+  return clean(cells.code).toLowerCase();
 }
 
 /** Checks rows given in template column order. A repeat of an earlier row is skipped. */
@@ -256,7 +278,7 @@ export function checkRows(
     const cells = Object.fromEntries(columns.map((column, i) => [column, values[i] ?? '']));
     const kept = columns.map((_, i) => values[i] ?? '');
     const result = CHECKERS[list](cells, data);
-    const key = rowKey(result.change);
+    const key = rowKey(list, cells, result.outcome);
     if (key !== null) {
       const first = seen.get(key);
       if (first !== undefined)

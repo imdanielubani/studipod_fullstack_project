@@ -61,7 +61,7 @@ export class AdminRunImportDto {
     description:
       'Every row of the file, skipped ones included, so the import history can offer them for download. ' +
       'Columns: exams `name, country_code, category, exam_body, summary, about, covers, usual_months, live`; professions `name, group, popular, live`; languages `code, name, live`. ' +
-      'Exams need only `name` and `country_code`: for an exam already in the list an empty cell keeps what it has, and for a new one it stays empty (`live` empty: yes). ' +
+      'For an item already in the list an empty cell keeps what it has. A new exam needs `name` and `country_code`, a new profession `name` and `group`, a new language `code` and `name`; empty `live` is yes and empty `popular` is no. ' +
       '`category` is a category name, `covers` separates subjects with `;`, `usual_months` takes `Mar; Sep`, month numbers or `All year`; `none` clears a category, covers or usual months.',
   })
   @IsArray()
