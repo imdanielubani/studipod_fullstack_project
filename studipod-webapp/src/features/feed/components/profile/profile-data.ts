@@ -128,8 +128,9 @@ const OVERRIDES: Readonly<Record<string, Overrides>> = {
     othersYouKnow: 4,
   },
   'hannah-wright': { weakAreas: ['Physics'], followedBy: [], sessionMinutes: 30 },
-  'kemi-adeyemi': { weakAreas: ['Law and ethics'], followedBy: [], sessionMinutes: 45 },
-  'oliver-bennett': { weakAreas: ['Audit'], followedBy: [], education: 'Bachelor’s degree' },
+  'kemi-adeyemi': { weakAreas: ['Pharmacology'], followedBy: ['sarah-kelly'], sessionMinutes: 45 },
+  'oliver-bennett': { weakAreas: ['Physics'], followedBy: [], education: 'Bachelor’s degree' },
+  'joseph-adeyemi': { weakAreas: ['Law and ethics'], followedBy: [], sessionMinutes: 45 },
   'fatima-bello': { weakAreas: ['Clinical measurement'], followedBy: ['chidi-okafor'] },
   'james-carter': { weakAreas: ['Pharmacology'], followedBy: ['tom-walker'], partnerLevel: 'any' },
 };

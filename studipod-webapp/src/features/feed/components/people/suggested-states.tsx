@@ -26,7 +26,7 @@ export function SuggestedSkeleton({ sources }: { sources: readonly SuggestionSou
           <p aria-hidden className={OVERLINE}>
             {t(`groups.${source}`)}
           </p>
-          <ul className="flex flex-col gap-3 md:grid md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] md:gap-4">
+          <ul className="flex flex-col gap-3 md:grid md:grid-cols-3 md:gap-4 xl:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
             {Array.from({ length: SKELETON_COUNTS[source] }, (_, index) => (
               <li key={index}>
                 <div className="flex items-center gap-3 md:hidden">
@@ -36,11 +36,11 @@ export function SuggestedSkeleton({ sources }: { sources: readonly SuggestionSou
                     <Bone className="h-3 w-52 max-w-full" />
                   </div>
                 </div>
-                <div className="hidden flex-col items-center gap-2.5 rounded-2xl border border-line bg-surface p-3 pt-5 md:flex">
+                <div className="hidden h-[196px] flex-col items-center gap-2.5 rounded-[14px] border border-line bg-surface px-3 pt-5 pb-3 md:flex">
                   <Bone className="size-14 rounded-full" />
                   <Bone className="mt-1 h-3 w-full" />
                   <Bone className="h-3 w-full" />
-                  <Bone className="mt-1 h-8 w-full rounded-md" />
+                  <Bone className="mt-auto h-8 w-full rounded-md" />
                 </div>
               </li>
             ))}
@@ -68,7 +68,9 @@ function StateCard({ icon, tone, title, body, action, onAction, isAlert = false 
       role={isAlert ? 'alert' : undefined}
       className={cn(
         FULL_STATE,
-        'flex animate-enter flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-6 py-10 text-center',
+        // Down to just above the tab bar on phones, and near the bottom of the window on tablet
+        // and desktop (design).
+        'flex animate-enter flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-6 py-10 text-center max-md:min-h-[calc(100dvh-153px-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-252px)] lg:min-h-[calc(100dvh-232px)]',
       )}
     >
       <span

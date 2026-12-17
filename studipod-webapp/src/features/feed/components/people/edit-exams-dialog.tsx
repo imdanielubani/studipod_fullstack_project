@@ -88,7 +88,7 @@ function EditExamsBody({ titleId, onClose }: { titleId: string; onClose: () => v
           <ShellIcon name="x" size={18} />
         </button>
       </div>
-      <p className="-mt-1 text-body-md text-fg-secondary">{t('body')}</p>
+      <p className="-mt-1 text-body-sm text-fg-secondary">{t('body')}</p>
 
       <div className="relative">
         <label htmlFor={searchId} className="sr-only">
@@ -106,7 +106,7 @@ function EditExamsBody({ titleId, onClose }: { titleId: string; onClose: () => v
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('search')}
           autoComplete="off"
-          className="h-11 w-full rounded-xl border border-line bg-surface pr-3 pl-10 text-body-md text-fg placeholder:text-fg-tertiary focus-visible:border-line-brand focus-visible:shadow-focus focus-visible:outline-none"
+          className="h-11 w-full rounded-[10px] border border-line bg-surface pr-3 pl-10 text-body-md text-fg placeholder:text-fg-tertiary focus-visible:border-line-brand focus-visible:shadow-focus focus-visible:outline-none md:h-[42px]"
         />
       </div>
 
@@ -161,7 +161,7 @@ function ExamList({ exams, chosen, query, onToggle }: ExamListProps) {
   return (
     <ul className="scrollbar-none max-h-[min(440px,calc(100dvh-380px))] overflow-y-auto rounded-xl border border-line">
       {exams.map((exam) => (
-        <li key={exam.name} className="border-line px-4 py-3 not-first:border-t">
+        <li key={exam.name} className="border-line px-4 py-[12.5px] not-first:border-t">
           <Checkbox
             checked={chosen.includes(exam.name)}
             onChange={() => onToggle(exam.name)}

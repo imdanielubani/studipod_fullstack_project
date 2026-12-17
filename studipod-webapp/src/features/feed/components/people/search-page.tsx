@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
@@ -68,8 +68,10 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
     inputRef.current?.focus();
   };
 
+  // Tablets: the column starts 8px under the top bar, as on desktop (design). Phones: the
+  // tabs sit right under the bar that holds the field.
   return (
-    <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4 pb-8 md:gap-5">
+    <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4 pb-8 max-md:-mt-4 md:-mt-4 lg:mt-0">
       <Link
         href={FEED_ROUTES.feed}
         className="hidden w-fit items-center gap-1.5 rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none md:flex"
@@ -117,9 +119,19 @@ type SearchFieldProps = {
   onSubmit: () => void;
 };
 
+/** Tablets and desktops open with the field ready to type in (design: the field is focused). */
+const WIDE_QUERY = '(min-width: 768px)';
+
+/**
+ * The search field. On phones it sits in the top bar beside Back, a grey rounded field
+ * (design "Mobile / Feed, Search"); wider screens show it under Back to the Feed.
+ */
 function SearchField({ inputRef, query, onChange, onSubmit }: SearchFieldProps) {
   const t = useTranslations('Feed.Search');
   const id = useId();
+  useEffect(() => {
+    if (window.matchMedia(WIDE_QUERY).matches) inputRef.current?.focus({ preventScroll: true });
+  }, [inputRef]);
   return (
     <form
       role="search"
@@ -127,7 +139,7 @@ function SearchField({ inputRef, query, onChange, onSubmit }: SearchFieldProps) 
         event.preventDefault();
         onSubmit();
       }}
-      className="relative"
+      className="relative max-md:fixed max-md:top-2 max-md:right-4 max-md:left-14 max-md:z-40"
     >
       <label htmlFor={id} className="sr-only">
         {t('label')}
@@ -135,7 +147,7 @@ function SearchField({ inputRef, query, onChange, onSubmit }: SearchFieldProps) 
       <ShellIcon
         name="search"
         size={20}
-        className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-icon-strong"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-icon-strong md:left-4 md:size-5"
       />
       <input
         ref={inputRef}
@@ -147,9 +159,10 @@ function SearchField({ inputRef, query, onChange, onSubmit }: SearchFieldProps) 
         autoComplete="off"
         enterKeyHint="search"
         className={cn(
-          'h-12 w-full rounded-xl border border-line bg-surface pr-12 pl-12 text-body-md text-fg placeholder:text-fg-tertiary',
+          // Phones: 16px text so iOS does not zoom into the field.
+          'h-10 w-full rounded-[10px] bg-subtle pr-10 pl-9 text-[16px] text-fg placeholder:text-fg-tertiary md:h-12 md:rounded-xl md:border md:border-line md:bg-surface md:pr-12 md:pl-12 md:text-body-md md:focus:placeholder:text-transparent',
           'transition-[border-color,box-shadow] duration-150 ease-out [&::-webkit-search-cancel-button]:hidden',
-          'focus-visible:border-2 focus-visible:border-[#2563eb] focus-visible:pl-[47px] focus-visible:outline-none',
+          'focus-visible:outline-none max-md:focus-visible:shadow-focus md:focus-visible:border-2 md:focus-visible:border-[#2563eb] md:focus-visible:pl-[47px]',
         )}
       />
       {query ? (
@@ -160,9 +173,9 @@ function SearchField({ inputRef, query, onChange, onSubmit }: SearchFieldProps) 
             inputRef.current?.focus();
           }}
           aria-label={t('clear')}
-          className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 animate-fade-in cursor-pointer place-items-center rounded-lg text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+          className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 animate-fade-in cursor-pointer place-items-center rounded-lg text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none md:right-2 md:size-9"
         >
-          <ShellIcon name="x" size={18} />
+          <ShellIcon name="x" size={18} className="max-md:size-4" />
         </button>
       ) : null}
     </form>
@@ -207,7 +220,7 @@ function SearchTabs({ value, onChange }: { value: SearchTab; onChange: (tab: Sea
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onChange(tab)}
             className={cn(
-              'relative flex h-11 flex-1 cursor-pointer items-center justify-center text-body-md font-medium md:flex-none',
+              'relative flex h-11 flex-1 cursor-pointer items-center justify-center text-body-md font-medium md:h-[46px] md:flex-none',
               'transition-colors duration-200 ease-out focus-visible:shadow-focus focus-visible:outline-none',
               isSelected ? 'text-fg' : 'text-fg-secondary hover:text-fg',
             )}

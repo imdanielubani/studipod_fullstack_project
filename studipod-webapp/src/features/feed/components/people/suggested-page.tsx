@@ -70,16 +70,17 @@ export function SuggestedForYou({ preview, filter }: SuggestedForYouProps) {
   const sources = SUGGESTION_SOURCES.filter((source) => filter === 'all' || filter === source);
 
   return (
-    <div className="flex flex-col gap-5 pb-8 md:gap-6">
-      <header className="hidden flex-col items-start gap-1.5 md:flex">
+    // Tablets: start higher, where the design puts Back to the Feed.
+    <div className="flex flex-col gap-5 pb-8 md:-mt-4 lg:mt-0">
+      <header className="hidden flex-col items-start gap-1 md:flex">
         <Link
           href={FEED_ROUTES.feed}
-          className="flex items-center gap-1.5 rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          className="flex items-center gap-1.5 rounded-sm text-[13px] leading-[18px] font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           <ShellIcon name="chev-left" size={16} />
           {t('back')}
         </Link>
-        <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{t('title')}</h1>
+        <h1 className="mt-4 text-h1 font-bold tracking-[-0.45px] text-fg">{t('title')}</h1>
         <p className="text-body-md text-fg-secondary">{t('subtitle')}</p>
       </header>
       <h1 className="sr-only md:hidden">{t('title')}</h1>
@@ -152,7 +153,7 @@ type SuggestionGroupsProps = { sources: readonly SuggestionSource[]; suggestions
 function SuggestionGroups({ sources, suggestions }: SuggestionGroupsProps) {
   const t = useTranslations('Feed.Suggested');
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {sources
         .filter((source) => suggestions[source].length > 0)
         .map((source) => (
@@ -168,7 +169,7 @@ function SuggestionGroups({ sources, suggestions }: SuggestionGroupsProps) {
               {suggestions[source].map((person) => (
                 <li key={person.id}>
                   <SuggestionRow person={person} className="md:hidden" />
-                  <SuggestionCard person={person} className="hidden h-full md:flex" />
+                  <SuggestionCard person={person} isGrid className="hidden h-full md:flex" />
                 </li>
               ))}
             </ul>

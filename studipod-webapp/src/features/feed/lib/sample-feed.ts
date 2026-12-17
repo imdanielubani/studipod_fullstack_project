@@ -77,7 +77,7 @@ export const FEED_PEOPLE: readonly FeedPerson[] = [
     tone: 'amber',
     profession: 'Medical doctor',
     exam: 'Final FRCA',
-    bio: 'Physics and pharmacology flashcards. Practising out loud every evening.',
+    bio: 'Physics flashcards. Practising out loud every evening.',
     location: 'Birmingham',
     joined: '2026-07-21',
     relationship: 'partner',
@@ -230,33 +230,33 @@ export const FEED_PEOPLE: readonly FeedPerson[] = [
     id: 'kemi-adeyemi',
     name: 'Kemi Adeyemi',
     initials: 'KA',
-    tone: 'green',
-    profession: 'Pharmacist',
-    exam: 'GPhC Registration Assessment',
-    bio: 'Calculations every morning before work.',
+    tone: 'amber',
+    profession: 'Medical doctor',
+    exam: 'Final FRCA',
+    bio: 'Calculations and drug doses every morning before work.',
     location: 'Croydon',
     joined: '2026-04-30',
     relationship: 'none',
     postCount: 8,
     followerCount: 97,
     followingCount: 73,
-    reason: 'Popular with people preparing for your exams',
+    reason: 'Study partner of Sarah Kelly',
   }),
   person({
     id: 'oliver-bennett',
     name: 'Oliver Bennett',
     initials: 'OB',
     tone: 'amber',
-    profession: 'Accountant',
-    exam: 'ACCA Strategic Professional',
-    bio: 'Case studies, timed and marked with a partner.',
+    profession: 'Medical doctor',
+    exam: 'Final FRCA',
+    bio: 'Mock orals, timed and marked with a partner.',
     location: 'Edinburgh',
     joined: '2026-03-08',
     relationship: 'none',
     postCount: 6,
     followerCount: 64,
     followingCount: 49,
-    reason: 'New to StudiPod',
+    reason: 'Final FRCA, sitting in September',
   }),
   person({
     id: 'fatima-bello',
@@ -289,6 +289,21 @@ export const FEED_PEOPLE: readonly FeedPerson[] = [
     followerCount: 77,
     followingCount: 64,
     reason: 'Final FRCA, 1 post this week',
+  }),
+  person({
+    id: 'joseph-adeyemi',
+    name: 'Joseph Adeyemi',
+    initials: 'JA',
+    tone: 'royal',
+    profession: 'Pharmacist',
+    exam: 'GPhC Registration Assessment',
+    bio: 'Pharmacology notes every week.',
+    location: 'Croydon',
+    joined: '2026-04-30',
+    relationship: 'none',
+    postCount: 8,
+    followerCount: 97,
+    followingCount: 73,
   }),
 ];
 
@@ -704,12 +719,12 @@ export const SUGGESTED_FROM_PARTNERS: readonly string[] = [
   'ifeoma-nwosu',
   'tunde-bakare',
   'aisha-mohammed',
+  'kemi-adeyemi',
 ];
 export const SUGGESTED_FROM_EVERYONE: readonly string[] = [
   'marcus-green',
   'priya-shah',
   'hannah-wright',
-  'kemi-adeyemi',
   'oliver-bennett',
   'fatima-bello',
   'james-carter',
@@ -1034,6 +1049,18 @@ const PROFILE_POST_AGES = [
   '1 month ago',
 ];
 
+/** Older posts written by hand rather than from the templates, so search has real matches. */
+const PROFILE_POST_CAPTIONS: Readonly<Record<string, string>> = {
+  'post-chidi-okafor-1':
+    'Five pharmacology drugs I always mix up, and the one line that fixed each. Propofol, thiopentone, ketamine, etomidate and remifentanil.',
+  'post-ifeoma-nwosu-1':
+    'How are you revising pharmacology doses without it turning into a giant list? I keep forgetting the infusion rates.',
+  'post-kemi-adeyemi-1':
+    'Pharmacology calculations before work: infusion rates, then loading doses.',
+  'post-joseph-adeyemi-1':
+    'This week’s pharmacology notes: loading doses and the maths behind them.',
+};
+
 /** At most nine older posts per person, fewer when they have posted less. */
 const PROFILE_GRID_SIZE = 9;
 
@@ -1043,11 +1070,13 @@ export const PROFILE_POSTS: readonly FeedPost[] = FEED_PEOPLE.flatMap((author, p
     const template = PROFILE_POST_TEMPLATES[(index + personIndex) % PROFILE_POST_TEMPLATES.length]!;
     return {
       ...template,
+      caption: PROFILE_POST_CAPTIONS[`post-${author.id}-${index + 1}`] ?? template.caption,
       id: `post-${author.id}-${index + 1}`,
       authorId: author.id,
       audience: index % 3 === 2 ? 'everyone' : 'exam',
       ago: PROFILE_POST_AGES[index] ?? '1 month ago',
       likeCount: 12 + ((personIndex * 7 + index * 5) % 40),
+      likedById: author.id === 'sarah-kelly' ? 'chidi-okafor' : 'sarah-kelly',
       commentCount: (personIndex + index * 3) % 9,
       shareCount: index % 4,
       comments: [],

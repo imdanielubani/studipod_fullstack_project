@@ -26,8 +26,8 @@ describe('suggestionsFor', () => {
     expect(all.every((person) => MY_EXAMS.includes(person.exam))).toBe(true);
     expect(all.every((person) => person.relationship === 'none')).toBe(true);
     expect(partners.map((person) => person.id)).toContain('ifeoma-nwosu');
-    // Kemi Adeyemi prepares for an exam you don't have.
-    expect(all.map((person) => person.id)).not.toContain('kemi-adeyemi');
+    // Joseph Adeyemi prepares for an exam you don't have.
+    expect(all.map((person) => person.id)).not.toContain('joseph-adeyemi');
   });
 
   it('leaves out people you blocked and suggests nobody without exams', () => {
@@ -51,13 +51,25 @@ describe('searchFeed', () => {
     const results = searchFeed({ ...base, query: 'oxygen cascade' });
     expect(results.posts.map((post) => post.id)).toContain('post-priya-cascade');
     const people = searchFeed({ ...base, query: 'pharmacology' }).people.map((person) => person.id);
-    expect(people).toEqual(expect.arrayContaining(['rahul-patel', 'ifeoma-nwosu']));
-    // Partners come before everyone else.
-    expect(people.indexOf('rahul-patel')).toBeLessThan(people.indexOf('ifeoma-nwosu'));
+    expect(people).toEqual(
+      expect.arrayContaining(['chidi-okafor', 'ifeoma-nwosu', 'joseph-adeyemi', 'kemi-adeyemi']),
+    );
+    // Partners first; then people whose profile mentions it before people who only posted it.
+    expect(people[0]).toBe('chidi-okafor');
+    expect(people.indexOf('joseph-adeyemi')).toBeLessThan(people.indexOf('kemi-adeyemi'));
+    const matches = searchFeed({ ...base, query: 'pharmacology' });
+    expect([...matches.postAuthorIds]).toEqual(
+      expect.arrayContaining(['chidi-okafor', 'kemi-adeyemi']),
+    );
+    expect(matches.postAuthorIds.has('joseph-adeyemi')).toBe(false);
   });
 
   it('returns nothing for an empty search and hides blocked people, hidden and deleted posts', () => {
-    expect(searchFeed({ ...base, query: '  ' })).toEqual({ people: [], posts: [] });
+    expect(searchFeed({ ...base, query: '  ' })).toEqual({
+      people: [],
+      posts: [],
+      postAuthorIds: new Set(),
+    });
     const blocked = searchFeed({ ...base, query: 'Priya', blocked: { 'priya-shah': true } });
     expect(blocked.people).toEqual([]);
     expect(blocked.posts).toEqual([]);
@@ -68,7 +80,11 @@ describe('searchFeed', () => {
 
 describe('search helpers', () => {
   it('suggests close spellings when nothing matches', () => {
-    expect(suggestTerms('pharmacokinetcs')).toContain('pharmacokinetics');
+    expect(suggestTerms('pharmacokinetcs')).toEqual([
+      'pharmacokinetics',
+      'pharmacology',
+      'drug doses',
+    ]);
     expect(suggestTerms('')).toEqual([]);
     expect(suggestTerms('qqqqqqqqqqqqqqqqqqqq')).toEqual([]);
     expect(editDistance('kitten', 'sitting')).toBe(3);

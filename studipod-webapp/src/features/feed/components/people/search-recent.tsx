@@ -10,7 +10,7 @@ import { useFeedStore } from '../../lib/feed-store';
 import { isPersonName } from './people-logic';
 
 const ROW =
-  'flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md py-2 text-left text-body-md text-fg transition-colors duration-150 ease-out hover:text-link focus-visible:shadow-focus focus-visible:outline-none';
+  'flex min-w-0 flex-1 cursor-pointer max-md:min-h-10 items-center gap-3 rounded-md py-2 text-left text-body-md text-fg transition-colors duration-150 ease-out hover:text-link focus-visible:shadow-focus focus-visible:outline-none';
 
 /**
  * Recent searches (design "Search, recent searches"): newest first, a person icon for a
@@ -26,7 +26,8 @@ export function RecentSearches({ onSearch }: { onSearch: (query: string) => void
 
   if (recent.length === 0) {
     return (
-      <div className="flex min-h-[240px] animate-enter flex-col items-center justify-center gap-2 rounded-2xl border-line px-6 py-10 text-center md:min-h-[280px] md:border md:bg-surface">
+      // Phones: a card filling the screen down to the tab bar (design "Search, no recent searches").
+      <div className="flex min-h-[240px] animate-enter flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-6 py-10 text-center max-md:mt-3.5 max-md:h-[calc(100dvh-149px-env(safe-area-inset-bottom))] md:min-h-[280px]">
         <span
           aria-hidden
           className="mb-1 grid size-16 place-items-center rounded-full border-2 border-fg text-fg"
@@ -42,7 +43,7 @@ export function RecentSearches({ onSearch }: { onSearch: (query: string) => void
   return (
     <section
       aria-labelledby={titleId}
-      className="flex animate-enter flex-col gap-1 md:rounded-2xl md:border md:border-line md:bg-surface md:px-5 md:py-4"
+      className="flex animate-enter flex-col gap-1 max-md:mt-3.5 md:rounded-2xl md:border md:border-line md:bg-surface md:px-5 md:py-4"
     >
       <div className="flex items-center justify-between gap-3 pb-1">
         <h2 id={titleId} className="text-h4 font-semibold text-fg">
@@ -56,7 +57,7 @@ export function RecentSearches({ onSearch }: { onSearch: (query: string) => void
           {t('clearAll')}
         </button>
       </div>
-      <ul aria-labelledby={titleId} className="flex enter-stagger flex-col">
+      <ul aria-labelledby={titleId} className="flex enter-stagger flex-col max-md:gap-1">
         {recent.map((entry) => (
           <li key={entry} className="flex items-center gap-2">
             <button

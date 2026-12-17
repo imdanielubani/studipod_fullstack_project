@@ -111,7 +111,7 @@ describe('Suggested for you', () => {
     const nav = screen.getByRole('navigation', { name: 'Show suggestions' });
     const current = within(nav).getByRole('link', { name: /From your study partners/ });
     expect(current.getAttribute('aria-current')).toBe('page');
-    expect(current.textContent).toBe('From your study partners (3)');
+    expect(current.textContent).toBe('From your study partners (4)');
     expect(screen.queryByRole('heading', { name: 'From all of StudiPod' })).toBeNull();
   });
 
@@ -161,9 +161,9 @@ describe('Feed search', () => {
     renderWithIntl(<FeedSearch initialQuery="" initialTab="top" />);
     expect(screen.getByRole('heading', { name: 'Recent' })).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Remove “Final FRCA” from recent searches' }),
+      screen.getByRole('button', { name: 'Remove “oxygen cascade” from recent searches' }),
     );
-    expect(useFeedStore.getState().recentSearches).not.toContain('Final FRCA');
+    expect(useFeedStore.getState().recentSearches).not.toContain('oxygen cascade');
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(screen.getByText('No recent searches')).toBeTruthy();
   });

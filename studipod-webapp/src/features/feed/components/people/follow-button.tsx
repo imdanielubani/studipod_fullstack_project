@@ -103,10 +103,10 @@ export function FollowButton({ person, isFullWidth = false, className }: FollowB
   );
 }
 
-type PersonLineProps = { person: FeedPerson; detail: string };
+type PersonLineProps = { person: FeedPerson; detail: string; isDetailOneLine?: boolean };
 
 /** Name and a grey line under it, the name linking to the profile. */
-function PersonLine({ person, detail }: PersonLineProps) {
+function PersonLine({ person, detail, isDetailOneLine = false }: PersonLineProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <Link
@@ -115,7 +115,14 @@ function PersonLine({ person, detail }: PersonLineProps) {
       >
         {person.name}
       </Link>
-      <p className="line-clamp-2 text-caption text-fg-tertiary">{detail}</p>
+      <p
+        className={cn(
+          'text-caption text-fg-tertiary',
+          isDetailOneLine ? 'truncate' : 'line-clamp-2',
+        )}
+      >
+        {detail}
+      </p>
     </div>
   );
 }
@@ -124,11 +131,13 @@ type SuggestionRowProps = {
   person: FeedPerson;
   /** The grey line: why they are suggested, or what they study. */
   detail?: string;
+  /** Search results keep the grey line to one line (design "Search results"). */
+  isDetailOneLine?: boolean;
   className?: string;
 };
 
 /** Suggestion row (design "Feed/Suggestion row"): avatar, name, reason and Follow. */
-export function SuggestionRow({ person, detail, className }: SuggestionRowProps) {
+export function SuggestionRow({ person, detail, isDetailOneLine, className }: SuggestionRowProps) {
   const t = useTranslations('Feed.Suggested');
   return (
     <div className={cn('flex items-center gap-3', className)}>
@@ -140,20 +149,32 @@ export function SuggestionRow({ person, detail, className }: SuggestionRowProps)
       >
         <FeedAvatar person={person} size={40} />
       </Link>
-      <PersonLine person={person} detail={detail ?? person.reason ?? person.exam} />
+      <PersonLine
+        person={person}
+        detail={detail ?? person.reason ?? person.exam}
+        isDetailOneLine={isDetailOneLine}
+      />
       <FollowButton person={person} />
     </div>
   );
 }
 
+type SuggestionCardProps = {
+  person: FeedPerson;
+  /** The Suggested for you grid uses the design's 172 × 196 card; the Feed strip is roomier. */
+  isGrid?: boolean;
+  className?: string;
+};
+
 /** A suggestion as a card (the Suggested for you grid and the swipeable strip). */
-export function SuggestionCard({ person, className }: { person: FeedPerson; className?: string }) {
+export function SuggestionCard({ person, isGrid = false, className }: SuggestionCardProps) {
   const t = useTranslations('Feed.Suggested');
   return (
     <article
       aria-label={person.name}
       className={cn(
-        'flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface p-3 pt-5 text-center',
+        'flex flex-col items-center gap-2 border border-line bg-surface text-center',
+        isGrid ? 'rounded-[14px] px-3 pt-5 pb-3' : 'rounded-2xl p-3 pt-5',
         'transition-[border-color,box-shadow] duration-200 ease-out hover:border-line-strong hover:shadow-elevation-sm',
         className,
       )}
@@ -168,11 +189,19 @@ export function SuggestionCard({ person, className }: { person: FeedPerson; clas
       </Link>
       <Link
         href={profileHref(person.id)}
-        className="mt-1 max-w-full truncate rounded-sm text-body-md font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        className={cn(
+          'max-w-full truncate rounded-sm font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none',
+          isGrid ? 'text-[13px] leading-[18px]' : 'mt-1 text-body-md',
+        )}
       >
         {person.name}
       </Link>
-      <p className="line-clamp-2 min-h-9 text-[13px] leading-[18px] text-fg-tertiary">
+      <p
+        className={cn(
+          'line-clamp-2 text-fg-tertiary',
+          isGrid ? 'min-h-8 text-caption' : 'min-h-9 text-[13px] leading-[18px]',
+        )}
+      >
         {person.reason ?? person.exam}
       </p>
       <FollowButton person={person} isFullWidth className="mt-auto" />

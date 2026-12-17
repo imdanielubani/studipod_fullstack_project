@@ -56,12 +56,13 @@ export function SearchResultsPanel({
       id={SEARCH_PANEL_ID}
       role="tabpanel"
       aria-labelledby={searchTabId(tab)}
-      className="flex animate-fade-in flex-col gap-5"
+      className="flex animate-fade-in flex-col gap-4"
     >
       {showPeople ? (
         <PeopleResults
           query={query}
           people={people}
+          postAuthorIds={results.postAuthorIds}
           canSeeAll={tab === 'top' && results.people.length > TOP_PEOPLE}
           onSeeAll={onSeeAllPeople}
           onOpen={onOpenResult}
@@ -80,21 +81,51 @@ export function SearchResultsPanel({
   );
 }
 
-function personDetail(person: FeedPerson, yourPartner: string, you: string): string {
-  if (person.relationship === 'you') return `${you} · ${person.exam}`;
-  if (person.relationship === 'partner') return `${yourPartner} · ${person.exam}`;
-  return `${person.profession} · ${person.exam}`;
+type DetailCopy = { yourPartner: string; you: string; postsAbout: string };
+
+/**
+ * Who they are, then why they matched: posts about the search, a bio that mentions it, or
+ * their exam (design "Search results (Top)").
+ */
+function personDetail(
+  person: FeedPerson,
+  query: string,
+  isPostMatch: boolean,
+  copy: DetailCopy,
+): string {
+  const needle = query.trim().toLowerCase();
+  const who =
+    person.relationship === 'you'
+      ? copy.you
+      : person.relationship === 'partner'
+        ? copy.yourPartner
+        : person.profession;
+  if (isPostMatch) return `${who} · ${copy.postsAbout}`;
+  const isBioMatch =
+    person.bio.toLowerCase().includes(needle) &&
+    !person.exam.toLowerCase().includes(needle) &&
+    !person.name.toLowerCase().includes(needle);
+  const why = isBioMatch ? person.bio.replace(/\.$/, '') : person.exam;
+  return `${who} · ${why}`;
 }
 
 type PeopleResultsProps = {
   query: string;
   people: readonly FeedPerson[];
+  postAuthorIds: ReadonlySet<string>;
   canSeeAll: boolean;
   onSeeAll: () => void;
   onOpen: () => void;
 };
 
-function PeopleResults({ query, people, canSeeAll, onSeeAll, onOpen }: PeopleResultsProps) {
+function PeopleResults({
+  query,
+  people,
+  postAuthorIds,
+  canSeeAll,
+  onSeeAll,
+  onOpen,
+}: PeopleResultsProps) {
   const t = useTranslations('Feed.Search');
   const titleId = useId();
   if (people.length === 0) {
@@ -107,7 +138,7 @@ function PeopleResults({ query, people, canSeeAll, onSeeAll, onOpen }: PeopleRes
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 border-b border-line pb-5 md:rounded-2xl md:border md:bg-surface md:px-5 md:py-4"
+      className="flex flex-col gap-3.5 border-b border-line pb-5 md:rounded-2xl md:border md:bg-surface md:px-5 md:py-[21px]"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id={titleId} className="text-h4 font-semibold text-fg">
@@ -125,12 +156,17 @@ function PeopleResults({ query, people, canSeeAll, onSeeAll, onOpen }: PeopleRes
         ) : null}
       </div>
       {/* A click on a name or avatar opens the profile; keep the search among recent ones. */}
-      <ul className="flex enter-stagger flex-col gap-3" onClickCapture={onOpen}>
+      <ul className="flex enter-stagger flex-col gap-3.5" onClickCapture={onOpen}>
         {people.map((person) => (
           <li key={person.id}>
             <SuggestionRow
               person={person}
-              detail={personDetail(person, t('yourPartner'), t('you'))}
+              isDetailOneLine
+              detail={personDetail(person, query, postAuthorIds.has(person.id), {
+                yourPartner: t('yourPartner'),
+                you: t('you'),
+                postsAbout: t('postsAbout', { query: query.trim() }),
+              })}
             />
           </li>
         ))}
@@ -146,7 +182,7 @@ function PostResults({ query, posts, onOpen }: PostResultsProps) {
   const t = useTranslations('Feed.Search');
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3">
+    <section aria-labelledby={titleId} className="flex flex-col gap-3.5 md:gap-4">
       <h2 id={titleId} className="text-h4 font-semibold text-fg">
         {t('posts')}
       </h2>
@@ -157,7 +193,7 @@ function PostResults({ query, posts, onOpen }: PostResultsProps) {
           </li>
         ))}
       </ul>
-      <ul className="-mx-4 grid enter-stagger grid-cols-3 gap-0.5 md:hidden">
+      <ul className="grid enter-stagger grid-cols-3 gap-[3px] md:hidden">
         {posts.map((post) => (
           <li key={post.id}>
             <PostTile post={post} onOpen={onOpen} />
@@ -284,7 +320,8 @@ export function NoResults({
     <div
       role="status"
       className={cn(
-        'flex animate-enter flex-col items-center gap-2 px-4 py-12 text-center md:py-20',
+        // Phones: lower down the screen, as in the design (about a third of the way).
+        'flex animate-enter flex-col items-center gap-2 px-4 pt-[min(263px,30vh)] pb-12 text-center md:py-20',
       )}
     >
       <span
@@ -293,10 +330,10 @@ export function NoResults({
       >
         <ShellIcon name="search" size={24} />
       </span>
-      <h2 className="text-h3 font-semibold text-fg">
+      <h2 className="text-h4 font-semibold text-fg md:text-h3">
         {t('noResultsTitle', { query: query.trim() })}
       </h2>
-      <p className="text-body-md text-fg-secondary">{t('noResultsBody')}</p>
+      <p className="text-body-sm text-fg-secondary md:text-body-md">{t('noResultsBody')}</p>
       {terms.length > 0 ? (
         <ul
           aria-label={t('tryInstead')}

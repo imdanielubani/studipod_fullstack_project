@@ -91,7 +91,7 @@ export const useFeedStore = create<FeedState>((set) => ({
   deleted: {},
   addedComments: {},
   deletedComments: {},
-  recentSearches: ['Final FRCA', 'Chidi Okafor', 'oxygen cascade'],
+  recentSearches: ['oxygen cascade', 'Chidi Okafor', 'ultrasound artefacts', 'mock oral'],
   isMuted: true,
 
   toggleLike: (id, isLikedNow) =>

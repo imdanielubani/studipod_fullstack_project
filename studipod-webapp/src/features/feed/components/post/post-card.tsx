@@ -168,7 +168,9 @@ export function LikedByLine({
   if (isLiked && name) text = t('likedByYouAndName', { name, count: others });
   else if (isLiked) text = t('likedByYou');
   else if (name && others > 0) text = t('likedByName', { name, count: others });
-  else text = t('likedByOnly', { name: name ?? '' });
+  else if (name) text = t('likedByOnly', { name });
+  // Nobody named to show: just the number.
+  else text = t('likeCount', { count });
 
   return (
     <div className="px-4 pb-2">

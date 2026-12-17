@@ -18,6 +18,7 @@
     "seeAllPeople": "See all people",
     "results": "{people, plural, =0 {No people} one {# person} other {# people}} and {posts, plural, =0 {no posts} one {# post} other {# posts}} found",
     "yourPartner": "Your study partner",
+    "postsAbout": "posts about {query}",
     "you": "You",
     "openPost": "Open {name}’s post",
     "noPeople": "No people match “{query}”.",

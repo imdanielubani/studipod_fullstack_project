@@ -2,6 +2,7 @@ import {
   FEED_PEOPLE,
   FEED_POSTS,
   findFeedPerson,
+  PROFILE_POSTS,
   SUGGESTED_FROM_EVERYONE,
   SUGGESTED_FROM_PARTNERS,
 } from '../../lib/sample-feed';
@@ -98,7 +99,12 @@ export function parseSearchTab(value: string | string[] | undefined): SearchTab 
 export const searchTabId = (tab: SearchTab) => `feed-search-tab-${tab}`;
 export const SEARCH_PANEL_ID = 'feed-search-panel';
 
-export type SearchResults = { people: readonly FeedPerson[]; posts: readonly FeedPost[] };
+export type SearchResults = {
+  people: readonly FeedPerson[];
+  posts: readonly FeedPost[];
+  /** People who match only through what they posted ("posts about pharmacology"). */
+  postAuthorIds: ReadonlySet<string>;
+};
 
 type SearchInput = {
   query: string;
@@ -123,19 +129,8 @@ export function searchFeed({
   deleted,
 }: SearchInput): SearchResults {
   const needle = query.trim().toLowerCase();
-  if (!needle) return { people: [], posts: [] };
-  const people = FEED_PEOPLE.filter(
-    (entry) =>
-      !blocked[entry.id] &&
-      [entry.name, entry.exam, entry.profession, entry.bio].some((field) =>
-        includes(field, needle),
-      ),
-  );
-  // Name matches first, then partners, then everyone else.
-  const rank = (entry: FeedPerson) =>
-    (includes(entry.name, needle) ? 0 : 2) + (entry.relationship === 'partner' ? 0 : 1);
-  const sortedPeople = [...people].sort((a, b) => rank(a) - rank(b));
-  const posts = [...myPosts, ...FEED_POSTS].filter((post) => {
+  if (!needle) return { people: [], posts: [], postAuthorIds: new Set() };
+  const posts = [...myPosts, ...FEED_POSTS, ...PROFILE_POSTS].filter((post) => {
     if (blocked[post.authorId] || hidden[post.id] || deleted[post.id]) return false;
     const author = findFeedPerson(post.authorId);
     return (
@@ -143,7 +138,25 @@ export function searchFeed({
       (author !== undefined && (includes(author.name, needle) || includes(author.exam, needle)))
     );
   });
-  return { people: sortedPeople, posts };
+  const captionAuthors = new Set(
+    posts.filter((post) => includes(post.caption, needle)).map((post) => post.authorId),
+  );
+  const matchesDirectly = (entry: FeedPerson) =>
+    [entry.name, entry.exam, entry.profession, entry.bio].some((field) => includes(field, needle));
+  const people = FEED_PEOPLE.filter(
+    (entry) => !blocked[entry.id] && (matchesDirectly(entry) || captionAuthors.has(entry.id)),
+  );
+  const postAuthorIds = new Set(
+    people.filter((entry) => !matchesDirectly(entry)).map((entry) => entry.id),
+  );
+  // Name matches first, then partners, then everyone else; within each, people whose
+  // profile mentions it before people who only posted about it.
+  const rank = (entry: FeedPerson) =>
+    (includes(entry.name, needle) ? 0 : 4) +
+    (entry.relationship === 'partner' ? 0 : 2) +
+    (postAuthorIds.has(entry.id) ? 1 : 0);
+  const sortedPeople = [...people].sort((a, b) => rank(a) - rank(b));
+  return { people: sortedPeople, posts, postAuthorIds };
 }
 
 /** Words worth suggesting when nothing matches: exams, names and topics from the sample. */
@@ -164,6 +177,14 @@ const SEARCH_TERMS: readonly string[] = [
     'anatomy',
   ]),
 ];
+
+/** Broader topics worth offering next to a close spelling. */
+const RELATED_TERMS: Readonly<Record<string, readonly string[]>> = {
+  pharmacokinetics: ['drug doses'],
+  pharmacology: ['drug doses'],
+  ultrasound: ['Doppler'],
+  physiology: ['oxygen cascade', 'cardiac output'],
+};
 
 /** Edits needed to turn one word into another (insert, delete or change a letter). */
 export function editDistance(a: string, b: string): number {
@@ -188,7 +209,7 @@ export function suggestTerms(query: string): readonly string[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   const limit = Math.max(2, Math.ceil(needle.length / 2));
-  return SEARCH_TERMS.map((term) => {
+  const spelled = SEARCH_TERMS.map((term) => {
     const word = term.toLowerCase();
     const prefix = word.slice(0, needle.length);
     const distance = Math.min(editDistance(needle, word), editDistance(needle, prefix) + 1);
@@ -196,8 +217,10 @@ export function suggestTerms(query: string): readonly string[] {
   })
     .filter((entry) => entry.distance <= limit)
     .sort((a, b) => a.distance - b.distance || a.term.localeCompare(b.term))
-    .slice(0, MAX_SUGGESTED_TERMS)
     .map((entry) => entry.term);
+  // Then a broader topic for the closest word (design: pharmacokinetics, pharmacology, drug doses).
+  const related = spelled.flatMap((term) => RELATED_TERMS[term] ?? []);
+  return [...new Set([...spelled, ...related])].slice(0, MAX_SUGGESTED_TERMS);
 }
 
 /** Splits text around every match of the search, so matches can be highlighted. */
