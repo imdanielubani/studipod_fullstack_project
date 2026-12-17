@@ -207,21 +207,64 @@ export function FeedEmptyState({ kind, onRetry }: { kind: FeedEmptyKind; onRetry
   const t = useTranslations('Feed.Empty');
   const content = useEmptyContent(kind, onRetry);
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      {kind === 'offlineEmpty' ? <OfflineBanner text={t('offlineBanner')} /> : null}
+    <div className="flex flex-1 flex-col gap-4 max-md:gap-0">
+      {kind === 'offlineEmpty' ? (
+        <OfflineBanner text={t('offlineBanner')} short={t('offlineBannerShort')} />
+      ) : null}
       <section
         aria-labelledby="feed-empty-title"
-        className={cn(STATE_CARD, FULL_STATE, 'flex-1 gap-4 py-12')}
+        className={cn(
+          STATE_CARD,
+          FULL_STATE,
+          'flex-1 gap-4 py-12 max-md:px-4 max-md:pt-16 max-md:pb-8',
+        )}
       >
         <EmptyIllustration kind={content.art} />
-        <div className="flex max-w-[360px] animate-enter flex-col items-center gap-2">
-          <h2 id="feed-empty-title" className="text-h3 font-semibold text-fg md:text-h4">
+        <div className="flex max-w-[460px] animate-enter flex-col items-center gap-2">
+          <h2 id="feed-empty-title" className="text-h3 font-semibold text-fg">
             {content.title}
           </h2>
-          <p className="text-body-md text-fg-secondary md:text-body-sm">{content.body}</p>
+          <p className="text-body-md text-fg-secondary">{content.body}</p>
         </div>
-        <div className="flex w-full animate-enter justify-center">{content.action}</div>
+        <div className="flex w-full animate-enter justify-center [&>*]:max-md:h-11">
+          {content.action}
+        </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * No posts for your exam yet, inside the Feed column (design 20B section 5, first frame): the
+ * composer and suggestions stay, and this card takes the place of the posts.
+ */
+export function FeedColumnEmpty() {
+  const t = useTranslations('Feed.Empty');
+  const open = useFeedUi((state) => state.open);
+  const exam = MY_EXAMS[0] ?? '';
+  return (
+    <section
+      aria-labelledby="feed-column-empty-title"
+      className={cn(STATE_CARD, 'flex-1 gap-3 px-6 py-12 max-md:pt-16 md:min-h-[668px] md:px-4')}
+    >
+      <span className="grid size-14 animate-pop place-items-center rounded-full bg-brand-soft text-icon-brand">
+        <ShellIcon name="feed" size={28} />
+      </span>
+      <h2 id="feed-column-empty-title" className="animate-enter text-h4 font-semibold text-fg">
+        {t('noPostsTitle', { exam })}
+      </h2>
+      <p className="max-w-[420px] animate-enter text-body-md text-fg-secondary">
+        {t('noPostsInlineBody')}
+      </p>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => open({ kind: 'composer', mode: 'post' })}
+        className={cn(PRIMARY, 'animate-enter cursor-pointer max-md:h-11 max-md:w-auto')}
+      >
+        <ShellIcon name="plus" size={18} />
+        {t('writeFirst')}
+      </button>
+    </section>
   );
 }

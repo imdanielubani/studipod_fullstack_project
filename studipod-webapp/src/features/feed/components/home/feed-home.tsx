@@ -12,7 +12,13 @@ import { FEED_ROUTES } from '../../lib/feed-routes';
 import { SuggestionsRail } from '../people/suggestions';
 import { ComposerRow } from './composer-row';
 import { FeedSkeleton } from './feed-skeleton';
-import { FeedEmptyState, FeedError, PostNotAvailable, RemovedPostPage } from './feed-states';
+import {
+  FeedColumnEmpty,
+  FeedEmptyState,
+  FeedError,
+  PostNotAvailable,
+  RemovedPostPage,
+} from './feed-states';
 import { FeedStream } from './feed-stream';
 import { emptyKindOf, postingStateOf, type FeedPreview } from './feed-preview';
 import { OfflineBanner, usePostingGate } from './posting-notices';
@@ -78,7 +84,9 @@ function WithRail({ children, hasRail }: { children: ReactNode; hasRail: boolean
  * post in review, posting paused) or the end of the feed.
  */
 function hasQuickButton(view: FeedPreview): boolean {
-  return view === 'default' || view === 'newPosts' || view === 'quickMenu';
+  return (
+    view === 'default' || view === 'newPosts' || view === 'quickMenu' || view === 'noPostsInline'
+  );
 }
 
 export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
@@ -140,7 +148,13 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
               <FeedError onRetry={retry} />
             </>
           ) : null}
-          {!isLoading && view !== 'error' ? (
+          {!isLoading && view === 'noPostsInline' ? (
+            <>
+              <ComposerRow onBlocked={onPostingBlocked} />
+              <FeedColumnEmpty />
+            </>
+          ) : null}
+          {!isLoading && view !== 'error' && view !== 'noPostsInline' ? (
             <FeedStream view={view} onPostingBlocked={onPostingBlocked} onBackToTop={backToTop} />
           ) : null}
         </WithRail>

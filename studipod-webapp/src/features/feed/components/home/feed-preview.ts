@@ -17,6 +17,7 @@ export const FEED_PREVIEWS = [
   'newPosts',
   'quickMenu',
   'noPosts',
+  'noPostsInline',
   'caughtUp',
   'noExam',
   'offlineEmpty',

@@ -156,6 +156,13 @@ describe('Feed home', () => {
     expect(screen.queryByRole('heading', { name: 'Partner reels' })).toBeNull();
   });
 
+  it('keeps the composer above an empty Feed column and opens it from Write the first post', () => {
+    renderHome('noPostsInline');
+    expect(screen.getByText(messages.Feed.Empty.noPostsInlineBody)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Empty.writeFirst }));
+    expect(useFeedUi.getState().overlay).toMatchObject({ kind: 'composer', mode: 'post' });
+  });
+
   it('shows a removed post with its reason', () => {
     renderHome('removed');
     expect(screen.getByRole('heading', { name: messages.Feed.States.removedTitle })).toBeTruthy();

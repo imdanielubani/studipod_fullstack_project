@@ -92,6 +92,7 @@
   "Empty": {
     "noPostsTitle": "No posts for {exam} yet",
     "noPostsBody": "Be the first to share something with {exam} candidates: a photo or video from your last session.",
+    "noPostsInlineBody": "Be the first to share something: a photo or video from your last session.",
     "writeFirst": "Write the first post",
     "caughtUpTitle": "You’re all caught up",
     "caughtUpBody": "Your study partners and the people you follow haven’t posted in the last 7 days. Follow more people preparing for your exams to see more here.",
@@ -101,6 +102,7 @@
     "openDirectory": "Open Exam directory",
     "addExam": "Add exam",
     "offlineBanner": "No connection. We’ll keep trying in the background.",
+    "offlineBannerShort": "No connection",
     "offlineTitle": "You’re offline",
     "offlineBody": "Posts will show here when you reconnect. Nothing from your last visit is saved on this device.",
     "tryAgain": "Try again"
