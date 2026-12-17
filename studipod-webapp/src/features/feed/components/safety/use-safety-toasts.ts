@@ -25,11 +25,18 @@ export function useSafetyToasts() {
 
   return useMemo(() => {
     const dismissLabel = t('dismiss');
+    // Phones show one line in a dark bar above the navigation (design Feed toasts): the
+    // title unless a call gives its own line.
+    type Content = Parameters<typeof notify.success>[0];
+    const success = (content: Content) =>
+      notify.success({ ...content, phoneText: content.phoneText ?? content.title });
+    const failure = (content: Content) =>
+      notify.error({ ...content, phoneText: content.phoneText ?? content.title });
     const store = () => useFeedStore.getState();
 
     return {
       hidden(postId: string) {
-        notify.success({
+        success({
           id: `hidden-${postId}`,
           title: t('hiddenTitle'),
           description: t('hiddenBody'),
@@ -39,7 +46,7 @@ export function useSafetyToasts() {
         });
       },
       muted(person: Named) {
-        notify.success({
+        success({
           id: `muted-${person.id}`,
           title: t('mutedTitle', { name: person.name }),
           description: t('mutedBody'),
@@ -49,7 +56,7 @@ export function useSafetyToasts() {
         });
       },
       unmuted(person: Named) {
-        notify.success({
+        success({
           id: `muted-${person.id}`,
           title: t('unmutedTitle', { name: person.name }),
           description: t('unmutedBody'),
@@ -57,7 +64,7 @@ export function useSafetyToasts() {
         });
       },
       blocked(person: Named) {
-        notify.success({
+        success({
           id: `blocked-${person.id}`,
           title: t('blockedTitle', { name: person.name }),
           description: t('blockedBody'),
@@ -65,7 +72,7 @@ export function useSafetyToasts() {
         });
       },
       unblocked(person: Named) {
-        notify.success({
+        success({
           id: `blocked-${person.id}`,
           title: t('unblockedTitle', { name: person.name }),
           description: t('unblockedBody'),
@@ -78,7 +85,7 @@ export function useSafetyToasts() {
       async copyLink(target: FeedTarget) {
         const isCopied = await copyText(targetUrl(target));
         if (!isCopied) {
-          notify.error({
+          failure({
             id: 'copy-link',
             title: t('copyFailedTitle'),
             description: t('copyFailedBody'),
@@ -86,7 +93,7 @@ export function useSafetyToasts() {
           });
           return;
         }
-        notify.success({
+        success({
           id: 'copy-link',
           title: target.type === 'profile' ? t('profileLinkCopied') : t('linkCopiedTitle'),
           description: target.type === 'profile' ? undefined : t('linkCopiedBody'),
@@ -96,14 +103,14 @@ export function useSafetyToasts() {
       async copyComment(text: string) {
         const isCopied = await copyText(text);
         if (isCopied) {
-          notify.success({
+          success({
             id: 'copy-text',
             title: t('textCopiedTitle'),
             description: t('textCopiedBody'),
             dismissLabel,
           });
         } else {
-          notify.error({
+          failure({
             id: 'copy-text',
             title: t('textCopyFailedTitle'),
             description: t('textCopyFailedBody'),
@@ -112,10 +119,11 @@ export function useSafetyToasts() {
         }
       },
       notInterested(kind: 'post' | 'reel') {
-        notify.success({
+        success({
           id: 'not-interested',
           title: t('notInterestedTitle'),
           description: kind === 'reel' ? t('notInterestedReel') : t('notInterestedPost'),
+          phoneText: kind === 'reel' ? t('notInterestedReel') : t('notInterestedPost'),
           dismissLabel,
         });
       },
@@ -123,7 +131,7 @@ export function useSafetyToasts() {
         const name = person?.name ?? '';
         const blockedLine = isBlocked && person ? ` ${t('reportedAndBlocked', { name })}` : '';
         if (target.type === 'profile') {
-          notify.success({
+          success({
             id: 'reported',
             title: t('reportedProfile'),
             description: blockedLine.trim() || undefined,
@@ -137,10 +145,17 @@ export function useSafetyToasts() {
             : target.type === 'reel'
               ? t('reportedReel')
               : t('reportedPost', { name });
-        notify.success({
+        const phoneBody =
+          target.type === 'comment'
+            ? t('reportedCommentShort')
+            : target.type === 'reel'
+              ? t('reportedReelShort')
+              : t('reportedPostShort');
+        success({
           id: 'reported',
           title: t('reportedTitle'),
           description: body + blockedLine,
+          phoneText: phoneBody + blockedLine,
           dismissLabel,
         });
       },
@@ -151,15 +166,21 @@ export function useSafetyToasts() {
         ]);
         const title =
           kind === 'reel' ? t('sentReel') : kind === 'profile' ? t('sentProfile') : t('sentPost');
-        notify.success({
+        // Phones: "Post sent to Sarah Kelly and 1 group" on one line.
+        const shortRecipients = format.list([
+          ...people,
+          ...(groups.length > 0 ? [t('groupCount', { count: groups.length })] : []),
+        ]);
+        success({
           id: 'sent',
           title,
           description: t('sentTo', { recipients }),
+          phoneText: t('sentShort', { kind, recipients: shortRecipients }),
           dismissLabel,
         });
       },
       commentDeleted(kind: 'post' | 'reel') {
-        notify.success({
+        success({
           id: 'comment-deleted',
           title: t('commentDeletedTitle'),
           description: kind === 'reel' ? t('commentDeletedReel') : t('commentDeletedPost'),
@@ -167,7 +188,7 @@ export function useSafetyToasts() {
         });
       },
       commentsToggled(isOff: boolean) {
-        notify.success({
+        success({
           id: 'comments-toggled',
           title: isOff ? t('commentsOffTitle') : t('commentsOnTitle'),
           description: isOff ? t('commentsOffBody') : t('commentsOnBody'),
@@ -175,7 +196,7 @@ export function useSafetyToasts() {
         });
       },
       requestCancelled(person: Named) {
-        notify.success({
+        success({
           id: `request-${person.id}`,
           title: t('requestCancelledTitle'),
           description: t('requestCancelledBody', { name: person.name }),
@@ -183,7 +204,7 @@ export function useSafetyToasts() {
         });
       },
       postDeleted() {
-        notify.success({
+        success({
           id: 'post-deleted',
           title: t('postDeletedTitle'),
           description: t('postDeletedBody'),

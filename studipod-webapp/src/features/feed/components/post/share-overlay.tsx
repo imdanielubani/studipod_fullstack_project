@@ -15,6 +15,7 @@ import type { FeedPerson } from '../../lib/types';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { FeedAvatar } from '../feed-avatar';
 import { closeOverlay, useOverlaySnapshot } from './overlay-return';
+import { targetPersonId } from './post-lookup';
 
 /** Your study groups in the sample (Messages has the same Final FRCA group). */
 export const SHARE_GROUPS = [
@@ -29,16 +30,17 @@ export const SHARE_GROUPS = [
 
 type ShareGroup = (typeof SHARE_GROUPS)[number];
 
-/** Partners you can send to: never someone you blocked, nor the person whose profile it is. */
+/**
+ * Partners you can send to: never someone you blocked, nor the person the post, reel or
+ * profile belongs to (they already have it).
+ */
 export function sharePartners(
   target: FeedTarget,
   blocked: Readonly<Record<string, true>>,
 ): FeedPerson[] {
+  const ownerId = targetPersonId(target, [], {});
   return FEED_PEOPLE.filter(
-    (person) =>
-      person.relationship === 'partner' &&
-      !blocked[person.id] &&
-      !(target.type === 'profile' && target.id === person.id),
+    (person) => person.relationship === 'partner' && !blocked[person.id] && person.id !== ownerId,
   );
 }
 
@@ -103,9 +105,17 @@ function GroupAvatar({ group }: { group: ShareGroup }) {
 }
 
 const OVERLINE =
-  'px-2 pt-2 pb-1 text-caption font-medium tracking-wide text-fg-secondary uppercase';
+  'px-2 pt-2 pb-1 text-caption font-medium tracking-wide text-fg-secondary uppercase max-md:sr-only';
 
-function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string }) {
+function ShareForm({
+  target,
+  titleId,
+  isFromViewer,
+}: {
+  target: FeedTarget;
+  titleId: string;
+  isFromViewer?: boolean;
+}) {
   const t = useTranslations('Feed.Share');
   const toasts = useSafetyToasts();
   const searchId = useId();
@@ -131,7 +141,9 @@ function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string })
       ? t('titleProfile', { name: profileName })
       : target.type === 'reel'
         ? t('titleReel')
-        : t('titlePost');
+        : isFromViewer
+          ? t('titlePost')
+          : t('titleSharePost');
   const body =
     target.type === 'profile'
       ? t('bodyProfile', { name: profileName })
@@ -239,7 +251,7 @@ function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string })
         autoComplete="off"
         onChange={(event) => setMessage(event.target.value)}
         placeholder={t('message')}
-        className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-body-sm text-fg placeholder:text-fg-tertiary focus:border-focus focus:shadow-focus focus:outline-none"
+        className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-body-sm text-fg placeholder:text-fg-tertiary focus:border-focus focus:shadow-focus focus:outline-none max-md:hidden"
       />
 
       <div className="flex items-center gap-3 md:justify-between">
@@ -270,8 +282,8 @@ function ShareForm({ target, titleId }: { target: FeedTarget; titleId: string })
 }
 
 /**
- * Send (design "Send post", "Send reel" and "Share profile"; a sheet on phones): search,
- * then your partners and study groups to tick, an optional message, Copy link and
+ * Send (design "Share post", "Send post", "Send reel" and "Share profile"; a sheet on phones):
+ * search, then your partners and study groups to tick, an optional message (not on phones), Copy link and
  * "Send to 2". Sending says who it went to in a toast.
  */
 export function ShareOverlay() {
@@ -287,7 +299,12 @@ export function ShareOverlay() {
       className="md:max-h-[calc(100dvh-48px)] md:w-[520px]"
     >
       {shown ? (
-        <ShareForm key={key} target={shown.target} titleId={titleId} />
+        <ShareForm
+          key={key}
+          target={shown.target}
+          titleId={titleId}
+          isFromViewer={shown.isFromViewer}
+        />
       ) : (
         <h2 id={titleId} className="sr-only" />
       )}

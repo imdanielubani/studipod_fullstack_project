@@ -28,7 +28,7 @@ type ActionMenuProps = {
    * "Post menu"). Without one, a centred list (design "Post options").
    */
   anchor?: HTMLElement | null;
-  /** Centred lists end with Cancel. */
+  /** Centred lists, and phone sheets without a button to hang from, end with Cancel. */
   cancelLabel?: string;
 };
 
@@ -117,8 +117,9 @@ export function ActionMenu({ open, label, items, onClose, anchor, cancelLabel }:
       label={label}
       items={items}
       onClose={onClose}
-      cancelLabel={isTabletUp ? cancelLabel : undefined}
+      cancelLabel={isTabletUp || !anchor ? cancelLabel : undefined}
       isCentred={isTabletUp}
+      hasIcons={!!anchor}
     />
   );
 }
@@ -130,7 +131,8 @@ function ListMenu({
   onClose,
   cancelLabel,
   isCentred,
-}: Omit<ActionMenuProps, 'anchor'> & { isCentred: boolean }) {
+  hasIcons,
+}: Omit<ActionMenuProps, 'anchor'> & { isCentred: boolean; hasIcons: boolean }) {
   const titleId = useId();
   const rows: readonly MenuItem[] = cancelLabel
     ? [...items, { id: 'cancel', label: cancelLabel, onSelect: () => undefined }]
@@ -156,7 +158,11 @@ function ListMenu({
           isCentred && '[&>li]:mt-0 [&>li]:pt-0 [&>li+li]:border-t [&>li+li]:border-line',
         )}
       >
-        <MenuRows items={rows} onClose={onClose} appearance={isCentred ? 'centred' : 'sheet'} />
+        <MenuRows
+          items={hasIcons ? rows : rows.map(({ icon: _icon, ...row }) => row)}
+          onClose={onClose}
+          appearance={isCentred ? 'centred' : 'sheet'}
+        />
       </ul>
     </Dialog>
   );

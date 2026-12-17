@@ -95,7 +95,10 @@ export function CommentsPanel({
     body = <PanelState title={t('emptyTitle')} body={t('emptyBody')} />;
   } else {
     body = (
-      <ul aria-label={t('list', { name: author.name })} className="flex flex-col gap-5 px-4 py-4">
+      <ul
+        aria-label={t('list', { name: author.name })}
+        className="flex flex-col gap-[18px] px-4 py-4 lg:px-5"
+      >
         {comments.map((comment) => (
           <CommentItem
             key={comment.id}
@@ -119,10 +122,12 @@ export function CommentsPanel({
       className={cn('flex min-h-0 flex-col', className)}
     >
       {hasHeader ? (
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
-          <h2 id={titleId} className="flex-1 text-body-md font-semibold text-fg">
+        <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line pr-2.5 pl-4 lg:h-[47px] lg:pr-3.5 lg:pl-5">
+          <h2 id={titleId} className="flex-1 text-body-md font-medium text-fg">
             {t('title')}{' '}
-            <span className="ml-1 font-normal text-fg-tertiary tabular-nums">{count}</span>
+            <span className="ml-1 text-[13px] font-normal text-fg-tertiary tabular-nums">
+              {count}
+            </span>
           </h2>
           {onClose ? (
             <button
@@ -131,7 +136,7 @@ export function CommentsPanel({
               aria-label={t('close')}
               className="grid size-9 cursor-pointer place-items-center rounded-lg text-icon-strong hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
             >
-              <ShellIcon name="x" size={18} />
+              <ShellIcon name="x" size={20} />
             </button>
           ) : null}
         </header>

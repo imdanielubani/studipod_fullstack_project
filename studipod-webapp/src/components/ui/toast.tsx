@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { toast as sonner, Toaster as SonnerToaster } from 'sonner';
 
 import { ShellIcon, type ShellIconName } from '@/components/ui/icon';
+import { cn } from '@/lib/utilities/cn';
 
 export type ToastTone = 'success' | 'danger' | 'warning' | 'info';
 
@@ -29,7 +30,15 @@ type ToastContent = {
   onClose?: () => void;
   /** Overrides the tone's time on screen, e.g. 8 seconds for a toast with Undo. */
   durationMs?: number;
+  /**
+   * Phones show this one line in a dark bar above the bottom navigation instead of the
+   * card (the Feed's phone toasts). Without it, phones show the card at the top.
+   */
+  phoneText?: ReactNode;
 };
+
+/** Phones, where a toast with phone text sits at the bottom as a dark bar. */
+const PHONE_QUERY = '(max-width: 767.98px)';
 
 /**
  * How long each kind stays before it leaves on its own. Problems stay longer so there is
@@ -49,7 +58,7 @@ const TONE_ICONS: Readonly<Record<ToastTone, { icon: ShellIconName; colour: stri
   info: { icon: 'info', colour: 'text-info-fg' },
 };
 
-type ToastCardProps = Omit<ToastContent, 'id' | 'onClose'> & {
+type ToastCardProps = Omit<ToastContent, 'id' | 'onClose' | 'durationMs'> & {
   tone: ToastTone;
   onDismiss: () => void;
 };
@@ -70,19 +79,85 @@ function ToastCard({
   action,
   secondaryAction,
   icon,
+  phoneText,
   onDismiss,
 }: ToastCardProps) {
   const isUrgent = tone === 'danger' || tone === 'warning';
   const styles = TONE_ICONS[tone];
   const actions = [action, secondaryAction].filter((item): item is ToastAction => !!item);
+  const live = {
+    role: isUrgent ? 'alert' : 'status',
+    'aria-live': isUrgent ? 'assertive' : 'polite',
+  } as const;
 
   return (
+    <>
+      {phoneText ? (
+        <div
+          {...live}
+          className="flex min-h-11 w-full items-center gap-3 rounded-[10px] bg-[#0f172a] px-4 py-3 text-[13px] leading-[18px] text-white shadow-elevation-lg md:hidden"
+        >
+          <ShellIcon name={icon ?? styles.icon} size={18} className="shrink-0 text-white" />
+          <p className="min-w-0 flex-1">{phoneText}</p>
+          {action ? (
+            <button
+              type="button"
+              onClick={() => {
+                action.onClick();
+                onDismiss();
+              }}
+              className="-my-1 shrink-0 cursor-pointer rounded-sm py-1 text-body-md font-medium text-[#93c5fd] focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              {action.label}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <ToastBody
+        live={live}
+        isPhoneHidden={!!phoneText}
+        title={title}
+        description={description}
+        dismissLabel={dismissLabel}
+        actions={actions}
+        icon={icon ?? styles.icon}
+        iconColour={styles.colour}
+        onDismiss={onDismiss}
+      />
+    </>
+  );
+}
+
+function ToastBody({
+  live,
+  isPhoneHidden,
+  title,
+  description,
+  dismissLabel,
+  actions,
+  icon,
+  iconColour,
+  onDismiss,
+}: {
+  live: { role: 'alert' | 'status'; 'aria-live': 'assertive' | 'polite' };
+  isPhoneHidden: boolean;
+  title: ReactNode;
+  description?: ReactNode;
+  dismissLabel: string;
+  actions: readonly ToastAction[];
+  icon: ShellIconName;
+  iconColour: string;
+  onDismiss: () => void;
+}) {
+  return (
     <div
-      role={isUrgent ? 'alert' : 'status'}
-      aria-live={isUrgent ? 'assertive' : 'polite'}
-      className="flex w-full items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-elevation-lg md:w-[380px]"
+      {...live}
+      className={cn(
+        'flex w-full items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-elevation-lg md:w-[380px]',
+        isPhoneHidden && 'max-md:hidden',
+      )}
     >
-      <ShellIcon name={icon ?? styles.icon} size={20} className={styles.colour} />
+      <ShellIcon name={icon} size={20} className={iconColour} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body-md font-medium text-fg">{title}</p>
         {description ? <p className="text-body-sm text-fg-secondary">{description}</p> : null}
@@ -117,10 +192,13 @@ function ToastCard({
 }
 
 function show(tone: ToastTone, { id, onClose, durationMs, ...content }: ToastContent) {
+  const isPhoneBar =
+    !!content.phoneText && typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches;
   return sonner.custom(
     (toastId) => <ToastCard tone={tone} {...content} onDismiss={() => sonner.dismiss(toastId)} />,
     {
       id,
+      position: isPhoneBar ? 'bottom-center' : undefined,
       duration: durationMs ?? TOAST_DURATION_MS[tone],
       onAutoClose: onClose,
       onDismiss: onClose,
@@ -147,7 +225,13 @@ export function Toaster() {
     <SonnerToaster
       position="top-right"
       offset={32}
-      mobileOffset={16}
+      // Phone bars sit 31px above the 64px bottom navigation (design Feed toasts).
+      mobileOffset={{
+        top: 16,
+        right: 16,
+        left: 16,
+        bottom: 'calc(95px + env(safe-area-inset-bottom))',
+      }}
       visibleToasts={3}
       gap={12}
       toastOptions={{ unstyled: true, className: 'w-full md:w-[380px]' }}

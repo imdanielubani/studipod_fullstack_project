@@ -15,7 +15,7 @@ import { CommentComposer } from './comment-composer';
 import { CommentsPanel, useCommentCount } from './comments-panel';
 import { closeOverlay, openOver } from './overlay-return';
 import { PostMedia } from './post-media';
-import { AuthorBlock, CloseButton, MoreButton, SaveButton, ViewerRail } from './viewer-parts';
+import { AuthorBlock, CloseButton, ViewerRail } from './viewer-parts';
 
 type ViewerOverlay = Extract<FeedOverlay, { kind: 'viewer' }>;
 
@@ -54,33 +54,41 @@ function DesktopViewer({
   const commentCount = useCommentCount(post);
   const ratio = { '--ratio': RATIO[post.aspect] } as CSSProperties;
   return (
-    <div className="relative flex size-full items-center justify-center gap-4 px-6 py-12 xl:px-16">
-      <CloseButton label={t('close')} className="absolute top-6 right-6 xl:right-14" />
-      <section
-        style={ratio}
-        className={cn(
-          'flex h-full max-h-[900px] w-[min(506px,calc((100dvh-320px)*var(--ratio)))] min-w-[340px] flex-col overflow-hidden rounded-2xl bg-[#050a17] shadow-elevation-xl',
-          GROW_IN,
-        )}
-      >
-        <div className="flex min-h-0 flex-1 items-center">
-          <PostMedia media={post.media} aspect={post.aspect} sizes="506px" isPriority />
-        </div>
-        <AuthorBlock
+    <div
+      className={cn(
+        'relative flex size-full items-center justify-center px-6 py-12 xl:px-16',
+        // Without comments the photo sits in the middle and the actions hang beside it.
+        !handlers.commentsOpen && 'pl-[96px] xl:pl-[136px]',
+      )}
+    >
+      <CloseButton label={t('close')} className="absolute top-7 right-[33px] lg:size-13" />
+      <div className="flex h-full max-h-[900px] items-end gap-6">
+        <section
+          style={ratio}
+          className={cn(
+            'flex h-full w-[min(506px,calc((100dvh-320px)*var(--ratio)))] min-w-[340px] flex-col overflow-hidden rounded-2xl bg-[#0b0f19] shadow-elevation-xl',
+            GROW_IN,
+          )}
+        >
+          <div className="flex min-h-0 flex-1 items-center">
+            <PostMedia media={post.media} aspect={post.aspect} sizes="506px" isPriority />
+          </div>
+          <AuthorBlock
+            post={post}
+            isFromProfile={overlay.fromProfile}
+            onNavigate={closeForNavigation}
+            className="p-4 pt-5 pr-14"
+          />
+        </section>
+        <ViewerRail
           post={post}
-          isFromProfile={overlay.fromProfile}
-          onNavigate={closeForNavigation}
-          className="p-5"
+          commentCount={commentCount}
+          onComments={() => handlers.setCommentsOpen(!handlers.commentsOpen)}
+          onSend={handlers.onSend}
+          onMore={handlers.onMore}
+          className="mb-[52px] shrink-0"
         />
-      </section>
-      <ViewerRail
-        post={post}
-        commentCount={commentCount}
-        onComments={() => handlers.setCommentsOpen(!handlers.commentsOpen)}
-        onSend={handlers.onSend}
-        onMore={handlers.onMore}
-        className="mb-12 self-end"
-      />
+      </div>
       {handlers.commentsOpen ? (
         <CommentsPanel
           post={post}
@@ -89,7 +97,7 @@ function DesktopViewer({
           onClose={() => handlers.setCommentsOpen(false)}
           onReport={handlers.onReport}
           onNavigate={closeForNavigation}
-          className="h-full max-h-[900px] w-[360px] shrink-0 animate-in overflow-hidden rounded-2xl bg-surface text-fg shadow-elevation-xl animation-duration-200 fade-in-0 slide-in-from-right-4 xl:w-[460px]"
+          className="ml-8 h-full max-h-[900px] w-[360px] shrink-0 animate-in overflow-hidden rounded-2xl bg-surface text-fg shadow-elevation-xl animation-duration-200 fade-in-0 slide-in-from-right-4 xl:w-[460px]"
         />
       ) : null}
     </div>
@@ -111,48 +119,51 @@ function CompactViewer({
   const isTablet = useMediaQuery(PHONE_UP);
   const commentCount = useCommentCount(post);
   const ratio = { '--ratio': RATIO[post.aspect] } as CSSProperties;
-  const phoneActions = isTablet ? null : (
-    <div className="flex shrink-0 items-center gap-1">
-      <SaveButton postId={post.id} className="w-12" />
-      <MoreButton onMore={handlers.onMore} />
-    </div>
-  );
 
   return (
     <div className="relative flex size-full flex-col pt-[env(safe-area-inset-top)]">
-      <div className="flex h-14 shrink-0 items-center px-2 md:px-4">
+      <div className="flex h-14 shrink-0 items-start pt-2.5 pl-2 md:h-[72px]">
         <CloseButton label={t('close')} />
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center">
-        <div
-          style={ratio}
-          className={cn('w-[min(100%,calc((100dvh-300px)*var(--ratio)))]', GROW_IN)}
+      {/* Phones: the photo edge to edge with the actions over the caption. Tablets: a
+          rounded card with the actions beside it. */}
+      <div className="relative flex min-h-0 flex-1 md:items-end md:justify-center md:gap-5 md:px-6 md:pb-[22px]">
+        <section
+          className={cn(
+            'flex min-h-0 flex-1 flex-col md:h-full md:w-[min(584px,calc(100%-140px))] md:flex-none md:overflow-hidden md:rounded-2xl md:bg-[#0b0f19]',
+            GROW_IN,
+          )}
         >
-          <PostMedia
-            media={post.media}
-            aspect={post.aspect}
-            sizes="(min-width: 768px) 700px, 100vw"
-            isPriority
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <div
+              style={ratio}
+              className="w-[min(100%,calc((100dvh-300px)*var(--ratio)))] md:w-[min(100%,calc((100dvh-320px)*var(--ratio)))]"
+            >
+              <PostMedia
+                media={post.media}
+                aspect={post.aspect}
+                sizes="(min-width: 768px) 584px, 100vw"
+                isPriority
+              />
+            </div>
+          </div>
+          <AuthorBlock
+            post={post}
+            canFold={!isTablet}
+            isFromProfile={overlay.fromProfile}
+            onNavigate={closeForNavigation}
+            className="shrink-0 px-4 pt-4 pr-[72px] pb-[22px] md:pr-4 md:pb-4"
           />
-        </div>
+        </section>
         <ViewerRail
           post={post}
           commentCount={commentCount}
-          isCompact={!isTablet}
           onComments={() => handlers.setCommentsOpen(true)}
           onSend={handlers.onSend}
           onMore={handlers.onMore}
-          className="absolute right-2 bottom-4 md:right-4"
+          className="absolute right-2.5 bottom-[22px] md:static md:shrink-0"
         />
       </div>
-      <AuthorBlock
-        post={post}
-        canFold
-        isFromProfile={overlay.fromProfile}
-        onNavigate={closeForNavigation}
-        trailing={phoneActions}
-        className="shrink-0 px-4 pt-4 pb-2 md:px-6"
-      />
       {post.areCommentsOff ? (
         <div className="h-[max(12px,env(safe-area-inset-bottom))]" />
       ) : (
@@ -161,7 +172,7 @@ function CompactViewer({
           authorName={overlay.fromProfile ? undefined : feedPerson(post.authorId).name}
           isOnDark
           onPosted={() => handlers.setCommentsOpen(true)}
-          className="shrink-0 pb-[max(12px,env(safe-area-inset-bottom))] md:px-6"
+          className="shrink-0 pb-[max(12px,env(safe-area-inset-bottom))]"
         />
       )}
       {handlers.commentsOpen ? (
@@ -180,7 +191,7 @@ function CompactViewer({
             onClose={() => handlers.setCommentsOpen(false)}
             onReport={handlers.onReport}
             onNavigate={closeForNavigation}
-            className="absolute inset-x-0 bottom-0 h-[64%] animate-in rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-fg shadow-elevation-xl ease-drawer animation-duration-280 slide-in-from-bottom"
+            className="absolute inset-x-0 bottom-0 h-[455px] max-h-[80%] animate-in rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-fg shadow-elevation-xl ease-drawer animation-duration-280 slide-in-from-bottom md:h-[441px]"
           />
         </>
       ) : null}
@@ -203,7 +214,8 @@ export function ViewerLayout({ post, overlay }: { post: FeedPost; overlay: Viewe
   const handlers: Handlers = {
     commentsOpen,
     setCommentsOpen,
-    onSend: () => openOver({ kind: 'share', target: { type: 'post', id: post.id } }, here),
+    onSend: () =>
+      openOver({ kind: 'share', target: { type: 'post', id: post.id }, isFromViewer: true }, here),
     onMore: () => setIsMenuOpen(true),
     onReport: (comment) =>
       openOver(

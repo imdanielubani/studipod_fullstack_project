@@ -9,6 +9,7 @@ import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { FieldMessage } from '@/components/ui/field-message';
 import { ShellIcon } from '@/components/ui/icon';
 import { RadioCard } from '@/components/ui/radio-card';
+import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
 import type { FeedTarget } from '../../lib/feed-ui-store';
@@ -136,7 +137,8 @@ function ReportForm({ target, titleId, bodyId }: FormProps) {
       </fieldset>
 
       {hasDetails ? (
-        <div className="flex flex-col gap-2">
+        // Phones keep the sheet short (design): the box shows there only for Something else.
+        <div className={cn('flex flex-col gap-2', reason !== 'other' && 'max-md:hidden')}>
           <label htmlFor={detailsId} className="text-body-md font-medium text-fg">
             {t('details')}
           </label>
@@ -165,7 +167,8 @@ function ReportForm({ target, titleId, bodyId }: FormProps) {
         <Button
           variant="secondary"
           size="md"
-          className="h-12 md:h-10"
+          // Phones close the sheet by swiping or tapping outside it (design).
+          className="h-12 max-md:hidden md:h-10"
           onClick={() => closeOverlay()}
         >
           {t('cancel')}

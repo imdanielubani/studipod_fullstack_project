@@ -13,6 +13,7 @@ import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedComment } from '../../lib/types';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { FeedAvatar } from '../feed-avatar';
+import { useAgoLabel } from '../reels/reel-comment';
 import { ActionMenu, type MenuItem } from './action-menu';
 import { commentKey, repliesKey } from './post-lookup';
 
@@ -99,6 +100,7 @@ export function CommentItem({
   openThreadIds,
 }: CommentItemProps) {
   const t = useTranslations('Feed.Comments');
+  const agoLabel = useAgoLabel();
   const toasts = useSafetyToasts();
   const author = feedPerson(comment.authorId);
   const likes = useFeedStore((state) => state.likes);
@@ -162,7 +164,7 @@ export function CommentItem({
             >
               {author.name}
             </Link>
-            <span className="text-caption text-fg-tertiary">{comment.ago}</span>
+            <span className="text-caption text-fg-tertiary">{agoLabel(comment.ago)}</span>
           </p>
           <p className="text-body-sm break-words whitespace-pre-line text-fg">{comment.text}</p>
           <div className="mt-1 flex items-center gap-4">

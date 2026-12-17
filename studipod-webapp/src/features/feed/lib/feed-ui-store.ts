@@ -22,7 +22,8 @@ export type FeedOverlay =
     }
   | { kind: 'viewer'; postId: string; showComments?: boolean; fromProfile?: boolean }
   | { kind: 'likedBy'; postId: string }
-  | { kind: 'share'; target: FeedTarget }
+  /** From the post viewer the popup reads "Send post"; elsewhere "Share post". */
+  | { kind: 'share'; target: FeedTarget; isFromViewer?: boolean }
   | { kind: 'postMenu'; postId: string }
   | { kind: 'deletePost'; postId: string }
   | { kind: 'report'; target: FeedTarget }

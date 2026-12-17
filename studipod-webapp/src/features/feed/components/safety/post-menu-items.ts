@@ -102,7 +102,7 @@ export function usePostMenuItems(
     },
   };
 
-  if (variant === 'viewer') return [report, notInterested, copyLink, goToProfile];
+  if (variant === 'viewer') return [report, notInterested, copyLink];
 
   return [
     {

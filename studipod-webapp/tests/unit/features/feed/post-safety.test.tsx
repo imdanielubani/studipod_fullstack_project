@@ -193,7 +193,7 @@ describe('Share', () => {
   it('sends to the people and groups you tick and says who', () => {
     render(withIntl(<FeedOverlayHost />));
     openOverlay({ kind: 'share', target: { type: 'post', id: 'post-chidi-ultrasound' } });
-    const dialog = screen.getByRole('dialog', { name: 'Send post' });
+    const dialog = screen.getByRole('dialog', { name: 'Share post' });
     expect(
       (within(dialog).getByRole('button', { name: /^Send/ }) as HTMLButtonElement).disabled,
     ).toBe(true);
