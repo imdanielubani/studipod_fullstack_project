@@ -20,7 +20,18 @@ export type FeedOverlay =
       /** Opens the composer in one of its states (`?composer=<state>`, see composer-states). */
       preview?: string;
     }
-  | { kind: 'viewer'; postId: string; showComments?: boolean; fromProfile?: boolean }
+  | {
+      kind: 'viewer';
+      postId: string;
+      showComments?: boolean;
+      fromProfile?: boolean;
+      /**
+       * The posts around this one, in the order the list showed them (a profile grid or the
+       * Feed). The viewer moves through them: swipe or scroll on phones and tablets, arrows
+       * on desktop. Without it, a profile's own posts or the Feed are used.
+       */
+      sequence?: readonly string[];
+    }
   | { kind: 'likedBy'; postId: string }
   /** From the post viewer the popup reads "Send post"; elsewhere "Share post". */
   | { kind: 'share'; target: FeedTarget; isFromViewer?: boolean }
