@@ -1,0 +1,152 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { ShellIcon } from '@/components/ui/icon';
+import { cn } from '@/lib/utilities/cn';
+
+import { useFeedStore } from '../../lib/feed-store';
+import { feedPerson, ME_ID } from '../../lib/sample-feed';
+import type { FeedComment, FeedPost } from '../../lib/types';
+import { useVisibleComments } from './post-card';
+import { CommentComposer, type ReplyTarget } from './comment-composer';
+import { CommentItem } from './comment-item';
+import { commentKey } from './post-lookup';
+
+type CommentsPanelProps = {
+  post: FeedPost;
+  /** The header's X (the viewer's side panel and sheet); none on the post page. */
+  onClose?: () => void;
+  titleId?: string;
+  onReport: (comment: FeedComment) => void;
+  onNavigate?: () => void;
+  /** "Add a comment" instead of "Add a comment for Chidi Okafor" (opened from a profile). */
+  isFromProfile?: boolean;
+  /** Hides the "Comments 8" header (the post page has its own). */
+  hasHeader?: boolean;
+  className?: string;
+};
+
+/** Top-level comments as you see them: yours added, deleted, reported or blocked ones gone. */
+export function useThreadComments(post: FeedPost): FeedComment[] {
+  const visible = useVisibleComments(post.id, post.comments);
+  const reported = useFeedStore((state) => state.reported);
+  const blocked = useFeedStore((state) => state.blocked);
+  return visible.filter(
+    (entry) => !reported[commentKey(post.id, entry.id)] && !blocked[entry.authorId],
+  );
+}
+
+/** "Comments 8" counts the post's comments plus the ones you added in this visit. */
+export function useCommentCount(post: FeedPost): number {
+  const added = useFeedStore((state) => state.addedComments);
+  const deleted = useFeedStore((state) => state.deletedComments);
+  if (post.areCommentsOff) return 0;
+  const yours = Object.entries(added)
+    .filter(([key]) => key === post.id || key.startsWith(`${post.id}#replies#`))
+    .flatMap(([, list]) => list)
+    .filter((entry) => !deleted[entry.id]).length;
+  return post.commentCount + yours;
+}
+
+function PanelState({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="flex flex-1 animate-fade-in flex-col items-center justify-center gap-2 px-8 py-12 text-center">
+      <span
+        aria-hidden
+        className="mb-2 grid size-14 place-items-center rounded-full border-2 border-fg text-fg"
+      >
+        <ShellIcon name="comment" size={24} />
+      </span>
+      <p className="text-body-md font-semibold text-fg">{title}</p>
+      <p className="max-w-[300px] text-body-sm text-fg-secondary">{body}</p>
+    </div>
+  );
+}
+
+/**
+ * Comments (design post viewer, comments open): a "Comments 8" header with X, the list
+ * with replies, and "Add a comment for Chidi Okafor" at the bottom. Empty: "No comments
+ * yet". Turned off: the speech bubble and "Comments are turned off", with no field.
+ */
+export function CommentsPanel({
+  post,
+  onClose,
+  titleId,
+  onReport,
+  onNavigate,
+  isFromProfile,
+  hasHeader = true,
+  className,
+}: CommentsPanelProps) {
+  const t = useTranslations('Feed.Comments');
+  const comments = useThreadComments(post);
+  const count = useCommentCount(post);
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const [justPosted, setJustPosted] = useState<ReadonlySet<string>>(new Set());
+  const author = feedPerson(post.authorId);
+  const isMine = post.authorId === ME_ID;
+
+  let body;
+  if (post.areCommentsOff) {
+    body = <PanelState title={t('offTitle')} body={isMine ? t('offBodyYours') : t('offBody')} />;
+  } else if (comments.length === 0) {
+    body = <PanelState title={t('emptyTitle')} body={t('emptyBody')} />;
+  } else {
+    body = (
+      <ul aria-label={t('list', { name: author.name })} className="flex flex-col gap-5 px-4 py-4">
+        {comments.map((comment) => (
+          <CommentItem
+            key={comment.id}
+            comment={comment}
+            postId={post.id}
+            openThreadIds={justPosted}
+            onReply={(entry) =>
+              setReplyTo({ commentId: entry.id, name: feedPerson(entry.authorId).name })
+            }
+            onReport={onReport}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby={hasHeader ? titleId : undefined}
+      className={cn('flex min-h-0 flex-col', className)}
+    >
+      {hasHeader ? (
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
+          <h2 id={titleId} className="flex-1 text-body-md font-semibold text-fg">
+            {t('title')}{' '}
+            <span className="ml-1 font-normal text-fg-tertiary tabular-nums">{count}</span>
+          </h2>
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('close')}
+              className="grid size-9 cursor-pointer place-items-center rounded-lg text-icon-strong hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              <ShellIcon name="x" size={18} />
+            </button>
+          ) : null}
+        </header>
+      ) : null}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">{body}</div>
+      {post.areCommentsOff ? null : (
+        <CommentComposer
+          postId={post.id}
+          authorName={isFromProfile ? undefined : author.name}
+          replyTo={replyTo}
+          onCancelReply={() => setReplyTo(null)}
+          onPosted={(id) => setJustPosted((ids) => new Set([...ids, id]))}
+          className="shrink-0 border-t border-line"
+        />
+      )}
+    </section>
+  );
+}

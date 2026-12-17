@@ -14,6 +14,7 @@ import { SessionsSync } from '@/features/sessions/components/sessions-sync';
 
 import { messagesKeys } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
+import { withNewChat, withSharedPost } from '../lib/sample-feed-messages';
 import {
   parsePreview,
   SAMPLE_CONVERSATIONS,
@@ -33,6 +34,8 @@ function conversationsFor(preview: MessagesPreview) {
   if (preview === 'empty') return [];
   if (preview === 'failed') return withFailedMessage(SAMPLE_CONVERSATIONS);
   if (preview === 'invite') return withInvite(SAMPLE_CONVERSATIONS);
+  if (preview === 'sharedPost') return withSharedPost(SAMPLE_CONVERSATIONS);
+  if (preview === 'newChat') return withNewChat(SAMPLE_CONVERSATIONS);
   return SAMPLE_CONVERSATIONS;
 }
 

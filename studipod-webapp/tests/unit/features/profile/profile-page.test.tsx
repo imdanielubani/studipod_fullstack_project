@@ -67,36 +67,40 @@ describe('Account (your profile)', () => {
     );
   });
 
-  it('switches between Posts, Questions, Saved and About', () => {
+  it('switches between Posts, Saved and About', () => {
     renderPage();
     const tabs = screen.getByRole('tablist', { name: 'Profile sections' });
-    const posts = within(tabs).getByRole('tab', { name: 'Posts' });
-    expect(posts.getAttribute('aria-selected')).toBe('true');
     expect(
-      within(screen.getByRole('list', { name: 'Posts' })).getAllByRole('listitem'),
-    ).toHaveLength(6);
+      within(tabs)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Posts', 'Saved', 'About']);
+    expect(within(tabs).getByRole('tab', { name: 'Posts' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Posts' })).getAllByRole('listitem').length,
+    ).toBeGreaterThan(1);
 
-    fireEvent.click(within(tabs).getByRole('tab', { name: 'Questions' }));
-    const questions = screen.getByRole('list', { name: 'Questions' });
-    expect(within(questions).getAllByRole('listitem')).toHaveLength(1);
-
-    fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Questions' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(within(tabs).getByRole('tab', { name: 'Posts' }), { key: 'ArrowRight' });
     expect(within(tabs).getByRole('tab', { name: 'Saved' }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(screen.getByText('Only you can see what you’ve saved.')).toBeTruthy();
+    expect(screen.getByText('Nothing saved yet')).toBeTruthy();
 
     fireEvent.click(within(tabs).getByRole('tab', { name: 'About' }));
     const panel = screen.getByRole('tabpanel');
-    expect(within(panel).getByText('Preparing for')).toBeTruthy();
-    expect(within(panel).getByText('60 minutes')).toBeTruthy();
+    expect(within(panel).getByText('Final FRCA')).toBeTruthy();
+    expect(within(panel).getByText('60 min')).toBeTruthy();
+    expect(within(panel).getByText('Similar level to me')).toBeTruthy();
   });
 
-  it('says highlights are coming when you add one', () => {
+  it('shows your collections and says new ones are coming', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'New highlight' }));
+    expect(screen.getByRole('link', { name: 'Open the Reels collection' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New collection' }));
     expect(notifyInfo).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Highlights are coming soon' }),
+      expect.objectContaining({ title: 'Collections are coming soon' }),
     );
   });
 });

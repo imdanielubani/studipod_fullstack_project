@@ -1,0 +1,170 @@
+'use client';
+
+import Link from 'next/link';
+import { useFormatter, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
+
+import { ShellIcon, type ShellIconName } from '@/components/ui/icon';
+import { notify } from '@/components/ui/toast';
+import { settingsHref } from '@/features/settings/lib/sections';
+import { cn } from '@/lib/utilities/cn';
+import { useSessionStore } from '@/stores/session-store';
+
+import { POSTING_PAUSED_UNTIL } from './feed-home-sample';
+import type { PostingState } from './feed-preview';
+
+const LONG_DATE = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } as const;
+
+/** "Tue 22 Dec 2026", read in the viewer's language without commas. */
+export function useLongDate(): (iso: string) => string {
+  const format = useFormatter();
+  return (iso) => format.dateTime(new Date(`${iso}T12:00:00`), LONG_DATE).replaceAll(',', '');
+}
+
+/**
+ * What happens when you try to post while you can't: a short toast says why. Returns null
+ * while posting is open.
+ */
+export function usePostingGate(state: PostingState): (() => void) | null {
+  const t = useTranslations('Feed.Home');
+  const longDate = useLongDate();
+  if (state === 'allowed') return null;
+  return () => {
+    const content =
+      state === 'verifyEmail'
+        ? {
+            title: t('verify.blocked'),
+            description: t('verify.blockedBody'),
+            icon: 'mail' as const,
+          }
+        : state === 'paused'
+          ? {
+              title: t('paused.blocked'),
+              description: t('paused.blockedBody', { date: longDate(POSTING_PAUSED_UNTIL) }),
+            }
+          : {
+              title: t('offline.blocked'),
+              description: t('offline.blockedBody'),
+              icon: 'wifi-off' as const,
+            };
+    notify.info({ id: 'feed-posting-blocked', dismissLabel: t('dismiss'), ...content });
+  };
+}
+
+type NoticeProps = {
+  tone: 'info' | 'warning';
+  icon: ShellIconName;
+  title: string;
+  body: string;
+  action?: ReactNode;
+  className?: string;
+};
+
+/** A tinted notice card in the feed column (design "Alert/…"). */
+export function FeedNotice({ tone, icon, title, body, action, className }: NoticeProps) {
+  return (
+    <section
+      aria-label={title}
+      className={cn(
+        'flex animate-enter gap-3 border-y px-4 py-3.5 md:rounded-xl md:border',
+        tone === 'info' ? 'border-info-subtle bg-info-bg' : 'border-warning-subtle bg-warning-bg',
+        className,
+      )}
+    >
+      <ShellIcon
+        name={icon}
+        size={20}
+        className={cn('mt-0.5 shrink-0', tone === 'info' ? 'text-icon-brand' : 'text-icon-warning')}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-body-md font-medium text-fg">{title}</p>
+        <p className="text-[13px] leading-[18px] text-fg-secondary">{body}</p>
+      </div>
+      {action}
+    </section>
+  );
+}
+
+/** "Verify your email to post" with Resend email (design "Alert/Verify email"). */
+export function VerifyEmailNotice() {
+  const t = useTranslations('Feed.Home.verify');
+  const tHome = useTranslations('Feed.Home');
+  const email = useSessionStore((state) => state.session?.candidate.email ?? null);
+  const resend = () =>
+    notify.success({
+      id: 'feed-verify-resent',
+      title: t('resent'),
+      description: t('resentBody'),
+      dismissLabel: tHome('dismiss'),
+    });
+  return (
+    <FeedNotice
+      tone="info"
+      icon="mail"
+      title={t('title')}
+      body={email ? t('body', { email }) : t('bodyNoEmail')}
+      className="max-md:flex-wrap md:items-center"
+      action={
+        <button
+          type="button"
+          onClick={resend}
+          className="h-8 shrink-0 cursor-pointer rounded-lg border border-line-strong bg-surface px-3 text-caption font-medium text-fg transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97] max-md:ml-8"
+        >
+          {t('resend')}
+        </button>
+      }
+    />
+  );
+}
+
+/** "You can’t post until …" with Why? (design "Posting paused"); it takes the composer’s place. */
+export function PostingPausedNotice() {
+  const t = useTranslations('Feed.Home.paused');
+  const longDate = useLongDate();
+  return (
+    <FeedNotice
+      tone="warning"
+      icon="alert"
+      title={t('title', { date: longDate(POSTING_PAUSED_UNTIL) })}
+      body={t('body')}
+      className="max-md:flex-wrap md:rounded-2xl md:px-5 md:py-4"
+      action={
+        <Link
+          href={settingsHref('standing')}
+          aria-label={t('whyLabel')}
+          className="shrink-0 self-start rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:ml-8"
+        >
+          {t('why')}
+        </Link>
+      }
+    />
+  );
+}
+
+/** "Your post is waiting for review" above your post (design "Alert/Waiting for review"). */
+export function ReviewNotice() {
+  const t = useTranslations('Feed.Home.review');
+  return <FeedNotice tone="warning" icon="clock" title={t('title')} body={t('body')} />;
+}
+
+/** The offline banner over posts from your last visit (design "Banner/Offline"). */
+export function OfflineBanner({ text, short }: { text: string; short?: string }) {
+  return (
+    <div
+      role="status"
+      className="flex animate-fade-in items-center gap-3 border-b border-warning-subtle bg-warning-bg px-4 py-3 md:rounded-xl md:border"
+    >
+      <ShellIcon name="wifi-off" size={20} className="shrink-0 text-icon-warning" />
+      <p className="flex-1 text-[13px] leading-[18px] text-fg">
+        {short ? (
+          <>
+            <span className="md:hidden">{short}</span>
+            <span className="max-md:hidden">{text}</span>
+          </>
+        ) : (
+          text
+        )}
+      </p>
+    </div>
+  );
+}

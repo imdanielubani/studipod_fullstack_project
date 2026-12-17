@@ -60,6 +60,16 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.groups}/`)) {
     return { backHref: SHELL_ROUTES.groups, hasTabBar: false };
   }
+  // The Feed, its search and Suggested for you keep the tab bar; reels and a post open
+  // full-screen over it, with Back to the Feed. Other people's profiles keep the tab bar too.
+  if (pathname === SHELL_ROUTES.feed) return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  if (pathname === '/feed/search' || pathname === '/feed/suggested') {
+    return { backHref: SHELL_ROUTES.feed, hasTabBar: true };
+  }
+  if (pathname.startsWith(`${SHELL_ROUTES.feed}/`)) {
+    return { backHref: SHELL_ROUTES.feed, hasTabBar: false };
+  }
+  if (pathname.startsWith('/people/')) return { backHref: SHELL_ROUTES.feed, hasTabBar: true };
   // A conversation opens full-screen over Messages, its composer where the tab bar was.
   if (pathname.startsWith(`${SHELL_ROUTES.messages}/`)) {
     return { backHref: SHELL_ROUTES.messages, hasTabBar: false };

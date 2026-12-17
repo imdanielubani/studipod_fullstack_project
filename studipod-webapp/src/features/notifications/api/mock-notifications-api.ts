@@ -364,6 +364,68 @@ const EVENT_SEEDS: readonly Seed[] = [
   },
 ];
 
+/**
+ * Feed activity (design 20B · Feed, "Notifications (feed activity)"): comments, likes, a new
+ * follower (Follow sends a partner request), a reply, a mention and a removed post. Each
+ * opens the post, the person's profile or why the post was removed.
+ */
+const FEED_SEEDS: readonly Seed[] = [
+  {
+    type: 'feed.comment',
+    title: 'Chidi Okafor commented on your post',
+    body: '“Brilliant, saving this for Thursday.”',
+    href: '/feed/posts/post-me-notes',
+    isUnread: true,
+    actor: CHIDI,
+    agoMs: 12 * MINUTE_MS,
+  },
+  {
+    type: 'feed.like',
+    title: 'Sarah Kelly and 11 others liked your post',
+    body: 'Your oxygen cascade notes',
+    href: '/feed/posts/post-me-notes',
+    isUnread: true,
+    actor: SARAH,
+    agoMs: 60 * MINUTE_MS,
+  },
+  {
+    type: 'feed.follow',
+    title: 'Ifeoma Nwosu started following you',
+    body: 'Tap to see their profile',
+    href: '/people/ifeoma-nwosu',
+    isUnread: true,
+    actor: person('u-ifeoma', 'Ifeoma Nwosu'),
+    agoMs: 3 * HOUR_MS,
+  },
+  {
+    type: 'feed.mention',
+    title: 'Tunde Bakare mentioned you in a comment',
+    body: '“Have a look at this summary before Sunday.”',
+    href: '/feed/posts/post-chidi-ultrasound',
+    isUnread: false,
+    actor: person('u-tunde', 'Tunde Bakare'),
+    agoMs: 4 * HOUR_MS,
+  },
+  {
+    type: 'feed.reply',
+    title: 'Rahul Patel replied to your comment',
+    body: '“Same, the diagram helped me too.”',
+    href: '/feed/posts/post-ben-heart',
+    isUnread: false,
+    actor: RAHUL,
+    agoMs: 5 * HOUR_MS,
+  },
+  {
+    type: 'feed.post-removed',
+    title: 'Your post was removed',
+    body: 'An admin removed it. Tap to see why.',
+    href: '/feed?preview=removed',
+    isUnread: false,
+    actor: null,
+    agoMs: 3 * DAY_MS + 5 * HOUR_MS,
+  },
+];
+
 /** Older weekly reminders, so "Show older notifications" has more to load. */
 function olderReminders(count: number): Seed[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -379,7 +441,7 @@ function olderReminders(count: number): Seed[] {
 
 export function sampleNotifications(now = Date.now()): NotificationView[] {
   // Newest first; a stable sort keeps the order of seeds with the same age.
-  return [...SEEDS, ...SCHEDULED_SEEDS, ...EVENT_SEEDS, ...olderReminders(16)]
+  return [...SEEDS, ...SCHEDULED_SEEDS, ...EVENT_SEEDS, ...FEED_SEEDS, ...olderReminders(16)]
     .sort((a, b) => a.agoMs - b.agoMs)
     .map(({ agoMs, ...seed }, index) => ({
       ...seed,

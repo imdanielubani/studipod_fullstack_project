@@ -1,0 +1,214 @@
+'use client';
+
+import Image from 'next/image';
+import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
+
+import { cn } from '@/lib/utilities/cn';
+
+import { likeState, useFeedStore } from '../../lib/feed-store';
+import { useFeedUi } from '../../lib/feed-ui-store';
+import { feedPerson } from '../../lib/sample-feed';
+import type { FeedReel } from '../../lib/types';
+import { ReelCaption } from './reel-caption';
+import { PlayGlyph, RailButton, RailLike, SoundButton } from './reel-controls';
+import { durationMs } from './reel-data';
+import { useReelComments, useReelProgress } from './reel-hooks';
+
+type ReelSlideProps = {
+  reel: FeedReel;
+  index: number;
+  total: number;
+  isActive: boolean;
+  isPaused: boolean;
+  onTogglePause: () => void;
+  isPartner: boolean;
+  /** "No comments yet" preview: the sample comments are left out. */
+  hasNoSampleComments: boolean;
+  isCommentsOpen: boolean;
+  onOpenComments: () => void;
+  onOpenOptions: () => void;
+};
+
+/**
+ * One reel on the Reels page (design "Reels"). Phones: the still fills the screen,
+ * with the actions down the right over it. Tablet and desktop: a 9:16 card with rounded
+ * corners and the actions beside it. Tapping the reel pauses it (a big play button shows);
+ * the line at the top shows how far it has played.
+ */
+export function ReelSlide({
+  reel,
+  index,
+  total,
+  isActive,
+  isPaused,
+  onTogglePause,
+  isPartner,
+  hasNoSampleComments,
+  isCommentsOpen,
+  onOpenComments,
+  onOpenOptions,
+}: ReelSlideProps) {
+  const t = useTranslations('Feed.Reels');
+  const author = feedPerson(reel.authorId);
+  const barRef = useRef<HTMLSpanElement>(null);
+  // The sample reels loop, like a video set to repeat.
+  useReelProgress(barRef, {
+    durationMs: durationMs(reel.duration),
+    isActive,
+    isPlaying: !isPaused,
+    onEnd: () => undefined,
+  });
+
+  return (
+    <section
+      aria-label={`${t('reelOf', { index: index + 1, total })}, ${t('reelBy', { name: author.name })}`}
+      aria-hidden={!isActive || undefined}
+      inert={!isActive}
+      className="relative flex h-full snap-start snap-always justify-center md:items-center md:pb-4 lg:pb-[62px]"
+    >
+      <div className="relative flex h-full w-full items-end justify-center md:w-auto md:gap-4">
+        {/* Balances the actions on the right so the reel stays centred. */}
+        <span
+          aria-hidden
+          className={cn('hidden w-12 shrink-0 md:block', isCommentsOpen && 'lg:hidden')}
+        />
+        <div className="relative h-full w-full overflow-hidden bg-[#1e293b] md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl">
+          <Image
+            src={reel.poster}
+            alt={reel.alt}
+            fill
+            sizes="(min-width: 768px) 600px, 100vw"
+            priority={index === 0}
+            className="object-cover"
+          />
+          <button
+            type="button"
+            aria-label={isPaused ? t('play') : t('pause')}
+            aria-pressed={isPaused}
+            onClick={onTogglePause}
+            className="absolute inset-0 cursor-pointer focus-visible:shadow-[inset_0_0_0_3px_rgb(255_255_255/0.7)] focus-visible:outline-none"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/70 via-black/30 to-transparent"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-3 top-[62px] h-0.5 overflow-hidden rounded-full bg-white/30 md:top-2.5"
+          >
+            <span
+              ref={barRef}
+              className="block h-full origin-left scale-x-0 rounded-full bg-white"
+            />
+          </span>
+          {isPaused ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 grid animate-fade-in place-items-center bg-black/30"
+            >
+              <span className="grid size-16 animate-pop place-items-center rounded-full bg-black/60">
+                <PlayGlyph size="lg" />
+              </span>
+            </span>
+          ) : null}
+          <SoundButton className="absolute top-6 right-3 hidden md:grid" />
+          <ReelCaption
+            reel={reel}
+            isPartner={isPartner}
+            className="absolute inset-x-0 bottom-0 pr-[72px] pb-4 pl-4 md:pr-4"
+          />
+          <ReelRail
+            reel={reel}
+            hasNoSampleComments={hasNoSampleComments}
+            onOpenComments={onOpenComments}
+            onOpenOptions={onOpenOptions}
+            className="absolute right-2 bottom-4 md:hidden"
+          />
+        </div>
+        <ReelRail
+          reel={reel}
+          hasNoSampleComments={hasNoSampleComments}
+          onOpenComments={onOpenComments}
+          onOpenOptions={onOpenOptions}
+          hasThumbnail={!isPartner}
+          className="hidden w-12 shrink-0 md:flex"
+        />
+      </div>
+    </section>
+  );
+}
+
+type ReelRailProps = {
+  reel: FeedReel;
+  hasNoSampleComments: boolean;
+  onOpenComments: () => void;
+  onOpenOptions: () => void;
+  /** The reel's small cover at the bottom (Reels list, tablet and desktop). */
+  hasThumbnail?: boolean;
+  className?: string;
+};
+
+/** Like, Comments, Send, Save and ⋯ (design "Reel/Like", "Reel/Save"), stacked. */
+function ReelRail({
+  reel,
+  hasNoSampleComments,
+  onOpenComments,
+  onOpenOptions,
+  hasThumbnail,
+  className,
+}: ReelRailProps) {
+  const t = useTranslations('Feed.Reels');
+  const likes = useFeedStore((state) => state.likes);
+  const toggleLike = useFeedStore((state) => state.toggleLike);
+  const isSaved = useFeedStore((state) => !!state.saved[reel.id]);
+  const toggleSave = useFeedStore((state) => state.toggleSave);
+  const open = useFeedUi((state) => state.open);
+  const { isLiked, count } = likeState(likes, reel.id, reel.likeCount);
+  const { total } = useReelComments(reel, hasNoSampleComments);
+  const author = feedPerson(reel.authorId);
+
+  return (
+    <div className={cn('flex-col items-center gap-4 md:gap-3.5', className)}>
+      <RailLike isLiked={isLiked} count={count} onToggle={() => toggleLike(reel.id, isLiked)} />
+      <RailButton
+        icon="comment"
+        count={total}
+        label={t('comments', { count: total })}
+        hasPopup="dialog"
+        onClick={onOpenComments}
+      />
+      <RailButton
+        icon="send"
+        count={reel.shareCount}
+        label={t('send', { count: reel.shareCount })}
+        hasPopup="dialog"
+        onClick={() => open({ kind: 'share', target: { type: 'reel', id: reel.id } })}
+      />
+      <RailButton
+        icon={isSaved ? 'bookmark-filled' : 'bookmark'}
+        label={isSaved ? t('unsave') : t('save')}
+        isPressed={isSaved}
+        onClick={() => toggleSave(reel.id)}
+      />
+      <RailButton
+        icon="more"
+        label={t('options', { name: author.name })}
+        hasPopup="dialog"
+        onClick={onOpenOptions}
+      />
+      {hasThumbnail ? (
+        <span
+          aria-hidden
+          className="relative mt-1 size-8 overflow-hidden rounded-lg border-2 border-white/80"
+        >
+          <Image src={reel.poster} alt="" fill sizes="32px" className="object-cover" />
+        </span>
+      ) : null}
+    </div>
+  );
+}

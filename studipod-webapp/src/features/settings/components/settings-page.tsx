@@ -12,12 +12,12 @@ import { settingsHref, type SettingsSection, type TermsDocument } from '../lib/s
 import { SettingsHomeView } from './home/settings-home';
 import { PhoneTitle } from './settings-frame';
 import { SettingsSkeleton } from './settings-ui';
-import { BlockedUsers } from './sections/blocked-users';
 import { ConnectedAccounts } from './sections/connected-accounts';
 import { DeleteAccount } from './sections/delete-account';
 import { DownloadData } from './sections/download-data';
 import { LanguageSettings } from './sections/language-settings';
 import { LocationSettings } from './sections/location-settings';
+import { MutedAndBlocked } from './sections/muted-and-blocked';
 import { PersonalInformation } from './sections/personal-information';
 import { PrivacySettings } from './sections/privacy-settings';
 import { ProfileSettings } from './sections/profile-settings';
@@ -36,7 +36,7 @@ const SECTIONS: Record<SettingsSection, (props: SectionProps) => React.ReactNode
   notifications: NotificationPreferences,
   language: LanguageSettings,
   privacy: PrivacySettings,
-  blocked: BlockedUsers,
+  blocked: MutedAndBlocked,
   plan: PlanBilling,
   data: DownloadData,
   delete: DeleteAccount,
@@ -68,10 +68,11 @@ export function SettingsSectionPage({
   section: SettingsSection;
   preview: SettingsPreview;
 }) {
-  const t = useTranslations('Settings.Nav.items');
+  const t = useTranslations('Settings.Nav');
+  const title = section === 'blocked' ? t('pageTitles.blocked') : t(`items.${section}`);
   return (
     <>
-      <PhoneTitle title={t(section)} backHref={SHELL_ROUTES.settings} />
+      <PhoneTitle title={title} backHref={SHELL_ROUTES.settings} />
       <SectionBody section={section} preview={preview} />
     </>
   );

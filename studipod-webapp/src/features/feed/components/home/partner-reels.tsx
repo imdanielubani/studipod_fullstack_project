@@ -1,0 +1,172 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+
+import { ShellIcon } from '@/components/ui/icon';
+import { cn } from '@/lib/utilities/cn';
+
+import { useFeedStore } from '../../lib/feed-store';
+import { FEED_ROUTES, partnerReelsHref } from '../../lib/feed-routes';
+import { useFeedUi } from '../../lib/feed-ui-store';
+import { FEED_REELS, feedPerson, ME_ID } from '../../lib/sample-feed';
+import type { FeedReel } from '../../lib/types';
+import { FeedAvatar } from '../feed-avatar';
+
+const TILE =
+  'relative h-[150px] w-24 shrink-0 snap-start overflow-hidden rounded-[14px] transition-transform duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97]';
+
+type YourReelTileProps = {
+  /** Posting is paused or needs a verified email: the plus fades and the tile explains why. */
+  isBlocked: boolean;
+  onBlocked: () => void;
+};
+
+/** "Your reel": opens New reel. */
+function YourReelTile({ isBlocked, onBlocked }: YourReelTileProps) {
+  const t = useTranslations('Feed.Home.reels');
+  const open = useFeedUi((state) => state.open);
+  const me = feedPerson(ME_ID);
+  return (
+    <li className="shrink-0 snap-start">
+      <button
+        type="button"
+        aria-label={t('yourReelLabel')}
+        aria-haspopup="dialog"
+        aria-disabled={isBlocked || undefined}
+        onClick={() => (isBlocked ? onBlocked() : open({ kind: 'composer', mode: 'reel' }))}
+        className={cn(TILE, 'block cursor-pointer border border-line bg-subtle hover:bg-line/40')}
+      >
+        <span className="absolute top-[35px] left-1/2 size-[38px] -translate-x-1/2">
+          <FeedAvatar person={me} size={32} className="absolute top-[3px] left-[3px]" />
+          <span
+            aria-hidden
+            className={cn(
+              'absolute top-[22px] left-[22px] grid size-[18px] place-items-center rounded-full border-2 border-white bg-action-primary text-white',
+              isBlocked && 'opacity-40',
+            )}
+          >
+            <ShellIcon name="plus" size={12} />
+          </span>
+        </span>
+        <span className="absolute inset-x-2 top-[125px] truncate text-center text-caption text-fg">
+          {t('yourReel')}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** A partner's latest reel: a blue outline while it's new, a light tint once watched. */
+function PartnerTile({ reel, isSeen }: { reel: FeedReel; isSeen: boolean }) {
+  const t = useTranslations('Feed.Home.reels');
+  const author = feedPerson(reel.authorId);
+  const isNew = !isSeen;
+  return (
+    <li className="shrink-0 snap-start">
+      <Link
+        href={partnerReelsHref(author.id)}
+        aria-label={
+          isNew ? t('watchNew', { name: author.name }) : t('watch', { name: author.name })
+        }
+        className={cn(TILE, 'group block')}
+      >
+        <Image
+          src={reel.poster}
+          alt=""
+          fill
+          sizes="96px"
+          className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-[70px] bg-linear-to-b from-black/0 to-black/65"
+        />
+        {isSeen ? <span aria-hidden className="absolute inset-0 bg-white/35" /> : null}
+        <span
+          aria-hidden
+          className={cn(
+            'absolute top-[5px] left-[5px] grid size-[38px] place-items-center rounded-full border-2',
+            isNew ? 'border-[#3b82f6]' : 'top-2 left-2 border-[#cbd5e1]',
+          )}
+        >
+          <FeedAvatar person={author} size={32} />
+        </span>
+        {/* The blue outline sits over the photo, inside the card's rounded edge. */}
+        {isNew ? (
+          <span
+            aria-hidden
+            className="absolute inset-0 rounded-[14px] border-3 border-action-primary"
+          />
+        ) : null}
+        <span
+          aria-hidden
+          className="absolute inset-x-2 bottom-[11px] truncate text-left text-caption text-white"
+        >
+          {author.name}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+type PartnerReelsProps = {
+  isPostingBlocked: boolean;
+  onPostingBlocked: () => void;
+};
+
+/**
+ * Partner reels (design "Feed / Partner reels"): Your reel, then each partner's latest reel,
+ * new ones first with a blue outline. The row scrolls sideways and snaps to each card; every
+ * card is a real link or button, so Tab walks along it. Phones show the title and the line
+ * under it only; "4 new" and "Watch all reels" join them from tablet up.
+ */
+export function PartnerReels({ isPostingBlocked, onPostingBlocked }: PartnerReelsProps) {
+  const t = useTranslations('Feed.Home.reels');
+  const seen = useFeedStore((state) => state.seenReels);
+  const blocked = useFeedStore((state) => state.blocked);
+  const muted = useFeedStore((state) => state.muted);
+  const reels = FEED_REELS.filter((reel) => !blocked[reel.authorId] && !muted[reel.authorId]);
+  const unseen = reels.filter((reel) => !seen[reel.id]);
+  const ordered = [...unseen, ...reels.filter((reel) => seen[reel.id])];
+
+  return (
+    <section
+      aria-labelledby="partner-reels-title"
+      className="flex flex-col gap-3 border-b border-line bg-surface py-4 md:rounded-2xl md:border md:p-4"
+    >
+      <div className="flex items-center gap-3 px-4 md:px-0">
+        <h2
+          id="partner-reels-title"
+          className="flex-1 text-body-sm text-fg-secondary md:text-body-md md:font-medium md:text-fg"
+        >
+          {t('title')}
+        </h2>
+        {unseen.length > 0 ? (
+          <span className="text-caption text-fg-secondary max-md:hidden">
+            {t('newCount', { count: unseen.length })}
+          </span>
+        ) : null}
+        <Link
+          href={FEED_ROUTES.partnerReels}
+          className="rounded-sm text-[13px] leading-[18px] font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:hidden"
+        >
+          {t('watchAll')}
+        </Link>
+      </div>
+      <p className="px-4 text-body-sm text-fg-secondary md:px-0 md:text-caption">
+        {t('description')}
+      </p>
+      <ul
+        aria-label={t('listLabel')}
+        className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto overscroll-x-contain px-4 md:scroll-px-0 md:px-0"
+      >
+        <YourReelTile isBlocked={isPostingBlocked} onBlocked={onPostingBlocked} />
+        {ordered.map((reel) => (
+          <PartnerTile key={reel.id} reel={reel} isSeen={!!seen[reel.id]} />
+        ))}
+      </ul>
+    </section>
+  );
+}

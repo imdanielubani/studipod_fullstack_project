@@ -7,6 +7,7 @@ import type { ShellIconName } from '../components/shell-icon';
 /** Every destination the shell links to. Screens not built yet open the in-shell "Page not found". */
 export const SHELL_ROUTES = {
   home: ROUTES.home,
+  feed: '/feed' as Route,
   partners: '/partners' as Route,
   sessions: '/sessions' as Route,
   calendar: '/calendar' as Route,
@@ -35,6 +36,7 @@ export function newSessionHref(partnerId?: string | null): Route {
 
 export type NavId =
   | 'home'
+  | 'feed'
   | 'partners'
   | 'sessions'
   | 'calendar'
@@ -84,6 +86,7 @@ export const MAIN_GROUP: NavGroup = {
   hasHeading: true,
   items: [
     item('home', 'home'),
+    item('feed', 'feed'),
     item('partners', 'search-user'),
     item('sessions', 'video', 'sessionRequests'),
     item('calendar', 'calendar'),
@@ -120,13 +123,14 @@ export function isNavItemActive(pathname: string, navItem: NavItem): boolean {
   );
 }
 
-export type TabItem = NavItem & { id: 'home' | 'partners' | 'sessions' | 'messages' };
+export type TabItem = NavItem & { id: 'home' | 'partners' | 'sessions' | 'feed' | 'messages' };
 
-/** Phones: five tabs; "More" opens a sheet with everything else. */
+/** Phones: Home, Partners, Sessions, Feed and Messages; "More" opens a sheet with everything else. */
 export const TAB_ITEMS: readonly TabItem[] = [
   { ...item('home', 'home'), id: 'home' },
   { ...item('partners', 'search-user'), id: 'partners' },
   { ...item('sessions', 'video'), id: 'sessions' },
+  { ...item('feed', 'feed'), id: 'feed' },
   { ...item('messages', 'message', 'unreadMessages'), id: 'messages' },
 ];
 

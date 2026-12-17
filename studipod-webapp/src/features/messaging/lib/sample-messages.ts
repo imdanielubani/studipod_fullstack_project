@@ -19,6 +19,8 @@ export const MESSAGES_PREVIEWS = [
   'error',
   'empty',
   'failed',
+  'sharedPost',
+  'newChat',
 ] as const;
 export type MessagesPreview = (typeof MESSAGES_PREVIEWS)[number];
 
@@ -237,6 +239,9 @@ export type QuotedItem = {
   isDeleted?: boolean;
 };
 
+/** A Feed post shared in a message (its card opens the post). */
+export type SharedPostRef = { postId: string };
+
 /** One emoji on a message: how many chose it, and whether you did. */
 export type Reaction = { emoji: string; count: number; isMine: boolean };
 
@@ -274,6 +279,8 @@ export type ThreadItem =
       isPending?: boolean;
       /** Group chats: you blocked the sender, so it shows collapsed until you choose Show. */
       isFromBlocked?: boolean;
+      /** Sample: a Feed post shared with the message, shown as a card above the words. */
+      sharedPost?: SharedPostRef;
     }
   | {
       kind: 'invite';
@@ -379,6 +386,11 @@ export type Conversation = {
   isLoaded?: boolean;
   /** Live: older messages than the thread shows can be loaded. */
   hasOlder?: boolean;
+  /**
+   * Sample: a chat just started from the Feed with someone who isn't a new partner, so the
+   * empty thread says where the conversation starts instead of offering first messages.
+   */
+  isFreshChat?: boolean;
 };
 
 const TODAY = { kind: 'date', label: 'Today', shortLabel: 'Today' } as const;

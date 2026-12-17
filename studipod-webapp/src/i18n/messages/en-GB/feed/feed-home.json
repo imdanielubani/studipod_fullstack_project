@@ -1,0 +1,107 @@
+{
+  "Home": {
+    "search": "Search the Feed",
+    "back": "Back to home",
+    "reels": {
+      "title": "Partner reels",
+      "newCount": "{count} new",
+      "watchAll": "Watch all reels",
+      "description": "Short videos from your study partners. A blue outline means something new. Tap a card to watch, then swipe to the next partner.",
+      "yourReel": "Your reel",
+      "yourReelLabel": "Create your reel",
+      "watch": "Watch {name}’s reels",
+      "watchNew": "Watch {name}’s reels, new",
+      "listLabel": "Reels from your study partners"
+    },
+    "composer": {
+      "placeholder": "Share a photo or video with {exam} candidates",
+      "placeholderShort": "Share something with {exam}",
+      "label": "Create a post for {exam} candidates"
+    },
+    "posts": "Posts",
+    "newPosts": "{count, plural, one {# new post} other {# new posts}}",
+    "newPostsLabel": "Show {count, plural, one {# new post} other {# new posts}}",
+    "loadingMore": "Loading more posts",
+    "end": {
+      "title": "You’ve seen everything",
+      "body": "That’s every post from the last 30 days. Follow more people preparing for your exams to see more.",
+      "findPeople": "Find people to follow",
+      "backToTop": "Back to top"
+    },
+    "review": {
+      "title": "Your post is waiting for review",
+      "body": "Only you can see it until a moderator checks it, usually within a few hours. We’ll let you know when it’s live."
+    },
+    "removedInline": {
+      "title": "Your post was removed",
+      "body": "It broke the StudiPod rules, so only you can see this.",
+      "seeWhy": "See why"
+    },
+    "verify": {
+      "title": "Verify your email to post",
+      "body": "We sent a link to {email}. You can still read, like and comment while you wait.",
+      "bodyNoEmail": "We sent you a link by email. You can still read, like and comment while you wait.",
+      "resend": "Resend email",
+      "resent": "We sent you a new link",
+      "resentBody": "Open it on this device to start posting.",
+      "blocked": "Verify your email to post",
+      "blockedBody": "Open the link we sent you, then come back to share."
+    },
+    "paused": {
+      "title": "You can’t post until {date}",
+      "body": "An admin paused your posting after your post broke the StudiPod rules. You can still read and like posts.",
+      "why": "Why?",
+      "whyLabel": "Why can’t I post?",
+      "blocked": "You can’t post right now",
+      "blockedBody": "Your posting is paused until {date}."
+    },
+    "offline": {
+      "banner": "You’re offline. You’re seeing posts from your last visit. Liking, commenting and posting come back when you reconnect.",
+      "bannerShort": "You’re offline. Showing posts from your last visit.",
+      "blocked": "You’re offline",
+      "blockedBody": "Posting comes back when you reconnect."
+    },
+    "dismiss": "Dismiss"
+  },
+  "Quick": {
+    "open": "Quick actions",
+    "close": "Close quick actions",
+    "menuLabel": "Quick actions",
+    "createPost": "Create post",
+    "createReel": "Create reel",
+    "watchReels": "Watch reels",
+    "suggested": "Suggested for you",
+    "myProfile": "My profile"
+  },
+  "States": {
+    "loading": "Loading the Feed",
+    "errorTitle": "We couldn’t load the feed",
+    "errorBody": "Check your connection and try again. Your drafts and saved posts are safe.",
+    "tryAgain": "Try again",
+    "notAvailableTitle": "This post isn’t available",
+    "notAvailableBody": "It may have been deleted, or its author changed who can see it.",
+    "backToFeed": "Back to feed",
+    "removedBar": "Post removed",
+    "removedTitle": "Your post was removed",
+    "removedBody": "An admin removed your post on {date} because it broke the StudiPod rules. Only you can see this page.",
+    "reason": "Reason",
+    "yourPost": "Your post",
+    "contactSupport": "Contact support"
+  },
+  "Empty": {
+    "noPostsTitle": "No posts for {exam} yet",
+    "noPostsBody": "Be the first to share something with {exam} candidates: a photo or video from your last session.",
+    "writeFirst": "Write the first post",
+    "caughtUpTitle": "You’re all caught up",
+    "caughtUpBody": "Your study partners and the people you follow haven’t posted in the last 7 days. Follow more people preparing for your exams to see more here.",
+    "findPeople": "Find people to follow",
+    "noExamTitle": "Add an exam to see its feed",
+    "noExamBody": "The feed shows posts from candidates preparing for the same exams as you. Add one from the Exam directory to join in.",
+    "openDirectory": "Open Exam directory",
+    "addExam": "Add exam",
+    "offlineBanner": "No connection. We’ll keep trying in the background.",
+    "offlineTitle": "You’re offline",
+    "offlineBody": "Posts will show here when you reconnect. Nothing from your last visit is saved on this device.",
+    "tryAgain": "Try again"
+  }
+}

@@ -1,0 +1,227 @@
+'use client';
+
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+
+import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import { cn } from '@/lib/utilities/cn';
+
+import { FEED_ROUTES } from '../../lib/feed-routes';
+import { useFeedStore } from '../../lib/feed-store';
+import {
+  SEARCH_PANEL_ID,
+  searchFeed,
+  searchTabId,
+  SEARCH_TABS,
+  type SearchTab,
+} from './people-logic';
+import { RecentSearches } from './search-recent';
+import { NoResults, SearchResultsPanel } from './search-results';
+
+type FeedSearchProps = { initialQuery: string; initialTab: SearchTab };
+
+/** Keeps the search in the address (so Back and a shared link return to it) without a reload. */
+function writeUrl(query: string, tab: SearchTab) {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set('q', query);
+  if (tab !== 'top') params.set('tab', tab);
+  const search = params.toString();
+  window.history.replaceState(
+    null,
+    '',
+    search ? `${FEED_ROUTES.search}?${search}` : FEED_ROUTES.search,
+  );
+}
+
+/**
+ * Feed search (design 20B · Feed, "Search and people"): results as you type, on Top, People
+ * and Posts tabs; nothing typed shows your recent searches. Matches stand out in captions.
+ */
+export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
+  const t = useTranslations('Feed.Search');
+  usePhonePageHeader({ title: t('title'), backHref: FEED_ROUTES.feed, hasTabBar: true });
+  const [query, setQuery] = useState(initialQuery);
+  const [tab, setTab] = useState<SearchTab>(initialTab);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const addRecentSearch = useFeedStore((state) => state.addRecentSearch);
+  const myPosts = useFeedStore((state) => state.myPosts);
+  const blocked = useFeedStore((state) => state.blocked);
+  const hidden = useFeedStore((state) => state.hidden);
+  const deleted = useFeedStore((state) => state.deleted);
+  const results = useMemo(
+    () => searchFeed({ query, myPosts, blocked, hidden, deleted }),
+    [query, myPosts, blocked, hidden, deleted],
+  );
+  const hasQuery = query.trim().length > 0;
+  const hasResults = results.people.length > 0 || results.posts.length > 0;
+
+  const change = (next: string, nextTab: SearchTab = tab) => {
+    setQuery(next);
+    setTab(nextTab);
+    writeUrl(next, nextTab);
+  };
+  const searchFor = (term: string) => {
+    change(term, 'top');
+    addRecentSearch(term);
+    inputRef.current?.focus();
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4 pb-8 md:gap-5">
+      <Link
+        href={FEED_ROUTES.feed}
+        className="hidden w-fit items-center gap-1.5 rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none md:flex"
+      >
+        <ShellIcon name="chev-left" size={16} />
+        {t('back')}
+      </Link>
+      <h1 className="sr-only">{t('title')}</h1>
+      <SearchField
+        inputRef={inputRef}
+        query={query}
+        onChange={(next) => change(next)}
+        onSubmit={() => addRecentSearch(query)}
+      />
+      {hasQuery ? (
+        <>
+          <SearchTabs value={tab} onChange={(next) => change(query, next)} />
+          <p aria-live="polite" className="sr-only">
+            {t('results', { people: results.people.length, posts: results.posts.length })}
+          </p>
+          {hasResults ? (
+            <SearchResultsPanel
+              key={tab}
+              tab={tab}
+              query={query}
+              results={results}
+              onSeeAllPeople={() => change(query, 'people')}
+              onOpenResult={() => addRecentSearch(query)}
+            />
+          ) : (
+            <NoResults query={query} onSearch={searchFor} />
+          )}
+        </>
+      ) : (
+        <RecentSearches onSearch={searchFor} />
+      )}
+    </div>
+  );
+}
+
+type SearchFieldProps = {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  query: string;
+  onChange: (query: string) => void;
+  onSubmit: () => void;
+};
+
+function SearchField({ inputRef, query, onChange, onSubmit }: SearchFieldProps) {
+  const t = useTranslations('Feed.Search');
+  const id = useId();
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+      className="relative"
+    >
+      <label htmlFor={id} className="sr-only">
+        {t('label')}
+      </label>
+      <ShellIcon
+        name="search"
+        size={20}
+        className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-icon-strong"
+      />
+      <input
+        ref={inputRef}
+        id={id}
+        type="search"
+        value={query}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={t('placeholder')}
+        autoComplete="off"
+        enterKeyHint="search"
+        className={cn(
+          'h-12 w-full rounded-xl border border-line bg-surface pr-12 pl-12 text-body-md text-fg placeholder:text-fg-tertiary',
+          'transition-[border-color,box-shadow] duration-150 ease-out [&::-webkit-search-cancel-button]:hidden',
+          'focus-visible:border-2 focus-visible:border-[#2563eb] focus-visible:pl-[47px] focus-visible:outline-none',
+        )}
+      />
+      {query ? (
+        <button
+          type="button"
+          onClick={() => {
+            onChange('');
+            inputRef.current?.focus();
+          }}
+          aria-label={t('clear')}
+          className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 animate-fade-in cursor-pointer place-items-center rounded-lg text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          <ShellIcon name="x" size={18} />
+        </button>
+      ) : null}
+    </form>
+  );
+}
+
+const MOVES: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+
+/** Top · People · Posts: an underlined row, the tabs sharing the row evenly on phones. */
+function SearchTabs({ value, onChange }: { value: SearchTab; onChange: (tab: SearchTab) => void }) {
+  const t = useTranslations('Feed.Search');
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = SEARCH_TABS.indexOf(value);
+    const move = MOVES[event.key];
+    let next: number | null = null;
+    if (move !== undefined) next = (index + move + SEARCH_TABS.length) % SEARCH_TABS.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = SEARCH_TABS.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    const tab = SEARCH_TABS[next] ?? 'top';
+    onChange(tab);
+    requestAnimationFrame(() => document.getElementById(searchTabId(tab))?.focus());
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label={t('tabsLabel')}
+      onKeyDown={onKeyDown}
+      className="-mx-4 flex border-b border-line md:mx-0 md:gap-6"
+    >
+      {SEARCH_TABS.map((tab) => {
+        const isSelected = tab === value;
+        return (
+          <button
+            key={tab}
+            id={searchTabId(tab)}
+            type="button"
+            role="tab"
+            aria-selected={isSelected}
+            aria-controls={SEARCH_PANEL_ID}
+            tabIndex={isSelected ? 0 : -1}
+            onClick={() => onChange(tab)}
+            className={cn(
+              'relative flex h-11 flex-1 cursor-pointer items-center justify-center text-body-md font-medium md:flex-none',
+              'transition-colors duration-200 ease-out focus-visible:shadow-focus focus-visible:outline-none',
+              isSelected ? 'text-fg' : 'text-fg-secondary hover:text-fg',
+            )}
+          >
+            {t(`tabs.${tab}`)}
+            {isSelected ? (
+              <span
+                aria-hidden
+                className="absolute inset-x-0 -bottom-px h-0.5 animate-fade-in rounded-full bg-link"
+              />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

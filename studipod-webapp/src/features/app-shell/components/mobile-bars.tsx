@@ -150,7 +150,7 @@ type TabBarProps = {
 
 /**
  * Phone tab bar (design "Tab Bar", 64px plus the home-indicator inset): Home, Partners,
- * Sessions, Messages and More. The active tab is blue with a 32×3 bar on its top edge,
+ * Sessions, Feed, Messages and More. The active tab is blue with a 32×3 bar on its top edge,
  * which grows in from the centre when the tab becomes active.
  */
 export function TabBar({ data, isMoreOpen, onOpenMore }: TabBarProps) {

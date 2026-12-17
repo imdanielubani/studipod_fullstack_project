@@ -9,6 +9,7 @@
       "label": "Main navigation",
       "withCount": "{label}, {count}",
       "home": "Home",
+      "feed": "Feed",
       "partners": "Find partners",
       "sessions": "Sessions",
       "calendar": "Calendar",
@@ -90,6 +91,7 @@
       "home": "Home",
       "partners": "Partners",
       "sessions": "Sessions",
+      "feed": "Feed",
       "messages": "Messages",
       "more": "More"
     },

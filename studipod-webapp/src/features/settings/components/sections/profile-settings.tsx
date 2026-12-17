@@ -33,6 +33,12 @@ import {
   toOptions,
 } from './profile-fields';
 import { useReturnToProfile } from '../../hooks/use-return-to-profile';
+import {
+  IdentityFields,
+  ProfileShowsCard,
+  StudyDetailsHeading,
+  ViewProfileLink,
+} from './profile-extras';
 import { ProfilePhoto } from './profile-photo';
 import { LiveProfileSettings } from './profile-settings-live';
 
@@ -111,7 +117,12 @@ function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
         <CompletionCard percent={percent} onAddPhoto={() => photoInputRef.current?.click()} />
       )}
 
-      <SettingsCard title={t('title')} subtitle={t('subtitle')} titleId={titleId}>
+      <SettingsCard
+        title={t('title')}
+        subtitle={t('subtitle')}
+        titleId={titleId}
+        aside={<ViewProfileLink />}
+      >
         <ProfilePhoto
           photoUrl={saved.photoUrl}
           initials={initials}
@@ -126,6 +137,10 @@ function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
           onSubmit={submit}
           className="flex flex-col gap-4 border-t border-line pt-4 md:gap-5 md:pt-5"
         >
+          <IdentityFields />
+          <AboutField value={draft.about} onChange={(about) => set('about', about)} />
+          <StudyDetailsHeading />
+
           <div className="flex flex-col gap-4 @md:flex-row">
             <SelectField
               appearance="outline"
@@ -186,8 +201,6 @@ function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
             <ExamField label={examLabel()} />
           </div>
 
-          <AboutField value={draft.about} onChange={(about) => set('about', about)} />
-
           <SessionLengthField
             minutes={draft.sessionLength}
             isCustom={draft.isCustomLength}
@@ -226,6 +239,8 @@ function SampleProfileSettings({ preview }: { preview: SettingsPreview }) {
           />
         </form>
       </SettingsCard>
+
+      <ProfileShowsCard />
 
       <CustomLengthDialog
         open={isCustomOpen}

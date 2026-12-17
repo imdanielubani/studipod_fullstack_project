@@ -13,6 +13,7 @@
       "requests": "Requests",
       "sessions": "Sessions",
       "messages": "Messages",
+      "feed": "Feed",
       "account": "Account"
     },
     "unreadCount": "{count} unread",
@@ -22,8 +23,11 @@
       "requests": "No requests waiting for you.",
       "sessions": "No session updates yet.",
       "messages": "No message notifications yet.",
-      "account": "Nothing about your account."
+      "account": "Nothing about your account.",
+      "feed": "No feed activity yet."
     },
+    "feedEmptyTitle": "No feed activity yet",
+    "feedEmptyBody": "Likes, comments, replies and new followers on your posts will show here.",
     "emptyTitle": "You’re all caught up",
     "emptyBody": "New messages, requests and reminders will show here.",
     "errorTitle": "We couldn’t load your notifications",
@@ -55,6 +59,7 @@
       "reminders": "Reminder",
       "account": "Account",
       "announcements": "StudiPod",
+      "feed": "Feed",
       "other": "StudiPod"
     },
     "allReadTitle": "All caught up",

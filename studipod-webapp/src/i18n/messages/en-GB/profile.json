@@ -39,6 +39,11 @@
     "savedNote": "Only you can see what you’ve saved.",
     "emptyQuestions": "No questions yet",
     "emptyQuestionsBody": "Questions you ask the community will show here.",
+    "noPostsTitle": "Share your first post",
+    "noPostsBody": "Share a photo or video from your studying. It will show here and in the feed.",
+    "writePost": "Write a post",
+    "savedEmptyTitle": "Nothing saved yet",
+    "savedEmptyBody": "Tap the bookmark on any post or reel to keep it here. Only you can see what you save.",
     "about": {
       "profession": "Profession",
       "exam": "Preparing for",

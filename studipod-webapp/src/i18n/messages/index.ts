@@ -6,6 +6,13 @@ import billing from './en-GB/billing.json';
 import calendar from './en-GB/calendar.json';
 import examDirectory from './en-GB/exam-directory.json';
 import exams from './en-GB/exams.json';
+import feedComposer from './en-GB/feed/feed-composer.json';
+import feedCore from './en-GB/feed/feed-core.json';
+import feedHome from './en-GB/feed/feed-home.json';
+import feedPeople from './en-GB/feed/feed-people.json';
+import feedPost from './en-GB/feed/feed-post.json';
+import feedProfile from './en-GB/feed/feed-profile.json';
+import feedReels from './en-GB/feed/feed-reels.json';
 import feedback from './en-GB/feedback.json';
 import groups from './en-GB/groups.json';
 import help from './en-GB/help.json';
@@ -34,7 +41,9 @@ import sessionsRequests from './en-GB/sessions-requests.json';
  * settings ("Notifications"), your profile ("Profile"), Settings ("Settings"), Plan & billing ("Billing") and Help & support ("Help") keep theirs in en-GB/ too.
  * Sessions ("Sessions") is split by area: the page and Upcoming, Requests and History, and
  * New session. Session feedback ("Feedback"), Calendar ("Calendar") and Availability
- * ("Availability") have their own files.
+ * ("Availability") have their own files. The Feed ("Feed") is split by area under en-GB/feed/:
+ * the feed and post card, New post and New reel, posts and safety, reels, search and
+ * suggestions, and profiles.
  */
 export const messages = {
   ...core,
@@ -56,6 +65,15 @@ export const messages = {
   ...feedback,
   ...calendar,
   ...availability,
+  Feed: {
+    ...feedCore,
+    ...feedHome,
+    ...feedComposer,
+    ...feedPost,
+    ...feedReels,
+    ...feedPeople,
+    ...feedProfile,
+  },
   Onboarding: {
     ...core.Onboarding,
     ...onboardingLocation,

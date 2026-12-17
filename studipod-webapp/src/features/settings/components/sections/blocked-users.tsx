@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
@@ -21,7 +21,14 @@ import { SettingsCard, useSettingsToast } from '../settings-ui';
  * Blocked people aren't told; the StudiPod team is let know (Moderation). Unblocking never
  * removes a report or that note.
  */
-export function BlockedUsers({ preview }: { preview: SettingsPreview }) {
+type BlockedUsersProps = {
+  preview: SettingsPreview;
+  /** People blocked in the Feed during this visit (Muted and blocked), listed first. */
+  feedRows?: ReactNode;
+  feedCount?: number;
+};
+
+export function BlockedUsers({ preview, feedRows, feedCount = 0 }: BlockedUsersProps) {
   const t = useTranslations('Settings.Blocked');
   const tc = useTranslations('Settings.Common');
   const toast = useSettingsToast();
@@ -72,7 +79,7 @@ export function BlockedUsers({ preview }: { preview: SettingsPreview }) {
         </div>
       );
     }
-    if (blocked.length === 0) {
+    if (blocked.length === 0 && feedCount === 0) {
       return (
         <div className="flex animate-enter flex-col items-center gap-2 rounded-xl bg-canvas px-4 py-8 text-center">
           <span className="grid size-12 place-items-center rounded-full bg-subtle text-icon">
@@ -85,6 +92,7 @@ export function BlockedUsers({ preview }: { preview: SettingsPreview }) {
     }
     return (
       <ul aria-labelledby={titleId} className="-my-1 flex enter-stagger flex-col">
+        {feedRows}
         {blocked.map((user) => (
           <li
             key={user.userId}
@@ -120,8 +128,15 @@ export function BlockedUsers({ preview }: { preview: SettingsPreview }) {
     );
   })();
 
+  // While the list loads (or can't), people blocked in the Feed are still listed above it.
+  const isListShown = isEmptyPreview || (!query.isError && !query.isPending);
   return (
     <SettingsCard title={t('title')} subtitle={t('subtitle')} titleId={titleId}>
+      {feedCount > 0 && !isListShown ? (
+        <ul aria-labelledby={titleId} className="-my-1 flex flex-col">
+          {feedRows}
+        </ul>
+      ) : null}
       {content}
 
       <ConfirmPopup

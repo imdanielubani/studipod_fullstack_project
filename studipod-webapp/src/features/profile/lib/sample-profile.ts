@@ -79,40 +79,6 @@ export const SAMPLE_POSTS: readonly ProfilePost[] = [
   },
 ];
 
-export const SAMPLE_SAVED: readonly ProfilePost[] = [
-  {
-    id: 's-drugs',
-    kind: 'text',
-    text: 'Five pharmacology drugs I always mix up, and the one line that fixed each.',
-    short: 'Five drugs I mix up.',
-    tone: 'brand',
-    icon: 'card',
-  },
-  { ...NOTES, id: 's-notes' },
-  {
-    id: 's-teach',
-    kind: 'text',
-    text: 'Teach a topic back to your partner in two minutes. If you can’t, you don’t know it yet.',
-    short: 'Teach it back in two minutes.',
-    tone: 'accent',
-    icon: 'check',
-  },
-  { ...CARDIAC, id: 's-cardiac' },
-  {
-    id: 's-artefacts',
-    kind: 'question',
-    text: 'Which ultrasound artefacts actually come up in the oral? I keep seeing different lists.',
-    short: 'Which artefacts come up?',
-    tone: 'warning',
-    icon: 'info',
-  },
-];
-
-export const SAMPLE_HIGHLIGHTS = [
-  { id: 'physics', src: '/images/profile/notes.webp' },
-  { id: 'mockOrals', src: '/images/profile/mock-orals.webp' },
-] as const;
-
 export const SAMPLE_FOLLOWERS = 96;
 export const SAMPLE_FOLLOWING = 88;
 /** When the sample account joined (shown under About). */

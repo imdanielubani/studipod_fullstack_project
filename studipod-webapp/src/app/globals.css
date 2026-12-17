@@ -251,6 +251,13 @@
   --animate-fade-in: motion-fade-in 200ms var(--motion-ease-out) backwards;
   /* Something dismissed in place (an invitation banner): fade and a 4px lift, faster than entering. */
   --animate-leave: motion-leave 160ms var(--motion-ease-out) forwards;
+  /* Feed: a like springs 1 to 1.25 to 1, and its count rolls 8px up (or down on unlike). */
+  --animate-like-pop: like-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-count-up: count-roll-up 200ms var(--motion-ease-out) backwards;
+  --animate-count-down: count-roll-down 200ms var(--motion-ease-out) backwards;
+  /* Feed: skeletons shimmer every 1.6s; the "3 new posts" pill slides down 12px over 200ms. */
+  --animate-shimmer: feed-shimmer 1.6s ease-in-out infinite;
+  --animate-pill-in: feed-pill-in 200ms var(--motion-ease-out) backwards;
 
   /* Messages: the dots of "Sarah is typing…" rise in turn. */
   @keyframes typing-dot {
@@ -306,6 +313,7 @@
     .animate-enter,
     .animate-pop,
     .animate-fade-in,
+    .animate-pill-in,
     .enter-stagger > :not([class*='animate-']) {
       animation-name: motion-fade-in !important;
       animation-duration: 200ms !important;
@@ -474,6 +482,40 @@
 @keyframes motion-fade-out {
   to {
     opacity: 0;
+  }
+}
+/* Feed like: a quick spring past full size and back. */
+@keyframes like-pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+@keyframes count-roll-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes count-roll-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+/* Feed skeletons: a soft light band crossing the placeholder. */
+@keyframes feed-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+/* Feed "3 new posts" pill: down 12px into place with a fade. */
+@keyframes feed-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
   }
 }
 /* Plan usage fill growing from the left, and the profile ring drawing itself (Home, sidebar). */

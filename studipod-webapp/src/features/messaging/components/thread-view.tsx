@@ -42,6 +42,7 @@ import { Composer, type ComposerContext } from './composer';
 import { releaseFile, type PickedFile } from './composer-file';
 import { textOf, useConversationActions } from './conversation-actions';
 import { GroupAvatars } from './group-info-dialog';
+import { ConversationStartIntro, TextBodyWithPost } from './feed-chat-parts';
 import { InviteCard } from './invite-card';
 import { PresenceAvatar } from './presence-avatar';
 import { RequestBar, RequestDraftIntro } from './request-parts';
@@ -595,32 +596,34 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     const replyTo = item.kind === 'text' && !isGone ? item.replyTo : undefined;
     const body =
       item.kind === 'text' ? (
-        <TextBubble
-          text={isGone ? goneText : item.text}
-          isMine={isMine}
-          isFailed={item.status === 'failed'}
-          isRemoved={isGone}
-          mentions={isGone ? undefined : item.mentions}
-          isPhoto={item.attachment?.kind === 'image'}
-          file={
-            item.attachment ? (
-              <AttachmentView
-                attachment={item.attachment}
-                isOnBrand={isMine && item.status !== 'failed'}
-                isPending={item.isPending === true}
-              />
-            ) : undefined
-          }
-          quote={
-            replyTo ? (
-              <ReplyQuote
-                quote={replyTo}
-                isOnBrand={isMine && item.status !== 'failed'}
-                onOpen={() => jumpTo(replyTo.id)}
-              />
-            ) : undefined
-          }
-        />
+        <TextBodyWithPost postId={isGone ? undefined : item.sharedPost?.postId} isMine={isMine}>
+          <TextBubble
+            text={isGone ? goneText : item.text}
+            isMine={isMine}
+            isFailed={item.status === 'failed'}
+            isRemoved={isGone}
+            mentions={isGone ? undefined : item.mentions}
+            isPhoto={item.attachment?.kind === 'image'}
+            file={
+              item.attachment ? (
+                <AttachmentView
+                  attachment={item.attachment}
+                  isOnBrand={isMine && item.status !== 'failed'}
+                  isPending={item.isPending === true}
+                />
+              ) : undefined
+            }
+            quote={
+              replyTo ? (
+                <ReplyQuote
+                  quote={replyTo}
+                  isOnBrand={isMine && item.status !== 'failed'}
+                  onOpen={() => jumpTo(replyTo.id)}
+                />
+              ) : undefined
+            }
+          />
+        </TextBodyWithPost>
       ) : item.kind === 'invite' ? (
         <InviteCard
           invite={item.invite}
@@ -732,6 +735,8 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
           </p>
         ) : isEmpty && person && stored.request?.fromMe ? (
           <RequestDraftIntro person={person} />
+        ) : isEmpty && person && conversation.isFreshChat ? (
+          <ConversationStartIntro personId={person.id} />
         ) : isEmpty && person ? (
           <NewPartnerIntro
             conversation={conversation}

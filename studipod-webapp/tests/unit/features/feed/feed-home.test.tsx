@@ -1,0 +1,201 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FeedHome } from '@/features/feed/components/home/feed-home';
+import {
+  NEW_POSTS,
+  REVIEW_POST,
+  sharedThisVisit,
+  visibleFeedPosts,
+} from '@/features/feed/components/home/feed-home-sample';
+import {
+  emptyKindOf,
+  parseFeedPreview,
+  postingStateOf,
+} from '@/features/feed/components/home/feed-preview';
+import { useFeedStore } from '@/features/feed/lib/feed-store';
+import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
+import { FEED_POSTS, MY_POSTS } from '@/features/feed/lib/sample-feed';
+import { kindOf, matchesFilter } from '@/features/notifications/lib/notification-kinds';
+import { messages } from '@/i18n/messages';
+
+const notifyInfo = vi.fn();
+vi.mock('@/components/ui/toast', () => ({
+  notify: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: (content: unknown) => notifyInfo(content),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/feed',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+// The suggestions are another area's; the home only places them.
+vi.mock('@/features/feed/components/people/suggestions', () => ({
+  SuggestionsRail: () => <div data-testid="suggestions-rail" />,
+  SuggestionsStrip: () => <div data-testid="suggestions-strip" />,
+}));
+
+const INITIAL_FEED = useFeedStore.getState();
+const NO_FILTERS = { deleted: {}, notInterested: {}, muted: {}, blocked: {} };
+
+function renderHome(preview?: Parameters<typeof FeedHome>[0]['preview']) {
+  const wrap = (children: ReactNode) => (
+    <NextIntlClientProvider locale="en-GB" messages={messages} timeZone="Europe/London">
+      {children}
+    </NextIntlClientProvider>
+  );
+  return render(wrap(<FeedHome preview={preview} />));
+}
+
+beforeEach(() => {
+  useFeedStore.setState(INITIAL_FEED, true);
+  useFeedUi.setState({ overlay: null });
+  notifyInfo.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('feed previews', () => {
+  it('reads ?preview= and falls back to the Feed', () => {
+    expect(parseFeedPreview('noExam')).toBe('noExam');
+    expect(parseFeedPreview(['caughtUp', 'error'])).toBe('caughtUp');
+    expect(parseFeedPreview('nope')).toBe('default');
+    expect(parseFeedPreview(undefined)).toBe('default');
+  });
+
+  it('knows the whole-page empty states and when posting is closed', () => {
+    expect(emptyKindOf('offlineEmpty')).toBe('offlineEmpty');
+    expect(emptyKindOf('offline')).toBeNull();
+    expect(postingStateOf('verifyEmail')).toBe('verifyEmail');
+    expect(postingStateOf('cantPost')).toBe('paused');
+    expect(postingStateOf('offline')).toBe('offline');
+    expect(postingStateOf('default')).toBe('allowed');
+  });
+});
+
+describe('feed order', () => {
+  it('puts posts shared this visit first and drops what you skipped', () => {
+    const mine = { ...REVIEW_POST, id: 'post-me-new', status: undefined };
+    expect(sharedThisVisit([mine, ...MY_POSTS])).toEqual([mine]);
+    const [first, second] = FEED_POSTS;
+    const posts = visibleFeedPosts([mine], FEED_POSTS, {
+      ...NO_FILTERS,
+      deleted: { [first!.id]: true },
+      blocked: { [second!.authorId]: true },
+    });
+    expect(posts[0]).toBe(mine);
+    expect(posts.some((post) => post.id === first!.id)).toBe(false);
+    expect(posts.some((post) => post.authorId === second!.authorId)).toBe(false);
+  });
+
+  it('never shows the same post twice', () => {
+    const posts = visibleFeedPosts([FEED_POSTS[0]!], FEED_POSTS, NO_FILTERS);
+    expect(posts).toHaveLength(FEED_POSTS.length);
+  });
+});
+
+describe('Feed home', () => {
+  it('shows the title, reels, composer, posts and suggestions', () => {
+    renderHome();
+    expect(screen.getByRole('heading', { level: 1, name: 'Feed' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Partner reels' })).toBeTruthy();
+    expect(screen.getByTestId('suggestions-rail')).toBeTruthy();
+    expect(screen.getByTestId('suggestions-strip')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Create a post for/ }));
+    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'post' });
+  });
+
+  it('shows "N new posts" and reveals them', () => {
+    renderHome('newPosts');
+    const pill = screen.getByRole('button', { name: new RegExp(`${NEW_POSTS.length} new posts`) });
+    fireEvent.click(pill);
+    expect(screen.queryByRole('button', { name: /new posts/ })).toBeNull();
+  });
+
+  it('explains why you cannot post while your email is unverified', () => {
+    renderHome('verifyEmail');
+    expect(screen.getByRole('button', { name: 'Resend email' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Create a post for/ }));
+    expect(useFeedUi.getState().overlay).toBeNull();
+    expect(notifyInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the review notice above your post', () => {
+    renderHome('inReview');
+    expect(screen.getAllByText(messages.Feed.Home.review.title).length).toBeGreaterThan(0);
+  });
+
+  it('tries again after an error', () => {
+    vi.useFakeTimers();
+    renderHome('error');
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.States.tryAgain }));
+    expect(screen.getByRole('status')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole('heading', { name: 'Partner reels' })).toBeTruthy();
+  });
+
+  it.each([
+    ['noPosts', messages.Feed.Empty.writeFirst],
+    ['caughtUp', messages.Feed.Empty.findPeople],
+    ['noExam', messages.Feed.Empty.openDirectory],
+    ['offlineEmpty', messages.Feed.Empty.tryAgain],
+  ] as const)('shows the %s empty state', (preview, action) => {
+    renderHome(preview);
+    expect(screen.getByText(action)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Partner reels' })).toBeNull();
+  });
+
+  it('shows a removed post with its reason', () => {
+    renderHome('removed');
+    expect(screen.getByRole('heading', { name: messages.Feed.States.removedTitle })).toBeTruthy();
+    expect(screen.getByText(messages.Feed.States.contactSupport)).toBeTruthy();
+  });
+
+  it('opens Quick and closes it with Escape, giving focus back', () => {
+    renderHome();
+    const quick = screen.getByRole('button', { name: messages.Feed.Quick.open });
+    fireEvent.click(quick);
+    expect(screen.getByRole('list', { name: messages.Feed.Quick.menuLabel })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('list', { name: messages.Feed.Quick.menuLabel })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: messages.Feed.Quick.open }),
+    );
+  });
+
+  it('opens New reel from Quick', () => {
+    renderHome('quickMenu');
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Quick.createReel }));
+    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+  });
+});
+
+describe('feed activity in Notifications', () => {
+  it('files feed kinds under the Feed filter', () => {
+    const item = (type: string) => ({
+      id: type,
+      type,
+      title: '',
+      body: '',
+      href: '/feed',
+      isUnread: false,
+      createdAt: '2026-12-17T09:00:00Z',
+      actor: null,
+    });
+    expect(kindOf('feed.comment').category).toBe('feed');
+    expect(kindOf('feed.follow').isRequest).toBe(true);
+    expect(matchesFilter(item('feed.like'), 'feed')).toBe(true);
+    expect(matchesFilter(item('session.feedback'), 'feed')).toBe(false);
+  });
+});

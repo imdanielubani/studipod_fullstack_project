@@ -76,7 +76,8 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
   }
 
   const item = menuItem(active);
-  const title = t(`Nav.items.${active}`);
+  // Blocked users is titled Muted and blocked: it lists people muted in the Feed too.
+  const title = active === 'blocked' ? t('Nav.pageTitles.blocked') : t(`Nav.items.${active}`);
   const unbannered = isUnbanneredSection(active) ? active : null;
   const isUnbannered = unbannered !== null;
   // Help pages and legal documents aren't made of settings cards: they get the rows' padding.

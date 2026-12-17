@@ -35,10 +35,11 @@ describe('SettingsFrame', () => {
   it('gives a setting "‹ Settings", its name, its banner and the side menu', () => {
     renderFrame(<p>Body</p>);
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
-    expect(screen.getAllByRole('heading', { level: 1, name: 'Blocked users' }).length).toBe(2);
-    expect(screen.getByRole('heading', { level: 2, name: 'Blocked users' })).toBeTruthy();
+    // Blocked users is titled Muted and blocked (design 20B · Feed): it lists Feed mutes too.
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Muted and blocked' }).length).toBe(2);
+    expect(screen.getByRole('heading', { level: 2, name: 'Muted and blocked' })).toBeTruthy();
     expect(
-      screen.getByText('People you’ve blocked can’t see you, message you or book with you.'),
+      screen.getByText('People you muted in the feed and people you blocked. Nobody is told.'),
     ).toBeTruthy();
 
     const menu = screen.getByRole('navigation', { name: 'Settings sections' });
@@ -53,7 +54,7 @@ describe('SettingsFrame', () => {
   it('turns cards into the panel’s rows and hides a heading that repeats the page', () => {
     renderFrame(
       <>
-        <SettingsCard title="Blocked users" titleId="a">
+        <SettingsCard title="Muted and blocked" titleId="a">
           <p>List</p>
         </SettingsCard>
         <SettingsCard title="Who can message you" titleId="b">
@@ -63,7 +64,7 @@ describe('SettingsFrame', () => {
     );
     const rows = document.querySelectorAll('[data-settings-row]');
     expect(rows.length).toBe(2);
-    expect(rows[0]!.querySelector('.sr-only h2')?.textContent).toBe('Blocked users');
+    expect(rows[0]!.querySelector('.sr-only h2')?.textContent).toBe('Muted and blocked');
     expect(rows[1]!.querySelector('.sr-only')).toBeNull();
   });
 

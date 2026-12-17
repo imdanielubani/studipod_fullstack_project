@@ -43,7 +43,7 @@
         "notifications": "What we tell you about, and where.",
         "language": "Your language, date and time format.",
         "privacy": "Who can find you and what they see on your profile.",
-        "blocked": "People you’ve blocked can’t see you, message you or book with you.",
+        "blocked": "People you muted in the feed and people you blocked. Nobody is told.",
         "plan": "Your plan, minutes and receipts.",
         "data": "Get a copy of everything you’ve added to StudiPod.",
         "delete": "Close your account. You have 30 days to change your mind.",
@@ -53,6 +53,9 @@
       "pageSubtitles": {
         "notifications": "Choose what we tell you about and where. Changes save automatically.",
         "plan": "Your plan, video minutes and payments. Prices include VAT."
+      },
+      "pageTitles": {
+        "blocked": "Muted and blocked"
       }
     },
     "Menu": {
@@ -191,7 +194,19 @@
       "aboutPlainText": "Use plain text, without HTML tags or codes.",
       "aboutRefused": "This text can’t be saved. Use plain text of up to 300 characters.",
       "studyLanguagePlaceholder": "Choose a language",
-      "studyLanguageRequired": "Choose a study language."
+      "studyLanguageRequired": "Choose a study language.",
+      "viewProfile": "View my profile",
+      "name": "Name",
+      "nameHintLead": "Change your name in",
+      "nameHintLink": "Personal information",
+      "place": "Place",
+      "placeHintLead": "Comes from your country and state or region.",
+      "placeHintLink": "Change in Location & timezone",
+      "studyDetails": "Study details",
+      "studyDetailsBody": "Used to match you with partners and shown in your About tab.",
+      "showsTitle": "What your profile shows",
+      "showsBody": "Profession, education, exam, subjects and weak areas, followers, when you’re free and when you’re online. You choose these in Privacy & visibility.",
+      "showsLink": "Open Privacy & visibility"
     },
     "Location": {
       "title": "Location & timezone",
@@ -687,6 +702,22 @@
         "replies": "{plan, select, plus {Replies in 1 working day} other {Replies in 3 working days}}",
         "updated": "Updated {date}"
       }
+    },
+    "Muted": {
+      "title": "Muted in the feed",
+      "subtitle": "You don’t see their posts in the feed. They can still see yours, and they aren’t told you muted them.",
+      "mutedOn": "Muted {date}",
+      "mutedToday": "Muted today",
+      "unmute": "Unmute",
+      "unmuteLabel": "Unmute {name}",
+      "unmutedTitle": "You unmuted {name}",
+      "unmutedBody": "Their posts show in your feed again. They aren’t told.",
+      "emptyTitle": "No one muted",
+      "emptyBody": "Mute someone from their profile or a post and their posts won’t show in your feed.",
+      "feedBlocked": "Blocked today · from the Feed",
+      "unblockedTitle": "You unblocked {name}. They aren’t told.",
+      "unblockLabel": "Unblock {name}",
+      "unblock": "Unblock"
     }
   }
 }

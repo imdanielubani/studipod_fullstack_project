@@ -1,0 +1,122 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
+
+import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+
+import { likeState, useFeedStore } from '../../lib/feed-store';
+import { FEED_ROUTES } from '../../lib/feed-routes';
+import type { FeedPost } from '../../lib/types';
+import { CommentsPanel, useCommentCount } from './comments-panel';
+import { openFresh } from './overlay-return';
+import { LikedByLine, PostHeader } from './post-card';
+import { ActionButton, LikeButton } from './post-actions';
+import { useFeedPost } from './post-lookup';
+import { PostMedia } from './post-media';
+import { PostUnavailable } from './post-unavailable';
+
+function PostActionsRow({ post, onComment }: { post: FeedPost; onComment: () => void }) {
+  const t = useTranslations('Feed.PostCard');
+  const likes = useFeedStore((state) => state.likes);
+  const toggleLike = useFeedStore((state) => state.toggleLike);
+  const isSaved = useFeedStore((state) => !!state.saved[post.id]);
+  const toggleSave = useFeedStore((state) => state.toggleSave);
+  const commentCount = useCommentCount(post);
+  const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
+  return (
+    <>
+      <div className="flex items-center gap-1 px-2 pt-2 pb-1">
+        <LikeButton isLiked={isLiked} count={count} onToggle={() => toggleLike(post.id, isLiked)} />
+        <ActionButton
+          icon="comment"
+          count={commentCount}
+          label={`${t('comment')}, ${t('commentCount', { count: commentCount })}`}
+          onClick={onComment}
+        />
+        <ActionButton
+          icon="send"
+          count={post.shareCount}
+          label={`${t('share')}, ${t('shareCount', { count: post.shareCount })}`}
+          onClick={() => openFresh({ kind: 'share', target: { type: 'post', id: post.id } })}
+        />
+        <ActionButton
+          icon="bookmark"
+          label={isSaved ? t('unsave') : t('save')}
+          isPressed={isSaved}
+          onClick={() => toggleSave(post.id)}
+          className="ml-auto min-w-10"
+        />
+      </div>
+      <LikedByLine post={post} isLiked={isLiked} count={count} />
+    </>
+  );
+}
+
+function PostDetail({ post }: { post: FeedPost }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const focusComment = () => panelRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+
+  return (
+    <article className="mx-auto flex w-full max-w-[640px] animate-enter flex-col overflow-hidden border-y border-line bg-surface md:rounded-2xl md:border lg:grid lg:h-[min(820px,calc(100dvh-160px))] lg:max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="flex items-center bg-[#050a17] lg:min-h-0">
+        <PostMedia
+          media={post.media}
+          aspect={post.aspect}
+          sizes="(min-width: 1024px) 680px, 640px"
+          isPriority
+        />
+      </div>
+      <div className="flex min-h-0 flex-col lg:border-l lg:border-line">
+        <PostHeader post={post} />
+        {post.caption ? (
+          <p className="px-4 pb-3 text-body-md whitespace-pre-line text-fg">{post.caption}</p>
+        ) : null}
+        <div className="order-last lg:order-none">
+          <PostActionsRow post={post} onComment={focusComment} />
+        </div>
+        <div
+          ref={panelRef}
+          className="flex min-h-[320px] flex-1 flex-col border-t border-line lg:min-h-0"
+        >
+          <CommentsPanel
+            post={post}
+            hasHeader={false}
+            onReport={(comment) =>
+              openFresh({
+                kind: 'report',
+                target: { type: 'comment', id: comment.id, parentId: post.id },
+              })
+            }
+            className="flex-1"
+          />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * A post on its own page (/feed/posts/<id>, where copied links lead): the same post as the
+ * viewer, inside the app. Desktop: photo on the left, the post and its comments on the
+ * right. Tablet and phone: one column. Unknown, deleted or blocked posts show "This post
+ * isn’t available".
+ */
+export function PostPage({ postId }: { postId: string }) {
+  const t = useTranslations('Feed.Viewer');
+  const post = useFeedPost(postId);
+  const isBlocked = useFeedStore((state) => (post ? !!state.blocked[post.authorId] : false));
+  usePhonePageHeader({ title: t('pageTitle'), backHref: FEED_ROUTES.feed, hasTabBar: false });
+
+  return (
+    <div className="flex w-full flex-1 flex-col pb-6 md:px-6 md:py-6 lg:px-8">
+      {post && !isBlocked ? (
+        <PostDetail post={post} />
+      ) : (
+        <div className="grid flex-1 place-items-center px-4 py-10">
+          <PostUnavailable />
+        </div>
+      )}
+    </div>
+  );
+}

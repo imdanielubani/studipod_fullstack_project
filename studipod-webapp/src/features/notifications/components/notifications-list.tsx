@@ -93,6 +93,7 @@ export function NotificationsList({
     if (isLoading) return <ListSkeleton rows={variant === 'panel' ? 4 : 6} />;
     if (kept.length === 0) return <ListEmpty variant={variant} />;
     if (visible.length === 0) {
+      if (filter === 'feed') return <FeedActivityEmpty />;
       return (
         <p className="animate-fade-in px-5 py-10 text-center text-body-sm text-fg-tertiary">
           {t(`empty.${filter}`)}
@@ -307,6 +308,26 @@ function ListEmpty({ variant }: { variant: 'panel' | 'page' }) {
       </span>
       <p className="text-body-md font-semibold text-fg">{t('emptyTitle')}</p>
       <p className="max-w-[320px] text-body-sm text-fg-secondary">{t('emptyBody')}</p>
+    </div>
+  );
+}
+
+/**
+ * The Feed filter with nothing in it (design 20B · Feed, "Notifications (no feed activity
+ * yet)"): an outlined bell and what will show here.
+ */
+function FeedActivityEmpty() {
+  const t = useTranslations('Notifications');
+  return (
+    <div className="flex animate-enter flex-col items-center gap-3 px-6 py-10 text-center md:py-14">
+      <span
+        aria-hidden
+        className="grid size-16 place-items-center rounded-full border-2 border-fg bg-surface"
+      >
+        <ShellIcon name="bell" size={24} className="text-fg" />
+      </span>
+      <p className="text-body-md font-semibold text-fg md:text-h4">{t('feedEmptyTitle')}</p>
+      <p className="max-w-[320px] text-body-sm text-fg-secondary">{t('feedEmptyBody')}</p>
     </div>
   );
 }

@@ -179,7 +179,7 @@
       "invite": "Invite {firstName} to a session",
       "starterNote": "Say hello and plan your first practice together.",
       "starterOne": "Hi {firstName}! Want to practise together this week?",
-      "starterTwo": "Hi {firstName}! Which topics are you revising at the moment?"
+      "starterTwo": "Hi {firstName}! Which topics are you studying at the moment?"
     },
     "messageActions": {
       "open": "Actions for this message",
@@ -392,6 +392,15 @@
       "close": "Close photo",
       "download": "Download",
       "downloadFile": "Download {name}"
+    },
+    "sharedPost": {
+      "label": "Post by {name}",
+      "viewPost": "View post",
+      "viewPostLabel": "View {name}’s post",
+      "unavailable": "This post isn’t available any more."
+    },
+    "freshChat": {
+      "body": "This is the start of your conversation with {name}."
     }
   }
 }

@@ -12,6 +12,7 @@ export type NotificationCategory =
   | 'reminders'
   | 'account'
   | 'announcements'
+  | 'feed'
   | 'other';
 
 export type KindStyle = {
@@ -79,6 +80,13 @@ const UPDATE: KindStyle = {
 const GROUP: KindStyle = {
   category: 'groups',
   icon: 'groups',
+  tile: 'bg-brand-soft',
+  tint: 'text-icon-brand',
+};
+/** Feed activity on your posts and comments (design 20B · Feed, "Notifications (feed activity)"). */
+const FEED: KindStyle = {
+  category: 'feed',
+  icon: 'comment',
   tile: 'bg-brand-soft',
   tint: 'text-icon-brand',
 };
@@ -150,6 +158,14 @@ const KINDS: Record<string, KindStyle> = {
   'exam.new-in-directory': { ...UPDATE, icon: 'book' },
   'account.weekly-summary': UPDATE,
   // "Rate your session": links to /sessions/<id>/feedback (Sessions filter).
+  // Feed: comments, replies and mentions open the post; likes open it too; Follow sends a
+  // partner request, which opens their profile; a removed post opens why it was removed.
+  'feed.comment': FEED,
+  'feed.reply': { ...FEED, icon: 'reply' },
+  'feed.mention': FEED,
+  'feed.like': { ...FEED, icon: 'heart-filled', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
+  'feed.follow': { ...FEED, isRequest: true, icon: 'user' },
+  'feed.post-removed': { ...FEED, icon: 'alert', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
   'session.feedback': {
     ...SESSION,
     icon: 'sparkle',
@@ -170,6 +186,7 @@ export const PAGE_FILTERS = [
   'requests',
   'sessions',
   'messages',
+  'feed',
   'account',
 ] as const;
 export type NotificationFilter = (typeof PAGE_FILTERS)[number];
@@ -188,6 +205,8 @@ export function matchesFilter(item: NotificationView, filter: NotificationFilter
       return category === 'sessions' || category === 'requests' || category === 'reminders';
     case 'messages':
       return category === 'messages' || category === 'groups';
+    case 'feed':
+      return category === 'feed';
     case 'account':
       return category === 'account';
   }

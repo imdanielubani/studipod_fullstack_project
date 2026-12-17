@@ -27,6 +27,8 @@ type ToastContent = {
    * run more than once, so make it safe to repeat ("Undo" toasts send their delete here).
    */
   onClose?: () => void;
+  /** Overrides the tone's time on screen, e.g. 8 seconds for a toast with Undo. */
+  durationMs?: number;
 };
 
 /**
@@ -114,10 +116,15 @@ function ToastCard({
   );
 }
 
-function show(tone: ToastTone, { id, onClose, ...content }: ToastContent) {
+function show(tone: ToastTone, { id, onClose, durationMs, ...content }: ToastContent) {
   return sonner.custom(
     (toastId) => <ToastCard tone={tone} {...content} onDismiss={() => sonner.dismiss(toastId)} />,
-    { id, duration: TOAST_DURATION_MS[tone], onAutoClose: onClose, onDismiss: onClose },
+    {
+      id,
+      duration: durationMs ?? TOAST_DURATION_MS[tone],
+      onAutoClose: onClose,
+      onDismiss: onClose,
+    },
   );
 }
 
