@@ -34,6 +34,12 @@
 
 See [authentication-architecture.md](../../../docs/security/authentication-architecture.md) and [security-standards.md](../../../docs/security/security-standards.md#audit-logging).
 
+## Feed permissions
+
+- `feed.view`, `feed.act` (sensitive), `feed.review` and `feed.posting_access` (sensitive) are
+  in the catalogue so the Feed section of the dashboard can be granted. There are no Feed
+  endpoints yet; the dashboard's Feed pages run on sample data until they are connected.
+
 ## Moderation (`moderation/`)
 
 - Every `GET /admin/moderation/*` needs `moderation.view`. Assign, escalate, decide, close,

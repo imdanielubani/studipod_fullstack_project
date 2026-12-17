@@ -50,6 +50,20 @@ export const PERMISSION_CATALOGUE = [
     description:
       'Read the private messages a report points at, for 30 minutes, with a reason and an emailed code',
   },
+  {
+    key: 'feed.view',
+    description: 'See feed posts, reels, comments, photos, posting access and activity',
+  },
+  {
+    key: 'feed.act',
+    description:
+      'Hide, remove and restore feed posts, reels, comments and photos, approve held posts and decide feed reports',
+  },
+  { key: 'feed.review', description: 'Review reported feed items and their evidence' },
+  {
+    key: 'feed.posting_access',
+    description: 'Pause a candidate’s posting, change when a pause ends and restore posting early',
+  },
   { key: 'content.view', description: 'See resources and content' },
   { key: 'content.approve', description: 'Approve or reject content' },
   { key: 'tickets.view', description: 'See support tickets' },
@@ -115,6 +129,8 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'groups.manage',
   'moderation.manage',
   'moderation.messages',
+  'feed.act',
+  'feed.posting_access',
   'notifications.manage',
   'notifications.announce',
 ]);
