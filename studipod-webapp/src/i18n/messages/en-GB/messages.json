@@ -190,6 +190,7 @@
       "unarchive": "Unarchive conversation",
       "archiveGroup": "Archive group",
       "unarchiveGroup": "Unarchive group",
+      "groupInfo": "Group info",
       "block": "Block {name}",
       "report": "Report {name}"
     },
