@@ -201,7 +201,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         ) : null}
       </div>
 
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col md:min-h-0">
+      {/* Phones: nothing inside may widen the page past the screen (it would zoom out and shift the tab bar). */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col max-md:overflow-x-clip md:min-h-0">
         <TopBar
           data={data}
           onOpenSearch={() => setIsSearchOpen(true)}
