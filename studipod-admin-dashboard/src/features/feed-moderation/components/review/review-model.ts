@@ -9,7 +9,6 @@ import type {
   FeedModeration,
   FeedPerson,
   FeedReport,
-  FeedState,
   PhotoItem,
 } from '../../api/contract';
 import {
@@ -19,7 +18,6 @@ import {
   contentKindLine,
   contentWhere,
   onLine,
-  postOf,
 } from '../../lib/format';
 import { formatFeedWhenInSentence } from '../../lib/time';
 import {
@@ -133,8 +131,7 @@ function fromComment(item: CommentItem, can: FeedAbilities): ReviewModel {
   };
 }
 
-function fromPhoto(item: PhotoItem, can: FeedAbilities, state: FeedState): ReviewModel {
-  const post = postOf(item, state.content);
+function fromPhoto(item: PhotoItem, can: FeedAbilities): ReviewModel {
   return {
     area: 'photos',
     id: item.id,
@@ -159,32 +156,29 @@ function fromPhoto(item: PhotoItem, can: FeedAbilities, state: FeedState): Revie
       detail: item.description ? `Description: “${item.description}”` : 'No description',
     },
     commentsOff: null,
-    menu: photoMenu(item, can, post ? itemHref('posts', post.id) : null),
+    menu: photoMenu(item, can, item.postId ? itemHref('posts', item.postId) : null),
     quickKey: 'remove',
     decisions: ['remove', 'dismiss'],
     asksToTell: true,
   };
 }
 
-/** The item at /feed/<area>/<id>, or null when it doesn't exist. */
-export function reviewModel(
-  state: FeedState,
-  area: ReviewArea,
-  id: string,
-  can: FeedAbilities,
-): ReviewModel | null {
-  if (area === 'posts' || area === 'reels') {
-    const item = state.content.find(
-      (candidate) => candidate.id === id && candidate.kind === (area === 'posts' ? 'post' : 'reel'),
-    );
-    return item ? fromContent(item, can) : null;
+/** The item at /feed/<area>/<id>, as the endpoint returned it. */
+export type ReviewItem =
+  | { area: 'posts' | 'reels'; item: ContentItem }
+  | { area: 'comments'; item: CommentItem }
+  | { area: 'photos'; item: PhotoItem };
+
+export function reviewModel(found: ReviewItem, can: FeedAbilities): ReviewModel {
+  switch (found.area) {
+    case 'posts':
+    case 'reels':
+      return fromContent(found.item, can);
+    case 'comments':
+      return fromComment(found.item, can);
+    case 'photos':
+      return fromPhoto(found.item, can);
   }
-  if (area === 'comments') {
-    const item = state.comments.find((candidate) => candidate.id === id);
-    return item ? fromComment(item, can) : null;
-  }
-  const item = state.photos.find((candidate) => candidate.id === id);
-  return item ? fromPhoto(item, can, state) : null;
 }
 
 /** What was decided, or the hide or removal that settled it without a decision. */

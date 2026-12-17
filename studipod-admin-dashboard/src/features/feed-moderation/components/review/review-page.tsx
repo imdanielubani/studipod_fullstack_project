@@ -12,7 +12,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { STATE_BOX } from '@/features/email-settings/components/email-ui';
 import { SegmentedTabs } from '@/features/examination-management/components/shared/controls';
 
-import { useFeed } from '../../api/queries';
+import { isApiError } from '@/services/http/api-error';
+
+import { useCommentItem, useContentItem, usePhotoItem } from '../../api/queries';
 import { formatCount, isOverdue } from '../../lib/format';
 import { useFeedPermissions } from '../../lib/permissions';
 import { formatFeedWhen } from '../../lib/time';
@@ -37,7 +39,7 @@ import {
   ProgressCard,
   ReportCard,
 } from './review-cards';
-import { reviewModel, type ReviewModel } from './review-model';
+import { reviewModel, type ReviewItem, type ReviewModel } from './review-model';
 
 type ReviewTab = 'evidence' | 'decision' | 'escalation' | 'history';
 type Open =
@@ -69,14 +71,38 @@ function headerEntries(model: ReviewModel): FeedMenuEntry[] {
   return quick ? [quick] : [];
 }
 
+/** One item from its endpoint; "not found" is a page of its own, not an error. */
+function useReviewItem(area: ReviewArea, id: string, enabled: boolean) {
+  const isContent = area === 'posts' || area === 'reels';
+  const content = useContentItem(id, area === 'reels' ? 'reel' : 'post', enabled && isContent);
+  const comment = useCommentItem(id, enabled && area === 'comments');
+  const photo = usePhotoItem(id, enabled && area === 'photos');
+  const query = isContent ? content : area === 'comments' ? comment : photo;
+  const data: ReviewItem | undefined =
+    area === 'posts' || area === 'reels'
+      ? content.data && { area, item: content.data }
+      : area === 'comments'
+        ? comment.data && { area, item: comment.data }
+        : photo.data && { area, item: photo.data };
+  const isNotFound = isApiError(query.error) && query.error.status === 404;
+  return {
+    data,
+    isPending: query.isPending,
+    isError: query.isError,
+    isNotFound,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
+  };
+}
+
 /** Feed › Posts › one post (and the same for reels, comments and photos). */
 export function ReviewPage({ area, id }: { area: ReviewArea; id: string }) {
   const abilities = useFeedPermissions();
-  const feed = useFeed(abilities.canView);
+  const feed = useReviewItem(area, id, abilities.canView);
   const [tab, setTab] = useState<ReviewTab>('evidence');
   const [open, setOpen] = useState<Open>(null);
   const noun = NOUNS[area];
-  const model = feed.data ? reviewModel(feed.data, area, id, abilities) : null;
+  const model = feed.data && !feed.isNotFound ? reviewModel(feed.data, abilities) : null;
   const canDecide = Boolean(model && abilities.canAct && model.status === 'reported');
   const openDecide = () => setOpen({ kind: 'decide' });
 
@@ -148,7 +174,7 @@ export function ReviewPage({ area, id }: { area: ReviewArea; id: string }) {
           </section>
         ) : feed.isPending ? (
           <ReviewSkeleton noun={noun} />
-        ) : feed.isError ? (
+        ) : feed.isError && !feed.isNotFound && !feed.data ? (
           <section className="rounded-xl bg-surface shadow-elevation-xs">
             <FeedLoadError
               title={`We couldn’t load this ${noun}`}

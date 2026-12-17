@@ -12,23 +12,18 @@ import {
   type Column,
 } from '@/features/examination-management/components/shared/data-list';
 
-import type { PhotoItem } from '../api/contract';
-import { useFeed } from '../api/queries';
+import type { PhotoItem, PhotoTab, PostedRange } from '../api/contract';
+import { useFeedFilters, usePhotoList } from '../api/queries';
 import {
   PHOTO_STATUS,
   POSTED_OPTIONS,
   formatCount,
   formatSize,
-  inRange,
-  isOverdue,
-  matches,
-  postOf,
   quoted,
   showingLabel,
-  type PostedRange,
 } from '../lib/format';
 import { useFeedPermissions } from '../lib/permissions';
-import { formatFeedWhen, isWithinDays } from '../lib/time';
+import { formatFeedWhen } from '../lib/time';
 import { photoMenu } from './feed-actions';
 import { FeedFiltersDialog } from './feed-dialogs';
 import { FeedList } from './feed-list';
@@ -42,22 +37,14 @@ import {
   itemHref,
 } from './feed-ui';
 
-type PhotoTab = 'all' | 'reported' | 'noDescription' | 'removed';
-
 const DEFAULT_FILTERS = { sharedWith: 'all', posted: 'any' };
 const TITLE = 'Feed photos';
 const DESCRIPTION =
   'Every photo shared in the feed. Photos without a description are flagged so authors can add one.';
 
-const needsDescription = (item: PhotoItem) =>
-  item.description === null && item.status !== 'removed';
-
-const TAB_FILTERS: Record<PhotoTab, (item: PhotoItem) => boolean> = {
-  all: () => true,
-  reported: (item) => item.reports > 0,
-  noDescription: needsDescription,
-  removed: (item) => item.status === 'removed',
-};
+/** The post a photo is in, when it can still be opened. */
+const postHref = (item: PhotoItem): Route | null =>
+  item.postId ? itemHref('posts', item.postId) : null;
 
 /** A square tile standing in for the image, with the file name beside it. */
 export function PhotoCell({ item }: { item: PhotoItem }) {
@@ -200,25 +187,18 @@ export function PhotosPage() {
 function PhotosList() {
   const router = useRouter();
   const abilities = useFeedPermissions();
-  const feed = useFeed();
   const controls = useListControls<PhotoTab>('all', DEFAULT_FILTERS);
   const menu = useFeedMenu();
-
-  const items = feed.data?.photos ?? [];
-  const content = feed.data?.content ?? [];
-  const filtered = items.filter(
-    (item) =>
-      (controls.filters.sharedWith === 'all' || item.sharedWith === controls.filters.sharedWith) &&
-      inRange(item.postedAt, controls.filters.posted as PostedRange) &&
-      matches(controls.search, item.fileName, item.author.fullName, item.number),
-  );
-  const rows = filtered.filter(TAB_FILTERS[controls.tab]);
-  const count = (tab: PhotoTab) =>
-    feed.data ? filtered.filter(TAB_FILTERS[tab]).length : undefined;
-  const postHref = (item: PhotoItem): Route | null => {
-    const post = postOf(item, content);
-    return post ? itemHref('posts', post.id) : null;
-  };
+  const filterOptions = useFeedFilters(controls.isFiltering);
+  const list = usePhotoList({
+    tab: controls.tab,
+    sharedWith: controls.filters.sharedWith ?? 'all',
+    posted: (controls.filters.posted ?? 'any') as PostedRange,
+    search: controls.search,
+    page: controls.page,
+  });
+  const data = list.data;
+  const count = (tab: PhotoTab) => data?.counts[tab];
 
   return (
     <>
@@ -226,22 +206,13 @@ function PhotosList() {
         title={TITLE}
         description={DESCRIPTION}
         breadcrumb={[FEED_CRUMB, areaCrumb('photos')]}
-        badge={<OverdueBadge count={items.filter((item) => isOverdue(item)).length} />}
+        badge={<OverdueBadge count={data?.stats.overdue ?? 0} />}
         stats={
-          feed.data
+          data
             ? [
-                {
-                  label: 'Photos this week',
-                  value: formatCount(items.filter((item) => isWithinDays(item.postedAt, 7)).length),
-                },
-                {
-                  label: 'Reported',
-                  value: formatCount(items.filter((item) => item.reports > 0).length),
-                },
-                {
-                  label: 'No description',
-                  value: formatCount(items.filter(needsDescription).length),
-                },
+                { label: 'Photos this week', value: formatCount(data.stats.thisWeek) },
+                { label: 'Reported', value: formatCount(data.stats.reported) },
+                { label: 'No description', value: formatCount(data.stats.noDescription) },
               ]
             : undefined
         }
@@ -271,12 +242,15 @@ function PhotosList() {
           activeFilters={controls.activeFilters}
           onOpenFilters={() => controls.setIsFiltering(true)}
           onClearFilters={controls.clearFilters}
-          isPending={feed.isPending}
-          isError={feed.isError}
-          isRetrying={feed.isFetching}
-          onRetry={() => void feed.refetch()}
-          totalInArea={items.length}
-          rows={rows}
+          isPending={list.isPending}
+          isError={list.isError && !data}
+          isRetrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+          totalInArea={data?.totalInArea ?? 0}
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={controls.page}
+          onPage={controls.setPage}
           columns={photoColumns(controls.tab)}
           rowKey={(item) => item.id}
           menu={(item) => (
@@ -313,7 +287,7 @@ function PhotosList() {
               key: 'sharedWith',
               label: 'Shared with',
               value: controls.filters.sharedWith ?? 'all',
-              options: examOptions(items.map((item) => item.sharedWith)),
+              options: examOptions(filterOptions.data?.exams ?? []),
             },
             {
               key: 'posted',

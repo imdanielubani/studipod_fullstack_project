@@ -5,8 +5,8 @@ import type {
   CommentItem,
   CommentStatus,
   ContentItem,
-  PhotoItem,
   ContentStatus,
+  DecisionKind,
   FeedReport,
   PhotoStatus,
 } from '../api/contract';
@@ -129,13 +129,14 @@ export function showingLabel(from: number, to: number, total: number, noun: stri
 /** "On Chidi Okafor’s post". */
 export const onLine = (item: CommentItem) => `On ${item.onOwner}’s ${item.onKind}`;
 
-/** The post a photo belongs to, when it's still in the feed. */
-export function postOf(photo: PhotoItem, content: ReadonlyArray<ContentItem>): ContentItem | null {
-  const start = photo.postText.replace(/…$/, '');
-  return (
-    content.find(
-      (item) =>
-        item.kind === 'post' && item.author.id === photo.author.id && item.text.startsWith(start),
-    ) ?? null
-  );
+const DECISION_LABELS: Record<DecisionKind, (noun: string) => string> = {
+  remove: (noun) => `Remove ${noun}`,
+  removeAndPause: (noun) => `Remove ${noun} and pause posting for 7 days`,
+  hide: (noun) => `Hide ${noun}`,
+  dismiss: () => 'Dismiss reports',
+};
+
+/** "Remove post and pause posting for 7 days". */
+export function decisionLabel(kind: DecisionKind, noun: string): string {
+  return DECISION_LABELS[kind](noun);
 }

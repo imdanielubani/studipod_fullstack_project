@@ -15,7 +15,7 @@ import type {
 import { person } from './sample-people';
 
 /**
- * Sample feed shown until the feed endpoints exist. Times are relative to when the page
+ * Sample feed for mock mode and tests. Times are relative to when the page
  * loads, so "Today" always means today.
  */
 
@@ -29,7 +29,7 @@ function report(seed: ReportSeed | undefined, base: Date): FeedReport | null {
     reason: seed.reason,
     firstAt,
     dueAt: addHours(firstAt, REPORT_DUE_HOURS),
-    notes: seed.notes,
+    notes: [...seed.notes],
   };
 }
 
@@ -1115,6 +1115,7 @@ function photo(seed: PhotoSeed, base: Date): PhotoItem {
     id: seed.number.toLowerCase(),
     number: seed.number,
     fileName: seed.fileName,
+    postId: null,
     postText: seed.postText,
     position: seed.position ?? 1,
     ofPhotos: seed.of ?? 1,
@@ -1363,5 +1364,20 @@ export function createSampleFeed(base: Date = new Date()): FeedState {
     ),
     access: ACCESS.map((seed, index) => access(seed, index, base)),
   };
-  return { ...state, activity: seedActivity(state) };
+  const photos = state.photos.map((item) => ({
+    ...item,
+    postId: postOf(item, state.content)?.id ?? null,
+  }));
+  return { ...state, photos, activity: seedActivity({ ...state, photos }) };
+}
+
+/** The sample post a photo belongs to: same author, and its text starts the same way. */
+function postOf(photo: PhotoItem, content: ReadonlyArray<ContentItem>): ContentItem | null {
+  const start = photo.postText.replace(/…$/, '');
+  return (
+    content.find(
+      (item) =>
+        item.kind === 'post' && item.author.id === photo.author.id && item.text.startsWith(start),
+    ) ?? null
+  );
 }

@@ -4,14 +4,23 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { signInWith } from '@/features/examination-management/test-utils';
+import { ApiError } from '@/services/http/api-error';
 
-import { resetFeed, setFeedLatency } from '../api/store';
+import type * as ApiModule from '../api';
+import type { FeedApi } from '../api/contract';
+import { createMockFeedApi } from '../api/mock-feed-api';
 import { AccessPage } from './access-page';
 import { ActivityPage } from './activity-page';
 import { CommentsPage } from './comments-page';
 import { ContentPage } from './content-page';
 import { PhotosPage } from './photos-page';
 import { ReviewPage } from './review/review-page';
+
+let api: FeedApi;
+vi.mock('../api/index', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiModule>()),
+  loadFeedApi: () => Promise.resolve(api),
+}));
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -42,8 +51,7 @@ function renderPage(ui: ReactElement) {
 }
 
 beforeEach(() => {
-  setFeedLatency(0);
-  resetFeed();
+  api = createMockFeedApi({ latencyMs: 0 });
   push.mockReset();
   Object.values(toast).forEach((fn) => fn.mockReset());
   signInWith(ALL);
@@ -79,6 +87,13 @@ describe('Feed posts', () => {
     expect(screen.getByText(/^Showing 1–8 of \d+ posts$/)).toBeInTheDocument();
   });
 
+  it('asks the server for the next page', async () => {
+    renderPage(<ContentPage kind="post" />);
+    await screen.findByText(/^Showing 1–8 of \d+ posts$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText(/^Showing 9–\d+ of \d+ posts$/)).toBeInTheDocument();
+  });
+
   it('explains a search with no results and clears it', async () => {
     renderPage(<ContentPage kind="post" />);
     await screen.findByRole('table', { name: 'Feed posts' });
@@ -108,6 +123,34 @@ describe('Feed posts', () => {
         }),
       ),
     );
+  });
+
+  it('says when another admin changed the post first, and closes', async () => {
+    api = {
+      ...api,
+      change: () =>
+        Promise.reject(
+          new ApiError({
+            status: 409,
+            code: 'feed.invalid_state',
+            message: 'Only live posts can be hidden.',
+            requestId: 'req_1',
+          }),
+        ),
+    };
+    renderPage(<ContentPage kind="post" />);
+    const dialog = await openMenu('POST-3121', 'Hide from feed');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Reason' }), {
+      target: { value: 'Feed rule 4' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hide post' }));
+    await waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'This item has already changed' }),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('confirms a removal with the emailed code', async () => {

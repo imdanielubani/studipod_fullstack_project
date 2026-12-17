@@ -1,167 +1,195 @@
+import { z } from 'zod';
+
 /**
  * Feed moderation: posts, reels, comments and photos candidates share in the feed, who may
- * post, and every action an administrator took. The screens run on local sample data until
- * the feed endpoints exist; these shapes are what the screens need from them.
+ * post, and every action an administrator took. Implemented in studipod-backend under
+ * /api/v1/admin/feed. Reading needs feed.view; hiding, removing, restoring, comments, photos
+ * and decisions need feed.act; approving or declining a first post needs feed.review; pausing
+ * needs feed.posting_access. People who report something are never named, only counted.
  */
+const enc = encodeURIComponent;
+const iso = z.string();
+const int = z.number().int();
 
 /** A candidate as the feed shows them to an administrator. */
-export type FeedPerson = {
-  id: string;
-  fullName: string;
-  email: string;
-  /** The exam they prepare for ("Final FRCA"). */
-  exam: string;
-  /** "Medical doctor". */
-  profession: string;
+export const feedPersonSchema = z.object({
+  id: z.string(),
+  fullName: z.string(),
+  /** Masked, as on the Users pages. */
+  email: z.string(),
+  /** The exam they prepare for ("Final FRCA"), or "No exam yet". */
+  exam: z.string(),
+  /** "Medical doctor", or "Not given". */
+  profession: z.string(),
   /** "Oct 2026". */
-  joined: string;
-  earlierReports: number;
-  posts: number;
-};
+  joined: z.string(),
+  earlierReports: int,
+  posts: int,
+});
+export type FeedPerson = z.infer<typeof feedPersonSchema>;
 
 /** Who did something to an item, when and why. */
-export type FeedModeration = { by: string; at: string; reason: string };
+export const feedModerationSchema = z.object({ by: z.string(), at: iso, reason: z.string() });
+export type FeedModeration = z.infer<typeof feedModerationSchema>;
 
 /** Reports on an item: the people who reported it are never shown. */
-export type FeedReport = {
+export const feedReportSchema = z.object({
   /** "Sharing questions from a live exam". */
-  reason: string;
-  firstAt: string;
-  dueAt: string;
+  reason: z.string(),
+  firstAt: iso,
+  dueAt: iso,
   /** What the people reporting wrote, newest first. */
-  notes: ReadonlyArray<string>;
-};
+  notes: z.array(z.string()),
+});
+export type FeedReport = z.infer<typeof feedReportSchema>;
 
 /** A line in an item's history. */
-export type FeedHistoryEntry = { at: string; title: string; detail: string };
+export const feedHistorySchema = z.object({ at: iso, title: z.string(), detail: z.string() });
+export type FeedHistoryEntry = z.infer<typeof feedHistorySchema>;
+
+export const DECISION_KINDS = ['remove', 'removeAndPause', 'hide', 'dismiss'] as const;
+export type DecisionKind = (typeof DECISION_KINDS)[number];
 
 /** What was decided on a reported item. */
-export type FeedDecision = {
-  kind: DecisionKind;
-  label: string;
-  reason: string;
-  by: string;
-  at: string;
-  toldAuthor: boolean;
-};
-
-export type DecisionKind = 'remove' | 'removeAndPause' | 'hide' | 'dismiss';
+export const feedDecisionSchema = z.object({
+  kind: z.enum(DECISION_KINDS),
+  label: z.string(),
+  reason: z.string(),
+  by: z.string(),
+  at: iso,
+  toldAuthor: z.boolean(),
+});
+export type FeedDecision = z.infer<typeof feedDecisionSchema>;
 
 /** Posts and reels share one shape. */
-export type ContentKind = 'post' | 'reel';
-export type ContentStatus = 'live' | 'reported' | 'held' | 'hidden' | 'removed';
-export type PostCategory = 'Question' | 'Notes' | 'Win' | 'Tip';
+export const CONTENT_KINDS = ['post', 'reel'] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number];
+export const CONTENT_STATUSES = ['live', 'reported', 'held', 'hidden', 'removed'] as const;
+export type ContentStatus = (typeof CONTENT_STATUSES)[number];
+export const POST_CATEGORIES = ['Question', 'Notes', 'Win', 'Tip'] as const;
+export type PostCategory = (typeof POST_CATEGORIES)[number];
 
-export type ContentItem = {
-  id: string;
-  kind: ContentKind;
-  /** "POST-3121", "REEL-2207". */
-  number: string;
-  text: string;
-  /** Posts only. */
-  category: PostCategory | null;
-  photoCount: number;
-  /** Reels only: "0:58". */
-  duration: string | null;
-  author: FeedPerson;
-  /** An exam name, or "Everyone". */
-  sharedWith: string;
-  postedAt: string;
-  reports: number;
-  report: FeedReport | null;
-  status: ContentStatus;
+const reviewable = {
+  reports: int,
+  report: feedReportSchema.nullable(),
   /** Who hid or removed it. */
-  moderation: FeedModeration | null;
-  commentsOff: boolean;
-  decision: FeedDecision | null;
-  history: ReadonlyArray<FeedHistoryEntry>;
+  moderation: feedModerationSchema.nullable(),
+  decision: feedDecisionSchema.nullable(),
+  /** Oldest first. Empty in lists; filled when one item is opened. */
+  history: z.array(feedHistorySchema),
 };
 
-export type CommentStatus = 'live' | 'reported' | 'removed';
+export const contentItemSchema = z.object({
+  id: z.string(),
+  kind: z.enum(CONTENT_KINDS),
+  /** "POST-3121", "REEL-2207". */
+  number: z.string(),
+  text: z.string(),
+  /** Posts only. */
+  category: z.enum(POST_CATEGORIES).nullable(),
+  photoCount: int,
+  /** Reels only: "0:58". */
+  duration: z.string().nullable(),
+  author: feedPersonSchema,
+  /** An exam name, or "Everyone". */
+  sharedWith: z.string(),
+  postedAt: iso,
+  status: z.enum(CONTENT_STATUSES),
+  commentsOff: z.boolean(),
+  ...reviewable,
+});
+export type ContentItem = z.infer<typeof contentItemSchema>;
 
-export type CommentItem = {
-  id: string;
+export const COMMENT_STATUSES = ['live', 'reported', 'removed'] as const;
+export type CommentStatus = (typeof COMMENT_STATUSES)[number];
+
+export const commentItemSchema = z.object({
+  id: z.string(),
   /** "COMMENT-8841". */
-  number: string;
-  text: string;
-  author: FeedPerson;
+  number: z.string(),
+  text: z.string(),
+  author: feedPersonSchema,
   /** Whose post or reel it's on. */
-  onOwner: string;
-  onKind: ContentKind;
-  postedAt: string;
-  reports: number;
-  report: FeedReport | null;
-  status: CommentStatus;
-  moderation: FeedModeration | null;
-  decision: FeedDecision | null;
-  history: ReadonlyArray<FeedHistoryEntry>;
-};
+  onOwner: z.string(),
+  onKind: z.enum(CONTENT_KINDS),
+  postedAt: iso,
+  status: z.enum(COMMENT_STATUSES),
+  ...reviewable,
+});
+export type CommentItem = z.infer<typeof commentItemSchema>;
 
-export type PhotoStatus = 'live' | 'reported' | 'held' | 'removed';
+export const PHOTO_STATUSES = ['live', 'reported', 'held', 'removed'] as const;
+export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
 
-export type PhotoItem = {
-  id: string;
+export const photoItemSchema = z.object({
+  id: z.string(),
   /** "PHOTO-5530". */
-  number: string;
-  fileName: string;
+  number: z.string(),
+  fileName: z.string(),
   /** The post it's in. */
-  postText: string;
-  position: number;
-  ofPhotos: number;
-  author: FeedPerson;
-  sharedWith: string;
+  postId: z.string().nullable(),
+  postText: z.string(),
+  position: int,
+  ofPhotos: int,
+  author: feedPersonSchema,
+  sharedWith: z.string(),
   /** The text for screen readers, or null when the author didn't add one. */
-  description: string | null;
-  sizeMb: number;
-  postedAt: string;
-  reports: number;
-  report: FeedReport | null;
-  status: PhotoStatus;
-  moderation: FeedModeration | null;
+  description: z.string().nullable(),
+  sizeMb: z.number(),
+  postedAt: iso,
+  status: z.enum(PHOTO_STATUSES),
   /** When the author was last asked to describe it. */
-  descriptionAskedAt: string | null;
-  decision: FeedDecision | null;
-  history: ReadonlyArray<FeedHistoryEntry>;
-};
+  descriptionAskedAt: iso.nullable(),
+  ...reviewable,
+});
+export type PhotoItem = z.infer<typeof photoItemSchema>;
 
-export type AccessStatus = 'paused' | 'ended' | 'restoredEarly';
+export const ACCESS_STATUSES = ['paused', 'ended', 'restoredEarly'] as const;
+export type AccessStatus = (typeof ACCESS_STATUSES)[number];
 
 /** A pause on someone's posting. */
-export type AccessItem = {
-  id: string;
-  person: FeedPerson;
-  status: AccessStatus;
-  reason: string;
-  by: string;
-  startedAt: string;
+export const accessItemSchema = z.object({
+  id: z.string(),
+  person: feedPersonSchema,
+  status: z.enum(ACCESS_STATUSES),
+  reason: z.string(),
+  by: z.string(),
+  startedAt: iso,
   /** When posting comes back (paused) or came back (ended). */
-  until: string;
-};
+  until: iso,
+});
+export type AccessItem = z.infer<typeof accessItemSchema>;
 
-export type ActivityArea = 'posts' | 'reels' | 'comments' | 'photos' | 'access';
+export const ACTIVITY_AREAS = ['posts', 'reels', 'comments', 'photos', 'access'] as const;
+export type ActivityArea = (typeof ACTIVITY_AREAS)[number];
+export const ITEM_AREAS = ['posts', 'reels', 'comments', 'photos'] as const;
+export type ItemArea = (typeof ITEM_AREAS)[number];
 
-export type ActivityEntry = {
-  id: string;
-  at: string;
-  admin: string;
-  area: ActivityArea;
+export const activityEntrySchema = z.object({
+  id: z.string(),
+  at: iso,
+  /** "StudiPod" when nobody did it (a pause that ran to its end). */
+  admin: z.string(),
+  area: z.enum(ACTIVITY_AREAS),
   /** "Removed post". */
-  action: string;
+  action: z.string(),
   /** "POST-3121", "IMG ward-list-2.jpg", or the candidate's name for posting access. */
-  target: string;
+  target: z.string(),
   /** The person it's about. */
-  person: string;
-  personExam: string;
-  reason: string;
+  person: z.string(),
+  personExam: z.string(),
+  reason: z.string(),
   /** "7 days", "Early". */
-  detail: string | null;
+  detail: z.string().nullable(),
   /** How the person was told, or null when they weren't. */
-  told: string | null;
-  confirmedWithCode: boolean;
+  told: z.string().nullable(),
+  confirmedWithCode: z.boolean(),
   /** Where "Open" goes, when the item can be opened. */
-  link: { area: 'posts' | 'reels' | 'comments' | 'photos'; id: string } | null;
-};
+  link: z.object({ area: z.enum(ITEM_AREAS), id: z.string() }).nullable(),
+});
+export type ActivityEntry = z.infer<typeof activityEntrySchema>;
 
+/** Everything in the feed: what the sample data (mock mode and tests) is made of. */
 export type FeedState = {
   content: ReadonlyArray<ContentItem>;
   comments: ReadonlyArray<CommentItem>;
@@ -175,22 +203,124 @@ export const PAUSE_DAYS = [3, 7, 14, 30] as const;
 export type PauseDays = (typeof PAUSE_DAYS)[number];
 
 export const FEED_LIMITS = { reason: 500, codeLength: 6 } as const;
+/** Rows on one page of every Feed list. */
+export const FEED_PAGE_SIZE = 8;
+
+// ─── Lists ───────────────────────────────────────────────────────────────────────────────
+
+export type ContentTab = 'all' | 'reported' | 'held' | 'hidden' | 'removed';
+export type CommentTab = 'all' | 'reported' | 'removed';
+export type PhotoTab = 'all' | 'reported' | 'noDescription' | 'removed';
+export type AccessTab = 'paused' | 'ended';
+export type ActivityTab = 'all' | ActivityArea;
+export type PostedRange = 'any' | 'day' | 'week' | 'month';
+export type EndsRange = 'any' | 'week' | 'month';
+export type WhenRange = 'week' | 'month' | 'year';
+
+type PageQuery = { search: string; page: number };
+/** `sharedWith`: "all", "everyone" or an exam id. */
+export type ContentQuery = PageQuery & {
+  kind: ContentKind;
+  tab: ContentTab;
+  sharedWith: string;
+  posted: PostedRange;
+};
+export type CommentQuery = PageQuery & {
+  tab: CommentTab;
+  where: 'all' | ContentKind;
+  posted: PostedRange;
+};
+export type PhotoQuery = PageQuery & { tab: PhotoTab; sharedWith: string; posted: PostedRange };
+/** `exam`: "all" or the id of the candidate's main exam. */
+export type AccessQuery = PageQuery & { tab: AccessTab; exam: string; ends: EndsRange };
+/** `admin`: "all" or an administrator id. */
+export type ActivityQuery = PageQuery & { tab: ActivityTab; admin: string; when: WhenRange };
+
+const pageOf = <T extends z.ZodType, C extends readonly [string, ...string[]], S extends string>(
+  item: T,
+  tabs: C,
+  stats: readonly S[],
+) =>
+  z.object({
+    items: z.array(item),
+    page: int,
+    pageSize: int,
+    /** In the tab, with the search and filters. */
+    total: int,
+    /** Each tab, with the search and filters. */
+    counts: z.object(
+      Object.fromEntries(tabs.map((tab) => [tab, int])) as Record<C[number], typeof int>,
+    ),
+    /** Everything in the area, before the tab, search and filters (for the empty states). */
+    totalInArea: int,
+    /** Of everything in the area. */
+    stats: z.object(Object.fromEntries(stats.map((stat) => [stat, int])) as Record<S, typeof int>),
+  });
+
+export const contentPageSchema = pageOf(
+  contentItemSchema,
+  ['all', 'reported', 'held', 'hidden', 'removed'],
+  ['thisWeek', 'reported', 'held', 'overdue'],
+);
+export type ContentPage = z.infer<typeof contentPageSchema>;
+export const commentPageSchema = pageOf(
+  commentItemSchema,
+  ['all', 'reported', 'removed'],
+  ['thisWeek', 'reported', 'removed', 'overdue'],
+);
+export type CommentPage = z.infer<typeof commentPageSchema>;
+export const photoPageSchema = pageOf(
+  photoItemSchema,
+  ['all', 'reported', 'noDescription', 'removed'],
+  ['thisWeek', 'reported', 'noDescription', 'overdue'],
+);
+export type PhotoPage = z.infer<typeof photoPageSchema>;
+export const accessPageSchema = pageOf(
+  accessItemSchema,
+  ['paused', 'ended'],
+  ['paused', 'endsThisWeek'],
+);
+export type AccessPage = z.infer<typeof accessPageSchema>;
+export const activityPageSchema = pageOf(
+  activityEntrySchema,
+  ['all', 'posts', 'reels', 'comments', 'photos', 'access'],
+  ['thisWeek'],
+);
+export type ActivityPage = z.infer<typeof activityPageSchema>;
+
+export const feedSummarySchema = z.object({ waiting: int });
+export type FeedSummary = z.infer<typeof feedSummarySchema>;
+
+const optionSchema = z.object({ id: z.string(), name: z.string() });
+export const feedFiltersSchema = z.object({
+  /** Exams posts were shared with. */
+  exams: z.array(optionSchema),
+  /** Main exams of paused candidates. */
+  pauseExams: z.array(optionSchema),
+  /** Administrators who appear in Activity. */
+  admins: z.array(z.object({ id: z.string(), fullName: z.string() })),
+});
+export type FeedFilters = z.infer<typeof feedFiltersSchema>;
+
+// ─── Changes ─────────────────────────────────────────────────────────────────────────────
 
 /** Every change an administrator can make in the feed. */
 export type FeedChange =
   | {
       kind: 'content';
       id: string;
-      action: 'hide' | 'unhide' | 'remove' | 'restore' | 'approve' | 'decline';
+      action:
+        | 'hide'
+        | 'unhide'
+        | 'remove'
+        | 'restore'
+        | 'approve'
+        | 'decline'
+        | 'commentsOff'
+        | 'commentsOn';
       reason: string;
     }
-  | { kind: 'content'; id: string; action: 'commentsOff' | 'commentsOn'; reason: string }
-  | {
-      kind: 'comment';
-      id: string;
-      action: 'remove' | 'restore' | 'dismiss';
-      reason: string;
-    }
+  | { kind: 'comment'; id: string; action: 'remove' | 'restore' | 'dismiss'; reason: string }
   | {
       kind: 'photo';
       id: string;
@@ -199,7 +329,7 @@ export type FeedChange =
     }
   | {
       kind: 'decide';
-      area: 'posts' | 'reels' | 'comments' | 'photos';
+      area: ItemArea;
       id: string;
       decision: DecisionKind;
       tellAuthor: boolean;
@@ -208,3 +338,136 @@ export type FeedChange =
   | { kind: 'pause'; personId: string; days: PauseDays; reason: string }
   | { kind: 'changeEnd'; accessId: string; until: string; reason: string }
   | { kind: 'restoreAccess'; accessId: string; reason: string };
+
+export const feedChallengeSchema = z.object({
+  challengeId: z.string(),
+  maskedEmail: z.string(),
+  codeExpiresAt: iso,
+  resendAvailableAt: iso,
+});
+export type FeedChallenge = z.infer<typeof feedChallengeSchema>;
+
+/** What changed: the lists and that item reload. */
+export const feedChangeResultSchema = z.object({
+  area: z.enum(ACTIVITY_AREAS),
+  id: z.string(),
+});
+export type FeedChangeResult = z.infer<typeof feedChangeResultSchema>;
+
+/** A change saves at once, or asks for the emailed code first. */
+export const feedChangeResponseSchema = z.union([
+  z.object({ challenge: feedChallengeSchema }),
+  feedChangeResultSchema,
+]);
+export type FeedChangeResponse = z.infer<typeof feedChangeResponseSchema>;
+
+export const FEED_ERROR_CODES = {
+  notFound: 'feed.not_found',
+  invalidState: 'feed.invalid_state',
+  alreadyDecided: 'feed.already_decided',
+  notAllowed: 'feed.not_allowed',
+} as const;
+
+// ─── Endpoints ───────────────────────────────────────────────────────────────────────────
+
+const BASE = 'admin/feed';
+/** The longest search the endpoints accept. */
+export const FEED_SEARCH_MAX = 100;
+
+function withPaging(params: Record<string, string>, search: string, page: number): string {
+  const query = new URLSearchParams(params);
+  const term = search.trim().slice(0, FEED_SEARCH_MAX);
+  if (term) query.set('q', term);
+  query.set('page', String(page));
+  query.set('pageSize', String(FEED_PAGE_SIZE));
+  return query.toString();
+}
+
+const KEBAB: Record<string, string> = {
+  commentsOff: 'comments-off',
+  commentsOn: 'comments-on',
+  askDescription: 'ask-description',
+};
+const DECISION_PATH: Record<ItemArea, string> = {
+  posts: 'content',
+  reels: 'content',
+  comments: 'comments',
+  photos: 'photos',
+};
+
+export const FEED_ENDPOINTS = {
+  summary: `${BASE}/summary`,
+  filters: `${BASE}/filters`,
+  content: (q: ContentQuery) =>
+    `${BASE}/content?${withPaging({ kind: q.kind, tab: q.tab, sharedWith: q.sharedWith, posted: q.posted }, q.search, q.page)}`,
+  contentItem: (id: string, kind: ContentKind) => `${BASE}/content/${enc(id)}?kind=${kind}`,
+  comments: (q: CommentQuery) =>
+    `${BASE}/comments?${withPaging({ tab: q.tab, where: q.where, posted: q.posted }, q.search, q.page)}`,
+  comment: (id: string) => `${BASE}/comments/${enc(id)}`,
+  photos: (q: PhotoQuery) =>
+    `${BASE}/photos?${withPaging({ tab: q.tab, sharedWith: q.sharedWith, posted: q.posted }, q.search, q.page)}`,
+  photo: (id: string) => `${BASE}/photos/${enc(id)}`,
+  access: (q: AccessQuery) =>
+    `${BASE}/posting-access?${withPaging({ tab: q.tab, exam: q.exam, ends: q.ends }, q.search, q.page)}`,
+  activity: (q: ActivityQuery) =>
+    `${BASE}/activity?${withPaging({ tab: q.tab, admin: q.admin, when: q.when }, q.search, q.page)}`,
+  /** Where a change is sent, and its body. */
+  change: (change: FeedChange): { path: string; body: Record<string, unknown> } => {
+    switch (change.kind) {
+      case 'content':
+        return {
+          path: `${BASE}/content/${enc(change.id)}/${KEBAB[change.action] ?? change.action}`,
+          body: { reason: change.reason },
+        };
+      case 'comment':
+        return {
+          path: `${BASE}/comments/${enc(change.id)}/${change.action}`,
+          body: { reason: change.reason },
+        };
+      case 'photo':
+        return {
+          path: `${BASE}/photos/${enc(change.id)}/${KEBAB[change.action] ?? change.action}`,
+          body: { reason: change.reason },
+        };
+      case 'decide':
+        return {
+          path: `${BASE}/${DECISION_PATH[change.area]}/${enc(change.id)}/decision`,
+          body: { decision: change.decision, tellAuthor: change.tellAuthor, reason: change.reason },
+        };
+      case 'pause':
+        return {
+          path: `${BASE}/posting-access`,
+          body: { personId: change.personId, days: change.days, reason: change.reason },
+        };
+      case 'changeEnd':
+        return {
+          path: `${BASE}/posting-access/${enc(change.accessId)}/end-date`,
+          body: { until: change.until, reason: change.reason },
+        };
+      case 'restoreAccess':
+        return {
+          path: `${BASE}/posting-access/${enc(change.accessId)}/restore`,
+          body: { reason: change.reason },
+        };
+    }
+  },
+  confirm: (challengeId: string) => `${BASE}/challenges/${enc(challengeId)}/confirm`,
+  resend: (challengeId: string) => `${BASE}/challenges/${enc(challengeId)}/resend`,
+};
+
+/** The Feed endpoints, from the API or from the sample data in mock mode. */
+export interface FeedApi {
+  getSummary(): Promise<FeedSummary>;
+  getFilters(): Promise<FeedFilters>;
+  listContent(query: ContentQuery): Promise<ContentPage>;
+  getContent(id: string, kind: ContentKind): Promise<ContentItem>;
+  listComments(query: CommentQuery): Promise<CommentPage>;
+  getComment(id: string): Promise<CommentItem>;
+  listPhotos(query: PhotoQuery): Promise<PhotoPage>;
+  getPhoto(id: string): Promise<PhotoItem>;
+  listAccess(query: AccessQuery): Promise<AccessPage>;
+  listActivity(query: ActivityQuery): Promise<ActivityPage>;
+  change(change: FeedChange): Promise<FeedChangeResponse>;
+  confirm(challengeId: string, code: string): Promise<FeedChangeResult>;
+  resend(challengeId: string): Promise<FeedChallenge>;
+}

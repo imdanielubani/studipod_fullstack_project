@@ -5,13 +5,12 @@ import {
   isOverdue,
   matches,
   onLine,
-  postOf,
   reportersPhrase,
   showingLabel,
 } from '../lib/format';
 import { atDay, formatFeedWhen, formatFeedWhenInSentence } from '../lib/time';
 import type { FeedState } from './contract';
-import { waitingCount } from './queries';
+import { waitingCount } from './mock-feed-api';
 import { createSampleFeed } from './sample-data';
 import { applyChange } from './store';
 
@@ -231,10 +230,10 @@ describe('feed wording', () => {
     );
   });
 
-  it('finds the post a photo belongs to', () => {
+  it('links each sample photo to the post it is in', () => {
     const state = sample();
     const photo = state.photos.find((item) => item.fileName === 'IMG_2041.jpg')!;
-    expect(postOf(photo, state.content)?.number).toBe('POST-3119');
+    expect(state.content.find((item) => item.id === photo.postId)?.number).toBe('POST-3119');
   });
 
   it('says who reported it without naming anyone', () => {

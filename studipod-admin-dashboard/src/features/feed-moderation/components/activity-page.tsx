@@ -15,18 +15,15 @@ import {
   EffectList,
 } from '@/features/examination-management/components/shared/dialogs';
 
-import type { ActivityArea, ActivityEntry } from '../api/contract';
-import { useFeed } from '../api/queries';
-import { formatCount, matches, showingLabel } from '../lib/format';
+import type { ActivityEntry, ActivityTab, WhenRange } from '../api/contract';
+import { useActivityList, useFeedFilters } from '../api/queries';
+import { formatCount, showingLabel } from '../lib/format';
 import { useFeedPermissions } from '../lib/permissions';
-import { formatFeedWhen, formatFeedWhenInSentence, isWithinDays } from '../lib/time';
+import { formatFeedWhen, formatFeedWhenInSentence } from '../lib/time';
 import { FeedFiltersDialog } from './feed-dialogs';
 import { FeedList } from './feed-list';
 import { useListControls } from './feed-menu';
 import { FEED_CRUMB, NoFeedAccess, areaCrumb, itemHref } from './feed-ui';
-
-type ActivityTab = 'all' | ActivityArea;
-type WhenRange = 'week' | 'month' | 'year';
 
 const DEFAULT_FILTERS = { admin: 'all', when: 'week' };
 const TITLE = 'Feed activity';
@@ -121,23 +118,20 @@ export function ActivityPage() {
 }
 
 function ActivityList() {
-  const feed = useFeed();
   const controls = useListControls<ActivityTab>('all', DEFAULT_FILTERS);
   const [open, setOpen] = useState<ActivityEntry | null>(null);
-
-  const items = feed.data?.activity ?? [];
+  const filterOptions = useFeedFilters(controls.isFiltering);
   const when =
     WHEN_OPTIONS.find((option) => option.value === controls.filters.when) ?? DEFAULT_WHEN;
-  const filtered = items.filter(
-    (entry) =>
-      (controls.filters.admin === 'all' || entry.admin === controls.filters.admin) &&
-      isWithinDays(entry.at, when.days) &&
-      matches(controls.search, entry.admin, entry.target, entry.person),
-  );
-  const ofTab = (tab: ActivityTab) =>
-    tab === 'all' ? filtered : filtered.filter((entry) => entry.area === tab);
-  const count = (tab: ActivityTab) => (feed.data ? ofTab(tab).length : undefined);
-  const admins = [...new Set(items.map((entry) => entry.admin))].sort();
+  const list = useActivityList({
+    tab: controls.tab,
+    admin: controls.filters.admin ?? 'all',
+    when: when.value,
+    search: controls.search,
+    page: controls.page,
+  });
+  const data = list.data;
+  const count = (tab: ActivityTab) => data?.counts[tab];
 
   return (
     <>
@@ -145,16 +139,7 @@ function ActivityList() {
         title={TITLE}
         description={DESCRIPTION}
         breadcrumb={[FEED_CRUMB, areaCrumb('activity')]}
-        stats={
-          feed.data
-            ? [
-                {
-                  label: 'This week',
-                  value: formatCount(items.filter((entry) => isWithinDays(entry.at, 7)).length),
-                },
-              ]
-            : undefined
-        }
+        stats={data ? [{ label: 'This week', value: formatCount(data.stats.thisWeek) }] : undefined}
         showStatsOnPhone={false}
       />
       <PageContent className="pt-4 md:pt-0">
@@ -183,12 +168,15 @@ function ActivityList() {
           activeFilters={controls.activeFilters}
           onOpenFilters={() => controls.setIsFiltering(true)}
           onClearFilters={controls.clearFilters}
-          isPending={feed.isPending}
-          isError={feed.isError}
-          isRetrying={feed.isFetching}
-          onRetry={() => void feed.refetch()}
-          totalInArea={items.length}
-          rows={ofTab(controls.tab)}
+          isPending={list.isPending}
+          isError={list.isError && !data}
+          isRetrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+          totalInArea={data?.totalInArea ?? 0}
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={controls.page}
+          onPage={controls.setPage}
           columns={activityColumns(setOpen)}
           rowKey={(entry) => entry.id}
           onRowClick={setOpen}
@@ -236,7 +224,10 @@ function ActivityList() {
               value: controls.filters.admin ?? 'all',
               options: [
                 { value: 'all', label: 'Everyone' },
-                ...admins.map((admin) => ({ value: admin, label: admin })),
+                ...(filterOptions.data?.admins ?? []).map((admin) => ({
+                  value: admin.id,
+                  label: admin.fullName,
+                })),
               ],
             },
             {

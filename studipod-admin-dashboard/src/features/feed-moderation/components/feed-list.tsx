@@ -1,7 +1,7 @@
 'use client';
 
 import { SearchX, SlidersHorizontal, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 import { ContentCard } from '@/components/shared/content-state';
 import { EmptyState, FULL_STATE_HEIGHT } from '@/components/shared/empty-state';
@@ -16,11 +16,11 @@ import {
   DataList,
   ListSkeleton,
   Pagination,
-  usePage,
   type Column,
 } from '@/features/examination-management/components/shared/data-list';
 import { cn } from '@/lib/utils';
 
+import { FEED_PAGE_SIZE } from '../api/contract';
 import { FeedLoadError } from './feed-ui';
 
 const STATE_BOX = cn('flex items-center justify-center px-5 pt-16 pb-20', FULL_STATE_HEIGHT);
@@ -76,7 +76,12 @@ export type FeedListProps<T, K extends string> = {
   onRetry: () => void;
   /** Everything in the area, before the tab, search and filters (for the empty states). */
   totalInArea: number;
+  /** The rows of this page, from the server. */
   rows: ReadonlyArray<T>;
+  /** Rows in the tab, with the search and filters. */
+  total: number;
+  page: number;
+  onPage: (page: number) => void;
   columns: ReadonlyArray<Column<T>>;
   rowKey: (row: T) => string;
   menu?: (row: T) => ReactNode;
@@ -94,8 +99,14 @@ export type FeedListProps<T, K extends string> = {
 
 /** A Feed list card: tabs, search and Filters, then the table, its states and pages. */
 export function FeedList<T, K extends string>(props: FeedListProps<T, K>) {
-  const resetKey = `${props.tab}|${props.search}|${props.activeFilters}`;
-  const paged = usePage(props.rows, resetKey);
+  const { page, total, onPage, isPending } = props;
+  const pageCount = Math.max(1, Math.ceil(total / FEED_PAGE_SIZE));
+  const from = total === 0 ? 0 : (page - 1) * FEED_PAGE_SIZE + 1;
+  const to = Math.min(page * FEED_PAGE_SIZE, total);
+  // A change can empty the last page: go back to the last one with rows.
+  useEffect(() => {
+    if (!isPending && total > 0 && page > pageCount) onPage(pageCount);
+  }, [isPending, total, page, pageCount, onPage]);
   return (
     <ContentCard className="overflow-hidden shadow-elevation-sm">
       <Toolbar
@@ -128,7 +139,7 @@ export function FeedList<T, K extends string>(props: FeedListProps<T, K>) {
             <DataList
               label={props.label}
               columns={props.columns}
-              rows={props.isError ? [] : paged.rows}
+              rows={props.isError ? [] : props.rows}
               rowKey={props.rowKey}
               menu={props.menu}
               onRowClick={props.onRowClick}
@@ -136,10 +147,10 @@ export function FeedList<T, K extends string>(props: FeedListProps<T, K>) {
             />
             {!props.isError && props.rows.length > 0 ? (
               <Pagination
-                page={paged.page}
-                pageCount={paged.pageCount}
-                onChange={paged.setPage}
-                summary={props.footer(paged.from, paged.to, props.rows.length)}
+                page={page}
+                pageCount={pageCount}
+                onChange={onPage}
+                summary={props.footer(from, to, total)}
                 className="max-md:flex-col max-md:items-start"
               />
             ) : null}

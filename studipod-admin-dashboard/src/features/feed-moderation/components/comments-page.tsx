@@ -10,22 +10,18 @@ import {
   type Column,
 } from '@/features/examination-management/components/shared/data-list';
 
-import type { CommentItem } from '../api/contract';
-import { useFeed } from '../api/queries';
+import type { CommentItem, CommentQuery, CommentTab, PostedRange } from '../api/contract';
+import { useCommentList } from '../api/queries';
 import {
   COMMENT_STATUS,
   POSTED_OPTIONS,
   formatCount,
-  inRange,
-  isOverdue,
-  matches,
   onLine,
   quoted,
   showingLabel,
-  type PostedRange,
 } from '../lib/format';
 import { useFeedPermissions } from '../lib/permissions';
-import { formatFeedWhen, isWithinDays } from '../lib/time';
+import { formatFeedWhen } from '../lib/time';
 import { commentMenu } from './feed-actions';
 import { FeedFiltersDialog } from './feed-dialogs';
 import { FeedList } from './feed-list';
@@ -40,8 +36,6 @@ import {
   itemHref,
 } from './feed-ui';
 
-type CommentTab = 'all' | 'reported' | 'removed';
-
 const DEFAULT_FILTERS = { where: 'all', posted: 'any' };
 const TITLE = 'Feed comments';
 const DESCRIPTION = 'Comments on posts and reels. Reported comments wait here for a decision.';
@@ -51,12 +45,6 @@ const WHERE_OPTIONS = [
   { value: 'post', label: 'Posts' },
   { value: 'reel', label: 'Reels' },
 ];
-
-const TAB_FILTERS: Record<CommentTab, (item: CommentItem) => boolean> = {
-  all: () => true,
-  reported: (item) => item.reports > 0,
-  removed: (item) => item.status === 'removed',
-};
 
 function commentColumns(tab: CommentTab): Column<CommentItem>[] {
   const first: Column<CommentItem> = {
@@ -161,20 +149,17 @@ export function CommentsPage() {
 function CommentsList() {
   const router = useRouter();
   const abilities = useFeedPermissions();
-  const feed = useFeed();
   const controls = useListControls<CommentTab>('all', DEFAULT_FILTERS);
   const menu = useFeedMenu();
-
-  const items = feed.data?.comments ?? [];
-  const filtered = items.filter(
-    (item) =>
-      (controls.filters.where === 'all' || item.onKind === controls.filters.where) &&
-      inRange(item.postedAt, controls.filters.posted as PostedRange) &&
-      matches(controls.search, item.text, item.author.fullName, item.number),
-  );
-  const rows = filtered.filter(TAB_FILTERS[controls.tab]);
-  const count = (tab: CommentTab) =>
-    feed.data ? filtered.filter(TAB_FILTERS[tab]).length : undefined;
+  const list = useCommentList({
+    tab: controls.tab,
+    where: (controls.filters.where ?? 'all') as CommentQuery['where'],
+    posted: (controls.filters.posted ?? 'any') as PostedRange,
+    search: controls.search,
+    page: controls.page,
+  });
+  const data = list.data;
+  const count = (tab: CommentTab) => data?.counts[tab];
 
   return (
     <>
@@ -182,22 +167,13 @@ function CommentsList() {
         title={TITLE}
         description={DESCRIPTION}
         breadcrumb={[FEED_CRUMB, areaCrumb('comments')]}
-        badge={<OverdueBadge count={items.filter((item) => isOverdue(item)).length} />}
+        badge={<OverdueBadge count={data?.stats.overdue ?? 0} />}
         stats={
-          feed.data
+          data
             ? [
-                {
-                  label: 'Comments this week',
-                  value: formatCount(items.filter((item) => isWithinDays(item.postedAt, 7)).length),
-                },
-                {
-                  label: 'Reported',
-                  value: formatCount(items.filter((item) => item.reports > 0).length),
-                },
-                {
-                  label: 'Removed',
-                  value: formatCount(items.filter((item) => item.status === 'removed').length),
-                },
+                { label: 'Comments this week', value: formatCount(data.stats.thisWeek) },
+                { label: 'Reported', value: formatCount(data.stats.reported) },
+                { label: 'Removed', value: formatCount(data.stats.removed) },
               ]
             : undefined
         }
@@ -221,12 +197,15 @@ function CommentsList() {
           activeFilters={controls.activeFilters}
           onOpenFilters={() => controls.setIsFiltering(true)}
           onClearFilters={controls.clearFilters}
-          isPending={feed.isPending}
-          isError={feed.isError}
-          isRetrying={feed.isFetching}
-          onRetry={() => void feed.refetch()}
-          totalInArea={items.length}
-          rows={rows}
+          isPending={list.isPending}
+          isError={list.isError && !data}
+          isRetrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+          totalInArea={data?.totalInArea ?? 0}
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={controls.page}
+          onPage={controls.setPage}
           columns={commentColumns(controls.tab)}
           rowKey={(item) => item.id}
           menu={(item) => (

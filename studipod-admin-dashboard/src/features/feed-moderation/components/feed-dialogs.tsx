@@ -1,12 +1,14 @@
 'use client';
 
 import { SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { addDays, format } from 'date-fns';
 import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
 import { notifyRequestFailure } from '@/features/authentication/lib/feedback';
+import { isApiError } from '@/services/http/api-error';
 import {
   SelectField,
   TextAreaField,
@@ -21,8 +23,14 @@ import {
   type EmailChallenge,
 } from '@/features/moderation-management/components/code-dialog';
 
-import { FEED_LIMITS, PAUSE_DAYS, type FeedChange, type PauseDays } from '../api/contract';
-import { useFeedActor, useFeedChange } from '../api/queries';
+import {
+  FEED_ERROR_CODES,
+  FEED_LIMITS,
+  PAUSE_DAYS,
+  type FeedChange,
+  type PauseDays,
+} from '../api/contract';
+import { useConfirmFeedChange, useFeedChange, useResendFeedCode } from '../api/queries';
 import { formatLongDay, pauseEnd } from '../lib/time';
 
 export const REASON_HELPER = 'Recorded in the activity log with your name.';
@@ -55,23 +63,34 @@ export type ActionDialogSpec = {
 };
 
 const DEFAULT_DAYS: PauseDays = 7;
-const SECOND_MS = 1000;
-const CODE_LIFETIME_MS = 10 * 60 * SECOND_MS;
-const RESEND_AFTER_MS = 30 * SECOND_MS;
+/** When a change asks for a code the popup didn't expect (it shouldn't happen). */
+const FALLBACK_PHRASE = 'this change';
 
-/** A new code "sent" to the administrator (the feed endpoints will send a real one). */
-function newChallenge(maskedEmail: string): EmailChallenge {
-  const now = Date.now();
-  return {
-    challengeId: `feed-${now}`,
-    maskedEmail,
-    codeExpiresAt: new Date(now + CODE_LIFETIME_MS).toISOString(),
-    resendAvailableAt: new Date(now + RESEND_AFTER_MS).toISOString(),
-  };
-}
+/** A pause can end at most this many days ahead (the server allows a year from now). */
+const MAX_PAUSE_DAYS = 364;
 
-const toDateInput = (iso: string) => iso.slice(0, 10);
+/** "2026-12-17" in the administrator's own time zone, as date inputs use. */
+const toDateInput = (date: Date) => format(date, 'yyyy-MM-dd');
 const fromDateInput = (value: string) => new Date(`${value}T12:00:00`).toISOString();
+
+const PROBLEMS: Record<string, { title: string; description: string }> = {
+  [FEED_ERROR_CODES.notFound]: {
+    title: 'This item no longer exists',
+    description: 'Its author may have deleted it. Nothing was changed.',
+  },
+  [FEED_ERROR_CODES.invalidState]: {
+    title: 'This item has already changed',
+    description: 'Another admin got there first. The list now shows where it stands.',
+  },
+  [FEED_ERROR_CODES.alreadyDecided]: {
+    title: 'A decision was already made',
+    description: 'Another admin decided on it first. Open it to see the decision.',
+  },
+  [FEED_ERROR_CODES.notAllowed]: {
+    title: 'You can’t make this change',
+    description: 'Your role doesn’t include it. Ask a Super Admin if you need it.',
+  },
+};
 
 /** Hide, remove, restore, pause and the rest: a reason when needed, then the emailed code when needed. */
 export function FeedActionDialog({
@@ -84,26 +103,39 @@ export function FeedActionDialog({
   onDone?: () => void;
 }) {
   const change = useFeedChange();
-  const actor = useFeedActor();
+  const confirmCode = useConfirmFeedChange();
+  const resendCode = useResendFeedCode();
   const [reason, setReason] = useState('');
   const [days, setDays] = useState<PauseDays>(DEFAULT_DAYS);
-  const [until, setUntil] = useState(spec.changeEnd ? toDateInput(spec.changeEnd) : '');
+  const [until, setUntil] = useState(spec.changeEnd ? toDateInput(new Date(spec.changeEnd)) : '');
   const [hasTried, setHasTried] = useState(false);
   const [challenge, setChallenge] = useState<EmailChallenge | null>(null);
-  const [isResending, setIsResending] = useState(false);
 
   const trimmed = reason.trim();
   const reasonError =
     hasTried && spec.needsReason && !trimmed ? 'Enter a reason before you continue.' : null;
-  const today = toDateInput(new Date().toISOString());
+  const today = toDateInput(new Date());
+  const latest = toDateInput(addDays(new Date(), MAX_PAUSE_DAYS));
+  const isUntilValid = Boolean(until) && until > today && until <= latest;
   const untilError =
-    hasTried && spec.changeEnd !== undefined && (!until || until <= today)
-      ? 'Choose a date after today.'
+    hasTried && spec.changeEnd !== undefined && !isUntilValid
+      ? until > latest
+        ? 'Choose a date within a year.'
+        : 'Choose a date after today.'
       : null;
   const input: DialogInput = {
     reason: trimmed,
     days,
     until: spec.changeEnd !== undefined && until ? fromDateInput(until) : pauseEnd(days),
+  };
+
+  /** Someone else changed it, it's gone, or the role can't: say so and close. */
+  const handleProblem = (error: unknown): boolean => {
+    const problem = isApiError(error) ? PROBLEMS[error.code] : undefined;
+    if (!problem) return false;
+    notify.warning({ id: 'feed-problem', ...problem });
+    onClose();
+    return true;
   };
 
   const finish = () => {
@@ -112,49 +144,42 @@ export function FeedActionDialog({
     onClose();
   };
 
-  const run = () =>
-    change.mutate(spec.change(input), { onSuccess: finish, onError: notifyRequestFailure });
-
   const submit = () => {
     setHasTried(true);
     if (spec.needsReason && !trimmed) return;
-    if (spec.changeEnd !== undefined && (!until || until <= today)) return;
-    if (spec.codePhrase) {
-      setChallenge(newChallenge(actor.maskedEmail));
-      return;
-    }
-    run();
+    if (spec.changeEnd !== undefined && !isUntilValid) return;
+    change.mutate(spec.change(input), {
+      onSuccess: (response) => {
+        if ('challenge' in response) setChallenge(response.challenge);
+        else finish();
+      },
+      onError: (error) => {
+        if (!handleProblem(error)) notifyRequestFailure(error);
+      },
+    });
   };
 
-  if (challenge && spec.codePhrase) {
+  if (challenge) {
     return (
       <EmailCodeDialog
         challenge={challenge}
-        phrase={spec.codePhrase}
+        phrase={spec.codePhrase ?? FALLBACK_PHRASE}
         confirmLabel={spec.confirmLabel}
         pendingLabel={spec.pendingLabel}
         isDestructive={spec.isDestructive}
         toastPrefix="feed"
-        confirm={(_code, callbacks) =>
-          change.mutate(spec.change(input), {
-            onSuccess: (state) => callbacks.onSuccess(state),
-            onError: callbacks.onError,
-          })
+        confirm={(code, callbacks) =>
+          confirmCode.mutate({ challengeId: challenge.challengeId, code }, callbacks)
         }
-        isConfirming={change.isPending}
-        resend={(callbacks) => {
-          setIsResending(true);
-          setTimeout(() => {
-            setIsResending(false);
-            callbacks.onSuccess(newChallenge(actor.maskedEmail));
-          }, SECOND_MS / 2);
-        }}
-        isResending={isResending}
+        isConfirming={confirmCode.isPending}
+        resend={(callbacks) => resendCode.mutate(challenge.challengeId, callbacks)}
+        isResending={resendCode.isPending}
         onBack={() => setChallenge(null)}
         onClose={onClose}
         onExpired={() => setChallenge(null)}
         onResent={setChallenge}
         onDone={finish}
+        onProblem={(_code, error) => handleProblem(error)}
       />
     );
   }
@@ -192,6 +217,7 @@ export function FeedActionDialog({
           label="Pause until"
           type="date"
           min={today}
+          max={latest}
           value={until}
           onChange={(event) => setUntil(event.target.value)}
           helper={until ? formatLongDay(fromDateInput(until)) : undefined}

@@ -4,7 +4,6 @@ import type {
   ActivityEntry,
   CommentItem,
   ContentItem,
-  DecisionKind,
   FeedChange,
   FeedDecision,
   FeedHistoryEntry,
@@ -12,43 +11,13 @@ import type {
   FeedState,
   PhotoItem,
 } from './contract';
-import { createSampleFeed } from './sample-data';
+import { decisionLabel } from '../lib/format';
 
 /**
- * The feed kept in this browser tab. Every change replaces the state with a new copy and
- * adds a line to the activity log, as the feed endpoints will. Nothing leaves the browser.
+ * Changes to the sample feed used in mock mode and tests: each returns a new copy and adds a
+ * line to the activity log, as the Feed endpoints do.
  */
-let state: FeedState = createSampleFeed();
 let sequence = 0;
-
-let latencyMs = 350;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** How long each read and change takes (tests use 0). */
-export function setFeedLatency(ms: number): void {
-  latencyMs = ms;
-}
-
-/** Starts again from the sample feed (tests use it between cases). */
-export function resetFeed(next: FeedState = createSampleFeed()): void {
-  state = next;
-  sequence = 0;
-}
-
-export function feedSnapshot(): FeedState {
-  return state;
-}
-
-export async function readFeed(): Promise<FeedState> {
-  await wait(latencyMs);
-  return state;
-}
-
-export async function changeFeed(change: FeedChange, actor: string): Promise<FeedState> {
-  await wait(latencyMs);
-  state = applyChange(state, change, actor, new Date());
-  return state;
-}
 
 const TOLD_EVERYWHERE = 'by email and in the app';
 const TOLD_IN_APP = 'in a notification';
@@ -76,17 +45,6 @@ function find<T extends { id: string }>(items: ReadonlyArray<T>, id: string): T 
 
 function personRef(person: FeedPerson) {
   return { person: person.fullName, personExam: person.exam };
-}
-
-const DECISION_LABELS: Record<DecisionKind, (noun: string) => string> = {
-  remove: (noun) => `Remove ${noun}`,
-  removeAndPause: (noun) => `Remove ${noun} and pause posting for 7 days`,
-  hide: (noun) => `Hide ${noun}`,
-  dismiss: () => 'Dismiss reports',
-};
-
-export function decisionLabel(kind: DecisionKind, noun: string): string {
-  return DECISION_LABELS[kind](noun);
 }
 
 /** Pause someone's posting, or move the end of the pause they're already on. */

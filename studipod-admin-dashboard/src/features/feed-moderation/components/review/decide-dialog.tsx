@@ -6,8 +6,7 @@ import { useState } from 'react';
 import { SelectField } from '@/features/examination-management/components/shared/controls';
 
 import type { DecisionKind } from '../../api/contract';
-import { decisionLabel } from '../../api/store';
-import { reportersPhrase } from '../../lib/format';
+import { decisionLabel, reportersPhrase } from '../../lib/format';
 import { FeedActionDialog, type ActionDialogSpec } from '../feed-dialogs';
 import type { ReviewModel } from './review-model';
 

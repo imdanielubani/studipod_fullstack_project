@@ -3,7 +3,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 
 import type { RowAction } from '@/features/examination-management/components/shared/controls';
 import { useDebouncedValue } from '@/features/email-settings/lib/hooks';
@@ -45,6 +45,11 @@ export function useListControls<K extends string>(
   const search = useDebouncedValue(searchInput, SEARCH_DELAY_MS).trim();
   const [filters, setFilters] = useState<Record<string, string>>({ ...defaults });
   const [isFiltering, setIsFiltering] = useState(false);
+  // Back to the first page whenever the tab, search or filters change.
+  const pageKey = `${tab}|${search}|${JSON.stringify(filters)}`;
+  const [paging, setPaging] = useState({ page: 1, key: pageKey });
+  const page = paging.key === pageKey ? paging.page : 1;
+  const setPage = useCallback((next: number) => setPaging({ page: next, key: pageKey }), [pageKey]);
   const activeFilters = Object.keys(defaults).filter(
     (key) => filters[key] !== defaults[key],
   ).length;
@@ -60,6 +65,8 @@ export function useListControls<K extends string>(
     clearFilters: () => setFilters({ ...defaults }),
     isFiltering,
     setIsFiltering,
+    page,
+    setPage,
   };
 }
 
@@ -88,16 +95,15 @@ export function LinkCell({
   );
 }
 
-/** Exams that appear in a list, for the "Shared with" or "Exam" filter. */
+/** Exams for the "Shared with" or "Exam" filter, from GET /admin/feed/filters. */
 export function examOptions(
-  exams: ReadonlyArray<string>,
+  exams: ReadonlyArray<{ id: string; name: string }>,
   allLabel = 'All exams',
   withEveryone = true,
 ): Array<{ value: string; label: string }> {
-  const unique = [...new Set(exams)].filter((exam) => exam !== 'Everyone').sort();
   return [
     { value: 'all', label: allLabel },
-    ...(withEveryone ? [{ value: 'Everyone', label: 'Everyone' }] : []),
-    ...unique.map((exam) => ({ value: exam, label: exam })),
+    ...(withEveryone ? [{ value: 'everyone', label: 'Everyone' }] : []),
+    ...exams.map((exam) => ({ value: exam.id, label: exam.name })),
   ];
 }

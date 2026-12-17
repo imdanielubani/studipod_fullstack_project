@@ -6,9 +6,9 @@ import { PageContent, PageHeader } from '@/components/layout/page-header';
 import { RowMenu } from '@/features/examination-management/components/shared/controls';
 import type { Column } from '@/features/examination-management/components/shared/data-list';
 
-import type { AccessItem } from '../api/contract';
-import { useFeed } from '../api/queries';
-import { ACCESS_STATUS, formatCount, matches, showingLabel } from '../lib/format';
+import type { AccessItem, AccessTab, EndsRange } from '../api/contract';
+import { useAccessList, useFeedFilters } from '../api/queries';
+import { ACCESS_STATUS, formatCount, showingLabel } from '../lib/format';
 import { useFeedPermissions } from '../lib/permissions';
 import { formatFeedDay } from '../lib/time';
 import { accessMenu } from './feed-actions';
@@ -17,29 +17,15 @@ import { FeedList } from './feed-list';
 import { LinkCell, examOptions, useFeedMenu, useListControls } from './feed-menu';
 import { FEED_CRUMB, NoFeedAccess, StatusBadge, areaCrumb, userHref } from './feed-ui';
 
-type AccessTab = 'paused' | 'ended';
-type EndsRange = 'any' | 'week' | 'month';
-
 const DEFAULT_FILTERS = { exam: 'all', ends: 'any' };
 const TITLE = 'Posting access';
 const DESCRIPTION = 'Candidates who can’t post right now. They can still read and like posts.';
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const ENDS_OPTIONS: ReadonlyArray<{ value: EndsRange; label: string }> = [
   { value: 'any', label: 'Any time' },
   { value: 'week', label: 'Within 7 days' },
   { value: 'month', label: 'Within 30 days' },
 ];
-const ENDS_DAYS: Record<Exclude<EndsRange, 'any'>, number> = { week: 7, month: 30 };
-
-/** The pause ends (or ended) within the range from today, either way. */
-function endsWithin(item: AccessItem, range: EndsRange, now: number = Date.now()): boolean {
-  if (range === 'any') return true;
-  return Math.abs(new Date(item.until).getTime() - now) <= ENDS_DAYS[range] * DAY_MS;
-}
-
-const isPaused = (item: AccessItem) => item.status === 'paused';
-
 function accessColumns(tab: AccessTab): Column<AccessItem>[] {
   return [
     {
@@ -99,21 +85,17 @@ export function AccessPage() {
 
 function AccessList() {
   const abilities = useFeedPermissions();
-  const feed = useFeed();
   const controls = useListControls<AccessTab>('paused', DEFAULT_FILTERS);
   const menu = useFeedMenu();
-
-  const items = feed.data?.access ?? [];
-  const filtered = items.filter(
-    (item) =>
-      (controls.filters.exam === 'all' || item.person.exam === controls.filters.exam) &&
-      endsWithin(item, controls.filters.ends as EndsRange) &&
-      matches(controls.search, item.person.fullName, item.person.email),
-  );
-  const ofTab = (tab: AccessTab) =>
-    filtered.filter((item) => (tab === 'paused' ? isPaused(item) : !isPaused(item)));
-  const paused = items.filter(isPaused);
-  const endsThisWeek = paused.filter((item) => endsWithin(item, 'week')).length;
+  const filterOptions = useFeedFilters(controls.isFiltering);
+  const list = useAccessList({
+    tab: controls.tab,
+    exam: controls.filters.exam ?? 'all',
+    ends: (controls.filters.ends ?? 'any') as EndsRange,
+    search: controls.search,
+    page: controls.page,
+  });
+  const data = list.data;
   const isPausedTab = controls.tab === 'paused';
 
   return (
@@ -123,10 +105,10 @@ function AccessList() {
         description={DESCRIPTION}
         breadcrumb={[FEED_CRUMB, areaCrumb('access')]}
         stats={
-          feed.data
+          data
             ? [
-                { label: 'Paused', value: formatCount(paused.length) },
-                { label: 'Ends this week', value: formatCount(endsThisWeek) },
+                { label: 'Paused', value: formatCount(data.stats.paused) },
+                { label: 'Ends this week', value: formatCount(data.stats.endsThisWeek) },
               ]
             : undefined
         }
@@ -140,9 +122,9 @@ function AccessList() {
             {
               key: 'paused',
               label: 'Paused',
-              count: feed.data ? ofTab('paused').length : undefined,
+              count: data?.counts.paused,
             },
-            { key: 'ended', label: 'Ended', count: feed.data ? ofTab('ended').length : undefined },
+            { key: 'ended', label: 'Ended', count: data?.counts.ended },
           ]}
           tab={controls.tab}
           onTab={controls.setTab}
@@ -153,12 +135,15 @@ function AccessList() {
           activeFilters={controls.activeFilters}
           onOpenFilters={() => controls.setIsFiltering(true)}
           onClearFilters={controls.clearFilters}
-          isPending={feed.isPending}
-          isError={feed.isError}
-          isRetrying={feed.isFetching}
-          onRetry={() => void feed.refetch()}
-          totalInArea={isPausedTab ? 0 : items.length}
-          rows={ofTab(controls.tab)}
+          isPending={list.isPending}
+          isError={list.isError && !data}
+          isRetrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+          totalInArea={isPausedTab ? 0 : (data?.totalInArea ?? 0)}
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={controls.page}
+          onPage={controls.setPage}
           columns={accessColumns(controls.tab)}
           rowKey={(item) => item.id}
           menu={(item) => (
@@ -211,11 +196,7 @@ function AccessList() {
               key: 'exam',
               label: 'Exam',
               value: controls.filters.exam ?? 'all',
-              options: examOptions(
-                items.map((item) => item.person.exam),
-                'All exams',
-                false,
-              ),
+              options: examOptions(filterOptions.data?.pauseExams ?? [], 'All exams', false),
             },
             {
               key: 'ends',

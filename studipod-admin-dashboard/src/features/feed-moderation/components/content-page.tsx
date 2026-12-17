@@ -10,22 +10,18 @@ import {
 } from '@/features/examination-management/components/shared/data-list';
 import { RowMenu } from '@/features/examination-management/components/shared/controls';
 
-import type { ContentItem, ContentKind } from '../api/contract';
-import { useFeed } from '../api/queries';
+import type { ContentItem, ContentKind, ContentTab, PostedRange } from '../api/contract';
+import { useContentList, useFeedFilters } from '../api/queries';
 import {
   CONTENT_STATUS,
   POSTED_OPTIONS,
   contentKindLine,
   formatCount,
-  inRange,
-  isOverdue,
-  matches,
   quoted,
   showingLabel,
-  type PostedRange,
 } from '../lib/format';
 import { useFeedPermissions } from '../lib/permissions';
-import { formatFeedWhen, isWithinDays } from '../lib/time';
+import { formatFeedWhen } from '../lib/time';
 import { contentMenu } from './feed-actions';
 import { FeedFiltersDialog } from './feed-dialogs';
 import { FeedList } from './feed-list';
@@ -39,8 +35,6 @@ import {
   areaCrumb,
   itemHref,
 } from './feed-ui';
-
-type ContentTab = 'all' | 'reported' | 'held' | 'hidden' | 'removed';
 
 const DEFAULT_FILTERS = { sharedWith: 'all', posted: 'any' };
 
@@ -61,14 +55,6 @@ const COPY = {
     icon: Film,
   },
 } as const;
-
-const TAB_FILTERS: Record<ContentTab, (item: ContentItem) => boolean> = {
-  all: () => true,
-  reported: (item) => item.reports > 0,
-  held: (item) => item.status === 'held',
-  hidden: (item) => item.status === 'hidden',
-  removed: (item) => item.status === 'removed',
-};
 
 function contentColumns(kind: ContentKind, tab: ContentTab): Column<ContentItem>[] {
   const Noun = kind === 'post' ? 'Post' : 'Reel';
@@ -164,22 +150,19 @@ function ContentList({ kind }: { kind: ContentKind }) {
   const abilities = useFeedPermissions();
   const copy = COPY[kind];
   const noun = kind;
-  const feed = useFeed();
   const controls = useListControls<ContentTab>('all', DEFAULT_FILTERS);
   const menu = useFeedMenu();
-
-  const items = (feed.data?.content ?? []).filter((item) => item.kind === kind);
-  const filtered = items.filter(
-    (item) =>
-      (controls.filters.sharedWith === 'all' || item.sharedWith === controls.filters.sharedWith) &&
-      inRange(item.postedAt, controls.filters.posted as PostedRange) &&
-      matches(controls.search, item.text, item.author.fullName, item.number),
-  );
-  const rows = filtered.filter(TAB_FILTERS[controls.tab]);
-  const count = (tab: ContentTab) =>
-    feed.data ? filtered.filter(TAB_FILTERS[tab]).length : undefined;
-  const reported = items.filter(TAB_FILTERS.reported).length;
-  const held = items.filter((item) => item.status === 'held').length;
+  const filterOptions = useFeedFilters(controls.isFiltering);
+  const list = useContentList({
+    kind,
+    tab: controls.tab,
+    sharedWith: controls.filters.sharedWith ?? 'all',
+    posted: (controls.filters.posted ?? 'any') as PostedRange,
+    search: controls.search,
+    page: controls.page,
+  });
+  const data = list.data;
+  const count = (tab: ContentTab) => data?.counts[tab];
 
   const footerNoun: Record<ContentTab, string> = {
     all: `${noun}s`,
@@ -195,16 +178,16 @@ function ContentList({ kind }: { kind: ContentKind }) {
         title={copy.title}
         description={copy.description}
         breadcrumb={[FEED_CRUMB, areaCrumb(copy.area)]}
-        badge={<OverdueBadge count={items.filter((item) => isOverdue(item)).length} />}
+        badge={<OverdueBadge count={data?.stats.overdue ?? 0} />}
         stats={
-          feed.data
+          data
             ? [
                 {
                   label: `${kind === 'post' ? 'Posts' : 'Reels'} this week`,
-                  value: formatCount(items.filter((item) => isWithinDays(item.postedAt, 7)).length),
+                  value: formatCount(data.stats.thisWeek),
                 },
-                { label: 'Reported', value: formatCount(reported) },
-                { label: 'Held for review', value: formatCount(held) },
+                { label: 'Reported', value: formatCount(data.stats.reported) },
+                { label: 'Held for review', value: formatCount(data.stats.held) },
               ]
             : undefined
         }
@@ -230,12 +213,15 @@ function ContentList({ kind }: { kind: ContentKind }) {
           activeFilters={controls.activeFilters}
           onOpenFilters={() => controls.setIsFiltering(true)}
           onClearFilters={controls.clearFilters}
-          isPending={feed.isPending}
-          isError={feed.isError}
-          isRetrying={feed.isFetching}
-          onRetry={() => void feed.refetch()}
-          totalInArea={items.length}
-          rows={rows}
+          isPending={list.isPending}
+          isError={list.isError && !data}
+          isRetrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+          totalInArea={data?.totalInArea ?? 0}
+          rows={data?.items ?? []}
+          total={data?.total ?? 0}
+          page={controls.page}
+          onPage={controls.setPage}
           columns={contentColumns(kind, controls.tab)}
           rowKey={(item) => item.id}
           menu={(item) => (
@@ -279,7 +265,7 @@ function ContentList({ kind }: { kind: ContentKind }) {
               key: 'sharedWith',
               label: 'Shared with',
               value: controls.filters.sharedWith ?? 'all',
-              options: examOptions(items.map((item) => item.sharedWith)),
+              options: examOptions(filterOptions.data?.exams ?? []),
             },
             {
               key: 'posted',
