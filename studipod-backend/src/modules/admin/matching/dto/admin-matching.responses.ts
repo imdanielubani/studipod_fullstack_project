@@ -34,6 +34,16 @@ class CheckExamDoc extends ExamDoc {
   })
   category!: string | null;
 }
+class SharedExamDoc extends ExamDoc {
+  @ApiProperty({
+    enum: ['first', 'second'],
+    isArray: true,
+    example: ['first'],
+    description:
+      'Whose primary exam (the onboarding exam, first in their list) this is: `first`, `second`, both or neither (empty).',
+  })
+  primaryFor!: ('first' | 'second')[];
+}
 class RelatedExamPairDoc {
   @ApiProperty({ type: ExamDoc, description: 'The first person’s exam.' }) first!: ExamDoc;
   @ApiProperty({ type: ExamDoc, description: 'The second person’s exam.' }) second!: ExamDoc;
@@ -61,7 +71,12 @@ class CheckFactorDoc {
   @ApiProperty({ example: 70, description: '0 to 100.' }) score!: number;
   @ApiProperty({ example: 17.5, description: 'Points this factor adds to the score.' })
   contribution!: number;
-  @ApiProperty({ example: 'Same exam: Final FRCA' }) detail!: string;
+  @ApiProperty({
+    example: 'Same exam: Final FRCA, and 2 more shared exams',
+    description:
+      'Why this factor scored as it did, worded as in Discover. The exam factor names the exam the score is on and counts the other shared exams.',
+  })
+  detail!: string;
 }
 class SeesDoc {
   @ApiProperty({ example: false }) visible!: boolean;
@@ -76,7 +91,18 @@ class SeesDoc {
 export class MatchCheckDoc {
   @ApiProperty({ type: CheckPersonDoc }) first!: CheckPersonDoc;
   @ApiProperty({ type: CheckPersonDoc }) second!: CheckPersonDoc;
-  @ApiProperty({ type: [ExamDoc] }) sharedExams!: ExamDoc[];
+  @ApiProperty({
+    type: [SharedExamDoc],
+    description:
+      'Every exam both prepare for, in the first person’s order (their primary exam first), each marking whose primary exam it is. The same list Discover ranks and words cards with.',
+  })
+  sharedExams!: SharedExamDoc[];
+  @ApiProperty({
+    example: 3,
+    description:
+      'How many exams they share (the length of `sharedExams`). More shared exams rank first in Discover and add to the exam factor.',
+  })
+  sharedCount!: number;
   @ApiProperty({
     type: [RelatedExamPairDoc],
     description:

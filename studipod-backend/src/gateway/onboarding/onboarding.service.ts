@@ -135,7 +135,8 @@ export class OnboardingService {
   }
 
   /**
-   * Needs Where you are and Your exam, with exams listed for the chosen countries. Checked
+   * Needs Where you are and Your exam, with the onboarding exam (the first) listed for the
+   * chosen countries; exams added later in My exams are not checked against them. Checked
    * and written under the row lock, so a Start again at the same moment cannot leave a
    * finished account without answers. Returns suggested partners (possibly none).
    */
@@ -151,7 +152,8 @@ export class OnboardingService {
       const answers = answersOf(record);
       const missing = REQUIRED_STEPS.filter((step) => !answers[step as AnswerStep]);
       if (missing.length > 0) throw onboardingIncomplete(missing);
-      // Countries may have changed after the exam was chosen.
+      // Countries may have changed after the exam was chosen. Only the onboarding exam (the
+      // first) is checked against them: exams added later in My exams may be from anywhere.
       if (answers.exam) checkExam(answers.exam, catalogue, answers);
       await tx.user.updateMany({
         where: { id: userId, onboardingCompletedAt: null },

@@ -116,7 +116,7 @@ export class OnboardingController {
   @Put('steps/exam')
   @ApiOperation({
     summary: 'Step 4 · Your exam (required)',
-    description: `One exam listed for the candidate’s countries (at most ${ONBOARDING_RULES.maxExams}; more are added in My exams, and exams already saved after the first are kept), or none with \`requestedExams\` when the exam is not listed.`,
+    description: `One exam listed for the candidate’s countries (at most ${ONBOARDING_RULES.maxExams}; more are added in My exams, and exams already saved after the first are kept whatever their country: only the first is checked against the countries), or none with \`requestedExams\` when the exam is not listed.`,
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingProgressDoc, SAVED)
   @ApiErrorResponses(E.validation, E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
@@ -224,10 +224,10 @@ export class OnboardingController {
   @ApiOperation({
     summary: 'Finish onboarding and get suggested partners',
     description:
-      'Needs Where you are and Your exam. Sets the account’s `onboardingCompleted`, so log in opens Home from now on. Returns up to 3 suggested partners: finished, active, email verified candidates sharing an exam who are not invite-only, scored like Find partners (by exam; profession and education level never count). Ordered like Home’s Recommended partners (`GET /partners/discover?recommended=true`): people at or above the minimum score in Matching › Configuration first, best match first, then the best of the rest fill the list, so nobody sharing an exam is cut for a low score and the list is only empty when nobody shares an exam. No request body.',
+      'Needs Where you are and Your exam. The onboarding exam (the first) must still be listed for the candidate’s countries (`ONBOARDING_INVALID_ANSWER`, `exams.examId` `notInYourCountries`, after a change to Where you are); exams added later in My exams may be from any country and are never dropped. Sets the account’s `onboardingCompleted`, so log in opens Home from now on. Returns up to 3 suggested partners: finished, active, email verified candidates sharing an exam who are not invite-only, scored like Find partners (by exam; profession and education level never count). Ordered like Home’s Recommended partners (`GET /partners/discover?recommended=true`): people at or above the minimum score in Matching › Configuration first, best match first, then the best of the rest fill the list, so nobody sharing an exam is cut for a low score and the list is only empty when nobody shares an exam. No request body.',
   })
   @ApiDataResponse(HttpStatus.OK, OnboardingFinishDoc, 'Finished.')
-  @ApiErrorResponses(E.unauthenticated, E.incomplete, E.rateLimited)
+  @ApiErrorResponses(E.unauthenticated, E.incomplete, E.invalidAnswer, E.rateLimited)
   finish(
     @CurrentCandidate() candidate: AuthenticatedCandidate,
   ): Promise<{ progress: OnboardingProgressView; matches: readonly PartnerMatchView[] }> {

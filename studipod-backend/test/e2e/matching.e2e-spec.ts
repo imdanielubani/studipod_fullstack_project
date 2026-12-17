@@ -1455,6 +1455,60 @@ describe('Admin matching', () => {
     ).toBe(404);
   });
 
+  it('lists every shared exam in the Match checker, marking whose primary exam each is', async () => {
+    const token = await admin();
+    const PRIMARY = 'gb-primary-frca';
+    const FFICM = 'gb-fficm-final';
+    const month = (examId: string) => ({ examId, month: null });
+    // Sarah's primary exam is Final FRCA; Femi's is Primary FRCA. They share three.
+    const sarah = await candidate('Sarah', 'Okafor', {
+      exam: { exams: [month(EXAM), month(PRIMARY), month(FFICM)] },
+    });
+    const femi = await candidate('Femi', 'Bello', {
+      exam: { exams: [month(PRIMARY), month(FFICM), month(EXAM), month('gb-mrcp-uk-part-1')] },
+    });
+    type Check = {
+      sharedExams: { id: string; name: string; primaryFor: string[] }[];
+      sharedCount: number;
+      examId: string | null;
+      factors: { key: string; detail: string }[];
+    };
+    const check = data<Check>(
+      await call('POST', '/admin/matching/check', token, {
+        firstUserId: sarah.id,
+        secondUserId: femi.id,
+      }),
+    );
+    // In the first person's order, as Discover lists them.
+    expect(check.sharedExams).toEqual([
+      { id: EXAM, name: 'Final FRCA', primaryFor: ['first'] },
+      { id: PRIMARY, name: 'Primary FRCA', primaryFor: ['second'] },
+      { id: FFICM, name: 'FFICM Final', primaryFor: [] },
+    ]);
+    expect(check.sharedCount).toBe(3);
+    // Scored on the first person's primary exam, counting the other shared exams.
+    expect(check.examId).toBe(EXAM);
+    expect(check.factors.find((factor) => factor.key === 'exam')?.detail).toBe(
+      'Same exam: Final FRCA, and 2 more shared exams',
+    );
+
+    // The same primary exam for both is marked for both.
+    const chidi = await candidate('Chidi', 'Obi', { exam: { exams: [month(EXAM)] } });
+    const both = data<Check>(
+      await call('POST', '/admin/matching/check', token, {
+        firstUserId: sarah.id,
+        secondUserId: chidi.id,
+      }),
+    );
+    expect(both.sharedExams).toEqual([
+      { id: EXAM, name: 'Final FRCA', primaryFor: ['first', 'second'] },
+    ]);
+    expect(both.sharedCount).toBe(1);
+    expect(both.factors.find((factor) => factor.key === 'exam')?.detail).toBe(
+      'Same exam: Final FRCA',
+    );
+  });
+
   it('reports activity, the request log without notes, the CSV and a user’s matching', async () => {
     const token = await admin();
     const chidi = await candidate('Chidi', 'Obi');

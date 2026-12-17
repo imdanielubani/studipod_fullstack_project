@@ -26,7 +26,7 @@ export const ONBOARDING_DOC_ERRORS = {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     code: 'ONBOARDING_INVALID_ANSWER',
     message: 'This answer can’t be saved. Check it and try again.',
-    when: 'Well formed but not valid: an ID not in the catalogue, a region of another country, a time zone outside the region, an exam outside the candidate’s countries, a time outside its part of the day, or skipping a required step. `details[0]` names the field and issue.',
+    when: 'Well formed but not valid: an ID not in the catalogue, a region of another country, a time zone outside the region, an onboarding exam (the first) outside the candidate’s countries, a time outside its part of the day, or skipping a required step. `details[0]` names the field and issue.',
   },
   incomplete: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,

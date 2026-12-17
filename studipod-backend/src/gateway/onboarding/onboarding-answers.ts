@@ -116,11 +116,15 @@ export function checkExam(
   if (new Set(ids).size !== ids.length) throw invalidAnswer('exams', 'duplicateExam');
   const countries = saved.location?.countries;
   const kept = new Set((saved.exam?.exams ?? []).map((choice) => choice.examId));
-  for (const choice of answer.exams) {
+  for (const [index, choice] of answer.exams.entries()) {
     const exam = catalogue.exam(choice.examId);
     if (!exam || (!exam.live && !kept.has(exam.id)))
       throw invalidAnswer('exams.examId', 'unknownExam');
-    if (countries && !countries.includes(exam.country)) {
+    // Only the onboarding exam (the first) has to be in the Where you are countries. Exams
+    // after it come from My exams, which lists every country; already saved ones are kept
+    // as they are (finishing again, or the step saved again, never refuses or drops them).
+    const isCountryChecked = index === 0 || !kept.has(exam.id);
+    if (isCountryChecked && countries && !countries.includes(exam.country)) {
       throw invalidAnswer('exams.examId', 'notInYourCountries');
     }
   }

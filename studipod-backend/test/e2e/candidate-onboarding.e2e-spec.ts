@@ -674,6 +674,28 @@ describe('finish safeguards', () => {
     expect(errorOf(response).details?.[0]).toMatchObject({ issue: 'notInYourCountries' });
   });
 
+  it('checks only the onboarding exam against the countries, keeping exams added in My exams', async () => {
+    const token = await candidate('amara@example.com');
+    expect((await finishWith(token)).statusCode).toBe(200);
+    // My exams lists every country: a US exam after the British onboarding exam.
+    expect(
+      (await request('POST', '/me/exams', token, { examId: 'us-usmle-step-1' })).statusCode,
+    ).toBe(200);
+
+    // Going through Where you are and Your exam again, then finishing, keeps it.
+    await request('PUT', '/onboarding/steps/location', token, LOCATION);
+    const resaved = await request('PUT', '/onboarding/steps/exam', token, EXAM);
+    expect(resaved.statusCode).toBe(200);
+    const finished = await request('POST', '/onboarding/finish', token);
+    expect(finished.statusCode).toBe(200);
+    const exams = (
+      progressOf(await request('GET', '/onboarding', token)).answers.exam as {
+        exams: { examId: string }[];
+      }
+    ).exams.map((choice) => choice.examId);
+    expect(exams).toEqual(['gb-final-frca', 'us-usmle-step-1']);
+  });
+
   it('never leaves a finished account without answers when Start again runs at the same time', async () => {
     const token = await candidate('amara@example.com');
     await request('PUT', '/onboarding/steps/location', token, LOCATION);

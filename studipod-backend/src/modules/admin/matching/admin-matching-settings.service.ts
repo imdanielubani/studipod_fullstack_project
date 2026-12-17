@@ -15,8 +15,10 @@ import { scoreContext } from '../../matching/match-reasons';
 import {
   examIdsOf,
   examPairings,
+  primaryExamId,
   ratingFor,
   scoreMatch,
+  sharedExamIds,
   type MatchKind,
   type ScoreContext,
 } from '../../matching/match-score';
@@ -56,6 +58,16 @@ interface CheckExam {
   readonly category: string | null;
 }
 
+/** Whose primary exam (the onboarding exam, first in their list) a shared exam is. */
+export type PrimaryFor = 'first' | 'second';
+
+/** An exam both prepare for, marking whose primary exam it is (either, both or neither). */
+export interface SharedCheckExam {
+  readonly id: string;
+  readonly name: string;
+  readonly primaryFor: readonly PrimaryFor[];
+}
+
 /** How the two meet on exams for one viewer: the same exam, a related one, or neither. */
 type ExamTie = 'exact' | 'category' | 'hidden-category' | 'none';
 
@@ -67,7 +79,9 @@ interface Visibility {
 export interface MatchCheckView {
   readonly first: CheckPerson;
   readonly second: CheckPerson;
-  readonly sharedExams: readonly { id: string; name: string }[];
+  /** Every exam both prepare for, in the first person's order (their primary exam first). */
+  readonly sharedExams: readonly SharedCheckExam[];
+  readonly sharedCount: number;
   /**
    * Their exams in the same category but not shared, as pairs (first's exam, second's exam);
    * at most `MAX_RELATED_PAIRS`.
@@ -163,7 +177,9 @@ export class AdminMatchingSettingsService {
     const context = scoreContext(catalogue, new Date());
     const firstAnswers = answersOf(first);
     const secondAnswers = answersOf(second);
-    const shared = examIdsOf(firstAnswers).filter((id) => examIdsOf(secondAnswers).includes(id));
+    // The same shared list and primary exams Discover ranks and words cards with.
+    const shared = sharedExamIds(firstAnswers, secondAnswers);
+    const primaries = { first: primaryExamId(firstAnswers), second: primaryExamId(secondAnswers) };
     const result = scoreMatch(firstAnswers, secondAnswers, rules.weights, context);
     const percent = result?.percent ?? 0;
     const blocked = await this.pool.blockedEitherWay(first.id, second.id);
@@ -176,7 +192,11 @@ export class AdminMatchingSettingsService {
     return {
       first: person(first, withCategory),
       second: person(second, withCategory),
-      sharedExams: shared.map(examName),
+      sharedExams: shared.map((id) => ({
+        ...examName(id),
+        primaryFor: (['first', 'second'] as const).filter((who) => primaries[who] === id),
+      })),
+      sharedCount: shared.length,
       relatedExams: relatedPairs(firstAnswers, secondAnswers, context).map((pair) => ({
         first: examName(pair.examId),
         second: examName(pair.theirExamId),

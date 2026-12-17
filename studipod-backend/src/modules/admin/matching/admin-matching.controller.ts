@@ -120,7 +120,7 @@ export class AdminMatchingController {
   @HttpCode(HttpStatus.OK)
   @view(
     'Match checker',
-    'The score between two candidates, factor by factor (exam, availability, subjects, weakAreas, timezone; profession is not a factor), and every reason one wouldn’t see the other in Discover. The score never hides anyone there: the minimum score only orders recommendations. Send `settings` to preview unsaved rules (a `profession` weight is refused, as for saving). Emails are masked.',
+    'The score between two candidates, factor by factor (exam, availability, subjects, weakAreas, timezone; profession is not a factor), every exam they share (`sharedExams`, marking whose primary exam each is, and `sharedCount`) and every reason one wouldn’t see the other in Discover. The score never hides anyone there: the minimum score only orders recommendations. Send `settings` to preview unsaved rules (a `profession` weight is refused, as for saving). Emails are masked.',
     E.validation,
     E.userNotFound,
   )
