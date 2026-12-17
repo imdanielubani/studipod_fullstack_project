@@ -89,7 +89,7 @@ export function AudiencePicker({
           'cursor-pointer transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none',
           isRow
             ? 'flex h-14 w-full items-center gap-3 border-b border-line text-left'
-            : 'inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-body-sm font-medium text-fg hover:bg-subtle aria-expanded:border-line-brand aria-expanded:bg-brand-soft',
+            : 'inline-flex h-[26px] items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2 text-caption font-medium text-fg hover:bg-subtle aria-expanded:border-line-brand aria-expanded:bg-brand-soft',
         )}
       >
         <ShellIcon

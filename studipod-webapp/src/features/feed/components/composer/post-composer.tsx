@@ -67,7 +67,7 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
   const titleId = useId();
   const editPost = useEditPost(editPostId);
   const [setup] = useState(() => initialSetup(editPost, preview));
-  const controls = usePostDraft(setup.draft);
+  const controls = usePostDraft(setup.draft, setup.ui.isUploadPaused);
   const { draft, dispatch, addFiles, keepUrls } = controls;
   const isEdit = !!editPost;
   const [step, setStep] = useState(setup.ui.step ?? 'compose');
@@ -76,8 +76,7 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
   );
   const [isDiscardOpen, setIsDiscardOpen] = useState(setup.ui.dialog === 'discard');
   const [isSharing, setIsSharing] = useState(false);
-  const [hasShareFailed, setHasShareFailed] = useState(false);
-  const failNext = useRef(!!setup.ui.failNextShare);
+  const [hasShareFailed] = useState(!!setup.ui.hasShareFailed);
   const timer = useRef<number | null>(null);
   const copy = useAudienceCopy(draft.audience);
 
@@ -140,11 +139,6 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
     setIsSharing(true);
     timer.current = window.setTimeout(() => {
       setIsSharing(false);
-      if (failNext.current) {
-        failNext.current = false;
-        setHasShareFailed(true);
-        return;
-      }
       finish();
     }, SHARE_DELAY_MS);
   };

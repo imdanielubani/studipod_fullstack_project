@@ -127,7 +127,7 @@ export function MediaSection({
       ) : (
         <ul
           className={cn(
-            'flex flex-wrap gap-2 rounded-lg transition-colors duration-150 ease-out',
+            'flex flex-wrap gap-2 rounded-lg transition-colors duration-150 ease-out md:max-w-[446px] md:gap-2.5',
             isDragOver &&
               'bg-brand-soft outline-2 outline-offset-4 outline-line-brand outline-dashed',
           )}
@@ -167,7 +167,7 @@ export function MediaSection({
         </ul>
       )}
 
-      <div className="relative">
+      <div className="relative empty:hidden">
         <ChoiceMenu
           open={addMenuOpen}
           title={t('addMenu.title')}

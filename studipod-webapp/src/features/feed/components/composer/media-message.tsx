@@ -73,7 +73,12 @@ export function MediaMessageLine({
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={cn('flex animate-fade-in items-start gap-2 text-body-sm', style.text)}
+      className={cn(
+        'flex animate-fade-in items-start gap-2',
+        message.type === 'describeHint' ? 'text-caption' : 'text-body-sm',
+        style.text,
+        (message.type === 'describeHint' || message.type === 'captionOnly') && 'max-md:hidden',
+      )}
     >
       {style.icon ? (
         <ShellIcon name={style.icon} size={16} className={cn('mt-0.5', style.iconClass)} />

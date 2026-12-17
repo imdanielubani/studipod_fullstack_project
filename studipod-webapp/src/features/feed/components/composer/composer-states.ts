@@ -106,7 +106,10 @@ export type PreviewUi = {
   step?: 'compose' | 'crop';
   menu?: 'audience' | 'add';
   dialog?: 'exams' | 'describe' | 'discard';
-  failNextShare?: boolean;
+  /** Opens on the failed share, with its message and Try again. */
+  hasShareFailed?: boolean;
+  /** Holds a pretend upload where it is, so the uploading state stays on screen. */
+  isUploadPaused?: boolean;
 };
 
 function aspectFor(state: ComposerState): AspectChoice {
@@ -164,7 +167,7 @@ export function previewPostSetup(state: ComposerState): { draft: PostDraft; ui: 
     case 'uploading':
       return {
         draft: filled({ media: withThird({ kind: 'photo', status: 'uploading', progress: 64 }) }),
-        ui: {},
+        ui: { isUploadPaused: true },
       };
     case 'uploadFailed':
       return {
@@ -183,7 +186,7 @@ export function previewPostSetup(state: ComposerState): { draft: PostDraft; ui: 
     case 'discard':
       return { draft: filled(), ui: { dialog: 'discard' } };
     case 'couldntShare':
-      return { draft: filled(), ui: { failNextShare: true } };
+      return { draft: filled(), ui: { hasShareFailed: true } };
     case 'crop':
     case 'crop11':
     case 'crop169':

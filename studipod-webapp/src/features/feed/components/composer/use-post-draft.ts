@@ -52,20 +52,20 @@ export function filesToMedia(files: readonly File[]): {
  * URLs are revoked when the composer closes, except those of a post that was shared (the
  * Feed shows them from then on).
  */
-export function usePostDraft(initial: PostDraft) {
+export function usePostDraft(initial: PostDraft, isUploadPaused = false) {
   const [draft, dispatch] = useReducer(postDraftReducer, initial);
   const urls = useRef(new Set<string>());
   const kept = useRef(new Set<string>());
   const isUploading = draft.media.some((item) => item.status === 'uploading');
 
   useEffect(() => {
-    if (!isUploading) return undefined;
+    if (!isUploading || isUploadPaused) return undefined;
     const timer = window.setInterval(
       () => dispatch({ type: 'tick', step: UPLOAD_STEP }),
       UPLOAD_TICK_MS,
     );
     return () => window.clearInterval(timer);
-  }, [isUploading]);
+  }, [isUploading, isUploadPaused]);
 
   useEffect(() => {
     const created = urls.current;

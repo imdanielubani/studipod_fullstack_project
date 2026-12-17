@@ -264,7 +264,7 @@ describe('composer rules', () => {
     expect(isComposerState('uploadFailed')).toBe(true);
     expect(isComposerState('nope')).toBe(false);
     expect(previewPostSetup('uploadFailed').draft.media[2]?.status).toBe('failed');
-    expect(previewPostSetup('couldntShare').ui.failNextShare).toBe(true);
+    expect(previewPostSetup('couldntShare').ui.hasShareFailed).toBe(true);
     expect(COMPOSER_STATES.length).toBeGreaterThan(20);
   });
 });
@@ -280,9 +280,10 @@ describe('New post', () => {
     const share = within(dialog).getByRole('button', { name: 'Share post' }) as HTMLButtonElement;
     expect(share.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText('Caption'), { target: { value: 'Hello' } });
+    // One line under the photos on wider screens, one banner above the phone toolbar.
     expect(
-      within(dialog).getByText('Add at least one photo or video. Posts can’t be text only.'),
-    ).toBeTruthy();
+      within(dialog).getAllByText('Add at least one photo or video. Posts can’t be text only.'),
+    ).toHaveLength(2);
     expect(within(dialog).getAllByText('5 / 2,000').length).toBe(2);
   });
 
@@ -344,8 +345,6 @@ describe('New post', () => {
   it('shows the failed share and succeeds on Try again', () => {
     renderComposer();
     open({ kind: 'composer', mode: 'post', preview: 'couldntShare' });
-    fireEvent.click(screen.getByRole('button', { name: 'Share post' }));
-    act(() => vi.advanceTimersByTime(1_000));
     expect(screen.getAllByText(/We couldn’t share your post/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     act(() => vi.advanceTimersByTime(1_000));
