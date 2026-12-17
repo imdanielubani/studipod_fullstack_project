@@ -15,6 +15,7 @@ const SIZES = {
   44: 'size-11 text-body-md',
   48: 'size-12 text-body-md',
   72: 'size-18 text-h4',
+  96: 'size-24 text-h2',
 } as const;
 
 /** Avatar fills from the design (no semantic token: an initials palette). */

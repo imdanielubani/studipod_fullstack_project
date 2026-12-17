@@ -265,7 +265,60 @@ describe('the development mock', () => {
     for (const examId of ['final-frca', 'primary-frca', null]) {
       expect(namesOf(await api.discover({ ...BASE, examId }))).not.toContain('Chidi Obi');
     }
-    expect((await api.overview()).counts).toEqual({ partners: 1, received: 0 });
+    // Zainab Bello asked to connect: a request waiting, so never in Discover.
+    expect((await api.overview()).counts).toEqual({ partners: 1, received: 1 });
+    expect(namesOf(all)).not.toContain('Zainab Bello');
+  });
+
+  it('has a believable request waiting, with times that suit you both', async () => {
+    const api = mock();
+    const { received } = await api.listRequests();
+    expect(received.map((request) => request.candidate.name)).toEqual(['Zainab Bello']);
+    const times = received[0]?.suggestedTimes ?? [];
+    expect(times.length).toBeGreaterThan(0);
+    expect(times.length).toBeLessThanOrEqual(3);
+    expect(times.every((time) => time.bothFree)).toBe(true);
+    expect((await api.profile('mock-zainab-bello')).relation).toBe('received');
+  });
+
+  it('suggests your own times, both free first, and only takes those', async () => {
+    const api = mock();
+    const { items } = await api.suggestableTimes('mock-amara-eze');
+    expect(items.length).toBeGreaterThan(0);
+    const firstBusy = items.findIndex((time) => !time.bothFree);
+    expect(items.slice(firstBusy === -1 ? items.length : firstBusy).some((t) => t.bothFree)).toBe(
+      false,
+    );
+    const [first] = items;
+    if (!first) throw new Error('No times');
+    const picked = { date: first.date, slot: first.slot, start: first.start, end: first.end };
+    await expect(
+      api.sendRequest({
+        recipientId: 'mock-amara-eze',
+        examId: 'final-frca',
+        note: undefined,
+        suggestedTimes: [{ ...picked, start: '03:00' }],
+      }),
+    ).rejects.toBeInstanceOf(ApiError);
+    const sent = await api.sendRequest({
+      recipientId: 'mock-amara-eze',
+      examId: 'final-frca',
+      note: undefined,
+      suggestedTimes: [picked],
+    });
+    expect(sent.suggestedTimes).toHaveLength(1);
+    expect(sent.suggestedTimes[0]).toMatchObject(picked);
+  });
+
+  it('shares availability in profiles, and nothing for someone who keeps it private', async () => {
+    const api = mock();
+    const ifeoma = await api.profile('mock-ifeoma-nwosu');
+    expect(ifeoma.availability.visible).toBe(true);
+    expect(ifeoma.availability.timezone).toBe('Europe/London');
+    expect(ifeoma.availability.windows.length).toBeGreaterThan(0);
+    const priya = await api.profile('mock-priya-sharma');
+    expect(priya.availability).toEqual({ visible: false, timezone: null, windows: [] });
+    expect(priya.examDays).toEqual([]);
   });
 
   it('recommends people at or above the minimum score first, then the best of the rest', async () => {
@@ -577,33 +630,120 @@ describe('Discover', () => {
     ).toBeTruthy();
   });
 
-  it('opens the profile with compatibility and Message, which starts a message request', async () => {
-    messagesApi.start.mockReset().mockResolvedValue({ id: 'c-ifeoma' });
-    push.mockClear();
+  it('opens the profile with its sections, and Connect but no Message before connecting', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
     expect(within(dialog).getAllByText('93% compatibility').length).toBeGreaterThan(0);
     expect(within(dialog).getAllByText('Excellent match').length).toBeGreaterThan(0);
-    expect(within(dialog).queryByText('You can message Ifeoma once you’re connected.')).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Message' }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/messages/c-ifeoma'));
-    expect(messagesApi.start).toHaveBeenCalledWith(expect.any(String));
+    for (const section of [
+      'About',
+      'I’m available to study',
+      'Subjects',
+      'Weak areas',
+      'Why you match',
+      'Stats',
+    ]) {
+      expect(within(dialog).getByRole('region', { name: section })).toBeTruthy();
+    }
+    // The exams you share, highlighted under the name.
+    const shared = within(dialog).getByRole('list', { name: 'You both prepare for' });
+    expect(within(shared).getByText('Final FRCA')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Message' })).toBeNull();
+    expect(within(dialog).queryByText(/once you’re connected/)).toBeNull();
+    expect(within(dialog).getByRole('contentinfo')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByRole('dialog', { name: 'Connect with Ifeoma Nwosu' })).toBeTruthy();
   });
 
-  it('leaves Message out for someone who only takes messages from partners', async () => {
+  it('shows when they can study in your time, with their time zone noted', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
+    const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
+    // Their two study evenings (14 and 16 Sep 2027, 18:00 to 21:00 London time).
+    const week = within(section).getByRole('list', { name: 'Usual week' });
+    expect(within(week).getAllByText('18:00 to 21:00')).toHaveLength(2);
+    expect(within(week).getAllByText('No study times')).toHaveLength(5);
+    expect(within(section).getByText('Tue 14 Sept')).toBeTruthy();
+    expect(
+      within(section).getByText('Shown in your time. Ifeoma is on London time (GMT+0).'),
+    ).toBeTruthy();
+    expect(within(section).getByText('Tuesday 14 September 2027, Ifeoma can study')).toBeTruthy();
+  });
+
+  it('says so, and shows no times, when they keep their availability private', async () => {
     renderPage();
     const sample = partnersApi.current;
     partnersApi.current = {
       ...sample,
-      profile: async (id) => ({ ...(await sample.profile(id)), canMessage: false }),
+      profile: async (id) => ({
+        ...(await sample.profile(id)),
+        availability: { visible: false, timezone: null, windows: [] },
+        examDays: [],
+      }),
     };
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
-    expect(
-      await within(dialog).findByText('You can message Ifeoma once you’re connected.'),
-    ).toBeTruthy();
-    expect(within(dialog).queryByRole('button', { name: 'Message' })).toBeNull();
+    const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
+    expect(within(section).getByText('Ifeoma keeps their study times private.')).toBeTruthy();
+    expect(within(section).queryByRole('table')).toBeNull();
+    expect(within(section).queryByRole('list')).toBeNull();
+  });
+
+  it('never says “Exam days” for when someone can study', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
+    expect(within(dialog).getByRole('heading', { name: 'I’m available to study' })).toBeTruthy();
+    expect(within(dialog).queryByText(/exam days/i)).toBeNull();
+    const profile = JSON.stringify(messages.Partners.profile);
+    expect(profile).not.toMatch(/exam days/i);
+    expect(messages.Home).not.toMatchObject({ setup: { items: { 'exam-days': /exam days/i } } });
+  });
+
+  it('opens the profile from anywhere on the card, but Connect keeps its own action', async () => {
+    renderPage();
+    const list = await findCards();
+    const card = [...cardsIn(list)].find((item) => item.textContent?.includes('Ifeoma Nwosu'));
+    if (!(card instanceof HTMLElement)) throw new Error('No card');
+    // One control opens it (the name, stretched over the card): no nested buttons.
+    const open = within(card).getByRole('button', { name: 'View Ifeoma Nwosu’s profile' });
+    expect(open.className).toContain('after:absolute');
+    expect(open.className).toContain('after:inset-0');
+    expect(card.className).toContain('relative');
+    expect(open.querySelector('button')).toBeNull();
+    const connect = within(card).getByRole('button', { name: 'Connect with Ifeoma Nwosu' });
+    expect(connect.className).toContain('z-10');
+
+    fireEvent.click(connect);
+    expect(await screen.findByRole('dialog', { name: 'Connect with Ifeoma Nwosu' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Ifeoma Nwosu' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    open.focus();
+    fireEvent.click(open);
+    expect(await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' })).toBeTruthy();
+  });
+
+  it('suggests up to three of your times in the Connect popup and sends them', async () => {
+    renderPage();
+    const sendRequest = vi.spyOn(partnersApi.current, 'sendRequest');
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect with Tom Walker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Connect with Tom Walker' });
+    const group = within(dialog).getByRole('group', { name: /Suggest times/ });
+    const boxes = await within(group).findAllByRole('checkbox');
+    // Both free first: Tom studies on the same evenings.
+    expect(boxes[0]?.closest('label')?.textContent).toContain('You’re both free');
+    for (const box of boxes.slice(0, 2)) fireEvent.click(box);
+    expect(within(group).getByText('2 of 3 chosen')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    await waitFor(() => expect(sendRequest).toHaveBeenCalled());
+    const sent = sendRequest.mock.calls[0]?.[0];
+    expect(sent?.suggestedTimes).toEqual([
+      { date: '2027-09-14', slot: 'evening', start: '18:00', end: '21:00' },
+      { date: '2027-09-16', slot: 'evening', start: '18:00', end: '21:00' },
+    ]);
   });
 
   it('shows the request limit instead of the connect popup once the week’s requests are used', async () => {
@@ -950,9 +1090,70 @@ describe('My partners', () => {
 });
 
 describe('Requests', () => {
+  /** Opens a request's ⋯ menu and picks an item. */
+  async function chooseFromRequest(label: string, item: string) {
+    const menu = await screen.findByRole('button', { name: label });
+    fireEvent.click(menu);
+    fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+    return menu;
+  }
+
+  it('has no visible Accept or Decline buttons, only a ⋯ menu per request', async () => {
+    renderPage('default', 'requests');
+    const menu = await screen.findByRole('button', { name: 'Actions for Grace Eze’s request' });
+    expect(menu.getAttribute('aria-haspopup')).toBe('menu');
+    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Decline/ })).toBeNull();
+    fireEvent.click(menu);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
+      'Accept',
+      'Decline',
+      'View profile',
+      'Block',
+      'Report',
+    ]);
+  });
+
+  it('shows the times they suggested, in your time, marking the ones you’re both free', async () => {
+    renderPage('default', 'requests');
+    const times = await screen.findByRole('list', { name: 'Suggested times' });
+    const items = within(times).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain('Tue 14 Sept');
+    expect(items[0]?.textContent).toContain('18:00 to 21:00');
+    expect(items[0]?.textContent).toContain('You’re both free');
+    expect(items[1]?.textContent).not.toContain('You’re both free');
+  });
+
+  it('opens their profile from the menu', async () => {
+    renderPage('default', 'requests');
+    await chooseFromRequest('Actions for Kwame Asante’s request', 'View profile');
+    expect(await screen.findByRole('dialog', { name: 'Kwame Asante' })).toBeTruthy();
+  });
+
+  it('blocks from a request after confirming, and the request goes', async () => {
+    renderPage('default', 'requests');
+    await chooseFromRequest('Actions for Kwame Asante’s request', 'Block');
+    const confirm = await screen.findByRole('alertdialog', { name: /Block Kwame Asante/ });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Block' }));
+    await waitFor(() => expect(lastToast()).toMatchObject({ title: 'Kwame Asante blocked' }));
+    await waitFor(() => expect(screen.queryByText('Kwame Asante')).toBeNull());
+    const blocks = await partnersApi.current.listBlocks();
+    expect(blocks[0]).toMatchObject({ userId: 'kwame', source: 'requests' });
+  });
+
+  it('gives focus back to the request’s ⋯ when the block popup is cancelled', async () => {
+    renderPage('default', 'requests');
+    const menu = await chooseFromRequest('Actions for Kwame Asante’s request', 'Block');
+    const confirm = await screen.findByRole('alertdialog', { name: /Block Kwame Asante/ });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(menu));
+    expect(screen.getByText('Kwame Asante')).toBeTruthy();
+  });
+
   it('accepting adds a new partner and confirms the connection', async () => {
     renderPage('default', 'requests');
-    fireEvent.click(await screen.findByRole('button', { name: 'Accept Grace Eze’s request' }));
+    await chooseFromRequest('Actions for Grace Eze’s request', 'Accept');
     await waitFor(() =>
       expect(lastToast()).toMatchObject({ title: 'You’re connected with Grace Eze' }),
     );
@@ -963,7 +1164,7 @@ describe('Requests', () => {
 
   it('declining is private and removes the request', async () => {
     renderPage('default', 'requests');
-    fireEvent.click(await screen.findByRole('button', { name: 'Decline Kwame Asante’s request' }));
+    await chooseFromRequest('Actions for Kwame Asante’s request', 'Decline');
     await waitFor(() =>
       expect(lastToast()).toMatchObject({
         title: 'Request declined',
@@ -987,11 +1188,31 @@ describe('Requests', () => {
     await waitFor(() => expect(lastToast()).toMatchObject({ title: 'Connection request sent' }));
 
     fireEvent.click(screen.getByRole('tab', { name: /Requests/ }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Withdraw your request to Tom Walker' }),
-    );
+    const menu = await screen.findByRole('button', {
+      name: 'Actions for your request to Tom Walker',
+    });
+    fireEvent.click(menu);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent?.trim())).toEqual([
+      'View profile',
+      'Withdraw request',
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Withdraw request' }));
     await waitFor(() => expect(lastToast()).toMatchObject({ title: 'Request withdrawn' }));
     expect((await partnersApi.current.listRequests()).sent).toHaveLength(0);
+  });
+});
+
+describe('Partner profile', () => {
+  it('keeps Message and Book a session for a partner', async () => {
+    messagesApi.start.mockReset().mockResolvedValue({ id: 'c-ben' });
+    renderPage('default', 'partners');
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ben Turner' });
+    expect(within(dialog).getByRole('link', { name: 'Book a session' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Connect' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Message' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/messages/c-ben'));
   });
 });
 
@@ -1025,5 +1246,17 @@ describe('Phones: popups are centred', () => {
       name: /Remove Ben Turner/,
     });
     expect(isCentred(alert)).toBe(true);
+  });
+
+  it('opens a request’s actions in a centred popup and declines from it', async () => {
+    globalThis.__mediaMatches = false;
+    renderPage('default', 'requests');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Actions for Kwame Asante’s request' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Kwame Asante' });
+    expect(isCentred(dialog)).toBe(true);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(lastToast()).toMatchObject({ title: 'Request declined' }));
   });
 });

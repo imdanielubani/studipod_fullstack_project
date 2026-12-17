@@ -34,7 +34,7 @@ export function useOnboardingProgress() {
 
 /**
  * Moves between steps with the directional slide (forward → from the right). A step opened
- * from setup complete ("Change your exam days") goes back there instead: saving runs the
+ * from setup complete ("Change your study days") goes back there instead: saving runs the
  * matching again with the new answer, and Back returns without changes.
  */
 export function useStepNavigation(step: StepId) {

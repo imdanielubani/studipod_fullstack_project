@@ -16,6 +16,12 @@ import {
   examNameOf,
   type MockMatch,
 } from './mock-matching';
+import {
+  DEFAULT_STUDY_PATTERNS,
+  mockAvailability,
+  mockStudyTimes,
+  type MockStudyPattern,
+} from './mock-study-times';
 
 /**
  * Made-up people for the development mock (NEXT_PUBLIC_AUTH_MOCK=true, never in production
@@ -57,7 +63,19 @@ export type MockPerson = {
   hidesPresence?: boolean;
   sessions: number;
   joinedAt: string;
+  /** When they study (Availability); Monday and Wednesday evenings when left out. */
+  study?: readonly MockStudyPattern[];
+  /** Settings › Privacy "When you're usually free" off: their profile shows no times. */
+  hidesAvailability?: boolean;
 };
+
+/** Their IANA time zone: the mock's people are in the UK or Ghana. */
+export const timeZoneOf = (person: MockPerson): string =>
+  person.countryCode === 'GH' ? 'Africa/Accra' : 'Europe/London';
+
+/** Their study times still ahead, whatever their privacy choice. */
+export const studyTimesOf = (person: MockPerson, now: Date) =>
+  mockStudyTimes(person.study ?? DEFAULT_STUDY_PATTERNS, timeZoneOf(person), now);
 
 const ENGLISH = { code: 'en', label: 'English' };
 const YORUBA = { code: 'yo', label: 'Yoruba' };
@@ -78,6 +96,7 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     match: 91,
     reasons: ['Strong in Pharmacology, your weak area'],
     usualTime: 'Usually free weekday evenings',
+    study: [{ weekdays: [1, 2, 3, 4], slot: 'evening', start: '19:00', end: '21:30' }],
     subjects: ['Physiology', 'Pharmacology'],
     weakAreas: ['Physics'],
     about: 'Anaesthetics trainee in Leeds. Happy to be the examiner for viva practice.',
@@ -122,6 +141,7 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     match: 76,
     reasons: ['Same timezone as you'],
     usualTime: 'Usually free early mornings',
+    study: [{ weekdays: [2, 5, 6], slot: 'morning', start: '07:00', end: '10:00' }],
     subjects: ['Physics', 'Clinical measurement'],
     weakAreas: ['Statistics'],
     about: 'Prefers short sessions before work.',
@@ -162,6 +182,7 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     visibility: 'same-exam',
     match: 34,
     reasons: [],
+    hidesAvailability: true,
     subjects: ['Anatomy'],
     weakAreas: ['Physiology'],
     about: null,
@@ -184,6 +205,7 @@ export const MOCK_PEOPLE: readonly MockPerson[] = [
     match: 79,
     reasons: ['Free on the same evenings'],
     usualTime: 'Usually free Tue and Thu evenings',
+    study: [{ weekdays: [2, 4], slot: 'evening', start: '18:30', end: '20:30' }],
     subjects: ['Physiology', 'Pharmacology'],
     weakAreas: ['Clinical measurement'],
     about: 'Sitting the EDAIC next summer. Keen on question banks and timed practice.',
@@ -331,6 +353,38 @@ const initialsOf = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
+/**
+ * Asked the viewer to be partners (Requests › Received), on the Final FRCA, with a note and
+ * the times she's free that suit both. Waits in Requests, so Discover never lists her.
+ */
+export const MOCK_REQUESTER: MockPerson & { note: string; hoursAgo: number } = {
+  id: 'mock-zainab-bello',
+  name: 'Zainab Bello',
+  profession: 'Medical doctor',
+  city: 'Bristol',
+  countryCode: 'GB',
+  countryLabel: 'United Kingdom',
+  gmtOffset: 0,
+  languages: [ENGLISH],
+  exams: [{ id: 'final-frca', month: '2027-09' }],
+  visibility: 'same-exam',
+  match: 86,
+  reasons: ['Strong in Physiology, your weak area'],
+  usualTime: 'Usually free Thursday evenings and Saturday mornings',
+  study: [
+    { weekdays: [4], slot: 'evening', start: '18:30', end: '21:00' },
+    { weekdays: [6], slot: 'morning', start: '09:00', end: '12:00' },
+  ],
+  subjects: ['Physiology', 'Pharmacology', 'Physics'],
+  weakAreas: ['Pharmacology'],
+  about: 'Anaesthetics registrar in Bristol. I like a timed viva, then going through it together.',
+  isOnline: true,
+  sessions: 6,
+  joinedAt: '2026-09-02T09:00:00.000Z',
+  note: 'Hi, we’re both sitting the Final FRCA in September. Would you like to practise vivas together?',
+  hoursAgo: 3,
+};
+
 export function mockRequestPerson(person: MockPerson): RequestPerson {
   return {
     id: person.id,
@@ -409,6 +463,11 @@ export function mockProfile(
 ): CandidateProfile {
   const isPartner = relation === 'connected';
   const choice = person.exams.find((exam) => exam.id === match.theirExamId);
+  const availability = mockAvailability(
+    studyTimesOf(person, extras.now),
+    timeZoneOf(person),
+    person.hidesAvailability === true,
+  );
   return {
     ...mockCard(person, match, relation, extras.now),
     specialty: '',
@@ -427,9 +486,17 @@ export function mockProfile(
     factors: FACTOR_KEYS.map((key, index) => ({
       key,
       score: Math.max(0, Math.min(100, person.match + 6 - index * 3)),
-      detail: key === 'exam' ? examNameOf(match.theirExamId) : '',
+      detail:
+        key === 'exam'
+          ? examNameOf(match.theirExamId)
+          : key === 'availability'
+            ? person.hidesAvailability
+              ? 'Study days not shared'
+              : `${Math.max(1, Math.round(person.match / 30))} study days in common`
+            : '',
     })),
-    examDays: [],
+    examDays: [...new Set(availability.windows.map((window) => window.date))],
+    availability,
     attendance: null,
     replyTime: null,
     connectedSince: extras.connectedSince,

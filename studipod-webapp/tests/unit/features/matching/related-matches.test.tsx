@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -22,10 +23,14 @@ import {
 } from './fixtures/partner-people';
 
 function wrap(ui: ReactNode) {
+  // The Connect popup asks for your study times to suggest; these tests never answer it.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages} timeZone="Europe/London">
-      {ui}
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={client}>
+      <NextIntlClientProvider locale="en-GB" messages={messages} timeZone="Europe/London">
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 

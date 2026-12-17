@@ -15,33 +15,35 @@ import {
 import { useExamDayFormat } from '@/features/onboarding/components/exam-days/use-exam-days-format';
 import { cn } from '@/lib/utilities/cn';
 
-type ExamDaysCalendarProps = {
-  /** The other candidate's exam days (ISO). */
+type AvailabilityCalendarProps = {
+  /** The days they can study (ISO), in your own time zone. */
   days: readonly string[];
   firstName: string;
 };
 
 const ARROW =
-  'grid size-8 cursor-pointer place-items-center rounded-lg border border-line text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none';
+  'grid size-11 cursor-pointer place-items-center rounded-lg border border-line text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none md:size-8';
 
 /**
- * A partner's exam days (design "Exam days"): a read-only month, Monday first, with their
- * days filled blue. Opens on the month of their first exam day; arrows move by month and
- * the new month fades in.
+ * The days someone can study ("I'm available to study"): a read-only month, Monday first,
+ * with their days filled blue. Opens on the month of their next study day; arrows move by
+ * month and the new month fades in.
  */
-export function ExamDaysCalendar({ days, firstName }: ExamDaysCalendarProps) {
+export function AvailabilityCalendar({ days, firstName }: AvailabilityCalendarProps) {
   const t = useTranslations('Partners.profile');
   const dayNames = useTranslations('Onboarding.ExamDays');
   const format = useExamDayFormat();
-  const [view, setView] = useState(() => yearMonthOf(days[0] ?? '2027-09-01'));
-  const examDays = new Set(days);
+  const [view, setView] = useState(() =>
+    yearMonthOf(days[0] ?? new Date().toISOString().slice(0, 10)),
+  );
+  const studyDays = new Set(days);
   const monthLabel = dayNames('monthYear', {
     month: dayNames(`monthsLong.${String(view.month + 1) as MonthNumber}`),
     year: view.year,
   });
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 md:p-4">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -85,21 +87,23 @@ export function ExamDaysCalendar({ days, firstName }: ExamDaysCalendarProps) {
             <tr key={week.find(Boolean) ?? 'blank'}>
               {week.map((iso, index) => {
                 if (!iso) return <td key={`blank-${index}`} />;
-                const isExam = examDays.has(iso);
+                const isStudyDay = studyDays.has(iso);
                 return (
                   <td key={iso} className="py-0.5 text-center">
                     <span
-                      aria-hidden={isExam || undefined}
+                      aria-hidden={isStudyDay || undefined}
                       className={cn(
-                        'mx-auto grid size-9 place-items-center rounded-full text-body-sm md:size-10 md:text-body-md',
-                        isExam ? 'bg-action-primary font-medium text-on-brand' : 'text-fg',
+                        'mx-auto grid size-9 place-items-center rounded-full text-body-sm md:size-9 md:text-body-md',
+                        isStudyDay
+                          ? 'bg-action-primary font-medium text-on-brand shadow-elevation-sm'
+                          : 'text-fg',
                       )}
                     >
                       {dateParts(iso).day}
                     </span>
-                    {isExam ? (
+                    {isStudyDay ? (
                       <span className="sr-only">
-                        {t('examDayLabel', { date: format.fullDate(iso) })}
+                        {t('availableDayLabel', { date: format.fullDate(iso), firstName })}
                       </span>
                     ) : null}
                   </td>
@@ -112,7 +116,7 @@ export function ExamDaysCalendar({ days, firstName }: ExamDaysCalendarProps) {
 
       <p className="flex items-center gap-2 text-caption text-fg-secondary">
         <span aria-hidden className="size-2 rounded-full bg-action-primary" />
-        {t('examDaysLegend', { firstName })}
+        {t('availableLegend', { firstName })}
       </p>
     </div>
   );

@@ -34,8 +34,13 @@ type CandidateCardProps = {
  * and timezone, the match pill and their status ("Online", "Last seen 2 hours ago" or
  * "Offline"; nothing when they or you hide it), "Related exam" for someone on another exam in
  * the same category), which of your exams a related match is related to, why you match
- * (ticks, the shared exams first) and their usual times (clock), then Connect. The name
- * opens the profile popup; the card lifts on hover.
+ * (ticks, the shared exams first) and their usual times (clock), then Connect.
+ *
+ * The whole card opens the profile popup: the name's button is stretched over the card (its
+ * ::after covers it), so a click or tap anywhere, or Enter or Space on the name, opens it,
+ * with one control for screen readers and no nested buttons. Connect (or Reply) sits above
+ * that layer and keeps its own action. The card lifts on hover and shows the focus ring while
+ * the name has keyboard focus.
  */
 export function CandidateCard({
   candidate,
@@ -58,8 +63,9 @@ export function CandidateCard({
       data-candidate={candidate.id}
       className={cn(
         CARD,
-        'flex flex-col gap-3 p-4',
+        'relative flex cursor-pointer flex-col gap-3 p-4',
         'transition-[border-color,box-shadow,transform] duration-200 ease-out hover:border-line-strong hover:shadow-elevation-sm motion-safe:hover:-translate-y-0.5',
+        'has-[[data-candidate-profile]:focus-visible]:border-focus has-[[data-candidate-profile]:focus-visible]:shadow-focus',
       )}
     >
       <div className="flex items-start gap-3">
@@ -77,7 +83,7 @@ export function CandidateCard({
               onClick={onOpenProfile}
               aria-label={t('profileLabel', { name: candidate.name })}
               data-candidate-profile={candidate.id}
-              className="cursor-pointer rounded-sm text-left underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+              className="cursor-pointer rounded-sm text-left underline-offset-4 after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline focus-visible:outline-none"
             >
               {candidate.name}
             </button>
@@ -141,7 +147,7 @@ export function CandidateCard({
           data-candidate-connect={candidate.id}
           className={cn(
             buttonVariants({ variant: 'secondary', size: 'sm' }),
-            'h-10 animate-fade-in cursor-default border-0 bg-success-bg text-success-fg hover:bg-success-bg md:h-9',
+            'relative z-10 h-11 animate-fade-in cursor-default border-0 bg-success-bg text-success-fg hover:bg-success-bg md:h-9',
           )}
         >
           <ShellIcon name="check" size={16} />
@@ -153,7 +159,10 @@ export function CandidateCard({
           onClick={onRespond}
           aria-label={t('respondLabel', { name: candidate.name })}
           data-candidate-connect={candidate.id}
-          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'h-10 md:h-9')}
+          className={cn(
+            buttonVariants({ variant: 'secondary', size: 'sm' }),
+            'relative z-10 h-11 md:h-9',
+          )}
         >
           <ShellIcon name="message" size={16} />
           {t('respond')}
@@ -167,7 +176,7 @@ export function CandidateCard({
           data-candidate-connect={candidate.id}
           className={cn(
             buttonVariants({ variant: 'secondary', size: 'sm' }),
-            'h-10 md:h-9',
+            'relative z-10 h-11 md:h-9',
             isConnectDisabled &&
               'cursor-not-allowed border-0 bg-action-disabled text-fg-disabled hover:bg-action-disabled',
           )}

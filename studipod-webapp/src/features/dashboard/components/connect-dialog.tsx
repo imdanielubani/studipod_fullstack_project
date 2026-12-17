@@ -10,6 +10,8 @@ import { Avatar } from '@/features/app-shell/components/avatar';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
+import type { StudyTime } from '@/features/matching/api/contract';
+import { SuggestTimesField } from '@/features/matching/components/suggest-times-field';
 import { isTouchScreen } from '@/lib/utilities/focus';
 
 import { type HomePartner } from '../lib/home-view';
@@ -25,13 +27,17 @@ type ConnectDialogProps = {
   /** The request is on its way: Send waits so it can't go twice. */
   isSending?: boolean;
   onCancel: () => void;
-  onSend: (partner: HomePartner, message: string) => void;
+  /** The note and up to three of your study times (both optional). */
+  onSend: (partner: HomePartner, message: string, times: StudyTime[]) => void;
+  /** Offer "Suggest times" (real people only: the sample Home has nobody to ask about). */
+  suggestsTimes?: boolean;
 };
 
 /**
  * Connect with a partner (design "connect with partner"): a 480px popup on tablet and
  * desktop, a centred card on phones. Shows who the request goes to, an optional message
- * already written for them, and what happens next. On a touch screen the popup opens with
+ * already written for them, up to three of your study times to suggest (the ones you're
+ * both free first), and what happens next. On a touch screen the popup opens with
  * focus on its title, not the message, so the keyboard only appears when they tap it.
  */
 export function ConnectDialog({
@@ -40,6 +46,7 @@ export function ConnectDialog({
   isSending = false,
   onCancel,
   onSend,
+  suggestsTimes = false,
 }: ConnectDialogProps) {
   const titleId = useId();
   const noteId = useId();
@@ -65,6 +72,7 @@ export function ConnectDialog({
           isSending={isSending}
           onCancel={onCancel}
           onSend={onSend}
+          suggestsTimes={suggestsTimes}
         />
       ) : null}
     </Dialog>
@@ -78,7 +86,8 @@ type ConnectFormProps = {
   maxLength: number;
   isSending: boolean;
   onCancel: () => void;
-  onSend: (partner: HomePartner, message: string) => void;
+  onSend: (partner: HomePartner, message: string, times: StudyTime[]) => void;
+  suggestsTimes: boolean;
 };
 
 function ConnectForm({
@@ -89,11 +98,13 @@ function ConnectForm({
   isSending,
   onCancel,
   onSend,
+  suggestsTimes,
 }: ConnectFormProps) {
   const t = useTranslations('Home.connect');
   const messageId = useId();
   // Read once when the popup opens: a finger-first screen keeps the keyboard closed.
   const [isTouch] = useState(isTouchScreen);
+  const [times, setTimes] = useState<StudyTime[]>([]);
   const [message, setMessage] = useState(() =>
     (partner.matchKind === 'category'
       ? t('defaultMessageRelated', {
@@ -110,7 +121,7 @@ function ConnectForm({
       className="flex flex-col gap-4 md:gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!isSending) onSend(partner, message.trim());
+        if (!isSending) onSend(partner, message.trim(), times);
       }}
     >
       <h2
@@ -165,6 +176,16 @@ function ConnectForm({
           )}
         />
       </div>
+
+      {suggestsTimes ? (
+        <SuggestTimesField
+          recipientId={partner.id}
+          firstName={partner.firstName}
+          value={times}
+          onChange={setTimes}
+          disabled={isSending}
+        />
+      ) : null}
 
       <p id={noteId} className="hidden text-caption text-fg-tertiary md:block">
         {t('note', { firstName: partner.firstName })}

@@ -26,6 +26,7 @@ const partnersApi = {
   overview: vi.fn<PartnersApi['overview']>(),
   discover: vi.fn<PartnersApi['discover']>(),
   sendRequest: vi.fn<PartnersApi['sendRequest']>(),
+  suggestableTimes: vi.fn<PartnersApi['suggestableTimes']>(),
 };
 const groupsApi = {
   discover: vi.fn<GroupsApi['discover']>(),
@@ -160,6 +161,20 @@ beforeEach(() => {
   homeApi.summary.mockResolvedValue(SUMMARY);
   messagesApi.unread.mockResolvedValue(4);
   partnersApi.overview.mockResolvedValue(OVERVIEW);
+  partnersApi.suggestableTimes.mockResolvedValue({
+    timezone: 'Europe/London',
+    items: [
+      {
+        date: '2026-12-15',
+        slot: 'evening',
+        start: '18:00',
+        end: '21:00',
+        startsAt: '2026-12-15T18:00:00.000Z',
+        endsAt: '2026-12-15T21:00:00.000Z',
+        bothFree: true,
+      },
+    ],
+  });
   partnersApi.discover.mockResolvedValue({
     total: 3,
     facets: null,
@@ -262,6 +277,7 @@ describe('Home with the API', () => {
       createdAt: '2026-12-10T15:00:00.000Z',
       expiresAt: '2026-12-24T15:00:00.000Z',
       candidate: card('u-1', 'Ifeoma Nwosu'),
+      suggestedTimes: [],
     });
     renderLive(<LivePartnersCard examName="Final FRCA" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
@@ -276,6 +292,28 @@ describe('Home with the API', () => {
       examId: 'gb-final-frca',
       note: 'Hi Ifeoma, I’m preparing for Final FRCA too. Would you like to practise together?',
     });
+  });
+
+  it('sends the times picked in Suggest times with the request', async () => {
+    partnersApi.sendRequest.mockResolvedValue({
+      id: 'r-2',
+      createdAt: '2026-12-10T15:00:00.000Z',
+      expiresAt: '2026-12-24T15:00:00.000Z',
+      candidate: card('u-1', 'Ifeoma Nwosu'),
+      suggestedTimes: [],
+    });
+    renderLive(<LivePartnersCard examName="Final FRCA" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect with Ifeoma Nwosu' }));
+    const dialog = screen.getByRole('dialog', { name: 'Connect with Ifeoma Nwosu' });
+    const time = await within(dialog).findByRole('checkbox', { name: /You’re both free/ });
+    fireEvent.click(time);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+
+    await waitFor(() => expect(partnersApi.sendRequest).toHaveBeenCalled());
+    expect(partnersApi.suggestableTimes).toHaveBeenCalledWith('u-1');
+    expect(partnersApi.sendRequest.mock.calls[0]?.[0].suggestedTimes).toEqual([
+      { date: '2026-12-15', slot: 'evening', start: '18:00', end: '21:00' },
+    ]);
   });
 
   it('explains a request that wasn’t sent, and keeps Connect', async () => {

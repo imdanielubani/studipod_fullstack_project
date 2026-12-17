@@ -22,6 +22,7 @@ export function createUnavailablePartnersApi(): PartnersApi {
     overview: unavailable,
     discover: unavailable,
     profile: unavailable,
+    suggestableTimes: unavailable,
     sendRequest: unavailable,
     listRequests: unavailable,
     acceptRequest: unavailable,

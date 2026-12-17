@@ -11,19 +11,26 @@ import {
   type FacetOption,
   type PartnersApi,
   type PartnersRules,
+  type ReceivedRequest,
   type Relation,
   type SentRequest,
+  type StudyTime,
+  type SuggestedTime,
+  type TimeWindow,
 } from './contract';
 import { MOCK_EXAMS, matchOf, orderMatches, type MockMatch } from './mock-matching';
 import {
   MOCK_PARTNER,
   MOCK_PEOPLE,
+  MOCK_REQUESTER,
   mockCard,
   mockPartner,
   mockProfile,
   mockRequestPerson,
+  studyTimesOf,
   type MockPerson,
 } from './mock-partner-people';
+import { MY_STUDY_PATTERNS, MY_TIMEZONE, mockStudyTimes, withBothFree } from './mock-study-times';
 
 /**
  * In-memory Find partners for local development (NEXT_PUBLIC_AUTH_MOCK=true, never in
@@ -31,6 +38,8 @@ import {
  * Recommended partners and My partners show something believable. It follows the backend's
  * rules: partners never appear in Discover, one request per pair whatever the exam, the
  * weekly allowance, and recommendations putting people at or above the minimum score first.
+ * One request waits in Requests (Zainab Bello, with a note and suggested times); requests
+ * sent here keep the times picked in the Connect popup.
  * People on a related exam (same category) follow the exact matches, and only when they let
  * everyone find them (mock-matching.ts). Of the filters it applies the exam, the country and
  * the search.
@@ -47,7 +56,7 @@ const WEEKLY_LIMIT = 5;
 
 const HOME_COUNTRY = 'GB';
 const MY_EXAM_IDS: readonly string[] = MOCK_EXAMS.map((exam) => exam.id);
-const EVERYONE: readonly MockPerson[] = [...MOCK_PEOPLE, MOCK_PARTNER];
+const EVERYONE: readonly MockPerson[] = [...MOCK_PEOPLE, MOCK_PARTNER, MOCK_REQUESTER];
 
 const OPTIONS: { languages: CodeOption[]; countries: CodeOption[] } = {
   languages: [
@@ -100,7 +109,15 @@ type Options = {
   preview?: () => PartnersPreview;
 };
 
-type StoredRequest = { id: string; personId: string; examId: string; createdAt: string };
+type StoredRequest = {
+  id: string;
+  personId: string;
+  examId: string;
+  createdAt: string;
+  note?: string | null;
+  /** Suggested by whoever sent it. */
+  times: readonly StudyTime[];
+};
 type StoredPartner = { person: MockPerson; since: string };
 
 type State = {
@@ -108,6 +125,7 @@ type State = {
   blocks: BlockedUser[];
   partners: StoredPartner[];
   sent: StoredRequest[];
+  received: StoredRequest[];
   used: number;
 };
 
@@ -123,8 +141,30 @@ const seedState = (preview: PartnersPreview): State => ({
   blocks: [...SEEDED_BLOCKS],
   partners: hasPeople(preview) ? [{ person: MOCK_PARTNER, since: MOCK_PARTNER.since }] : [],
   sent: [],
+  received: hasPeople(preview) ? [seededRequest()] : [],
   used: 0,
 });
+
+const sameTime = (a: StudyTime, b: StudyTime) =>
+  a.date === b.date && a.slot === b.slot && a.start === b.start && a.end === b.end;
+
+/** Zainab's request: her two soonest times that suit the viewer too. */
+function seededRequest(): StoredRequest {
+  const now = new Date();
+  const mine = mockStudyTimes(MY_STUDY_PATTERNS, MY_TIMEZONE, now);
+  const times = withBothFree(studyTimesOf(MOCK_REQUESTER, now), mine)
+    .filter((time) => time.bothFree)
+    .slice(0, 2)
+    .map(({ date, slot, start, end }) => ({ date, slot, start, end }));
+  return {
+    id: 'mock-request-zainab',
+    personId: MOCK_REQUESTER.id,
+    examId: 'final-frca',
+    createdAt: new Date(now.getTime() - MOCK_REQUESTER.hoursAgo * 3_600_000).toISOString(),
+    note: MOCK_REQUESTER.note,
+    times,
+  };
+}
 
 function nextMonday(): string {
   const date = new Date();
@@ -168,13 +208,47 @@ const bestMatch = (person: MockPerson): MockMatch =>
     sharedExamIds: [],
   };
 
+/**
+ * The suggested times of a request, still ahead, marked when the other side is free then too
+ * (`free`: the viewer's own, or the recipient's unless they keep theirs private).
+ */
+function suggestedOf(
+  entry: StoredRequest,
+  sender: MockPerson | null,
+  free: readonly TimeWindow[],
+): SuggestedTime[] {
+  const now = new Date();
+  const senderTimes = sender
+    ? studyTimesOf(sender, now)
+    : mockStudyTimes(MY_STUDY_PATTERNS, MY_TIMEZONE, now);
+  return withBothFree(
+    senderTimes.filter((window) => entry.times.some((time) => sameTime(time, window))),
+    free,
+  ).sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''));
+}
+
 function sentView(entry: StoredRequest, person: MockPerson): SentRequest {
   const expiresAt = new Date(entry.createdAt).getTime() + RULES.requestExpiryDays * DAY_MS;
+  const theirs = person.hidesAvailability ? [] : studyTimesOf(person, new Date());
   return {
     id: entry.id,
     createdAt: entry.createdAt,
     expiresAt: new Date(expiresAt).toISOString(),
     candidate: mockRequestPerson(person),
+    suggestedTimes: suggestedOf(entry, null, theirs),
+  };
+}
+
+function receivedView(entry: StoredRequest, person: MockPerson): ReceivedRequest {
+  const expiresAt = new Date(entry.createdAt).getTime() + RULES.requestExpiryDays * DAY_MS;
+  const mine = mockStudyTimes(MY_STUDY_PATTERNS, MY_TIMEZONE, new Date());
+  return {
+    id: entry.id,
+    createdAt: entry.createdAt,
+    expiresAt: new Date(expiresAt).toISOString(),
+    note: entry.note ?? null,
+    candidate: mockRequestPerson(person),
+    suggestedTimes: suggestedOf(entry, person, mine),
   };
 }
 
@@ -207,9 +281,11 @@ export function createMockPartnersApi({
   const isBlocked = (id: string) => state.blocks.some((entry) => entry.userId === id);
   const partnerOf = (id: string) => state.partners.find((entry) => entry.person.id === id);
   const requestTo = (id: string) => state.sent.find((entry) => entry.personId === id);
+  const requestFrom = (id: string) => state.received.find((entry) => entry.personId === id);
   // One tie per pair, whatever the exam: a partner, else a request waiting, else none.
   const relationOf = (id: string): Relation => {
     if (partnerOf(id)) return 'connected';
+    if (requestFrom(id)) return 'received';
     return requestTo(id) ? 'requested' : 'none';
   };
   /** Someone the viewer may reach: matched on their exams or a partner, and not blocked. */
@@ -217,7 +293,7 @@ export function createMockPartnersApi({
     if (!hasPeople(state.preview) || isBlocked(id)) return null;
     const person = EVERYONE.find((entry) => entry.id === id) ?? null;
     if (!person) return null;
-    return partnerOf(id) || matchOf(person, MY_EXAM_IDS) ? person : null;
+    return partnerOf(id) || requestFrom(id) || matchOf(person, MY_EXAM_IDS) ? person : null;
   };
 
   /**
@@ -229,7 +305,10 @@ export function createMockPartnersApi({
     const examIds = query.examId === null ? MY_EXAM_IDS : [query.examId];
     const search = query.q.trim().toLowerCase();
     return EVERYONE.flatMap((person) => {
-      if (partnerOf(person.id) || isBlocked(person.id)) return [];
+      // Partners never show, and nor does anyone waiting in Requests for your answer.
+      if (partnerOf(person.id) || requestFrom(person.id) || isBlocked(person.id)) return [];
+      // Someone who only asked you (not on your exams) has nothing else to match on.
+      if (person.id === MOCK_REQUESTER.id) return [];
       if (query.country && person.countryCode !== query.country) return [];
       if (search && !`${person.name} ${person.city}`.toLowerCase().includes(search)) return [];
       const match = matchOf(person, examIds);
@@ -248,7 +327,7 @@ export function createMockPartnersApi({
         options: OPTIONS,
         rules: RULES,
         allowance: allowance(current),
-        counts: { partners: state.partners.length, received: 0 },
+        counts: { partners: state.partners.length, received: state.received.length },
       };
     },
 
@@ -274,13 +353,25 @@ export function createMockPartnersApi({
       if (!person) throw notFound();
       return mockProfile(person, bestMatch(person), relationOf(id), {
         myExamIds: MY_EXAM_IDS,
-        requestId: requestTo(id)?.id ?? null,
+        requestId: requestTo(id)?.id ?? requestFrom(id)?.id ?? null,
         connectedSince: partnerOf(id)?.since ?? null,
         now: new Date(),
       });
     },
 
-    async sendRequest({ recipientId, examId }) {
+    async suggestableTimes(id) {
+      await respond();
+      const person = findPerson(id);
+      if (!person) throw notFound();
+      const now = new Date();
+      const theirs = person.hidesAvailability ? [] : studyTimesOf(person, now);
+      return {
+        timezone: MY_TIMEZONE,
+        items: withBothFree(mockStudyTimes(MY_STUDY_PATTERNS, MY_TIMEZONE, now), theirs),
+      };
+    },
+
+    async sendRequest({ recipientId, examId, note, suggestedTimes = [] }) {
       const current = await respond();
       if (current === 'unverified') {
         throw fail(403, PARTNERS_ERROR_CODES.emailNotVerified, 'Verify your email first.');
@@ -296,8 +387,16 @@ export function createMockPartnersApi({
       if (partnerOf(recipientId)) {
         throw fail(409, PARTNERS_ERROR_CODES.alreadyConnected, 'You’re already partners.');
       }
-      if (requestTo(recipientId)) {
+      if (requestTo(recipientId) || requestFrom(recipientId)) {
         throw fail(409, PARTNERS_ERROR_CODES.alreadyRequested, 'A request is already waiting.');
+      }
+      // As the backend: up to three of your own times still ahead.
+      const mine = mockStudyTimes(MY_STUDY_PATTERNS, MY_TIMEZONE, new Date());
+      if (
+        suggestedTimes.length > 3 ||
+        !suggestedTimes.every((time) => mine.some((window) => sameTime(time, window)))
+      ) {
+        throw fail(400, 'VALIDATION_FAILED', 'Suggest times from your study days.');
       }
       const now = Date.now();
       const stored: StoredRequest = {
@@ -305,6 +404,8 @@ export function createMockPartnersApi({
         personId: recipientId,
         examId,
         createdAt: new Date(now).toISOString(),
+        note: note ?? null,
+        times: suggestedTimes,
       };
       state = { ...state, sent: [stored, ...state.sent], used: state.used + 1 };
       return sentView(stored, person);
@@ -316,17 +417,31 @@ export function createMockPartnersApi({
         const person = findPerson(entry.personId);
         return person ? [sentView(entry, person)] : [];
       });
-      return { received: [], sent };
+      const received = state.received.flatMap((entry) => {
+        const person = findPerson(entry.personId);
+        return person ? [receivedView(entry, person)] : [];
+      });
+      return { received, sent };
     },
 
-    async acceptRequest() {
+    async acceptRequest(id) {
       await respond();
-      throw noRequest();
+      const entry = state.received.find((request) => request.id === id);
+      const person = entry ? findPerson(entry.personId) : null;
+      if (!entry || !person) throw noRequest();
+      const since = new Date().toISOString();
+      state = {
+        ...state,
+        received: state.received.filter((request) => request.id !== id),
+        partners: [{ person, since }, ...state.partners],
+      };
+      return mockPartner(person, bestMatch(person), since, MY_EXAM_IDS);
     },
 
-    async declineRequest() {
+    async declineRequest(id) {
       await respond();
-      throw noRequest();
+      if (!state.received.some((request) => request.id === id)) throw noRequest();
+      state = { ...state, received: state.received.filter((request) => request.id !== id) };
     },
 
     async withdrawRequest(id) {
@@ -369,6 +484,7 @@ export function createMockPartnersApi({
         blocks: [blocked, ...state.blocks],
         partners: state.partners.filter((entry) => entry.person.id !== userId),
         sent: state.sent.filter((entry) => entry.personId !== userId),
+        received: state.received.filter((entry) => entry.personId !== userId),
       };
     },
 

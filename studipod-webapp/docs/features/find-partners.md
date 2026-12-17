@@ -14,7 +14,10 @@ rules (partners never in Discover, one request per pair, recommendations ordered
 minimum score, exact before related) and applies the exam, country and search filters. Its
 people include related-exam matches (Amara Eze on EDAIC Part I, Grace Adeyemi on EDAIC Part
 II, and Hannah Lewis on Primary FRCA when Final FRCA is chosen), plus Daniel Boateng on a
-related exam who keeps to his own exam and so never shows (`api/mock-matching.ts`). `?preview=empty` shows
+related exam who keeps to his own exam and so never shows (`api/mock-matching.ts`). Zainab
+Bello has sent a request (with a note and two suggested times you're both free for), and
+Ifeoma, Hannah and Amara have study times (`api/mock-study-times.ts`: yours are Tue and Thu
+evenings and Sat morning, London time); Priya keeps hers private. `?preview=empty` shows
 every list empty, the way a new account sees them. Builds without an API report Find
 partners as unavailable. The unit tests bring their own people in
 `tests/unit/features/matching/fixtures/`.
@@ -135,8 +138,9 @@ partners as unavailable. The unit tests bring their own people in
 - Requests expire after 7 days. Declining and removing are private. Blocking is private from
   the other person (they aren't told), but the StudiPod team is let know so they can check for
   problems: each block reaches admin Moderation, never naming who blocked.
-- Messaging unlocks once connected. A connected partner's profile shows "Connected since…"
-  with Message and Book a session instead of Connect.
+- Messaging from Find partners unlocks once connected. A profile shows Message only to a
+  partner ("Connected since…", Message and Book a session); anyone else gets Connect,
+  Request sent or Reply to request, and no note about messaging.
 - Blocking hides both people from each other and cancels upcoming sessions.
 - Free accounts have a weekly request limit (5, an example number until pricing is set).
 - Connect stays disabled until the email address is verified, and nobody else sees the
@@ -201,8 +205,15 @@ people each brings back.
 Each card: avatar with the status dot, profession, city and timezone (left out when they
 gave none), the match pill and their status (Online, Last seen …, Offline, or nothing when
 hidden), the exam they matched on (with several exams), why you
-match, usual times and Connect (then "Requested"). Connect asks about that exam. The name
-opens the profile.
+match, usual times and Connect (then "Requested"). Connect asks about that exam.
+
+**The whole card opens the profile.** Click or tap anywhere on it, or Enter or Space on the
+name. One control does it: the name's button is stretched over the card (`after:absolute
+after:inset-0`), so screen readers hear a single "View Ifeoma Nwosu's profile" and there are
+no nested buttons. Connect (or Reply) sits above that layer (`relative z-10`) and keeps its
+own action. The card shows the focus ring while the name has keyboard focus
+(`has-[:focus-visible]`). Home's Recommended partners don't open profiles, so they are
+unchanged.
 
 ## Popups
 
@@ -211,15 +222,57 @@ the partner actions, the "Sort by" choice and the filter pickers (exam, language
 are centred popups too, with a close button, rather than bottom sheets. Focus goes back to
 the card or row they came from, or to the tab when the row is gone.
 
-| Popup           | Contents                                                                                 |
-| --------------- | ---------------------------------------------------------------------------------------- |
-| Profile         | Stats, a partner's exams, about, subjects, weak areas, exam-days calendar, compatibility |
-| Connect         | Who it goes to, an optional note written for them, what happens next                     |
-| Request limit   | The weekly allowance, a full meter, what still works, See Plus plans                     |
-| Partner actions | ⋯ menu on tablet and desktop; a centred popup on phones                                  |
-| Sort by         | Phones: the four orders with a tick on the chosen one                                    |
-| Remove / Block  | Alert popups; Cancel is focused first                                                    |
-| Report          | Reason (required), details, "Also block"                                                 |
+| Popup           | Contents                                                                      |
+| --------------- | ----------------------------------------------------------------------------- |
+| Profile         | See "Profile popup" below                                                     |
+| Connect         | Who it goes to, optional suggested times, an optional note, what happens next |
+| Request limit   | The weekly allowance, a full meter, what still works, See Plus plans          |
+| Partner actions | ⋯ menu on tablet and desktop; a centred popup on phones                       |
+| Request actions | The same ⋯ menu on each request (Requests tab)                                |
+| Sort by         | Phones: the four orders with a tick on the chosen one                         |
+| Remove / Block  | Alert popups; Cancel is focused first                                         |
+| Report          | Reason (required), details, "Also block"                                      |
+
+### Profile popup
+
+`components/profile/profile-dialog.tsx`. One popup for Discover, My partners, Requests,
+Home and Messages.
+
+- **Header.** A brand gradient band (`bg-brand-glow`) with the close button, the large
+  avatar (96px, white ring) with the online dot, then the full name, profession, specialty
+  and city, their status (Online / Last seen … / nothing when hidden) and local time.
+  Beside it (under it on phones) the compatibility ring with its rating. Under that, the
+  exams you both prepare for as highlighted brand pills with a tick ("You both prepare
+  for"), or the blue "Related exam" pill for a related match, and "Connected since…" for a
+  partner.
+- **Section cards**, each with an icon chip: About (person), "Chidi's exams" (book; a
+  partner's full list, or more than the shared one), I'm available to study (calendar),
+  Subjects, Weak areas, then Why you match (sparkle) and Stats (sessions, attendance,
+  reply time, member since, languages, education).
+- **Layout.** 1440 and 834: one wide popup (up to 960px) with two columns, the main
+  sections on the left and Why you match and Stats in a 300px column. 390: one tall centred
+  popup that scrolls inside.
+- **Footer** pinned to the bottom (`sticky`), with the main action: Connect, Request sent,
+  Reply to request, or Message and Book a session for a partner (Book only when opened from
+  your conversation). Non-partners never see Message.
+- Motion: the band fades in, the avatar pops, the ring draws itself, the section cards and
+  pills enter in a stagger. Reduced motion shows everything at once.
+
+### I'm available to study
+
+The person's study times (`availability` in `GET /partners/candidates/:id`), in the
+viewer's time zone (`showTime` in `lib/study-times.ts`):
+
+- "Usual week": a Mon to Sun strip with their days lit, and each lit day's times under it
+  ("Tue 18:00 to 21:00"); screen readers hear the times per day.
+- "Next times": the next three ("Tue 14 Sept 18:00 to 21:00").
+- The month calendar with their days filled (`profile/availability-calendar.tsx`), opening
+  on their next study day.
+- "Shown in your time. Ifeoma is on London time (GMT+0)." When they gave no time zone the
+  times are their own clock ("Shown in Ifeoma's own time.").
+- Hidden (they turned off "Show my availability"): "Ifeoma keeps their study times
+  private." and nothing else. No times ahead: "Ifeoma hasn't added any study times ahead
+  yet." An older API without `availability` falls back to `examDays` (dates only).
 
 "About" is the candidate's "About you" from Settings › Profile (`profession.about` in their
 onboarding answers), shown as plain text with its line breaks; the section is left out when
@@ -234,9 +287,28 @@ already invited (`/sessions/new?with=<id>`); Message, which opens your conversat
 them (starting it if there's none yet, with a toast if that fails); Remove connection,
 Block, Report. Empty: "No partners yet" with Discover partners.
 
-Requests: received requests with their note, View profile, Decline and Accept (the new
-partner appears at the top of My partners, marked "New partner"); sent requests can be
-withdrawn.
+Requests: received requests with their note and the times they suggested; sent requests
+with the times you suggested. Each row has a ⋯ menu, the same component as My partners
+(`ActionsMenu` in `my-partners/partner-actions-menu.tsx`; a centred popup on phones):
+
+- received: Accept (the new partner appears at the top of My partners, marked "New
+  partner"), Decline, View profile, Block, Report;
+- sent: View profile, Withdraw request.
+
+The confirmations, toasts and undo are as before; Block and Report use the same popups as
+My partners (blocks are recorded with `source: 'requests'`). Focus goes back to the
+request's ⋯, or to the Requests tab when the request is gone.
+
+### Suggested times
+
+In the Connect popup (Discover, Home's Recommended partners, the profile) the sender can
+pick up to three of their own study times ("Suggest times", optional). They come from
+`GET /partners/candidates/:id/times`: times you're both free come first, marked "You're both
+free" (never when the other person keeps their availability private). The request sends
+them as `suggestedTimes` (`{date, slot, start, end}`), left out when none are picked. The
+recipient sees them on the request in Requests, in their own time zone, with "You're both
+free" on the ones that suit both. Times already past are left out. They are not in the
+notification or email yet.
 
 ## Design states (`?preview=`, development mock only)
 
@@ -248,7 +320,8 @@ Combine with `?tab=`, for example `/partners?tab=requests&preview=limit`. The ol
 
 ## Motion
 
-Cards lift on hover and enter in a stagger; tab panels fade in; the tab underline grows;
+Cards lift on hover and enter in a stagger; the profile's band fades in and its avatar
+pops; tab panels fade in; the tab underline grows;
 count badges pop when they change; the compatibility ring draws itself in; the limit
 meter grows; the filter panel slides in from the right (from the bottom on phones). All of
 it stops or becomes a plain fade with reduced motion.

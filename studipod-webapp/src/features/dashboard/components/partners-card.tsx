@@ -11,6 +11,8 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { cn } from '@/lib/utilities/cn';
 
+import type { StudyTime } from '@/features/matching/api/contract';
+
 import type { HomePartner } from '../lib/home-view';
 import { ConnectDialog } from './connect-dialog';
 import {
@@ -39,8 +41,10 @@ type PartnersCardProps = {
   maxNoteLength?: number;
   /** Before the popup opens; false keeps it shut (the weekly limit is reached). */
   canConnect?: () => boolean;
-  /** Sends the request; the card confirms it when the answer is `sent`. */
-  onSend: (partner: HomePartner, message: string) => Promise<ConnectResult>;
+  /** Sends the request (with any suggested times); the card confirms it when it's `sent`. */
+  onSend: (partner: HomePartner, message: string, times: StudyTime[]) => Promise<ConnectResult>;
+  /** The Connect popup offers your study times to suggest (live Home only). */
+  suggestsTimes?: boolean;
 };
 
 /**
@@ -56,6 +60,7 @@ export function PartnersCard({
   maxNoteLength,
   canConnect = () => true,
   onSend,
+  suggestsTimes = false,
 }: PartnersCardProps) {
   const t = useTranslations('Home.partners');
   const connect = useTranslations('Home.connect');
@@ -64,11 +69,11 @@ export function PartnersCard({
   const [sentIds, setSentIds] = useState<ReadonlySet<string>>(() => new Set());
   const partners = state.status === 'ready' ? state.partners : [];
 
-  const send = async (partner: HomePartner, message: string) => {
+  const send = async (partner: HomePartner, message: string, times: StudyTime[]) => {
     setIsSending(true);
     let result: ConnectResult = 'failed';
     try {
-      result = await onSend(partner, message);
+      result = await onSend(partner, message, times);
     } finally {
       setIsSending(false);
     }
@@ -127,7 +132,8 @@ export function PartnersCard({
         onCancel={() => {
           if (!isSending) setConnecting(null);
         }}
-        onSend={(partner, message) => void send(partner, message)}
+        onSend={(partner, message, times) => void send(partner, message, times)}
+        suggestsTimes={suggestsTimes}
       />
     </section>
   );

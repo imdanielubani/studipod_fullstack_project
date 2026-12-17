@@ -5,6 +5,7 @@ import { apiRequest } from '@/lib/api/http-client';
 
 import {
   BLOCK_SOURCES,
+  DAY_SLOTS,
   FACTOR_KEYS,
   MATCH_KINDS,
   RATINGS,
@@ -23,6 +24,7 @@ import {
   type PartnersOverview,
   type ReceivedRequest,
   type SentRequest,
+  type SuggestableTimes,
 } from './contract';
 
 const isFactorKey = (key: string): key is FactorKey =>
@@ -33,6 +35,7 @@ export const PARTNERS_ENDPOINTS = {
   overview: '/partners/overview',
   discover: '/partners/discover',
   candidate: (id: string) => `/partners/candidates/${encodeURIComponent(id)}`,
+  times: (id: string) => `/partners/candidates/${encodeURIComponent(id)}/times`,
   requests: '/partners/requests',
   request: (id: string) => `/partners/requests/${encodeURIComponent(id)}`,
   accept: (id: string) => `/partners/requests/${encodeURIComponent(id)}/accept`,
@@ -82,6 +85,25 @@ const presenceFields = {
   lastSeenAt: isoDate.nullable().catch(null).default(null),
   presenceVisible: z.boolean().default(false),
 };
+
+const timeWindowSchema = z.object({
+  date: z.string(),
+  slot: z.enum(DAY_SLOTS),
+  start: z.string(),
+  end: z.string(),
+  startsAt: isoDate.nullable().catch(null),
+  endsAt: isoDate.nullable().catch(null),
+});
+
+const suggestedTimeSchema = timeWindowSchema.extend({ bothFree: z.boolean().default(false) });
+
+/** An older API sends no times: none to suggest or show. */
+const suggestedTimesField = z.array(suggestedTimeSchema).catch([]).default([]);
+
+const suggestableTimesSchema = z.object({
+  timezone: z.string().nullable().catch(null),
+  items: z.array(suggestedTimeSchema),
+}) satisfies z.ZodType<SuggestableTimes, unknown>;
 
 const sharedExamSchema = z.object({ id: z.string(), name: z.string(), primary: z.boolean() });
 
@@ -140,6 +162,14 @@ const profileSchema = cardFields
       .array(z.object({ key: z.string(), score: z.number(), detail: z.string() }))
       .transform((list) => list.filter((factor): factor is MatchFactor => isFactorKey(factor.key))),
     examDays: z.array(z.string()),
+    // Older APIs leave it out: their study dates show without times (see `fromExamDays`).
+    availability: z
+      .object({
+        visible: z.boolean(),
+        timezone: z.string().nullable().catch(null),
+        windows: z.array(timeWindowSchema),
+      })
+      .optional(),
     attendance: z.object({ attended: z.number(), booked: z.number() }).nullable(),
     replyTime: z.string().nullable(),
     connectedSince: isoDate.nullable(),
@@ -148,14 +178,34 @@ const profileSchema = cardFields
     // Older APIs leave it out: only partners can be messaged there.
     canMessage: z.boolean().default(false),
   })
-  // An older API: their exam is the one on the profile.
+  // An older API: their exam is the one on the profile, and their study dates have no times.
   .transform((profile) =>
     withTheirExam({
       ...profile,
+      availability: profile.availability ?? fromExamDays(profile.examDays),
       theirExamId: profile.theirExamId || profile.exam.id,
       theirExamName: profile.theirExamName || profile.exam.name,
     }),
   ) satisfies z.ZodType<CandidateProfile, unknown>;
+
+/**
+ * An older API's study dates as availability: the whole evening of each date, with no real
+ * moments (shown as their own dates). No dates reads as nothing to show, not as private.
+ */
+function fromExamDays(days: readonly string[]): CandidateProfile['availability'] {
+  return {
+    visible: true,
+    timezone: null,
+    windows: days.map((date) => ({
+      date,
+      slot: 'evening' as const,
+      start: '',
+      end: '',
+      startsAt: null,
+      endsAt: null,
+    })),
+  };
+}
 
 const requestPersonSchema = cardFields.pick({
   id: true,
@@ -177,11 +227,12 @@ export const sentRequestSchema = z.object({
   createdAt: isoDate,
   expiresAt: isoDate,
   candidate: requestPersonSchema,
-}) satisfies z.ZodType<SentRequest>;
+  suggestedTimes: suggestedTimesField,
+}) satisfies z.ZodType<SentRequest, unknown>;
 
 const receivedRequestSchema = sentRequestSchema.extend({
   note: z.string().nullable(),
-}) satisfies z.ZodType<ReceivedRequest>;
+}) satisfies z.ZodType<ReceivedRequest, unknown>;
 
 export const partnerSchema = z.object({
   id: z.string().min(1),
@@ -243,7 +294,7 @@ const discoverSchema = z.object({
 const requestsSchema = z.object({
   received: z.array(receivedRequestSchema),
   sent: z.array(sentRequestSchema),
-}) satisfies z.ZodType<PartnerRequests>;
+}) satisfies z.ZodType<PartnerRequests, unknown>;
 
 const blockSchema = z.object({
   userId: z.string().min(1),
@@ -291,6 +342,7 @@ export function createHttpPartnersApi(baseUrl: string): PartnersApi {
     discover: (query) =>
       call(`${PARTNERS_ENDPOINTS.discover}?${discoverSearch(query)}`, discoverSchema),
     profile: (id) => call(PARTNERS_ENDPOINTS.candidate(id), profileSchema),
+    suggestableTimes: (id) => call(PARTNERS_ENDPOINTS.times(id), suggestableTimesSchema),
     sendRequest: (input) =>
       call(PARTNERS_ENDPOINTS.requests, sentRequestSchema, { method: 'POST', body: input }),
     listRequests: () => call(PARTNERS_ENDPOINTS.requests, requestsSchema),

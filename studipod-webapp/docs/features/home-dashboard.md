@@ -13,20 +13,20 @@ and tests), and for every `?preview=` state, Home shows the built-in sample in
 suggested), so Recommended partners shows its empty card there. The development mock has
 made-up Find partners people, so its card is filled.
 
-| Card or figure          | Source                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                                   |
-| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone               |
-| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined                        |
-| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                                       |
-| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                                    |
-| Recommended partners    | Discover, `recommended`: minimum score or above first, best of the rest fill three; never partners                            |
-| Connect                 | `POST /partners/requests` with the message; the weekly limit and refusals are explained as on Find partners                   |
-| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                                   |
-| Join (next session)     | Opens `/sessions/<id>` and records the room join (`POST /sessions/{id}/room/join`, real API only), as Sessions does           |
-| Rate your session       | Sessions history, through the shared sessions store: the newest completed session with `feedback.status: 'open'` not put away |
-| Study groups            | Groups Discover with `includeJoined=true`: their own groups for their exams first, then open ones, biggest first              |
-| Join (study group)      | `POST /groups/{id}/join`                                                                                                      |
+| Card or figure          | Source                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Exam and countdown      | My exams (`GET /me/exams`): the main exam, its next exam day, else its month, else its name                                         |
+| Sessions this week      | Home (`GET /home`, `sessionsThisWeek`): booked sessions starting this week, Monday to Monday in their time zone                     |
+| Practice time           | Home (`practiceMinutesThisWeek`): minutes of this week's sessions that have ended and that they joined                              |
+| Unread conversations    | Messages (`GET /messages/unread`): the same count as the Messages badge                                                             |
+| Upcoming sessions, next | Sessions (`GET /sessions`), through the shared sessions store, as on Sessions and Calendar                                          |
+| Recommended partners    | Discover, `recommended`: minimum score or above first, best of the rest fill three; never partners                                  |
+| Connect                 | `POST /partners/requests` with the message and any suggested times; the weekly limit and refusals are explained as on Find partners |
+| Profile completion      | Home (`profile`): onboarding's percentage and what is missing, in step order then the photo                                         |
+| Join (next session)     | Opens `/sessions/<id>` and records the room join (`POST /sessions/{id}/room/join`, real API only), as Sessions does                 |
+| Rate your session       | Sessions history, through the shared sessions store: the newest completed session with `feedback.status: 'open'` not put away       |
+| Study groups            | Groups Discover with `includeJoined=true`: their own groups for their exams first, then open ones, biggest first                    |
+| Join (study group)      | `POST /groups/{id}/join`                                                                                                            |
 
 `GET /home` is the only route made for Home; its shape is in the backend's
 `src/gateway/README.md`. Each card loads, fails and retries on its own (skeleton, error with

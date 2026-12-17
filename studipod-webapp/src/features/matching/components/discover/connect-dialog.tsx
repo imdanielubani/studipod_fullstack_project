@@ -6,9 +6,10 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 
-import type { CandidateCard } from '../../api/contract';
+import type { CandidateCard, StudyTime } from '../../api/contract';
 import { toneFor } from '../../lib/discover-filters';
 import { PersonAvatar, TEXTAREA } from '../partner-bits';
+import { SuggestTimesField } from '../suggest-times-field';
 
 /** Who a request goes to: a Discover card or an opened profile. */
 export type ConnectTarget = Pick<
@@ -35,15 +36,17 @@ type ConnectDialogProps = {
   expiryDays: number;
   isSending: boolean;
   onCancel: () => void;
-  onSend: (candidate: ConnectTarget, message: string) => void;
+  /** The note and up to three of your study times (both optional). */
+  onSend: (candidate: ConnectTarget, message: string, times: StudyTime[]) => void;
   /** After the closing animation: where focus goes (the card's button has changed). */
   onClosed?: () => void;
 };
 
 /**
  * Connect with a candidate (design "connect (popup)"): a centred 480px popup on tablet and
- * desktop, a centred card on phones. Who the request goes to, an optional note already
- * written for them, and what happens next.
+ * desktop, a centred card on phones (scrolling inside when tall). Who the request goes to,
+ * an optional note already written for them, up to three of your study times to suggest
+ * (the ones you're both free first), and what happens next.
  */
 export function ConnectDialog({ candidate, onClosed, ...formProps }: ConnectDialogProps) {
   const titleId = useId();
@@ -92,6 +95,7 @@ function ConnectForm({
 }: ConnectFormProps) {
   const t = useTranslations('Partners');
   const messageId = useId();
+  const [times, setTimes] = useState<StudyTime[]>([]);
   // A related match names both exams: theirs isn't the same as yours.
   const [message, setMessage] = useState(() =>
     (candidate.matchKind === 'category'
@@ -109,7 +113,7 @@ function ConnectForm({
       className="flex flex-col gap-4 md:gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!isSending) onSend(candidate, message.trim());
+        if (!isSending) onSend(candidate, message.trim(), times);
       }}
     >
       <h2 id={titleId} className="text-h3 font-semibold text-fg">
@@ -156,6 +160,14 @@ function ConnectForm({
           className={`${TEXTAREA} h-[88px] md:h-24`}
         />
       </div>
+
+      <SuggestTimesField
+        recipientId={candidate.id}
+        firstName={candidate.firstName}
+        value={times}
+        onChange={setTimes}
+        disabled={isSending}
+      />
 
       <p id={noteId} className="text-caption text-fg-tertiary">
         {t('connect.note', { firstName: candidate.firstName, days: expiryDays })}

@@ -14,7 +14,7 @@ The page edits the same answer as the onboarding step "When are you available to
 - Times move in 30-minute steps and the end must be after the start.
 
 Because it is one shared answer, a change here also shows in onboarding (for example
-"Change your exam days" on setup complete), and the other way round.
+"Change your study days" on setup complete), and the other way round.
 
 ## Layout
 
@@ -59,7 +59,7 @@ Save changes.
 "Every week" sums up each run of three or more days on the same weekday with the same
 times, one week apart ("Every Tuesday, evening 18:00–21:00 · 12 days, Tue 15 Dec 2026 to
 Tue 2 Mar 2027"), with Remove to take the whole run off. It is worked out from the days, so
-nothing extra is stored and the server and Find partners see only dates.
+nothing extra is stored and the server and Find partners see only the days and their times.
 
 ## Rules
 
@@ -72,6 +72,16 @@ nothing extra is stored and the server and Find partners see only dates.
 - After saving: the onboarding answers are replaced with the response, Find partners is
   refreshed (its "Match my schedule" filter reads these days), and a "Study days saved"
   toast appears.
+
+## Where others see them
+
+- **Profiles.** The profile popup's "I'm available to study" section shows the days and
+  times still ahead, in the viewer's time zone with yours noted (see
+  [Find partners](find-partners.md#im-available-to-study)). "Show my availability" off
+  (Settings › Privacy) hides them: the section says so and shows no times.
+- **Suggested times.** The Connect popup offers your own days and times still ahead to
+  suggest with a request (up to three). The server refuses any that aren't in your
+  availability when the request is sent.
 
 ## States
 

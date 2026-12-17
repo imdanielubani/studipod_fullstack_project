@@ -7,7 +7,11 @@ import { useState } from 'react';
 import { notify } from '@/components/ui/toast';
 import { useHomeGroups, useJoinGroup } from '@/features/groups/hooks/use-groups';
 import { useGroupToasts } from '@/features/groups/components/group-bits';
-import { PARTNERS_ERROR_CODES, type PartnersOverview } from '@/features/matching/api';
+import {
+  PARTNERS_ERROR_CODES,
+  type PartnersOverview,
+  type StudyTime,
+} from '@/features/matching/api';
 import { RequestLimitDialog } from '@/features/matching/components/discover/request-limit-dialog';
 import {
   useDiscover,
@@ -153,12 +157,17 @@ export function LivePartnersCard({ examName }: { examName: string }) {
     });
   };
 
-  const send = async (partner: HomePartner, message: string): Promise<ConnectResult> => {
+  const send = async (
+    partner: HomePartner,
+    message: string,
+    times: StudyTime[],
+  ): Promise<ConnectResult> => {
     try {
       await sendRequest.mutateAsync({
         recipientId: partner.id,
         examId: partner.examId,
         ...(message ? { note: message } : {}),
+        ...(times.length > 0 ? { suggestedTimes: times } : {}),
       });
       return 'sent';
     } catch (error) {
@@ -184,6 +193,7 @@ export function LivePartnersCard({ examName }: { examName: string }) {
         maxNoteLength={data?.rules.noteMaxLength}
         canConnect={canConnect}
         onSend={send}
+        suggestsTimes
       />
       {allowance ? (
         <RequestLimitDialog

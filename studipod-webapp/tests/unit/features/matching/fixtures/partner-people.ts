@@ -10,6 +10,7 @@ import type {
   Reason,
   Relation,
   RequestPerson,
+  TimeWindow,
 } from '@/features/matching/api/contract';
 
 /**
@@ -40,11 +41,41 @@ export const SAMPLE_HOME_COUNTRY = 'GB';
 export type SampleSlot = 'morning' | 'afternoon' | 'evening';
 export type SampleExamDay = { date: string; slot: SampleSlot };
 
-/** The exam days the signed-in sample candidate picked, and everyone's unless set. */
+/** The study days the signed-in sample candidate picked, and everyone's unless set. */
 export const SAMPLE_EXAM_DAYS: readonly SampleExamDay[] = [
   { date: '2027-09-14', slot: 'evening' },
   { date: '2027-09-16', slot: 'evening' },
 ];
+
+/** The clock hours a sample study day uses, by part of the day. */
+const SAMPLE_SLOT_TIMES: Record<SampleSlot, { start: string; end: string }> = {
+  morning: { start: '09:00', end: '11:30' },
+  afternoon: { start: '13:00', end: '16:00' },
+  evening: { start: '18:00', end: '21:00' },
+};
+
+/** Everyone in the samples is on London time; September is summer time (GMT+1). */
+export const SAMPLE_TIMEZONE = 'Europe/London';
+const SUMMER_OFFSET_MS = 3_600_000;
+
+function instantOf(date: string, time: string): string {
+  return new Date(Date.parse(`${date}T${time}:00.000Z`) - SUMMER_OFFSET_MS).toISOString();
+}
+
+/** Study days as the backend sends them: their own clock, and the real moments. */
+export function sampleWindows(days: readonly SampleExamDay[]): TimeWindow[] {
+  return days.map(({ date, slot }) => {
+    const { start, end } = SAMPLE_SLOT_TIMES[slot];
+    return {
+      date,
+      slot,
+      start,
+      end,
+      startsAt: instantOf(date, start),
+      endsAt: instantOf(date, end),
+    };
+  });
+}
 
 /** The signed-in sample candidate, as the backend's filters see them. */
 export const SAMPLE_VIEWER = {
@@ -105,8 +136,10 @@ export type SampleSeed = {
   lastSeenAt?: string;
   /** They turned off "Show my online status": never shown online. */
   hidesOnline?: boolean;
-  /** Their exam days; SAMPLE_EXAM_DAYS when left out. */
+  /** The days they can study; SAMPLE_EXAM_DAYS when left out. */
   examDays?: readonly SampleExamDay[];
+  /** They turned off "Show my availability": none of their study times are shared. */
+  hidesAvailability?: boolean;
   sessions?: number;
   attendance?: { attended: number; booked: number };
   education?: string;
@@ -132,7 +165,7 @@ const SUBJECTS = [
 const EXAM_WEEK = ['2027-09-13', '2027-09-14', '2027-09-15', '2027-09-16', '2027-09-17'];
 const BASE_FACTORS: Record<FactorKey, { score: number; detail: string }> = {
   exam: { score: 100, detail: 'Same exam and month: Final FRCA, Sep 2027' },
-  availability: { score: 80, detail: '4 exam days in common' },
+  availability: { score: 80, detail: '4 study days in common' },
   subjects: { score: 80, detail: '4 subjects in common' },
   weakAreas: { score: 70, detail: 'Strong in Physics, your weak area' },
   timezone: { score: 100, detail: 'Same timezone (GMT+0)' },
@@ -235,7 +268,18 @@ export function sampleProfile(
     subjects: seed.subjects ?? SUBJECTS,
     weakAreas: seed.weakAreas ?? ['Intensive care medicine'],
     factors,
-    examDays: seed.examDays ? [...new Set(seed.examDays.map((day) => day.date))] : [...EXAM_WEEK],
+    examDays: seed.hidesAvailability
+      ? []
+      : seed.examDays
+        ? [...new Set(seed.examDays.map((day) => day.date))]
+        : [...EXAM_WEEK],
+    availability: seed.hidesAvailability
+      ? { visible: false, timezone: null, windows: [] }
+      : {
+          visible: true,
+          timezone: seed.gmtOffset === null ? null : SAMPLE_TIMEZONE,
+          windows: sampleWindows(seed.examDays ?? SAMPLE_EXAM_DAYS),
+        },
     attendance: seed.attendance ?? { attended: 11, booked: 12 },
     replyTime: '< 1 h',
     connectedSince: link.connectedSince ?? null,
@@ -439,14 +483,33 @@ export const SAMPLE_PARTNER_SEEDS: readonly PartnerSeed[] = [
   },
 ];
 
-type RequestSeed = { seed: SampleSeed; note: string; hoursAgo: number };
+type RequestSeed = {
+  seed: SampleSeed;
+  note: string;
+  hoursAgo: number;
+  /** Times they suggested with the request (their own study days). */
+  times?: readonly SampleExamDay[];
+};
 
 /** Requests waiting for the signed-in candidate. */
 export const SAMPLE_REQUEST_SEEDS: readonly RequestSeed[] = [
   {
-    seed: { id: 'grace', name: 'Grace Eze', city: 'Nottingham', match: 88 },
+    seed: {
+      id: 'grace',
+      name: 'Grace Eze',
+      city: 'Nottingham',
+      match: 88,
+      examDays: [
+        { date: '2027-09-14', slot: 'evening' },
+        { date: '2027-09-18', slot: 'morning' },
+      ],
+    },
     note: 'Hi Daniel, we’re both sitting the Final FRCA in September. Want to practise Pharmacology together?',
     hoursAgo: 2,
+    times: [
+      { date: '2027-09-14', slot: 'evening' },
+      { date: '2027-09-18', slot: 'morning' },
+    ],
   },
   {
     seed: { id: 'kwame', name: 'Kwame Asante', city: 'Accra', countryCode: 'GH', match: 81 },

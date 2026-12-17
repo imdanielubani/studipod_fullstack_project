@@ -33,6 +33,7 @@ export const partnersKeys = {
   discover: (query: Omit<DiscoverQuery, 'offset'>) => ['partners', 'discover', query] as const,
   count: (query: DiscoverQuery | null) => ['partners', 'discover-count', query] as const,
   profile: (id: string) => ['partners', 'profile', id] as const,
+  times: (id: string) => ['partners', 'times', id] as const,
   requests: ['partners', 'requests'] as const,
   list: ['partners', 'list'] as const,
   blocks: ['partners', 'blocks'] as const,
@@ -93,6 +94,17 @@ export function useCandidateProfile(id: string | null) {
   return useQuery({
     queryKey: partnersKeys.profile(id ?? ''),
     queryFn: async () => (await api()).profile(id ?? ''),
+    staleTime: STALE_MS,
+    retry: 1,
+    enabled: id !== null,
+  });
+}
+
+/** Your own study times to suggest to someone, fetched when the Connect popup opens. */
+export function useSuggestableTimes(id: string | null) {
+  return useQuery({
+    queryKey: partnersKeys.times(id ?? ''),
+    queryFn: async () => (await api()).suggestableTimes(id ?? ''),
     staleTime: STALE_MS,
     retry: 1,
     enabled: id !== null,
@@ -245,6 +257,14 @@ export function useWithdrawRequest() {
 const withoutPartner = (userId: string) => (list: Partner[]) =>
   list.filter((entry) => entry.id !== userId);
 
+/** Blocking withdraws every request between the two of you, either way. */
+const withoutRequestsWith =
+  (userId: string) =>
+  (requests: PartnerRequests): PartnerRequests => ({
+    received: requests.received.filter((entry) => entry.candidate.id !== userId),
+    sent: requests.sent.filter((entry) => entry.candidate.id !== userId),
+  });
+
 export function useRemovePartner() {
   const { edit, rollback, refresh } = useOptimistic();
   return useMutation({
@@ -255,13 +275,16 @@ export function useRemovePartner() {
   });
 }
 
-/** Block: they leave My partners and Discover at once. */
+/** Block: they leave My partners, Requests and Discover at once. */
 export function useBlockUser() {
   const { edit, rollback, refresh } = useOptimistic();
   return useMutation({
     mutationFn: async ({ userId, source }: { userId: string; source: BlockSource }) =>
       (await api()).block(userId, source),
-    onMutate: async ({ userId }) => [await edit(partnersKeys.list, withoutPartner(userId))],
+    onMutate: async ({ userId }) => [
+      await edit(partnersKeys.list, withoutPartner(userId)),
+      await edit(partnersKeys.requests, withoutRequestsWith(userId)),
+    ],
     onError: (_error, _input, saved) => rollback(saved),
     onSettled: refresh,
   });
@@ -286,7 +309,12 @@ export function useReportUser() {
   return useMutation({
     mutationFn: async (input: NewReport) => (await api()).report(input),
     onMutate: async (input) =>
-      input.alsoBlock ? [await edit(partnersKeys.list, withoutPartner(input.userId))] : [],
+      input.alsoBlock
+        ? [
+            await edit(partnersKeys.list, withoutPartner(input.userId)),
+            await edit(partnersKeys.requests, withoutRequestsWith(input.userId)),
+          ]
+        : [],
     onError: (_error, _input, saved) => rollback(saved),
     onSettled: refresh,
   });

@@ -1,4 +1,4 @@
-import { ApiError, CLIENT_ERROR_CODES } from '@/lib/api/api-error';
+import { ApiError, CLIENT_ERROR_CODES, COMMON_ERROR_CODES } from '@/lib/api/api-error';
 
 import {
   requestPerson,
@@ -15,12 +15,15 @@ import {
   sampleCard,
   samplePartner,
   sampleProfile,
+  sampleWindows,
+  SAMPLE_TIMEZONE,
   initialsOf,
   type FixtureState as PartnersPreview,
   type SampleExamDay,
   type SampleSeed,
 } from './partner-people';
 import {
+  MAX_SUGGESTED_TIMES,
   PARTNERS_ERROR_CODES,
   type BlockSource,
   type BlockedUser,
@@ -35,6 +38,9 @@ import {
   type Relation,
   type SentRequest,
   type SortOption,
+  type StudyTime,
+  type SuggestedTime,
+  type TimeWindow,
 } from '@/features/matching/api/contract';
 
 /**
@@ -57,7 +63,20 @@ type Options = {
   preview?: () => PartnersPreview;
 };
 
-type StoredRequest = { id: string; seed: SampleSeed; createdAt: string; note: string | null };
+type StoredRequest = {
+  id: string;
+  seed: SampleSeed;
+  createdAt: string;
+  note: string | null;
+  /** The times suggested with it, as the sender's own study times. */
+  times: readonly TimeWindow[];
+};
+
+const sameTime = (a: StudyTime, b: StudyTime) =>
+  a.date === b.date && a.slot === b.slot && a.start === b.start && a.end === b.end;
+/** Free at the same time: the same day and part of the day (everyone is on London time). */
+const overlaps = (time: StudyTime, days: readonly SampleExamDay[]) =>
+  days.some((day) => day.date === time.date && day.slot === time.slot);
 type StoredPartner = { seed: SampleSeed; since: string; sessions: number };
 type StoredBlock = { seed: SampleSeed; blockedAt: string; source: BlockSource };
 
@@ -98,6 +117,7 @@ function seedState(preview: PartnersPreview): State {
           seed: entry.seed,
           createdAt: new Date(now - entry.hoursAgo * HOUR_MS).toISOString(),
           note: entry.note,
+          times: sampleWindows(entry.times ?? []),
         })),
     sent: [],
     blocks: [...SAMPLE_BLOCKED],
@@ -233,14 +253,21 @@ export function createFakePartnersApi({
     SAMPLE_REQUEST_SEEDS.find((entry) => entry.seed.id === id)?.seed;
   const expiry = (createdAt: string) =>
     new Date(Date.parse(createdAt) + SAMPLE_RULES.requestExpiryDays * DAY_MS).toISOString();
+  const daysOf = (seed: SampleSeed) =>
+    seed.hidesAvailability ? [] : (seed.examDays ?? SAMPLE_EXAM_DAYS);
+  /** Suggested times marked "both free" against the other person's days. */
+  const suggested = (times: readonly TimeWindow[], other: readonly SampleExamDay[]) =>
+    times.map((time): SuggestedTime => ({ ...time, bothFree: overlaps(time, other) }));
   const toSent = (request: StoredRequest): SentRequest => ({
     id: request.id,
     createdAt: request.createdAt,
     expiresAt: expiry(request.createdAt),
     candidate: requestPerson(request.seed),
+    suggestedTimes: suggested(request.times, daysOf(request.seed)),
   });
   const toReceived = (request: StoredRequest): ReceivedRequest => ({
     ...toSent(request),
+    suggestedTimes: suggested(request.times, SAMPLE_EXAM_DAYS),
     note: request.note,
   });
   const toPartner = (entry: StoredPartner): Partner => samplePartner(entry);
@@ -319,7 +346,23 @@ export function createFakePartnersApi({
       });
     },
 
-    async sendRequest({ recipientId, note }) {
+    async suggestableTimes(id) {
+      await respond();
+      const seed = findSeed(id);
+      if (!seed || isBlocked(id)) {
+        throw fail(404, PARTNERS_ERROR_CODES.notFound, 'This candidate isn’t available.');
+      }
+      const items = suggested(sampleWindows(SAMPLE_EXAM_DAYS), daysOf(seed));
+      return {
+        timezone: SAMPLE_TIMEZONE,
+        items: [
+          ...items.filter((time) => time.bothFree),
+          ...items.filter((time) => !time.bothFree),
+        ],
+      };
+    },
+
+    async sendRequest({ recipientId, note, suggestedTimes = [] }) {
       const current = await respond();
       if (current === 'unverified') {
         throw fail(403, PARTNERS_ERROR_CODES.emailNotVerified, 'Verify your email first.');
@@ -340,11 +383,17 @@ export function createFakePartnersApi({
       if (!seed || isBlocked(recipientId)) {
         throw fail(404, PARTNERS_ERROR_CODES.notFound, 'This candidate isn’t available.');
       }
+      const mine = sampleWindows(SAMPLE_EXAM_DAYS);
+      const times = suggestedTimes.map((time) => mine.find((own) => sameTime(own, time)));
+      if (suggestedTimes.length > MAX_SUGGESTED_TIMES || times.some((time) => !time)) {
+        throw fail(400, COMMON_ERROR_CODES.validationFailed, 'Pick times from your availability.');
+      }
       const request: StoredRequest = {
         id: `sent-${recipientId}-${Date.now()}`,
         seed,
         createdAt: new Date().toISOString(),
         note: note?.trim() || null,
+        times: times.filter((time): time is TimeWindow => time !== undefined),
       };
       state.sent = [request, ...state.sent];
       state.used += 1;

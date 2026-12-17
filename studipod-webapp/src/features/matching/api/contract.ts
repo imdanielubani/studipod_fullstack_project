@@ -147,6 +147,38 @@ export type CandidateCard = PresenceFields & {
 
 export type MatchFactor = { key: FactorKey; score: number; detail: string };
 
+export const DAY_SLOTS = ['morning', 'afternoon', 'evening'] as const;
+export type DaySlot = (typeof DAY_SLOTS)[number];
+
+/** One study time as the person saved it in Availability: their date and their clock. */
+export type StudyTime = { date: string; slot: DaySlot; start: string; end: string };
+
+/**
+ * A study time with the real moments it starts and ends (ISO), to show in your own time
+ * zone; both null when they gave no time zone (then their date and times are shown as they are).
+ */
+export type TimeWindow = StudyTime & { startsAt: string | null; endsAt: string | null };
+
+/** A time to study together: `bothFree` when the other person is free then too. */
+export type SuggestedTime = TimeWindow & { bothFree: boolean };
+
+/**
+ * "I'm available to study" on a profile: their study times still ahead, soonest first.
+ * `visible` false when they keep them private (Settings › Privacy): no times at all.
+ */
+export type Availability = {
+  visible: boolean;
+  /** Their IANA time zone; null when hidden or not given. */
+  timezone: string | null;
+  windows: TimeWindow[];
+};
+
+/** The Connect popup's "Suggest times": your own study times still ahead, both free first. */
+export type SuggestableTimes = { timezone: string | null; items: SuggestedTime[] };
+
+/** Most times a request may suggest. */
+export const MAX_SUGGESTED_TIMES = 3;
+
 /** One exam someone prepares for. */
 export type PersonExam = {
   id: string;
@@ -177,8 +209,10 @@ export type CandidateProfile = CandidateCard & {
   subjects: string[];
   weakAreas: string[];
   factors: MatchFactor[];
-  /** ISO dates. */
+  /** Their study dates (ISO), from an older API; `availability` has the times. */
   examDays: string[];
+  /** When they can study, as their privacy choice allows. */
+  availability: Availability;
   attendance: { attended: number; booked: number } | null;
   replyTime: string | null;
   connectedSince: string | null;
@@ -209,6 +243,8 @@ export type ReceivedRequest = {
   expiresAt: string;
   note: string | null;
   candidate: RequestPerson;
+  /** Up to 3 times the sender suggested, still ahead; empty from an older API or for none. */
+  suggestedTimes: SuggestedTime[];
 };
 
 export type SentRequest = {
@@ -216,6 +252,8 @@ export type SentRequest = {
   createdAt: string;
   expiresAt: string;
   candidate: RequestPerson;
+  /** The times you suggested, still ahead. */
+  suggestedTimes: SuggestedTime[];
 };
 
 export type PartnerRequests = { received: ReceivedRequest[]; sent: SentRequest[] };
@@ -276,7 +314,13 @@ export type DiscoverPage = {
   facets: DiscoverFacets | null;
 };
 
-export type NewRequest = { recipientId: string; examId: string; note?: string };
+export type NewRequest = {
+  recipientId: string;
+  examId: string;
+  note?: string;
+  /** Up to 3 of your own study times, as `suggestableTimes` lists them. */
+  suggestedTimes?: StudyTime[];
+};
 
 export type NewReport = {
   userId: string;
@@ -301,6 +345,8 @@ export interface PartnersApi {
   overview(): Promise<PartnersOverview>;
   discover(query: DiscoverQuery): Promise<DiscoverPage>;
   profile(id: string): Promise<CandidateProfile>;
+  /** Your own study times to suggest to this person (the Connect popup). */
+  suggestableTimes(id: string): Promise<SuggestableTimes>;
   sendRequest(input: NewRequest): Promise<SentRequest>;
   listRequests(): Promise<PartnerRequests>;
   acceptRequest(id: string): Promise<Partner>;

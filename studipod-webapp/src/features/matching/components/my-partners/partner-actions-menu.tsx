@@ -13,12 +13,15 @@ import { cn } from '@/lib/utilities/cn';
 
 export type PartnerAction = 'viewProfile' | 'schedule' | 'message' | 'remove' | 'block' | 'report';
 
-const ITEMS: {
-  action: PartnerAction;
+/** One choice in a ⋯ menu: red when it ends something, a line above to set it apart. */
+export type MenuItem<A extends string> = {
+  action: A;
   icon: ShellIconName;
   isDanger?: boolean;
   dividerBefore?: boolean;
-}[] = [
+};
+
+const ITEMS: MenuItem<PartnerAction>[] = [
   { action: 'viewProfile', icon: 'user' },
   { action: 'schedule', icon: 'calendar' },
   { action: 'message', icon: 'message' },
@@ -34,24 +37,61 @@ type PartnerActionsMenuProps = {
 
 /**
  * The row's ⋯ menu (design "partner actions menu"): view, schedule and message, then the
- * ones that end things — remove, and block and report in red. The first item takes focus;
- * arrows, Home and End move; Escape and Tab return to the button. On phones the same items
- * come up in a centred popup with a close button, like every other popup.
+ * ones that end things: remove, and block and report in red.
  */
 export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) {
+  const t = useTranslations('Partners');
+  return (
+    <ActionsMenu
+      items={ITEMS}
+      title={name}
+      label={t('myPartners.actions', { name })}
+      labelOf={(action) => t(`actions.${action}`)}
+      onAction={onAction}
+      triggerData={{ 'data-partner-actions': name }}
+    />
+  );
+}
+
+type ActionsMenuProps<A extends string> = {
+  items: readonly MenuItem<A>[];
+  /** The phone popup's heading: the person's name. */
+  title: string;
+  /** The ⋯ button's and the menu's accessible name: "Actions for Ben Turner". */
+  label: string;
+  labelOf: (action: A) => string;
+  onAction: (action: A) => void;
+  /** Data attributes on the ⋯ button, so focus can find its way back to it. */
+  triggerData?: Record<`data-${string}`, string>;
+};
+
+/**
+ * A ⋯ menu on a row (My partners, Requests). The first item takes focus; arrows, Home and End
+ * move; Escape and Tab return to the button. On phones the same items come up in a centred
+ * popup with a close button, like every other popup; the chosen action runs once it has gone,
+ * so a popup it opens takes the focus and gives it back to ⋯.
+ */
+export function ActionsMenu<A extends string>({
+  items,
+  title,
+  label,
+  labelOf,
+  onAction,
+  triggerData,
+}: ActionsMenuProps<A>) {
   const t = useTranslations('Partners');
   const { isOpen, toggle, close, triggerRef, panelRef, panelId } = useDropdown();
   const isWide = useMediaQuery(TABLET_UP);
   const sheetTitleId = useId();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // Chosen in the sheet: run once the sheet has gone, so the next popup gets the focus.
-  const pendingRef = useRef<PartnerAction | null>(null);
+  const pendingRef = useRef<A | null>(null);
 
   useEffect(() => {
     if (isOpen) panelRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [isOpen, panelRef]);
 
-  const choose = (action: PartnerAction) => {
+  const choose = (action: A) => {
     // Focus goes back to ⋯ first, so a popup opened next returns there when it closes.
     close(true);
     onAction(action);
@@ -66,8 +106,8 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
         aria-haspopup={isWide ? 'menu' : 'dialog'}
         aria-expanded={isWide ? isOpen : undefined}
         aria-controls={isOpen ? panelId : undefined}
-        aria-label={t('myPartners.actions', { name })}
-        data-partner-actions={name}
+        aria-label={label}
+        {...triggerData}
         className={cn(
           'grid size-11 cursor-pointer place-items-center rounded-lg text-icon-strong md:size-9 md:border md:border-line',
           'transition-[background-color,border-color,transform] duration-150 ease-out hover:bg-subtle active:scale-95 md:hover:border-line-strong',
@@ -83,7 +123,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
           ref={panelRef}
           id={panelId}
           role="menu"
-          aria-label={t('myPartners.actions', { name })}
+          aria-label={label}
           onKeyDown={(event) => {
             if (event.key === 'Tab') {
               event.preventDefault();
@@ -94,7 +134,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
           }}
           className="absolute top-full right-0 z-30 mt-2 flex w-[200px] origin-top-right animate-pop flex-col rounded-xl border border-line bg-surface p-1.5 shadow-elevation-md"
         >
-          {ITEMS.map((item) => (
+          {items.map((item) => (
             <div key={item.action} className="contents">
               {item.dividerBefore ? <span role="separator" className="my-1 h-px bg-line" /> : null}
               <button
@@ -113,7 +153,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
                   size={16}
                   className={item.isDanger ? 'text-icon-danger' : 'text-icon-strong'}
                 />
-                {t(`actions.${item.action}`)}
+                {labelOf(item.action)}
               </button>
             </div>
           ))}
@@ -133,13 +173,13 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
       >
         <div className="flex items-center justify-between gap-3 pb-1 pl-1">
           <h2 id={sheetTitleId} className="min-w-0 truncate text-h4 font-semibold text-fg">
-            {name}
+            {title}
           </h2>
           <button
             type="button"
             onClick={() => setIsSheetOpen(false)}
             aria-label={t('close')}
-            className="-m-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:shadow-focus focus-visible:outline-none"
+            className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-md focus-visible:shadow-focus focus-visible:outline-none"
           >
             <Image
               src="/icons/onboarding/x-20-tertiary.svg"
@@ -151,7 +191,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
           </button>
         </div>
         <ul className="flex flex-col">
-          {ITEMS.map((item) => (
+          {items.map((item) => (
             <li
               key={item.action}
               className={cn(item.dividerBefore && 'mt-1 border-t border-line pt-1')}
@@ -173,7 +213,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
                   size={18}
                   className={item.isDanger ? 'text-icon-danger' : 'text-icon-strong'}
                 />
-                {t(`actions.${item.action}`)}
+                {labelOf(item.action)}
               </button>
             </li>
           ))}

@@ -17,6 +17,7 @@ import {
   type Partner,
   type ReceivedRequest,
   type SentRequest,
+  type StudyTime,
 } from '../api/contract';
 import {
   useAcceptRequest,
@@ -49,13 +50,21 @@ import { SCROLL_AREA } from './partner-bits';
 import { PartnerListSkeleton, PartnersPanelError } from './partner-states';
 import { PartnersTabs } from './partners-tabs';
 import { ProfileDialog } from './profile/profile-dialog';
-import { RequestsView } from './requests/requests-view';
+import { RequestsView, type ReceivedAction, type SentAction } from './requests/requests-view';
 
 type FindPartnersProps = {
   initialTab: PartnersTab;
 };
 
-type PartnerDialog = { kind: 'remove' | 'block' | 'report'; partner: PartnerTarget } | null;
+/**
+ * A confirming popup from a ⋯ menu: on a partner (My partners) or a request (Requests, where
+ * `returnTo` is the request whose ⋯ gets the focus back).
+ */
+type PartnerDialog = {
+  kind: 'remove' | 'block' | 'report';
+  partner: PartnerTarget;
+  from: 'partners' | 'requests';
+} | null;
 
 type RequestProblem = 'alreadyRequested' | 'alreadyConnected' | 'cooldown' | 'gone' | 'unverified';
 
@@ -104,6 +113,8 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
   const profile = useCandidateProfile(profileId);
   // The card or row a popup was opened from; its button may be replaced or gone by close.
   const returnToRef = useRef<string | null>(null);
+  // Which tab that row is on: My partners' rows go by person, Requests' by request.
+  const returnFromRef = useRef<'partners' | 'requests'>('partners');
 
   const idFor = (value: PartnersTab) => ({
     tab: `${baseId}-tab-${value}`,
@@ -170,9 +181,15 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
     });
   };
 
-  const send = (target: ConnectTarget, note: string) => {
+  const send = (target: ConnectTarget, note: string, times: StudyTime[]) => {
     sendRequest.mutate(
-      { recipientId: target.id, examId: target.examId, ...(note ? { note } : {}) },
+      {
+        recipientId: target.id,
+        examId: target.examId,
+        ...(note ? { note } : {}),
+        // Left out when none are picked, as older clients send it.
+        ...(times.length > 0 ? { suggestedTimes: times } : {}),
+      },
       {
         onSuccess: () => {
           setConnecting(null);
@@ -191,6 +208,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
   };
 
   const withdraw = (request: SentRequest) => {
+    focusTab('requests');
     withdrawRequest.mutate(
       { id: request.id, candidateId: request.candidate.id },
       {
@@ -253,18 +271,39 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
     if (action === 'message') void openConversation(partner);
     if (action === 'remove' || action === 'block' || action === 'report') {
       returnToRef.current = partner.id;
-      setDialog({ kind: action, partner });
+      returnFromRef.current = 'partners';
+      setDialog({ kind: action, partner, from: 'partners' });
     }
   };
 
-  /** After a partner popup: back to their ⋯ button, or to the tab if the row is gone. */
+  /** A received request's ⋯ menu: the same answers as before, and block or report. */
+  const onReceivedAction = (request: ReceivedRequest, action: ReceivedAction) => {
+    if (action === 'accept') accept(request);
+    if (action === 'decline') decline(request);
+    if (action === 'viewProfile') setProfileId(request.candidate.id);
+    if (action === 'block' || action === 'report') {
+      returnToRef.current = request.id;
+      returnFromRef.current = 'requests';
+      setDialog({ kind: action, partner: request.candidate, from: 'requests' });
+    }
+  };
+
+  const onSentAction = (request: SentRequest, action: SentAction) => {
+    if (action === 'viewProfile') setProfileId(request.candidate.id);
+    if (action === 'withdraw') withdraw(request);
+  };
+
+  /** After a partner or request popup: back to its ⋯ button, or the tab if the row is gone. */
   const restorePartnerFocus = () => {
     const id = returnToRef.current;
-    const actions = id
-      ? document.querySelector<HTMLElement>(`[data-partner="${id}"] [data-partner-actions]`)
-      : null;
+    const from = returnFromRef.current;
+    const selector =
+      from === 'requests'
+        ? `[data-request-actions="${id}"]`
+        : `[data-partner="${id}"] [data-partner-actions]`;
+    const actions = id ? document.querySelector<HTMLElement>(selector) : null;
     if (actions) actions.focus();
-    else focusTab('partners');
+    else focusTab(from);
   };
 
   const closeDialog = () => setDialog(null);
@@ -333,10 +372,8 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
           received={requests.received}
           sent={requests.sent}
           expiryDays={rules.requestExpiryDays}
-          onAccept={accept}
-          onDecline={decline}
-          onViewProfile={setProfileId}
-          onWithdraw={withdraw}
+          onReceivedAction={onReceivedAction}
+          onSentAction={onSentAction}
         />
       );
     }
@@ -437,7 +474,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
         onConfirm={(partner) => {
           closeDialog();
           blockUser.mutate(
-            { userId: partner.id, source: 'partners' },
+            { userId: partner.id, source: dialog?.from === 'requests' ? 'requests' : 'partners' },
             {
               onSuccess: () =>
                 toast(

@@ -8,11 +8,34 @@ import { PEOPLE } from './sample-messages';
  */
 const FACTORS: CandidateProfile['factors'] = [
   { key: 'exam', score: 100, detail: 'Same exam and month: Final FRCA, Sep 2027' },
-  { key: 'availability', score: 80, detail: '4 exam days in common' },
+  { key: 'availability', score: 80, detail: '4 study days in common' },
   { key: 'subjects', score: 80, detail: '4 subjects in common' },
   { key: 'weakAreas', score: 70, detail: 'Strong in Physics, your weak area' },
   { key: 'timezone', score: 100, detail: 'Same timezone (GMT+0)' },
 ];
+
+/** Weekday evenings in London, as their Availability would read. */
+const STUDY_DAYS: [string, string][] = [
+  ['2027-09-13', '2027-09-13T18:00:00.000Z'],
+  ['2027-09-14', '2027-09-14T18:00:00.000Z'],
+  ['2027-09-15', '2027-09-15T18:00:00.000Z'],
+  ['2027-09-16', '2027-09-16T18:00:00.000Z'],
+  ['2027-09-17', '2027-09-17T18:00:00.000Z'],
+];
+
+const SAMPLE_AVAILABILITY: CandidateProfile['availability'] = {
+  visible: true,
+  timezone: 'Europe/London',
+  windows: STUDY_DAYS.map(([date, startsAt]) => ({
+    date,
+    slot: 'evening',
+    // In September London is GMT+1: 19:00 there is 18:00 UTC.
+    start: '19:00',
+    end: '21:00',
+    startsAt,
+    endsAt: startsAt.replace('T18:', 'T20:'),
+  })),
+};
 
 const SUBJECTS = [
   'Physics & clinical measurement',
@@ -66,7 +89,8 @@ export function sampleConversationProfile(profileId: string): CandidateProfile |
     subjects: SUBJECTS,
     weakAreas: ['Intensive care medicine'],
     factors: FACTORS,
-    examDays: ['2027-09-13', '2027-09-14', '2027-09-15', '2027-09-16', '2027-09-17'],
+    examDays: STUDY_DAYS.map(([date]) => date),
+    availability: SAMPLE_AVAILABILITY,
     attendance: { attended: 11, booked: 12 },
     replyTime: '< 1 h',
     connectedSince: null,
