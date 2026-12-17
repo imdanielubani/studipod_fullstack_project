@@ -234,7 +234,10 @@ function relatedPairs(
 
 type Pairing = { kind: MatchKind; first: CategorisedExam; second: CategorisedExam };
 
-/** The same exam always beats a related one. */
+/**
+ * The same exam always beats a related one. Of the shared exams, the first candidate's
+ * primary exam (their onboarding exam, first in the list) counts when they share it.
+ */
 function bestPairing(a: MockCandidate, b: MockCandidate): Pairing | null {
   const exact = sharedExamsOf(a, b)[0];
   if (exact) return { kind: 'exact', first: exact, second: exact };
@@ -249,10 +252,17 @@ function bestPairing(a: MockCandidate, b: MockCandidate): Pairing | null {
   };
 }
 
-const EXAM_SCORES: Record<MatchKind, { sameMonth: number; otherMonth: number }> = {
-  exact: { sameMonth: 100, otherMonth: 70 },
+/**
+ * Like the backend: the primary exam shared scores more than another shared exam, each extra
+ * shared exam adds 5 (at most 100), and a related exam scores least.
+ */
+const EXAM_SCORES = {
+  primary: { sameMonth: 100, otherMonth: 90 },
+  other: { sameMonth: 90, otherMonth: 80 },
   category: { sameMonth: 50, otherMonth: 35 },
-};
+  extraShared: 5,
+  max: 100,
+} as const;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -262,12 +272,15 @@ function monthLabel(month: string): string {
   return `${MONTHS[Number(number) - 1] ?? ''} ${year ?? ''}`.trim();
 }
 
-function examFactor(pairing: Pairing | null, month: string | null) {
+function examFactor(
+  pairing: Pairing | null,
+  month: string | null,
+  { isPrimary, sharedCount }: { isPrimary: boolean; sharedCount: number },
+) {
   const sameMonth = month !== null;
   if (!pairing) return { score: 0, detail: 'No exam or related exam in common' };
-  const scores = EXAM_SCORES[pairing.kind];
-  const score = sameMonth ? scores.sameMonth : scores.otherMonth;
   if (pairing.kind === 'category') {
+    const score = sameMonth ? EXAM_SCORES.category.sameMonth : EXAM_SCORES.category.otherMonth;
     const related = `${pairing.second.name} (${pairing.second.category ?? ''})`;
     return {
       score,
@@ -276,8 +289,16 @@ function examFactor(pairing: Pairing | null, month: string | null) {
         : `Related exam: ${related}`,
     };
   }
+  const scores = isPrimary ? EXAM_SCORES.primary : EXAM_SCORES.other;
+  const extra = Math.max(0, sharedCount - 1);
+  const score = Math.min(
+    (sameMonth ? scores.sameMonth : scores.otherMonth) + extra * EXAM_SCORES.extraShared,
+    EXAM_SCORES.max,
+  );
   const name = pairing.first.name;
-  return { score, detail: sameMonth ? `Same exam and month: ${name}` : `Same exam: ${name}` };
+  const first = sameMonth ? `Same exam and month: ${name}` : `Same exam: ${name}`;
+  const more = extra > 0 ? `, and ${extra} more shared exam${extra === 1 ? '' : 's'}` : '';
+  return { score, detail: `${first}${more}` };
 }
 
 function factorScores(
@@ -292,7 +313,10 @@ function factorScores(
   );
   const hours = Math.abs(a.gmtOffset - b.gmtOffset);
   return {
-    exam: examFactor(bestPairing(a, b), sameMonth ? a.examMonth : null),
+    exam: examFactor(bestPairing(a, b), sameMonth ? a.examMonth : null, {
+      isPrimary: sharedExamsOf(a, b)[0]?.id === a.exams[0]?.id,
+      sharedCount: sharedExamsOf(a, b).length,
+    }),
     availability: {
       score: Math.round((days.length / Math.max(a.examDays.length, 1)) * 100),
       detail: days.length

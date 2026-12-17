@@ -55,26 +55,43 @@ Two candidates match in one of two ways:
   example Primary FRCA and Final FRCA are both in Anaesthetics. An exam without a category
   only matches itself.
 
+Anyone who shares at least one of a candidate's exams is listed, whichever of their exams it
+is. The **primary exam** is the one chosen in onboarding (first in **My exams**, marked
+"Primary exam" there). Candidates can't change which exam is primary.
+
 A same exam always scores higher than a related one in the **Exam and format** factor:
 
-| How they match | Same exam month | Different month |
-| -------------- | --------------- | --------------- |
-| Same exam      | 100             | 70              |
-| Related exam   | 50              | 35              |
+| How they match                    | Same exam month | Different month |
+| --------------------------------- | --------------- | --------------- |
+| Same exam: the primary exam       | 100             | 90              |
+| Same exam: another of their exams | 90              | 80              |
+| Related exam                      | 50              | 35              |
 
-When two people match both ways (they share one exam and have related ones too), the same
-exam is the one that counts.
+Each extra exam they share adds 5, up to 100. For example, sharing the primary exam and two
+more (different months) scores 90 + 5 + 5 = 100. When the primary exam is shared it is the
+one the factor (and a request) names; otherwise the best scoring shared exam is. When two
+people match both ways (they share one exam and have related ones too), the same exam is the
+one that counts.
+
+**Cards name every shared exam**: "Also preparing for Final FRCA and Primary FRCA", or
+"Also preparing for Final FRCA, Primary FRCA and 2 more" beyond two.
 
 **Order in Discover.** People on the same exam always come before people on related exams,
-whatever the score. Within each group the candidate's chosen sort applies (best match first
-by default).
+whatever the score or sort. With **Best match**: more shared exams first, then the primary
+exam shared, then the score. With **Online now**, **Most sessions** or **Newest**: that sort
+first, then the same exam order, then the score.
 
 **Order in Recommended partners** (Home and the end of onboarding):
 
-1. Same exam, at or above the minimum score
+1. Same exam: more shared exams first, then the primary exam; within each, at or above the
+   minimum score first, then by score
 2. Related exam, at or above the minimum score
-3. Same exam, below the minimum score
-4. Related exam, below the minimum score
+3. Related exam, below the minimum score
+
+**Who fits.** Before the list is filtered, at most 500 people are read, in this order: same
+exam before related, more shared exams, the primary exam, then the newest. Partners and
+people who already sent the candidate a request are left out first, so they never take a
+place.
 
 **Privacy.** Someone appears to others as a related-exam match only if they chose
 **Everyone on StudiPod** as their visibility. With **Candidates preparing for my exam**
