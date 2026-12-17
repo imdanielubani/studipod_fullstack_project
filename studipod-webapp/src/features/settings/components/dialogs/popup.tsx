@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogActions } from '@/components/ui/dialog';
+import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
@@ -27,8 +27,9 @@ type PopupProps = {
 };
 
 /**
- * Settings popup (design "… (popup)"): a centred card on every screen with the title, an
- * optional grey line and a close button, then the content and actions.
+ * Settings popup (design "… (popup)" and "… (sheet)"): a centred card on tablet and desktop,
+ * a bottom sheet on phones (24px padding, no grabber), with the title, an optional grey line
+ * and a close button, then the content and actions.
  */
 export function Popup({
   open,
@@ -53,6 +54,9 @@ export function Popup({
       onClosed={onClosed}
       isAlert={isAlert}
       className={cn(width === 'lg' ? 'md:w-[480px]' : 'md:w-[440px]')}
+      isSheetOnPhone
+      hasGrabber={false}
+      contentClassName="max-md:px-6 max-md:pt-6 max-md:pb-[max(24px,env(safe-area-inset-bottom))]"
     >
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -100,7 +104,7 @@ type PopupFormProps = {
   children?: ReactNode;
 };
 
-/** The popup's form: its fields, then Cancel and the action (stacked, action on top, on phones). */
+/** The popup's form: its fields, then Cancel and the action, side by side on the right. */
 export function PopupForm({
   onSubmit,
   cancelLabel,
@@ -124,7 +128,7 @@ export function PopupForm({
       className="flex flex-col gap-4 md:gap-5"
     >
       {children}
-      <DialogActions>
+      <div className="flex justify-end gap-3">
         <Button
           variant="secondary"
           size="md"
@@ -147,7 +151,7 @@ export function PopupForm({
           {isSubmitting ? null : submitIcon}
           {submitLabel}
         </Button>
-      </DialogActions>
+      </div>
     </form>
   );
 }

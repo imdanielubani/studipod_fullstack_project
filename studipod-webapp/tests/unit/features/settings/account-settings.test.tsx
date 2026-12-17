@@ -101,7 +101,7 @@ describe('Personal information', () => {
   it('stores a mobile number in international form and explains one it can’t read', async () => {
     renderWithIntl(<PersonalInformation preview="default" />);
     const mobile = await screen.findByLabelText('Mobile number (optional)');
-    expect(screen.getByText(/read it as a United Kingdom number/)).toBeTruthy();
+    expect(screen.getByText('Coming later. Not used yet.')).toBeTruthy();
     fireEvent.change(mobile, { target: { value: 'call me' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText(/Enter a mobile number with its country code/)).toBeTruthy();

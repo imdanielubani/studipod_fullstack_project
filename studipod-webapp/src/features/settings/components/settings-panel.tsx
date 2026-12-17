@@ -89,7 +89,7 @@ export function SettingsPanel({ title, subtitle, icon, tone, children }: Setting
             <p className="text-body-sm text-fg-secondary">{subtitle}</p>
           </div>
         </header>
-        <div className="flex flex-col gap-4 md:gap-0">{children}</div>
+        <div className="flex flex-col gap-4 md:gap-0 xl:flex-1">{children}</div>
       </div>
     </PanelContext.Provider>
   );

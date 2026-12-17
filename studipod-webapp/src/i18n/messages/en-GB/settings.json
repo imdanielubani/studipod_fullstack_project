@@ -102,8 +102,8 @@
       "resend": "Resend link",
       "cancelChange": "Cancel change",
       "mobile": "Mobile number (optional)",
-      "mobilePlaceholder": "+44 7700 900123",
-      "mobileHint": "Optional. Include your country code. Never shown to other candidates.",
+      "mobilePlaceholder": "Add a number for session reminders by text",
+      "mobileHint": "Coming later. Not used yet.",
       "ChangeEmail": {
         "title": "Change your email",
         "body": "We’ll send a link to your new address. Your current email keeps working until you confirm.",
@@ -131,7 +131,6 @@
         "ssoSentBody": "We sent a link to set your password to {email}. It works for 10 minutes."
       },
       "notVerified": "Not verified",
-      "mobileHintHome": "Optional. Without a country code we read it as a {country} number. Never shown to other candidates.",
       "mobileInvalid": "Enter a mobile number with its country code, for example +44 7700 900123.",
       "resendTooSoon": "Wait a minute before sending another link."
     },

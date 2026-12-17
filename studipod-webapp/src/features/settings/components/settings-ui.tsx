@@ -246,8 +246,10 @@ type FormActionsProps = {
   /**
    * `inCard`: the footer of the card it sits in (Profile). Tablet and desktop: full width
    * under a hairline; phones: both buttons at the card's foot instead of the sticky Save.
+   * `cardFooter`: the foot of a card that fills the page on desktop, under a hairline
+   * (Personal information); phones keep the sticky Save.
    */
-  placement?: 'page' | 'inCard';
+  placement?: 'page' | 'inCard' | 'cardFooter';
 };
 
 /**
@@ -263,16 +265,20 @@ export function FormActions({
   const t = useTranslations('Settings.Common');
   const isInPanel = useSettingsPanel() !== null;
   const isInCard = placement === 'inCard';
+  const isCardFooter = placement === 'cardFooter';
   return (
     <div
       className={cn(
         'flex justify-end gap-3',
+        // Desktop: along the foot of a card that fills the page, under a hairline.
+        isCardFooter &&
+          'md:pt-1 xl:-mx-6 xl:mt-auto xl:-mb-5 xl:border-t xl:border-line xl:px-6 xl:pt-4 xl:pb-5',
         isInCard
           ? // The card's padding is 20px on phones and 20/24px in a panel: the footer spans it.
             'pt-1 md:-mx-6 md:-mb-5 md:border-t md:border-line md:px-6 md:pt-4 md:pb-5'
           : cn(
               // In a panel: the panel's 24px sides, at the foot of the setting.
-              isInPanel && 'md:px-6 md:py-5',
+              isInPanel && !isCardFooter && 'md:px-6 md:py-5',
               'max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:mt-2 max-md:bg-canvas max-md:px-4 max-md:pt-3 max-md:pb-[max(16px,env(safe-area-inset-bottom))]',
             ),
       )}

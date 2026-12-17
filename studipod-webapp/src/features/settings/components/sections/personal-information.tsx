@@ -54,19 +54,11 @@ export function accountChange(draft: Draft, saved: Account): AccountChange {
   return change;
 }
 
-/** "United Kingdom" for "GB", in the app's language. */
-function countryName(code: string): string {
-  try {
-    return new Intl.DisplayNames(['en-GB'], { type: 'region' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
-
 /**
  * Personal information (design "Settings — personal information"): names (others see the full
  * name, as everywhere in the app), the log-in email with its verification state and any change
- * waiting for its link, and an optional mobile number that is never shown to other candidates.
+ * waiting for its link, and an optional mobile number (saved now, used for texts later) that
+ * is never shown to other candidates.
  * Saved to the account; a new name shows across the app straight away.
  */
 export function PersonalInformation({ preview }: { preview: SettingsPreview }) {
@@ -150,12 +142,8 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
     setDraft((current) => ({ ...current, [key]: value }));
   };
 
-  const mobileHint = account.homeCountry
-    ? t('mobileHintHome', { country: countryName(account.homeCountry) })
-    : t('mobileHint');
-
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 xl:flex-1">
       {failure ? (
         <SaveErrorBanner
           onRetry={save}
@@ -163,13 +151,19 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
           reference={failure === 'preview' ? SAVE_ERROR_REFERENCE : null}
         />
       ) : null}
-      <SettingsCard title={t('title')} subtitle={t('subtitle')} titleId={titleId} isPlainOnPhone>
+      <SettingsCard
+        title={t('title')}
+        subtitle={t('subtitle')}
+        titleId={titleId}
+        isPlainOnPhone
+        className="xl:flex-1"
+      >
         <form
           data-settings-form
           noValidate
           aria-labelledby={titleId}
           onSubmit={submit}
-          className="flex flex-col gap-4 md:gap-5"
+          className="flex flex-1 flex-col gap-4"
         >
           <div className="flex flex-col gap-4 @md:flex-row">
             <TextField
@@ -223,11 +217,12 @@ function PersonalForm({ account, preview }: { account: Account; preview: Setting
             value={draft.mobile}
             onChange={(event) => set('mobile')(event.target.value)}
             error={mobileError}
-            footer={mobileError ? null : <Hint>{mobileHint}</Hint>}
+            footer={mobileError ? null : <Hint>{t('mobileHint')}</Hint>}
             data-mobile-field
           />
 
           <FormActions
+            placement="cardFooter"
             isSaving={update.isPending}
             isPristine={isPristine}
             onCancel={() => {
@@ -265,8 +260,8 @@ function EmailFooter({ account, onChange }: { account: Account; onChange: () => 
     const isBusy = resend.isPending || cancel.isPending;
     return (
       <div className="flex animate-fade-in flex-col gap-1">
-        <Hint>{t('pending', { pending, email: account.email })}</Hint>
-        <p className="flex items-center gap-2 text-caption text-fg-tertiary">
+        <p className="text-caption text-fg-secondary">
+          {t('pending', { pending, email: account.email })}{' '}
           <TextButton
             className="text-caption"
             disabled={isBusy}
@@ -291,7 +286,7 @@ function EmailFooter({ account, onChange }: { account: Account; onChange: () => 
           >
             {t('resend')}
           </TextButton>
-          <span aria-hidden>·</span>
+          <span aria-hidden> · </span>
           <TextButton
             className="text-caption"
             disabled={isBusy}
@@ -322,7 +317,7 @@ function EmailFooter({ account, onChange }: { account: Account; onChange: () => 
   }
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Hint className="max-md:hidden">{t('emailHint')}</Hint>
+      <Hint>{t('emailHint')}</Hint>
       <TextButton className="text-caption" onClick={onChange} aria-haspopup="dialog">
         {t('changeEmail')}
       </TextButton>
