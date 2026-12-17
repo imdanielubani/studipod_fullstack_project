@@ -22,6 +22,8 @@ interface Progress {
 }
 interface Match {
   id: string;
+  sharedExams: { id: string; name: string; primary: boolean }[];
+  sharedCount: number;
   displayName: string;
   profession: string;
   city: string;
@@ -578,7 +580,12 @@ describe('finish and start again', () => {
     // Scored like Find partners: Sarah has no exam days yet (neutral), while Chidi's are
     // evenings and Amara's a morning (none in common).
     expect(matches.map((match) => match.displayName)).toEqual(['Sarah King', 'Chidi Obi']);
-    expect(matches[0]?.matchPercent).toBe(60);
+    // Sarah shares Amara's primary exam without the month (exam factor 90): 65.
+    expect(matches[0]?.matchPercent).toBe(65);
+    expect(matches[0]).toMatchObject({
+      sharedExams: [{ id: 'gb-final-frca', name: 'Final FRCA', primary: true }],
+      sharedCount: 1,
+    });
     expect(matches[1]).toMatchObject({
       profession: 'Medical doctor',
       city: 'North West',
@@ -588,7 +595,7 @@ describe('finish and start again', () => {
   });
 
   it('fills suggestions with the best of the rest when few reach the minimum score', async () => {
-    // Chidi (55) is under a minimum of 59 but still suggested, after Sarah (60), like Home's
+    // Chidi (55) is under a minimum of 59 but still suggested, after Sarah (65), like Home's
     // Recommended partners. Profession never counts: Sarah has none, Chidi's is a lawyer.
     await t.prisma.matchingSettings.upsert({
       where: { id: 1 },
@@ -618,7 +625,7 @@ describe('finish and start again', () => {
     });
     const { matches } = done.json<{ data: { matches: Match[] } }>().data;
     expect(matches.map((match) => [match.displayName, match.matchPercent])).toEqual([
-      ['Sarah King', 60],
+      ['Sarah King', 65],
       ['Chidi Obi', 55],
     ]);
     await t.prisma.matchingSettings.delete({ where: { id: 1 } });

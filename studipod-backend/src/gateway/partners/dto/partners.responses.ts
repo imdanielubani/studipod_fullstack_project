@@ -99,6 +99,17 @@ class ReasonDoc {
   text!: string;
 }
 
+/** One exam both prepare for. */
+export class SharedExamDoc {
+  @ApiProperty({ example: 'gb-final-frca' }) id!: string;
+  @ApiProperty({ example: 'Final FRCA' }) name!: string;
+  @ApiProperty({
+    example: true,
+    description: 'The candidate’s primary exam (their onboarding exam, first in My exams).',
+  })
+  primary!: boolean;
+}
+
 export class PersonSummaryDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'Sarah Okafor' }) name!: string;
@@ -125,18 +136,33 @@ export class CandidateCardDoc extends PersonSummaryDoc {
   localTime!: string;
   @ApiProperty({ enum: RATINGS, example: 'excellent' }) rating!: string;
   @ApiProperty({
-    example: true,
+    example: false,
     description:
-      'Active within `onlineWindowMinutes`, shown as in Messages: false when they hide their online status, or when the candidate hides theirs.',
+      'Online now as Messages shows it: their app is connected, or they were active within `onlineWindowMinutes`. False when either person hides their online status (Settings › Privacy & visibility).',
   })
   isOnline!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2026-12-16T09:30:00.000Z',
+    description:
+      'When they were last seen (their app last closed), the time Messages shows as “Last seen …”. Only while offline and visible; null when online, hidden, or never seen (show “Offline”).',
+  })
+  lastSeenAt!: string | null;
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether their online status may be shown at all: false when they or the candidate turned off “When you’re online or last seen”. False: show no dot, no “Offline” and no last seen.',
+  })
+  presenceVisible!: boolean;
   @ApiProperty({ example: 12, description: 'Study sessions they completed.' })
   sessions!: number;
   @ApiProperty({ format: 'date-time' }) joinedAt!: string;
   @ApiProperty({
     example: 'gb-final-frca',
     description:
-      'The candidate’s own exam they were matched on: the chosen one, or under “All my exams” the best match (a shared exam before a related one). Send it with a connection request.',
+      'The candidate’s own exam they were matched on, the one a connection request names: the chosen one, or under “All my exams” the candidate’s primary exam when both prepare for it, else the best scoring shared exam (a shared exam always before a related one). Send it with a connection request.',
   })
   examId!: string;
   @ApiProperty({ example: 'Final FRCA', description: 'That exam’s name.' }) examName!: string;
@@ -144,7 +170,7 @@ export class CandidateCardDoc extends PersonSummaryDoc {
     enum: ['exact', 'category'],
     example: 'exact',
     description:
-      '`exact`: they prepare for `examId` too. `category`: they prepare for `theirExamId`, another exam in the same category (Exam directory); the exam factor scores 50 (same month) or 35 instead of 100 or 70.',
+      '`exact`: they prepare for `examId` too. `category`: they prepare for `theirExamId`, another exam in the same category (Exam directory); the exam factor scores 50 (same month) or 35 instead of 80 to 100.',
   })
   matchKind!: 'exact' | 'category';
   @ApiProperty({
@@ -162,9 +188,21 @@ export class CandidateCardDoc extends PersonSummaryDoc {
   })
   categoryName!: string | null;
   @ApiProperty({
+    type: [SharedExamDoc],
+    description:
+      'Every exam both prepare for, in the order of the candidate’s exams (their primary exam first, marked `primary`), whatever exam was chosen. Anyone sharing at least one is listed. Empty for a related (`category`) match.',
+  })
+  sharedExams!: SharedExamDoc[];
+  @ApiProperty({
+    example: 2,
+    description:
+      'How many exams both prepare for (`sharedExams.length`). Best match and recommendations rank more shared exams first, then a match on the candidate’s primary exam, then the score.',
+  })
+  sharedCount!: number;
+  @ApiProperty({
     type: [ReasonDoc],
     description:
-      'The exam line first (“Also preparing for Final FRCA”, “… in Sep 2027” when the month is the same too, or “Preparing for a related exam: Primary FRCA (Anaesthetics)”), then at most one more strong factor, then when they are free (left out when they hide it).',
+      'The exam line first (“Also preparing for Final FRCA”, “… in Sep 2027” when only that exam is shared and the month is the same too, “Also preparing for Final FRCA and Primary FRCA”, “Also preparing for Final FRCA, Primary FRCA and 2 more” beyond two, or “Preparing for a related exam: Primary FRCA (Anaesthetics)”), then at most one more strong factor, then when they are free (left out when they hide it).',
   })
   reasons!: ReasonDoc[];
   @ApiProperty({ enum: ['none', 'requested', 'received', 'connected'] }) relation!: string;
@@ -283,19 +321,44 @@ export class CandidateProfileDoc extends CandidateCardDoc {
   canMessage!: boolean;
 }
 
+/** The other person on a request, with their online status as on a Discover card. */
+export class RequestPersonDoc extends PersonSummaryDoc {
+  @ApiProperty({
+    example: false,
+    description:
+      'Online now as Messages shows it: their app is connected, or they were active within `onlineWindowMinutes`. False when either person hides their online status (Settings › Privacy & visibility).',
+  })
+  isOnline!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2026-12-16T09:30:00.000Z',
+    description:
+      'When they were last seen (their app last closed), the time Messages shows as “Last seen …”. Only while offline and visible; null when online, hidden, or never seen (show “Offline”).',
+  })
+  lastSeenAt!: string | null;
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether their online status may be shown at all: false when they or the candidate turned off “When you’re online or last seen”. False: show no dot, no “Offline” and no last seen.',
+  })
+  presenceVisible!: boolean;
+}
+
 export class ReceivedRequestDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) expiresAt!: string;
   @ApiProperty({ type: String, nullable: true, example: 'Would you like to practise together?' })
   note!: string | null;
-  @ApiProperty({ type: PersonSummaryDoc }) candidate!: PersonSummaryDoc;
+  @ApiProperty({ type: RequestPersonDoc }) candidate!: RequestPersonDoc;
 }
 export class SentRequestDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) expiresAt!: string;
-  @ApiProperty({ type: PersonSummaryDoc }) candidate!: PersonSummaryDoc;
+  @ApiProperty({ type: RequestPersonDoc }) candidate!: RequestPersonDoc;
 }
 export class RequestsDoc {
   @ApiProperty({ type: [ReceivedRequestDoc] }) received!: ReceivedRequestDoc[];
@@ -325,6 +388,27 @@ export class PartnerDoc {
   exams!: PersonExamDoc[];
   @ApiProperty({ format: 'date-time' }) since!: string;
   @ApiProperty({ example: 0 }) sessions!: number;
+  @ApiProperty({
+    example: false,
+    description:
+      'Online now as Messages shows it: their app is connected, or they were active within `onlineWindowMinutes`. False when either person hides their online status (Settings › Privacy & visibility).',
+  })
+  isOnline!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    example: '2026-12-16T09:30:00.000Z',
+    description:
+      'When they were last seen (their app last closed), the time Messages shows as “Last seen …”. Only while offline and visible; null when online, hidden, or never seen (show “Offline”).',
+  })
+  lastSeenAt!: string | null;
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether their online status may be shown at all: false when they or the candidate turned off “When you’re online or last seen”. False: show no dot, no “Offline” and no last seen.',
+  })
+  presenceVisible!: boolean;
 }
 export class PartnerListDoc {
   @ApiProperty({ type: [PartnerDoc] }) items!: PartnerDoc[];

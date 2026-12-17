@@ -114,6 +114,7 @@ function member(id: string, firstName: string, answers: CandidateAnswers): PoolM
       lastName: 'Mensah',
       photoKey: null,
       lastActiveAt: null,
+      lastSeenAt: null,
       showOnlineStatus: true,
       createdAt: NOW,
     },
@@ -126,6 +127,8 @@ interface Options {
   /** How the viewer stands with everyone, unless `relations` names the person. */
   readonly relation?: RelationInfo['relation'];
   readonly relations?: Record<string, RelationInfo['relation']>;
+  /** People whose app is connected now (Messages' presence). */
+  readonly connected?: readonly string[];
 }
 
 /** The service with everything but its own rules faked: the pool answers like the database. */
@@ -187,6 +190,9 @@ function setup(people: Record<string, PoolMember>, options: Options = {}) {
       Promise.resolve(new Map(ids.map((id) => [id, relationFor(id)]))),
     ),
     relationOf: (map: Map<string, RelationInfo>, id: string) => map.get(id) ?? relationFor(id),
+    connectedNow: jest.fn((viewerShows: boolean) =>
+      Promise.resolve(new Set<string>(viewerShows ? (options.connected ?? []) : [])),
+    ),
   };
   const service = new PartnersDiscoverService(
     prisma as unknown as PrismaService,
@@ -253,7 +259,12 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
 
     await service.discover(AMARA, NOTHING_FILTERED);
 
-    expect(pool.eligible).toHaveBeenCalledWith(AMARA, [EXAM], { relatedExamIds: [PRIMARY] });
+    // Ranked on all of the viewer's exams (primary first), partners and requesters left out.
+    expect(pool.eligible).toHaveBeenCalledWith(AMARA, [EXAM], {
+      relatedExamIds: [PRIMARY],
+      rankExamIds: [EXAM],
+      excludeTied: true,
+    });
   });
 
   it('recommends a low match too when nobody reaches the minimum (Home › Recommended partners)', async () => {
@@ -286,9 +297,10 @@ describe('PartnersDiscoverService: two people on the same exam', () => {
     const femi = matchOf(FEMI);
     const kwame = matchOf(KWAME);
     expect(femi).toBeGreaterThan(kwame);
+    // Joined the same day: Newest members breaks the tie by exams, then the score.
     expect((await service.discover(AMARA, { sort: 'newest' })).items.map((i) => i.id)).toEqual([
-      KWAME,
       FEMI,
+      KWAME,
     ]);
     // A minimum between the two: only Femi reaches it, so Femi comes first whatever the order.
     const { service: strict } = setup(people, {
@@ -479,7 +491,6 @@ describe('PartnersDiscoverService: exams in the same category', () => {
         kind: 'check',
         text: 'Also preparing for Final FRCA',
       });
-      expect(page.items[0]?.match).toBeLessThanOrEqual(chidi?.match ?? 0);
     }
   });
 
@@ -557,6 +568,91 @@ describe('PartnersDiscoverService: exams in the same category', () => {
 
     expect(found.result).toMatchObject({ examId: EXAM, theirExamId: PRIMARY, kind: 'category' });
     await expect(service.reachable(AMARA, mine, FEMI, ctx, EXAM)).rejects.toThrow();
+  });
+});
+
+/** Required steps only, on these exams (the first is the primary one). */
+function onExams(...examIds: string[]): CandidateAnswers {
+  return {
+    ...requiredOnly('GB', 'Europe/London'),
+    exam: { exams: examIds.map((examId) => ({ examId, month: null })) },
+  };
+}
+
+describe('PartnersDiscoverService: several exams', () => {
+  it('lists people sharing only the primary exam with a viewer who has several (the reported case)', async () => {
+    const people = {
+      // Final FRCA from onboarding, the others added in My exams.
+      [AMARA]: member(AMARA, 'Amara', onExams(EXAM, PRIMARY, MRCP)),
+      [KWAME]: member(KWAME, 'Kwame', onExams(EXAM)),
+      [CHIDI]: member(CHIDI, 'Chidi', onExams(MRCP)),
+      [FEMI]: member(FEMI, 'Femi', onExams(MRCP, PRIMARY, EXAM)),
+    };
+    const { service } = setup(people);
+
+    for (const query of [NOTHING_FILTERED, { recommended: true }]) {
+      const page = await service.discover(AMARA, query);
+      expect(page.items.map((item) => [item.id, item.sharedCount, item.examId])).toEqual([
+        [FEMI, 3, EXAM],
+        [KWAME, 1, EXAM],
+        [CHIDI, 1, MRCP],
+      ]);
+    }
+    const page = await service.discover(AMARA, NOTHING_FILTERED);
+    expect(page.items[0]?.sharedExams).toEqual([
+      { id: EXAM, name: 'Final FRCA', primary: true },
+      { id: PRIMARY, name: 'Primary FRCA', primary: false },
+      { id: MRCP, name: 'MRCP Part 1', primary: false },
+    ]);
+    expect(page.items[0]?.reasons[0]?.text).toBe(
+      'Also preparing for Final FRCA, Primary FRCA and 1 more',
+    );
+    // Someone with three exams sees the viewer too, sharing their first.
+    expect((await namesSeenBy(service, FEMI)).names).toContain('Amara Mensah');
+    // Filtering by one exam lists everyone with it.
+    expect((await namesSeenBy(service, AMARA, { examId: MRCP })).names).toEqual([
+      'Femi Mensah',
+      'Chidi Mensah',
+    ]);
+  });
+});
+
+describe('PartnersDiscoverService: online and last seen', () => {
+  const lastSeen = new Date(NOW.getTime() - 2 * 3_600_000);
+  const withUser = (base: PoolMember, user: Partial<PoolMember['user']>): PoolMember => ({
+    ...base,
+    user: { ...base.user, ...user },
+  });
+
+  it('shows online, last seen or offline as Messages does, and nothing when hidden', async () => {
+    const people = {
+      [AMARA]: member(AMARA, 'Amara', requiredOnly('GB', 'Europe/London')),
+      [KWAME]: member(KWAME, 'Kwame', requiredOnly('GB', 'Europe/London')),
+      [CHIDI]: withUser(member(CHIDI, 'Chidi', requiredOnly('GB', 'Europe/London')), {
+        lastSeenAt: lastSeen,
+      }),
+      [FEMI]: withUser(member(FEMI, 'Femi', requiredOnly('GB', 'Europe/London')), {
+        lastSeenAt: lastSeen,
+        showOnlineStatus: false,
+      }),
+    };
+    const { service } = setup(people, { connected: [KWAME] });
+
+    const page = await service.discover(AMARA, NOTHING_FILTERED);
+    const presence = Object.fromEntries(
+      page.items.map((item) => [item.id, [item.isOnline, item.lastSeenAt, item.presenceVisible]]),
+    );
+    expect(presence).toEqual({
+      [KWAME]: [true, null, true],
+      [CHIDI]: [false, lastSeen.toISOString(), true],
+      [FEMI]: [false, null, false],
+    });
+    const profile = await service.profile(AMARA, CHIDI);
+    expect([profile.isOnline, profile.lastSeenAt, profile.presenceVisible]).toEqual([
+      false,
+      lastSeen.toISOString(),
+      true,
+    ]);
   });
 });
 

@@ -4,7 +4,12 @@ import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapsh
 import { CatalogueStore } from '../../modules/catalogue/catalogue-store.service';
 import { ONBOARDING_RULES } from './onboarding.constants';
 import { availabilityDays, scoreContext } from '../../modules/matching/match-reasons';
-import { scoreMatch, type MatchKind, type MatchResult } from '../../modules/matching/match-score';
+import {
+  compareExamTier,
+  scoreMatch,
+  type MatchKind,
+  type MatchResult,
+} from '../../modules/matching/match-score';
 import { MatchingPoolService } from '../../modules/matching/matching-pool.service';
 import { MatchingSettingsService } from '../../modules/matching/matching-settings.service';
 import type { OnboardingAnswers, PartnerMatchView } from './onboarding.types';
@@ -21,14 +26,18 @@ export interface ScoredSuggestion<T> {
   readonly percent: number;
   /** Missing counts as exact. */
   readonly kind?: MatchKind;
+  /** The candidate's exams they share (primary first); missing counts as one. */
+  readonly sharedExamIds?: readonly string[];
+  /** They share the candidate's primary (onboarding) exam; missing counts as yes. */
+  readonly primaryShared?: boolean;
 }
 
 /**
- * The partners to suggest, like Home › Recommended partners (`recommendedFirst` for
- * `GET /partners/discover?recommended=true`): people at or above the minimum score come
- * first, and when fewer than `limit` reach it the best of the rest fill the list. Within
- * each part people sharing an exam come before people on a related exam (same category),
- * best match first. Nobody sharing an exam or a category is cut for a low score, so the
+ * The partners to suggest, ranked as Home › Recommended partners (`recommendedFirst` for
+ * `GET /partners/discover?recommended=true`): everyone sharing an exam before anyone on a
+ * related exam (same category); among people sharing an exam, more shared exams first, then
+ * the candidate's primary exam; then people at or above the minimum score before the rest;
+ * then the best match. Nobody sharing an exam or a category is cut for a low score, so the
  * list is only empty when nobody does.
  */
 export function rankSuggestions<T>(
@@ -36,9 +45,21 @@ export function rankSuggestions<T>(
   minimumScore: number,
   limit: number,
 ): ScoredSuggestion<T>[] {
-  const rank = (item: ScoredSuggestion<T>) =>
-    (item.percent >= minimumScore ? 0 : 2) + (item.kind === 'category' ? 1 : 0);
-  return [...scored].sort((a, b) => rank(a) - rank(b) || b.percent - a.percent).slice(0, limit);
+  const tier = (item: ScoredSuggestion<T>) => {
+    const kind = item.kind ?? 'exact';
+    const exact = kind === 'exact';
+    return {
+      kind,
+      sharedExamIds: item.sharedExamIds ?? (exact ? [''] : []),
+      primaryShared: item.primaryShared ?? exact,
+    };
+  };
+  const below = (item: ScoredSuggestion<T>) => Number(item.percent < minimumScore);
+  return [...scored]
+    .sort(
+      (a, b) => compareExamTier(tier(a), tier(b)) || below(a) - below(b) || b.percent - a.percent,
+    )
+    .slice(0, limit);
 }
 
 /** Suggested study partners shown after onboarding ("All set" or "No matches yet"). */
@@ -60,13 +81,22 @@ export class OnboardingMatchingService {
     ]);
     const others = await this.pool.eligible(userId, examIds, {
       relatedExamIds: catalogue.relatedExamIds(examIds),
+      excludeTied: true,
     });
     if (others.length === 0) return [];
     const context = scoreContext(catalogue, new Date());
     const scored = others.flatMap((other) => {
       const result = scoreMatch(mine, other.answers, settings.weights, context);
       return result
-        ? [{ other: { member: other, result }, percent: result.percent, kind: result.kind }]
+        ? [
+            {
+              other: { member: other, result },
+              percent: result.percent,
+              kind: result.kind,
+              sharedExamIds: result.sharedExamIds,
+              primaryShared: result.primaryShared,
+            },
+          ]
         : [];
     });
     return rankSuggestions(
@@ -82,7 +112,10 @@ export class OnboardingMatchingService {
     catalogue: CatalogueSnapshot,
     user: { id: string; firstName: string; lastName: string; photoKey: string | null },
     answers: OnboardingAnswers,
-    match: Pick<MatchResult, 'percent' | 'kind' | 'theirExamId'>,
+    match: Pick<
+      MatchResult,
+      'percent' | 'kind' | 'theirExamId' | 'sharedExamIds' | 'primaryShared'
+    >,
   ): PartnerMatchView {
     const showProfession = answers.visibility?.showProfession ?? true;
     const professionId = answers.profession?.professionId;
@@ -99,6 +132,12 @@ export class OnboardingMatchingService {
       matchKind: match.kind,
       examName: catalogue.exam(match.theirExamId)?.name ?? match.theirExamId,
       categoryName: catalogue.examCategory(match.theirExamId)?.name ?? null,
+      sharedExams: match.sharedExamIds.map((id, index) => ({
+        id,
+        name: catalogue.exam(id)?.name ?? id,
+        primary: index === 0 && match.primaryShared,
+      })),
+      sharedCount: match.sharedExamIds.length,
       photoUrl: this.storage.publicUrlOrNull(user.photoKey),
     };
   }

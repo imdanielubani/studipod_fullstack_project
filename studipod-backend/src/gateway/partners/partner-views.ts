@@ -38,12 +38,31 @@ export interface PersonSummary {
   readonly match: number;
 }
 
-export interface CandidateCardView extends PersonSummary {
+/**
+ * Someone's online status as the viewer may see it, worded like Messages: "Online", "Last
+ * seen …" (from `lastSeenAt`), or "Offline" when that time isn't known. Hidden (either of
+ * them turned off "When you're online or last seen"): `presenceVisible` false, offline and
+ * `lastSeenAt` null, and nothing at all is shown, not even "Offline".
+ */
+export interface PresenceView {
+  readonly isOnline: boolean;
+  /** When they were last seen (their app last closed), only while offline and visible. */
+  readonly lastSeenAt: string | null;
+  readonly presenceVisible: boolean;
+}
+
+/** One shared exam on a card: `primary` marks the viewer's primary (onboarding) exam. */
+export interface SharedExamView {
+  readonly id: string;
+  readonly name: string;
+  readonly primary: boolean;
+}
+
+export interface CandidateCardView extends PersonSummary, PresenceView {
   readonly countryCode: string;
   readonly countryLabel: string;
   readonly localTime: string;
   readonly rating: Rating;
-  readonly isOnline: boolean;
   readonly sessions: number;
   readonly joinedAt: string;
   /**
@@ -59,6 +78,13 @@ export interface CandidateCardView extends PersonSummary {
   readonly theirExamName: string;
   /** The category (Exam directory) of their exam, or null when it has none. */
   readonly categoryName: string | null;
+  /**
+   * Every exam both prepare for, in the viewer's order (their primary exam first), whatever
+   * exam was chosen; empty for a related (category) match.
+   */
+  readonly sharedExams: readonly SharedExamView[];
+  /** `sharedExams.length`: more shared exams rank higher. */
+  readonly sharedCount: number;
   readonly reasons: readonly MatchReason[];
   readonly relation: Relation;
 }
@@ -105,7 +131,7 @@ export interface CandidateProfileView extends ProfileDetailsView {
   readonly canMessage: boolean;
 }
 
-export interface PartnerView {
+export interface PartnerView extends PresenceView {
   readonly id: string;
   readonly name: string;
   readonly firstName: string;
@@ -132,6 +158,8 @@ export interface ViewContext {
 export interface CardStats {
   /** Online, as the viewer may see it (see `visibleOnline`). */
   readonly online: boolean;
+  /** Their status as the viewer may see it (`presenceView`); offline and hidden when left out. */
+  readonly presence?: PresenceView;
   /** Study sessions they completed. */
   readonly sessions: number;
   /** The viewer's answers, for the exam line of the reasons. */
@@ -167,7 +195,10 @@ export function offsetOf(answers: CandidateAnswers, now: Date): number | null {
   return timezone ? utcOffsetHours(timezone, now) : null;
 }
 
-export function isOnline(lastActiveAt: Date | null, ctx: ViewContext): boolean {
+export function isOnline(
+  lastActiveAt: Date | null,
+  ctx: Pick<ViewContext, 'now' | 'settings'>,
+): boolean {
   if (!lastActiveAt) return false;
   return ctx.now.getTime() - lastActiveAt.getTime() <= ctx.settings.onlineWindowMinutes * 60_000;
 }
@@ -180,9 +211,52 @@ export function isOnline(lastActiveAt: Date | null, ctx: ViewContext): boolean {
 export function visibleOnline(
   user: { readonly lastActiveAt: Date | null; readonly showOnlineStatus: boolean },
   viewerShowsOnline: boolean,
-  ctx: ViewContext,
+  ctx: Pick<ViewContext, 'now' | 'settings'>,
+  connected = false,
 ): boolean {
-  return viewerShowsOnline && user.showOnlineStatus && isOnline(user.lastActiveAt, ctx);
+  return (
+    viewerShowsOnline && user.showOnlineStatus && (connected || isOnline(user.lastActiveAt, ctx))
+  );
+}
+
+/** The person facts `presenceView` reads. */
+export interface PresenceUser {
+  readonly lastActiveAt: Date | null;
+  readonly lastSeenAt?: Date | null;
+  readonly showOnlineStatus: boolean;
+}
+
+/**
+ * Online status as Messages shows it, for Find partners: visible only when both of them
+ * share theirs (Settings › Privacy & visibility). Online while their app is connected
+ * (`connected`, Messages' presence) or active within the online window; offline otherwise,
+ * with when they were last seen (the time Messages shows), or null when it isn't known.
+ * Hidden: offline, no time, `presenceVisible` false. Blocked people never reach these lists.
+ */
+export function presenceView(
+  user: PresenceUser,
+  viewerShowsOnline: boolean,
+  ctx: Pick<ViewContext, 'now' | 'settings'>,
+  connected = false,
+): PresenceView {
+  const presenceVisible = viewerShowsOnline && user.showOnlineStatus;
+  const online = visibleOnline(user, viewerShowsOnline, ctx, connected);
+  return {
+    isOnline: online,
+    lastSeenAt: presenceVisible && !online ? (user.lastSeenAt?.toISOString() ?? null) : null,
+    presenceVisible,
+  };
+}
+
+const HIDDEN_PRESENCE: PresenceView = { isOnline: false, lastSeenAt: null, presenceVisible: false };
+
+/** The shared exams, named, the viewer's primary exam marked. */
+export function sharedExamsOf(result: MatchResult, ctx: ViewContext): SharedExamView[] {
+  return result.sharedExamIds.map((id, index) => ({
+    id,
+    name: ctx.catalogue.exam(id)?.name ?? id,
+    primary: index === 0 && result.primaryShared,
+  }));
 }
 
 export function personSummary(member: PoolMember, match: number, ctx: ViewContext): PersonSummary {
@@ -215,6 +289,7 @@ export function cardView(
     countryLabel: country ? ctx.catalogue.countryName(country) : '',
     localTime: answers.location ? localTime(answers.location.timezone, ctx.now) : '',
     rating: ratingFor(result.percent, ctx.settings.ratings),
+    ...(stats.presence ?? HIDDEN_PRESENCE),
     isOnline: stats.online,
     sessions: stats.sessions,
     joinedAt: user.createdAt.toISOString(),
@@ -224,6 +299,8 @@ export function cardView(
     theirExamId: result.theirExamId,
     theirExamName: ctx.catalogue.exam(result.theirExamId)?.name ?? result.theirExamId,
     categoryName: ctx.catalogue.examCategory(result.theirExamId)?.name ?? null,
+    sharedExams: sharedExamsOf(result, ctx),
+    sharedCount: result.sharedExamIds.length,
     reasons: reasonsFor(
       result,
       ctx.settings.weights,

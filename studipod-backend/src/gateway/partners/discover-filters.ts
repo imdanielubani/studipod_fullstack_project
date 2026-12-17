@@ -1,6 +1,10 @@
 import type { CatalogueSnapshot } from '../../modules/catalogue/catalogue-snapshot';
 import type { SortOption, TimezoneRange } from '../../modules/matching/matching.constants';
-import { examSubjects, type MatchResult } from '../../modules/matching/match-score';
+import {
+  compareExamTier,
+  examSubjects,
+  type MatchResult,
+} from '../../modules/matching/match-score';
 import {
   fullName,
   type CandidateAnswers,
@@ -180,19 +184,30 @@ const byMatch = (a: DiscoverEntry, b: DiscoverEntry) => b.result.percent - a.res
 const sessionsOf = (entry: DiscoverEntry, sessions: ReadonlyMap<string, number>) =>
   sessions.get(entry.member.user.id) ?? 0;
 
+/** More shared exams first, then the viewer's primary exam, then the score. */
+const byExamsThenMatch = (a: DiscoverEntry, b: DiscoverEntry) =>
+  compareExamTier(a.result, b.result) || byMatch(a, b);
+
+/**
+ * "Best match" ranks by exams first (`compareExamTier`: more shared exams, then a match on
+ * the viewer's primary exam), then the score. The other orders keep their own key first
+ * (online, sessions, newest) and use the exams, then the score, to break ties.
+ */
 const SORTERS: Record<SortOption, Sorter> = {
-  best: byMatch,
-  online: (a, b) => Number(b.online) - Number(a.online) || byMatch(a, b),
-  sessions: (a, b, sessions) => sessionsOf(b, sessions) - sessionsOf(a, sessions) || byMatch(a, b),
-  newest: (a, b) => b.member.user.createdAt.getTime() - a.member.user.createdAt.getTime(),
+  best: byExamsThenMatch,
+  online: (a, b) => Number(b.online) - Number(a.online) || byExamsThenMatch(a, b),
+  sessions: (a, b, sessions) =>
+    sessionsOf(b, sessions) - sessionsOf(a, sessions) || byExamsThenMatch(a, b),
+  newest: (a, b) =>
+    b.member.user.createdAt.getTime() - a.member.user.createdAt.getTime() || byExamsThenMatch(a, b),
 };
 
 /** Ordered by `sort`, then by id so pages never overlap. `sessions` counts completed sessions. */
-export function sortEntries(
-  entries: readonly DiscoverEntry[],
+export function sortEntries<T extends DiscoverEntry>(
+  entries: readonly T[],
   sort: SortOption,
   sessions: ReadonlyMap<string, number> = new Map(),
-): DiscoverEntry[] {
+): T[] {
   return [...entries].sort(
     (a, b) => SORTERS[sort](a, b, sessions) || a.member.user.id.localeCompare(b.member.user.id),
   );
@@ -202,25 +217,24 @@ export function sortEntries(
  * People sharing an exam before people on a related exam (same category), each part in the
  * order asked for. Discover lists them this way on one exam and under "All my exams".
  */
-export function exactFirst(entries: readonly DiscoverEntry[]): DiscoverEntry[] {
+export function exactFirst<T extends DiscoverEntry>(entries: readonly T[]): T[] {
   const exact = (entry: DiscoverEntry) => entry.result.kind === 'exact';
   return [...entries.filter(exact), ...entries.filter((entry) => !exact(entry))];
 }
 
 /**
- * Recommendations (Home › Recommended partners): people at or above the minimum score in
- * Matching › Configuration come first, then everyone else; within each, people sharing an
- * exam before people on a related exam, each part in the order asked for. So a short list
- * is never empty while someone shares an exam or a category: when fewer than a page reach
- * the minimum, the best of the rest fill it.
+ * Recommendations (Home › Recommended partners): everyone sharing an exam before anyone on a
+ * related exam. Among people sharing an exam: more shared exams first, then a match on the
+ * viewer's primary exam, then people at or above the minimum score in Matching ›
+ * Configuration before the rest, each part in the order asked for. People on a related exam
+ * follow: at or above the minimum first. So a short list is never empty while someone shares
+ * an exam or a category: when fewer than a page reach the minimum, the best of the rest fill it.
  */
-export function recommendedFirst(
-  entries: readonly DiscoverEntry[],
+export function recommendedFirst<T extends DiscoverEntry>(
+  entries: readonly T[],
   minimumScore: number,
-): DiscoverEntry[] {
-  const reaches = (entry: DiscoverEntry) => entry.result.percent >= minimumScore;
-  return [
-    ...exactFirst(entries.filter(reaches)),
-    ...exactFirst(entries.filter((entry) => !reaches(entry))),
-  ];
+): T[] {
+  const below = (entry: DiscoverEntry) => Number(entry.result.percent < minimumScore);
+  // Array.prototype.sort is stable: equal entries keep the order asked for.
+  return [...entries].sort((a, b) => compareExamTier(a.result, b.result) || below(a) - below(b));
 }

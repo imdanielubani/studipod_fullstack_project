@@ -28,7 +28,7 @@ describe('rankSuggestions', () => {
 });
 
 describe('rankSuggestions with related exams', () => {
-  it('suggests the same exam before a related one on each side of the minimum', () => {
+  it('suggests every shared exam before any related one, whatever the minimum', () => {
     const ranked = rankSuggestions(
       [
         { other: 'related-high', percent: 80, kind: 'category' as const },
@@ -41,9 +41,30 @@ describe('rankSuggestions with related exams', () => {
     );
     expect(ranked.map((item) => item.other)).toEqual([
       'exact-high',
-      'related-high',
       'exact-low',
+      'related-high',
       'related-low',
+    ]);
+  });
+});
+
+describe('rankSuggestions with several exams', () => {
+  it('suggests more shared exams first, then the primary exam, then the minimum and score', () => {
+    const ranked = rankSuggestions(
+      [
+        { other: 'one-other', percent: 90, sharedExamIds: ['mrcp'], primaryShared: false },
+        { other: 'one-primary', percent: 30, sharedExamIds: ['frca'], primaryShared: true },
+        { other: 'related', percent: 99, kind: 'category' as const },
+        { other: 'two', percent: 20, sharedExamIds: ['frca', 'mrcp'], primaryShared: true },
+      ],
+      40,
+      4,
+    );
+    expect(ranked.map((item) => item.other)).toEqual([
+      'two',
+      'one-primary',
+      'one-other',
+      'related',
     ]);
   });
 });

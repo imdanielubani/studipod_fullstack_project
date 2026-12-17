@@ -64,13 +64,23 @@ export interface FactorScore {
 }
 
 export interface MatchResult {
-  /** The viewer's exam the match is on (the exam a connection request names). */
+  /**
+   * The viewer's exam the match is on (the exam a connection request names): their primary
+   * exam when they share it, else the best scoring shared exam (or the chosen one).
+   */
   readonly examId: string;
   /** Their exam the match is on: the same exam when exact, a same-category one otherwise. */
   readonly theirExamId: string;
   readonly kind: MatchKind;
   readonly percent: number;
   readonly factors: readonly FactorScore[];
+  /**
+   * Every exam both prepare for, in the viewer's order (their primary exam first): all of
+   * them, whatever exam was chosen. Empty for a related (category) match.
+   */
+  readonly sharedExamIds: readonly string[];
+  /** They prepare for the viewer's primary exam (the onboarding exam, first in the list). */
+  readonly primaryShared: boolean;
 }
 
 /** One of the viewer's exams against one of theirs. */
@@ -80,13 +90,23 @@ export interface ExamPairing {
   readonly kind: MatchKind;
 }
 
-/** The exam factor: the same exam always scores above an exam in the same category. */
+/**
+ * The exam factor (0 to 100). A shared exam always scores above an exam in the same
+ * category. On a shared exam: the viewer's primary exam scores 90 (100 with the same month),
+ * another of their exams 80 (90 with the same month), and each further exam both prepare for
+ * adds 5, up to 100. A related exam (same category) scores 35 (50 with the same month).
+ */
 export const EXAM_FACTOR_SCORES = {
-  exactSameMonth: 100,
-  exact: 70,
+  primarySameMonth: 100,
+  primary: 90,
+  otherSameMonth: 90,
+  other: 80,
+  extraShared: 5,
   categorySameMonth: 50,
   category: 35,
 } as const;
+
+const MAX_FACTOR = 100;
 
 /**
  * The most same-category pairs scored for one person (two people with 1000 exams each in
@@ -102,9 +122,33 @@ export function examIdsOf(answers: MatchAnswers): string[] {
   return (answers.exam?.exams ?? []).map((exam) => exam.examId);
 }
 
+/** The exams both prepare for, in `mine`'s order (so `mine`'s primary exam first). */
 export function sharedExamIds(mine: MatchAnswers, theirs: MatchAnswers): string[] {
   const theirIds = new Set(examIdsOf(theirs));
-  return examIdsOf(mine).filter((id) => theirIds.has(id));
+  return [...new Set(examIdsOf(mine))].filter((id) => theirIds.has(id));
+}
+
+/** The primary exam: the onboarding exam, first in the list. Null without exams. */
+export function primaryExamId(answers: MatchAnswers): string | null {
+  return answers.exam?.exams[0]?.examId ?? null;
+}
+
+/** How an exam match ranks before its score: what `compareExamTier` reads. */
+export type ExamTier = Pick<MatchResult, 'kind' | 'sharedExamIds' | 'primaryShared'>;
+
+/**
+ * Exam matches in rank order: every shared-exam match before any related one; among shared
+ * ones, more shared exams first (3 before 2 before 1), then a match on the viewer's primary
+ * exam before matches only on their other exams. Equal tiers return 0 (the caller's order
+ * decides: score, sort, id).
+ */
+export function compareExamTier(a: ExamTier, b: ExamTier): number {
+  const kind = Number(a.kind === 'category') - Number(b.kind === 'category');
+  if (kind !== 0) return kind;
+  return (
+    b.sharedExamIds.length - a.sharedExamIds.length ||
+    Number(b.primaryShared) - Number(a.primaryShared)
+  );
 }
 
 /** "Sep 2027" from "2027-09", or null. */
@@ -140,6 +184,7 @@ function examFactor(
   theirs: MatchAnswers,
   pairing: ExamPairing,
   ctx: ScoreContext,
+  sharedCount: number,
 ): FactorScore {
   const myMonth = mine.exam?.exams.find((exam) => exam.examId === pairing.examId)?.month ?? null;
   const theirMonth =
@@ -148,13 +193,20 @@ function examFactor(
   const sameMonth = Boolean(myMonth && myMonth === theirMonth && label);
   if (pairing.kind === 'exact') {
     const name = ctx.examName(pairing.examId);
-    return sameMonth
-      ? {
-          key: 'exam',
-          score: EXAM_FACTOR_SCORES.exactSameMonth,
-          detail: `Same exam and month: ${name}, ${label}`,
-        }
-      : { key: 'exam', score: EXAM_FACTOR_SCORES.exact, detail: `Same exam: ${name}` };
+    const isPrimary = primaryExamId(mine) === pairing.examId;
+    const S = EXAM_FACTOR_SCORES;
+    const base = isPrimary
+      ? sameMonth
+        ? S.primarySameMonth
+        : S.primary
+      : sameMonth
+        ? S.otherSameMonth
+        : S.other;
+    const extra = Math.max(0, sharedCount - 1);
+    const score = Math.min(base + extra * S.extraShared, MAX_FACTOR);
+    const first = sameMonth ? `Same exam and month: ${name}, ${label}` : `Same exam: ${name}`;
+    const more = extra > 0 ? `, and ${plural(extra, 'more shared exam', 'more shared exams')}` : '';
+    return { key: 'exam', score, detail: `${first}${more}` };
   }
   const related = relatedExamLabel(pairing.theirExamId, ctx);
   return sameMonth
@@ -287,8 +339,10 @@ export function scoreForExam(
     typeof pairing === 'string'
       ? { examId: pairing, theirExamId: pairing, kind: 'exact' }
       : pairing;
+  const shared = pair.kind === 'exact' ? sharedExamIds(mine, theirs) : [];
+  const primary = primaryExamId(mine);
   const byKey: Record<FactorKey, FactorScore> = {
-    exam: examFactor(mine, theirs, pair, ctx),
+    exam: examFactor(mine, theirs, pair, ctx, shared.length),
     availability: availabilityFactor(mine, theirs),
     subjects: subjectsFactor(mine, theirs, pair),
     weakAreas: weakAreasFactor(mine, theirs, pair),
@@ -301,6 +355,8 @@ export function scoreForExam(
     kind: pair.kind,
     percent: weightedPercent(factors, weights),
     factors,
+    sharedExamIds: shared,
+    primaryShared: primary !== null && shared.includes(primary),
   };
 }
 
@@ -346,10 +402,11 @@ export function examPairings(
 }
 
 /**
- * The best match: on one of the viewer's exams (Discover's chosen exam) or, without one,
- * on any. A shared exam always wins over an exam in the same category; among the same
- * kind the best score wins. Null when they share no exam and no category (on the chosen
- * exam, when given).
+ * The match: on one of the viewer's exams (Discover's chosen exam) or, without one, on any.
+ * A shared exam always wins over an exam in the same category. Among shared exams the
+ * viewer's primary exam is the one when they share it (it is what a request names), else
+ * the best score; among related pairs the best score. Null when they share no exam and no
+ * category (on the chosen exam, when given). The score counts every shared exam either way.
  */
 export function scoreMatch(
   mine: MatchAnswers,
@@ -358,8 +415,12 @@ export function scoreMatch(
   ctx: ScoreContext,
   examId?: string,
 ): MatchResult | null {
+  const pairings = examPairings(mine, theirs, ctx, examId);
+  const primary = primaryExamId(mine);
+  const onPrimary = pairings.find((p) => p.kind === 'exact' && p.examId === primary);
+  if (onPrimary) return scoreForExam(mine, theirs, onPrimary, weights, ctx);
   let best: MatchResult | null = null;
-  for (const pairing of examPairings(mine, theirs, ctx, examId)) {
+  for (const pairing of pairings) {
     const result = scoreForExam(mine, theirs, pairing, weights, ctx);
     if (!best || result.percent > best.percent) best = result;
   }

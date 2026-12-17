@@ -30,9 +30,10 @@ import { invalidField, partnerNotFound, type AllowanceView } from './partners.er
 import { PartnersContextService, type RelationInfo } from './partners-context.service';
 import {
   cardView,
+  presenceView,
   profileView,
-  visibleOnline,
   type CandidateCardView,
+  type PresenceView,
   type CandidateProfileView,
   type Relation,
   type ViewContext,
@@ -67,6 +68,9 @@ export interface DiscoverPageView {
   /** Language and country choices for this exam, before those two filters (and the search). */
   readonly facets: DiscoverFacets;
 }
+
+/** A Discover entry with their status as the viewer may see it. */
+type ListedEntry = DiscoverEntry & { readonly presence: PresenceView };
 
 /** Someone the viewer may see, scored, with how they stand. */
 export interface Reachable {
@@ -144,14 +148,24 @@ export class PartnersDiscoverService {
     const filters = filtersFrom(query, settings);
     const members = await this.pool.eligible(userId, examIds, {
       relatedExamIds: ctx.catalogue.relatedExamIds(examIds),
+      // Ranked on all of the viewer's exams, primary first, even with one exam chosen.
+      rankExamIds: myExamIds,
+      excludeTied: true,
     });
-    const relations = await this.context.relations(
-      userId,
-      members.map((m) => m.user.id),
-    );
+    const [relations, connected] = await Promise.all([
+      this.context.relations(
+        userId,
+        members.map((m) => m.user.id),
+      ),
+      this.context.connectedNow(
+        user.showOnlineStatus,
+        members.map((m) => m.user),
+      ),
+    ]);
     const recommended = query.recommended ?? false;
     const core = this.scored(members, relations, answers, user.showOnlineStatus, ctx, {
       examId: query.examId,
+      connected,
     }).filter((entry) => passesCoreFilters(entry, viewer, filters, ctx.now));
     const entries = core
       .filter((entry) => passesPlaceFilters(entry, viewer, filters))
@@ -176,6 +190,7 @@ export class PartnersDiscoverService {
           this.context.relationOf(relations, entry.member.user.id).relation,
           {
             online: entry.online,
+            presence: entry.presence,
             sessions: counts.get(entry.member.user.id) ?? 0,
             mine: answers,
           },
@@ -192,7 +207,9 @@ export class PartnersDiscoverService {
    * enough to be listed. Partners never appear, on any exam (a partnership is per pair, not
    * per exam), and neither do people who sent the viewer a request (they wait in Requests).
    * For recommendations the minimum score only orders them (`recommendedFirst`). Each person
-   * is scored once, on their best match: a shared exam before a related one (`scoreMatch`).
+   * is scored once: on the viewer's primary exam when they share it, else their best shared
+   * exam, else their best related one (`scoreMatch`). Online and last seen as Messages shows
+   * them (`presenceView`, with `connected` from Messages' presence).
    */
   private scored(
     members: readonly PoolMember[],
@@ -200,9 +217,9 @@ export class PartnersDiscoverService {
     answers: CandidateAnswers,
     viewerShowsOnline: boolean,
     ctx: ViewContext,
-    options: { examId: string | undefined },
-  ): DiscoverEntry[] {
-    const { examId } = options;
+    options: { examId: string | undefined; connected: ReadonlySet<string> },
+  ): ListedEntry[] {
+    const { examId, connected } = options;
     const { settings } = ctx;
     const scoring = scoreContext(ctx.catalogue, ctx.now);
     return members
@@ -212,10 +229,11 @@ export class PartnersDiscoverService {
         result: scoreMatch(answers, member.answers, settings.weights, scoring, examId),
       }))
       .filter((item): item is { member: PoolMember; result: MatchResult } => item.result !== null)
-      .map((item) => ({
-        ...item,
-        online: visibleOnline(item.member.user, viewerShowsOnline, ctx),
-      }));
+      .map((item) => {
+        const user = item.member.user;
+        const presence = presenceView(user, viewerShowsOnline, ctx, connected.has(user.id));
+        return { ...item, online: presence.isOnline, presence };
+      });
   }
 
   private sessionCounts(entries: readonly DiscoverEntry[], now: Date) {
@@ -231,12 +249,20 @@ export class PartnersDiscoverService {
     const { user, answers } = await this.context.viewer(userId);
     const found = await this.reachable(userId, answers, otherId, ctx);
     await this.prisma.matchingEvent.create({ data: { userId, kind: 'PROFILE_VIEWED' } });
-    const [canMessage, sessions] = await Promise.all([
+    const [canMessage, sessions, connected] = await Promise.all([
       found.relation.relation === 'connected' ? true : this.canRequest(userId, otherId),
       completedSessionCounts(this.prisma, [otherId], ctx.now),
+      this.context.connectedNow(user.showOnlineStatus, [found.member.user]),
     ]);
+    const presence = presenceView(
+      found.member.user,
+      user.showOnlineStatus,
+      ctx,
+      connected.has(otherId),
+    );
     const stats = {
-      online: visibleOnline(found.member.user, user.showOnlineStatus, ctx),
+      online: presence.isOnline,
+      presence,
       sessions: sessions.get(otherId) ?? 0,
       mine: answers,
     };
@@ -346,7 +372,15 @@ export function listable(relation: Relation): boolean {
 /** A partner who no longer shares an exam: shown without a score. */
 function unscored(member: PoolMember): MatchResult {
   const examId = member.answers.exam?.exams[0]?.examId ?? '';
-  return { examId, theirExamId: examId, kind: 'exact', percent: 0, factors: [] };
+  return {
+    examId,
+    theirExamId: examId,
+    kind: 'exact',
+    percent: 0,
+    factors: [],
+    sharedExamIds: [],
+    primaryShared: false,
+  };
 }
 
 function filtersFrom(query: DiscoverQueryDto, settings: ViewContext['settings']): DiscoverFilters {

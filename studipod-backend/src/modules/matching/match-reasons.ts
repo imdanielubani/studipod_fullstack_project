@@ -33,13 +33,30 @@ export interface MatchReason {
   readonly text: string;
 }
 
+/** The most shared exams named on a card; the rest are "and 2 more". */
+export const MOST_EXAMS_NAMED = 2;
+
 /**
- * The exam line, always first on a card: "Also preparing for Final FRCA" (", in Sep 2027"
- * when the month is the same too) for the same exam, "Preparing for a related exam:
- * Primary FRCA (Anaesthetics)" for an exam in the same category.
+ * "Final FRCA", "Final FRCA and Primary FRCA", "Final FRCA, Primary FRCA and 2 more": the
+ * shared exams in the viewer's order (their primary exam first).
+ */
+export function sharedExamsPhrase(names: readonly string[]): string {
+  const named = names.slice(0, MOST_EXAMS_NAMED);
+  const rest = names.length - named.length;
+  if (rest > 0) return `${named.join(', ')} and ${rest} more`;
+  if (named.length === 2) return `${named[0]} and ${named[1]}`;
+  return named[0] ?? '';
+}
+
+/**
+ * The exam line, always first on a card: "Also preparing for Final FRCA" (" in Sep 2027"
+ * when only one exam is shared and the month is the same too), "Also preparing for Final
+ * FRCA and Primary FRCA", "… and 2 more" beyond two, for shared exams; "Preparing for a
+ * related exam: Primary FRCA (Anaesthetics)" for an exam in the same category.
  */
 export function examReason(
-  result: Pick<MatchResult, 'examId' | 'theirExamId' | 'kind'>,
+  result: Pick<MatchResult, 'examId' | 'theirExamId' | 'kind'> &
+    Partial<Pick<MatchResult, 'sharedExamIds'>>,
   mine: MatchAnswers,
   theirs: MatchAnswers,
   ctx: ScoreContext,
@@ -53,6 +70,13 @@ export function examReason(
   const myMonth = mine.exam?.exams.find((exam) => exam.examId === result.examId)?.month ?? null;
   const theirMonth =
     theirs.exam?.exams.find((exam) => exam.examId === result.theirExamId)?.month ?? null;
+  const shared = result.sharedExamIds?.length ? result.sharedExamIds : [result.examId];
+  if (shared.length > 1) {
+    return {
+      kind: 'check',
+      text: `Also preparing for ${sharedExamsPhrase(shared.map((id) => ctx.examName(id)))}`,
+    };
+  }
   const label = myMonth && myMonth === theirMonth ? monthLabel(myMonth) : null;
   const name = ctx.examName(result.examId);
   return { kind: 'check', text: `Also preparing for ${name}${label ? ` in ${label}` : ''}` };

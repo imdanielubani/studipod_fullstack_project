@@ -93,8 +93,8 @@ describe('explainDirection', () => {
       '  [ok  ] Not partners yet: no active partnership',
       '  [info] Connection request: none',
       "  [ok  ] In Discover pool: among the first 500 on the viewer's exams (shared exams first)",
-      '  [info] Score: 51% fair on Final FRCA (gb-final-frca), recommended (minimum 40%)',
-      '         exam          70 x  25% =  17.5  Same exam: Final FRCA',
+      '  [info] Score: 56% fair on Final FRCA (gb-final-frca), recommended (minimum 40%)',
+      '         exam          90 x  25% =  22.5  Same exam: Final FRCA',
       '         availability  50 x  25% =  12.5  Exam days not chosen yet',
       '         subjects      50 x  20% =  10.0  Subjects not chosen yet',
       '         weakAreas     50 x  20% =  10.0  Weak areas not chosen yet',
@@ -109,7 +109,7 @@ describe('explainDirection', () => {
     expect(explanation.answer).toBe('visible');
     expect(explanation.score?.recommended).toBe(false);
     expect(explanation.checks.at(-1)?.detail).toBe(
-      '51% fair on Final FRCA (gb-final-frca), below the 59% minimum: not recommended on Home, still listed in Discover',
+      '56% fair on Final FRCA (gb-final-frca), below the 59% minimum: not recommended on Home, still listed in Discover',
     );
   });
 

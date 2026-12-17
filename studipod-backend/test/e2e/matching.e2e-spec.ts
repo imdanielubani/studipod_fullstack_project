@@ -2,6 +2,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { LightMyRequestResponse } from 'fastify';
 import type { Prisma } from '../../src/database/prisma/generated/client';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { MatchingPoolService } from '../../src/modules/matching/matching-pool.service';
 import { MatchingSettingsService } from '../../src/modules/matching/matching-settings.service';
 import {
   createTestApp,
@@ -511,9 +512,9 @@ describe('Find partners', () => {
     );
 
     // The minimum score limits recommendations only. Discover lists everyone sharing an exam
-    // whatever the score, and their profile opens: Priya (73) stays below a minimum of 80.
-    // 25×70 + 25×100 + 20×50 + 20×50 + 10×100 = 7250, rounded up.
-    expect(byName.get('Priya Sharma')?.match).toBe(73);
+    // whatever the score, and their profile opens: Priya (75) stays below a minimum of 80.
+    // Priya shares Amara's second exam only (80): 25×80 + 25×100 + 20×50 + 20×50 + 10×100 = 7500.
+    expect(byName.get('Priya Sharma')?.match).toBe(75);
     const token = await admin();
     const stricter = await settingsWith(token, {
       ratings: { excellent: 98, veryGood: 97, good: 96 },
@@ -549,6 +550,83 @@ describe('Find partners', () => {
     expect((await call('GET', `/partners/discover?examId=${EXAM}`, noExams.token)).statusCode).toBe(
       400,
     );
+  });
+
+  it('lists anyone sharing one, two or three exams, more shared and the primary exam first', async () => {
+    const PRIMARY = 'gb-primary-frca';
+    const FFICM = 'gb-fficm-final';
+    const month = (examId: string) => ({ examId, month: null });
+    // Amara: Final FRCA from onboarding (primary), Primary FRCA and FFICM from My exams.
+    const amara = await candidate('Amara', 'Okafor', {
+      exam: { exams: [month(EXAM), month(PRIMARY), month(FFICM)] },
+    });
+    // Each answers the same otherwise; the exams alone decide the order.
+    await candidate('Chidi', 'Obi', { exam: { exams: [month(EXAM)] } });
+    await candidate('Priya', 'Sharma', { exam: { exams: [month(FFICM)] } });
+    await candidate('Grace', 'Adeyemi', { exam: { exams: [month(FFICM), month(PRIMARY)] } });
+    await candidate('Femi', 'Bello', {
+      exam: { exams: [month(PRIMARY), month(FFICM), month(EXAM), month('gb-mrcp-uk-part-1')] },
+    });
+    await candidate('Ngozi', 'Eze', { exam: { exams: [month('gb-mrcp-uk-part-1')] } });
+
+    type Card = {
+      name: string;
+      examId: string;
+      sharedExams: { id: string; name: string; primary: boolean }[];
+      sharedCount: number;
+      reasons: { text: string }[];
+    };
+    const page = data<{ total: number; items: Card[] }>(
+      await call('GET', '/partners/discover', amara.token),
+    );
+    // Three shared, then two, then the primary exam, then another exam; Ngozi shares none.
+    expect(page.items.map((card) => [card.name, card.sharedCount])).toEqual([
+      ['Femi Bello', 3],
+      ['Grace Adeyemi', 2],
+      ['Chidi Obi', 1],
+      ['Priya Sharma', 1],
+    ]);
+    const byName = new Map(page.items.map((card) => [card.name, card]));
+    expect(byName.get('Femi Bello')).toMatchObject({
+      examId: EXAM,
+      sharedExams: [
+        { id: EXAM, name: 'Final FRCA', primary: true },
+        { id: PRIMARY, name: 'Primary FRCA', primary: false },
+        { id: FFICM, name: 'FFICM Final', primary: false },
+      ],
+    });
+    expect(byName.get('Femi Bello')?.reasons[0]?.text).toBe(
+      'Also preparing for Final FRCA, Primary FRCA and 1 more',
+    );
+    expect(byName.get('Grace Adeyemi')?.reasons[0]?.text).toBe(
+      'Also preparing for Primary FRCA and FFICM Final',
+    );
+    // Filtering by one exam lists everyone with it, still naming every shared exam.
+    const onFficm = data<{ items: Card[] }>(
+      await call('GET', `/partners/discover?examId=${FFICM}`, amara.token),
+    );
+    expect(onFficm.items.map((card) => card.name)).toEqual([
+      'Femi Bello',
+      'Grace Adeyemi',
+      'Priya Sharma',
+    ]);
+    expect(onFficm.items[0]).toMatchObject({ examId: FFICM, sharedCount: 3 });
+    // Home's recommendations rank the same way.
+    expect(names(await call('GET', '/partners/discover?recommended=true', amara.token))).toEqual([
+      'Femi Bello',
+      'Grace Adeyemi',
+      'Chidi Obi',
+      'Priya Sharma',
+    ]);
+    // The profile carries the same list.
+    const femi = await t.prisma.user.findFirstOrThrow({ where: { firstName: 'Femi' } });
+    const profile = data<Card>(await call('GET', `/partners/candidates/${femi.id}`, amara.token));
+    expect(profile.sharedCount).toBe(3);
+
+    // The pool's limit cuts the weakest exam matches, never the primary exam for a newer one.
+    const pool = t.app.get(MatchingPoolService);
+    const two = await pool.eligible(amara.id, [EXAM, PRIMARY, FFICM], { limit: 3 });
+    expect(two.map((member) => member.user.firstName).sort()).toEqual(['Chidi', 'Femi', 'Grace']);
   });
 
   it('lists people on a related exam (same category) after the same exam, and lets them be asked', async () => {
@@ -885,10 +963,34 @@ describe('Find partners', () => {
       call('GET', `/partners/candidates/${id}`, amara.token).then((r) => data<Card>(r));
     expect((await profile(sarah.id)).isOnline).toBe(false);
     expect((await profile(chidi.id)).isOnline).toBe(true);
+    // Offline people show when they were last seen, as Messages does; hidden people show nothing.
+    const seen = new Date(Date.now() - 2 * 3_600_000);
+    await t.prisma.user.update({ where: { id: grace.id }, data: { lastSeenAt: seen } });
+    type Presence = { isOnline: boolean; lastSeenAt: string | null; presenceVisible: boolean };
+    const presenceOf = (list: (Card & Presence)[]) =>
+      Object.fromEntries(
+        list.map((card) => [card.id, [card.isOnline, card.lastSeenAt, card.presenceVisible]]),
+      );
+    const withPresence = async () =>
+      data<{ items: (Card & Presence)[] }>(await discover(amara.token)).items;
+    expect(presenceOf(await withPresence())).toEqual({
+      [chidi.id]: [true, null, true],
+      [sarah.id]: [false, null, false],
+      [grace.id]: [false, seen.toISOString(), true],
+    });
+    expect(await profile(grace.id).then((p) => (p as unknown as Presence).lastSeenAt)).toBe(
+      seen.toISOString(),
+    );
     // Hiding your own status hides everyone else's from you too.
     await t.prisma.user.update({ where: { id: amara.id }, data: { showOnlineStatus: false } });
     expect(Object.values(onlineOf(await cards()))).toEqual([false, false, false]);
+    expect(Object.values(presenceOf(await withPresence()))).toEqual([
+      [false, null, false],
+      [false, null, false],
+      [false, null, false],
+    ]);
     expect((await profile(chidi.id)).isOnline).toBe(false);
+    await t.prisma.user.update({ where: { id: amara.id }, data: { showOnlineStatus: true } });
 
     const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
     await session(grace, chidi, ago(48), 'COMPLETED');

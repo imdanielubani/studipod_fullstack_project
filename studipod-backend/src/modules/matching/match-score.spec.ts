@@ -1,7 +1,10 @@
 import { DEFAULT_MATCHING_SETTINGS } from './matching.constants';
-import { availabilityDays, reasonsFor } from './match-reasons';
+import { availabilityDays, reasonsFor, sharedExamsPhrase } from './match-reasons';
 import {
   EXAM_FACTOR_SCORES,
+  compareExamTier,
+  primaryExamId,
+  sharedExamIds,
   MAX_CATEGORY_PAIRINGS,
   examPairings,
   gmtLabel,
@@ -83,7 +86,7 @@ describe('scoreMatch', () => {
     });
     expect(exact).toMatchObject({ theirExamId: 'gb-final-frca', kind: 'exact' });
     expect(exact?.percent).toBeGreaterThan(category?.percent ?? 100);
-    expect(EXAM_FACTOR_SCORES.exact).toBeGreaterThan(EXAM_FACTOR_SCORES.categorySameMonth);
+    expect(EXAM_FACTOR_SCORES.other).toBeGreaterThan(EXAM_FACTOR_SCORES.categorySameMonth);
   });
 
   it('scores a related exam without the same month at the lower category score', () => {
@@ -119,7 +122,7 @@ describe('scoreMatch', () => {
         ],
       },
     });
-    // Same month on a related exam (50) would beat nothing; MRCP is shared exactly (70).
+    // Same month on a related exam (50) would beat nothing; MRCP is shared exactly (80).
     const theirs = candidate({
       exam: {
         exams: [
@@ -200,14 +203,15 @@ describe('scoreMatch', () => {
     });
     const result = scoreMatch(candidate(), other, weights, ctx);
     const byKey = Object.fromEntries(result?.factors.map((f) => [f.key, f]) ?? []);
-    expect(byKey.exam).toMatchObject({ score: 70, detail: 'Same exam: Final FRCA' });
+    // The viewer's primary exam without the same month: 90.
+    expect(byKey.exam).toMatchObject({ score: 90, detail: 'Same exam: Final FRCA' });
     expect(byKey.availability).toMatchObject({ score: 50, detail: '1 exam day in common' });
     expect(byKey.subjects).toMatchObject({ score: 50, detail: '1 subject in common' });
     expect(byKey.weakAreas).toMatchObject({ score: 0, detail: 'Not strong in your weak areas' });
     expect(byKey.timezone).toMatchObject({ score: 85, detail: '1 hour ahead of you' });
     expect(byKey).not.toHaveProperty('profession');
-    // 25×70 + 25×50 + 20×50 + 20×0 + 10×85 = 4850
-    expect(result?.percent).toBe(49);
+    // 25×90 + 25×50 + 20×50 + 20×0 + 10×85 = 5350
+    expect(result?.percent).toBe(54);
   });
 
   it('stays neutral when answers are missing', () => {
@@ -274,7 +278,7 @@ describe('scoreMatch', () => {
       timezone: 0,
     };
     const other = candidate({ exam: { exams: [{ examId: 'gb-final-frca', month: null }] } });
-    expect(scoreMatch(candidate(), other, examOnly, ctx)?.percent).toBe(70);
+    expect(scoreMatch(candidate(), other, examOnly, ctx)?.percent).toBe(90);
   });
 });
 
@@ -382,6 +386,132 @@ function result(
     kind: 'exact',
     percent: 60,
     factors: all,
+    sharedExamIds: ['gb-final-frca'],
+    primaryShared: true,
     ...pairing,
   };
 }
+
+const exams = (...ids: string[]) => ({
+  exams: ids.map((examId) => ({ examId, month: null })),
+});
+
+describe('several exams: anyone sharing one is a match', () => {
+  // The viewer: Final FRCA (primary, from onboarding), then Primary FRCA and MRCP from My exams.
+  const mine = candidate({ exam: exams('gb-final-frca', 'gb-primary-frca', 'gb-mrcp') });
+
+  it('matches someone sharing only the primary, only another exam, or all three', () => {
+    for (const theirs of [
+      exams('gb-final-frca'),
+      exams('gb-mrcp'),
+      exams('gb-mrcp', 'gb-final-frca', 'gb-primary-frca'),
+      exams('gb-fficm', 'gb-primary-frca'),
+    ]) {
+      expect(scoreMatch(mine, candidate({ exam: theirs }), weights, ctx)?.kind).toBe('exact');
+    }
+  });
+
+  it('names the primary exam when it is shared, whatever scores better', () => {
+    // Same month on MRCP would score more there; the primary exam is still the one named.
+    const theirs = candidate({
+      exam: {
+        exams: [
+          { examId: 'gb-mrcp', month: '2027-09' },
+          { examId: 'gb-final-frca', month: null },
+        ],
+      },
+    });
+    const me = candidate({
+      exam: {
+        exams: [
+          { examId: 'gb-final-frca', month: '2027-03' },
+          { examId: 'gb-mrcp', month: '2027-09' },
+        ],
+      },
+    });
+    expect(scoreMatch(me, theirs, weights, ctx)).toMatchObject({
+      examId: 'gb-final-frca',
+      sharedExamIds: ['gb-final-frca', 'gb-mrcp'],
+      primaryShared: true,
+    });
+  });
+
+  it('lists every shared exam in the viewer order, primary first, on any chosen exam', () => {
+    const theirs = candidate({ exam: exams('gb-mrcp', 'gb-final-frca') });
+    expect(sharedExamIds(mine, theirs)).toEqual(['gb-final-frca', 'gb-mrcp']);
+    expect(scoreMatch(mine, theirs, weights, ctx, 'gb-mrcp')).toMatchObject({
+      examId: 'gb-mrcp',
+      sharedExamIds: ['gb-final-frca', 'gb-mrcp'],
+      primaryShared: true,
+    });
+    expect(primaryExamId(mine)).toBe('gb-final-frca');
+    expect(primaryExamId({})).toBeNull();
+  });
+
+  it('scores the primary 90, another exam 80, +10 for the month, +5 per extra shared, at most 100', () => {
+    const examScore = (theirs: MatchAnswers, me: MatchAnswers = mine) =>
+      scoreMatch(me, theirs, weights, ctx)?.factors.find((f) => f.key === 'exam');
+    expect(examScore(candidate({ exam: exams('gb-final-frca') }))).toEqual({
+      key: 'exam',
+      score: 90,
+      detail: 'Same exam: Final FRCA',
+    });
+    expect(examScore(candidate({ exam: exams('gb-mrcp') }))?.score).toBe(80);
+    expect(examScore(candidate({ exam: exams('gb-mrcp', 'gb-primary-frca') }))).toEqual({
+      key: 'exam',
+      score: 85,
+      detail: 'Same exam: Primary FRCA, and 1 more shared exam',
+    });
+    expect(
+      examScore(candidate({ exam: exams('gb-final-frca', 'gb-primary-frca', 'gb-mrcp') })),
+    ).toMatchObject({ score: 100, detail: 'Same exam: Final FRCA, and 2 more shared exams' });
+    // The same month on the primary is already 100: extra exams can't pass it.
+    const sameMonth = candidate({
+      exam: { exams: [{ examId: 'gb-final-frca', month: '2027-09' }, ...exams('gb-mrcp').exams] },
+    });
+    const meWithMonth = candidate({
+      exam: { exams: [{ examId: 'gb-final-frca', month: '2027-09' }, ...exams('gb-mrcp').exams] },
+    });
+    expect(examScore(sameMonth, meWithMonth)?.score).toBe(100);
+    expect(EXAM_FACTOR_SCORES.other).toBeLessThan(EXAM_FACTOR_SCORES.primary);
+    expect(EXAM_FACTOR_SCORES.category).toBeLessThan(EXAM_FACTOR_SCORES.other);
+  });
+
+  it('ranks more shared exams first, then the primary, and related matches last', () => {
+    const tier = (kind: 'exact' | 'category', shared: string[], primaryShared: boolean) => ({
+      kind,
+      sharedExamIds: shared,
+      primaryShared,
+    });
+    const items = [
+      { name: 'related', ...tier('category', [], false) },
+      { name: 'one other', ...tier('exact', ['gb-mrcp'], false) },
+      { name: 'one primary', ...tier('exact', ['gb-final-frca'], true) },
+      { name: 'three', ...tier('exact', ['a', 'b', 'c'], true) },
+      { name: 'two others', ...tier('exact', ['gb-primary-frca', 'gb-mrcp'], false) },
+      { name: 'two with primary', ...tier('exact', ['gb-final-frca', 'gb-mrcp'], true) },
+    ];
+    expect([...items].sort(compareExamTier).map((item) => item.name)).toEqual([
+      'three',
+      'two with primary',
+      'two others',
+      'one primary',
+      'one other',
+      'related',
+    ]);
+  });
+
+  it('names up to two shared exams on the card, then how many more', () => {
+    expect(sharedExamsPhrase(['Final FRCA'])).toBe('Final FRCA');
+    expect(sharedExamsPhrase(['Final FRCA', 'Primary FRCA'])).toBe('Final FRCA and Primary FRCA');
+    expect(sharedExamsPhrase(['Final FRCA', 'Primary FRCA', 'MRCP Part 1', 'FFICM'])).toBe(
+      'Final FRCA, Primary FRCA and 2 more',
+    );
+    const theirs = candidate({ exam: exams('gb-primary-frca', 'gb-final-frca') });
+    const match = scoreMatch(mine, theirs, weights, ctx);
+    expect(match && reasonsFor(match, weights, mine, theirs, ctx)[0]).toEqual({
+      kind: 'check',
+      text: 'Also preparing for Final FRCA and Primary FRCA',
+    });
+  });
+});

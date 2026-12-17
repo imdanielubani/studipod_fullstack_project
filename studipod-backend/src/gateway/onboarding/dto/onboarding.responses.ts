@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SharedExamDoc } from '../../partners/dto/partners.responses';
 import {
   CandidateExamAnswerDto,
   CandidateExamDaysAnswerDto,
@@ -115,6 +116,18 @@ export class PartnerMatchDoc {
     description: 'The category (Exam directory) of that exam; null when it has none.',
   })
   categoryName!: string | null;
+  @ApiProperty({
+    type: [SharedExamDoc],
+    description:
+      'Every exam both prepare for, the candidate’s primary (onboarding) exam first and marked `primary`; empty for a related match. The card names them: “Also preparing for Final FRCA and Primary FRCA”, “… and 2 more” beyond two.',
+  })
+  sharedExams!: SharedExamDoc[];
+  @ApiProperty({
+    example: 1,
+    description:
+      'How many exams both prepare for. Suggestions rank more shared exams first, then the primary exam, then the minimum score and the score.',
+  })
+  sharedCount!: number;
   @ApiProperty({ type: String, nullable: true, example: null })
   photoUrl!: string | null;
 }

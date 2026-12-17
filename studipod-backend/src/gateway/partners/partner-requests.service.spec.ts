@@ -56,6 +56,7 @@ const kwame: PoolMember = {
     lastName: 'Mensah',
     photoKey: null,
     lastActiveAt: null,
+    lastSeenAt: null,
     showOnlineStatus: true,
     createdAt: NOW,
   },
@@ -83,6 +84,7 @@ function setup(relation: Relation) {
     ),
     expireStale: jest.fn(),
     allowance: jest.fn(() => Promise.resolve({ limit: 5, used: 0, resetsAt: NOW.toISOString() })),
+    presences: jest.fn(() => Promise.resolve(new Map())),
   };
   const discover = {
     reachable: jest.fn(() =>

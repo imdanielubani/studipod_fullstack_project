@@ -42,7 +42,14 @@ function answers(changes: Partial<CandidateAnswers> = {}): CandidateAnswers {
 let next = 0;
 function entry(
   changes: Partial<CandidateAnswers> = {},
-  extra: { percent?: number; online?: boolean; kind?: 'exact' | 'category' } = {},
+  extra: {
+    percent?: number;
+    online?: boolean;
+    kind?: 'exact' | 'category';
+    shared?: string[];
+    primaryShared?: boolean;
+    createdAt?: Date;
+  } = {},
 ): DiscoverEntry {
   next += 1;
   return {
@@ -53,8 +60,9 @@ function entry(
         lastName: `Person ${next}`,
         photoKey: null,
         lastActiveAt: null,
+        lastSeenAt: null,
         showOnlineStatus: true,
-        createdAt: NOW,
+        createdAt: extra.createdAt ?? NOW,
       },
       answers: answers(changes),
     },
@@ -64,6 +72,8 @@ function entry(
       kind: extra.kind ?? 'exact',
       percent: extra.percent ?? 80,
       factors: [],
+      sharedExamIds: extra.kind === 'category' ? [] : (extra.shared ?? ['gb-final-frca']),
+      primaryShared: extra.kind === 'category' ? false : (extra.primaryShared ?? true),
     },
     online: extra.online ?? false,
   };
@@ -200,6 +210,37 @@ describe('sortEntries', () => {
     expect(ids(sortEntries([d, c, b, a], 'sessions', sessions))).toEqual(ids([a, d, b, c]));
   });
 
+  it('ranks Best match by shared exams, then the primary exam, then the score', () => {
+    const oneOtherHigh = entry({}, { percent: 95, shared: ['gb-mrcp'], primaryShared: false });
+    const onePrimary = entry({}, { percent: 40 });
+    const twoShared = entry({}, { percent: 30, shared: ['a', 'b'], primaryShared: false });
+    const related = entry({}, { percent: 99, kind: 'category' });
+
+    expect(sortEntries([related, oneOtherHigh, onePrimary, twoShared], 'best')).toEqual([
+      twoShared,
+      onePrimary,
+      oneOtherHigh,
+      related,
+    ]);
+  });
+
+  it('keeps the chosen order first for other sorts and breaks ties by shared exams', () => {
+    const older = new Date(NOW.getTime() - 86_400_000);
+    const newOne = entry({}, { percent: 40, shared: ['gb-mrcp'], primaryShared: false });
+    const oldThree = entry({}, { percent: 90, shared: ['a', 'b', 'c'], createdAt: older });
+    const oldOne = entry({}, { percent: 99, createdAt: older });
+
+    expect(sortEntries([oldOne, oldThree, newOne], 'newest')).toEqual([newOne, oldThree, oldOne]);
+    const offlineThree = entry({}, { percent: 10, shared: ['a', 'b', 'c'] });
+    const onlineOne = entry({}, { percent: 10, online: true });
+    const onlineTwo = entry({}, { percent: 10, online: true, shared: ['a', 'b'] });
+    expect(sortEntries([offlineThree, onlineOne, onlineTwo], 'online')).toEqual([
+      onlineTwo,
+      onlineOne,
+      offlineThree,
+    ]);
+  });
+
   it('puts people shown online first and everyone else as offline', () => {
     const offline = entry({}, { percent: 95 });
     const online = entry({}, { percent: 50, online: true });
@@ -241,7 +282,7 @@ describe('exactFirst', () => {
 });
 
 describe('recommendedFirst', () => {
-  it('orders exact then related at or above the minimum, then exact then related below', () => {
+  it('lists every shared exam before any related exam, each at or above the minimum first', () => {
     const relatedHigh = entry({}, { percent: 80, kind: 'category' });
     const exactHigh = entry({}, { percent: 50 });
     const relatedLow = entry({}, { percent: 30, kind: 'category' });
@@ -249,7 +290,19 @@ describe('recommendedFirst', () => {
 
     const ordered = recommendedFirst([relatedHigh, exactHigh, relatedLow, exactLow], 40);
 
-    expect(ordered).toEqual([exactHigh, relatedHigh, exactLow, relatedLow]);
+    expect(ordered).toEqual([exactHigh, exactLow, relatedHigh, relatedLow]);
+  });
+
+  it('ranks more shared exams, then the primary exam, before the minimum score', () => {
+    const oneOther = entry({}, { percent: 90, shared: ['gb-mrcp'], primaryShared: false });
+    const onePrimary = entry({}, { percent: 30 });
+    const three = entry({}, { percent: 20, shared: ['a', 'b', 'c'], primaryShared: false });
+    const twoHigh = entry({}, { percent: 70, shared: ['a', 'b'] });
+    const twoLow = entry({}, { percent: 35, shared: ['a', 'b'] });
+
+    const ordered = recommendedFirst([oneOther, twoLow, onePrimary, three, twoHigh], 40);
+
+    expect(ordered).toEqual([three, twoHigh, twoLow, onePrimary, oneOther]);
   });
 
   it('puts people at or above the minimum first, each part in the order given', () => {

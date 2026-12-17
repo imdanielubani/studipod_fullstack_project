@@ -6,8 +6,15 @@ import type { MatchingSettings } from '../../modules/matching/matching.constants
 import { allowanceWindow } from '../../modules/matching/matching-settings';
 import { MatchingSettingsService } from '../../modules/matching/matching-settings.service';
 import type { CandidateAnswers } from '../../modules/matching/matching-pool.service';
+import { ChatPresence } from '../../websocket/presence';
 import type { AllowanceView } from './partners.errors';
-import type { Relation, ViewContext } from './partner-views';
+import {
+  presenceView,
+  type PresenceUser,
+  type PresenceView,
+  type Relation,
+  type ViewContext,
+} from './partner-views';
 
 export interface RelationInfo {
   readonly relation: Relation;
@@ -25,7 +32,35 @@ export class PartnersContextService {
     private readonly store: CatalogueStore,
     private readonly settings: MatchingSettingsService,
     private readonly storage: ObjectStorage,
+    private readonly chat: ChatPresence,
   ) {}
+
+  /**
+   * Who of these people has the app connected now (Messages' presence), asked only for
+   * people whose status the viewer may see. Empty when the viewer hides their own.
+   */
+  async connectedNow(
+    viewerShowsOnline: boolean,
+    users: readonly { id: string; showOnlineStatus: boolean }[],
+  ): Promise<ReadonlySet<string>> {
+    if (!viewerShowsOnline) return new Set();
+    return this.chat.onlineOf(users.filter((u) => u.showOnlineStatus).map((u) => u.id));
+  }
+
+  /** Each person's status as the viewer may see it (`presenceView`), by id. */
+  async presences(
+    viewerShowsOnline: boolean,
+    users: readonly (PresenceUser & { id: string })[],
+    ctx: Pick<ViewContext, 'now' | 'settings'>,
+  ): Promise<Map<string, PresenceView>> {
+    const connected = await this.connectedNow(viewerShowsOnline, users);
+    return new Map(
+      users.map((user) => [
+        user.id,
+        presenceView(user, viewerShowsOnline, ctx, connected.has(user.id)),
+      ]),
+    );
+  }
 
   async view(now = new Date()): Promise<ViewContext> {
     const [catalogue, settings] = await Promise.all([

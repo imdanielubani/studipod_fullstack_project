@@ -17,14 +17,20 @@ import {
 } from './partners.errors';
 import { PartnersContextService } from './partners-context.service';
 import { PartnersDiscoverService } from './partners-discover.service';
-import { personSummary, type PartnerView, type PersonSummary } from './partner-views';
+import {
+  personSummary,
+  type PartnerView,
+  type PersonSummary,
+  type PresenceView,
+} from './partner-views';
 import { partnerView } from './partner-connections.service';
 
 export interface SentRequestView {
   readonly id: string;
   readonly createdAt: string;
   readonly expiresAt: string;
-  readonly candidate: PersonSummary;
+  /** The person, with their status as the viewer may see it (as on Discover cards). */
+  readonly candidate: PersonSummary & PresenceView;
 }
 export interface ReceivedRequestView extends SentRequestView {
   readonly note: string | null;
@@ -114,26 +120,39 @@ export class PartnerRequestsService {
       actorId: userId,
       recipientId: body.recipientId,
     });
+    const presences = await this.context.presences(user.showOnlineStatus, [found.member.user], ctx);
     return {
       ...dates(created),
-      candidate: personSummary(found.member, created.matchPercent, ctx),
+      candidate: {
+        ...personSummary(found.member, created.matchPercent, ctx),
+        ...hiddenUnless(presences.get(body.recipientId)),
+      },
     };
   }
 
   async list(userId: string): Promise<RequestsView> {
-    const ctx = await this.context.view();
+    const [ctx, { user }] = await Promise.all([this.context.view(), this.context.viewer(userId)]);
     await this.context.expireStale(userId, ctx.now);
     const rows = await this.prisma.connectionRequest.findMany({
       where: { status: 'PENDING', OR: [{ senderId: userId }, { recipientId: userId }] },
       orderBy: { createdAt: 'desc' },
     });
     const otherIds = rows.map((row) => (row.senderId === userId ? row.recipientId : row.senderId));
-    const members = new Map((await this.pool.members(otherIds)).map((m) => [m.user.id, m]));
+    const found = await this.pool.members(otherIds);
+    const members = new Map(found.map((m) => [m.user.id, m]));
+    const presences = await this.context.presences(
+      user.showOnlineStatus,
+      found.map((m) => m.user),
+      ctx,
+    );
     const viewOf = (row: RequestRow, otherId: string) => {
       const member = members.get(otherId);
-      return member
-        ? { ...dates(row), candidate: personSummary(member, row.matchPercent, ctx) }
-        : null;
+      if (!member) return null;
+      const candidate = {
+        ...personSummary(member, row.matchPercent, ctx),
+        ...hiddenUnless(presences.get(otherId)),
+      };
+      return { ...dates(row), candidate };
     };
     return {
       received: rows
@@ -151,7 +170,7 @@ export class PartnerRequestsService {
   }
 
   async accept(userId: string, requestId: string): Promise<PartnerView> {
-    const [ctx, { answers }] = await Promise.all([
+    const [ctx, { user, answers }] = await Promise.all([
       this.context.view(),
       this.context.viewer(userId),
     ]);
@@ -178,7 +197,15 @@ export class PartnerRequestsService {
     });
     const [member] = await this.pool.members([request.senderId]);
     if (!member) throw requestNotFound();
-    return partnerView(member, partnership.createdAt, request.examId, examIdsOf(answers), ctx);
+    const presences = await this.context.presences(user.showOnlineStatus, [member.user], ctx);
+    return partnerView(
+      member,
+      partnership.createdAt,
+      request.examId,
+      examIdsOf(answers),
+      ctx,
+      presences.get(member.user.id),
+    );
   }
 
   /** Declining is private: the sender isn't told (no notification). */
@@ -247,6 +274,11 @@ export class PartnerRequestsService {
       throw requestCooldown(new Date(declined.respondedAt.getTime() + days * DAY_MS));
     }
   }
+}
+
+/** Their status, or hidden when it couldn't be read. */
+function hiddenUnless(presence: PresenceView | undefined): PresenceView {
+  return presence ?? { isOnline: false, lastSeenAt: null, presenceVisible: false };
 }
 
 function dates(row: Pick<RequestRow, 'id' | 'createdAt' | 'expiresAt'>) {

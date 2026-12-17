@@ -113,5 +113,11 @@ export interface PartnerMatchView {
   readonly examName: string;
   /** The category (Exam directory) of that exam, or null when it has none. */
   readonly categoryName: string | null;
+  /**
+   * Every exam both prepare for, the candidate's primary (onboarding) exam first and marked
+   * `primary`; empty for a related match.
+   */
+  readonly sharedExams: readonly { id: string; name: string; primary: boolean }[];
+  readonly sharedCount: number;
   readonly photoUrl: string | null;
 }

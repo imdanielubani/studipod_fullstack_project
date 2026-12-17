@@ -27,8 +27,11 @@ import {
   initialsOf,
   professionOf,
   type PartnerView,
+  type PresenceView,
   type ViewContext,
 } from './partner-views';
+
+const HIDDEN: PresenceView = { isOnline: false, lastSeenAt: null, presenceVisible: false };
 
 export interface BlockedView {
   readonly userId: string;
@@ -41,7 +44,8 @@ export interface BlockedView {
 
 /**
  * A partner in My partners. `examId` is the exam they connected on; `viewerExamIds` (the
- * viewer's exams) marks which of the partner's exams both prepare for.
+ * viewer's exams) marks which of the partner's exams both prepare for; `presence` is their
+ * status as the viewer may see it (hidden when left out).
  */
 export function partnerView(
   member: PoolMember,
@@ -49,6 +53,7 @@ export function partnerView(
   examId: string | null,
   viewerExamIds: readonly string[],
   ctx: ViewContext,
+  presence: PresenceView = HIDDEN,
 ): PartnerView {
   const { user, answers } = member;
   const exam = examId ?? answers.exam?.exams[0]?.examId ?? null;
@@ -64,6 +69,7 @@ export function partnerView(
     exams: examsOf(answers, viewerExamIds, ctx.catalogue, { all: true }),
     since: since.toISOString(),
     sessions: 0,
+    ...presence,
   };
 }
 
@@ -80,7 +86,7 @@ export class PartnerConnectionsService {
   ) {}
 
   async partners(userId: string): Promise<{ items: PartnerView[] }> {
-    const [ctx, { answers }] = await Promise.all([
+    const [ctx, { user, answers }] = await Promise.all([
       this.context.view(),
       this.context.viewer(userId),
     ]);
@@ -91,12 +97,19 @@ export class PartnerConnectionsService {
       orderBy: { createdAt: 'desc' },
     });
     const others = rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId));
-    const members = new Map((await this.pool.members(others)).map((m) => [m.user.id, m]));
+    const found = await this.pool.members(others);
+    const members = new Map(found.map((m) => [m.user.id, m]));
+    const presences = await this.context.presences(
+      user.showOnlineStatus,
+      found.map((m) => m.user),
+      ctx,
+    );
     const items = rows.flatMap((row, index) => {
       const member = members.get(others[index] ?? '');
-      return member
-        ? [partnerView(member, row.createdAt, row.request?.examId ?? null, viewerExamIds, ctx)]
-        : [];
+      if (!member) return [];
+      const examId = row.request?.examId ?? null;
+      const presence = presences.get(member.user.id);
+      return [partnerView(member, row.createdAt, examId, viewerExamIds, ctx, presence)];
     });
     return { items };
   }
