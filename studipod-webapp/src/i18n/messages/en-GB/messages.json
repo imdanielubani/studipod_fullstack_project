@@ -45,9 +45,7 @@
       "markedUnread": "Marked as unread",
       "muted": "Muted",
       "archivedNote": "Archived chats and groups stay here until you unarchive them. New messages only show here, and you won’t be notified anywhere else.",
-      "archivedEmpty": "No archived conversations",
-      "unreadEmpty": "You’re all caught up",
-      "groupsEmpty": "You haven’t joined any groups yet",
+      "closeChat": "select again to close it",
       "removed": "Message removed by StudiPod",
       "deleted": "This message was deleted",
       "deletedMine": "You deleted a message",
@@ -60,14 +58,29 @@
       "requestsTitle": "Message requests",
       "requestsBack": "Back to conversations",
       "requestsNote": "People who aren’t your partners can send you one message. They won’t know you’ve seen it until you accept.",
-      "requestsEmpty": "No message requests",
       "blockedSender": "Message from someone you blocked"
+    },
+    "emptyTab": {
+      "unreadTitle": "You’re all caught up",
+      "unreadBody": "New messages from partners and groups show here.",
+      "groupsTitle": "No group chats yet",
+      "groupsBody": "Join a study group for your exam and its chat appears here.",
+      "groupsAction": "Find a group",
+      "archivedTitle": "No archived conversations",
+      "archivedBody": "Archive a chat from its ⋯ menu to tidy your list. It comes back when you unarchive it.",
+      "allArchivedTitle": "All your conversations are archived",
+      "allArchivedBody": "Unarchive a chat to bring it back here.",
+      "allArchivedAction": "See archived",
+      "requestsTitle": "No message requests",
+      "requestsBody": "People who aren’t your partners can send you one message. It shows here."
     },
     "empty": {
       "title": "No conversations yet",
       "body": "Connect with partners or join a group to start chatting.",
       "action": "Find partners",
-      "thread": "Your messages will appear here"
+      "thread": "Your messages will appear here",
+      "chooseTitle": "Choose a conversation",
+      "chooseBody": "Select a chat on the left to read and reply."
     },
     "error": {
       "title": "We couldn’t load your messages",
@@ -79,6 +92,7 @@
     },
     "loading": "Loading conversations",
     "thread": {
+      "close": "Close chat",
       "online": "Online · {profession} · {city}",
       "lastSeen": "Last seen {when} · {profession} · {city}",
       "onlineShort": "Online",

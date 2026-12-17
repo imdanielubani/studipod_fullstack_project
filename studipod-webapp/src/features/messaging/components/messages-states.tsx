@@ -112,6 +112,56 @@ export function ListEmpty() {
   );
 }
 
+export type TabEmptyKind = 'unread' | 'groups' | 'archived' | 'allArchived' | 'requests';
+
+const TAB_EMPTY_ICONS: Record<TabEmptyKind, ShellIconName> = {
+  unread: 'check-circle',
+  groups: 'groups',
+  archived: 'folder',
+  allArchived: 'folder',
+  requests: 'mail',
+};
+
+/**
+ * A tab with nothing in it (Unread, Groups, Archived, Message requests, or All when every
+ * chat is archived): an icon, a title, a line and, where it helps, the way forward.
+ */
+export function TabEmpty({
+  kind,
+  onShowArchived,
+}: {
+  kind: TabEmptyKind;
+  /** All, when every chat is archived: switches to the Archived tab. */
+  onShowArchived?: () => void;
+}) {
+  const t = useTranslations('Messages.emptyTab');
+  return (
+    <StatePanel
+      icon={TAB_EMPTY_ICONS[kind]}
+      tone={kind === 'unread' ? 'brand' : 'neutral'}
+      title={t(`${kind}Title`)}
+      body={t(`${kind}Body`)}
+      className={PHONE_FILL}
+    >
+      {kind === 'groups' ? (
+        <Link
+          href={SHELL_ROUTES.groups}
+          className={cn(buttonVariants({ size: 'md', variant: 'secondary' }), 'mt-1')}
+        >
+          <ShellIcon name="groups" size={18} />
+          {t('groupsAction')}
+        </Link>
+      ) : null}
+      {kind === 'allArchived' && onShowArchived ? (
+        <Button variant="secondary" size="md" onClick={onShowArchived} className="mt-1">
+          <ShellIcon name="folder" size={18} />
+          {t('allArchivedAction')}
+        </Button>
+      ) : null}
+    </StatePanel>
+  );
+}
+
 /** The conversations didn't load: Try again, with a reference for support. */
 export function ListError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Messages.error');

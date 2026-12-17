@@ -15,7 +15,6 @@ import { SessionsSync } from '@/features/sessions/components/sessions-sync';
 import { messagesKeys } from '../hooks/use-messages';
 import { useMessagesStore } from '../lib/messages-store';
 import {
-  filterConversations,
   parsePreview,
   SAMPLE_CONVERSATIONS,
   withFailedMessage,
@@ -113,13 +112,10 @@ export function MessagesFrame() {
         : listState;
   const isReady = shownState === 'ready';
 
-  // Tablet and desktop open the newest conversation when none is chosen.
-  const newest = filterConversations(conversations, 'all')[0] ?? null;
+  // Only the chat in the address is open: closing it (its row again, or ×) leaves none.
   const selected = conversationId
     ? (conversations.find((entry) => entry.id === conversationId) ?? null)
-    : isWide
-      ? newest
-      : null;
+    : null;
   const isUnknown = conversationId !== null && isReady && selected === null;
 
   const list = (
@@ -160,8 +156,15 @@ export function MessagesFrame() {
     }
     if (isUnknown) return <PageNotFound />;
     if (!selected) {
+      const hasChats = conversations.length > 0;
       return (
-        <StatePanel icon="message" tone="neutral" title={t('empty.thread')} className="bg-canvas" />
+        <StatePanel
+          icon="message"
+          tone="neutral"
+          title={hasChats ? t('empty.chooseTitle') : t('empty.thread')}
+          body={hasChats ? t('empty.chooseBody') : undefined}
+          className="bg-canvas"
+        />
       );
     }
     return (

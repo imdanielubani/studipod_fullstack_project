@@ -32,7 +32,7 @@ import {
 import { useLongPress } from '../hooks/use-long-press';
 import { ActionPopup } from './action-menu';
 import { useConversationActions } from './conversation-actions';
-import { ListEmpty, ListError, ListSkeleton } from './messages-states';
+import { ListEmpty, ListError, ListSkeleton, TabEmpty } from './messages-states';
 import { PresenceAvatar } from './presence-avatar';
 import { SearchResults } from './search-results';
 
@@ -224,6 +224,7 @@ export function ConversationList({
             selectedId={selectedId}
             onOpen={() => onOpenMatch(null)}
             onHold={hold}
+            onShowArchived={() => onFilterChange('archived')}
           />
         ) : null}
       </div>
@@ -360,6 +361,8 @@ type RowsProps = {
   onHold: (conversationId: string) => void;
   /** Above the rows: the way into Message requests. */
   header?: ReactNode;
+  /** All, when every chat is archived: switches to Archived. */
+  onShowArchived: () => void;
 };
 
 /** "Message requests · 2 people want to message you", at the top of All. */
@@ -424,9 +427,7 @@ function RequestRows({ conversations, selectedId, onBack, onOpen }: RequestRowsP
         {t('requestsNote')}
       </p>
       {shown.length === 0 ? (
-        <p role="status" className="px-4 py-10 text-center text-body-sm text-fg-secondary">
-          {t('requestsEmpty')}
-        </p>
+        <TabEmpty kind="requests" />
       ) : (
         <ul
           aria-label={t('requestsTitle')}
@@ -454,11 +455,11 @@ function ConversationRows({
   onOpen,
   onHold,
   header,
+  onShowArchived,
 }: RowsProps) {
   const t = useTranslations('Messages.list');
   const shown = filterConversations(conversations, filter);
-  const emptyKey =
-    filter === 'archived' ? 'archivedEmpty' : filter === 'groups' ? 'groupsEmpty' : 'unreadEmpty';
+  const hasArchived = conversations.some((conversation) => conversation.isArchived);
 
   return (
     <>
@@ -470,12 +471,16 @@ function ConversationRows({
         </p>
       ) : null}
       {shown.length === 0 ? (
-        <p
-          role="status"
-          className="animate-fade-in px-4 py-10 text-center text-body-sm text-fg-secondary"
-        >
-          {t(emptyKey)}
-        </p>
+        filter === 'all' ? (
+          // Only message requests, or every chat archived.
+          hasArchived ? (
+            <TabEmpty kind="allArchived" onShowArchived={onShowArchived} />
+          ) : (
+            <ListEmpty />
+          )
+        ) : (
+          <TabEmpty kind={filter} />
+        )
       ) : (
         <ul
           key={filter}
@@ -572,12 +577,19 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
 
   return (
     <Link
-      href={conversationHref(conversation.id)}
+      // The open chat's row closes it again (tablet and desktop, where the list stays in view).
+      href={isSelected ? SHELL_ROUTES.messages : conversationHref(conversation.id)}
       onClick={onOpen}
       {...hold.handlers}
       data-conversation-id={conversation.id}
       aria-current={isSelected ? 'page' : undefined}
-      aria-label={[title, preview, formatClock(conversation.timeLabel), ...extras].join(', ')}
+      aria-label={[
+        title,
+        preview,
+        formatClock(conversation.timeLabel),
+        ...extras,
+        ...(isSelected ? [t('closeChat')] : []),
+      ].join(', ')}
       className={cn(
         'flex items-center gap-3 px-4 py-3 outline-none',
         // A held row shows its actions: no text selection or the browser's link menu.

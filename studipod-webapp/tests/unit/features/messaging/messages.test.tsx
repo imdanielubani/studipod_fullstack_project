@@ -132,14 +132,81 @@ describe('messages store', () => {
 });
 
 describe('Messages on tablet and desktop', () => {
-  it('shows the list beside the newest conversation', () => {
+  it('shows the list beside a prompt to choose a conversation, with none opened for you', () => {
     renderMessages();
     expect(screen.getByRole('heading', { name: 'Messages', level: 1 })).toBeTruthy();
     const list = screen.getByRole('list', { name: 'Conversations' });
     expect(within(list).getAllByRole('link')).toHaveLength(6);
-    expect(within(thread('Sarah Kelly')).getByText('See you at 19:00!')).toBeTruthy();
-    expect(within(thread('Sarah Kelly')).getByText('Sarah is typing…')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Choose a conversation' })).toBeTruthy();
+    expect(screen.getByText('Select a chat on the left to read and reply.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Conversation with Sarah Kelly' })).toBeNull();
     expect(screen.getByRole('radio', { name: 'Unread, 2 unread conversations' })).toBeTruthy();
+  });
+
+  it('closes the open chat from its row or the close button', () => {
+    renderMessages({ conversationId: 'sarah' });
+    expect(within(thread('Sarah Kelly')).getByText('See you at 19:00!')).toBeTruthy();
+    const list = screen.getByRole('list', { name: 'Conversations' });
+    const open = within(list)
+      .getAllByRole('link')
+      .find((row) => row.getAttribute('aria-current') === 'page');
+    expect(open?.getAttribute('href')).toBe('/messages');
+    expect(open?.getAttribute('aria-label')).toContain('select again to close it');
+    const others = within(list)
+      .getAllByRole('link')
+      .filter((row) => row !== open)
+      .map((row) => row.getAttribute('href'));
+    expect(others.every((href) => href?.startsWith('/messages/'))).toBe(true);
+    expect(screen.getByRole('link', { name: 'Close chat' }).getAttribute('href')).toBe('/messages');
+  });
+
+  it('gives each empty tab an icon, a title, a line and a way forward', () => {
+    renderMessages();
+    act(() => {
+      useMessagesStore.setState({
+        conversations: useMessagesStore
+          .getState()
+          .conversations.filter((entry) => entry.kind !== 'group' && !entry.request)
+          .map((entry) => ({
+            ...entry,
+            isArchived: false,
+            unread: 0,
+            isMarkedUnread: false,
+            isNewPartner: false,
+          })),
+      });
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }));
+    expect(screen.getByRole('heading', { name: 'You’re all caught up' })).toBeTruthy();
+    expect(screen.getByText('New messages from partners and groups show here.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Groups' }));
+    expect(screen.getByRole('heading', { name: 'No group chats yet' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Find a group' }).getAttribute('href')).toBe('/groups');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Archived' }));
+    const archived = screen.getByRole('heading', { name: 'No archived conversations' });
+    expect(archived.closest('section')?.className).toContain('justify-center');
+    expect(archived.closest('section')?.className).toContain('items-center');
+  });
+
+  it('says so when every conversation is archived, and goes to Archived', () => {
+    renderMessages();
+    act(() => {
+      useMessagesStore.setState({
+        conversations: useMessagesStore
+          .getState()
+          .conversations.map((entry) => ({ ...entry, isArchived: true })),
+      });
+    });
+    expect(
+      screen.getByRole('heading', { name: 'All your conversations are archived' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('You’re all caught up')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See archived' }));
+    expect(screen.getByRole('radio', { name: /^Archived/ }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
   });
 
   it('filters to unread conversations and groups', () => {

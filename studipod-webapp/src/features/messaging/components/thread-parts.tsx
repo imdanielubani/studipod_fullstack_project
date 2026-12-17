@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
-import { newSessionHref } from '@/features/app-shell/lib/navigation';
+import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 import { useMinuteNow } from '@/lib/presence/use-presence';
 import { cn } from '@/lib/utilities/cn';
@@ -83,11 +83,12 @@ type ThreadHeaderProps = {
 };
 
 /**
- * Who the conversation is with. Tablet and desktop: avatar, name, status line and ⋯; a
- * group's name opens Group info, as its ⋯ does. Phones: the top bar has the name (a group's opens Group
+ * Who the conversation is with. Tablet and desktop: avatar, name, status line, ⋯ and a close
+ * button back to the list; a group's name opens Group info, as its ⋯ does. Phones: the top bar has the name (a group's opens Group
  * info) and ⋯, so a status strip sits under it.
  */
 export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {
+  const t = useTranslations('Messages.thread');
   const status = useConversationStatus(conversation);
   const isGroup = conversation.kind === 'group';
   const statusTone = status.isOnline ? 'text-success-fg' : 'text-fg-tertiary';
@@ -115,6 +116,14 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
           <p className={cn('truncate text-caption', statusTone)}>{status.line}</p>
         </div>
         {menu}
+        <Link
+          href={SHELL_ROUTES.messages}
+          aria-label={t('close')}
+          title={t('close')}
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-icon-strong transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none"
+        >
+          <ShellIcon name="x" size={18} />
+        </Link>
       </header>
 
       {isGroup ? (
