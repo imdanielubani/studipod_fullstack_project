@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utilities/cn';
 
 import type { NavItem } from '../lib/navigation';
+import { Avatar } from './avatar';
 import { ShellIcon } from './shell-icon';
 
 type NavLinkProps = {
@@ -15,6 +16,8 @@ type NavLinkProps = {
   /** Pending requests or unread messages; hidden at 0. */
   count?: number;
   onNavigate?: () => void;
+  /** Account: the signed-in candidate's photo (or initials) in place of the icon. */
+  person?: { initials?: string; photoUrl?: string | null } | null;
 };
 
 /**
@@ -22,7 +25,14 @@ type NavLinkProps = {
  * 40×36 icon on the rail where a count becomes a pink dot and the name shows as a
  * tooltip. Hover and selection ease their colours over 150ms.
  */
-export function NavLink({ item, isActive, isCollapsed, count = 0, onNavigate }: NavLinkProps) {
+export function NavLink({
+  item,
+  isActive,
+  isCollapsed,
+  count = 0,
+  onNavigate,
+  person,
+}: NavLinkProps) {
   const t = useTranslations('Shell.Nav');
   const label = t(item.id);
   const hasCount = count > 0;
@@ -43,7 +53,16 @@ export function NavLink({ item, isActive, isCollapsed, count = 0, onNavigate }: 
           : 'text-icon hover:bg-subtle hover:text-icon-strong',
       )}
     >
-      <ShellIcon name={item.icon} size={20} />
+      {person ? (
+        <Avatar
+          initials={person.initials}
+          photoUrl={person.photoUrl}
+          size={24}
+          className={cn(isActive && 'ring-2 ring-line-brand')}
+        />
+      ) : (
+        <ShellIcon name={item.icon} size={20} />
+      )}
       {isCollapsed ? (
         <>
           {hasCount ? (

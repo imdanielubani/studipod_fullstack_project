@@ -66,6 +66,7 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
           isCollapsed={isCollapsed}
           count={item.badge ? data.counts[item.badge] : 0}
           onNavigate={onNavigate}
+          person={item.id === 'account' ? data.user : undefined}
         />
       ))}
     </div>

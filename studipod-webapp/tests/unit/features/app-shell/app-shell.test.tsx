@@ -148,6 +148,25 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 
+  it('shows your profile photo on Account, or your initials without one', () => {
+    const photoUrl = 'https://media.example.com/candidates/c1/photo-1.webp';
+    const { unmount } = renderWithProviders(
+      <Sidebar
+        data={{ ...DATA, user: { ...DATA.user!, photoUrl } }}
+        isCollapsed={false}
+        onToggle={() => undefined}
+      />,
+    );
+    const account = screen.getByRole('link', { name: 'Account' });
+    expect(account.querySelector('img')?.getAttribute('src')).toBe(photoUrl);
+    unmount();
+
+    renderWithProviders(<Sidebar data={DATA} isCollapsed onToggle={() => undefined} />);
+    const onRail = screen.getByRole('link', { name: 'Account' });
+    expect(onRail.querySelector('img')).toBeNull();
+    expect(onRail.textContent).toContain('DU');
+  });
+
   it('on the rail keeps every link named and swaps the card for the sparkle button', () => {
     const onToggle = vi.fn();
     renderWithProviders(<Sidebar data={DATA} isCollapsed onToggle={onToggle} />);
