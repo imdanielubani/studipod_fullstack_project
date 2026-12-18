@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -113,22 +113,22 @@ export function ReelComment({
           (parentId ? '-mx-2 bg-info-subtle pr-2 pl-[52px]' : '-mx-2 bg-info-subtle px-2'),
       )}
     >
-      <Link
+      <PrefetchLink
         href={profileHref(author.id)}
         aria-label={author.name}
         tabIndex={-1}
         className="shrink-0 rounded-full"
       >
         <FeedAvatar person={author} size={32} />
-      </Link>
+      </PrefetchLink>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="flex flex-wrap items-baseline gap-x-1.5 text-body-sm">
-          <Link
+          <PrefetchLink
             href={profileHref(author.id)}
             className="rounded-sm font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
           >
             {author.name}
-          </Link>
+          </PrefetchLink>
           <span className="text-caption text-fg-tertiary">{agoLabel(comment.ago)}</span>
         </p>
         <p className="text-body-sm break-words whitespace-pre-line text-fg">{comment.text}</p>

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  infiniteQueryOptions,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -84,17 +86,23 @@ export function useHasUnreadNotifications(): boolean {
 }
 
 /** Notifications, newest first, 20 at a time ("Show older notifications" loads the next 20). */
-export function useNotificationsFeed({ enabled = true }: { enabled?: boolean } = {}) {
-  const queryClient = useQueryClient();
-  const pollMs = useNotificationsPollMs();
-  const query = useInfiniteQuery({
+export function notificationsFeedOptions() {
+  return infiniteQueryOptions({
     queryKey: notificationsKeys.feed,
     queryFn: async ({ pageParam }) =>
       (await notificationsApi()).list({ cursor: pageParam, limit: NOTIFICATIONS_PAGE_SIZE }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    refetchInterval: pollMs,
     retry: 1,
+  });
+}
+
+export function useNotificationsFeed({ enabled = true }: { enabled?: boolean } = {}) {
+  const queryClient = useQueryClient();
+  const pollMs = useNotificationsPollMs();
+  const query = useInfiniteQuery({
+    ...notificationsFeedOptions(),
+    refetchInterval: pollMs,
     enabled,
   });
 
@@ -178,13 +186,16 @@ export function useNotificationsRealtime() {
   });
 }
 
-export function usePreferences({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({
+export function preferencesOptions() {
+  return queryOptions({
     queryKey: notificationsKeys.preferences,
     queryFn: async () => (await notificationsApi()).preferences(),
     retry: 1,
-    enabled,
   });
+}
+
+export function usePreferences({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ ...preferencesOptions(), enabled });
 }
 
 /** What a change would look like, so a switch moves before the API answers. */

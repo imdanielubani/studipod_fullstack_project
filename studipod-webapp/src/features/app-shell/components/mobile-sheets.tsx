@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from './prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
@@ -30,11 +30,11 @@ function SheetLink({
   onClose: () => void;
 }) {
   return (
-    <Link href={link.href} onClick={onClose} className={cn(ROW, 'text-fg')}>
+    <PrefetchLink href={link.href} onClick={onClose} className={cn(ROW, 'text-fg')}>
       <ShellIcon name={link.icon} size={20} className="text-icon" />
       <span className="flex-1">{label}</span>
       <ShellIcon name="chev-right" size={18} className="text-icon" />
-    </Link>
+    </PrefetchLink>
   );
 }
 
@@ -75,7 +75,7 @@ export function MoreSheet({ open, onClose, onLogOut }: SheetProps) {
       <ul className="grid enter-stagger grid-cols-3 gap-2">
         {MORE_SHORTCUTS.map((item) => (
           <li key={item.id}>
-            <Link
+            <PrefetchLink
               href={item.href}
               onClick={onClose}
               className={cn(
@@ -88,7 +88,7 @@ export function MoreSheet({ open, onClose, onLogOut }: SheetProps) {
               <span className="text-caption font-medium whitespace-nowrap text-fg">
                 {t(`Nav.${item.id}`)}
               </span>
-            </Link>
+            </PrefetchLink>
           </li>
         ))}
       </ul>

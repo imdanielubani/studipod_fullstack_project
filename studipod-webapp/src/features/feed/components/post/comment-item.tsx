@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -186,7 +186,7 @@ export function CommentItem({
           isHighlighted && 'bg-info-subtle',
         )}
       >
-        <Link
+        <PrefetchLink
           href={profileHref(author.id)}
           onClick={onNavigate}
           // The name beside it is the same link for keyboards and screen readers.
@@ -195,16 +195,16 @@ export function CommentItem({
           className="shrink-0 rounded-full"
         >
           <FeedAvatar person={author} size={isReply ? 24 : 32} />
-        </Link>
+        </PrefetchLink>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <Link
+            <PrefetchLink
               href={profileHref(author.id)}
               onClick={onNavigate}
               className="rounded-sm text-body-sm font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
             >
               {author.name}
-            </Link>
+            </PrefetchLink>
             <span className="text-caption text-fg-tertiary">{agoLabel(comment.ago)}</span>
           </p>
           <p className="text-body-sm break-words whitespace-pre-line text-fg">{comment.text}</p>

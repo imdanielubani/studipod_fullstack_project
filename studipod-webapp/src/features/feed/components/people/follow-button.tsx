@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 
 import { buttonVariants } from '@/components/ui/button';
@@ -109,12 +109,12 @@ type PersonLineProps = { person: FeedPerson; detail: string; isDetailOneLine?: b
 function PersonLine({ person, detail, isDetailOneLine = false }: PersonLineProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <Link
+      <PrefetchLink
         href={profileHref(person.id)}
         className="w-fit max-w-full truncate rounded-sm text-body-sm font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
       >
         {person.name}
-      </Link>
+      </PrefetchLink>
       <p
         className={cn(
           'text-caption text-fg-tertiary',
@@ -141,14 +141,14 @@ export function SuggestionRow({ person, detail, isDetailOneLine, className }: Su
   const t = useTranslations('Feed.Suggested');
   return (
     <div className={cn('flex items-center gap-3', className)}>
-      <Link
+      <PrefetchLink
         href={profileHref(person.id)}
         aria-label={t('openProfile', { name: person.name })}
         tabIndex={-1}
         className="shrink-0 rounded-full"
       >
         <FeedAvatar person={person} size={40} />
-      </Link>
+      </PrefetchLink>
       <PersonLine
         person={person}
         detail={detail ?? person.reason ?? person.exam}
@@ -179,15 +179,15 @@ export function SuggestionCard({ person, isGrid = false, className }: Suggestion
         className,
       )}
     >
-      <Link
+      <PrefetchLink
         href={profileHref(person.id)}
         aria-label={t('openProfile', { name: person.name })}
         tabIndex={-1}
         className="rounded-full"
       >
         <FeedAvatar person={person} size={56} />
-      </Link>
-      <Link
+      </PrefetchLink>
+      <PrefetchLink
         href={profileHref(person.id)}
         className={cn(
           'max-w-full truncate rounded-sm font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none',
@@ -195,7 +195,7 @@ export function SuggestionCard({ person, isGrid = false, className }: Suggestion
         )}
       >
         {person.name}
-      </Link>
+      </PrefetchLink>
       <p
         className={cn(
           'line-clamp-2 text-fg-tertiary',

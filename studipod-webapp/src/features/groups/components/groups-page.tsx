@@ -10,6 +10,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
+import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
 import type { CantCreateReason, GroupDetail } from '../api';
 import { useMyGroups } from '../hooks/use-groups';
@@ -46,7 +47,7 @@ export function GroupsPage({ initialTab }: { initialTab: GroupsTab }) {
     setTab(next);
     // Keep the tab in the address so Back and a reload return to it.
     const search = next === 'mine' ? '' : `?tab=${next}`;
-    window.history.replaceState(null, '', `${SHELL_ROUTES.groups}${search}`);
+    replaceUrlInPlace(`${SHELL_ROUTES.groups}${search}`);
   };
 
   const startCreate = () => {

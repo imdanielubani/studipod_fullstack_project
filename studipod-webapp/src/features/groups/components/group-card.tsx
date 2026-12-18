@@ -1,7 +1,7 @@
 'use client';
 
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -42,13 +42,13 @@ export function GroupCard({ group, note, actions }: GroupCardProps) {
       <div className="flex items-start gap-3">
         <GroupAvatar id={group.id} initials={group.initials} size={48} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Link
+          <PrefetchLink
             href={groupHref(group.id)}
             aria-label={t('card.open', { name: group.name })}
             className="truncate rounded-sm text-body-md font-semibold text-fg after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:shadow-focus"
           >
             {group.name}
-          </Link>
+          </PrefetchLink>
           <p className="flex min-w-0 items-center gap-1.5 text-caption text-fg-secondary">
             <ShellIcon name="book" size={14} className="shrink-0 text-icon" />
             <span className="truncate">{group.exam?.name ?? t('card.noExam')}</span>

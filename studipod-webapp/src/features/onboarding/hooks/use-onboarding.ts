@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 
@@ -22,14 +22,18 @@ export const onboardingKeys = {
 };
 
 /** Saved answers and progress. Shared by the shell (tracker, completion) and every step. */
-export function useOnboardingProgress() {
-  return useQuery({
+export function onboardingProgressOptions() {
+  return queryOptions({
     queryKey: onboardingKeys.progress,
     queryFn: async () => (await loadOnboardingApi()).getProgress(),
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     retry: 1,
   });
+}
+
+export function useOnboardingProgress() {
+  return useQuery(onboardingProgressOptions());
 }
 
 /**

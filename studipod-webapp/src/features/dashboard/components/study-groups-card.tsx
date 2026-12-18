@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
@@ -130,14 +130,14 @@ function GroupRow({ group, isJoined, isJoining, onJoin }: GroupRowProps) {
   );
   if (isJoined) {
     action = (
-      <Link
+      <PrefetchLink
         ref={openRef}
         href={groupHref(group.id)}
         aria-label={t('openLabel', { name: group.name })}
         className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'animate-pop')}
       >
         {t('open')}
-      </Link>
+      </PrefetchLink>
     );
   } else if (group.isFull) {
     action = (

@@ -7,6 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { cn } from '@/lib/utilities/cn';
+import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
 import { isFeedLive } from '../../api';
 import { FEED_ROUTES } from '../../lib/feed-routes';
@@ -30,11 +31,7 @@ function writeUrl(query: string, tab: SearchTab) {
   if (query.trim()) params.set('q', query);
   if (tab !== 'top') params.set('tab', tab);
   const search = params.toString();
-  window.history.replaceState(
-    null,
-    '',
-    search ? `${FEED_ROUTES.search}?${search}` : FEED_ROUTES.search,
-  );
+  replaceUrlInPlace(search ? `${FEED_ROUTES.search}?${search}` : FEED_ROUTES.search);
 }
 
 /**

@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 
 import { PageTransition } from '@/components/motion/page-transition';
 import { isFeedLive } from '@/features/feed/api';
-import { ConnectionsPage } from '@/features/feed/components/profile/connections-page';
-import { parseProfilePreview } from '@/features/feed/components/profile/profile-preview';
+import { ConnectionsRoute } from '@/features/feed/components/feed-routes';
 import { findFeedPerson } from '@/features/feed/lib/sample-feed';
 
-type PersonListPageProps = {
-  params: Promise<{ personId: string }>;
-  searchParams: Promise<{ preview?: string | string[] }>;
-};
+type PersonListPageProps = { params: Promise<{ personId: string }> };
 
 export async function generateMetadata({ params }: PersonListPageProps): Promise<Metadata> {
   const { personId } = await params;
@@ -22,12 +19,13 @@ export async function generateMetadata({ params }: PersonListPageProps): Promise
 }
 
 /** Phones: someone's following as a page (tablet and desktop use the popup on their profile). */
-export default async function PersonListPage({ params, searchParams }: PersonListPageProps) {
+export default async function PersonListPage({ params }: PersonListPageProps) {
   const { personId } = await params;
-  const preview = parseProfilePreview((await searchParams).preview);
   return (
     <PageTransition>
-      <ConnectionsPage personId={decodeURIComponent(personId)} list="following" preview={preview} />
+      <Suspense>
+        <ConnectionsRoute personId={decodeURIComponent(personId)} list="following" />
+      </Suspense>
     </PageTransition>
   );
 }

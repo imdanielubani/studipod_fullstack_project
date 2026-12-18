@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -179,7 +179,7 @@ function MatchRow({ match, query, onOpen }: { match: Match; query: string; onOpe
   const tl = useTranslations('Messages.list');
   const avatar = avatarOf(match.conversation);
   return (
-    <Link
+    <PrefetchLink
       href={conversationHref(match.conversation.id)}
       onClick={onOpen}
       className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 ease-out outline-none hover:bg-subtle focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]"
@@ -202,7 +202,7 @@ function MatchRow({ match, query, onOpen }: { match: Match; query: string; onOpe
           <Highlighted text={match.text} query={query} />
         </span>
       </span>
-    </Link>
+    </PrefetchLink>
   );
 }
 

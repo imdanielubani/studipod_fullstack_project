@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utilities/cn';
@@ -37,7 +37,7 @@ export function ReelCaption({ reel, isPartner, className }: ReelCaptionProps) {
   return (
     <div {...VIEWER_CONTENT} className={cn('flex flex-col gap-2.5 text-white', className)}>
       <div className="flex items-center gap-2.5">
-        <Link
+        <PrefetchLink
           href={href}
           aria-label={t('openProfile', { name: author.name })}
           className={cn(
@@ -46,9 +46,9 @@ export function ReelCaption({ reel, isPartner, className }: ReelCaptionProps) {
           )}
         >
           <FeedAvatar person={author} size={40} className="md:size-8 md:text-caption" />
-        </Link>
+        </PrefetchLink>
         <div className="flex min-w-0 flex-col">
-          <Link
+          <PrefetchLink
             href={href}
             className={cn(
               'truncate rounded-sm text-body-md font-medium hover:underline',
@@ -57,7 +57,7 @@ export function ReelCaption({ reel, isPartner, className }: ReelCaptionProps) {
             )}
           >
             {author.name}
-          </Link>
+          </PrefetchLink>
           <span className={cn('truncate text-caption text-white/80', SHADOW)}>{meta}</span>
         </div>
         <ReelFollowButton person={author} className="ml-2" />

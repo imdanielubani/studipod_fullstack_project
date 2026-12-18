@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 
 import { loadMessagesApi, type ConversationView } from '@/features/messaging/api';
 import { messagesKeys } from '@/features/messaging/hooks/use-messages';
@@ -72,13 +72,17 @@ export function toShareChats(views: readonly ConversationView[]): ShareChat[] {
 }
 
 /** Your chats for the share overlay (live only; the sample keeps its own list). */
-export function useShareChats(isOpen: boolean) {
-  return useQuery({
+export function shareChatsOptions(isOpen = true) {
+  return queryOptions({
     queryKey: shareChatsKey,
     queryFn: async () => toShareChats((await (await loadMessagesApi()).conversations('all')).items),
     enabled: isOpen && isFeedLive(),
     staleTime: 30_000,
   });
+}
+
+export function useShareChats(isOpen: boolean) {
+  return useQuery(shareChatsOptions(isOpen));
 }
 
 export type ShareResult = { sent: ShareChat[]; failed: ShareChat[] };

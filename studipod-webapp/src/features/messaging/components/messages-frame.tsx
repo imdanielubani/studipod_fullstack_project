@@ -1,5 +1,6 @@
 'use client';
 
+import { usePartnersListPrefetch } from '@/features/matching/hooks/use-partners-prefetch';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -79,6 +80,8 @@ export function MessagesFrame() {
   const [query, setQuery] = useState('');
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [isNewOpen, setIsNewOpen] = useState(false);
+  // New message lists your partners: they start loading when its button is touched.
+  const newMessageIntent = usePartnersListPrefetch();
 
   // A ?preview= starts the sample account afresh in that state.
   if (seededPreview !== preview) {
@@ -225,6 +228,7 @@ export function MessagesFrame() {
       {/* Phones: New message floats above the tab bar. */}
       {isThreadOnPhone || !isReady ? null : (
         <button
+          {...newMessageIntent}
           type="button"
           onClick={() => setIsNewOpen(true)}
           aria-label={t('newMessage')}

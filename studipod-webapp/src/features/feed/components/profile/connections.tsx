@@ -1,6 +1,7 @@
 'use client';
 
-import Link from 'next/link';
+import { Deferred } from '@/components/ui/deferred';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
@@ -59,13 +60,16 @@ function RowFollowButton({ person }: { person: FeedPerson }) {
   );
 }
 
+/** A row: a 40px avatar with 6px above and below. */
+const ROW_HEIGHT = 52;
+
 function ConnectionRow({ person }: { person: FeedPerson }) {
   const t = useTranslations('Feed.Connections');
   const line =
     person.relationship === 'partner' ? t('yourPartner') : `${person.profession} · ${person.exam}`;
   return (
     <li className="flex items-center gap-3 py-1.5">
-      <Link
+      <PrefetchLink
         href={profileHref(person.id)}
         className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-lg', FOCUS)}
       >
@@ -74,7 +78,7 @@ function ConnectionRow({ person }: { person: FeedPerson }) {
           <span className="truncate text-body-md font-medium text-fg">{person.name}</span>
           <span className="truncate text-caption text-fg-secondary">{line}</span>
         </span>
-      </Link>
+      </PrefetchLink>
       <RowFollowButton person={person} />
     </li>
   );
@@ -118,7 +122,7 @@ function ListTabs({ person, list, onListChange, emptyList, isPage }: Connections
       />
       {lists.map((entry) =>
         isPage ? (
-          <Link
+          <PrefetchLink
             key={entry.id}
             href={connectionsHref(person.id, entry.id)}
             replace
@@ -126,7 +130,7 @@ function ListTabs({ person, list, onListChange, emptyList, isPage }: Connections
             className={tabClass(entry.id === list)}
           >
             {entry.label}
-          </Link>
+          </PrefetchLink>
         ) : (
           <button
             key={entry.id}
@@ -266,17 +270,24 @@ export function ConnectionsPanel(props: ConnectionsPanelProps) {
               className="h-10 w-full rounded-lg bg-subtle pr-3 pl-9 text-body-md text-fg placeholder:text-fg-tertiary focus-visible:shadow-focus focus-visible:outline-none"
             />
           </label>
-          {shown.length === 0 ? (
-            <p role="status" className="py-6 text-center text-body-sm text-fg-secondary">
-              {t('noResults', { query: query.trim() })}
-            </p>
-          ) : (
-            <ul className="flex flex-col">
-              {shown.map((entry) => (
-                <ConnectionRow key={entry.id} person={entry} />
-              ))}
-            </ul>
-          )}
+          {/* The rows follow a frame after the popup (in a space as tall), so it opens at once. */}
+          <Deferred
+            fallback={
+              <div aria-hidden className="shrink-0" style={{ height: shown.length * ROW_HEIGHT }} />
+            }
+          >
+            {shown.length === 0 ? (
+              <p role="status" className="py-6 text-center text-body-sm text-fg-secondary">
+                {t('noResults', { query: query.trim() })}
+              </p>
+            ) : (
+              <ul className="flex flex-col">
+                {shown.map((entry) => (
+                  <ConnectionRow key={entry.id} person={entry} />
+                ))}
+              </ul>
+            )}
+          </Deferred>
           {hasMore ? (
             <button
               type="button"

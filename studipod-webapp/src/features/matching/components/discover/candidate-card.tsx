@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  useCandidateProfilePrefetch,
+  useSuggestableTimesPrefetch,
+} from '../../hooks/use-partners-prefetch';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
@@ -56,6 +60,9 @@ export function CandidateCard({
   const isDone = relation === 'requested' || relation === 'connected';
   const isRelated = candidate.matchKind === 'category';
   const presence = partnerPresence(candidate);
+  // Their profile and your times to suggest start loading when the card or Connect is touched.
+  const profileIntent = useCandidateProfilePrefetch(candidate.id);
+  const connectIntent = useSuggestableTimesPrefetch(candidate.id);
 
   return (
     <li
@@ -79,6 +86,7 @@ export function CandidateCard({
         <div className="flex min-w-0 flex-col gap-0.5">
           <h3 id={nameId} className="text-body-md font-medium text-fg">
             <button
+              {...profileIntent}
               type="button"
               onClick={onOpenProfile}
               aria-label={t('profileLabel', { name: candidate.name })}
@@ -169,6 +177,7 @@ export function CandidateCard({
         </button>
       ) : (
         <button
+          {...(isConnectDisabled ? {} : connectIntent)}
           type="button"
           onClick={isConnectDisabled ? undefined : onConnect}
           aria-disabled={isConnectDisabled || undefined}

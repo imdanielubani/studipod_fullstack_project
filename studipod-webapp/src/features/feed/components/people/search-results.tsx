@@ -1,7 +1,8 @@
 'use client';
 
+import { useSharePrefetch } from '../../hooks/use-feed-prefetch';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
@@ -234,6 +235,7 @@ function SearchPostCard({
   const t = useTranslations('Feed.PostCard');
   const ts = useTranslations('Feed.Search');
   const open = useFeedUi((state) => state.open);
+  const shareIntent = useSharePrefetch();
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
@@ -244,13 +246,13 @@ function SearchPostCard({
       className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-shadow duration-200 ease-out hover:shadow-elevation-sm"
     >
       <PostHeader post={post} />
-      <Link
+      <PrefetchLink
         href={postHref(post.id)}
         onClick={onOpen}
         className="mx-4 mb-2 rounded-sm text-body-md whitespace-pre-line text-fg focus-visible:shadow-focus focus-visible:outline-none"
       >
         <Highlighted text={post.caption} query={query} />
-      </Link>
+      </PrefetchLink>
       <div className="flex items-center gap-1 px-2 pb-1">
         <LikeButton isLiked={isLiked} count={count} onToggle={() => toggleLike(post.id, isLiked)} />
         <ActionButton
@@ -264,6 +266,7 @@ function SearchPostCard({
           count={post.shareCount}
           label={`${t('share')}, ${t('shareCount', { count: post.shareCount })}`}
           onClick={() => open({ kind: 'share', target: { type: 'post', id: post.id } })}
+          intent={shareIntent}
         />
       </div>
       <LikedByLine post={post} isLiked={isLiked} count={count} />
@@ -279,7 +282,7 @@ function PostTile({ post, onOpen }: { post: FeedPost; onOpen: () => void }) {
   const first = post.media[0];
   const author = feedPerson(post.authorId);
   return (
-    <Link
+    <PrefetchLink
       href={postHref(post.id)}
       onClick={onOpen}
       aria-label={t('openPost', { name: author.name })}
@@ -305,7 +308,7 @@ function PostTile({ post, onOpen }: { post: FeedPost; onOpen: () => void }) {
           className="absolute top-1.5 right-1.5 text-white drop-shadow"
         />
       ) : null}
-    </Link>
+    </PrefetchLink>
   );
 }
 

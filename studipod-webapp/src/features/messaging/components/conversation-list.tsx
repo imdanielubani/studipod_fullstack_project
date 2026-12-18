@@ -1,7 +1,8 @@
 'use client';
 
+import { usePartnersListPrefetch } from '@/features/matching/hooks/use-partners-prefetch';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type ReactNode } from 'react';
 
@@ -82,6 +83,8 @@ export function ConversationList({
   // Tablets' 300px list takes the short placeholder too.
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const isReady = state === 'ready';
+  // New message lists your partners: they start loading when its button is touched.
+  const newMessageIntent = usePartnersListPrefetch();
   const isSearching = isReady && query.trim().length > 0;
   // Message requests open as their own list. Until you choose, it follows the open
   // conversation: a request opened from a link or a notification shows its list.
@@ -110,6 +113,7 @@ export function ConversationList({
             {t('title')}
           </h1>
           <button
+            {...newMessageIntent}
             type="button"
             onClick={onNewMessage}
             aria-label={t('newMessage')}
@@ -584,7 +588,7 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
   const hold = useLongPress(onHold);
 
   return (
-    <Link
+    <PrefetchLink
       // The open chat's row closes it again (tablet and desktop, where the list stays in view).
       href={isSelected ? SHELL_ROUTES.messages : conversationHref(conversation.id)}
       onClick={onOpen}
@@ -666,6 +670,6 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
           ) : null}
         </span>
       </span>
-    </Link>
+    </PrefetchLink>
   );
 }

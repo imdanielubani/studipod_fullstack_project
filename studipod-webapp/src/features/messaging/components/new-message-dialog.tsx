@@ -152,10 +152,15 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
   const now = useMinuteNow();
 
   const partnerIds = isLive ? livePartnerIds(conversations) : PARTNER_IDS;
+  // Each person's first open conversation, found once rather than once a partner.
+  const conversationOf = new Map<string, Conversation>();
+  for (const entry of conversations) {
+    if (entry.personId && !entry.isBlocked && !conversationOf.has(entry.personId)) {
+      conversationOf.set(entry.personId, entry);
+    }
+  }
   const withConversation: Option[] = partnerIds.flatMap((personId) => {
-    const conversation = conversations.find(
-      (entry) => entry.personId === personId && !entry.isBlocked,
-    );
+    const conversation = conversationOf.get(personId);
     if (!conversation) return [];
     const person = personOf(personId);
     return [

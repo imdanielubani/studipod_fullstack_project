@@ -1,5 +1,6 @@
 'use client';
 
+import { Deferred } from '@/components/ui/deferred';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
@@ -105,29 +106,32 @@ export function AudiencePicker({
           className="text-icon"
         />
       </button>
-      <ChoiceMenu
-        open={panel === 'menu'}
-        title={t('audience.menuTitle')}
-        items={items}
-        onSelect={select}
-        onClose={() => setPanel(null)}
-        anchorRef={anchorRef}
-        className={cn('top-full mt-2', isRow ? 'right-0' : 'left-0')}
-      />
-      <ExamsDialog
-        key={examsKey}
-        open={panel === 'exams'}
-        selected={choice.exams}
-        onCancel={() => {
-          setPanel(null);
-          anchorRef.current?.focus();
-        }}
-        onDone={(exams) => {
-          onChange({ audience: 'exam', exams });
-          setPanel(null);
-          anchorRef.current?.focus();
-        }}
-      />
+      {/* The menu and Exams popup mount a frame after the composer, so it opens at once. */}
+      <Deferred>
+        <ChoiceMenu
+          open={panel === 'menu'}
+          title={t('audience.menuTitle')}
+          items={items}
+          onSelect={select}
+          onClose={() => setPanel(null)}
+          anchorRef={anchorRef}
+          className={cn('top-full mt-2', isRow ? 'right-0' : 'left-0')}
+        />
+        <ExamsDialog
+          key={examsKey}
+          open={panel === 'exams'}
+          selected={choice.exams}
+          onCancel={() => {
+            setPanel(null);
+            anchorRef.current?.focus();
+          }}
+          onDone={(exams) => {
+            onChange({ audience: 'exam', exams });
+            setPanel(null);
+            anchorRef.current?.focus();
+          }}
+        />
+      </Deferred>
     </div>
   );
 }

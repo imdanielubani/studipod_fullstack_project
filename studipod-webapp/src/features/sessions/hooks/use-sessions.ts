@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { isApiError } from '@/lib/api/api-error';
 
@@ -29,12 +29,18 @@ export const SESSIONS_BADGE_REFRESH_MS = 60_000;
  * Every session list, the booking rules and this week's allowance. `refetchEveryMs` keeps it
  * fresh while the page stays open (the sidebar badge).
  */
-export function useSessionsOverview({ refetchEveryMs }: { refetchEveryMs?: number } = {}) {
-  return useQuery({
+export function sessionsOverviewOptions() {
+  return queryOptions({
     queryKey: sessionsKeys.overview,
     queryFn: async () => (await sessionsApi()).overview(),
     staleTime: SESSIONS_STALE_MS,
     retry: 1,
+  });
+}
+
+export function useSessionsOverview({ refetchEveryMs }: { refetchEveryMs?: number } = {}) {
+  return useQuery({
+    ...sessionsOverviewOptions(),
     ...(refetchEveryMs ? { refetchInterval: refetchEveryMs } : {}),
   });
 }

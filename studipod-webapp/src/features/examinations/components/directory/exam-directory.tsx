@@ -13,6 +13,7 @@ import { countryName } from '@/features/onboarding/components/exam/exam-format';
 import { useDebouncedValue } from '@/features/onboarding/components/profession/use-debounced-value';
 import { Flag } from '@/features/onboarding/components/location/flag';
 import { PRESELECTED_COUNTRY } from '@/features/onboarding/components/location/location-data';
+import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
 import { MAX_QUERY_LENGTH, type ExamFilters } from '../../api';
 import { useExamProblem } from '../../hooks/use-exam-problem';
@@ -96,11 +97,7 @@ function DirectoryBrowser({ options, initial }: DirectoryBrowserProps) {
     const next = { ...filters, ...patch };
     setFilters(next);
     // The filters live in the URL (shareable, survive a reload) without a navigation.
-    window.history.replaceState(
-      null,
-      '',
-      `${SHELL_ROUTES.examDirectory}${directorySearch(next, startCategory)}`,
-    );
+    replaceUrlInPlace(`${SHELL_ROUTES.examDirectory}${directorySearch(next, startCategory)}`);
   };
 
   const add = (id: string, name: string) => {

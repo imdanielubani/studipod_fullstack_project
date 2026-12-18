@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Deferred } from '@/components/ui/deferred';
 import { Dialog } from '@/components/ui/dialog';
 import { notify } from '@/components/ui/toast';
 import { Bone } from '@/features/app-shell/components/page-states';
@@ -94,6 +95,17 @@ export function ProfileDialog({
   );
 }
 
+/** The section cards while they load (or for the frame before they are drawn). */
+function SectionBones() {
+  return (
+    <div aria-hidden className="grid gap-4 px-5 pt-6 md:grid-cols-[minmax(0,1fr)_300px] md:px-8">
+      <Bone className="h-28 rounded-xl" />
+      <Bone className="h-28 rounded-xl" />
+      <Bone className="h-40 rounded-xl" />
+    </div>
+  );
+}
+
 function ProfileLoading({ titleId }: { titleId: string }) {
   const t = useTranslations('Partners.profile');
   return (
@@ -109,11 +121,7 @@ function ProfileLoading({ titleId }: { titleId: string }) {
           <Bone className="h-3.5 w-72 max-w-full" />
         </div>
       </div>
-      <div className="grid gap-4 px-5 pt-6 md:grid-cols-[minmax(0,1fr)_300px] md:px-8">
-        <Bone className="h-28 rounded-xl" />
-        <Bone className="h-28 rounded-xl" />
-        <Bone className="h-40 rounded-xl" />
-      </div>
+      <SectionBones />
     </div>
   );
 }
@@ -276,76 +284,80 @@ function ProfileBody({
         </div>
       </header>
 
-      <div className="grid gap-4 px-5 pt-5 pb-5 md:grid-cols-[minmax(0,1fr)_300px] md:gap-5 md:px-8 md:pb-6">
-        <div className="flex min-w-0 enter-stagger flex-col gap-4">
-          {profile.about ? (
-            <SectionCard icon="user" title={t('profile.about')}>
-              <p className="text-body-md break-words whitespace-pre-line text-fg-secondary">
-                {profile.about}
-              </p>
-            </SectionCard>
-          ) : null}
+      {/* The cards (their week and month above all) follow a frame after the popup, so it
+          opens at once; they stagger in as before. */}
+      <Deferred fallback={<SectionBones />}>
+        <div className="grid gap-4 px-5 pt-5 pb-5 md:grid-cols-[minmax(0,1fr)_300px] md:gap-5 md:px-8 md:pb-6">
+          <div className="flex min-w-0 enter-stagger flex-col gap-4">
+            {profile.about ? (
+              <SectionCard icon="user" title={t('profile.about')}>
+                <p className="text-body-md break-words whitespace-pre-line text-fg-secondary">
+                  {profile.about}
+                </p>
+              </SectionCard>
+            ) : null}
 
-          {showsExams ? (
-            <SectionCard icon="book" title={t('profile.exams', { firstName: profile.firstName })}>
-              <PartnerExamList
-                exams={profile.exams}
-                label={t('profile.exams', { firstName: profile.firstName })}
-                sharedLabel={t('profile.examShared')}
-                labelOf={(exam) =>
-                  exam.date
-                    ? t('profile.examBadge', { exam: exam.name, date: exam.date })
-                    : exam.name
-                }
-              />
-              <p className="text-caption text-fg-tertiary">
-                {hasRelated ? t('profile.examsNoteRelated') : t('profile.examsNote')}
-              </p>
-            </SectionCard>
-          ) : null}
+            {showsExams ? (
+              <SectionCard icon="book" title={t('profile.exams', { firstName: profile.firstName })}>
+                <PartnerExamList
+                  exams={profile.exams}
+                  label={t('profile.exams', { firstName: profile.firstName })}
+                  sharedLabel={t('profile.examShared')}
+                  labelOf={(exam) =>
+                    exam.date
+                      ? t('profile.examBadge', { exam: exam.name, date: exam.date })
+                      : exam.name
+                  }
+                />
+                <p className="text-caption text-fg-tertiary">
+                  {hasRelated ? t('profile.examsNoteRelated') : t('profile.examsNote')}
+                </p>
+              </SectionCard>
+            ) : null}
 
-          <SectionCard icon="calendar" title={t('profile.available')}>
-            <AvailabilityBody profile={profile} />
-          </SectionCard>
-
-          {profile.subjects.length > 0 ? (
-            <SectionCard icon="file" title={t('profile.subjects')}>
-              <ul className="flex flex-wrap gap-2">
-                {profile.subjects.map((subject) => (
-                  <li key={subject}>
-                    <Pill tone="neutral" className="text-fg">
-                      {subject}
-                    </Pill>
-                  </li>
-                ))}
-              </ul>
+            <SectionCard icon="calendar" title={t('profile.available')}>
+              <AvailabilityBody profile={profile} />
             </SectionCard>
-          ) : null}
 
-          {profile.weakAreas.length > 0 ? (
-            <SectionCard icon="alert" title={t('profile.weakAreas')}>
-              <ul className="flex flex-wrap gap-2">
-                {profile.weakAreas.map((area) => (
-                  <li key={area}>
-                    <span className="inline-flex rounded-full border border-danger-subtle bg-danger-bg px-2 py-0.5 text-caption font-medium text-danger-fg">
-                      {area}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            {profile.subjects.length > 0 ? (
+              <SectionCard icon="file" title={t('profile.subjects')}>
+                <ul className="flex flex-wrap gap-2">
+                  {profile.subjects.map((subject) => (
+                    <li key={subject}>
+                      <Pill tone="neutral" className="text-fg">
+                        {subject}
+                      </Pill>
+                    </li>
+                  ))}
+                </ul>
+              </SectionCard>
+            ) : null}
+
+            {profile.weakAreas.length > 0 ? (
+              <SectionCard icon="alert" title={t('profile.weakAreas')}>
+                <ul className="flex flex-wrap gap-2">
+                  {profile.weakAreas.map((area) => (
+                    <li key={area}>
+                      <span className="inline-flex rounded-full border border-danger-subtle bg-danger-bg px-2 py-0.5 text-caption font-medium text-danger-fg">
+                        {area}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </SectionCard>
+            ) : null}
+          </div>
+
+          <div className="flex min-w-0 enter-stagger flex-col gap-4">
+            <SectionCard icon="sparkle" title={t('profile.whyMatch')}>
+              <WhyYouMatch profile={profile} />
             </SectionCard>
-          ) : null}
+            <SectionCard icon="check-circle" title={t('profile.stats')}>
+              <ProfileStats profile={profile} />
+            </SectionCard>
+          </div>
         </div>
-
-        <div className="flex min-w-0 enter-stagger flex-col gap-4">
-          <SectionCard icon="sparkle" title={t('profile.whyMatch')}>
-            <WhyYouMatch profile={profile} />
-          </SectionCard>
-          <SectionCard icon="check-circle" title={t('profile.stats')}>
-            <ProfileStats profile={profile} />
-          </SectionCard>
-        </div>
-      </div>
+      </Deferred>
 
       <ProfileActions
         profile={profile}

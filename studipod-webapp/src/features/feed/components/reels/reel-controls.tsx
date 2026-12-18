@@ -1,5 +1,6 @@
 'use client';
 
+import type { IntentHandlers } from '@/features/app-shell/hooks/use-prefetch-on-intent';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
@@ -92,12 +93,23 @@ type RailButtonProps = {
   isPressed?: boolean;
   hasPopup?: 'dialog' | 'menu';
   onClick: () => void;
+  /** Starts loading what the button opens on touch, hover or focus. */
+  intent?: IntentHandlers;
 };
 
 /** Comment, Send, Save and ⋯ beside a reel: a 48px (phones 44px) circle, count underneath. */
-export function RailButton({ icon, label, count, isPressed, hasPopup, onClick }: RailButtonProps) {
+export function RailButton({
+  icon,
+  label,
+  count,
+  isPressed,
+  hasPopup,
+  onClick,
+  intent,
+}: RailButtonProps) {
   return (
     <button
+      {...intent}
       type="button"
       aria-label={label}
       aria-pressed={isPressed}

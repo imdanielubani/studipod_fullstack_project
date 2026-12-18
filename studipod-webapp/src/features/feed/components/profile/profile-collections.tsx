@@ -1,5 +1,6 @@
 'use client';
 
+import { useMyPostsPrefetch } from '../../hooks/use-feed-prefetch';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -62,9 +63,12 @@ function CollectionLink({
 
 function NewCollection({ onAdd }: { onAdd: () => void }) {
   const t = useTranslations('Feed.Collections');
+  // The editor lists your posts to pick from: they start loading on touch.
+  const intent = useMyPostsPrefetch();
   return (
     <li className={ITEM}>
       <button
+        {...intent}
         type="button"
         aria-label={t('newLabel')}
         onClick={onAdd}

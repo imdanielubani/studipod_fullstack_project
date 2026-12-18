@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -53,23 +53,23 @@ export function AuthorBlock({
   return (
     <div className={cn('flex flex-col gap-2.5 text-white', className)}>
       <div className="flex items-center gap-3">
-        <Link
+        <PrefetchLink
           href={href}
           onClick={onNavigate}
           aria-label={t('openProfile', { name: author.name })}
           className="shrink-0 rounded-full focus-visible:shadow-focus focus-visible:outline-none"
         >
           <FeedAvatar person={author} size={40} />
-        </Link>
+        </PrefetchLink>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-w-0 items-center gap-2">
-            <Link
+            <PrefetchLink
               href={href}
               onClick={onNavigate}
               className="truncate rounded-sm text-body-md font-medium hover:underline focus-visible:shadow-focus focus-visible:outline-none"
             >
               {author.name}
-            </Link>
+            </PrefetchLink>
             <FollowLink person={author} className="text-[#93c5fd]" />
           </div>
           <p className="text-caption text-white/75">{meta}</p>

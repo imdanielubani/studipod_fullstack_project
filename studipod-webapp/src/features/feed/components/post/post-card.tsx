@@ -1,6 +1,11 @@
 'use client';
 
-import Link from 'next/link';
+import {
+  useCommentsPrefetch,
+  useLikersPrefetch,
+  useSharePrefetch,
+} from '../../hooks/use-feed-prefetch';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useMemo, useState, type FormEvent } from 'react';
@@ -88,16 +93,16 @@ export function PostHeader({ post, isOnDark, hasMenu = true }: PostHeaderProps) 
 
   return (
     <div className="flex items-center gap-3 pt-4 pr-2 pb-3 pl-4">
-      <Link
+      <PrefetchLink
         href={href}
         aria-label={t('openProfile', { name: author.name })}
         className="shrink-0 rounded-full transition-transform duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:scale-95"
       >
         <FeedAvatar person={author} size={40} />
-      </Link>
+      </PrefetchLink>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2">
-          <Link
+          <PrefetchLink
             href={href}
             className={cn(
               'truncate rounded-sm text-body-md font-medium hover:underline focus-visible:shadow-focus focus-visible:outline-none',
@@ -105,7 +110,7 @@ export function PostHeader({ post, isOnDark, hasMenu = true }: PostHeaderProps) 
             )}
           >
             {author.name}
-          </Link>
+          </PrefetchLink>
           <FollowLink person={author} />
         </div>
         <p
@@ -168,6 +173,7 @@ export function LikedByLine({
 }) {
   const t = useTranslations('Feed.PostCard');
   const open = useFeedUi((state) => state.open);
+  const likersIntent = useLikersPrefetch(post.id);
   if (count === 0) return null;
   const name = post.likedById ? feedPerson(post.likedById).name : null;
   const others = count - (isLiked ? 1 : 0) - (name ? 1 : 0);
@@ -182,6 +188,7 @@ export function LikedByLine({
   return (
     <div className="px-4 pb-2">
       <button
+        {...likersIntent}
         type="button"
         aria-haspopup="dialog"
         onClick={() => open({ kind: 'likedBy', postId: post.id })}
@@ -198,12 +205,12 @@ function CommentLine({ comment }: { comment: FeedComment }) {
   const author = feedPerson(comment.authorId);
   return (
     <p className="text-[13px] leading-[18px] text-fg">
-      <Link
+      <PrefetchLink
         href={profileHref(author.id)}
         className="mr-1.5 rounded-sm font-medium hover:underline focus-visible:shadow-focus focus-visible:outline-none"
       >
         {author.name}
-      </Link>
+      </PrefetchLink>
       {comment.text}
     </p>
   );
@@ -304,6 +311,8 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
   const openViewer = () => openOverlay({ kind: 'viewer', postId: post.id, sequence });
   // Comments open over the Feed itself; only the photo or reel opens the post.
   const openComments = () => openOverlay({ kind: 'comments', postId: post.id });
+  const commentsIntent = useCommentsPrefetch(post.id);
+  const shareIntent = useSharePrefetch();
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const isSaved = useFeedStore((state) => !!state.saved[post.id]);
@@ -362,12 +371,14 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
           count={commentCount}
           label={`${t('comment')}, ${t('commentCount', { count: commentCount })}`}
           onClick={openComments}
+          intent={commentsIntent}
         />
         <ActionButton
           icon="send"
           count={post.shareCount}
           label={`${t('share')}, ${t('shareCount', { count: post.shareCount })}`}
           onClick={() => openOverlay({ kind: 'share', target: { type: 'post', id: post.id } })}
+          intent={shareIntent}
         />
         <ActionButton
           icon={isSaved ? 'bookmark-filled' : 'bookmark'}

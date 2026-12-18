@@ -1,6 +1,12 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { onboardingKeys } from '@/features/onboarding/hooks/use-onboarding';
 
@@ -25,13 +31,17 @@ export const examsKeys = {
 const STALE_MS = 30_000;
 
 /** Categories and countries for the directory's filters, and where they start. */
-export function useExamFilters() {
-  return useQuery({
+export function examFiltersOptions() {
+  return queryOptions({
     queryKey: examsKeys.filters,
     queryFn: async () => (await loadExamsApi()).getFilters(),
     staleTime: STALE_MS,
     retry: 1,
   });
+}
+
+export function useExamFilters() {
+  return useQuery(examFiltersOptions());
 }
 
 /** The directory for a search and filters. The previous list stays while the next loads. */
@@ -57,13 +67,17 @@ export function useDirectoryExam(id: string) {
 }
 
 /** The exams the candidate is preparing for; the first is the main one. */
-export function useMyExams() {
-  return useQuery({
+export function myExamsOptions() {
+  return queryOptions({
     queryKey: examsKeys.myExams,
     queryFn: async () => (await loadExamsApi()).listMyExams(),
     staleTime: STALE_MS,
     retry: 1,
   });
+}
+
+export function useMyExams() {
+  return useQuery(myExamsOptions());
 }
 
 /**

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  infiniteQueryOptions,
+  queryOptions,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -95,8 +97,12 @@ function pageQuery(
 }
 
 /** Feed home: posts and reels from the last 24 hours, newest first, 10 at a time. */
+export function homeFeedOptions() {
+  return infiniteQueryOptions(pageQuery(feedKeys.home, (cursor) => getFeedApi().home(cursor)));
+}
+
 export function useHomeFeedQuery() {
-  return useInfiniteQuery(pageQuery(feedKeys.home, (cursor) => getFeedApi().home(cursor)));
+  return useInfiniteQuery(homeFeedOptions());
 }
 
 export function useReelsQuery(tab: 'forYou' | 'partners') {
@@ -112,8 +118,8 @@ export function useSavedQuery(enabled = true) {
 }
 
 /** Everything on a profile's grid (no 24-hour limit). `me` is the signed-in candidate. */
-export function usePersonPostsQuery(personId: string, enabled = true) {
-  return useInfiniteQuery(
+export function personPostsOptions(personId: string, enabled = true) {
+  return infiniteQueryOptions(
     pageQuery(
       feedKeys.personPosts(personId),
       async (cursor) => {
@@ -126,6 +132,10 @@ export function usePersonPostsQuery(personId: string, enabled = true) {
       enabled,
     ),
   );
+}
+
+export function usePersonPostsQuery(personId: string, enabled = true) {
+  return useInfiniteQuery(personPostsOptions(personId, enabled));
 }
 
 export type PartnerReelsData = {
@@ -156,8 +166,8 @@ export function usePartnerReelsQuery() {
 }
 
 /** Whether the candidate can post now, and their exams for "Exam candidates". */
-export function usePostingStatusQuery() {
-  return useQuery({
+export function postingStatusOptions() {
+  return queryOptions({
     queryKey: feedKeys.status,
     queryFn: () => getFeedApi().status(),
     enabled: LIVE,
@@ -165,9 +175,13 @@ export function usePostingStatusQuery() {
   });
 }
 
+export function usePostingStatusQuery() {
+  return useQuery(postingStatusOptions());
+}
+
 /** One post or reel (links, the post page, shared posts in chats). */
-export function useFeedPostQuery(id: string, enabled = true) {
-  return useQuery({
+export function feedPostOptions(id: string, enabled = true) {
+  return queryOptions({
     queryKey: feedKeys.post(id),
     queryFn: async () => {
       const view = await getFeedApi().post(id);
@@ -179,9 +193,13 @@ export function useFeedPostQuery(id: string, enabled = true) {
   });
 }
 
+export function useFeedPostQuery(id: string, enabled = true) {
+  return useQuery(feedPostOptions(id, enabled));
+}
+
 /** A profile's header: their details with counts, muted and unfollowed. */
-export function useProfileQuery(personId: string, enabled = true) {
-  return useQuery({
+export function profileOptions(personId: string, enabled = true) {
+  return queryOptions({
     queryKey: feedKeys.profile(personId),
     queryFn: async () => {
       const data = await getFeedApi().profile(apiId(personId));
@@ -215,6 +233,10 @@ export function useProfileQuery(personId: string, enabled = true) {
   });
 }
 
+export function useProfileQuery(personId: string, enabled = true) {
+  return useQuery(profileOptions(personId, enabled));
+}
+
 export function useConnectionsQuery(
   personId: string,
   kind: 'followers' | 'following',
@@ -235,8 +257,8 @@ export function useConnectionsQuery(
 }
 
 /** Every comment on a post or reel, oldest first, with replies (all pages). */
-export function useCommentsQuery(parentId: string, enabled = true) {
-  return useQuery({
+export function commentsOptions(parentId: string, enabled = true) {
+  return queryOptions({
     queryKey: feedKeys.comments(parentId),
     queryFn: async () => {
       const api = getFeedApi();
@@ -256,8 +278,12 @@ export function useCommentsQuery(parentId: string, enabled = true) {
   });
 }
 
-export function useLikersQuery(postId: string, enabled = true) {
-  return useInfiniteQuery({
+export function useCommentsQuery(parentId: string, enabled = true) {
+  return useQuery(commentsOptions(parentId, enabled));
+}
+
+export function likersOptions(postId: string, enabled = true) {
+  return infiniteQueryOptions({
     queryKey: feedKeys.likers(postId),
     queryFn: async ({ pageParam }) => {
       const page = await getFeedApi().likers(postId, pageParam ?? undefined);
@@ -270,6 +296,10 @@ export function useLikersQuery(postId: string, enabled = true) {
     enabled: LIVE && enabled,
     staleTime: STALE_MS,
   });
+}
+
+export function useLikersQuery(postId: string, enabled = true) {
+  return useInfiniteQuery(likersOptions(postId, enabled));
 }
 
 /** Settings › Muted and blocked: people muted in the Feed. */
@@ -301,12 +331,12 @@ export function useRefreshFeed(): () => void {
 }
 
 /** Followers or Following, 20 at a time ("Show more" loads the next page). */
-export function useConnectionsPagesQuery(
+export function connectionsPagesOptions(
   personId: string,
   kind: 'followers' | 'following',
   enabled = true,
 ) {
-  return useInfiniteQuery({
+  return infiniteQueryOptions({
     queryKey: [...feedKeys.connections(personId, kind), 'pages'] as const,
     queryFn: async ({ pageParam }) => {
       const data = await getFeedApi().connections(apiId(personId), kind, pageParam);
@@ -320,6 +350,14 @@ export function useConnectionsPagesQuery(
     enabled: LIVE && enabled,
     staleTime: STALE_MS,
   });
+}
+
+export function useConnectionsPagesQuery(
+  personId: string,
+  kind: 'followers' | 'following',
+  enabled = true,
+) {
+  return useInfiniteQuery(connectionsPagesOptions(personId, kind, enabled));
 }
 
 /** Settings › Muted and blocked, with when each person was muted. */

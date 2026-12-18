@@ -81,6 +81,7 @@ export function CommentsOverlay() {
           onNavigate={() => closeOverlay({ isFinal: true })}
           hasQuickEmoji={!isDesktop}
           isSheet={!isDesktop}
+          isListDeferred
           className="size-full pb-[env(safe-area-inset-bottom)]"
         />
       ) : null}

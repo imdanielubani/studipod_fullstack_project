@@ -1,7 +1,7 @@
 'use client';
 
+import { PrefetchLink } from './prefetch-link';
 import Image from 'next/image';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
@@ -93,7 +93,7 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
           <RailLogo onExpand={onToggle} />
         ) : (
           <>
-            <Link
+            <PrefetchLink
               href={SHELL_ROUTES.home}
               onClick={onNavigate}
               className="rounded-sm focus-visible:shadow-focus focus-visible:outline-none"
@@ -107,7 +107,7 @@ export function Sidebar({ data, isCollapsed, onToggle, onNavigate, className }: 
                 unoptimized
                 className="h-auto w-[118px]"
               />
-            </Link>
+            </PrefetchLink>
             <button
               data-sidebar-toggle
               type="button"

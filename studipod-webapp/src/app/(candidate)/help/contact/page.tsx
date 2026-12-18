@@ -1,22 +1,22 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 
 import { PageTransition } from '@/components/motion/page-transition';
-import { ContactSupport } from '@/features/settings/components/help/contact-support';
-import { parseSettingsPreview } from '@/features/settings/lib/sample-settings';
+import { ContactSupportRoute } from '@/features/settings/components/settings-routes';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Help.Contact');
   return { title: t('title') };
 }
 
-type ContactPageProps = { searchParams: Promise<{ preview?: string | string[] }> };
-
-export default async function ContactPage({ searchParams }: ContactPageProps) {
-  const preview = parseSettingsPreview((await searchParams).preview);
+export default function ContactPage() {
   return (
     <PageTransition>
-      <ContactSupport key={preview} preview={preview} />
+      {/* The query is read in the browser, so the page is static. */}
+      <Suspense>
+        <ContactSupportRoute />
+      </Suspense>
     </PageTransition>
   );
 }

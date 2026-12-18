@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 
 import { PageTransition } from '@/components/motion/page-transition';
-import { ConnectionsPage } from '@/features/feed/components/profile/connections-page';
-import { parseProfilePreview } from '@/features/feed/components/profile/profile-preview';
+import { ConnectionsRoute } from '@/features/feed/components/feed-routes';
 import { ME_ID } from '@/features/feed/lib/sample-feed';
-
-type OwnListPageProps = { searchParams: Promise<{ preview?: string | string[] }> };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Profile');
@@ -14,11 +12,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** Phones: your followers as a page (tablet and desktop use the popup on your profile). */
-export default async function OwnListPage({ searchParams }: OwnListPageProps) {
-  const preview = parseProfilePreview((await searchParams).preview);
+export default function OwnListPage() {
   return (
     <PageTransition>
-      <ConnectionsPage personId={ME_ID} list="followers" preview={preview} />
+      <Suspense>
+        <ConnectionsRoute personId={ME_ID} list="followers" />
+      </Suspense>
     </PageTransition>
   );
 }

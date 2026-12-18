@@ -1,8 +1,9 @@
 'use client';
 
+import { Deferred } from '@/components/ui/deferred';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type CSSProperties } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
@@ -102,6 +103,18 @@ type PostPickerProps = {
   enabled: boolean;
 };
 
+/** As tall as the grid of square tiles will be: 3 a row on phones, 4 from tablets. */
+function TilesSpace({ count }: { count: number }) {
+  const rows = { '--rows-phone': Math.ceil(count / 3), '--rows-wide': Math.ceil(count / 4) };
+  return (
+    <div
+      aria-hidden
+      style={rows as CSSProperties}
+      className="aspect-[3/var(--rows-phone)] w-full md:aspect-[4/var(--rows-wide)]"
+    />
+  );
+}
+
 /** Your own posts and reels, newest first, a page at a time. */
 function PostPicker({ picked, onToggle, enabled }: PostPickerProps) {
   const t = useTranslations('Feed.Collections');
@@ -129,19 +142,22 @@ function PostPicker({ picked, onToggle, enabled }: PostPickerProps) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <ul className="grid grid-cols-3 gap-1.5 md:grid-cols-4 md:gap-2">
-        {posts.map((post) => {
-          const index = picked.indexOf(post.id);
-          return (
-            <PickTile
-              key={post.id}
-              post={post}
-              order={index === -1 ? null : index + 1}
-              onToggle={() => onToggle(post.id)}
-            />
-          );
-        })}
-      </ul>
+      {/* The tiles follow a frame after the popup (in a space as tall), so it opens at once. */}
+      <Deferred fallback={<TilesSpace count={posts.length} />}>
+        <ul className="grid grid-cols-3 gap-1.5 md:grid-cols-4 md:gap-2">
+          {posts.map((post) => {
+            const index = picked.indexOf(post.id);
+            return (
+              <PickTile
+                key={post.id}
+                post={post}
+                order={index === -1 ? null : index + 1}
+                onToggle={() => onToggle(post.id)}
+              />
+            );
+          })}
+        </ul>
+      </Deferred>
       {live.hasMore ? (
         <Button
           variant="secondary"

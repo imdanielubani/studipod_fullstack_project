@@ -1,5 +1,6 @@
 'use client';
 
+import { useSharePrefetch } from '../../hooks/use-feed-prefetch';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 
@@ -28,6 +29,7 @@ function PostActionsRow({ post, onComment }: { post: FeedPost; onComment: () => 
   const toggleSave = useFeedStore((state) => state.toggleSave);
   const commentCount = useCommentCount(post);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
+  const shareIntent = useSharePrefetch();
   return (
     <>
       <div className="flex items-center gap-1 px-2 pt-2 pb-1">
@@ -43,6 +45,7 @@ function PostActionsRow({ post, onComment }: { post: FeedPost; onComment: () => 
           count={post.shareCount}
           label={`${t('share')}, ${t('shareCount', { count: post.shareCount })}`}
           onClick={() => openFresh({ kind: 'share', target: { type: 'post', id: post.id } })}
+          intent={shareIntent}
         />
         <ActionButton
           icon="bookmark"

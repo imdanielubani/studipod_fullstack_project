@@ -1,5 +1,6 @@
 'use client';
 
+import type { IntentHandlers } from '@/features/app-shell/hooks/use-prefetch-on-intent';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -105,6 +106,8 @@ type ActionButtonProps = {
   isCircled?: boolean;
   isPressed?: boolean;
   className?: string;
+  /** Starts loading what the button opens (a popup's list) on touch, hover or focus. */
+  intent?: IntentHandlers;
 };
 
 /** Comment, Share and Save: an icon with its count, the same 40px target as Like. */
@@ -118,9 +121,11 @@ export function ActionButton({
   isCircled,
   isPressed,
   className,
+  intent,
 }: ActionButtonProps) {
   return (
     <button
+      {...intent}
       type="button"
       aria-label={label}
       aria-pressed={isPressed}

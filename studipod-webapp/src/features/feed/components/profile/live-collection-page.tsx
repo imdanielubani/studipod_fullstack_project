@@ -1,5 +1,6 @@
 'use client';
 
+import { useMyPostsPrefetch } from '../../hooks/use-feed-prefetch';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useMemo, useState } from 'react';
@@ -92,9 +93,11 @@ const ACTION = cn(
 
 function OwnerActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   const t = useTranslations('Feed.Collections');
+  // The editor lists your posts to pick from: they start loading on touch.
+  const editIntent = useMyPostsPrefetch();
   return (
     <div className="flex animate-enter gap-2">
-      <button type="button" className={ACTION} onClick={onEdit}>
+      <button {...editIntent} type="button" className={ACTION} onClick={onEdit}>
         <ShellIcon name="pencil" size={16} />
         {t('edit')}
       </button>

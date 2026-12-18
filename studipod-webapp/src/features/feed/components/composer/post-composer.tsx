@@ -1,5 +1,6 @@
 'use client';
 
+import { Deferred } from '@/components/ui/deferred';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -227,35 +228,38 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
         />
       )}
       {picker.input}
-      <DescribeDialog
-        key={describeId ?? 'none'}
-        item={describing}
-        index={describeIndex + 1}
-        onCancel={() => setDescribeId(null)}
-        onSave={(alt) => {
-          if (describing) dispatch({ type: 'alt', id: describing.id, alt });
-          setDescribeId(null);
-        }}
-      />
-      <DiscardDialog
-        open={isDiscardOpen}
-        title={isEdit ? t('discard.editTitle') : t('discard.title')}
-        body={
-          isEdit
-            ? t('discard.editBody')
-            : t('discard.body', {
-                media: draft.media.length,
-                hasText: String(draft.caption.trim().length > 0),
-              })
-        }
-        keepLabel={t('discard.keep')}
-        discardLabel={t('discard.discard')}
-        onKeep={() => setIsDiscardOpen(false)}
-        onDiscard={() => {
-          setIsDiscardOpen(false);
-          onClose();
-        }}
-      />
+      {/* Closed popups mount a frame after the composer, so it opens at once. */}
+      <Deferred>
+        <DescribeDialog
+          key={describeId ?? 'none'}
+          item={describing}
+          index={describeIndex + 1}
+          onCancel={() => setDescribeId(null)}
+          onSave={(alt) => {
+            if (describing) dispatch({ type: 'alt', id: describing.id, alt });
+            setDescribeId(null);
+          }}
+        />
+        <DiscardDialog
+          open={isDiscardOpen}
+          title={isEdit ? t('discard.editTitle') : t('discard.title')}
+          body={
+            isEdit
+              ? t('discard.editBody')
+              : t('discard.body', {
+                  media: draft.media.length,
+                  hasText: String(draft.caption.trim().length > 0),
+                })
+          }
+          keepLabel={t('discard.keep')}
+          discardLabel={t('discard.discard')}
+          onKeep={() => setIsDiscardOpen(false)}
+          onDiscard={() => {
+            setIsDiscardOpen(false);
+            onClose();
+          }}
+        />
+      </Deferred>
     </ComposerDialog>
   );
 }

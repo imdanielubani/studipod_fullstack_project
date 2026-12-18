@@ -1,5 +1,6 @@
 'use client';
 
+import { useConnectionsPrefetch } from '../../hooks/use-feed-prefetch';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
@@ -41,18 +42,23 @@ export function ProfileStats({
   className,
 }: ProfileStatsProps) {
   const t = useTranslations('Feed.PersonProfile.stats');
+  // The popup (or the phone page) loads its first page as soon as it is touched.
+  const followersIntent = useConnectionsPrefetch(personId, 'followers');
+  const followingIntent = useConnectionsPrefetch(personId, 'following');
   const lists = [
     {
       id: 'followers' as const,
       count: followers,
       word: t('followers', { count: followers }),
       label: t('openFollowers', { count: followers }),
+      intent: followersIntent,
     },
     {
       id: 'following' as const,
       count: following,
       word: t('following'),
       label: t('openFollowing', { count: following }),
+      intent: followingIntent,
     },
   ];
   return (
@@ -71,6 +77,7 @@ export function ProfileStats({
         return (
           <li key={list.id} className="contents">
             <button
+              {...list.intent}
               type="button"
               aria-label={list.label}
               onClick={() => onOpen(list.id)}
@@ -79,6 +86,7 @@ export function ProfileStats({
               {content}
             </button>
             <Link
+              {...list.intent}
               href={connectionsHref(personId, list.id)}
               aria-label={list.label}
               className={cn(ITEM, PRESSABLE, 'md:hidden')}

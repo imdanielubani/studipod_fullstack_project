@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
@@ -161,15 +161,15 @@ export function PartnerReelCard({
       </div>
 
       <div className="absolute inset-x-3 top-5 flex items-center gap-2.5 md:top-[26px]">
-        <Link
+        <PrefetchLink
           href={profileHref(person.id)}
           aria-label={tReels('openProfile', { name: person.name })}
           className={cn('shrink-0 rounded-full', ON_DARK_FOCUS)}
         >
           <FeedAvatar person={person} size={32} className="ring-2 ring-white md:size-9" />
-        </Link>
+        </PrefetchLink>
         <p className={cn('flex min-w-0 items-baseline gap-1.5', SHADOW)}>
-          <Link
+          <PrefetchLink
             href={profileHref(person.id)}
             className={cn(
               'truncate rounded-sm text-body-sm font-medium hover:underline',
@@ -177,7 +177,7 @@ export function PartnerReelCard({
             )}
           >
             {name}
-          </Link>
+          </PrefetchLink>
           <span className="shrink-0 text-caption text-white/75">{reel.ago}</span>
         </p>
         <div className="ml-auto flex items-center gap-1">

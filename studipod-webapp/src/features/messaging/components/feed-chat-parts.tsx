@@ -1,7 +1,7 @@
 'use client';
 
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -57,7 +57,7 @@ export function SharedPostCard({ postId }: { postId: string }) {
         <p className="min-w-0 truncate text-body-md font-medium text-fg">{author.name}</p>
       </div>
       {coverSrc ? (
-        <Link
+        <PrefetchLink
           href={postHref(post.id)}
           tabIndex={-1}
           aria-hidden
@@ -71,17 +71,17 @@ export function SharedPostCard({ postId }: { postId: string }) {
             unoptimized={isRemoteMedia(coverSrc)}
             className="object-cover"
           />
-        </Link>
+        </PrefetchLink>
       ) : null}
       <div className="flex flex-col gap-1 px-3 py-2.5">
         <p className="line-clamp-3 text-body-md text-fg">{post.caption}</p>
-        <Link
+        <PrefetchLink
           href={postHref(post.id)}
           aria-label={t('viewPostLabel', { name: author.name })}
           className="w-fit rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {t('viewPost')}
-        </Link>
+        </PrefetchLink>
       </div>
     </article>
   );
@@ -119,7 +119,7 @@ export function LiveSharedPostCard({ card }: { card: SharedPostView }) {
         <p className="min-w-0 truncate text-body-md font-medium text-fg">{name}</p>
       </div>
       {card.imageUrl ? (
-        <Link
+        <PrefetchLink
           href={href}
           tabIndex={-1}
           aria-hidden
@@ -141,17 +141,17 @@ export function LiveSharedPostCard({ card }: { card: SharedPostView }) {
               </span>
             </span>
           ) : null}
-        </Link>
+        </PrefetchLink>
       ) : null}
       <div className="flex flex-col gap-1 px-3 py-2.5">
         {card.text ? <p className="line-clamp-3 text-body-md text-fg">{card.text}</p> : null}
-        <Link
+        <PrefetchLink
           href={href}
           aria-label={isReel ? t('viewReelLabel', { name }) : t('viewPostLabel', { name })}
           className="w-fit rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {isReel ? t('viewReel') : t('viewPost')}
-        </Link>
+        </PrefetchLink>
       </div>
     </article>
   );
@@ -190,13 +190,13 @@ export function LiveSharedProfileCard({ card }: { card: SharedProfileView }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="truncate text-body-md font-medium text-fg">{name}</p>
         {details ? <p className="truncate text-body-sm text-fg-secondary">{details}</p> : null}
-        <Link
+        <PrefetchLink
           href={profileHref(card.isMe ? ME_ID : card.id)}
           aria-label={card.isMe ? t('viewOwnProfileLabel') : t('viewProfileLabel', { name })}
           className="w-fit rounded-sm text-body-sm font-medium text-link transition-colors duration-150 ease-out hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {t('viewProfile')}
-        </Link>
+        </PrefetchLink>
       </div>
     </article>
   );

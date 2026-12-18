@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { COMMON_ERROR_CODES, isApiError } from '@/lib/api/api-error';
 import { useIsRealtimeConnected, useRealtime, useRealtimeRestored } from '@/lib/realtime';
@@ -40,16 +40,29 @@ export function useMessagesPollMs(): MessagesPollMs {
 
 export const messagesApi = (): Promise<MessagesApi> => loadMessagesApi();
 
+/** Which list: every conversation, the archived ones or the message requests. */
+export type ConversationsList = 'all' | 'archived' | 'requests';
+
+/** One conversation list; the hooks add how often it is checked again. */
+export function conversationsOptions(list: ConversationsList) {
+  return queryOptions({
+    queryKey:
+      list === 'all'
+        ? messagesKeys.conversations
+        : ([...messagesKeys.conversations, list] as const),
+    queryFn: async () => (await messagesApi()).conversations(list),
+    retry: 1,
+  });
+}
+
 /** Every conversation (the list, newest first), with the restriction if there is one. */
 export function useConversationsQuery({ enabled = true }: { enabled?: boolean } = {}) {
   const pollMs = useMessagesPollMs();
   return useQuery({
-    queryKey: messagesKeys.conversations,
-    queryFn: async () => (await messagesApi()).conversations('all'),
+    ...conversationsOptions('all'),
     refetchInterval: pollMs.list,
     // Hidden tabs don't poll (TanStack's default); coming back refreshes.
     refetchIntervalInBackground: false,
-    retry: 1,
     enabled,
   });
 }
@@ -58,10 +71,8 @@ export function useConversationsQuery({ enabled = true }: { enabled?: boolean } 
 export function useArchivedQuery({ enabled = true }: { enabled?: boolean } = {}) {
   const pollMs = useMessagesPollMs();
   return useQuery({
-    queryKey: [...messagesKeys.conversations, 'archived'] as const,
-    queryFn: async () => (await messagesApi()).conversations('archived'),
+    ...conversationsOptions('archived'),
     refetchInterval: pollMs.list,
-    retry: 1,
     enabled,
   });
 }
@@ -70,10 +81,8 @@ export function useArchivedQuery({ enabled = true }: { enabled?: boolean } = {})
 export function useRequestsQuery({ enabled = true }: { enabled?: boolean } = {}) {
   const pollMs = useMessagesPollMs();
   return useQuery({
-    queryKey: [...messagesKeys.conversations, 'requests'] as const,
-    queryFn: async () => (await messagesApi()).conversations('requests'),
+    ...conversationsOptions('requests'),
     refetchInterval: pollMs.list,
-    retry: 1,
     enabled,
   });
 }
@@ -84,9 +93,8 @@ export { MESSAGES_PAGE_SIZE };
  * One conversation's messages, checked every few seconds while open: the newest 50, and the
  * older pages already shown, so changes to older messages show too.
  */
-export function useThreadQuery(id: string | null) {
-  const pollMs = useMessagesPollMs();
-  return useQuery({
+export function threadOptions(id: string | null) {
+  return queryOptions({
     queryKey: messagesKeys.thread(id ?? ''),
     queryFn: async () => {
       const conversation = useMessagesStore
@@ -95,10 +103,14 @@ export function useThreadQuery(id: string | null) {
       const since = conversation?.isLoaded ? oldestLoadedAt(conversation.items) : null;
       return loadThread(await messagesApi(), id ?? '', since);
     },
-    refetchInterval: pollMs.thread,
     retry: 1,
     enabled: id !== null,
   });
+}
+
+export function useThreadQuery(id: string | null) {
+  const pollMs = useMessagesPollMs();
+  return useQuery({ ...threadOptions(id), refetchInterval: pollMs.thread });
 }
 
 /** Conversations with unread messages: the Messages badge in the app frame. */

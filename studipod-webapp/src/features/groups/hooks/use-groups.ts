@@ -2,6 +2,7 @@
 
 import {
   keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -34,13 +35,17 @@ const STALE_MS = 30_000;
 const api = () => loadGroupsApi();
 
 /** My groups, whether I can create one (and why not) and how many invitations wait. */
-export function useMyGroups() {
-  return useQuery({
+export function myGroupsOptions() {
+  return queryOptions({
     queryKey: groupsKeys.mine,
     queryFn: async () => (await api()).mine(),
     staleTime: STALE_MS,
     retry: 1,
   });
+}
+
+export function useMyGroups() {
+  return useQuery(myGroupsOptions());
 }
 
 export function useGroupInvitations() {
@@ -72,8 +77,8 @@ export function useDiscoverGroups(examId: string | null, enabled = true) {
  * Home › Study groups: the first Discover page over all of my exams with the groups I am in
  * first (`includeJoined`), so a group stays listed, as Open, after joining and after a reload.
  */
-export function useHomeGroups() {
-  return useQuery({
+export function homeGroupsOptions() {
+  return queryOptions({
     queryKey: groupsKeys.discoverWithJoined,
     queryFn: async () => (await api()).discover({ includeJoined: true }),
     staleTime: STALE_MS,
@@ -81,8 +86,12 @@ export function useHomeGroups() {
   });
 }
 
-export function useGroup(id: string) {
-  return useQuery({
+export function useHomeGroups() {
+  return useQuery(homeGroupsOptions());
+}
+
+export function groupOptions(id: string) {
+  return queryOptions({
     queryKey: groupsKeys.detail(id),
     queryFn: async () => (await api()).detail(id),
     staleTime: STALE_MS,
@@ -90,6 +99,10 @@ export function useGroup(id: string) {
     retry: (count, error) =>
       count < 1 && !(error instanceof Error && 'status' in error && error.status === 404),
   });
+}
+
+export function useGroup(id: string) {
+  return useQuery(groupOptions(id));
 }
 
 /**

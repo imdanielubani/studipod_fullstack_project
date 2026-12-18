@@ -1,7 +1,7 @@
 'use client';
 
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
@@ -37,14 +37,14 @@ export function CollectionHeader({
   const isYours = person.id === ME_ID;
   return (
     <header className="flex flex-col gap-4 max-md:p-4">
-      <Link
+      <PrefetchLink
         href={profileHref(person.id)}
         className="flex w-fit items-center gap-1.5 rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:hidden"
       >
         <ShellIcon name="chev-left" size={16} />
         <span className="sr-only">{t('back', { name: person.name })}</span>
         <span aria-hidden>{person.name}</span>
-      </Link>
+      </PrefetchLink>
       <div className="flex animate-enter items-center gap-3.5 md:gap-5">
         <span className="grid size-14 shrink-0 place-items-center rounded-full border border-line p-[3px] md:size-20">
           <span

@@ -15,6 +15,7 @@ import { daysUntil } from '@/features/dashboard/lib/sample-home';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 import { useSessionStore } from '@/stores/session-store';
+import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
 import type { MyExam } from '../api';
 import { useExamProblem } from '../hooks/use-exam-problem';
@@ -68,7 +69,7 @@ export function ExamDetail({ exam, initialTab }: ExamDetailProps) {
   const selectTab = (next: DetailTab) => {
     setTab(next);
     // Shareable without a navigation: Next keeps useSearchParams in step with this.
-    window.history.replaceState(null, '', examHref(exam.id, next));
+    replaceUrlInPlace(examHref(exam.id, next));
   };
 
   const focusTab = (next: DetailTab) => {

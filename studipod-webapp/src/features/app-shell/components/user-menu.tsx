@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from './prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useEffect, type RefObject } from 'react';
 
@@ -64,7 +64,7 @@ export function UserMenu({ id, data, panelRef, onClose, onLogOut }: UserMenuProp
         className="flex flex-col gap-0.5"
       >
         {USER_MENU_LINKS.map((link) => (
-          <Link
+          <PrefetchLink
             key={link.id}
             href={link.href}
             role="menuitem"
@@ -73,7 +73,7 @@ export function UserMenu({ id, data, panelRef, onClose, onLogOut }: UserMenuProp
           >
             <ShellIcon name={link.icon} size={18} className="text-icon" />
             <span className="flex-1">{t(link.id)}</span>
-          </Link>
+          </PrefetchLink>
         ))}
         <span aria-hidden className="my-0.5 h-px bg-line" />
         <button

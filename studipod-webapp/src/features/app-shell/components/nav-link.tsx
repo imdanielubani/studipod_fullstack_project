@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from './prefetch-link';
 import { useTranslations } from 'next-intl';
 
 import { cn } from '@/lib/utilities/cn';
@@ -29,7 +29,7 @@ export function NavLink({ item, isActive, isCollapsed, count = 0, onNavigate }: 
   const name = hasCount ? t('withCount', { label, count }) : label;
 
   return (
-    <Link
+    <PrefetchLink
       href={item.href}
       onClick={onNavigate}
       aria-current={isActive ? 'page' : undefined}
@@ -83,6 +83,6 @@ export function NavLink({ item, isActive, isCollapsed, count = 0, onNavigate }: 
           ) : null}
         </>
       )}
-    </Link>
+    </PrefetchLink>
   );
 }

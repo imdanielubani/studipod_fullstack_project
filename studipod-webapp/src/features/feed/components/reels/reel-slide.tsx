@@ -1,5 +1,6 @@
 'use client';
 
+import { useCommentsPrefetch, useSharePrefetch } from '../../hooks/use-feed-prefetch';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 
@@ -185,6 +186,8 @@ function ReelRail({
   const isSaved = useFeedStore((state) => !!state.saved[reel.id]);
   const toggleSave = useFeedStore((state) => state.toggleSave);
   const open = useFeedUi((state) => state.open);
+  const commentsIntent = useCommentsPrefetch(reel.id);
+  const shareIntent = useSharePrefetch();
   const { isLiked, count } = likeState(likes, reel.id, reel.likeCount, reel.isLikedByYou ?? false);
   const { total } = useReelComments(reel, hasNoSampleComments);
   const author = feedPerson(reel.authorId);
@@ -198,6 +201,7 @@ function ReelRail({
         label={t('comments', { count: total })}
         hasPopup="dialog"
         onClick={onOpenComments}
+        intent={commentsIntent}
       />
       <RailButton
         icon="send"
@@ -205,6 +209,7 @@ function ReelRail({
         label={t('send', { count: reel.shareCount })}
         hasPopup="dialog"
         onClick={() => open({ kind: 'share', target: { type: 'reel', id: reel.id } })}
+        intent={shareIntent}
       />
       <RailButton
         icon={isSaved ? 'bookmark-filled' : 'bookmark'}

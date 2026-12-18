@@ -41,8 +41,23 @@ export const studyTimeKey = (time: StudyTime): string =>
   `${time.date}|${time.slot}|${time.start}|${time.end}`;
 
 /** 24-hour "18:00" in a time zone (the reader’s when left out); shown with formatClock. */
+/**
+ * Formatters are slow to build and a profile shows dozens of times, so each kind is built once
+ * per locale and time zone and kept.
+ */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  const known = formatters.get(key);
+  if (known) return known;
+  const made = new Intl.DateTimeFormat(locale, options);
+  formatters.set(key, made);
+  return made;
+}
+
 function clockOf(iso: string, locale: string, timeZone: string | undefined): string {
-  return new Intl.DateTimeFormat(locale, {
+  return formatterFor(locale, {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -51,15 +66,15 @@ function clockOf(iso: string, locale: string, timeZone: string | undefined): str
 }
 
 function partsOf(date: Date, locale: string, timeZone: string) {
-  const day = new Intl.DateTimeFormat(locale, {
+  const day = formatterFor(locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     timeZone,
   }).format(date);
-  const weekdayLabel = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone }).format(date);
-  const english = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone }).format(date);
-  const isoDate = new Intl.DateTimeFormat('en-CA', {
+  const weekdayLabel = formatterFor(locale, { weekday: 'short', timeZone }).format(date);
+  const english = formatterFor('en-GB', { weekday: 'short', timeZone }).format(date);
+  const isoDate = formatterFor('en-CA', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

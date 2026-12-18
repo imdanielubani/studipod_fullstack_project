@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PrefetchLink } from './prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -89,7 +89,7 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
 
         <RefreshButton />
 
-        <Link
+        <PrefetchLink
           href={SHELL_ROUTES.messages}
           aria-label={
             hasUnreadMessages
@@ -100,7 +100,7 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
         >
           <ShellIcon name="message" size={20} />
           {hasUnreadMessages ? <UnreadDot /> : null}
-        </Link>
+        </PrefetchLink>
 
         <div className="relative">
           <button

@@ -644,7 +644,7 @@ describe('Discover', () => {
       'Why you match',
       'Stats',
     ]) {
-      expect(within(dialog).getByRole('region', { name: section })).toBeTruthy();
+      expect(await within(dialog).findByRole('region', { name: section })).toBeTruthy();
     }
     // The exams you share, highlighted under the name.
     const shared = within(dialog).getByRole('list', { name: 'You both prepare for' });
@@ -660,7 +660,7 @@ describe('Discover', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
-    const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
+    const section = await within(dialog).findByRole('region', { name: 'I’m available to study' });
     // Their two study evenings (14 and 16 Sep 2027, 6:00 PM to 9:00 PM London time).
     const week = within(section).getByRole('list', { name: 'Usual week' });
     expect(within(week).getAllByText('6:00 PM to 9:00 PM')).toHaveLength(2);
@@ -676,7 +676,7 @@ describe('Discover', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
-    const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
+    const section = await within(dialog).findByRole('region', { name: 'I’m available to study' });
 
     // The weekday lines and the "Next times" pills under the week strip.
     expect(within(section).getAllByText(/^6:00 PM to 9:00 PM/).length).toBeGreaterThanOrEqual(3);
@@ -697,7 +697,7 @@ describe('Discover', () => {
     };
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
-    const section = within(dialog).getByRole('region', { name: 'I’m available to study' });
+    const section = await within(dialog).findByRole('region', { name: 'I’m available to study' });
     expect(within(section).getByText('Ifeoma keeps their study times private.')).toBeTruthy();
     expect(within(section).queryByRole('table')).toBeNull();
     expect(within(section).queryByRole('list')).toBeNull();
@@ -707,7 +707,9 @@ describe('Discover', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'View Ifeoma Nwosu’s profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ifeoma Nwosu' });
-    expect(within(dialog).getByRole('heading', { name: 'I’m available to study' })).toBeTruthy();
+    expect(
+      await within(dialog).findByRole('heading', { name: 'I’m available to study' }),
+    ).toBeTruthy();
     expect(within(dialog).queryByText(/exam days/i)).toBeNull();
     const profile = JSON.stringify(messages.Partners.profile);
     expect(profile).not.toMatch(/exam days/i);
@@ -1084,7 +1086,7 @@ describe('My partners', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Ben Turner' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'View profile' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ben Turner' });
-    const exams = within(dialog).getByRole('list', { name: 'Ben’s exams' });
+    const exams = await within(dialog).findByRole('list', { name: 'Ben’s exams' });
     expect(within(exams).getByText(/you both prepare for it/)).toBeTruthy();
     expect(
       within(dialog).getByText('Ticked exams are ones you’re both preparing for.'),

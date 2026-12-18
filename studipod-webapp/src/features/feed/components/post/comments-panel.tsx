@@ -1,5 +1,6 @@
 'use client';
 
+import { Deferred } from '@/components/ui/deferred';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -44,6 +45,11 @@ type CommentsPanelProps = {
    */
   floatArea?: VisibleArea | null;
   className?: string;
+  /**
+   * The sheet's own list follows a frame after the sheet, so its slide starts at once (the
+   * sheet keeps its height, so nothing moves).
+   */
+  isListDeferred?: boolean;
 };
 
 /** Top-level comments as you see them: yours added, deleted, reported or blocked ones gone. */
@@ -106,6 +112,7 @@ export function CommentsPanel({
   hasQuickEmoji,
   isSheet = false,
   floatArea = null,
+  isListDeferred = false,
   className,
 }: CommentsPanelProps) {
   const t = useTranslations('Feed.Comments');
@@ -200,7 +207,7 @@ export function CommentsPanel({
           </header>
         ) : null}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-          {body}
+          {isListDeferred ? <Deferred>{body}</Deferred> : body}
         </div>
         {post.areCommentsOff ? null : (
           <CommentComposer

@@ -10,6 +10,7 @@ import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigatio
 import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
+import { replaceUrlInPlace } from '@/hooks/use-route-search-params';
 
 import {
   PARTNERS_ERROR_CODES,
@@ -138,7 +139,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
   const changeTab = (next: PartnersTab) => {
     setTab(next);
     const search = next === 'discover' ? '' : `?tab=${next}`;
-    window.history.replaceState(null, '', `${SHELL_ROUTES.partners}${search}`);
+    replaceUrlInPlace(`${SHELL_ROUTES.partners}${search}`);
   };
 
   const focusTab = (value: PartnersTab) =>

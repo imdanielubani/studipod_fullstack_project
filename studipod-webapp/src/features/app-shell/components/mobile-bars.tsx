@@ -1,7 +1,7 @@
 'use client';
 
+import { PrefetchLink } from './prefetch-link';
 import Image from 'next/image';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -93,7 +93,7 @@ export function MobileTopBar(props: MobileTopBarProps) {
   const { data, onOpenAccount } = props;
   return (
     <header className="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-surface px-4 md:hidden">
-      <Link
+      <PrefetchLink
         href={SHELL_ROUTES.home}
         aria-label={t('homeLink')}
         className="relative size-8 shrink-0 overflow-hidden rounded-lg border border-line bg-surface focus-visible:shadow-focus focus-visible:outline-none"
@@ -106,12 +106,16 @@ export function MobileTopBar(props: MobileTopBarProps) {
           unoptimized
           className="absolute inset-y-[17.5%] left-1/2 h-[65%] w-auto -translate-x-1/2 object-contain"
         />
-      </Link>
+      </PrefetchLink>
       <p className="ml-3 min-w-0 flex-1 truncate text-h4 font-semibold text-fg">{props.title}</p>
-      <Link href={SHELL_ROUTES.search} aria-label={t('MobileBar.search')} className={BAR_BUTTON}>
+      <PrefetchLink
+        href={SHELL_ROUTES.search}
+        aria-label={t('MobileBar.search')}
+        className={BAR_BUTTON}
+      >
         <ShellIcon name="search" size={22} />
-      </Link>
-      <Link
+      </PrefetchLink>
+      <PrefetchLink
         href={SHELL_ROUTES.notifications}
         aria-label={
           data.hasUnreadNotifications ? t('TopBar.notificationsUnread') : t('TopBar.notifications')
@@ -125,7 +129,7 @@ export function MobileTopBar(props: MobileTopBarProps) {
             className="absolute top-[10px] left-[26px] size-[9px] rounded-full border-2 border-surface bg-brand-accent"
           />
         ) : null}
-      </Link>
+      </PrefetchLink>
       <button
         data-account-trigger
         type="button"
@@ -219,7 +223,7 @@ function TabLink({ tab, isActive, count }: { tab: TabItem; isActive: boolean; co
   const t = useTranslations('Shell');
   const label = t(`TabBar.${tab.id}`);
   return (
-    <Link
+    <PrefetchLink
       href={tab.href}
       aria-current={isActive ? 'page' : undefined}
       aria-label={count > 0 ? t('Nav.withCount', { label, count }) : undefined}
@@ -236,6 +240,6 @@ function TabLink({ tab, isActive, count }: { tab: TabItem; isActive: boolean; co
         </span>
       ) : null}
       <span className={tabLabelClass(isActive)}>{label}</span>
-    </Link>
+    </PrefetchLink>
   );
 }

@@ -2,6 +2,7 @@
 
 import {
   keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQueries,
@@ -61,13 +62,17 @@ function useTellFeedAboutBlock() {
 }
 
 /** Exams, filter options, the rules from the admin dashboard and this week's allowance. */
-export function usePartnersOverview() {
-  return useQuery({
+export function partnersOverviewOptions() {
+  return queryOptions({
     queryKey: partnersKeys.overview,
     queryFn: async () => (await api()).overview(),
     staleTime: STALE_MS,
     retry: 1,
   });
+}
+
+export function usePartnersOverview() {
+  return useQuery(partnersOverviewOptions());
 }
 
 /** Discover, a page at a time ("Show more"); the previous list stays while the next loads. */
@@ -107,9 +112,9 @@ export function useDiscoverCount(query: DiscoverQuery | null) {
   });
 }
 
-/** A candidate's full profile, fetched when the popup opens. */
-export function useCandidateProfile(id: string | null) {
-  return useQuery({
+/** A candidate's full profile, fetched when the popup opens (or its trigger is touched). */
+export function candidateProfileOptions(id: string | null) {
+  return queryOptions({
     queryKey: partnersKeys.profile(id ?? ''),
     queryFn: async () => (await api()).profile(id ?? ''),
     staleTime: STALE_MS,
@@ -118,9 +123,13 @@ export function useCandidateProfile(id: string | null) {
   });
 }
 
+export function useCandidateProfile(id: string | null) {
+  return useQuery(candidateProfileOptions(id));
+}
+
 /** Your own study times to suggest to someone, fetched when the Connect popup opens. */
-export function useSuggestableTimes(id: string | null) {
-  return useQuery({
+export function suggestableTimesOptions(id: string | null) {
+  return queryOptions({
     queryKey: partnersKeys.times(id ?? ''),
     queryFn: async () => (await api()).suggestableTimes(id ?? ''),
     staleTime: STALE_MS,
@@ -129,8 +138,12 @@ export function useSuggestableTimes(id: string | null) {
   });
 }
 
-export function usePartnerRequests() {
-  return useQuery({
+export function useSuggestableTimes(id: string | null) {
+  return useQuery(suggestableTimesOptions(id));
+}
+
+export function partnerRequestsOptions() {
+  return queryOptions({
     queryKey: partnersKeys.requests,
     queryFn: async () => (await api()).listRequests(),
     staleTime: STALE_MS,
@@ -138,13 +151,21 @@ export function usePartnerRequests() {
   });
 }
 
-export function usePartnersList() {
-  return useQuery({
+export function usePartnerRequests() {
+  return useQuery(partnerRequestsOptions());
+}
+
+export function partnersListOptions() {
+  return queryOptions({
     queryKey: partnersKeys.list,
     queryFn: async () => (await api()).listPartners(),
     staleTime: STALE_MS,
     retry: 1,
   });
+}
+
+export function usePartnersList() {
+  return useQuery(partnersListOptions());
 }
 
 export function useBlockedUsers() {

@@ -1,5 +1,6 @@
 'use client';
 
+import { Deferred } from '@/components/ui/deferred';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
@@ -142,6 +143,15 @@ type Recipient = { id: string; label: string; detail: string; avatar: ReactNode 
 
 const OVERLINE =
   'px-2 pt-2 pb-1 text-caption font-medium tracking-wide text-fg-secondary uppercase max-md:sr-only';
+
+/** A recipient row is at least 56px; the list scrolls past six of them. */
+const ROW_HEIGHT = 58;
+const ROWS_IN_VIEW = 6;
+
+/** About as tall as the rows will be, for the frame before they are drawn. */
+function rowsHeight(count: number): number {
+  return Math.min(count, ROWS_IN_VIEW) * ROW_HEIGHT;
+}
 
 function ShareForm({
   target,
@@ -337,40 +347,51 @@ function ShareForm({
             {query.trim() ? t('noResults', { query: query.trim() }) : t('noPartners')}
           </p>
         ) : null}
-        {partners.length > 0 ? (
-          <>
-            <h3 className={OVERLINE}>{t('partners')}</h3>
-            <ul className="flex flex-col gap-0.5">
-              {partners.map((row) => (
-                <RecipientRow
-                  key={row.id}
-                  label={row.label}
-                  detail={row.detail}
-                  avatar={row.avatar}
-                  isChecked={picked.has(row.id)}
-                  onToggle={() => toggle(row.id)}
-                />
-              ))}
-            </ul>
-          </>
-        ) : null}
-        {groups.length > 0 ? (
-          <>
-            <h3 className={OVERLINE}>{t('groups')}</h3>
-            <ul className="flex flex-col gap-0.5">
-              {groups.map((row) => (
-                <RecipientRow
-                  key={row.id}
-                  label={row.label}
-                  detail={row.detail}
-                  avatar={row.avatar}
-                  isChecked={picked.has(row.id)}
-                  onToggle={() => toggle(row.id)}
-                />
-              ))}
-            </ul>
-          </>
-        ) : null}
+        {/* A long list of chats follows a frame after the popup, so its motion starts at once. */}
+        <Deferred
+          fallback={
+            <div
+              aria-hidden
+              className="shrink-0"
+              style={{ height: rowsHeight(partners.length + groups.length) }}
+            />
+          }
+        >
+          {partners.length > 0 ? (
+            <>
+              <h3 className={OVERLINE}>{t('partners')}</h3>
+              <ul className="flex flex-col gap-0.5">
+                {partners.map((row) => (
+                  <RecipientRow
+                    key={row.id}
+                    label={row.label}
+                    detail={row.detail}
+                    avatar={row.avatar}
+                    isChecked={picked.has(row.id)}
+                    onToggle={() => toggle(row.id)}
+                  />
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {groups.length > 0 ? (
+            <>
+              <h3 className={OVERLINE}>{t('groups')}</h3>
+              <ul className="flex flex-col gap-0.5">
+                {groups.map((row) => (
+                  <RecipientRow
+                    key={row.id}
+                    label={row.label}
+                    detail={row.detail}
+                    avatar={row.avatar}
+                    isChecked={picked.has(row.id)}
+                    onToggle={() => toggle(row.id)}
+                  />
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </Deferred>
       </div>
 
       <label htmlFor={messageId} className="sr-only">

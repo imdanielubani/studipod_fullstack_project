@@ -1,6 +1,7 @@
 'use client';
 
-import Link from 'next/link';
+import { Deferred } from '@/components/ui/deferred';
+import { PrefetchLink } from '@/features/app-shell/components/prefetch-link';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
@@ -53,14 +54,14 @@ function PersonAction({ person }: { person: FeedPerson }) {
   if (person.relationship === 'you') return null;
   if (person.relationship === 'partner') {
     return (
-      <Link
+      <PrefetchLink
         href={SHELL_ROUTES.messages}
         onClick={() => closeOverlay({ isFinal: true })}
         aria-label={t('messageName', { name: person.name })}
         className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'w-[92px]')}
       >
         {t('message')}
-      </Link>
+      </PrefetchLink>
     );
   }
   if (isRequested || person.relationship === 'requested') {
@@ -104,13 +105,13 @@ function LikerRow({ person }: { person: FeedPerson }) {
         {isYou ? (
           <span className="truncate text-body-md font-medium text-fg">{t('you')}</span>
         ) : (
-          <Link
+          <PrefetchLink
             href={profileHref(person.id)}
             onClick={() => closeOverlay({ isFinal: true })}
             className="w-fit truncate rounded-sm text-body-md font-medium text-fg hover:underline focus-visible:shadow-focus focus-visible:outline-none"
           >
             {person.name}
-          </Link>
+          </PrefetchLink>
         )}
         <span className="truncate text-caption text-fg-secondary">{detail}</span>
       </div>
@@ -133,6 +134,11 @@ function useLiveLikers(post: FeedPost, isLiked: boolean, blocked: Readonly<Recor
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
   };
+}
+
+/** Rows are at least 56px with 4px between; the list scrolls past 440px. */
+function rowsHeight(count: number): number {
+  return Math.min(count * 60 - 4, 440);
 }
 
 function LikedByContent({ post, titleId }: { post: FeedPost; titleId: string }) {
@@ -177,11 +183,18 @@ function LikedByContent({ post, titleId }: { post: FeedPost; titleId: string }) 
           <p className="text-body-sm text-fg-secondary">{t('emptyBody')}</p>
         </div>
       ) : (
-        <ul className="-mx-1 flex max-h-[min(440px,60dvh)] flex-col gap-1 overflow-y-auto px-1">
-          {shown.map((person) => (
-            <LikerRow key={person.id} person={person} />
-          ))}
-        </ul>
+        // The rows follow a frame after the popup (in a space as tall), so it opens at once.
+        <Deferred
+          fallback={
+            <div aria-hidden className="shrink-0" style={{ height: rowsHeight(shown.length) }} />
+          }
+        >
+          <ul className="-mx-1 flex max-h-[min(440px,60dvh)] flex-col gap-1 overflow-y-auto px-1">
+            {shown.map((person) => (
+              <LikerRow key={person.id} person={person} />
+            ))}
+          </ul>
+        </Deferred>
       )}
       {hidden > 0 ? (
         <button

@@ -1,5 +1,6 @@
 'use client';
 
+import { Deferred } from '@/components/ui/deferred';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
@@ -357,18 +358,21 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
           />
         }
       />
-      <DiscardDialog
-        open={isDiscardOpen}
-        title={t('discardTitle')}
-        body={t('discardBody')}
-        keepLabel={t('keep')}
-        discardLabel={t('discard')}
-        onKeep={() => setIsDiscardOpen(false)}
-        onDiscard={() => {
-          setIsDiscardOpen(false);
-          onClose();
-        }}
-      />
+      {/* Closed popups mount a frame after the composer, so it opens at once. */}
+      <Deferred>
+        <DiscardDialog
+          open={isDiscardOpen}
+          title={t('discardTitle')}
+          body={t('discardBody')}
+          keepLabel={t('keep')}
+          discardLabel={t('discard')}
+          onKeep={() => setIsDiscardOpen(false)}
+          onDiscard={() => {
+            setIsDiscardOpen(false);
+            onClose();
+          }}
+        />
+      </Deferred>
     </ComposerDialog>
   );
 }
