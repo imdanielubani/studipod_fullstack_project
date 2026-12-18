@@ -13,6 +13,7 @@ import { AudiencePicker } from './audience-picker';
 import { IconButton, PHONE_BAR } from './composer-frame';
 import { CAPTION_MAX, formatDuration, type AudienceChoice } from './composer-model';
 import type { ReelDraft } from './reel-draft';
+import { FinishingBar } from './finishing-bar';
 import { CoverPicker, ReelPreview, type CoverStill } from './reel-media';
 import { TrimSlider } from './trim-slider';
 
@@ -24,6 +25,8 @@ type ReelDetailsStepProps = {
   isSharing: boolean;
   /** 0 to 100 while the video uploads (with the API); null otherwise. */
   uploadProgress?: number | null;
+  /** The video is sent; the server is checking it and the reel is being shared. */
+  isUploadFinishing?: boolean;
   onBack: () => void;
   onRequestClose: () => void;
   /** Cancel: stops an upload in progress, otherwise the same as closing. */
@@ -88,7 +91,8 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
         />
       </header>
 
-      {uploadProgress !== null ? (
+      {uploadProgress !== null && props.isUploadFinishing ? <FinishingProgress /> : null}
+      {uploadProgress !== null && !props.isUploadFinishing ? (
         <UploadProgress percent={uploadProgress} onCancel={props.onCancel} />
       ) : null}
       <div className="grid gap-6 px-6 max-md:grid-cols-[108px_1fr] max-md:gap-3 max-md:px-4 max-md:pt-2 md:grid-cols-[300px_1fr]">
@@ -193,6 +197,23 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
  * The video on its way: "Uploading your reel 45%" with a bar that fills. Phones (no Cancel
  * in a footer) get Cancel upload beside it.
  */
+/** After 100%: the server checks the video and shares the reel; no percentage to show. */
+function FinishingProgress() {
+  const t = useTranslations('Feed.ReelComposer');
+  return (
+    <div className="flex animate-enter flex-col gap-1.5 px-6 pb-4 max-md:px-4 max-md:pt-2">
+      <p aria-live="polite" className="text-body-sm text-fg-secondary">
+        {t('finishing')}
+      </p>
+      <FinishingBar
+        label={t('finishingLabel')}
+        trackClassName="bg-subtle"
+        fillClassName="bg-action-primary"
+      />
+    </div>
+  );
+}
+
 function UploadProgress({ percent, onCancel }: { percent: number; onCancel?: () => void }) {
   const t = useTranslations('Feed.ReelComposer');
   return (

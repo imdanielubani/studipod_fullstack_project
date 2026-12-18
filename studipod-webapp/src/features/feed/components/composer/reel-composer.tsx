@@ -99,6 +99,8 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  /** The video is sent; the server is checking it and the reel is being shared. */
+  const [isUploadFinishing, setIsUploadFinishing] = useState(false);
   const isLive = isFeedLive();
   const myExams = useMyExams();
   const refreshFeed = useRefreshAfterShare();
@@ -196,6 +198,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
     const controller = new AbortController();
     upload.current = controller;
     setUploadProgress(0);
+    setIsUploadFinishing(false);
     try {
       const cover = stills[draft.coverIndex]?.src ?? '';
       const poster = cover.startsWith('data:') ? (dataUrlToBlob(cover) ?? undefined) : undefined;
@@ -206,25 +209,33 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
         ...(poster ? { poster } : {}),
         signal: controller.signal,
         onProgress: (percent) => {
-          if (!controller.signal.aborted) setUploadProgress(percent);
+          if (controller.signal.aborted) return;
+          setIsUploadFinishing(false);
+          setUploadProgress(percent);
+        },
+        onSent: () => {
+          if (!controller.signal.aborted) setIsUploadFinishing(true);
         },
       });
       // Cancelled just as it finished: the reel is not shared.
       if (controller.signal.aborted) return;
       if (upload.current === controller) upload.current = null;
       setUploadProgress(100);
+      setIsUploadFinishing(true);
       const post = await shareReel(draft, uploadId, myExams);
       useFeedStore.getState().addPost(post);
       announce(post.id);
       refreshFeed();
       setIsSharing(false);
       setUploadProgress(null);
+      setIsUploadFinishing(false);
       onClose();
     } catch (error: unknown) {
       // Cancelled or closed: Cancel already put things back, and there is nothing to say.
       if (isAbort(error) || controller.signal.aborted) return;
       setIsSharing(false);
       setUploadProgress(null);
+      setIsUploadFinishing(false);
       failed(
         isApiError(error) && error.status >= 400 && error.status < 500
           ? error.message
@@ -275,6 +286,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
     controller.abort();
     setIsSharing(false);
     setUploadProgress(null);
+    setIsUploadFinishing(false);
     const src = draft.video?.isObjectUrl ? draft.video.src : null;
     if (src) {
       URL.revokeObjectURL(src);
@@ -334,6 +346,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
           frames={frames}
           isSharing={isSharing}
           uploadProgress={uploadProgress}
+          isUploadFinishing={isUploadFinishing}
           onBack={() => setStep(isTabletUp ? 'choose' : 'edit')}
           onRequestClose={requestClose}
           onCancel={cancel}

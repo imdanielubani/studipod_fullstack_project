@@ -46,6 +46,7 @@ export type PostDraftAction =
   | { type: 'tick'; step: number }
   | { type: 'fail'; id: string }
   | { type: 'progress'; id: string; progress: number }
+  | { type: 'sent'; id: string }
   | { type: 'uploaded'; id: string; uploadId: string }
   | { type: 'tooBig'; id: string }
   | { type: 'retry'; id: string }
@@ -128,13 +129,26 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
     case 'fail':
       return {
         ...draft,
-        media: update(draft.media, action.id, (item) => ({ ...item, status: 'failed' })),
+        media: update(draft.media, action.id, (item) => ({
+          ...item,
+          status: 'failed',
+          isFinishing: false,
+        })),
       };
     case 'progress':
       return {
         ...draft,
         media: update(draft.media, action.id, (item) =>
-          item.status === 'uploading' ? { ...item, progress: action.progress } : item,
+          item.status === 'uploading'
+            ? { ...item, progress: action.progress, isFinishing: false }
+            : item,
+        ),
+      };
+    case 'sent':
+      return {
+        ...draft,
+        media: update(draft.media, action.id, (item) =>
+          item.status === 'uploading' ? { ...item, progress: 100, isFinishing: true } : item,
         ),
       };
     case 'uploaded':
@@ -144,13 +158,18 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
           ...item,
           status: 'ready',
           progress: 100,
+          isFinishing: false,
           uploadId: action.uploadId,
         })),
       };
     case 'tooBig':
       return {
         ...draft,
-        media: update(draft.media, action.id, (item) => ({ ...item, status: 'tooBig' })),
+        media: update(draft.media, action.id, (item) => ({
+          ...item,
+          status: 'tooBig',
+          isFinishing: false,
+        })),
       };
     case 'retry':
       return {
@@ -159,6 +178,7 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
           ...item,
           status: 'uploading',
           progress: 0,
+          isFinishing: false,
         })),
       };
     case 'notice':

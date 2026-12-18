@@ -17,6 +17,7 @@ export const FEED_ERROR_CODES = {
   fileUnsupported: 'feed.file_unsupported',
   videoTooLong: 'feed.video_too_long',
   uploadNotFound: 'feed.upload_not_found',
+  tooManyUploads: 'feed.too_many_uploads',
 } as const;
 
 export const API_AUDIENCES = ['exam', 'partners', 'everyone'] as const;
@@ -194,6 +195,12 @@ export type UploadOptions = {
   signal?: AbortSignal;
   /** Videos: the cover still. */
   poster?: Blob;
+  /**
+   * Called once every byte is sent and the server is checking and saving the file, so the
+   * screen can say "Finishing" instead of sitting at 100%. A later onProgress means it
+   * started again (the second way of sending).
+   */
+  onSent?: () => void;
 };
 
 export type FeedApi = {

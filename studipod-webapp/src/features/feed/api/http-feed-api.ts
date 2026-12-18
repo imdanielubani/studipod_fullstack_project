@@ -17,6 +17,7 @@ import {
   type FeedApi,
   type UploadOptions,
 } from './contract';
+import { canGoDirect, putToStorage, uploadVideoDirect, type DirectTicket } from './direct-upload';
 
 /** Feed routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
 export const FEED_ENDPOINTS = {
@@ -24,6 +25,8 @@ export const FEED_ENDPOINTS = {
   newCount: '/feed/new',
   status: '/feed/status',
   uploads: '/feed/uploads',
+  directUploads: '/feed/uploads/direct',
+  completeDirectUpload: (id: string) => `/feed/uploads/direct/${encodeURIComponent(id)}/complete`,
   posts: '/feed/posts',
   reels: '/feed/reels',
   partnerReels: '/feed/reels/partners',
@@ -135,6 +138,16 @@ const uploadSchema = z.object({
   sizeBytes: count,
 }) satisfies z.ZodType<ApiUpload>;
 
+const directTicketSchema = z.object({
+  id: z.string().min(1),
+  uploadUrl: z.url({ protocol: /^https?$/ }),
+  contentType: z.string().min(1),
+  expiresAt: isoDate,
+}) satisfies z.ZodType<DirectTicket>;
+
+/** Checking a video already in storage reads a little of it; allow more than 15 seconds. */
+const COMPLETE_TIMEOUT_MS = 60_000;
+
 const statusSchema = z.object({
   canPost: z.boolean(),
   reason: z.enum(['emailNotVerified', 'paused']).nullable(),
@@ -190,6 +203,8 @@ function sendWithProgress(
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) options.onProgress?.(event.loaded / event.total);
     };
+    // Every byte is sent; the server now checks and saves the file.
+    request.upload.onload = () => options.onSent?.();
     const fail = (code: string, message: string) =>
       reject(new ApiError({ status: 0, code, message, requestId }));
     request.onerror = () => fail(CLIENT_ERROR_CODES.network, 'Could not reach the server.');
@@ -244,6 +259,29 @@ export function createHttpFeedApi(baseUrl: string): FeedApi {
     await call(path, null, { method, ...(body === undefined ? {} : { body }) });
   };
 
+  /** POST /feed/uploads: the file through the API, with its progress. */
+  const uploadThroughServer = async (
+    file: Blob,
+    name: string,
+    options: UploadOptions,
+  ): Promise<ApiUpload> => {
+    const form = new FormData();
+    form.append('file', file, name);
+    if (options.poster) form.append('poster', options.poster, 'cover.jpg');
+    try {
+      return await sendWithProgress(
+        baseUrl,
+        form,
+        useSessionStore.getState().session?.accessToken,
+        options,
+      );
+    } catch (error: unknown) {
+      if (!isApiError(error) || error.status !== 401) throw error;
+      const session = await renewSession(baseUrl);
+      return sendWithProgress(baseUrl, form, session.accessToken, options);
+    }
+  };
+
   return {
     home: (cursor) => call(`${FEED_ENDPOINTS.home}${cursorQuery(cursor)}`, pageSchema),
     newCount: (since) =>
@@ -274,22 +312,40 @@ export function createHttpFeedApi(baseUrl: string): FeedApi {
         `${FEED_ENDPOINTS.connections(personId)}?kind=${kind}&page=${page}`,
         z.object({ items: z.array(personSchema), total: count, page: count, pageSize: count }),
       ),
-    upload: async (file, name, options = {}) => {
-      const form = new FormData();
-      form.append('file', file, name);
-      if (options.poster) form.append('poster', options.poster, 'cover.jpg');
-      try {
-        return await sendWithProgress(
-          baseUrl,
-          form,
-          useSessionStore.getState().session?.accessToken,
-          options,
-        );
-      } catch (error: unknown) {
-        if (!isApiError(error) || error.status !== 401) throw error;
-        const session = await renewSession(baseUrl);
-        return sendWithProgress(baseUrl, form, session.accessToken, options);
-      }
+    upload: (file, name, options = {}) => {
+      const throughServer = () => uploadThroughServer(file, name, options);
+      if (!canGoDirect(file)) return throughServer();
+      return uploadVideoDirect(file, name, options, {
+        start: (input, signal) =>
+          withAccessToken(baseUrl, (accessToken) =>
+            apiRequest(baseUrl, FEED_ENDPOINTS.directUploads, {
+              method: 'POST',
+              body: input,
+              schema: directTicketSchema,
+              accessToken,
+              ...(signal ? { signal } : {}),
+            }),
+          ),
+        put: putToStorage,
+        complete: (id, poster, signal) => {
+          let body: FormData | undefined;
+          if (poster) {
+            body = new FormData();
+            body.append('poster', poster, 'cover.jpg');
+          }
+          return withAccessToken(baseUrl, (accessToken) =>
+            apiRequest(baseUrl, FEED_ENDPOINTS.completeDirectUpload(id), {
+              method: 'POST',
+              ...(body ? { body } : {}),
+              schema: uploadSchema,
+              accessToken,
+              timeoutMs: COMPLETE_TIMEOUT_MS,
+              ...(signal ? { signal } : {}),
+            }),
+          );
+        },
+        throughServer,
+      });
     },
     createPost: (input) => call(FEED_ENDPOINTS.posts, postSchema, { method: 'POST', body: input }),
     createReel: (input) => call(FEED_ENDPOINTS.reels, postSchema, { method: 'POST', body: input }),

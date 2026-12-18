@@ -16,7 +16,7 @@ export const REEL_MAX_SECONDS = 90;
 export const REEL_MIN_SECONDS = 1;
 
 const MB = 1024 * 1024;
-export const PHOTO_MAX_BYTES = 10 * MB;
+export const PHOTO_MAX_BYTES = 50 * MB;
 export const VIDEO_MAX_BYTES = 100 * MB;
 
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -49,6 +49,8 @@ export type DraftMedia = {
   status: DraftMediaStatus;
   /** 0 to 100 while uploading. */
   progress: number;
+  /** Uploading, with every byte sent: the server is checking and saving it ("Finishing"). */
+  isFinishing?: boolean;
   /** Made with `URL.createObjectURL`, so it must be revoked when no longer shown. */
   isObjectUrl: boolean;
   /** Natural width / height, once known (for "Original"). */

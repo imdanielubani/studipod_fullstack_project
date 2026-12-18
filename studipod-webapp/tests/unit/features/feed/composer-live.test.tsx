@@ -118,6 +118,30 @@ describe('Composer with the API', () => {
     });
   });
 
+  it('shows Finishing once every byte is sent, until the server answers', async () => {
+    let finish: (value: { id: string }) => void = () => undefined;
+    let sent: UploadOptions['onSent'];
+    api.upload.mockImplementation((_file: Blob, _name: string, options: UploadOptions) => {
+      sent = options.onSent;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    const { result } = renderHook(() => usePostDraft(EMPTY_POST_DRAFT));
+    act(() => {
+      result.current.addFiles([photo()]);
+    });
+    await waitFor(() => expect(sent).toBeTypeOf('function'));
+    act(() => sent?.());
+    expect(result.current.draft.media[0]).toMatchObject({
+      status: 'uploading',
+      progress: 100,
+      isFinishing: true,
+    });
+    await act(async () => finish({ id: 'upload-1' }));
+    expect(result.current.draft.media[0]).toMatchObject({ status: 'ready', isFinishing: false });
+  });
+
   it('marks a refused file too big, another failure failed, and Retry sends it again', async () => {
     api.upload.mockRejectedValueOnce(
       new ApiError({ status: 413, code: 'feed.file_too_large', message: 'Too large' }),

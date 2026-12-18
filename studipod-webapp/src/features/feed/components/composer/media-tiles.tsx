@@ -8,6 +8,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import type { DraftMedia } from './composer-model';
 import { TILE_DRAG_TYPE } from './file-picker';
+import { FinishingBar } from './finishing-bar';
 
 /** A photo or a video's still, drawn from this device (next/image can't load object URLs). */
 export function MediaThumb({
@@ -110,6 +111,8 @@ export function MediaTile({
     label = t('videoTile', { index: number, duration: item.duration ?? '0:00' });
   if (item.status === 'failed') label = t('retry', { kind: item.kind, index: number });
   if (item.status === 'uploading') label = t('uploading', { kind: item.kind, index: number });
+  if (item.status === 'uploading' && item.isFinishing)
+    label = t('finishingTile', { kind: item.kind, index: number });
 
   const onDragOver = (event: DragEvent) => {
     if (!Array.from(event.dataTransfer.types).includes(TILE_DRAG_TYPE)) return;
@@ -146,7 +149,13 @@ export function MediaTile({
       >
         <MediaThumb item={item} onRatio={item.ratio ? undefined : onRatio} />
         {item.kind === 'video' ? <DurationBadge duration={item.duration} /> : null}
-        {item.status === 'uploading' ? <UploadOverlay progress={item.progress} /> : null}
+        {item.status === 'uploading' ? (
+          item.isFinishing ? (
+            <FinishingOverlay label={t('finishing')} />
+          ) : (
+            <UploadOverlay progress={item.progress} />
+          )
+        ) : null}
         {item.status === 'failed' ? (
           <span className="absolute inset-0 grid place-items-center bg-black/55 text-white">
             <span className="flex flex-col items-center gap-1 text-caption font-medium">
@@ -173,6 +182,18 @@ export function MediaTile({
         </button>
       ) : null}
     </li>
+  );
+}
+
+/** Sent, and the server is checking and saving it: no percentage, a moving bar. */
+function FinishingOverlay({ label }: { label: string }) {
+  return (
+    <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 px-3 text-white">
+      <span aria-live="polite" className="animate-enter text-body-sm font-semibold">
+        {label}
+      </span>
+      <FinishingBar label={label} trackClassName="bg-white/30" fillClassName="bg-white" />
+    </span>
   );
 }
 

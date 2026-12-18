@@ -74,6 +74,7 @@ function useLiveUploads(
         src: item.src,
         signal: controller.signal,
         onProgress: (progress) => dispatch({ type: 'progress', id: item.id, progress }),
+        onSent: () => dispatch({ type: 'sent', id: item.id }),
       })
         .then((uploadId) => dispatch({ type: 'uploaded', id: item.id, uploadId }))
         .catch((error: unknown) => {

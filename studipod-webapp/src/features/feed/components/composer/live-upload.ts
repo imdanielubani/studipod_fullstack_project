@@ -1,12 +1,16 @@
 import { getFeedApi, FEED_ERROR_CODES } from '../../api';
 import { isApiError } from '@/lib/api/api-error';
 
+import { shrinkPhoto, shrinkPoster } from '../../lib/photo-shrink';
+
 import type { DraftMediaStatus, MediaKind } from './composer-model';
 import { readVideo } from './video-frames';
 
 /**
- * Real uploads for New post and New reel (POST /v1/feed/uploads): each file goes on its own
- * with its progress, so a tile can show it and Retry can send it again.
+ * Real uploads for New post and New reel: each file goes on its own with its progress, so a
+ * tile can show it and Retry can send it again. Photos and cover stills are made smaller on
+ * this device first (lib/photo-shrink); videos go straight to storage when they can (see
+ * api/direct-upload).
  */
 
 /** A JPEG data URL (a still drawn on this device) as a file to send. */
@@ -37,17 +41,23 @@ export type UploadInput = {
   poster?: Blob;
   /** 0 to 100. */
   onProgress: (percent: number) => void;
+  /** Every byte is sent; the server is checking and saving it. */
+  onSent?: () => void;
   signal: AbortSignal;
 };
 
 /** Sends one file; resolves with the API's upload id. */
 export async function uploadFile(input: UploadInput): Promise<string> {
-  const poster =
+  const still =
     input.kind === 'video' ? (input.poster ?? (await firstFrame(input.src))) : undefined;
-  const upload = await getFeedApi().upload(input.file, input.file.name, {
+  const poster = still ? await shrinkPoster(still) : undefined;
+  const file = input.kind === 'photo' ? await shrinkPhoto(input.file) : input.file;
+  if (input.signal.aborted) throw new DOMException('The upload was cancelled.', 'AbortError');
+  const upload = await getFeedApi().upload(file, file.name, {
     signal: input.signal,
     ...(poster ? { poster } : {}),
     onProgress: (fraction) => input.onProgress(Math.min(99, Math.round(fraction * 100))),
+    ...(input.onSent ? { onSent: input.onSent } : {}),
   });
   return upload.id;
 }
