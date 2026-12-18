@@ -149,7 +149,7 @@ describe('Blocked users', () => {
 
   it('shows the empty state', () => {
     renderWithIntl(<BlockedUsers preview="empty" />);
-    expect(screen.getByText('You haven’t blocked anyone')).toBeTruthy();
+    expect(screen.getByText('No one blocked')).toBeTruthy();
   });
 });
 

@@ -453,8 +453,8 @@
     "Blocked": {
       "title": "Blocked users",
       "subtitle": "Blocked people can’t find you, message you or send you requests. They aren’t told. The StudiPod team is let know so they can check for problems.",
-      "emptyTitle": "You haven’t blocked anyone",
-      "emptyBody": "You can block someone from their profile, a message or a session.",
+      "emptyTitle": "No one blocked",
+      "emptyBody": "People you block can’t see your profile or message you. They aren’t told.",
       "blockedOn": "Blocked {date} · {source}",
       "sources": {
         "partners": "from Find partners",
