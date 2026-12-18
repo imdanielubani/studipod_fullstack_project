@@ -2,11 +2,13 @@
 
 import type { Route } from 'next';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { LOGIN_REASONS, ROUTES } from '@/constants/routes';
 import { SplashView } from '@/features/splash/components/splash-view';
 import { useLaunchStatus } from '@/features/splash/hooks/use-launch-status';
+import { hasLaunched, markLaunched } from '@/features/splash/lib/launch-memory';
 import { useSessionStore } from '@/stores/session-store';
 
 import { checkSession } from '../api/check-session';
@@ -35,9 +37,10 @@ function currentPath(pathname: string): string {
  * Guards the signed-in pages (app, onboarding, verify email).
  * - Session in memory: the page shows straight away, and the session is renewed a minute
  *   before its access token expires.
- * - None yet (a reload or a link opened directly): the splash shows while the session is
- *   restored from the HttpOnly cookie, retrying network problems; signed out goes to Log in
- *   and comes back here afterwards.
+ * - None yet (a reload or a link opened directly): the session is restored from the HttpOnly
+ *   cookie, retrying network problems; signed out goes to Log in and comes back here
+ *   afterwards. The splash shows only when the app opens: a reload of a tab that already
+ *   opened restores quietly (the splash still shows a slow or missing connection).
  * - The session ends while here: expired goes to Log in with "You’ve been logged out";
  *   logging out is left to the log-out flow, which already navigates.
  */
@@ -59,6 +62,9 @@ export function SessionGate({ children }: { children: ReactNode }) {
   }, [session, endReason, pathname, router]);
 
   useSessionRenewal(session);
+  useEffect(() => {
+    if (session) markLaunched();
+  }, [session]);
 
   if (session) return <>{children}</>;
   // Leaving for Log in: show nothing rather than a page without its candidate.
@@ -68,14 +74,33 @@ export function SessionGate({ children }: { children: ReactNode }) {
   );
 }
 
-/** The splash while the session is restored; the store is filled when one is found. */
+const noSubscription = () => () => {};
+
+/**
+ * Whether the app already opened in this tab. The server can't know, so the first render
+ * is the quiet surface and the splash takes over straight after on a first open.
+ */
+function useHasLaunched(): boolean {
+  return useSyncExternalStore(noSubscription, hasLaunched, () => true);
+}
+
+/** While the session is restored; the store is filled when one is found. */
 function SessionCheck({ onSignedOut }: { onSignedOut: () => void }) {
+  const t = useTranslations('Common');
+  const isReopen = useHasLaunched();
   const { phase, retry } = useLaunchStatus({
     checkSession,
     onResolved: (session) => {
       if (!session) onSignedOut();
     },
   });
+  if (isReopen && (phase === 'launch' || phase === 'loading')) {
+    return (
+      <div role="status" className="min-h-dvh bg-canvas">
+        <span className="sr-only">{t('loading')}</span>
+      </div>
+    );
+  }
   return <SplashView phase={phase} year={new Date().getFullYear()} onRetry={retry} />;
 }
 

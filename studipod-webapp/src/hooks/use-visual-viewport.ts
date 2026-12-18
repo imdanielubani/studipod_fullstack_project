@@ -114,3 +114,42 @@ export function useFloatAboveKeyboard(area: VisibleArea | null, gap = 0) {
       : undefined;
   return { isFloating: area !== null, spacerRef, style };
 }
+
+type PinnedBox = { left: number; width: number; height: number };
+
+/**
+ * Keeps a bar (a reply field) on top of the on-screen keyboard while everything else stays
+ * where it was, behind the keyboard. For a layer moved down by `area.top` (so it doesn't
+ * shift when the page scrolls to the field): the bar's `top` is measured from that layer.
+ * The spacer keeps the bar's place so nothing above it moves; `pad` is the dark margin
+ * around the bar while it rides on the keyboard.
+ */
+export function usePinAboveKeyboard(area: VisibleArea | null, pad = 12) {
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<PinnedBox | null>(null);
+
+  useLayoutEffect(() => {
+    const spacer = spacerRef.current;
+    if (!area || !spacer) return;
+    const rect = spacer.getBoundingClientRect();
+    setBox((current) =>
+      current?.left === rect.left && current.width === rect.width && current.height === rect.height
+        ? current
+        : { left: rect.left, width: rect.width, height: rect.height },
+    );
+  }, [area]);
+
+  if (!area || !box) return { spacerRef, spacerStyle: undefined, style: undefined };
+  const spacerStyle: CSSProperties = { height: box.height };
+  const style: CSSProperties = {
+    position: 'fixed',
+    zIndex: 30,
+    top: area.height,
+    left: box.left - pad,
+    width: box.width + pad * 2,
+    padding: pad,
+    transform: 'translateY(-100%)',
+    background: 'linear-gradient(to top, rgb(0 0 0 / 0.65), rgb(0 0 0 / 0.35))',
+  };
+  return { spacerRef, spacerStyle, style };
+}

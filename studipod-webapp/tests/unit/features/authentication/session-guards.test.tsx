@@ -55,6 +55,7 @@ beforeEach(() => {
   checkSession.mockReset();
   refresh.mockReset();
   useSessionStore.setState({ session: null, endReason: null, endings: 0 });
+  window.sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -106,6 +107,49 @@ describe('SessionGate', () => {
     );
     expect(await screen.findByText('Inbox')).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('shows the splash while restoring on the first open in a tab', () => {
+    checkSession.mockImplementation(() => new Promise(() => {}));
+    renderWithIntl(
+      <SessionGate>
+        <p>Inbox</p>
+      </SessionGate>,
+    );
+    expect(screen.getByText('Practise for your exam with the right partner.')).toBeTruthy();
+  });
+
+  it('restores quietly, without the splash, on a reload of a tab that already opened', async () => {
+    window.sessionStorage.setItem('studipod.app.launched', '1');
+    let finish: (session: Session) => void = () => {};
+    checkSession.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = (session) => {
+            useSessionStore.getState().setSession(session);
+            resolve(session);
+          };
+        }),
+    );
+    renderWithIntl(
+      <SessionGate>
+        <p>Inbox</p>
+      </SessionGate>,
+    );
+    expect(screen.queryByText('Practise for your exam with the right partner.')).toBeNull();
+    expect(screen.getByRole('status')).toBeTruthy();
+    act(() => finish(SESSION));
+    expect(await screen.findByText('Inbox')).toBeTruthy();
+  });
+
+  it('remembers the tab has opened once a session shows the page', () => {
+    useSessionStore.setState({ session: SESSION });
+    renderWithIntl(
+      <SessionGate>
+        <p>Inbox</p>
+      </SessionGate>,
+    );
+    expect(window.sessionStorage.getItem('studipod.app.launched')).toBe('1');
   });
 
   it('says the session expired when it ends while the page is open', async () => {

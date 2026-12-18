@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { useVisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
@@ -85,6 +86,8 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
   const [optionsReel, setOptionsReel] = useState<FeedReel | null>(null);
   const [isHintOn, setIsHintOn] = useState(true);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  // Typing a reply: the reel stays put behind the keyboard and only the reply bar rides on it.
+  const keyboardArea = useVisibleArea(isReplying);
 
   useEffect(() => {
     if (currentId) markReelSeen(currentId);
@@ -172,14 +175,15 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
 
   return (
     <ReelsScreen label={t('title')} onKeyDown={onKeyDown}>
-      <header className="absolute inset-x-0 top-0 z-10 flex h-16 items-center px-6 md:h-20">
+      {/* Taps pass through the bar to the reel's own controls under it (⋯, pause, sound on phones). */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-16 items-center px-6 md:h-20">
         <h1 className="sr-only md:not-sr-only md:text-body-md md:font-semibold md:text-white">
           {t('title')}
         </h1>
         <ScreenButton
           label={t('close')}
           onClick={close}
-          className="ml-auto hidden size-10 bg-white/10 hover:bg-white/15 md:grid"
+          className="pointer-events-auto ml-auto hidden size-10 bg-white/10 hover:bg-white/15 md:grid"
         >
           <ShellIcon name="x" size={20} />
         </ScreenButton>
@@ -191,6 +195,7 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
         onClick={(event) => {
           if (isBackdropClick(event)) close();
         }}
+        style={keyboardArea ? { transform: `translateY(${keyboardArea.top}px)` } : undefined}
         className="flex h-full items-center justify-center gap-4 md:px-6 md:py-[100px] lg:gap-6 lg:py-10"
       >
         <PreviewCard group={previousGroup} onOpen={() => goToGroup(position.group - 1)} />
@@ -214,6 +219,7 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
           onClose={close}
           onOptions={setOptionsReel}
           onReplyFocusChange={setIsReplying}
+          keyboardArea={keyboardArea}
           hintName={isHintOn && nextGroup ? nextGroup.person.name : null}
           className="h-full w-full md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-128px)]"
         />

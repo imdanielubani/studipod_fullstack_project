@@ -128,7 +128,7 @@ export class CandidateSessionService {
 
   /**
    * Exchanges a refresh token for a new access token and rotates it. Used by the
-   * webapp on every start (the splash screen). A token that was already rotated,
+   * webapp on every start or reload to restore the session. A token already rotated,
    * outside a short grace window, was copied: the whole session is revoked.
    */
   async refresh(rawToken: string | undefined): Promise<IssuedCandidateSession> {

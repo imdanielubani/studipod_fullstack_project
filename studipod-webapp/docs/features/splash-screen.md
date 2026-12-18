@@ -5,7 +5,19 @@ Design: `09 · Splash Screen` (four desktop and four mobile frames). Code:
 
 ## When it shows
 
-The splash shows **on every open**, both in a browser tab and in the installed app.
+The splash shows **only when the app opens**, both in a browser tab and in the installed app.
+
+It does not show again while the app stays open in that tab or window:
+
+- Moving between pages never reloads the app, so the splash never appears on a page change.
+- A reload, or a link typed into the same tab, restores the session quietly on a plain
+  page while `POST /auth/refresh` answers. The splash still steps in if the connection
+  is slow or missing, so those states stay reachable.
+- A new tab, a new window or a fresh start of the installed app is a new open and shows it.
+
+The tab remembers it has opened with a yes/no flag in sessionStorage
+(`studipod.app.launched`, `src/features/splash/lib/launch-memory.ts`). Nothing about the
+account is stored there; the session itself stays in the HttpOnly refresh cookie.
 
 - **Installed app.** The manifest `start_url` is `/`, which is the splash route. The
   manifest `background_color` is the same brand dark (`#172554`), so the operating

@@ -7,6 +7,8 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
+import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { usePinAboveKeyboard, type VisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { likeState, useFeedStore } from '../../lib/feed-store';
@@ -33,6 +35,8 @@ type PartnerReelCardProps = {
   onClose: () => void;
   onOptions: (reel: FeedReel) => void;
   onReplyFocusChange: (isFocused: boolean) => void;
+  /** What the on-screen keyboard leaves visible while a reply is typed (phones and tablets). */
+  keyboardArea: VisibleArea | null;
   /** The next partner's name for the phone hint, while it shows. */
   hintName: string | null;
   className?: string;
@@ -58,6 +62,7 @@ export function PartnerReelCard({
   onClose,
   onOptions,
   onReplyFocusChange,
+  keyboardArea,
   hintName,
   className,
 }: PartnerReelCardProps) {
@@ -220,7 +225,12 @@ export function PartnerReelCard({
           className={cn('text-body-sm md:text-[13px] md:leading-[18px]', SHADOW)}
         />
         {isOwn ? null : (
-          <ReplyRow reel={reel} name={person.name} onFocusChange={onReplyFocusChange} />
+          <ReplyRow
+            reel={reel}
+            name={person.name}
+            keyboardArea={keyboardArea}
+            onFocusChange={onReplyFocusChange}
+          />
         )}
       </div>
     </article>
@@ -231,12 +241,21 @@ export function PartnerReelCard({
 function ReplyRow({
   reel,
   name,
+  keyboardArea,
   onFocusChange,
 }: {
   reel: FeedReel;
   name: string;
+  keyboardArea: VisibleArea | null;
   onFocusChange: (isFocused: boolean) => void;
 }) {
+  // The bar spans the screen on phones (the row sits 16px in) and the card on wider screens.
+  const isWide = useMediaQuery(TABLET_UP);
+  const {
+    spacerRef,
+    spacerStyle,
+    style: pinStyle,
+  } = usePinAboveKeyboard(keyboardArea, isWide ? 12 : 16);
   const t = useTranslations('Feed.PartnerReels');
   const tReels = useTranslations('Feed.Reels');
   const id = useId();
@@ -259,66 +278,68 @@ function ReplyRow({
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex items-center gap-2">
-      <label htmlFor={id} className="sr-only">
-        {t('replyTo', { name })}
-      </label>
-      <input
-        id={id}
-        value={text}
-        maxLength={1000}
-        onChange={(event) => setText(event.target.value)}
-        onFocus={() => onFocusChange(true)}
-        onBlur={() => onFocusChange(false)}
-        placeholder={t('replyTo', { name })}
-        autoComplete="off"
-        enterKeyHint="send"
-        className="h-11 min-w-0 flex-1 rounded-full border border-white/60 bg-black/10 px-4 text-body-sm text-white placeholder:text-white/85 focus:border-white focus:outline-none md:h-10 md:text-[13px]"
-      />
-      {text.trim() ? (
-        <button
-          type="submit"
-          className={cn(
-            'h-10 animate-fade-in rounded-full px-2 text-body-sm font-medium text-white',
-            ON_DARK_FOCUS,
-          )}
-        >
-          {t('sendReply')}
-        </button>
-      ) : (
-        <>
+    <div ref={spacerRef} style={spacerStyle}>
+      <form onSubmit={onSubmit} style={pinStyle} className="flex items-center gap-2">
+        <label htmlFor={id} className="sr-only">
+          {t('replyTo', { name })}
+        </label>
+        <input
+          id={id}
+          value={text}
+          maxLength={1000}
+          onChange={(event) => setText(event.target.value)}
+          onFocus={() => onFocusChange(true)}
+          onBlur={() => onFocusChange(false)}
+          placeholder={t('replyTo', { name })}
+          autoComplete="off"
+          enterKeyHint="send"
+          className="h-11 min-w-0 flex-1 rounded-full border border-white/60 bg-black/10 px-4 text-body-sm text-white placeholder:text-white/85 focus:border-white focus:outline-none md:h-10 md:text-[13px]"
+        />
+        {text.trim() ? (
           <button
-            type="button"
-            aria-pressed={isLiked}
-            aria-label={isLiked ? tReels('unlike') : tReels('like')}
-            onClick={() => {
-              setPresses((value) => value + 1);
-              toggleLike(reel.id, isLiked);
-            }}
-            className={PLAIN_CONTROL}
+            type="submit"
+            className={cn(
+              'h-10 animate-fade-in rounded-full px-2 text-body-sm font-medium text-white',
+              ON_DARK_FOCUS,
+            )}
           >
-            <span
-              key={presses}
-              className={cn('inline-flex', presses > 0 && isLiked && 'animate-like-pop')}
+            {t('sendReply')}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-pressed={isLiked}
+              aria-label={isLiked ? tReels('unlike') : tReels('like')}
+              onClick={() => {
+                setPresses((value) => value + 1);
+                toggleLike(reel.id, isLiked);
+              }}
+              className={PLAIN_CONTROL}
             >
-              <ShellIcon
-                name={isLiked ? 'heart-filled' : 'heart'}
-                size={22}
-                className={isLiked ? 'text-[#f43f5e]' : 'text-white'}
-              />
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-label={t('share')}
-            aria-haspopup="dialog"
-            onClick={() => open({ kind: 'share', target: { type: 'reel', id: reel.id } })}
-            className={PLAIN_CONTROL}
-          >
-            <ShellIcon name="send" size={22} />
-          </button>
-        </>
-      )}
-    </form>
+              <span
+                key={presses}
+                className={cn('inline-flex', presses > 0 && isLiked && 'animate-like-pop')}
+              >
+                <ShellIcon
+                  name={isLiked ? 'heart-filled' : 'heart'}
+                  size={22}
+                  className={isLiked ? 'text-[#f43f5e]' : 'text-white'}
+                />
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-label={t('share')}
+              aria-haspopup="dialog"
+              onClick={() => open({ kind: 'share', target: { type: 'reel', id: reel.id } })}
+              className={PLAIN_CONTROL}
+            >
+              <ShellIcon name="send" size={22} />
+            </button>
+          </>
+        )}
+      </form>
+    </div>
   );
 }

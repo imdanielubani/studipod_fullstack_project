@@ -222,7 +222,7 @@ export class CandidateAuthController {
   @ApiOperation({
     summary: 'Restore the session from the refresh cookie (app start)',
     description:
-      'Called by the webapp splash screen on every start, and before the access token expires. Rotates the `studipod_refresh` cookie (HttpOnly, SameSite=Strict, path /api/v1/auth). A session ends after 30 days without a refresh, or when the browser closes if "Keep me logged in" was off. Presenting an already-rotated cookie ends the session (token theft). A server error keeps the cookie so the webapp can retry. Send with `credentials: include`. No request body.',
+      'Called by the webapp on every start or reload to restore the session (the splash screen shows only on the first open in a tab; reloads restore quietly), and before the access token expires. Rotates the `studipod_refresh` cookie (HttpOnly, SameSite=Strict, path /api/v1/auth). A session ends after 30 days without a refresh, or when the browser closes if "Keep me logged in" was off. Presenting an already-rotated cookie ends the session (token theft). A server error keeps the cookie so the webapp can retry. Send with `credentials: include`. No request body.',
   })
   @ApiDataResponse(
     HttpStatus.OK,

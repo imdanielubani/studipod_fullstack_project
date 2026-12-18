@@ -8,6 +8,7 @@ import { checkSession, type CheckSession } from '@/features/authentication/api/c
 import type { Session } from '@/features/authentication/api/contract';
 
 import { useLaunchStatus } from '../hooks/use-launch-status';
+import { markLaunched } from '../lib/launch-memory';
 import { SplashView } from './splash-view';
 
 type SplashScreenProps = {
@@ -34,6 +35,7 @@ export function SplashScreen({ year, check = checkSession }: SplashScreenProps) 
 
   useEffect(() => {
     if (session === PENDING || !isLogoShown) return;
+    markLaunched();
     router.replace(session ? afterLogInPath(session.candidate, null) : ROUTES.login);
   }, [session, isLogoShown, router]);
 

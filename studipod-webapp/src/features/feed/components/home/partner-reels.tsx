@@ -8,7 +8,7 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
-import { FEED_ROUTES, partnerReelsHref } from '../../lib/feed-routes';
+import { partnerReelsHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { FEED_REELS, feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
@@ -120,8 +120,8 @@ type PartnerReelsProps = {
 /**
  * Partner reels (design "Feed / Partner reels"): Your reel, then each partner's latest reel,
  * new ones first with a blue outline. The row scrolls sideways and snaps to each card; every
- * card is a real link or button, so Tab walks along it. Phones show the title and the line
- * under it only; "4 new" and "Watch all reels" join them from tablet up.
+ * card is a real link or button, so Tab walks along it. The title and the line under it head
+ * the row on every screen.
  */
 export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: PartnerReelsProps) {
   const t = useTranslations('Feed.Home.reels');
@@ -147,17 +147,6 @@ export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: 
         >
           {t('title')}
         </h2>
-        {unseen.length > 0 ? (
-          <span className="text-caption text-fg-secondary max-md:hidden">
-            {t('newCount', { count: unseen.length })}
-          </span>
-        ) : null}
-        <Link
-          href={FEED_ROUTES.partnerReels}
-          className="rounded-sm text-[13px] leading-[18px] font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:hidden"
-        >
-          {t('watchAll')}
-        </Link>
       </div>
       <p className="px-4 text-caption text-fg-secondary md:px-0">{t('description')}</p>
       <ul

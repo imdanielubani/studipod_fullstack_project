@@ -4,8 +4,6 @@
     "back": "Back to home",
     "reels": {
       "title": "Partner reels",
-      "newCount": "{count} new",
-      "watchAll": "Watch all reels",
       "description": "Short videos from your study partners. A blue outline means something new. Tap a card to watch, then swipe to the next partner.",
       "yourReel": "Your reel",
       "yourReelLabel": "Create your reel",
