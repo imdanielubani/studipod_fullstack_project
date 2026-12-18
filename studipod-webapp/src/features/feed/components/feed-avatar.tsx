@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+
 import { cn } from '@/lib/utilities/cn';
 
 import type { FeedPerson, FeedTone } from '../lib/types';
@@ -37,13 +41,36 @@ const SIZES = {
 export type FeedAvatarSize = keyof typeof SIZES;
 
 type FeedAvatarProps = {
-  person: Pick<FeedPerson, 'initials' | 'tone'>;
+  person: Pick<FeedPerson, 'initials' | 'tone'> & { photoUrl?: string | null };
   size: FeedAvatarSize;
   className?: string;
 };
 
-/** Round initials avatar. Decorative: the person's name is always beside it or on its control. */
+/**
+ * Round avatar: their profile photo, or their initials when they have none or it fails to
+ * load. Decorative: the person's name is always beside it or on its control.
+ */
 export function FeedAvatar({ person, size, className }: FeedAvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const photoUrl = person.photoUrl ?? null;
+  if (photoUrl && photoUrl !== failedUrl) {
+    return (
+      // A photo from the public storage bucket, already sized by the backend.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photoUrl}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        onError={() => setFailedUrl(photoUrl)}
+        className={cn(
+          'inline-block shrink-0 rounded-full bg-subtle object-cover',
+          SIZES[size],
+          className,
+        )}
+      />
+    );
+  }
   return (
     <span
       aria-hidden

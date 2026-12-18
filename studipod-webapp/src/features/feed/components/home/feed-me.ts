@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { useOwnPhoto } from '@/features/settings/hooks/use-own-profile';
 import { useSessionStore } from '@/stores/session-store';
 
 import { isFeedLive } from '../../api';
@@ -43,16 +44,25 @@ export function sessionPerson(
  */
 export function useEnsureFeedMe(exam: string): void {
   const candidate = useSessionStore((state) => state.session?.candidate ?? null);
+  // Your own photo (Settings › Profile photo), so your avatar matches the sidebar's.
+  const { photoUrl } = useOwnPhoto();
   useEffect(() => {
     if (!isFeedLive() || !candidate) return;
     const known = useFeedCache.getState().people[ME_ID];
     const fromSession = sessionPerson(candidate, exam);
+    const photo = photoUrl ?? known?.photoUrl ?? null;
     useFeedCache.getState().remember({
       people: [
         known
-          ? { ...fromSession, ...known, name: fromSession.name, exam: known.exam || exam }
-          : fromSession,
+          ? {
+              ...fromSession,
+              ...known,
+              name: fromSession.name,
+              exam: known.exam || exam,
+              photoUrl: photo,
+            }
+          : { ...fromSession, photoUrl: photo },
       ],
     });
-  }, [candidate, exam]);
+  }, [candidate, exam, photoUrl]);
 }
