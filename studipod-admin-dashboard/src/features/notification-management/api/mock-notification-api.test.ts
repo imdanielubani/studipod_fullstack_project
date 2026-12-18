@@ -220,10 +220,15 @@ describe('createMockNotificationApi push setup and new messages', () => {
 });
 
 describe('createMockNotificationApi feed activity', () => {
-  it('lists likes, comments and replies in the Feed activity group, push and in-app only', async () => {
+  it('lists likes, comments, replies and comment likes in the Feed activity group, push and in-app only', async () => {
     for (const channel of ['push', 'inApp'] as const) {
       const keys = [];
-      for (const search of ['Like on your post', 'Comment on your post', 'Reply to your comment']) {
+      for (const search of [
+        'Like on your post',
+        'Comment on your post',
+        'Reply to your comment',
+        'Like on your comment',
+      ]) {
         const page = await api.listTemplates({ channel, search, page: 1 });
         keys.push(...page.items.map((row) => [row.key, row.group]));
       }
@@ -231,10 +236,19 @@ describe('createMockNotificationApi feed activity', () => {
         ['feed.like', 'feed'],
         ['feed.comment', 'feed'],
         ['feed.reply', 'feed'],
+        ['feed.comment-like', 'feed'],
       ]);
     }
     const email = await api.listTemplates({ channel: 'email', search: 'your post', page: 1 });
     expect(email.items).toHaveLength(0);
+    const commentLikes = await api.listTemplates({
+      channel: 'email',
+      search: 'your comment',
+      page: 1,
+    });
+    expect(commentLikes.items).toHaveLength(0);
+    const liked = await api.getTemplate('push', 'feed.comment-like');
+    expect(liked.fields.map((field) => field.key)).toContain('commentPreview');
     const detail = await api.getTemplate('inApp', 'feed.like');
     expect(detail.fields.map((field) => field.key)).toEqual(
       expect.arrayContaining(['partnerName', 'feedItem', 'postPreview']),

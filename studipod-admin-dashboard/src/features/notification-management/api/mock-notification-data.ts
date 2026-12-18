@@ -273,6 +273,17 @@ const EVENT_CATALOGUE: ReadonlyArray<CatalogueEntry> = [
     push: { title: '{{partnerName}} replied to your comment', body: '{{commentPreview}}' },
     inApp: { title: '{{partnerName}} replied to your comment', body: '{{commentPreview}}' },
   },
+  {
+    key: 'feed.comment-like',
+    group: 'feed',
+    name: 'Like on your comment',
+    sentWhen:
+      'Someone likes their comment or reply on a post or reel. One notice per comment each hour, each person once',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'feedItem', 'commentPreview', 'link'],
+    push: { title: '{{partnerName}} liked your comment', body: '{{commentPreview}}' },
+    inApp: { title: '{{partnerName}} liked your comment', body: '{{commentPreview}}' },
+  },
 ];
 
 /** Scheduled reminders and digests (scheduled-notification-catalogue.ts in the backend). */
