@@ -197,6 +197,33 @@ describe('Reels page', () => {
     expect(within(panel).queryByText('This is really helpful, thank you.')).toBeNull();
   });
 
+  it('shrinks the reel above the comments sheet, with quick emoji in the sheet', () => {
+    vi.useFakeTimers();
+    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Comments, 14 comments' })[0]!);
+    const panel = screen.getByRole('region', { name: 'Comments' });
+    const field = within(panel).getByLabelText('Add a comment for Priya Shah') as HTMLInputElement;
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add fire' }));
+    expect(field.value).toBe('🔥');
+    // The bar under the reel gives way to the sheet's own field.
+    expect(screen.getAllByLabelText('Add a comment for Priya Shah')).toHaveLength(1);
+
+    // Tapping the small reel closes the comments.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the reel' }));
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByRole('region', { name: 'Comments' })).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('closes Reels when the dark background is clicked, not the reel', () => {
+    renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
+    const slide = screen.getAllByRole('region', { name: /Reel 1 of/ })[0]!;
+    fireEvent.click(slide.querySelector('[data-viewer-content]')!);
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(slide);
+    expect(push).toHaveBeenCalledWith('/feed');
+  });
+
   it('reports a comment and copies its text', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     renderWithIntl(<ReelsPage tab="forYou" preview="default" />);

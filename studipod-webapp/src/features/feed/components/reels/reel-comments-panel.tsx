@@ -8,6 +8,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { feedPerson } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
+import { VIEWER_CONTENT } from '../backdrop-close';
 import { ReelComment } from './reel-comment';
 import { ReelCommentInput, type ReplyTarget } from './reel-comment-input';
 import type { ReelThread } from './reel-hooks';
@@ -27,9 +28,10 @@ type ReelCommentsPanelProps = {
 /**
  * Comments for a reel (design "Reel/Comments" Desktop, Tablet and Mobile). Desktop: a white
  * 460px panel beside the reel that fades and slides in 16px (200ms). Tablet and phone: a
- * sheet over the bottom of the reel that slides up on the drawer curve (280ms); the bar
- * under the reel is its comment field. Lists comments with replies, likes and a ⋯ menu, or
- * "No comments yet".
+ * sheet across the lower part of the screen that slides up on the drawer curve (280ms), with
+ * the reel shrunk above it, quick emoji and the comment field at its bottom; the keyboard
+ * pushes the whole sheet up. Lists comments with replies, likes and a ⋯ menu, or "No
+ * comments yet".
  */
 export function ReelCommentsPanel({
   reel,
@@ -51,10 +53,11 @@ export function ReelCommentsPanel({
 
   return (
     <section
+      {...VIEWER_CONTENT}
       aria-labelledby={titleId}
       className={cn(
-        'absolute inset-x-0 bottom-0 z-30 flex h-[min(393px,62%)] flex-col overflow-hidden rounded-t-3xl bg-surface text-fg shadow-elevation-xl md:h-[min(379px,55%)]',
-        'lg:static lg:z-auto lg:mb-[62px] lg:h-auto lg:w-[460px] lg:min-w-[320px] lg:shrink lg:rounded-2xl',
+        'relative z-30 flex h-[62%] max-h-[640px] min-h-[min(300px,100%)] shrink-0 flex-col overflow-hidden rounded-t-3xl bg-surface text-fg shadow-elevation-xl md:h-[58%]',
+        'lg:static lg:z-auto lg:mb-[62px] lg:h-auto lg:max-h-none lg:w-[460px] lg:min-w-[320px] lg:shrink lg:rounded-2xl',
         isClosing
           ? 'animate-out duration-200 ease-out fill-mode-forwards slide-out-to-bottom lg:duration-150 lg:fade-out-0 lg:slide-out-to-bottom-0 lg:slide-out-to-right-4'
           : 'animate-in ease-drawer animation-duration-280 slide-in-from-bottom lg:ease-out lg:animation-duration-200 lg:fade-in-0 lg:slide-in-from-bottom-0 lg:slide-in-from-right-4',
@@ -108,12 +111,7 @@ export function ReelCommentsPanel({
         )}
       </div>
 
-      <footer
-        className={cn(
-          'shrink-0 flex-col gap-2 border-t border-line px-4 py-3 lg:px-5 lg:py-3.5',
-          replyTarget ? 'flex' : 'hidden lg:flex',
-        )}
-      >
+      <footer className="flex shrink-0 flex-col gap-2 border-t border-line px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] lg:px-5 lg:py-3.5">
         {replyTarget ? (
           <p className="flex animate-fade-in items-center gap-1 text-caption">
             <span className="text-fg-secondary">{t('replyingTo')}</span>
@@ -129,10 +127,11 @@ export function ReelCommentsPanel({
           </p>
         ) : null}
         <ReelCommentInput
+          key={reel.id}
           reel={reel}
           replyTarget={replyTarget}
           onPosted={onCancelReply}
-          className="hidden lg:flex"
+          hasQuickEmoji
         />
       </footer>
     </section>

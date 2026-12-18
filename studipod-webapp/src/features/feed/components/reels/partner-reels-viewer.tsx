@@ -13,6 +13,7 @@ import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { ME_ID } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
+import { isBackdropClick } from '../backdrop-close';
 import { FeedAvatar } from '../feed-avatar';
 import { PartnerReelCard } from './partner-reel-card';
 import { ON_DARK_FOCUS, ScreenButton } from './reel-controls';
@@ -186,6 +187,10 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
       <div
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
+        // Tablet and desktop: clicking the dark space around the reel closes, like the X.
+        onClick={(event) => {
+          if (isBackdropClick(event)) close();
+        }}
         className="flex h-full items-center justify-center gap-4 md:px-6 md:py-[100px] lg:gap-6 lg:py-10"
       >
         <PreviewCard group={previousGroup} onOpen={() => goToGroup(position.group - 1)} />

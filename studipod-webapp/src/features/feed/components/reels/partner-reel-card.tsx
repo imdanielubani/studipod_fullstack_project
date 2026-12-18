@@ -14,6 +14,8 @@ import { profileHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { ME_ID } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
+import { VIEWER_CONTENT } from '../backdrop-close';
+import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
 import { ON_DARK_FOCUS, PauseGlyph, PlayGlyph, PLAIN_CONTROL, SoundButton } from './reel-controls';
 import { durationMs, type PartnerReelGroup } from './reel-data';
@@ -76,6 +78,7 @@ export function PartnerReelCard({
 
   return (
     <article
+      {...VIEWER_CONTENT}
       aria-label={t('progress', {
         index: reelIndex + 1,
         total: group.reels.length,
@@ -209,9 +212,12 @@ export function PartnerReelCard({
       ) : null}
 
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-[max(16px,env(safe-area-inset-bottom))] md:px-3 md:pb-3">
-        <p className={cn('text-body-sm md:text-[13px] md:leading-[18px]', SHADOW)}>
-          {reel.caption}
-        </p>
+        <ExpandableCaption
+          text={reel.caption}
+          lines={2}
+          isOnDark
+          className={cn('text-body-sm md:text-[13px] md:leading-[18px]', SHADOW)}
+        />
         {isOwn ? null : (
           <ReplyRow reel={reel} name={person.name} onFocusChange={onReplyFocusChange} />
         )}

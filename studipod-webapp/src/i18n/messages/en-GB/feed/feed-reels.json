@@ -18,8 +18,6 @@
     "requested": "Requested",
     "followName": "Follow {name}",
     "cancelRequest": "Cancel your request to {name}",
-    "more": "more",
-    "less": "less",
     "play": "Play reel",
     "pause": "Pause reel",
     "paused": "Paused",
@@ -97,6 +95,7 @@
     "minutesAgo": "{count, plural, one {# min ago} other {# mins ago}}",
     "hoursAgo": "{count, plural, one {an hour ago} other {# hours ago}}",
     "daysAgo": "{count, plural, one {a day ago} other {# days ago}}",
-    "weeksAgo": "{count, plural, one {a week ago} other {# weeks ago}}"
+    "weeksAgo": "{count, plural, one {a week ago} other {# weeks ago}}",
+    "backToReel": "Back to the reel"
   }
 }

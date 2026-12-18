@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
@@ -11,45 +11,39 @@ import { likeState, useFeedStore } from '../../lib/feed-store';
 import { profileHref } from '../../lib/feed-routes';
 import { feedPerson } from '../../lib/sample-feed';
 import type { FeedPost } from '../../lib/types';
+import { VIEWER_CONTENT } from '../backdrop-close';
+import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
 import { FollowLink } from './post-card';
 import { ActionButton, LikeButton } from './post-actions';
 import { closeOverlay } from './overlay-return';
 
-/** Captions longer than this fold to three lines on phones, with "more". */
-const LONG_CAPTION = 140;
-
 const RAIL_BUTTON = 'text-white';
-
-const CAPTION = 'block text-body-sm whitespace-pre-line text-white/90';
 
 type AuthorBlockProps = {
   post: FeedPost;
   /** From a profile the line shows their profession, not their exam. */
   isFromProfile?: boolean;
-  /** Folds long captions to three lines (phones). */
-  canFold?: boolean;
   onNavigate: () => void;
   /** Buttons at the right of the name row (Save and ⋯ on phones). */
   trailing?: ReactNode;
   className?: string;
 };
 
-/** "Chidi Okafor / Final FRCA · 2 hours ago" and the caption, over the dark viewer. */
+/**
+ * "Chidi Okafor / Final FRCA · 2 hours ago" and the caption over the dark viewer. A long
+ * caption shows three lines with "See more".
+ */
 export function AuthorBlock({
   post,
   isFromProfile,
-  canFold,
   onNavigate,
   trailing,
   className,
 }: AuthorBlockProps) {
   const t = useTranslations('Feed.Viewer');
-  const [isExpanded, setIsExpanded] = useState(false);
   const author = feedPerson(post.authorId);
   const href = profileHref(author.id);
-  const canFoldCaption = !!canFold && post.caption.length > LONG_CAPTION;
-  const isFolded = canFoldCaption && !isExpanded;
   const meta = isFromProfile
     ? t('metaProfession', { profession: author.profession, ago: post.ago })
     : t('metaExam', { exam: author.exam, ago: post.ago });
@@ -80,19 +74,13 @@ export function AuthorBlock({
         </div>
         {trailing}
       </div>
-      {post.caption && canFoldCaption ? (
-        // Long captions fold to three lines on phones; tapping the caption opens it.
-        <button
-          type="button"
-          aria-expanded={isExpanded}
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="cursor-pointer rounded-sm text-left focus-visible:shadow-focus focus-visible:outline-none"
-        >
-          <span className={cn(CAPTION, isFolded && 'line-clamp-3')}>{post.caption}</span>
-          <span className="sr-only">{isExpanded ? t('readLess') : t('readMore')}</span>
-        </button>
-      ) : post.caption ? (
-        <p className={CAPTION}>{post.caption}</p>
+      {post.caption ? (
+        <ExpandableCaption
+          text={post.caption}
+          isOnDark
+          className="text-body-sm"
+          textClassName="text-white/90"
+        />
       ) : null}
     </div>
   );
@@ -167,7 +155,10 @@ export function ViewerRail({
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
 
   return (
-    <div className={cn('flex flex-col items-center gap-[18px] lg:gap-5', className)}>
+    <div
+      {...VIEWER_CONTENT}
+      className={cn('flex flex-col items-center gap-[18px] lg:gap-5', className)}
+    >
       <LikeButton
         isLiked={isLiked}
         count={count}

@@ -8,6 +8,7 @@ import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import type { FeedPost } from '../../lib/types';
+import { ExpandableCaption } from '../expandable-caption';
 import { CommentsPanel, useCommentCount } from './comments-panel';
 import { openFresh } from './overlay-return';
 import { LikedByLine, PostHeader } from './post-card';
@@ -70,7 +71,7 @@ function PostDetail({ post }: { post: FeedPost }) {
       <div className="flex min-h-0 flex-col lg:border-l lg:border-line">
         <PostHeader post={post} />
         {post.caption ? (
-          <p className="px-4 pb-3 text-body-md whitespace-pre-line text-fg">{post.caption}</p>
+          <ExpandableCaption text={post.caption} className="px-4 pb-3 text-body-md text-fg" />
         ) : null}
         <div className="order-last lg:order-none">
           <PostActionsRow post={post} onComment={focusComment} />

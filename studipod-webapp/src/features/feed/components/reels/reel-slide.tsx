@@ -10,6 +10,7 @@ import { likeState, useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { feedPerson } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
+import { VIEWER_CONTENT } from '../backdrop-close';
 import { ReelCaption } from './reel-caption';
 import { PlayGlyph, RailButton, RailLike, SoundButton } from './reel-controls';
 import { durationMs } from './reel-data';
@@ -73,7 +74,10 @@ export function ReelSlide({
           aria-hidden
           className={cn('hidden w-12 shrink-0 lg:block', isCommentsOpen && 'lg:hidden')}
         />
-        <div className="relative h-full w-full overflow-hidden bg-[#1e293b] md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl">
+        <div
+          {...VIEWER_CONTENT}
+          className="relative h-full w-full overflow-hidden bg-[#1e293b] md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl"
+        >
           <Image
             src={reel.poster}
             alt={reel.alt}
@@ -173,7 +177,7 @@ function ReelRail({
   const author = feedPerson(reel.authorId);
 
   return (
-    <div className={cn('flex-col items-center gap-[18px] lg:gap-5', className)}>
+    <div {...VIEWER_CONTENT} className={cn('flex-col items-center gap-[18px] lg:gap-5', className)}>
       <RailLike isLiked={isLiked} count={count} onToggle={() => toggleLike(reel.id, isLiked)} />
       <RailButton
         icon="comment"

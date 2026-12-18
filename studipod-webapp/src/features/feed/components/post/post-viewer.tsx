@@ -8,6 +8,7 @@ import { cn } from '@/lib/utilities/cn';
 import { useFeedStore } from '../../lib/feed-store';
 import type { FeedOverlay } from '../../lib/feed-ui-store';
 import { feedPerson } from '../../lib/sample-feed';
+import { isBackdropClick, VIEWER_CONTENT } from '../backdrop-close';
 import { closeOverlay, useOverlaySnapshot } from './overlay-return';
 import { useFeedPost } from './post-lookup';
 import { PostUnavailable } from './post-unavailable';
@@ -18,8 +19,8 @@ type ViewerOverlay = Extract<FeedOverlay, { kind: 'viewer' }>;
 
 /**
  * The full-screen dark surface the viewer sits on (design "Overlay / Post viewer"). A native
- * modal <dialog>, so focus stays inside and Escape closes it; it fades in over 200ms and
- * out over 150ms.
+ * modal <dialog>, so focus stays inside and Escape closes it; on tablets and desktops a click
+ * on the background closes it too. It fades in over 200ms and out over 150ms.
  */
 function ViewerSurface({
   open,
@@ -72,6 +73,10 @@ function ViewerSurface({
         event.preventDefault();
         onDismiss();
       }}
+      // Tablet and desktop: clicking the dark space around the post closes it, like the X.
+      onClick={(event) => {
+        if (open && isBackdropClick(event)) onDismiss();
+      }}
       data-closing={isClosing || undefined}
       className={cn(
         'fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden p-0 text-white focus:outline-none',
@@ -97,7 +102,9 @@ function ViewerBody({ overlay }: { overlay: ViewerOverlay }) {
           label={t('close')}
           className="absolute top-4 left-4 lg:top-10 lg:right-16 lg:left-auto"
         />
-        <PostUnavailable onDark onBack={() => closeOverlay({ isFinal: true })} />
+        <div {...VIEWER_CONTENT}>
+          <PostUnavailable onDark onBack={() => closeOverlay({ isFinal: true })} />
+        </div>
       </div>
     );
   }

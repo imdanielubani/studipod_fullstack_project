@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
 
@@ -9,6 +9,7 @@ import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
+import { insertAtCursor, QuickEmojiRow } from '../quick-emoji-row';
 import { ON_DARK_FOCUS } from './reel-controls';
 import { replyKey } from './reel-data';
 
@@ -22,6 +23,8 @@ type ReelCommentInputProps = {
   onPosted: () => void;
   /** The bar under the reel on phones and tablets, over the dark screen. */
   isOnDark?: boolean;
+  /** The row of quick emoji over the field (the comments sheet on phones and tablets). */
+  hasQuickEmoji?: boolean;
   className?: string;
 };
 
@@ -47,10 +50,12 @@ export function ReelCommentInput({
   replyTarget,
   onPosted,
   isOnDark,
+  hasQuickEmoji,
   className,
 }: ReelCommentInputProps) {
   const t = useTranslations('Feed.ReelComments');
   const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const addComment = useFeedStore((state) => state.addComment);
   const author = feedPerson(reel.authorId);
@@ -74,13 +79,28 @@ export function ReelCommentInput({
     onPosted();
   };
 
-  return (
-    <form onSubmit={onSubmit} className={cn('flex items-center gap-3', className)}>
+  const addEmoji = (emoji: string) => {
+    const field = inputRef.current;
+    const next = insertAtCursor(text, emoji, field);
+    if (next.text.length > MAX_COMMENT_LENGTH) return;
+    setText(next.text);
+    requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(next.cursor, next.cursor);
+    });
+  };
+
+  const form = (
+    <form
+      onSubmit={onSubmit}
+      className={cn('flex items-center gap-3', !hasQuickEmoji && className)}
+    >
       <FeedAvatar person={feedPerson(ME_ID)} size={28} />
       <label htmlFor={id} className="sr-only">
         {placeholder}
       </label>
       <input
+        ref={inputRef}
         id={id}
         {...{ [COMMENT_INPUT_ATTRIBUTE]: '' }}
         value={text}
@@ -110,5 +130,14 @@ export function ReelCommentInput({
         {t('post')}
       </button>
     </form>
+  );
+
+  if (!hasQuickEmoji) return form;
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      {/* Desktop's side panel has room for the keyboard's own emoji; no quick row there. */}
+      <QuickEmojiRow onPick={addEmoji} className="lg:hidden" />
+      {form}
+    </div>
   );
 }

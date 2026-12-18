@@ -53,6 +53,8 @@ type FeedPostSlotProps = {
   isPriority?: boolean;
   /** Posts you shared during this visit rise in (8px over 240ms). */
   isNew?: boolean;
+  /** The Feed's posts in order, for the viewer to move through. */
+  sequence?: readonly string[];
 };
 
 /**
@@ -60,7 +62,7 @@ type FeedPostSlotProps = {
  * fades and shrinks away first, and Undo brings it back the same way). Your own post waiting
  * for review has the notice above it; one an admin removed shows a short card instead.
  */
-export function FeedPostSlot({ post, isPriority, isNew }: FeedPostSlotProps) {
+export function FeedPostSlot({ post, isPriority, isNew, sequence }: FeedPostSlotProps) {
   const isHidden = useFeedStore((state) => !!state.hidden[post.id]);
   const target = isHidden ? 'notice' : 'post';
   const [shown, setShown] = useState<'notice' | 'post'>(target);
@@ -94,7 +96,7 @@ export function FeedPostSlot({ post, isPriority, isNew }: FeedPostSlotProps) {
       ) : (
         <div key="post" className={cn('flex flex-col gap-2 md:gap-5', hasSwapped && 'animate-pop')}>
           {post.status === 'inReview' ? <ReviewNotice /> : null}
-          <PostCard post={post} isPriority={isPriority} />
+          <PostCard post={post} isPriority={isPriority} sequence={sequence} />
         </div>
       )}
     </div>

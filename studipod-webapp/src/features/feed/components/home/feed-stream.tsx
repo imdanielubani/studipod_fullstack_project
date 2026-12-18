@@ -61,6 +61,9 @@ export function FeedStream({ view, onPostingBlocked, onBackToTop }: FeedStreamPr
     blocked,
   });
 
+  // Opened from the Feed, the viewer moves through the Feed's posts in this order.
+  const sequence = posts.filter((post) => post.status !== 'removed').map((post) => post.id);
+
   const showNewPosts = () => {
     scrollFeedToTop();
     setHasShownNew(true);
@@ -80,7 +83,12 @@ export function FeedStream({ view, onPostingBlocked, onBackToTop }: FeedStreamPr
       <h2 className="sr-only">{t('posts')}</h2>
       {posts.map((post, index) => (
         <div key={post.id} className="contents">
-          <FeedPostSlot post={post} isPriority={index === 0} isNew={entering.has(post.id)} />
+          <FeedPostSlot
+            post={post}
+            isPriority={index === 0}
+            isNew={entering.has(post.id)}
+            sequence={sequence}
+          />
           {index === 0 ? (
             <div className="xl:hidden">
               <SuggestionsStrip />

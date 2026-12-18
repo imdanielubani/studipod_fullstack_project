@@ -7,7 +7,7 @@ import {
   PARTNER_REEL_EXTRAS,
   REEL_MORE_COMMENTS,
 } from '../../lib/sample-feed';
-import type { FeedComment, FeedPerson, FeedReel } from '../../lib/types';
+import type { FeedComment, FeedPerson, FeedPost, FeedReel } from '../../lib/types';
 
 /**
  * Reels page and Partner reels (design 20B · Feed, sections 2 and 3): which reels each list
@@ -84,6 +84,18 @@ export function reelsForTab(tab: ReelsTab): readonly FeedReel[] {
   return partnerReelGroups()
     .filter((group) => group.person.id !== ME_ID)
     .flatMap((group) => group.reels);
+}
+
+/**
+ * The reel a Feed post shows, when the post is a reel: the same person's reel with the same
+ * video, from either Reels list. Tapping it in the Feed opens Reels at that reel.
+ */
+export function reelForPost(post: FeedPost): FeedReel | undefined {
+  const media = post.media[0];
+  if (media?.kind !== 'video' || !media.isReel) return undefined;
+  return [...reelsForTab('partners'), ...reelsForTab('forYou')].find(
+    (reel) => reel.authorId === post.authorId && reel.poster === media.poster,
+  );
 }
 
 /**

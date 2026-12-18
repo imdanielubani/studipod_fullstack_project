@@ -8,6 +8,7 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { FEED_ROUTES } from '../../lib/feed-routes';
+import { VIEWER_CONTENT } from '../backdrop-close';
 import { ON_DARK_FOCUS, ScreenButton, SoundButton } from './reel-controls';
 import type { ReelsTab } from './reel-data';
 
@@ -24,6 +25,7 @@ type ReelsTopBarProps = {
   onClose: () => void;
   /** Sound sits in the bar on phones once reels are playing. */
   hasSound: boolean;
+  className?: string;
 };
 
 /**
@@ -31,7 +33,7 @@ type ReelsTopBarProps = {
  * tablets: Back on the left (phones also have sound on the right). Desktop: a close X on
  * the right. Over the reel on phones, above it on wider screens.
  */
-export function ReelsTopBar({ tab, panelId, onClose, hasSound }: ReelsTopBarProps) {
+export function ReelsTopBar({ tab, panelId, onClose, hasSound, className }: ReelsTopBarProps) {
   const t = useTranslations('Feed.Reels');
   const router = useRouter();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -50,7 +52,13 @@ export function ReelsTopBar({ tab, panelId, onClose, hasSound }: ReelsTopBarProp
   };
 
   return (
-    <header className="absolute inset-x-0 top-0 z-20 flex h-[62px] shrink-0 items-center px-2 md:relative lg:px-8">
+    <header
+      {...VIEWER_CONTENT}
+      className={cn(
+        'absolute inset-x-0 top-0 z-20 flex h-[62px] shrink-0 items-center px-2 md:relative lg:px-8',
+        className,
+      )}
+    >
       <ScreenButton label={t('back')} onClick={onClose} className="size-11 lg:hidden">
         <ShellIcon name="chev-left" size={24} />
       </ScreenButton>

@@ -47,7 +47,24 @@
     "onlyYou": "Only you for now",
     "inReviewBody": "Only you can see this post until it has been checked. This usually takes a few minutes.",
     "removed": "This post was removed",
-    "removedBody": "It goes against the community guidelines, so nobody else can see it.",
-    "readMore": "more"
+    "removedBody": "It goes against the community guidelines, so nobody else can see it."
+  },
+  "Caption": {
+    "seeMore": "See more",
+    "seeLess": "See less"
+  },
+  "QuickEmoji": {
+    "label": "Quick reactions",
+    "add": "Add {name}",
+    "names": {
+      "heart": "a red heart",
+      "raisedHands": "raised hands",
+      "fire": "fire",
+      "clap": "clapping hands",
+      "cry": "a crying face",
+      "heartEyes": "a face with heart eyes",
+      "wow": "a surprised face",
+      "laugh": "a laughing face"
+    }
   }
 }

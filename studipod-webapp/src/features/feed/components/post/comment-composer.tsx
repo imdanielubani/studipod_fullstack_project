@@ -9,6 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import { FeedAvatar } from '../feed-avatar';
+import { insertAtCursor, QuickEmojiRow } from '../quick-emoji-row';
 import { repliesKey } from './post-lookup';
 
 export type ReplyTarget = { commentId: string; name: string };
@@ -24,6 +25,8 @@ type CommentComposerProps = {
   onPosted?: (commentId: string, parentCommentId: string | null) => void;
   /** Dark field on the viewer's photo (tablet and phone); light everywhere else. */
   isOnDark?: boolean;
+  /** The row of quick emoji over the field (the comments sheet on phones and tablets). */
+  hasQuickEmoji?: boolean;
   className?: string;
 };
 
@@ -41,6 +44,7 @@ export function CommentComposer({
   onCancelReply,
   onPosted,
   isOnDark,
+  hasQuickEmoji,
   className,
 }: CommentComposerProps) {
   const t = useTranslations('Feed.Comments');
@@ -72,6 +76,17 @@ export function CommentComposer({
     onCancelReply?.();
   };
 
+  const addEmoji = (emoji: string) => {
+    const field = inputRef.current;
+    const next = insertAtCursor(text, emoji, field);
+    if (next.text.length > MAX_LENGTH) return;
+    setText(next.text);
+    requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(next.cursor, next.cursor);
+    });
+  };
+
   const placeholder = replyTo
     ? t('replyPlaceholder', { name: replyTo.name })
     : authorName
@@ -98,6 +113,7 @@ export function CommentComposer({
           </button>
         </p>
       ) : null}
+      {hasQuickEmoji ? <QuickEmojiRow onPick={addEmoji} /> : null}
       <div className="flex items-center gap-2.5">
         <FeedAvatar person={feedPerson(ME_ID)} size={28} />
         <label htmlFor={id} className="sr-only">

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
@@ -12,8 +13,11 @@ import { profileHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { Audience, FeedComment, FeedPerson, FeedPost } from '../../lib/types';
+import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
+import { reelForPost } from '../reels/reel-data';
 import { ActionButton, LikeButton } from './post-actions';
+import { targetPath } from './post-lookup';
 import { PostMedia } from './post-media';
 
 const AUDIENCE_ICON = {
@@ -267,17 +271,28 @@ type PostCardProps = {
   post: FeedPost;
   /** The first post loads its photo straight away. */
   isPriority?: boolean;
+  /**
+   * The posts listed with this one, in order (the Feed). Opened, the viewer swipes or
+   * scrolls through them.
+   */
+  sequence?: readonly string[];
   className?: string;
 };
 
 /**
  * Post card (design "Feed/Post card"): header, caption, photos or video, Like, Comment and
  * Share, who liked it, two comments with "View all", and a comment box. Phones: edge to
- * edge with no rounded corners; tablet and desktop: a 16px-radius card with a border.
+ * edge with no rounded corners; tablet and desktop: a 16px-radius card with a border. A long
+ * caption shows three lines with "See more". Tapping a reel opens it on the Reels page;
+ * tapping a photo or video opens the viewer, which then moves through the listed posts.
  */
-export function PostCard({ post, isPriority, className }: PostCardProps) {
+export function PostCard({ post, isPriority, sequence, className }: PostCardProps) {
   const t = useTranslations('Feed.PostCard');
-  const open = useFeedUi((state) => state.open);
+  const router = useRouter();
+  const openOverlay = useFeedUi((state) => state.open);
+  const reel = useMemo(() => reelForPost(post), [post]);
+  const openViewer = (showComments?: boolean) =>
+    openOverlay({ kind: 'viewer', postId: post.id, showComments, sequence });
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
@@ -303,13 +318,15 @@ export function PostCard({ post, isPriority, className }: PostCardProps) {
       </span>
       <PostHeader post={post} />
       {post.caption ? (
-        <p className="px-4 pb-3 text-body-md whitespace-pre-line text-fg">{post.caption}</p>
+        <ExpandableCaption text={post.caption} className="px-4 pb-3 text-body-md text-fg" />
       ) : null}
       <PostMedia
         media={post.media}
         aspect={post.aspect}
         isPriority={isPriority}
-        onOpen={() => open({ kind: 'viewer', postId: post.id })}
+        onOpen={() =>
+          reel ? router.push(targetPath({ type: 'reel', id: reel.id })) : openViewer()
+        }
       />
       <div className="flex items-center gap-1 px-2 pt-2 pb-1">
         <LikeButton isLiked={isLiked} count={count} onToggle={() => toggleLike(post.id, isLiked)} />
@@ -317,13 +334,13 @@ export function PostCard({ post, isPriority, className }: PostCardProps) {
           icon="comment"
           count={commentCount}
           label={`${t('comment')}, ${t('commentCount', { count: commentCount })}`}
-          onClick={() => open({ kind: 'viewer', postId: post.id, showComments: true })}
+          onClick={() => openViewer(true)}
         />
         <ActionButton
           icon="send"
           count={post.shareCount}
           label={`${t('share')}, ${t('shareCount', { count: post.shareCount })}`}
-          onClick={() => open({ kind: 'share', target: { type: 'post', id: post.id } })}
+          onClick={() => openOverlay({ kind: 'share', target: { type: 'post', id: post.id } })}
         />
       </div>
       <LikedByLine post={post} isLiked={isLiked} count={count} />
@@ -339,7 +356,7 @@ export function PostCard({ post, isPriority, className }: PostCardProps) {
               {commentCount > preview.length ? (
                 <button
                   type="button"
-                  onClick={() => open({ kind: 'viewer', postId: post.id, showComments: true })}
+                  onClick={() => openViewer(true)}
                   className="w-fit cursor-pointer rounded-sm text-left text-[13px] leading-[18px] text-fg-secondary hover:underline focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   {t('viewAll', { count: commentCount })}

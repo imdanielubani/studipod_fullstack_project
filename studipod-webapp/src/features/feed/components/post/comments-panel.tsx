@@ -9,6 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedComment, FeedPost } from '../../lib/types';
+import { VIEWER_CONTENT } from '../backdrop-close';
 import { useVisibleComments } from './post-card';
 import { CommentComposer, type ReplyTarget } from './comment-composer';
 import { CommentItem } from './comment-item';
@@ -25,6 +26,8 @@ type CommentsPanelProps = {
   isFromProfile?: boolean;
   /** Hides the "Comments 8" header (the post page has its own). */
   hasHeader?: boolean;
+  /** Quick emoji over the field (the viewer's comments sheet on phones and tablets). */
+  hasQuickEmoji?: boolean;
   className?: string;
 };
 
@@ -78,6 +81,7 @@ export function CommentsPanel({
   onNavigate,
   isFromProfile,
   hasHeader = true,
+  hasQuickEmoji,
   className,
 }: CommentsPanelProps) {
   const t = useTranslations('Feed.Comments');
@@ -118,6 +122,9 @@ export function CommentsPanel({
 
   return (
     <section
+      {...VIEWER_CONTENT}
+      // The viewer leaves the wheel and arrow keys to the comments here.
+      data-viewer-comments=""
       aria-labelledby={hasHeader ? titleId : undefined}
       className={cn('flex min-h-0 flex-col', className)}
     >
@@ -149,6 +156,7 @@ export function CommentsPanel({
           replyTo={replyTo}
           onCancelReply={() => setReplyTo(null)}
           onPosted={(id) => setJustPosted((ids) => new Set([...ids, id]))}
+          hasQuickEmoji={hasQuickEmoji}
           className="shrink-0 border-t border-line"
         />
       )}
