@@ -1,4 +1,10 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import type { ConfigType } from '@nestjs/config';
 import type { storageConfig } from '../../config/storage.config';
 import {
@@ -152,5 +158,79 @@ describe('ObjectStorage', () => {
     expect(attachmentDisposition('Résumé "final".pdf')).toBe(
       `attachment; filename="R_sum_ _final_.pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%22final%22.pdf`,
     );
+  });
+});
+
+describe('ObjectStorage direct uploads', () => {
+  it('signs a PUT link bound to the type and exact size, with no body checksum', async () => {
+    const storage = new ObjectStorage(CONFIGURED);
+    const now = new Date('2026-12-18T10:00:00.000Z');
+    const link = await storage.signedPrivateUploadUrl(
+      { key: 'feed/u/clip.mp4', contentType: 'video/mp4', sizeBytes: 1234 },
+      900,
+      now,
+    );
+    const url = new URL(link.url);
+    expect(url.pathname).toBe('/private/feed/u/clip.mp4');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('900');
+    expect(url.searchParams.get('X-Amz-SignedHeaders')).toBe('content-length;content-type;host');
+    // A checksum of the empty body would make storage refuse the real file.
+    expect([...url.searchParams.keys()].some((name) => /checksum/i.test(name))).toBe(false);
+    expect(link.url).not.toContain('secret');
+    expect(link.expiresAt.toISOString()).toBe('2026-12-18T10:15:00.000Z');
+    storage.onModuleDestroy();
+  });
+
+  it('refuses to sign without storage', async () => {
+    const storage = new ObjectStorage({ ...CONFIGURED, endpoint: '' });
+    await expect(
+      storage.signedPrivateUploadUrl({ key: 'k', contentType: 'video/mp4', sizeBytes: 1 }, 60),
+    ).rejects.toThrow('not configured');
+  });
+
+  it('reads the size and type of a private object, or null when it is missing', async () => {
+    const send = jest
+      .spyOn(S3Client.prototype, 'send')
+      .mockResolvedValueOnce({ ContentLength: 42, ContentType: 'video/mp4' } as never)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(Object.assign(new Error('missing'), { name: 'NotFound' }) as never)
+      .mockRejectedValueOnce(
+        Object.assign(new Error('gone'), { $metadata: { httpStatusCode: 404 } }) as never,
+      )
+      .mockRejectedValueOnce(new Error('network down') as never);
+    const storage = new ObjectStorage(CONFIGURED);
+    await expect(storage.headPrivateObject('feed/u/a.mp4')).resolves.toEqual({
+      sizeBytes: 42,
+      contentType: 'video/mp4',
+    });
+    const command = send.mock.calls[0]?.[0] as HeadObjectCommand;
+    expect(command).toBeInstanceOf(HeadObjectCommand);
+    expect(command.input).toEqual({ Bucket: 'private', Key: 'feed/u/a.mp4' });
+    await expect(storage.headPrivateObject('k')).resolves.toEqual({
+      sizeBytes: 0,
+      contentType: null,
+    });
+    await expect(storage.headPrivateObject('k')).resolves.toBeNull();
+    await expect(storage.headPrivateObject('k')).resolves.toBeNull();
+    await expect(storage.headPrivateObject('k')).rejects.toThrow('network down');
+    storage.onModuleDestroy();
+  });
+
+  it('reads a byte range of a private object', async () => {
+    const send = jest
+      .spyOn(S3Client.prototype, 'send')
+      .mockResolvedValueOnce({
+        Body: { transformToByteArray: () => Promise.resolve(new Uint8Array([1, 2, 3])) },
+      } as never)
+      .mockResolvedValueOnce({} as never);
+    const storage = new ObjectStorage(CONFIGURED);
+    await expect(storage.readPrivateObjectRange('feed/u/a.mp4', 10, 12)).resolves.toEqual(
+      Buffer.from([1, 2, 3]),
+    );
+    const command = send.mock.calls[0]?.[0] as GetObjectCommand;
+    expect(command).toBeInstanceOf(GetObjectCommand);
+    expect(command.input).toEqual({ Bucket: 'private', Key: 'feed/u/a.mp4', Range: 'bytes=10-12' });
+    await expect(storage.readPrivateObjectRange('k', 0, 1)).resolves.toEqual(Buffer.alloc(0));
+    storage.onModuleDestroy();
   });
 });

@@ -14,6 +14,8 @@ import type { SignInVerification } from '../../../src/integrations/sign-in-ident
 import {
   ObjectStorage,
   type PrivateObject,
+  type PrivateObjectInfo,
+  type PrivateUploadTarget,
   type PublicObject,
   type SignedLink,
 } from '../../../src/integrations/cloudflare-r2/object-storage';
@@ -76,10 +78,14 @@ export const TEST_MEDIA_URL = 'https://media.test';
 
 export const TEST_PRIVATE_URL = 'https://private.test';
 
+export const TEST_UPLOAD_URL = 'https://upload.test';
+
 /** Keeps public and private objects in memory instead of Cloudflare R2. */
 export class MemoryObjectStorage {
   readonly objects = new Map<string, PublicObject>();
   readonly privateObjects = new Map<string, PrivateObject>();
+  /** Presigned PUT links handed out, by URL: what each one lets the browser send. */
+  readonly uploadLinks = new Map<string, PrivateUploadTarget & { expiresAt: Date }>();
   configured = true;
   privateConfigured = true;
 
@@ -117,6 +123,48 @@ export class MemoryObjectStorage {
   deletePrivateObjectSafely(key: string): Promise<void> {
     this.privateObjects.delete(key);
     return Promise.resolve();
+  }
+
+  /** A presigned PUT link; `browserPut` plays the browser sending a file to it. */
+  signedPrivateUploadUrl(
+    target: PrivateUploadTarget,
+    expiresInSeconds: number,
+    now: Date = new Date(),
+  ): Promise<{ url: string; expiresAt: Date }> {
+    const expiresAt = new Date(now.getTime() + expiresInSeconds * 1000);
+    const url = `${TEST_UPLOAD_URL}/${target.key}?expires=${expiresAt.getTime()}&signed=put`;
+    this.uploadLinks.set(url, { ...target, expiresAt });
+    return Promise.resolve({ url, expiresAt });
+  }
+
+  /**
+   * What storage does with a browser PUT to a presigned link: refuses an unknown or expired
+   * link and a type or size other than the signed one (403, like R2), otherwise stores it.
+   */
+  browserPut(url: string, body: Buffer, contentType: string): number {
+    const link = this.uploadLinks.get(url);
+    if (!link || link.expiresAt.getTime() < Date.now()) return 403;
+    if (link.contentType !== contentType || link.sizeBytes !== body.length) return 403;
+    this.privateObjects.set(link.key, { key: link.key, body, contentType });
+    return 200;
+  }
+
+  headPrivateObject(key: string): Promise<PrivateObjectInfo | null> {
+    const object = this.privateObjects.get(key);
+    return Promise.resolve(
+      object ? { sizeBytes: object.body.length, contentType: object.contentType } : null,
+    );
+  }
+
+  /** Counts the bytes read, so tests can check a video isn't downloaded whole. */
+  rangeBytesRead = 0;
+
+  readPrivateObjectRange(key: string, start: number, end: number): Promise<Buffer> {
+    const object = this.privateObjects.get(key);
+    if (!object) return Promise.reject(new Error(`No object ${key}`));
+    const part = object.body.subarray(start, end + 1);
+    this.rangeBytesRead += part.length;
+    return Promise.resolve(Buffer.from(part));
   }
 
   /** Signed in 5 minute windows and valid for two, like the real one. */
@@ -308,6 +356,8 @@ export async function resetState({
   storage.configured = true;
   storage.privateObjects.clear();
   storage.privateConfigured = true;
+  storage.uploadLinks.clear();
+  storage.rangeBytesRead = 0;
   firebase.tokens.clear();
   firebase.configured = true;
   google.codes.clear();

@@ -39,12 +39,14 @@ import {
   HomeQueryDto,
   NewCountQueryDto,
   ReelsQueryDto,
+  StartDirectUploadDto,
   UpdatePostDto,
 } from './dto/feed.dto';
 import {
   CommentPageDoc,
   ConnectionsPageDoc,
   FeedCommentDoc,
+  FeedDirectUploadDoc,
   FeedPageDoc,
   FeedPostDoc,
   FeedProfileDoc,
@@ -72,7 +74,11 @@ import {
 } from './feed-people.service';
 import { FeedPostingService, type FeedPostingStatusView } from './feed-posting.service';
 import { FeedReadService, type FeedPageView, type PartnerReelsView } from './feed-read.service';
-import { FeedUploadsService, type FeedUploadView } from './feed-uploads.service';
+import {
+  FeedUploadsService,
+  type FeedDirectUploadView,
+  type FeedUploadView,
+} from './feed-uploads.service';
 import type { FeedCommentView, FeedPostView } from './feed-views';
 import { FEED_DOC_ERRORS as E } from './feed.docs';
 
@@ -302,6 +308,71 @@ export class FeedController {
     @Req() request: FastifyRequest,
   ): Promise<FeedUploadView> {
     return this.uploads.upload(candidate.id, request);
+  }
+
+  @Post('uploads/direct')
+  @ApiOperation({
+    summary: 'Start a video upload straight to storage',
+    description: `Step 1 of sending a video without it passing through the API (faster for large files). Declare the type (MP4 or MOV) and exact size (up to ${RULES.videoMaxBytes / MB} MB); the answer is a presigned \`PUT\` link, valid for ${RULES.directUploadLinkSeconds / 60} minutes, bound to that type and size in the private bucket. \`PUT\` the file to \`uploadUrl\` with \`Content-Type: <contentType>\`, then call POST /v1/feed/uploads/direct/{id}/complete. Unfinished ones are deleted after ${RULES.directUploadLifetimeMs / 3_600_000} hours. If this or the PUT fails, POST /v1/feed/uploads still works.`,
+  })
+  @ApiDataResponse(HttpStatus.CREATED, FeedDirectUploadDoc, 'Where to send the video.')
+  @ApiErrorResponses(
+    E.validation,
+    E.unauthenticated,
+    E.emailNotVerified,
+    E.postingPaused,
+    E.fileTooLarge,
+    E.fileUnsupported,
+    E.tooManyUploads,
+    E.filesUnavailable,
+    E.rateLimited,
+  )
+  startDirectUpload(
+    @CurrentCandidate() candidate: Candidate,
+    @Body() body: StartDirectUploadDto,
+  ): Promise<FeedDirectUploadView> {
+    return this.uploads.startDirect(candidate.id, body);
+  }
+
+  @Post('uploads/direct/:id/complete')
+  @ApiParam({ name: 'id', example: EXAMPLE_ID, description: 'A direct upload.' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    required: false,
+    schema: {
+      type: 'object',
+      properties: {
+        poster: {
+          type: 'string',
+          format: 'binary',
+          description: 'Optional: the cover still the composer made (a photo up to 2 MB).',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Finish a video upload straight to storage',
+    description: `Step 2, after the PUT finished. Send no body, or a multipart body with only the cover still. The API checks the stored file (its size and type match what was declared, it is an MP4 or MOV, and a video in a post is at most ${RULES.postVideoMaxSeconds / 60} minutes) by reading only its first bytes and movie header; a file that fails is deleted. Answers like POST /v1/feed/uploads: use the id in POST /v1/feed/posts or /v1/feed/reels within a day.`,
+  })
+  @ApiDataResponse(HttpStatus.CREATED, FeedUploadDoc, 'The upload.')
+  @ApiErrorResponses(
+    E.unauthenticated,
+    E.emailNotVerified,
+    E.postingPaused,
+    E.directUploadNotFound,
+    E.fileMissing,
+    E.fileTooLarge,
+    E.fileUnsupported,
+    E.videoTooLong,
+    E.filesUnavailable,
+    E.rateLimited,
+  )
+  completeDirectUpload(
+    @CurrentCandidate() candidate: Candidate,
+    @Param('id', UUID) id: string,
+    @Req() request: FastifyRequest,
+  ): Promise<FeedUploadView> {
+    return this.uploads.completeDirect(candidate.id, id, request);
   }
 
   @Post('posts')

@@ -1,5 +1,7 @@
 import type { LightMyRequestResponse } from 'fastify';
+import { BODY_LIMIT_BYTES } from '../../src/bootstrap';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import { IMPORT_LIMITS } from '../../src/modules/admin/catalogue/imports/catalogue-import-rules';
 import {
   AUTH,
   createTestApp,
@@ -742,15 +744,162 @@ describe('imports', () => {
         })
       ).statusCode,
     ).toBe(400);
-    const tooMany = Array.from({ length: 1001 }, (_, i) => ({
+    const tooMany = Array.from({ length: IMPORT_LIMITS.rows + 1 }, (_, i) => ({
       row: i + 2,
-      values: exam('X', 'GB', 'yes'),
+      values: exam(`X ${i}`, 'GB', 'yes'),
     }));
-    expect(
-      (await call('POST', IMPORTS, admin, { list: 'exams', fileName: 'a.csv', rows: tooMany }))
-        .statusCode,
-    ).toBe(400);
+    const refused = await call('POST', IMPORTS, admin, {
+      list: 'exams',
+      fileName: 'a.csv',
+      rows: tooMany,
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(errorOf(refused)).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: [{ field: 'rows', issue: 'arrayMaxSize' }],
+    });
+    const extra = await call('POST', IMPORTS, admin, {
+      list: 'exams',
+      fileName: 'a.csv',
+      rows: [{ row: 2, values: exam('X', 'GB', 'yes'), note: 'hi' }],
+    });
+    expect(errorOf(extra)).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: [{ field: 'rows', issue: 'importRows' }],
+    });
     expect(await t.prisma.catalogueImport.count()).toBe(0);
+  });
+
+  describe('a full file of 50,000 rows', () => {
+    const ROWS = IMPORT_LIMITS.rows;
+    const ABOUT = 'A long multiple choice exam on the sciences behind the specialty. '.repeat(5);
+    /** About 500 characters a row, as a 25 MB file of 50,000 exams would have. */
+    const fullRow = (i: number, summary: string): string[] => [
+      `Fellowship exam ${i}`,
+      i % 2 === 0 ? 'GB' : 'NG',
+      'Medical',
+      'Royal College of Examiners',
+      summary,
+      ABOUT,
+      'Anatomy; Physiology; Pharmacology',
+      'Mar; Sep',
+      'yes',
+    ];
+    const fullFile = (summary: string, extra: number[] = []) =>
+      [...Array.from({ length: ROWS }, (_, i) => i), ...extra].map((i, index) => ({
+        row: index + 2,
+        values: fullRow(i, summary),
+      }));
+    const timed = async (body: unknown) => {
+      const started = performance.now();
+      const response = await call('POST', IMPORTS, admin, body);
+      return { response, seconds: (performance.now() - started) / 1000 };
+    };
+
+    it('adds them, then updates every one, each within seconds', async () => {
+      const file = { list: 'exams', fileName: 'exams-full.csv', rows: fullFile('First summary.') };
+      const bytes = Buffer.byteLength(JSON.stringify(file));
+      expect(bytes).toBeGreaterThan(BODY_LIMIT_BYTES * 20);
+      expect(bytes).toBeLessThan(IMPORT_LIMITS.bodyBytes);
+      const before = await t.prisma.catalogueExam.aggregate({ _max: { sortOrder: true } });
+
+      const added = await timed(file);
+      expect(added.response.statusCode).toBe(201);
+      expect(data<{ added: number; skipped: unknown[] }>(added.response)).toMatchObject({
+        added: ROWS,
+        skipped: [],
+      });
+      expect(
+        await t.prisma.catalogueExam.count({ where: { name: { startsWith: 'Fellowship' } } }),
+      ).toBe(ROWS);
+      const first = await t.prisma.catalogueExam.findUniqueOrThrow({
+        where: { id: 'gb-fellowship-exam-0' },
+      });
+      const last = await t.prisma.catalogueExam.findUniqueOrThrow({
+        where: { id: `ng-fellowship-exam-${ROWS - 1}` },
+      });
+      const start = before._max.sortOrder ?? 0;
+      expect(first).toMatchObject({
+        sortOrder: start + 1,
+        groupId: 'health',
+        summary: 'First summary.',
+        covers: ['Anatomy', 'Physiology', 'Pharmacology'],
+        usualMonths: [3, 9],
+        status: 'LIVE',
+      });
+      expect(last.sortOrder).toBe(start + ROWS);
+
+      // The same file with a new summary: every exam is updated, a repeat is skipped.
+      const updated = await timed({
+        list: 'exams',
+        fileName: 'exams-full-2.csv',
+        rows: fullFile('Second summary.')
+          .slice(0, ROWS - 1)
+          .concat({
+            row: ROWS + 1,
+            values: fullRow(0, 'Second summary.'),
+          }),
+      });
+      expect(updated.response.statusCode).toBe(201);
+      expect(
+        data<{ updated: number; skipped: { note: string }[] }>(updated.response),
+      ).toMatchObject({ updated: ROWS - 1, skipped: [{ note: 'Same as row 2' }] });
+      expect(
+        await t.prisma.catalogueExam.findUniqueOrThrow({ where: { id: 'gb-fellowship-exam-0' } }),
+      ).toMatchObject({
+        summary: 'Second summary.',
+        about: first.about,
+        groupId: 'health',
+        sortOrder: start + 1,
+        status: 'LIVE',
+      });
+      expect(await t.prisma.catalogueExam.count({ where: { summary: 'Second summary.' } })).toBe(
+        ROWS - 1,
+      );
+
+      // Reported in the test output so the time can be followed between changes.
+      process.stdout.write(
+        `50,000-row import (${(bytes / 1024 / 1024).toFixed(1)} MB body): added in ${added.seconds.toFixed(1)} s, updated in ${updated.seconds.toFixed(1)} s\n`,
+      );
+      expect(added.seconds).toBeLessThan(60);
+      expect(updated.seconds).toBeLessThan(60);
+    }, 240_000);
+
+    it('refuses a body over 32 MB on imports and over 1 MB everywhere else', async () => {
+      const padding = 'x'.repeat(IMPORT_LIMITS.cell);
+      const rowsOver = Math.ceil(IMPORT_LIMITS.bodyBytes / (IMPORT_LIMITS.cell * 9)) + 10;
+      const huge = JSON.stringify({
+        list: 'exams',
+        fileName: 'huge.csv',
+        rows: Array.from({ length: rowsOver }, (_, i) => ({
+          row: i + 2,
+          values: Array<string>(9).fill(padding),
+        })),
+      });
+      expect(huge.length).toBeGreaterThan(IMPORT_LIMITS.bodyBytes);
+      const tooLarge = await t.app.inject({
+        method: 'POST',
+        url: `${CATALOGUE}${IMPORTS}`,
+        headers: {
+          origin: DASHBOARD_ORIGIN,
+          'user-agent': 'e2e',
+          authorization: `Bearer ${admin}`,
+          'content-type': 'application/json',
+        },
+        payload: huge,
+      });
+      expect(tooLarge.statusCode).toBe(413);
+      expect(errorOf(tooLarge).code).toBe('PAYLOAD_TOO_LARGE');
+
+      // Another admin route keeps the 1 MB limit: a 2 MB exam is refused before validation.
+      const elsewhere = await call('POST', '/exams', admin, {
+        name: 'x'.repeat(2 * BODY_LIMIT_BYTES),
+        countryCode: 'GB',
+      });
+      expect(elsewhere.statusCode).toBe(413);
+      expect(errorOf(elsewhere).code).toBe('PAYLOAD_TOO_LARGE');
+      expect(await t.prisma.catalogueImport.count()).toBe(0);
+    }, 60_000);
   });
 });
 

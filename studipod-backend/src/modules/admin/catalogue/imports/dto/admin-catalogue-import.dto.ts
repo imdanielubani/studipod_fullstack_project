@@ -1,25 +1,49 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsIn,
-  IsInt,
   IsString,
-  Max,
   MaxLength,
-  Min,
   MinLength,
-  ValidateNested,
+  Validate,
+  ValidatorConstraint,
+  type ValidationArguments,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
-import { IMPORT_LIMITS, IMPORT_LISTS } from '../catalogue-import-rules';
+import {
+  IMPORT_LIMITS,
+  IMPORT_LISTS,
+  importRowsProblem,
+  megabytes,
+  type ImportRowInput,
+} from '../catalogue-import-rules';
 
+/**
+ * Every row is an object with `row` and `values` only, within the limits. Checked in one
+ * pass instead of nested DTO validation, which took seconds on 50,000 rows.
+ */
+@ValidatorConstraint({ name: 'importRows' })
+export class ImportRowsConstraint implements ValidatorConstraintInterface {
+  validate(rows: unknown): boolean {
+    return importRowsProblem(rows) === null;
+  }
+
+  defaultMessage(args: ValidationArguments): string {
+    return importRowsProblem(args.value) ?? 'rows are invalid';
+  }
+}
+
+/** Swagger shape of one row; requests are checked by ImportRowsConstraint. */
 export class AdminImportRowDto {
-  @ApiProperty({ example: 2, description: 'Line in the file; the header is line 1.' })
-  @IsInt()
-  @Min(2)
-  @Max(1_000_000)
+  @ApiProperty({
+    example: 2,
+    minimum: 2,
+    maximum: IMPORT_LIMITS.line,
+    description: 'Line in the file; the header is line 1.',
+  })
   row!: number;
 
   @ApiProperty({
@@ -34,12 +58,9 @@ export class AdminImportRowDto {
       'Mar; Sep',
       'yes',
     ],
+    maxItems: IMPORT_LIMITS.cells,
     description: `Cells in the template’s column order, up to ${IMPORT_LIMITS.cell} characters each. A column the file left out is an empty cell.`,
   })
-  @IsArray()
-  @ArrayMaxSize(12)
-  @IsString({ each: true })
-  @MaxLength(IMPORT_LIMITS.cell, { each: true })
   values!: string[];
 }
 
@@ -59,7 +80,7 @@ export class AdminRunImportDto {
     type: [AdminImportRowDto],
     maxItems: IMPORT_LIMITS.rows,
     description:
-      'Every row of the file, skipped ones included, so the import history can offer them for download. ' +
+      `Every row of the file, skipped ones included, so the import history can offer them for download. Up to ${IMPORT_LIMITS.rows.toLocaleString('en-GB')} rows; the whole request body can be up to ${megabytes(IMPORT_LIMITS.bodyBytes)} (the dashboard takes CSV files up to ${megabytes(IMPORT_LIMITS.fileBytes)}). ` +
       'Columns: exams `name, country_code, category, exam_body, summary, about, covers, usual_months, live`; professions `name, group, popular, live`; languages `code, name, live`. ' +
       'For an item already in the list an empty cell keeps what it has. A new exam needs `name` and `country_code`, a new profession `name` and `group`, a new language `code` and `name`; empty `live` is yes and empty `popular` is no. ' +
       '`category` is a category name, `covers` separates subjects with `;`, `usual_months` takes `Mar; Sep`, month numbers or `All year`; `none` clears a category, covers or usual months.',
@@ -67,9 +88,8 @@ export class AdminRunImportDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(IMPORT_LIMITS.rows)
-  @ValidateNested({ each: true })
-  @Type(() => AdminImportRowDto)
-  rows!: AdminImportRowDto[];
+  @Validate(ImportRowsConstraint)
+  rows!: ImportRowInput[];
 }
 
 class ImportRowDisplayDoc {

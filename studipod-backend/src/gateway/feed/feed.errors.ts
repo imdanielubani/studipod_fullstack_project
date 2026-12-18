@@ -87,6 +87,14 @@ export const uploadNotFound = (): ApiException =>
     message: 'One of your photos or videos didn’t finish uploading. Add it again.',
   });
 
+export const tooManyUploads = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.tooManyUploads,
+    message: 'You have too many videos uploading. Finish or remove some, then try again.',
+    meta: { maxOpen: RULES.directUploadMaxOpen },
+  });
+
 export const invalidField = (field: string, issue: string, message: string): ApiException =>
   new ApiException({
     status: HttpStatus.BAD_REQUEST,

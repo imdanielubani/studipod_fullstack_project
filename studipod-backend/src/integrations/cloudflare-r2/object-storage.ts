@@ -1,8 +1,10 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
+  type S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
@@ -23,6 +25,20 @@ export interface PrivateObject {
   readonly key: string;
   readonly body: Buffer;
   readonly contentType: string;
+}
+
+/** A private object the browser will send itself, with a presigned PUT link. */
+export interface PrivateUploadTarget {
+  readonly key: string;
+  readonly contentType: string;
+  /** The exact size; the link refuses any other. */
+  readonly sizeBytes: number;
+}
+
+/** What storage holds for a private object. */
+export interface PrivateObjectInfo {
+  readonly sizeBytes: number;
+  readonly contentType: string | null;
 }
 
 /** A short-lived link to a private object. */
@@ -50,6 +66,13 @@ export function attachmentDisposition(fileName: string): string {
 function contentDisposition(type: 'inline' | 'attachment', fileName: string): string {
   const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
   return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+/** True for the error storage answers a missing object with. */
+function isNotFound(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+  return error.name === 'NotFound' || error.name === 'NoSuchKey' || status === 404;
 }
 
 /** True for an absolute http(s) URL, so links built from it are valid in browsers. */
@@ -82,19 +105,27 @@ export function isStorageConfigured(settings: StorageSettings): boolean {
 export class ObjectStorage implements OnModuleDestroy {
   private readonly logger = new Logger(ObjectStorage.name);
   private readonly client: S3Client | null;
+  /**
+   * Signs PUT links for the browser. By default the SDK adds a checksum of the (empty) body
+   * to a presigned PUT, which makes storage refuse the real file; this client leaves it out.
+   */
+  private readonly uploadSigner: S3Client | null;
 
   constructor(@Inject(storageConfig.KEY) private readonly settings: StorageSettings) {
-    this.client = isStorageConfigured(settings)
-      ? new S3Client({
-          region: 'auto',
-          endpoint: settings.endpoint,
-          // Path-style URLs work on R2 and on local S3 emulators alike.
-          forcePathStyle: true,
-          credentials: {
-            accessKeyId: settings.accessKeyId,
-            secretAccessKey: settings.secretAccessKey,
-          },
-        })
+    const configured = isStorageConfigured(settings);
+    const clientConfig: S3ClientConfig = {
+      region: 'auto',
+      endpoint: settings.endpoint,
+      // Path-style URLs work on R2 and on local S3 emulators alike.
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: settings.accessKeyId,
+        secretAccessKey: settings.secretAccessKey,
+      },
+    };
+    this.client = configured ? new S3Client(clientConfig) : null;
+    this.uploadSigner = configured
+      ? new S3Client({ ...clientConfig, requestChecksumCalculation: 'WHEN_REQUIRED' })
       : null;
     if (settings.publicBaseUrl && !isHttpUrl(settings.publicBaseUrl)) {
       this.logger.warn(
@@ -122,6 +153,60 @@ export class ObjectStorage implements OnModuleDestroy {
         CacheControl: 'private, max-age=0, no-store',
       }),
     );
+  }
+
+  /**
+   * A presigned PUT link the browser sends one private object with. The content type and
+   * exact size are part of the signature, so storage refuses a different type or size. The
+   * link carries no credentials.
+   */
+  async signedPrivateUploadUrl(
+    target: PrivateUploadTarget,
+    expiresInSeconds: number,
+    now: Date = new Date(),
+  ): Promise<{ readonly url: string; readonly expiresAt: Date }> {
+    if (!this.uploadSigner) throw new Error('Object storage is not configured');
+    const url = await getSignedUrl(
+      this.uploadSigner,
+      new PutObjectCommand({
+        Bucket: this.settings.privateBucket,
+        Key: target.key,
+        ContentType: target.contentType,
+        ContentLength: target.sizeBytes,
+      }),
+      {
+        expiresIn: expiresInSeconds,
+        signingDate: now,
+        signableHeaders: new Set(['content-type', 'content-length']),
+      },
+    );
+    return { url, expiresAt: new Date(now.getTime() + expiresInSeconds * 1000) };
+  }
+
+  /** The size and type of a private object, or null when there is none under `key`. */
+  async headPrivateObject(key: string): Promise<PrivateObjectInfo | null> {
+    try {
+      const head = await this.requireClient().send(
+        new HeadObjectCommand({ Bucket: this.settings.privateBucket, Key: key }),
+      );
+      return { sizeBytes: head.ContentLength ?? 0, contentType: head.ContentType ?? null };
+    } catch (error: unknown) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /** Bytes `start` to `end` (inclusive) of a private object, fewer at its end. */
+  async readPrivateObjectRange(key: string, start: number, end: number): Promise<Buffer> {
+    const object = await this.requireClient().send(
+      new GetObjectCommand({
+        Bucket: this.settings.privateBucket,
+        Key: key,
+        Range: `bytes=${start}-${end}`,
+      }),
+    );
+    if (!object.Body) return Buffer.alloc(0);
+    return Buffer.from(await object.Body.transformToByteArray());
   }
 
   /** Deletes without failing the caller, like deletePublicObjectSafely. */
@@ -258,6 +343,7 @@ export class ObjectStorage implements OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.client?.destroy();
+    this.uploadSigner?.destroy();
   }
 
   private requireClient(): S3Client {

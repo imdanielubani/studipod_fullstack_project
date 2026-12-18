@@ -23,6 +23,8 @@ pnpm start:dev                                 # http://localhost:3000
 
 Full instructions: [docs/deployment/local-development.md](docs/deployment/local-development.md).
 
+Feed videos are sent by the browser straight to the private R2 bucket, which needs a CORS rule there once per environment: `pnpm build && pnpm r2:cors --dry-run`, then `pnpm r2:cors`. See [Feed videos straight to R2](docs/integrations/integrations.md#feed-videos-straight-to-r2).
+
 ## Layout
 
 ```text

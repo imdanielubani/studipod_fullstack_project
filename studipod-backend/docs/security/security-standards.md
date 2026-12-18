@@ -30,7 +30,7 @@ Studipod stores personal data about medical candidates (identity, training backg
 - Global `ValidationPipe` with `whitelist` and `forbidNonWhitelisted`: unknown fields are rejected, not ignored.
 - Ownership checks in services for every resource access (protects against IDOR); UUIDv7 IDs are not a substitute for authorisation.
 - Prisma parameterises all queries. Raw SQL is allowed only through `Prisma.sql` tagged templates, never string concatenation.
-- Request body size limits (default 1 MB; uploads go directly to R2, never through the API).
+- Request body size limits (default 1 MB; uploads go directly to R2, never through the API). The only exception is `POST /v1/admin/catalogue/imports` (CSV imports, up to 50,000 rows), which allows 32 MB; `LARGE_BODY_ROUTES` in `src/bootstrap.ts` lists it.
 - Uploads: content type and size are validated before a presigned URL is issued; images are re-encoded with Sharp (strips EXIF, neutralises polyglot files).
 - Webhooks: signature verification on the raw body, timestamp tolerance, idempotency on event ID.
 - Error responses never leak stack traces, SQL or vendor errors.

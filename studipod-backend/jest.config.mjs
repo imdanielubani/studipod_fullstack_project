@@ -22,6 +22,7 @@ const config = {
     '!src/cli/create-administrator.ts',
     '!src/cli/preview-emails.ts',
     '!src/cli/matching-explain.ts',
+    '!src/cli/r2-cors.ts',
     '!src/**/*.module.ts',
     '!src/**/*.spec.ts',
     '!src/database/prisma/generated/**',

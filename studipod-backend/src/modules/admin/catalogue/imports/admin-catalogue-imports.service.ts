@@ -12,16 +12,15 @@ import type { AuthenticatedAdministrator } from '../../../authentication/admin/a
 import { CatalogueStore } from '../../../catalogue/catalogue-store.service';
 import { COUNTRY_CODES } from '../../../catalogue/countries';
 import { AuditLogService, AuditOutcome } from '../../audit-logs/audit-log.service';
-import { slugify } from '../admin-catalogue.constants';
 import {
   checkRows,
   IMPORT_COLUMNS,
   type CheckedRow,
   type ImportCatalogue,
   type ImportListKey,
-  type RowChange,
 } from './catalogue-import-rules';
-import type { AdminRunImportDto } from './dto/admin-catalogue-import.dto';
+import { planWrites, writeImport, type NextOrders } from './catalogue-import-writes';
+import type { ImportBody } from './dto/import-body.pipe';
 
 export interface SkippedRowView {
   row: number;
@@ -45,7 +44,11 @@ export interface ImportView {
 /** Imports listed: the last 12 months, newest first. */
 export const IMPORT_HISTORY_MONTHS = 12;
 export const IMPORT_HISTORY_LIMIT = 25;
-const TRANSACTION_TIMEOUT_MS = 60_000;
+/**
+ * A 50,000-row import takes a few seconds (see the catalogue imports e2e test); the limit
+ * leaves plenty of room for a slower database or a busy moment.
+ */
+export const TRANSACTION_TIMEOUT_MS = 120_000;
 const AUDIT_IMPORTED = 'catalogue.import.completed';
 
 const TO_DB: Record<ImportListKey, CatalogueImportList> = {
@@ -58,9 +61,6 @@ const FROM_DB: Record<CatalogueImportList, ImportListKey> = {
   PROFESSIONS: 'professions',
   LANGUAGES: 'languages',
 };
-const status = (live: boolean): CatalogueStatus =>
-  live ? CatalogueStatus.LIVE : CatalogueStatus.HIDDEN;
-
 export const importConflict = (): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,
@@ -91,7 +91,7 @@ export class AdminCatalogueImportsService {
   }
 
   async run(
-    input: AdminRunImportDto,
+    input: ImportBody,
     actor: AuthenticatedAdministrator,
     context: RequestContext,
   ): Promise<ImportView> {
@@ -103,17 +103,19 @@ export class AdminCatalogueImportsService {
     try {
       saved = await this.prisma.$transaction(
         async (tx) => {
-          const checked = checkRows(list, rows, await this.catalogue(tx));
-          await this.apply(tx, checked, actor.id);
+          const data = await this.catalogue(tx);
+          const checked = checkRows(list, rows, data);
+          await this.apply(tx, checked, data, actor.id);
           const skipped = checked.filter((r) => r.outcome === 'skipped');
+          const counts = countOutcomes(checked);
           return tx.catalogueImport.create({
             data: {
               list: TO_DB[list],
               fileName: input.fileName,
               columns: [...IMPORT_COLUMNS[list]],
-              added: checked.filter((r) => r.outcome === 'new').length,
-              updated: checked.filter((r) => r.outcome === 'update').length,
-              unchanged: checked.filter((r) => r.outcome === 'unchanged').length,
+              added: counts.new,
+              updated: counts.update,
+              unchanged: counts.unchanged,
               skippedCount: skipped.length,
               skipped: skipped.map((r) => ({
                 row: r.row,
@@ -208,107 +210,22 @@ export class AdminCatalogueImportsService {
     };
   }
 
+  /** Writes the new and changed rows in batches; ids and sort orders follow the file's order. */
   private async apply(
     tx: Prisma.TransactionClient,
     checked: readonly CheckedRow[],
+    data: ImportCatalogue,
     actorId: string,
   ): Promise<void> {
     const changes = checked.flatMap((r) =>
       r.change && (r.outcome === 'new' || r.outcome === 'update') ? [r.change] : [],
     );
     if (changes.length === 0) return;
-    const ids = await this.takenIds(tx);
-    const order = await this.nextOrders(tx);
-    for (const change of changes) await this.applyOne(tx, change, actorId, ids, order);
+    const writes = planWrites(changes, data, await this.nextOrders(tx));
+    await writeImport(tx, writes, actorId);
   }
 
-  private async applyOne(
-    tx: Prisma.TransactionClient,
-    change: RowChange,
-    actorId: string,
-    ids: { exams: Set<string>; professions: Set<string> },
-    order: { exams: number; professions: number; languages: number },
-  ): Promise<void> {
-    if (change.list === 'exams') {
-      const { id: existingId, name, countryCode, live } = change;
-      // Undefined fields are left as they are.
-      const { groupId, organisation, summary, about, covers, usualMonths } = change;
-      const fields = { groupId, organisation, summary, about, covers, usualMonths };
-      if (existingId) {
-        await tx.catalogueExam.update({
-          where: { id: existingId },
-          data: {
-            ...fields,
-            ...(live === undefined ? {} : { status: status(live) }),
-            updatedById: actorId,
-          },
-        });
-        return;
-      }
-      const id = freeId(`${countryCode.toLowerCase()}-${slugify(name)}`, ids.exams);
-      await tx.catalogueExam.create({
-        data: {
-          ...fields,
-          id,
-          name,
-          countryCode,
-          status: status(live ?? true),
-          sortOrder: ++order.exams,
-          updatedById: actorId,
-        },
-      });
-      return;
-    }
-    if (change.list === 'professions') {
-      const data = {
-        groupId: change.groupId,
-        popular: change.popular,
-        status: status(change.live),
-        updatedById: actorId,
-      };
-      if (change.id) {
-        await tx.catalogueProfession.update({ where: { id: change.id }, data });
-        return;
-      }
-      const id = freeId(slugify(change.name), ids.professions);
-      await tx.catalogueProfession.create({
-        data: { ...data, id, name: change.name, sortOrder: ++order.professions },
-      });
-      return;
-    }
-    if (change.exists) {
-      await tx.catalogueLanguage.update({
-        where: { code: change.code },
-        data: { name: change.name, status: status(change.live) },
-      });
-      return;
-    }
-    await tx.catalogueLanguage.create({
-      data: {
-        code: change.code,
-        name: change.name,
-        status: status(change.live),
-        sortOrder: ++order.languages,
-      },
-    });
-  }
-
-  private async takenIds(
-    tx: Prisma.TransactionClient,
-  ): Promise<{ exams: Set<string>; professions: Set<string> }> {
-    const [exams, professions] = await Promise.all([
-      tx.catalogueExam.findMany({ select: { id: true } }),
-      tx.catalogueProfession.findMany({ select: { id: true } }),
-    ]);
-    return {
-      exams: new Set(exams.map((e) => e.id)),
-      professions: new Set(professions.map((p) => p.id)),
-    };
-  }
-
-  private async nextOrders(
-    tx: Prisma.TransactionClient,
-  ): Promise<{ exams: number; professions: number; languages: number }> {
+  private async nextOrders(tx: Prisma.TransactionClient): Promise<NextOrders> {
     const [e, p, l] = await Promise.all([
       tx.catalogueExam.aggregate({ _max: { sortOrder: true } }),
       tx.catalogueProfession.aggregate({ _max: { sortOrder: true } }),
@@ -346,10 +263,9 @@ export class AdminCatalogueImportsService {
   }
 }
 
-/** `base`, or `base-2`, `base-3`… when taken; the new id is reserved for the rest of the import. */
-function freeId(base: string, taken: Set<string>): string {
-  let id = base;
-  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
-  taken.add(id);
-  return id;
+/** How many rows of each outcome, in one pass. */
+function countOutcomes(checked: readonly CheckedRow[]): Record<CheckedRow['outcome'], number> {
+  const counts = { new: 0, update: 0, unchanged: 0, skipped: 0 };
+  for (const row of checked) counts[row.outcome] += 1;
+  return counts;
 }

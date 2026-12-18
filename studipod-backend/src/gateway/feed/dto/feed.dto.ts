@@ -116,6 +116,34 @@ class AudienceFields {
   commentsOff!: boolean;
 }
 
+export class StartDirectUploadDto {
+  @ApiProperty({
+    enum: Object.keys(RULES.directVideoTypes),
+    example: 'video/mp4',
+    description: 'The video’s type. The PUT must send the same `Content-Type`.',
+  })
+  @IsString()
+  @MaxLength(100)
+  contentType!: string;
+
+  @ApiProperty({
+    example: 48_000_000,
+    minimum: 1,
+    maximum: RULES.videoMaxBytes,
+    description: 'The exact size of the file, in bytes.',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  sizeBytes!: number;
+
+  @ApiPropertyOptional({ example: 'bohr-effect.mp4', maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  fileName?: string;
+}
+
 export class PostMediaDto {
   @ApiProperty({ example: ID, description: 'An upload from POST /v1/feed/uploads.' })
   @IsUUID()

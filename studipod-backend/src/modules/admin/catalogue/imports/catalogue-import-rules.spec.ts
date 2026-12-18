@@ -1,4 +1,10 @@
-import { checkRows, type ImportCatalogue } from './catalogue-import-rules';
+import {
+  checkRows,
+  IMPORT_LIMITS,
+  importRowsProblem,
+  megabytes,
+  type ImportCatalogue,
+} from './catalogue-import-rules';
 import { monthsText, readCovers, readMonths } from './exam-import-fields';
 
 const catalogue: ImportCatalogue = {
@@ -199,5 +205,107 @@ describe('exam import fields', () => {
       kind: 'set',
       value: ['Anatomy', 'physiology'],
     });
+  });
+});
+
+describe('import limits and row shapes', () => {
+  it('takes 50,000 rows in a 25 MB file and a 32 MB body', () => {
+    expect(IMPORT_LIMITS.rows).toBe(50_000);
+    expect(megabytes(IMPORT_LIMITS.fileBytes)).toBe('25 MB');
+    expect(megabytes(IMPORT_LIMITS.bodyBytes)).toBe('32 MB');
+  });
+
+  it('accepts well-formed rows and names the first bad one', () => {
+    expect(importRowsProblem([{ row: 2, values: ['a', ''] }])).toBeNull();
+    expect(importRowsProblem('rows')).toBe('rows must be an array');
+    expect(importRowsProblem([{ row: 2, values: [] }, null])).toBe(
+      'rows.1: must be an object with row and values',
+    );
+    expect(importRowsProblem([{ row: 2, values: [], extra: 1 }])).toBe(
+      'rows.0: property extra should not exist',
+    );
+    expect(importRowsProblem([{ row: 1, values: [] }])).toMatch(/^rows\.0: row must be/);
+    expect(importRowsProblem([{ row: 2.5, values: [] }])).toMatch(/^rows\.0: row must be/);
+    expect(importRowsProblem([{ row: 2, values: 'a' }])).toBe('rows.0: values must be an array');
+    expect(importRowsProblem([{ row: 2, values: Array<string>(13).fill('') }])).toBe(
+      'rows.0: values must have at most 12 cells',
+    );
+    expect(importRowsProblem([{ row: 2, values: [3] }])).toBe(
+      'rows.0: each value must be a string',
+    );
+    expect(importRowsProblem([{ row: 2, values: ['x'.repeat(2_001)] }])).toBe(
+      'rows.0: each value must be at most 2000 characters',
+    );
+  });
+});
+
+describe('checking 50,000 rows', () => {
+  const ROWS = 50_000;
+  const exams: ImportCatalogue['exams'] = Array.from({ length: ROWS }, (_, i) => ({
+    id: `gb-exam-${i}`,
+    name: `Exam ${i}`,
+    countryCode: 'GB',
+    live: true,
+    groupId: null,
+    organisation: '',
+    summary: '',
+    about: '',
+    covers: [],
+    usualMonths: [],
+  }));
+
+  it('matches every row against a large catalogue in linear time', () => {
+    const data = { ...catalogue, exams };
+    // Half the rows are already in the list (one with a new summary), half are new,
+    // and the last repeats the first in other letters.
+    const rows = Array.from({ length: ROWS }, (_, i) => ({
+      row: i + 2,
+      values: [`EXAM ${i * 2}`, 'gb', '', '', i === 0 ? 'New summary.' : '', '', '', '', ''],
+    }));
+    rows.push({ row: ROWS + 2, values: ['exam 0', 'GB', '', '', '', '', '', '', ''] });
+
+    const started = performance.now();
+    const checked = checkRows('exams', rows, data);
+    const elapsed = performance.now() - started;
+
+    const count = (outcome: string) => checked.filter((r) => r.outcome === outcome).length;
+    expect(count('update')).toBe(1);
+    expect(count('unchanged')).toBe(ROWS / 2 - 1);
+    expect(count('new')).toBe(ROWS / 2);
+    expect(checked.at(-1)).toMatchObject({ outcome: 'skipped', note: 'Same as row 2' });
+    expect(checked[0]?.change).toMatchObject({ id: 'gb-exam-0', summary: 'New summary.' });
+    // Scanning the catalogue for each row took minutes; maps take well under a second.
+    expect(elapsed).toBeLessThan(20_000); // Quadratic checking takes minutes; a busy machine stays well under this.
+  });
+
+  it('matches the first item when the catalogue has two with the same key', () => {
+    const data: ImportCatalogue = {
+      ...catalogue,
+      professions: [
+        {
+          id: 'nurse',
+          name: 'Nurse',
+          groupId: 'health',
+          groupName: 'Health',
+          popular: false,
+          live: true,
+        },
+        {
+          id: 'nurse-2',
+          name: 'NURSE',
+          groupId: 'law',
+          groupName: 'Law',
+          popular: false,
+          live: true,
+        },
+      ],
+      groups: [...catalogue.groups, { id: 'law-2', name: 'law' }],
+    };
+    const [checked] = checkRows(
+      'professions',
+      [{ row: 2, values: ['nurse', 'LAW', '', ''] }],
+      data,
+    );
+    expect(checked?.change).toMatchObject({ id: 'nurse', groupId: 'law' });
   });
 });

@@ -8,8 +8,31 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { resolveRequestId } from './common/utils/request-context';
 import { appConfig } from './config/app.config';
 import { jwtConfig } from './config/jwt.config';
+import { IMPORT_LIMITS } from './modules/admin/catalogue/imports/catalogue-import-rules';
 
-const BODY_LIMIT_BYTES = 1024 * 1024;
+/** Every route's JSON body limit, except the few in LARGE_BODY_ROUTES. */
+export const BODY_LIMIT_BYTES = 1024 * 1024;
+/**
+ * Routes that take a larger JSON body, by method and path after the API prefix. Only
+ * these get more than BODY_LIMIT_BYTES.
+ */
+export const LARGE_BODY_ROUTES: readonly { method: string; path: string; bodyLimit: number }[] = [
+  // Admin › Examinations › Import & export: up to 50,000 CSV rows.
+  { method: 'POST', path: 'v1/admin/catalogue/imports', bodyLimit: IMPORT_LIMITS.bodyBytes },
+];
+
+/** The body limit a route gets from LARGE_BODY_ROUTES, or undefined for the global one. */
+export function routeBodyLimit(
+  method: string | readonly string[],
+  url: string,
+  apiPrefix: string,
+): number | undefined {
+  const methods = typeof method === 'string' ? [method] : method;
+  const path = url.replace(/\/+$/, '');
+  return LARGE_BODY_ROUTES.find(
+    (route) => methods.includes(route.method) && path === `/${apiPrefix}/${route.path}`,
+  )?.bodyLimit;
+}
 const CORS_MAX_AGE_SECONDS = 600;
 /** The largest file any route takes (a Feed video); routes set tighter limits. */
 const MULTIPART_MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -38,6 +61,11 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
   const jwt = app.get<ConfigType<typeof jwtConfig>>(jwtConfig.KEY);
 
   const fastify = app.getHttpAdapter().getInstance();
+  // Runs as Nest registers each route on init, so it must be added before then.
+  fastify.addHook('onRoute', (route) => {
+    const bodyLimit = routeBodyLimit(route.method, route.url, settings.apiPrefix);
+    if (bodyLimit !== undefined) route.bodyLimit = bodyLimit;
+  });
   fastify.addHook('onSend', async (request, reply) => {
     void reply.header('X-Request-Id', request.id);
   });

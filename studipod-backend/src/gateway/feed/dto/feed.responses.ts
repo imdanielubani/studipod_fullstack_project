@@ -140,6 +140,23 @@ export class FeedUploadDoc {
   @ApiProperty({ example: 2_400_000 }) sizeBytes!: number;
 }
 
+export class FeedDirectUploadDoc {
+  @ApiProperty({
+    example: ID,
+    description: 'Finish it with POST /v1/feed/uploads/direct/{id}/complete.',
+  })
+  id!: string;
+  @ApiProperty({
+    example: 'https://<account>.r2.cloudflarestorage.com/<bucket>/feed/…?X-Amz-Signature=…',
+    description:
+      'Send the video here with `PUT`, the file as the body and a `Content-Type` header equal to `contentType`. The type and exact size are signed into the link; anything else is refused by storage. Holds no credentials.',
+  })
+  uploadUrl!: string;
+  @ApiProperty({ example: 'video/mp4' }) contentType!: string;
+  @ApiProperty({ example: AT, description: 'The PUT must start before this.' })
+  expiresAt!: string;
+}
+
 export class PostingStatusDoc {
   @ApiProperty({ example: true }) canPost!: boolean;
   @ApiProperty({ enum: ['emailNotVerified', 'paused'], nullable: true, example: null })

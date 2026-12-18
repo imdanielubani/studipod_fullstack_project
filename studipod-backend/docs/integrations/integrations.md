@@ -26,6 +26,29 @@ Each integration gets a thin wrapper in `src/integrations/<vendor>/` exposing on
 - Buckets per environment: private (attachments, uploads) and public (avatars, public resources behind `cdn.<domain>`).
 - Uploads: the client asks the API for a presigned `PUT` URL (content type and size validated, expiry `STORAGE_SIGNED_URL_TTL_SECONDS`) → uploads directly to R2 → notifies the API → a `media` job verifies the object, re-encodes images with Sharp (strips metadata, generates sizes) and marks the file ready.
 - Downloads from the private bucket always use presigned `GET` URLs after an authorisation check.
+
+### Feed videos straight to R2
+
+Feed videos can skip the API on the way in, which is much faster for large files:
+
+1. `POST /v1/feed/uploads/direct` with `{ contentType, sizeBytes, fileName? }` (MP4 or MOV, up to 100 MB). The API checks the candidate can post, then returns a presigned `PUT` URL for a new key `feed/<userId>/<uuid>.<ext>` in the private bucket. The content type and exact size are signed into the URL (15 minutes), so R2 refuses any other. The URL holds no credentials.
+2. The browser `PUT`s the file to that URL with `Content-Type: <contentType>` and shows real progress.
+3. `POST /v1/feed/uploads/direct/:id/complete` (optionally with the cover still as multipart `poster`). The API checks the object with `HeadObject` (size and type as declared) and runs the same video checks as `POST /v1/feed/uploads` by reading only the first 64 KB and the start of the `moov` box with ranged `GET`s, wherever it sits in the file; the video is never downloaded. A file that fails is deleted. The answer is the same upload record the multipart route returns.
+
+Unfinished direct uploads are deleted with their object after two hours, the next time the candidate uploads; a candidate can have at most 10 open at once. If getting the URL or the `PUT` fails (for example CORS isn't set yet), the webapp falls back to `POST /v1/feed/uploads`.
+
+Presigned PUTs are signed by a separate S3 client with `requestChecksumCalculation: 'WHEN_REQUIRED'`: by default the SDK adds a checksum of the empty body to the URL, and R2 then refuses the real file.
+
+**CORS (once per bucket).** A browser `PUT` to R2 needs a CORS rule on the private bucket. `pnpm r2:cors` adds one allowing `PUT` with `Content-Type` from `https://appdev.studipod.com`, `https://app.studipod.com` and `http://localhost:3100` (change them with repeated `--origin <url>`), keeping any other rules. It uses the `R2_*` settings from `.env` or the shell:
+
+```bash
+pnpm build
+pnpm r2:cors --dry-run   # prints the rules it would save
+pnpm r2:cors             # saves them (PutBucketCors)
+```
+
+The R2 API token needs Admin Read & Write on the bucket for `PutBucketCors`. The same rule can be added by hand in the Cloudflare dashboard (R2, the bucket, Settings, CORS policy).
+
 - Object keys are random (UUIDv7) and never contain user-supplied file names.
 
 ## Stripe (subscriptions)

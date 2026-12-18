@@ -450,6 +450,7 @@ model User {
   feedPostingPauses   FeedPostingPause[]         @relation("FeedPostingPauses")
   feedActivity        FeedActivity[]             @relation("FeedActivityPerson")
   feedUploads         FeedUpload[]               @relation("FeedUploads")
+  feedDirectUploads   FeedDirectUpload[]         @relation("FeedDirectUploads")
   feedLikes           FeedLike[]                 @relation("FeedLikes")
   feedCommentLikes    FeedCommentLike[]          @relation("FeedCommentLikes")
   feedSaves           FeedSave[]                 @relation("FeedSaves")
@@ -2616,6 +2617,26 @@ model FeedUpload {
   @@index([ownerId, createdAt])
   @@index([createdAt])
   @@map("feed_uploads")
+}
+
+/// A video the browser is sending straight to the private bucket with a presigned PUT
+/// link. It becomes a FeedUpload when the candidate finishes it; unfinished ones are deleted
+/// with their object.
+model FeedDirectUpload {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  /// Object key in the private storage bucket the link writes to.
+  fileKey     String   @map("file_key") @db.VarChar(255)
+  /// The type and exact size bound into the link's signature.
+  contentType String   @map("content_type") @db.VarChar(60)
+  sizeBytes   Int      @map("size_bytes")
+  fileName    String   @map("file_name") @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner User @relation("FeedDirectUploads", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@map("feed_direct_uploads")
 }
 
 model FeedLike {

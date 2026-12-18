@@ -9,22 +9,31 @@ function flatten(errors: readonly ValidationError[], parent = ''): ApiFieldError
   });
 }
 
+/** The class-validator options every request body is checked with. */
+export const VALIDATION_OPTIONS = {
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  stopAtFirstError: true,
+} as const;
+
+/** VALIDATION_FAILED with one entry per field and rule. */
+export function validationFailed(errors: readonly ValidationError[]): ApiException {
+  return new ApiException({
+    status: HttpStatus.BAD_REQUEST,
+    code: COMMON_ERROR_CODES.validationFailed,
+    message: 'Some fields are missing or invalid.',
+    details: flatten(errors),
+  });
+}
+
 /**
  * Global validation: strips unknown properties, rejects requests that send them,
  * and reports problems as VALIDATION_FAILED with one entry per field and rule.
  */
 export function createValidationPipe(): ValidationPipe {
   return new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
+    ...VALIDATION_OPTIONS,
     transform: true,
-    stopAtFirstError: true,
-    exceptionFactory: (errors) =>
-      new ApiException({
-        status: HttpStatus.BAD_REQUEST,
-        code: COMMON_ERROR_CODES.validationFailed,
-        message: 'Some fields are missing or invalid.',
-        details: flatten(errors),
-      }),
+    exceptionFactory: (errors) => validationFailed(errors),
   });
 }

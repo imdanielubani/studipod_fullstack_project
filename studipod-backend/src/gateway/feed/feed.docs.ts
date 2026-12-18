@@ -88,4 +88,17 @@ export const FEED_DOC_ERRORS = {
     message: 'One of your photos or videos didn’t finish uploading. Add it again.',
     when: 'An upload id that isn’t the candidate’s, was already shared, or is over a day old.',
   },
+  directUploadNotFound: {
+    status: HttpStatus.BAD_REQUEST,
+    code: CODES.uploadNotFound,
+    message: 'One of your photos or videos didn’t finish uploading. Add it again.',
+    when: `A direct upload id that isn’t the candidate’s, was already finished, is over ${RULES.directUploadLifetimeMs / 3_600_000} hours old, or whose file never arrived in storage (the PUT failed or hasn’t finished).`,
+  },
+  tooManyUploads: {
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.tooManyUploads,
+    message: 'You have too many videos uploading. Finish or remove some, then try again.',
+    when: `The candidate already has ${RULES.directUploadMaxOpen} direct uploads started and not finished in the last ${RULES.directUploadLifetimeMs / 3_600_000} hours.`,
+    meta: { maxOpen: RULES.directUploadMaxOpen },
+  },
 } as const satisfies Record<string, DocumentedError>;

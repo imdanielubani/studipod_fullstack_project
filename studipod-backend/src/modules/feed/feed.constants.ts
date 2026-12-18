@@ -14,7 +14,7 @@ export const FEED_CANDIDATE_RULES = {
   maxMedia: 10,
   /** Exams one post can be shared with. */
   maxExams: 10,
-  photoMaxBytes: 10 * MB,
+  photoMaxBytes: 50 * MB,
   videoMaxBytes: 100 * MB,
   posterMaxBytes: 2 * MB,
   reelMinSeconds: 1,
@@ -30,6 +30,14 @@ export const FEED_CANDIDATE_RULES = {
   imageFormats: ['jpeg', 'png', 'webp'] as const,
   /** Uploads not used in a post within this long are deleted. */
   uploadLifetimeMs: 24 * HOUR_MS,
+  /** Videos sent straight to storage: how long the presigned PUT link works. */
+  directUploadLinkSeconds: 15 * 60,
+  /** Direct uploads not finished within this long are deleted with their object. */
+  directUploadLifetimeMs: 2 * HOUR_MS,
+  /** Direct uploads a candidate can have started and not finished at once. */
+  directUploadMaxOpen: 10,
+  /** Video types the browser can send straight to storage, and the key extension of each. */
+  directVideoTypes: { 'video/mp4': 'mp4', 'video/quicktime': 'mov' } as const,
   pageSize: 10,
   maxPageSize: 30,
   commentsPageSize: 20,
@@ -100,5 +108,6 @@ export const FEED_CANDIDATE_ERROR_CODES = {
   fileUnsupported: 'feed.file_unsupported',
   videoTooLong: 'feed.video_too_long',
   uploadNotFound: 'feed.upload_not_found',
+  tooManyUploads: 'feed.too_many_uploads',
   alreadyReported: 'feed.already_reported',
 } as const;

@@ -38,6 +38,7 @@
     "admin:create": "node dist/cli/create-administrator.js",
     "email:preview": "node dist/cli/preview-emails.js",
     "matching:explain": "node dist/cli/matching-explain.js",
+    "r2:cors": "node dist/cli/r2-cors.js",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "audit": "pnpm audit --audit-level=high"
