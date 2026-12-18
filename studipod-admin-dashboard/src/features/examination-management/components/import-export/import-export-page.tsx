@@ -7,7 +7,7 @@ import { notify } from '@/components/ui/toast';
 import { useDisplayedSession } from '@/features/authentication/session/displayed-session';
 
 import { useRecentImports, useRunImport } from '../../api/import-queries';
-import type { ImportRecord } from '../../api/imports';
+import { loadImportsApi, type ImportRecord } from '../../api/imports';
 import {
   useCountries,
   useExams,
@@ -89,6 +89,8 @@ export function ImportExportPage() {
   const [check, setCheck] = useState<ImportCheck | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [details, setDetails] = useState<ImportRecord | null>(null);
+  /** The past import whose skipped rows are downloading, if any. */
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [exportFilter, setExportFilter] = useState<ExportFilter>({
     list: 'exams',
     scope: 'all',
@@ -159,7 +161,15 @@ export function ImportExportPage() {
     setCheck(result);
   };
 
-  const downloadSkipped = (
+  const skippedDownloaded = (name: string, count: number) =>
+    notify.success({
+      id: 'skipped-rows',
+      title: 'Skipped rows downloaded',
+      description: `${name} has the ${count === 1 ? 'row' : `${count.toLocaleString('en-GB')} rows`} and why ${count === 1 ? 'it was' : 'each was'} skipped.`,
+    });
+
+  /** The rows the check skipped, from the file in the browser. */
+  const downloadCheckedSkipped = (
     fileName: string,
     columns: ReadonlyArray<string>,
     rows: ReadonlyArray<Pick<CheckedRow, 'row' | 'values' | 'note'>>,
@@ -167,11 +177,23 @@ export function ImportExportPage() {
     const table = skippedRowsTable(columns, rows);
     const name = skippedFileName(fileName);
     downloadCsv(name, toCsv(table.header, table.rows));
-    notify.success({
-      id: 'skipped-rows',
-      title: 'Skipped rows downloaded',
-      description: `${name} has the ${rows.length === 1 ? 'row' : `${rows.length} rows`} and why ${rows.length === 1 ? 'it was' : 'each was'} skipped.`,
-    });
+    skippedDownloaded(name, rows.length);
+  };
+
+  /** A past import's skipped rows: the server sends the whole file, however many rows. */
+  const downloadImportSkipped = async (record: ImportRecord) => {
+    if (downloadingId) return;
+    setDownloadingId(record.id);
+    try {
+      const csv = await (await loadImportsApi()).downloadSkipped(record.id);
+      const name = skippedFileName(record.fileName);
+      downloadCsv(name, csv);
+      skippedDownloaded(name, record.skippedCount);
+    } catch (error: unknown) {
+      notifyCatalogueFailure(error);
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   const startImport = async (current: ImportCheck) => {
@@ -197,7 +219,7 @@ export function ImportExportPage() {
       const { many } = LIST_INFO[record.list];
       const changed = `${record.added.toLocaleString('en-GB')} ${many} added, ${record.updated.toLocaleString('en-GB')} updated.`;
       // The server checks the rows again, so its skipped rows are the ones that count.
-      const skippedCount = record.skipped.length;
+      const { skippedCount } = record;
       notify.success({
         id: 'import-finished',
         title: 'Import finished',
@@ -330,9 +352,7 @@ export function ImportExportPage() {
               isRetrying={recent.isFetching}
               onRetry={() => void recent.refetch()}
               onViewDetails={setDetails}
-              onDownloadSkipped={(record) =>
-                downloadSkipped(record.fileName, record.columns, record.skipped)
-              }
+              onDownloadSkipped={(record) => void downloadImportSkipped(record)}
             />
           </div>
         ) : (
@@ -348,7 +368,7 @@ export function ImportExportPage() {
           onClose={() => setCheck(null)}
           onImport={() => void startImport(check)}
           onDownloadSkipped={() =>
-            downloadSkipped(
+            downloadCheckedSkipped(
               check.fileName,
               check.columns,
               check.rows.filter((row) => row.outcome === 'skipped'),
@@ -365,9 +385,8 @@ export function ImportExportPage() {
         <ImportDetailsDialog
           record={details}
           onClose={() => setDetails(null)}
-          onDownloadSkipped={() =>
-            downloadSkipped(details.fileName, details.columns, details.skipped)
-          }
+          isDownloading={downloadingId === details.id}
+          onDownloadSkipped={() => void downloadImportSkipped(details)}
         />
       ) : null}
     </>

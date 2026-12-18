@@ -31,9 +31,9 @@ function resultLine(record: ImportRecord): string {
 }
 
 const skippedLine = (record: ImportRecord) =>
-  record.skipped.length === 0
+  record.skippedCount === 0
     ? null
-    : `${record.skipped.length} ${record.skipped.length === 1 ? 'row' : 'rows'} skipped`;
+    : `${record.skippedCount.toLocaleString('en-GB')} ${record.skippedCount === 1 ? 'row' : 'rows'} skipped`;
 
 const when = (record: ImportRecord) => {
   const date = new Date(record.importedAt);
@@ -41,7 +41,7 @@ const when = (record: ImportRecord) => {
 };
 
 function StatusBadge({ record }: { record: ImportRecord }) {
-  return record.skipped.length > 0 ? (
+  return record.skippedCount > 0 ? (
     <Badge tone="warning" showDot>
       Partly imported
     </Badge>
@@ -78,11 +78,11 @@ export function RecentImports({
       width={272}
       actions={[
         { key: 'view', label: 'View details', icon: Eye, onSelect: () => onViewDetails(record) },
-        ...(record.skipped.length > 0
+        ...(record.skippedCount > 0
           ? [
               {
                 key: 'skipped',
-                label: `Download skipped rows (${record.skipped.length})`,
+                label: `Download skipped rows (${record.skippedCount.toLocaleString('en-GB')})`,
                 icon: Download,
                 onSelect: () => onDownloadSkipped(record),
               },

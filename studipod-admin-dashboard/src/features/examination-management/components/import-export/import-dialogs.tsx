@@ -2,11 +2,15 @@
 
 import { CircleAlert, FileText, LoaderCircle } from 'lucide-react';
 import { format } from 'date-fns';
+import { useState } from 'react';
 
 import { Button, TextButton } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatClockAt } from '@/lib/clock';
 import { cn } from '@/lib/utils';
+import { isApiError } from '@/services/http/api-error';
 
+import { useSkippedRows } from '../../api/import-queries';
 import type { ImportRecord } from '../../api/imports';
 import {
   LIST_INFO,
@@ -16,7 +20,7 @@ import {
   type ImportListKey,
   type RowOutcome,
 } from '../../lib/import-lists';
-import { Pagination, rowEnter, usePage } from '../shared/data-list';
+import { PAGE_SIZE, Pagination, rowEnter, usePage } from '../shared/data-list';
 import { DialogFrame } from '../shared/dialogs';
 
 const en = (value: number) => value.toLocaleString('en-GB');
@@ -378,17 +382,111 @@ function importedLine(record: ImportRecord): string {
   return `Imported into ${LIST_INFO[record.list].label} by ${record.by.name} on ${format(date, 'd MMM yyyy')} at ${formatClockAt(date)}.`;
 }
 
+/** A past import's skipped rows, read from the server a page at a time. */
+function SkippedRows({ record }: { record: ImportRecord }) {
+  const [page, setPage] = useState(1);
+  const query = useSkippedRows(record.id, page, PAGE_SIZE);
+  if (query.isPending) return <SkippedRowsLoading />;
+  if (query.isError && !query.data) {
+    return (
+      <SkippedRowsError
+        error={query.error}
+        isRetrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  const { items, total } = query.data;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const from = (query.data.page - 1) * PAGE_SIZE + 1;
+  const to = Math.min(from + items.length - 1, total);
+  const noun = `${en(total)} skipped ${total === 1 ? 'row' : 'rows'}`;
+  return (
+    <div className="flex flex-col gap-2" aria-busy={query.isPlaceholderData}>
+      <RowsTable
+        list={record.list}
+        rows={items.map((row) => ({ ...row, outcome: 'skipped' as const }))}
+      />
+      <Pagination
+        page={page}
+        pageCount={pageCount}
+        onChange={setPage}
+        className="px-0 py-0"
+        summary={pageCount === 1 ? `Showing ${noun}` : `Showing ${en(from)}–${en(to)} of ${noun}`}
+      />
+    </div>
+  );
+}
+
+/** Placeholder lines while the first page of skipped rows loads. */
+function SkippedRowsLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading skipped rows"
+      className="flex flex-col gap-4 rounded-lg border border-line px-4 py-4"
+    >
+      {['w-[70%]', 'w-[55%]', 'w-[62%]', 'w-[48%]'].map((width) => (
+        <Skeleton key={width} className={cn('h-3 rounded-full', width)} />
+      ))}
+    </div>
+  );
+}
+
+function SkippedRowsError({
+  error,
+  isRetrying,
+  onRetry,
+}: {
+  error: unknown;
+  isRetrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className={cn(
+        'flex flex-col items-start gap-3 rounded-lg border border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between',
+        rowEnter(0).className,
+      )}
+    >
+      <span className="flex items-start gap-2.5">
+        <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger-fg" />
+        <span className="flex flex-col gap-0.5">
+          <span className="text-body-sm font-medium text-fg">
+            We couldn’t load the skipped rows
+          </span>
+          <span className="text-caption text-fg-secondary">
+            {`Check your connection and try again.${isApiError(error) ? ` Reference: ${error.requestId}` : ''}`}
+          </span>
+        </span>
+      </span>
+      <Button
+        variant="secondary"
+        onClick={onRetry}
+        isLoading={isRetrying}
+        loadingLabel="Trying again…"
+        className="max-sm:w-full"
+      >
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /** One past import: totals and the rows that were skipped. */
 export function ImportDetailsDialog({
   record,
   onClose,
   onDownloadSkipped,
+  isDownloading = false,
 }: {
   record: ImportRecord;
   onClose: () => void;
   onDownloadSkipped: () => void;
+  isDownloading?: boolean;
 }) {
-  const skipped = record.skipped.length;
+  const skipped = record.skippedCount;
   const { many } = LIST_INFO[record.list];
   return (
     <DialogFrame
@@ -404,7 +502,15 @@ export function ImportDetailsDialog({
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
-          {skipped > 0 ? <Button onClick={onDownloadSkipped}>Download skipped rows</Button> : null}
+          {skipped > 0 ? (
+            <Button
+              onClick={onDownloadSkipped}
+              isLoading={isDownloading}
+              loadingLabel="Downloading…"
+            >
+              Download skipped rows
+            </Button>
+          ) : null}
         </>
       }
     >
@@ -417,12 +523,7 @@ export function ImportDetailsDialog({
       />
       {skipped > 0 ? (
         <>
-          <PagedRows
-            list={record.list}
-            rows={record.skipped.map((row) => ({ ...row, outcome: 'skipped' as const }))}
-            resetKey={record.id}
-            noun="skipped row"
-          />
+          <SkippedRows key={record.id} record={record} />
           <p className="text-caption text-fg-secondary">
             {`${skipped === 1 ? 'This row was' : `These ${en(skipped)} rows were`} skipped. Fix ${skipped === 1 ? 'it' : 'them'} in the file and import it again; existing ${many} are updated, not duplicated.`}
           </p>

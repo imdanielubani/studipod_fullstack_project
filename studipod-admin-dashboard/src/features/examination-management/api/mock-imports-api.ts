@@ -1,9 +1,10 @@
 import { subDays, subHours } from 'date-fns';
 
+import { toCsv } from '../lib/csv';
 import { EXAM_COLUMNS } from '../lib/exam-import-fields';
-import type { RowChange } from '../lib/import-lists';
+import { skippedRowsTable, type RowChange } from '../lib/import-lists';
 import type { CatalogueApi } from './contract';
-import type { ImportRecord, ImportsApi } from './imports';
+import type { ImportRecord, ImportsApi, SkippedRow } from './imports';
 
 /**
  * Development-only imports (NEXT_PUBLIC_AUTH_MOCK=true): rows are applied to
@@ -15,18 +16,28 @@ const MOCK_SLOW_ROWS = 20;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const iso = (date: Date) => date.toISOString();
 
-function seedImports(now: Date): ImportRecord[] {
+/** An import as the mock keeps it: the summary and, apart, its skipped rows. */
+type StoredImport = { record: ImportRecord; skipped: ReadonlyArray<SkippedRow> };
+
+const stored = (
+  record: Omit<ImportRecord, 'skippedCount'>,
+  skipped: ReadonlyArray<SkippedRow> = [],
+): StoredImport => ({ record: { ...record, skippedCount: skipped.length }, skipped });
+
+function seedImports(now: Date): StoredImport[] {
   return [
-    {
-      id: 'imp_4',
-      fileName: 'exams-nigeria-dec.csv',
-      list: 'exams',
-      importedAt: iso(subHours(now, 2)),
-      by: { name: 'Daniel Ubani' },
-      added: 12,
-      updated: 3,
-      columns: [...EXAM_COLUMNS],
-      skipped: [
+    stored(
+      {
+        id: 'imp_4',
+        fileName: 'exams-nigeria-dec.csv',
+        list: 'exams',
+        importedAt: iso(subHours(now, 2)),
+        by: { name: 'Daniel Ubani' },
+        added: 12,
+        updated: 3,
+        columns: [...EXAM_COLUMNS],
+      },
+      [
         {
           row: 6,
           values: ['PLAB 3', 'ZZ', '', '', '', '', '', '', 'yes'],
@@ -40,8 +51,8 @@ function seedImports(now: Date): ImportRecord[] {
           display: { item: '(empty)', detail: 'NG', flag: 'Yes' },
         },
       ],
-    },
-    {
+    ),
+    stored({
       id: 'imp_3',
       fileName: 'professions-tech.csv',
       list: 'professions',
@@ -50,9 +61,8 @@ function seedImports(now: Date): ImportRecord[] {
       added: 6,
       updated: 0,
       columns: ['name', 'group', 'popular', 'live'],
-      skipped: [],
-    },
-    {
+    }),
+    stored({
       id: 'imp_2',
       fileName: 'languages.csv',
       list: 'languages',
@@ -61,9 +71,8 @@ function seedImports(now: Date): ImportRecord[] {
       added: 2,
       updated: 1,
       columns: ['code', 'name', 'live'],
-      skipped: [],
-    },
-    {
+    }),
+    stored({
       id: 'imp_1',
       fileName: 'exams-uk.csv',
       list: 'exams',
@@ -72,8 +81,7 @@ function seedImports(now: Date): ImportRecord[] {
       added: 14,
       updated: 0,
       columns: [...EXAM_COLUMNS],
-      skipped: [],
-    },
+    }),
   ];
 }
 
@@ -118,10 +126,27 @@ async function applyChange(catalogue: CatalogueApi, change: RowChange): Promise<
 
 export function createMockImportsApi(catalogue: CatalogueApi): ImportsApi {
   let imports = seedImports(new Date());
+  const find = (id: string) => {
+    const found = imports.find((item) => item.record.id === id);
+    if (!found) throw new Error('That import isn’t in the history any more.');
+    return found;
+  };
   return {
     async listImports() {
       await wait(450);
-      return imports.map((record) => ({ ...record }));
+      return imports.map(({ record }) => ({ ...record }));
+    },
+    async listSkipped(id, page, pageSize) {
+      await wait(300);
+      const { skipped } = find(id);
+      const from = (page - 1) * pageSize;
+      return { items: skipped.slice(from, from + pageSize), total: skipped.length, page, pageSize };
+    },
+    async downloadSkipped(id) {
+      await wait(300);
+      const { record, skipped } = find(id);
+      const table = skippedRowsTable(record.columns, skipped);
+      return toCsv(table.header, table.rows);
     },
     async runImport({ list, fileName, columns, changes, skipped, by, onProgress }) {
       let added = 0;
@@ -135,19 +160,21 @@ export function createMockImportsApi(catalogue: CatalogueApi): ImportsApi {
         else added += 1;
         onProgress?.(index + 1);
       }
-      const record: ImportRecord = {
-        id: `imp_${Date.now()}`,
-        fileName,
-        list,
-        importedAt: iso(new Date()),
-        by,
-        added,
-        updated,
-        columns,
+      const saved = stored(
+        {
+          id: `imp_${Date.now()}`,
+          fileName,
+          list,
+          importedAt: iso(new Date()),
+          by,
+          added,
+          updated,
+          columns,
+        },
         skipped,
-      };
-      imports = [record, ...imports];
-      return record;
+      );
+      imports = [saved, ...imports];
+      return { ...saved.record };
     },
   };
 }

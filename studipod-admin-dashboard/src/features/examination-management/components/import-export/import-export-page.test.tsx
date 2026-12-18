@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as CatalogueApiModule from '../../api';
 import type * as ImportsModule from '../../api/imports';
-import type { ImportRecord, ImportsApi } from '../../api/imports';
+import type { ImportRecord, ImportsApi, SkippedRow } from '../../api/imports';
+import type * as CsvModule from '../../lib/csv';
 import {
   COUNTRIES,
   createApiMock,
@@ -27,10 +28,18 @@ vi.mock('../../api', async (importOriginal) => ({
 const imports = {
   listImports: vi.fn<ImportsApi['listImports']>(),
   runImport: vi.fn<ImportsApi['runImport']>(),
+  listSkipped: vi.fn<ImportsApi['listSkipped']>(),
+  downloadSkipped: vi.fn<ImportsApi['downloadSkipped']>(),
 };
 vi.mock('../../api/imports', async (importOriginal) => ({
   ...(await importOriginal<typeof ImportsModule>()),
   loadImportsApi: () => Promise.resolve(imports),
+}));
+
+const downloadCsv = vi.fn();
+vi.mock('../../lib/csv', async (importOriginal) => ({
+  ...(await importOriginal<typeof CsvModule>()),
+  downloadCsv: (...args: unknown[]) => downloadCsv(...args) as unknown,
 }));
 
 const RECORD: ImportRecord = {
@@ -42,15 +51,32 @@ const RECORD: ImportRecord = {
   added: 12,
   updated: 3,
   columns: ['name', 'country_code', 'live'],
-  skipped: [
-    {
-      row: 6,
-      values: ['PLAB 3', 'ZZ', 'yes'],
-      note: 'Unknown country code ZZ',
-      display: { item: 'PLAB 3', detail: 'ZZ', flag: 'Yes' },
-    },
-  ],
+  skippedCount: 1,
 };
+
+const skippedRow = (row: number, item: string): SkippedRow => ({
+  row,
+  values: [item, 'ZZ', 'yes'],
+  note: 'Unknown country code ZZ',
+  display: { item, detail: 'ZZ', flag: 'Yes' },
+});
+
+/** Answers listSkipped from `total` skipped rows named "Bad 0", "Bad 1", … */
+const serveSkipped = (total: number) =>
+  imports.listSkipped.mockImplementation(async (_id, page, pageSize) => {
+    const from = (page - 1) * pageSize;
+    const items = Array.from({ length: Math.max(0, Math.min(pageSize, total - from)) }, (_, i) =>
+      skippedRow(from + i + 2, `Bad ${from + i}`),
+    );
+    return { items, total, page, pageSize };
+  });
+
+async function openDetails() {
+  await screen.findByRole('table');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Actions for exams-nigeria-dec.csv' })[0]!);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'View details' }));
+  return screen.findByRole('dialog', { name: 'exams-nigeria-dec.csv' });
+}
 
 function chooseFile(name: string, text: string, size?: number) {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');
@@ -68,6 +94,10 @@ beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   imports.listImports.mockReset().mockResolvedValue([RECORD]);
   imports.runImport.mockReset();
+  imports.listSkipped.mockReset();
+  serveSkipped(1);
+  imports.downloadSkipped.mockReset().mockResolvedValue('row,name,why_skipped\r\n');
+  downloadCsv.mockReset();
   api.listExams.mockResolvedValue(EXAMS);
   api.listCountries.mockResolvedValue(COUNTRIES);
   api.listProfessions.mockResolvedValue(PROFESSIONS);
@@ -127,7 +157,7 @@ describe('ImportExportPage', () => {
       ...RECORD,
       added: input.changes.length,
       updated: 0,
-      skipped: input.skipped,
+      skippedCount: input.skipped.length,
     }));
     renderWithQueries(<ImportExportPage />);
     await screen.findByRole('table');
@@ -155,14 +185,56 @@ describe('ImportExportPage', () => {
 
   it('shows the details of a past import from its menu', async () => {
     renderWithQueries(<ImportExportPage />);
-    await screen.findByRole('table');
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Actions for exams-nigeria-dec.csv' })[0]!,
-    );
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'View details' }));
-    const dialog = await screen.findByRole('dialog', { name: 'exams-nigeria-dec.csv' });
+    const dialog = await openDetails();
     expect(within(dialog).getByText(/Imported into Exams by Daniel Ubani/)).toBeInTheDocument();
-    expect(within(within(dialog).getByRole('table')).getByText('PLAB 3')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('table')).toBeInTheDocument();
+    expect(within(within(dialog).getByRole('table')).getByText('Bad 0')).toBeInTheDocument();
+    expect(imports.listSkipped).toHaveBeenCalledWith('imp_1', 1, 8);
+  });
+
+  it('reads a big import’s skipped rows from the server 8 at a time', async () => {
+    imports.listImports.mockResolvedValue([{ ...RECORD, skippedCount: 50_000 }]);
+    serveSkipped(50_000);
+    renderWithQueries(<ImportExportPage />);
+    expect(await screen.findByText('50,000 rows skipped')).toBeInTheDocument();
+    const dialog = await openDetails();
+    expect(
+      within(dialog).getByRole('status', { name: 'Loading skipped rows' }),
+    ).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('Showing 1–8 of 50,000 skipped rows'),
+    ).toBeInTheDocument();
+    expect(within(within(dialog).getByRole('table')).getByText('Bad 7')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next page' }));
+    expect(
+      await within(dialog).findByText('Showing 9–16 of 50,000 skipped rows'),
+    ).toBeInTheDocument();
+    expect(within(within(dialog).getByRole('table')).getByText('Bad 8')).toBeInTheDocument();
+    expect(imports.listSkipped).toHaveBeenLastCalledWith('imp_1', 2, 8);
+  });
+
+  it('offers to try again when the skipped rows can’t be loaded', async () => {
+    imports.listSkipped.mockRejectedValueOnce(new Error('offline'));
+    renderWithQueries(<ImportExportPage />);
+    const dialog = await openDetails();
+    expect(
+      await within(dialog).findByText('We couldn’t load the skipped rows', undefined, {}),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(within(await within(dialog).findByRole('table')).getByText('Bad 0')).toBeInTheDocument();
+  });
+
+  it('downloads a past import’s skipped rows as the file the server sends', async () => {
+    renderWithQueries(<ImportExportPage />);
+    const dialog = await openDetails();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download skipped rows' }));
+    await waitFor(() =>
+      expect(downloadCsv).toHaveBeenCalledWith(
+        'exams-nigeria-dec-skipped.csv',
+        'row,name,why_skipped\r\n',
+      ),
+    );
+    expect(imports.downloadSkipped).toHaveBeenCalledWith('imp_1');
   });
 
   it('states the limits and refuses a file over 25 MB', async () => {

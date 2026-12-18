@@ -1,6 +1,20 @@
 import type { CheckedRow, ImportListKey, RowChange } from '../lib/import-lists';
 
-/** One finished import, as Recent imports lists it. */
+/** One skipped row of an import, with why it was skipped. */
+export type SkippedRow = Pick<CheckedRow, 'row' | 'values' | 'note' | 'display'>;
+
+/** One page of an import's skipped rows, and how many there are in all. */
+export type SkippedPage = {
+  items: ReadonlyArray<SkippedRow>;
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+/**
+ * One finished import, as Recent imports lists it: the counts only. Its skipped rows are
+ * read a page at a time (`listSkipped`), so a history of big files stays quick to load.
+ */
 export type ImportRecord = {
   id: string;
   fileName: string;
@@ -11,9 +25,10 @@ export type ImportRecord = {
   updated: number;
   /** Rows already in the list as they are (from the server; the mock leaves it out). */
   unchanged?: number;
-  /** Template columns, for downloading the skipped rows. */
+  /** Template columns, in the order of each skipped row's values. */
   columns: ReadonlyArray<string>;
-  skipped: ReadonlyArray<Pick<CheckedRow, 'row' | 'values' | 'note' | 'display'>>;
+  /** How many rows were skipped. */
+  skippedCount: number;
 };
 
 export type RunImportInput = {
@@ -23,7 +38,8 @@ export type RunImportInput = {
   changes: ReadonlyArray<RowChange>;
   /** Every row of the file in template column order; the server checks them again. */
   rows: ReadonlyArray<{ row: number; values: ReadonlyArray<string> }>;
-  skipped: ImportRecord['skipped'];
+  /** The rows the check skipped (the mock keeps them; the server checks again). */
+  skipped: ReadonlyArray<SkippedRow>;
   by: { name: string };
   /** Called after each row with how many are done. */
   onProgress?: (done: number) => void;
@@ -33,6 +49,10 @@ export type RunImportInput = {
 export interface ImportsApi {
   listImports(): Promise<ImportRecord[]>;
   runImport(input: RunImportInput): Promise<ImportRecord>;
+  /** One page of an import's skipped rows, in file order. */
+  listSkipped(id: string, page: number, pageSize: number): Promise<SkippedPage>;
+  /** Every skipped row of an import as CSV text, ready to save. */
+  downloadSkipped(id: string): Promise<string>;
 }
 
 let importsApiPromise: Promise<ImportsApi> | null = null;

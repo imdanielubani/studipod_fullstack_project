@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { HttpClient } from '@/services/http/http-client';
 
-import { createHttpImportsApi, importRecordSchema } from './http-imports-api';
+import {
+  createHttpImportsApi,
+  importRecordSchema,
+  SKIPPED_DOWNLOAD_TIMEOUT_MS,
+  skippedPageSchema,
+} from './http-imports-api';
 
 const RECORD = {
   id: '0b8c1f9e-2f0f-4c1e-9d55-6a2f4d1e9a10',
@@ -14,7 +19,11 @@ const RECORD = {
   updated: 3,
   unchanged: 1,
   columns: ['name', 'country_code', 'live'],
-  skipped: [
+  skippedCount: 1,
+};
+
+const PAGE = {
+  items: [
     {
       row: 6,
       values: ['PLAB 3', 'ZZ', 'yes'],
@@ -22,11 +31,19 @@ const RECORD = {
       display: { item: 'PLAB 3', detail: 'ZZ', flag: 'Yes' },
     },
   ],
+  total: 1,
+  page: 1,
+  pageSize: 8,
 };
 
 function fakeClient(response: unknown = RECORD) {
   const request = vi.fn().mockResolvedValue(response);
-  return { api: createHttpImportsApi({ request } as unknown as HttpClient), request };
+  const requestText = vi.fn().mockResolvedValue('row,name,why_skipped\r\n');
+  return {
+    api: createHttpImportsApi({ request, requestText } as unknown as HttpClient),
+    request,
+    requestText,
+  };
 }
 
 describe('createHttpImportsApi', () => {
@@ -68,6 +85,30 @@ describe('createHttpImportsApi', () => {
     });
     expect(record.added).toBe(12);
     expect(onProgress).toHaveBeenCalledWith(15);
+  });
+
+  it('reads one page of an import’s skipped rows', async () => {
+    const { api, request } = fakeClient(PAGE);
+    expect(await api.listSkipped('imp 1', 3, 8)).toEqual(PAGE);
+    const [path, options] = request.mock.calls[0] as [string, Record<string, unknown>];
+    expect(path).toBe('admin/catalogue/imports/imp%201/skipped?page=3&pageSize=8');
+    expect(options.authenticated).toBe(true);
+    expect(options.schema).toBe(skippedPageSchema);
+  });
+
+  it('downloads every skipped row as CSV text from the server', async () => {
+    const { api, requestText } = fakeClient();
+    expect(await api.downloadSkipped('imp_1')).toBe('row,name,why_skipped\r\n');
+    expect(requestText).toHaveBeenCalledWith('admin/catalogue/imports/imp_1/skipped/export', {
+      authenticated: true,
+      timeoutMs: SKIPPED_DOWNLOAD_TIMEOUT_MS,
+    });
+  });
+
+  it('expects the history without skipped rows', () => {
+    const { skippedCount: _count, ...withoutCount } = RECORD;
+    expect(importRecordSchema.safeParse(withoutCount).success).toBe(false);
+    expect(importRecordSchema.parse({ ...RECORD, skipped: [] })).not.toHaveProperty('skipped');
   });
 
   it('parses an import by an administrator who has since left', () => {
