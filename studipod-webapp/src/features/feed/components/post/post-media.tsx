@@ -7,9 +7,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent }
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
+import type { Posted } from '../../lib/expiry';
 import { useFeedStore } from '../../lib/feed-store';
 import type { AspectRatio, FeedMedia } from '../../lib/types';
+import { TimeLeftLabel } from '../posted-time';
 import { useDragSwipe } from './use-drag-swipe';
+import { useVideoTime } from './video-time';
 
 export const ASPECT_CLASS: Readonly<Record<AspectRatio, string>> = {
   '1:1': 'aspect-square',
@@ -132,6 +135,8 @@ type VideoProps = {
   /** Opens the post viewer when the video itself is clicked (not its controls). */
   onOpen?: () => void;
   openLabel?: string;
+  /** In the Feed: when it was posted, for the "22h left" beside the Reel badge. */
+  leavesFeed?: Posted;
 };
 
 /**
@@ -139,7 +144,7 @@ type VideoProps = {
  * top left, pause or play and the length bottom left, and sound bottom right. Videos play
  * muted; one sound choice applies to every video in the Feed.
  */
-export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: VideoProps) {
+export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel, leavesFeed }: VideoProps) {
   const t = useTranslations('Feed.PostCard');
   // People who ask for less motion start real videos still; Play starts them.
   const isReduced = usePrefersReducedMotion();
@@ -148,6 +153,7 @@ export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: Video
   const isMuted = useFeedStore((state) => state.isMuted);
   const setMuted = useFeedStore((state) => state.setMuted);
   const videoRef = usePlayback(isPlaying, isMuted);
+  const time = useVideoTime(videoRef, media);
 
   return (
     <div className="absolute inset-0 bg-[#0f172a]">
@@ -178,6 +184,9 @@ export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: Video
         <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1 rounded-xl bg-black/55 px-2 py-1 text-caption font-medium text-white">
           <ShellIcon name="video" size={14} />
           {t('reel')}
+          {leavesFeed ? (
+            <TimeLeftLabel item={leavesFeed} className="before:mx-0.5 before:content-['·']" />
+          ) : null}
         </span>
       ) : null}
       <div className="absolute bottom-3 left-3 flex items-center gap-2">
@@ -193,8 +202,11 @@ export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: Video
         >
           {isPlaying ? <PauseGlyph /> : <PlayGlyph />}
         </button>
-        <span className="rounded-md bg-[#050a17]/60 px-2 py-1 text-caption font-medium text-white tabular-nums">
-          {media.duration}
+        <span
+          data-testid="video-time"
+          className="rounded-md bg-[#050a17]/60 px-2 py-1 text-caption font-medium text-white tabular-nums"
+        >
+          {time}
         </span>
       </div>
       <button
@@ -222,6 +234,8 @@ type PostMediaProps = {
   sizes?: string;
   isPriority?: boolean;
   className?: string;
+  /** In the Feed: when it was posted, so a reel says how long it has left there. */
+  leavesFeed?: Posted;
 };
 
 /**
@@ -236,6 +250,7 @@ export function PostMedia({
   sizes = '(min-width: 768px) 640px, 100vw',
   isPriority,
   className,
+  leavesFeed,
 }: PostMediaProps) {
   const t = useTranslations('Feed.PostCard');
   const trackRef = useRef<HTMLDivElement>(null);
@@ -308,6 +323,7 @@ export function PostMedia({
                 isPriority={isPriority && position === 0}
                 onOpen={onOpen}
                 openLabel={t('openPhoto')}
+                leavesFeed={leavesFeed}
               />
             )}
             {onOpen && item.kind === 'photo' ? (

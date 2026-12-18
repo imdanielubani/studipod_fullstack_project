@@ -11,6 +11,7 @@ import type { FeedReel } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
+import { useAgoLabel } from '../posted-time';
 import { ON_DARK_FOCUS, ReelFollowButton } from './reel-controls';
 
 type ReelCaptionProps = {
@@ -30,9 +31,8 @@ export function ReelCaption({ reel, isPartner, className }: ReelCaptionProps) {
   const t = useTranslations('Feed.Reels');
   const author = feedPerson(reel.authorId);
   const href = profileHref(author.id);
-  const meta = isPartner
-    ? t('partnerMeta', { ago: reel.ago })
-    : t('meta', { exam: author.exam, ago: reel.ago });
+  const ago = useAgoLabel(reel);
+  const meta = isPartner ? t('partnerMeta', { ago }) : t('meta', { exam: author.exam, ago });
 
   return (
     <div {...VIEWER_CONTENT} className={cn('flex flex-col gap-2.5 text-white', className)}>

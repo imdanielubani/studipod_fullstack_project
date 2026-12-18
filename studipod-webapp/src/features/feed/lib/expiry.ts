@@ -1,3 +1,5 @@
+import { serverNow } from './feed-clock';
+
 /**
  * Posts, reels and partner reels leave the Feed and Reels 24 hours after they were posted.
  * They stay on the person's profile (user decision); only the Feed, the Reels page and the
@@ -5,7 +7,9 @@
  */
 export const FEED_LIFETIME_HOURS = 24;
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const LIFETIME_MS = FEED_LIFETIME_HOURS * HOUR_MS;
 
 /** Something that was posted: its exact time when known, otherwise its "2 hours ago". */
 export type Posted = { ago: string; postedAt?: string };
@@ -31,9 +35,26 @@ export function hoursAgo(ago: string): number {
 }
 
 /** Whether it was posted less than 24 hours ago, so it still shows in the Feed and Reels. */
-export function isFresh(item: Posted, now: number = Date.now()): boolean {
+export function isFresh(item: Posted, now: number = serverNow()): boolean {
   const hours = item.postedAt
     ? (now - new Date(item.postedAt).getTime()) / HOUR_MS
     : hoursAgo(item.ago);
   return hours < FEED_LIFETIME_HOURS;
+}
+
+/** How long until it leaves the Feed: "21h left", then "45m left" in its last hour. */
+export type TimeLeft = { unit: 'hours' | 'minutes'; count: number };
+
+/**
+ * Time left before it leaves the Feed and Reels, or null once it has (or when the exact time
+ * it was posted isn't known). A time ahead of `now` (a clock running behind) counts as now.
+ */
+export function timeLeft(item: Posted, now: number): TimeLeft | null {
+  if (!item.postedAt) return null;
+  const posted = Date.parse(item.postedAt);
+  if (!Number.isFinite(posted)) return null;
+  const left = LIFETIME_MS - Math.max(0, now - posted);
+  if (left <= 0) return null;
+  if (left >= HOUR_MS) return { unit: 'hours', count: Math.floor(left / HOUR_MS) };
+  return { unit: 'minutes', count: Math.max(1, Math.ceil(left / MINUTE_MS)) };
 }

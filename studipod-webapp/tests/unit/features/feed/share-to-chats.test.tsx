@@ -232,6 +232,19 @@ describe('shared posts in chats', () => {
     ).toBe('/feed/posts/post-1');
   });
 
+  it('shows the author’s profile photo, or their initials without one', () => {
+    const photo = 'https://cdn.example.com/avatars/chidi.webp';
+    const { container, unmount } = renderIntl(
+      <LiveSharedPostCard card={{ ...card, author: { ...card.author!, avatarUrl: photo } }} />,
+    );
+    expect(container.querySelector(`img[src="${photo}"]`)).toBeTruthy();
+    unmount();
+
+    const { container: plain } = renderIntl(<LiveSharedPostCard card={card} />);
+    expect(plain.querySelector('img[aria-hidden]')).toBeNull();
+    expect(plain.textContent).toContain(card.author!.initials);
+  });
+
   it('opens a reel on the Reels page', () => {
     renderIntl(<LiveSharedPostCard card={{ ...card, kind: 'reel', isVideo: true }} />);
 

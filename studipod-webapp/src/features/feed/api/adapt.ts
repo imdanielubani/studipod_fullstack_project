@@ -113,6 +113,13 @@ export function durationText(seconds: number | null | undefined): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** How long a reel plays: its trimmed part, or the length the server stored. */
+function reelSeconds(video: ApiPost['video']): number | null {
+  if (!video) return null;
+  const trimmed = (video.endMs - video.startMs) / 1000;
+  return trimmed > 0 ? trimmed : video.durationSeconds;
+}
+
 const ASPECTS: ReadonlyArray<readonly [AspectRatio, number]> = [
   ['1:1', 1],
   ['4:5', 0.8],
@@ -176,8 +183,10 @@ function mediaOf(view: ApiPost): FeedMedia[] {
         poster: view.video.posterUrl ?? '',
         ...(view.video.url ? { src: view.video.url } : {}),
         alt: view.caption,
-        duration: durationText(view.video.durationSeconds),
+        duration: durationText(reelSeconds(view.video)),
         isReel: true,
+        startMs: view.video.startMs,
+        endMs: view.video.endMs,
       },
     ];
   }
@@ -234,7 +243,7 @@ export function toReel(view: ApiPost): FeedReel {
     endMs: view.video?.endMs ?? (view.video?.durationSeconds ?? 30) * 1000,
     alt: view.caption,
     caption: view.caption,
-    duration: durationText(view.video?.durationSeconds),
+    duration: durationText(reelSeconds(view.video)),
     likeCount: view.likeCount,
     commentCount: view.commentCount,
     shareCount: view.shareCount,

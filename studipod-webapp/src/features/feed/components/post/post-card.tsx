@@ -20,6 +20,7 @@ import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { Audience, FeedComment, FeedPerson, FeedPost } from '../../lib/types';
 import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
+import { useAgoLabel } from '../posted-time';
 import { reelForPost } from '../reels/reel-data';
 import { ActionButton, LikeButton } from './post-actions';
 import { isFeedLive } from '../../api';
@@ -90,6 +91,7 @@ export function PostHeader({ post, isOnDark, hasMenu = true }: PostHeaderProps) 
   const open = useFeedUi((state) => state.open);
   const author = feedPerson(post.authorId);
   const href = profileHref(author.id);
+  const ago = useAgoLabel(post);
 
   return (
     <div className="flex items-center gap-3 pt-4 pr-2 pb-3 pl-4">
@@ -122,10 +124,10 @@ export function PostHeader({ post, isOnDark, hasMenu = true }: PostHeaderProps) 
           <span>
             {/* Phones leave the exam out: "Medical doctor · 2 hours ago". */}
             <span className="md:hidden">
-              {t('metaShort', { profession: author.profession, ago: post.ago })}
+              {t('metaShort', { profession: author.profession, ago })}
             </span>
             <span className="max-md:hidden">
-              {t('meta', { profession: author.profession, exam: author.exam, ago: post.ago })}
+              {t('meta', { profession: author.profession, exam: author.exam, ago })}
             </span>
           </span>
           <AudienceLabel audience={post.audience} />
@@ -353,6 +355,7 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
         media={post.media}
         aspect={post.aspect}
         isPriority={isPriority}
+        leavesFeed={post}
         onOpen={() =>
           reel ? router.push(targetPath({ type: 'reel', id: reel.id })) : openViewer()
         }

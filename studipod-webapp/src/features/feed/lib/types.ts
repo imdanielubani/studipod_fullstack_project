@@ -76,6 +76,9 @@ export type FeedMedia =
       duration: string;
       /** Shown with the "Reel" badge. */
       isReel?: boolean;
+      /** A reel plays only from here to `endMs` (milliseconds into the file). */
+      startMs?: number;
+      endMs?: number;
     };
 
 export type FeedComment = {

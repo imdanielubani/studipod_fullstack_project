@@ -113,7 +113,11 @@ export function LiveSharedPostCard({ card }: { card: SharedPostView }) {
     >
       <div className="flex items-center gap-2 px-3 py-2.5">
         <FeedAvatar
-          person={{ initials: card.author.initials, tone: toneFor(card.author.id) }}
+          person={{
+            initials: card.author.initials,
+            tone: toneFor(card.author.id),
+            photoUrl: card.author.avatarUrl,
+          }}
           size={28}
         />
         <p className="min-w-0 truncate text-body-md font-medium text-fg">{name}</p>

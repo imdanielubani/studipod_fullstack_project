@@ -1,5 +1,6 @@
 import { getFeedApi, type ApiAudience, type EditedMedia } from '../../api';
 import { rememberPosts } from '../../hooks/use-feed-queries';
+import { noteServerTime } from '../../lib/feed-clock';
 import type { FeedPost } from '../../lib/types';
 import { resolveAspect } from './composer-model';
 import { examIdsFor } from './composer-exams';
@@ -34,6 +35,8 @@ export async function sharePost(draft: PostDraft, myExams: MyExams): Promise<Fee
       item.uploadId ? [{ uploadId: item.uploadId, alt: item.alt.trim() }] : [],
     ),
   });
+  // It went live as the server answered: its time is the server's "now".
+  noteServerTime(view.postedAt);
   return rememberPosts([view]).posts[0]!;
 }
 
@@ -95,5 +98,6 @@ export async function shareReel(
     startMs: Math.round(draft.start * 1000),
     endMs: Math.round(draft.end * 1000),
   });
+  noteServerTime(view.postedAt);
   return rememberPosts([view]).posts[0]!;
 }

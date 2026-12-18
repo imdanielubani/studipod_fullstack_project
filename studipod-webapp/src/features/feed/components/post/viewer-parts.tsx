@@ -14,6 +14,7 @@ import type { FeedPost } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
 import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
+import { useAgoLabel } from '../posted-time';
 import { FollowLink } from './post-card';
 import { ActionButton, LikeButton } from './post-actions';
 import { closeOverlay } from './overlay-return';
@@ -46,9 +47,10 @@ export function AuthorBlock({
   const t = useTranslations('Feed.Viewer');
   const author = feedPerson(post.authorId);
   const href = profileHref(author.id);
+  const ago = useAgoLabel(post);
   const meta = isFromProfile
-    ? t('metaProfession', { profession: author.profession, ago: post.ago })
-    : t('metaExam', { exam: author.exam, ago: post.ago });
+    ? t('metaProfession', { profession: author.profession, ago })
+    : t('metaExam', { exam: author.exam, ago });
 
   return (
     <div className={cn('flex flex-col gap-2.5 text-white', className)}>
