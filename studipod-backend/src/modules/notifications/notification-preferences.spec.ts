@@ -24,6 +24,7 @@ describe('notification preferences', () => {
       { group: 'account', email: true, push: true, canChange: false },
       { group: 'updates', email: true, push: true, canChange: true },
       { group: 'feed', email: true, push: true, canChange: true },
+      { group: 'billing', email: true, push: true, canChange: true },
     ]);
   });
 

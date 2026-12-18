@@ -77,15 +77,10 @@ describe('visibleTo', () => {
 });
 
 describe('freshFor and notDismissedBy', () => {
-  it('keeps the last 24 hours, counting waiting posts from when they were posted', () => {
+  it('keeps what went live in the last 24 hours', () => {
     const now = new Date('2026-12-18T12:00:00.000Z');
     const since = new Date('2026-12-17T12:00:00.000Z');
-    expect(freshFor(viewer, now)).toEqual({
-      OR: [
-        { publishedAt: { gte: since } },
-        { authorId: 'me', publishedAt: null, createdAt: { gte: since } },
-      ],
-    });
+    expect(freshFor(now)).toEqual({ publishedAt: { gte: since } });
   });
 
   it('leaves out muted and unfollowed people and hidden posts', () => {

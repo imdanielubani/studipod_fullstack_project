@@ -87,8 +87,9 @@ const MB = 1024 * 1024;
 /**
  * Webapp Feed: posts and reels candidates share with their exam, their study partners or
  * everyone. The feed and Reels show the last 24 hours; profiles keep everything. Photos and
- * videos are private and shown through short-lived signed links. A candidate's first post
- * waits for an administrator (admin Feed). Every route needs the candidate access token.
+ * videos are private and shown through short-lived signed links. Posts and reels go live as
+ * soon as they are shared; admin Feed only acts on reports. Every route needs the candidate
+ * access token.
  * Blocking and reporting a person use /v1/partners/blocks and /v1/partners/reports.
  */
 @ApiTags('Feed')
@@ -111,7 +112,7 @@ export class FeedController {
   @ApiOperation({
     summary: 'Feed home',
     description:
-      'Posts and reels the candidate may see that went live in the last 24 hours, newest first: their own (a first post waiting for review, and removed ones with the reason, show only to them), partners’ posts shared with partners, posts shared with an exam in My exams, and posts shared with everyone. People they muted or unfollowed, posts they hid and blocks either way are left out. 10 at a time; pass `nextCursor` as `cursor` for more.',
+      'Posts and reels the candidate may see that went live in the last 24 hours, newest first: their own (removed ones, with the reason, show only to them), partners’ posts shared with partners, posts shared with an exam in My exams, and posts shared with everyone. People they muted or unfollowed, posts they hid and blocks either way are left out. 10 at a time; pass `nextCursor` as `cursor` for more.',
   })
   @ApiDataResponse(HttpStatus.OK, FeedPageDoc, 'A page of the feed.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)
@@ -140,7 +141,7 @@ export class FeedController {
   @ApiOperation({
     summary: 'Can I post?',
     description:
-      'Whether the candidate can share now (a confirmed email, and posting not paused by an administrator), their exams for "Exam candidates", and whether their next post waits for review.',
+      'Whether the candidate can share now (a confirmed email, and posting not paused by an administrator), and their exams for "Exam candidates". Posts and reels go live as soon as they are shared.',
   })
   @ApiDataResponse(HttpStatus.OK, PostingStatusDoc, 'Their posting status.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
@@ -226,7 +227,7 @@ export class FeedController {
   @ApiOperation({
     summary: 'A profile’s posts',
     description:
-      'Everything from this person the candidate may see, newest first, with no 24-hour limit. On their own profile the candidate also sees posts waiting for review, hidden and removed. 30 at a time.',
+      'Everything from this person the candidate may see, newest first, with no 24-hour limit. On their own profile the candidate also sees hidden and removed ones. 30 at a time.',
   })
   @ApiDataResponse(HttpStatus.OK, FeedPageDoc, 'A page of posts.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.rateLimited)
@@ -304,7 +305,7 @@ export class FeedController {
   @Post('posts')
   @ApiOperation({
     summary: 'Share a post',
-    description: `A caption and up to ${RULES.maxMedia} uploaded photos or videos (at least one of the two), in order, with words for screen readers. A candidate’s first post waits for an administrator (\`status: "inReview"\`) and only they see it until then.`,
+    description: `A caption and up to ${RULES.maxMedia} uploaded photos or videos (at least one of the two), in order, with words for screen readers. It goes live at once.`,
   })
   @ApiDataResponse(HttpStatus.CREATED, FeedPostDoc, 'The post.')
   @ApiErrorResponses(
@@ -325,7 +326,7 @@ export class FeedController {
   @Post('reels')
   @ApiOperation({
     summary: 'Share a reel',
-    description: `One uploaded video, played from \`startMs\` to \`endMs\` (${RULES.reelMinSeconds} to ${RULES.reelMaxSeconds} seconds), with its cover still. A first reel waits for review like a first post.`,
+    description: `One uploaded video, played from \`startMs\` to \`endMs\` (${RULES.reelMinSeconds} to ${RULES.reelMaxSeconds} seconds), with its cover still. It goes live at once.`,
   })
   @ApiDataResponse(HttpStatus.CREATED, FeedPostDoc, 'The reel.')
   @ApiErrorResponses(

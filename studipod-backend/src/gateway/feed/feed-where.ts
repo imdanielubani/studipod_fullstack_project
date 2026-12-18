@@ -27,15 +27,9 @@ export function visibleTo(viewer: FeedViewer): Prisma.FeedPostWhereInput {
   };
 }
 
-/** Went live in the last 24 hours (the viewer's own waiting posts count from posting). */
-export function freshFor(viewer: FeedViewer, now: Date): Prisma.FeedPostWhereInput {
-  const since = new Date(now.getTime() - RULES.feedLifetimeMs);
-  return {
-    OR: [
-      { publishedAt: { gte: since } },
-      { authorId: viewer.id, publishedAt: null, createdAt: { gte: since } },
-    ],
-  };
+/** Went live in the last 24 hours. Posts and reels go live as soon as they are shared. */
+export function freshFor(now: Date): Prisma.FeedPostWhereInput {
+  return { publishedAt: { gte: new Date(now.getTime() - RULES.feedLifetimeMs) } };
 }
 
 /** Leaves out people the viewer muted or unfollowed, and items they hid. */

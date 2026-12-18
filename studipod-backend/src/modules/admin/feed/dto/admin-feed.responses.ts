@@ -211,14 +211,12 @@ export class FeedActivityDoc {
 class ContentCountsDoc {
   @ApiProperty({ example: 31 }) all!: number;
   @ApiProperty({ example: 7, description: 'With any reports.' }) reported!: number;
-  @ApiProperty({ example: 2 }) held!: number;
   @ApiProperty({ example: 1 }) hidden!: number;
   @ApiProperty({ example: 3 }) removed!: number;
 }
 class ContentStatsDoc {
   @ApiProperty({ example: 12 }) thisWeek!: number;
   @ApiProperty({ example: 7 }) reported!: number;
-  @ApiProperty({ example: 2 }) held!: number;
   @ApiProperty({ example: 1 }) overdue!: number;
 }
 export class FeedContentPageDoc {

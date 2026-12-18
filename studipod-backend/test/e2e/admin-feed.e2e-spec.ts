@@ -11,8 +11,8 @@ import {
   type TestApp,
 } from './support/test-app';
 
-// Sidebar › Feed against the database: the lists, hiding and removing, held first posts,
-// decisions on reports, photos, pauses on posting, Activity, and the notices people get.
+// Sidebar › Feed against the database: the lists, hiding and removing, decisions on reports,
+// photos, pauses on posting, Activity, and the notices people get.
 // Posts are made directly in the database: candidates can't post from the webapp yet.
 
 const API = '/api/v1';
@@ -168,7 +168,7 @@ async function post(
   text: string,
   options: {
     kind?: 'POST' | 'REEL';
-    status?: 'LIVE' | 'HELD';
+    status?: 'LIVE' | 'HIDDEN';
     exam?: boolean;
     at?: Date;
     photos?: number;
@@ -191,7 +191,6 @@ async function post(
           fileKey: `feed/${author.id}/${index}.jpg`,
           fileName: `ward-list-${index + 1}.jpg`,
           sizeBytes: 2_200_000,
-          status: options.status ?? 'LIVE',
         })),
       },
     },
@@ -287,7 +286,7 @@ describe('Permissions', () => {
 describe('Lists', () => {
   it('pages posts with tabs, search, filters and stats', async () => {
     const first = await post(sarah, 'Anyone have the cardiac physiology notes?', { exam: true });
-    await post(tobi, 'My first post', { status: 'HELD' });
+    await post(tobi, 'My first post', { status: 'HIDDEN' });
     await post(sarah, 'Old pharmacology tip', { at: new Date(Date.now() - 10 * DAY) });
     await post(tobi, 'A reel about the viva', { kind: 'REEL' });
     await report(
@@ -301,8 +300,8 @@ describe('Lists', () => {
     const page = data<Page<ContentItem>>(await call('GET', '/admin/feed/content?kind=post', token));
     expect(page.total).toBe(3);
     expect(page.totalInArea).toBe(3);
-    expect(page.counts).toEqual({ all: 3, reported: 1, held: 1, hidden: 0, removed: 0 });
-    expect(page.stats).toEqual({ thisWeek: 2, reported: 1, held: 1, overdue: 1 });
+    expect(page.counts).toEqual({ all: 3, reported: 1, hidden: 1, removed: 0 });
+    expect(page.stats).toEqual({ thisWeek: 2, reported: 1, overdue: 1 });
     const reported = page.items.find((item) => item.id === first.id);
     expect(reported).toMatchObject({
       number: 'POST-3121',
@@ -320,7 +319,10 @@ describe('Lists', () => {
     expect((await search('q=POST-3121')).items.map((item) => item.id)).toEqual([first.id]);
     expect((await search(`sharedWith=${FRCA}`)).total).toBe(1);
     expect((await search('sharedWith=everyone&posted=week')).total).toBe(1);
-    expect((await search('tab=held')).items[0]?.status).toBe('held');
+    expect((await search('tab=hidden')).items[0]?.status).toBe('hidden');
+    expect((await call('GET', '/admin/feed/content?kind=post&tab=held', token)).statusCode).toBe(
+      400,
+    );
     expect((await search('page=2&pageSize=2')).items).toHaveLength(1);
 
     const reels = data<Page<ContentItem>>(
@@ -328,7 +330,7 @@ describe('Lists', () => {
     );
     expect(reels.total).toBe(1);
     expect(data<{ waiting: number }>(await call('GET', '/admin/feed/summary', token))).toEqual({
-      waiting: 2,
+      waiting: 1,
     });
     const filters = data<{ exams: { id: string; name: string }[] }>(
       await call('GET', '/admin/feed/filters', token),
@@ -512,26 +514,18 @@ describe('Posts and reels', () => {
     });
   });
 
-  it('approves or declines first posts held for review, with their photos', async () => {
-    const held = await post(tobi, 'My first post', { status: 'HELD', photos: 1 });
-    const second = await post(amara, 'Also my first', { status: 'HELD' });
-    const approved = await call('POST', `/admin/feed/content/${held.id}/approve`, token, {});
-    expect(approved.statusCode).toBe(200);
-    expect((await t.prisma.feedPhoto.findFirstOrThrow({ where: { postId: held.id } })).status).toBe(
-      'LIVE',
-    );
-    expect((await inbox(tobi))[0]?.title).toBe('Your post is live');
-
-    const declined = await call('POST', `/admin/feed/content/${second.id}/decline`, token, {
-      reason: 'Advertises a paid course.',
-    });
-    expect(declined.statusCode).toBe(200);
-    const item = data<ContentItem>(await call('GET', `/admin/feed/content/${second.id}`, token));
-    expect(item.status).toBe('removed');
-    expect(item.history.map((line) => line.title)).toEqual([
-      'Post held for review',
-      'Declined by Grace Hopper',
-    ]);
+  it('has nothing to approve: posts start live and the review routes are gone', async () => {
+    const first = await post(tobi, 'My first post', { photos: 1 });
+    for (const action of ['approve', 'decline']) {
+      const response = await call('POST', `/admin/feed/content/${first.id}/${action}`, token, {
+        reason: 'Advertises a paid course.',
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    const item = data<ContentItem>(await call('GET', `/admin/feed/content/${first.id}`, token));
+    expect(item.status).toBe('live');
+    expect(item.history.map((line) => line.title)).toEqual(['Post shared']);
+    expect(await inbox(tobi)).toEqual([]);
   });
 
   it('turns comments off and on without a reason', async () => {

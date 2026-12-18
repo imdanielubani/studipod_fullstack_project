@@ -131,21 +131,6 @@ async function partners(first: Person, second: Person): Promise<void> {
   await t.prisma.partnership.create({ data: { userAId, userBId } });
 }
 
-/** Lets a candidate's next posts go live straight away (as after a first post is approved). */
-async function trusted(person: Person): Promise<void> {
-  await t.prisma.feedPost.create({
-    data: {
-      kind: 'POST',
-      authorId: person.id,
-      text: 'An older post',
-      audience: 'EVERYONE',
-      status: 'LIVE',
-      createdAt: new Date(Date.now() - 72 * HOUR),
-      publishedAt: new Date(Date.now() - 72 * HOUR),
-    },
-  });
-}
-
 function multipart(files: { field: string; data: Buffer; name: string; type: string }[]) {
   const boundary = `----studipod${Math.random().toString(16).slice(2)}`;
   const parts: Buffer[] = [];
@@ -255,34 +240,33 @@ describe('Feed', () => {
     expect((await call('POST', '/feed/posts', undefined, {})).statusCode).toBe(401);
   });
 
-  it('holds a first post for review, shown only to its author, then posts go live', async () => {
+  it('puts a first post live at once, for everyone it is shared with', async () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
-    expect(
-      data<{ needsReview: boolean; canPost: boolean }>(
-        await call('GET', '/feed/status', amara.token),
-      ),
-    ).toMatchObject({ canPost: true, needsReview: true });
+    const status = data<Record<string, unknown>>(await call('GET', '/feed/status', amara.token));
+    expect(status).toMatchObject({ canPost: true, reason: null });
+    expect(status).not.toHaveProperty('needsReview');
 
     const photo = await photoUpload(amara);
     expect(photo.url).toMatch(new RegExp(`^${TEST_PRIVATE_URL}/feed/${amara.id}/`));
     const first = await share(amara, { media: [{ uploadId: photo.id, alt: 'Notes' }] });
-    expect(first).toMatchObject({ status: 'inReview', kind: 'post' });
+    expect(first).toMatchObject({ status: 'live', kind: 'post' });
     expect(first.media).toHaveLength(1);
     expect(first.media[0]).toMatchObject({ kind: 'photo', alt: 'Notes' });
     expect(first.media[0]!.url).toContain(`${TEST_PRIVATE_URL}/feed/${amara.id}/`);
     // The upload is used up.
     expect(await t.prisma.feedUpload.count()).toBe(0);
+    const stored = await t.prisma.feedPost.findUniqueOrThrow({
+      where: { id: first.id },
+      include: { photos: true },
+    });
+    expect(stored.status).toBe('LIVE');
+    expect(stored.publishedAt).not.toBeNull();
+    expect(stored.photos.map((item) => item.status)).toEqual(['LIVE']);
 
     expect(await homeIds(amara)).toEqual([first.id]);
-    expect(await homeIds(chidi)).toEqual([]);
-    expect((await call('GET', `/feed/posts/${first.id}`, chidi.token)).statusCode).toBe(404);
-
-    await t.prisma.feedPost.update({
-      where: { id: first.id },
-      data: { status: 'LIVE', publishedAt: new Date() },
-    });
     expect(await homeIds(chidi)).toEqual([first.id]);
+    expect((await call('GET', `/feed/posts/${first.id}`, chidi.token)).statusCode).toBe(200);
     const second = await share(amara, { caption: 'Second' });
     expect(second.status).toBe('live');
     expect(await homeIds(chidi)).toEqual([second.id, first.id]);
@@ -294,7 +278,6 @@ describe('Feed', () => {
     const otherExam = await candidate('Tunde', 'Bello', ['gb-mrcp-part-1']);
     const partner = await candidate('Ngozi', 'Eze', ['gb-mrcp-part-1']);
     await partners(amara, partner);
-    await trusted(amara);
 
     const exam = await share(amara, { audience: 'exam', examIds: [FRCA, PRIMARY] });
     expect(exam.exams.map((item) => item.id)).toEqual([FRCA, PRIMARY]);
@@ -379,7 +362,6 @@ describe('Feed', () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
     await partners(amara, chidi);
-    await trusted(amara);
 
     const video = await videoUpload(amara, 120);
     expect(video).toMatchObject({ kind: 'video', durationSeconds: 120 });
@@ -431,7 +413,6 @@ describe('Feed', () => {
   it('keeps posts in the feed for 24 hours and on profiles after', async () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
-    await trusted(amara);
     const post = await share(amara);
     await t.prisma.feedPost.update({
       where: { id: post.id },
@@ -450,7 +431,6 @@ describe('Feed', () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
     await partners(amara, chidi);
-    await trusted(amara);
     const post = await share(amara);
 
     expect(data(await call('PUT', `/feed/posts/${post.id}/like`, chidi.token))).toEqual({
@@ -498,7 +478,6 @@ describe('Feed', () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
     const tunde = await candidate('Tunde', 'Bello');
-    await trusted(amara);
     const post = await share(amara);
 
     const top = data<Comment>(
@@ -557,7 +536,6 @@ describe('Feed', () => {
   it('edits and deletes the candidate’s own posts with their files', async () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
-    await trusted(amara);
     const photo = await photoUpload(amara);
     const post = await share(amara, { media: [{ uploadId: photo.id, alt: '' }] });
 
@@ -585,7 +563,6 @@ describe('Feed', () => {
 
   it('adds, removes and reorders the photos and videos of a post', async () => {
     const amara = await candidate('Amara', 'Nwosu');
-    await trusted(amara);
     const [first, second, third] = [
       await photoUpload(amara),
       await photoUpload(amara),
@@ -646,7 +623,6 @@ describe('Feed', () => {
 
   it('refuses media changes that don’t fit the post', async () => {
     const amara = await candidate('Amara', 'Nwosu');
-    await trusted(amara);
     const photo = await photoUpload(amara);
     const post = await share(amara, { caption: '', media: [{ uploadId: photo.id, alt: '' }] });
 
@@ -695,7 +671,6 @@ describe('Feed', () => {
     const chidi = await candidate('Chidi', 'Okafor');
     const tunde = await candidate('Tunde', 'Bello');
     await partners(amara, chidi);
-    await trusted(amara);
     const post = await share(amara);
 
     expect((await call('PUT', `/feed/mutes/${amara.id}`, chidi.token)).statusCode).toBe(204);
@@ -731,7 +706,6 @@ describe('Feed', () => {
     await partners(amara, chidi);
     await partners(amara, tunde);
     await partners(chidi, tunde);
-    await trusted(amara);
     await t.prisma.feedUnfollow.create({ data: { userId: tunde.id, partnerId: amara.id } });
 
     const since = new Date(Date.now() - 1000).toISOString();
@@ -748,7 +722,7 @@ describe('Feed', () => {
     }>(await call('GET', `/feed/people/${amara.id}`, chidi.token));
     expect(profile).toMatchObject({
       person: { id: amara.id, fullName: 'Amara Nwosu', relationship: 'partner' },
-      postCount: 2,
+      postCount: 1,
       followerCount: 1,
       followingCount: 2,
       followedByCount: 1,
@@ -767,7 +741,6 @@ describe('Feed', () => {
   it('pages the feed with a cursor', async () => {
     const amara = await candidate('Amara', 'Nwosu');
     const chidi = await candidate('Chidi', 'Okafor');
-    await trusted(amara);
     for (let index = 0; index < 3; index += 1) await share(amara, { caption: `Post ${index}` });
     const first = data<Page>(await call('GET', '/feed?limit=2', chidi.token));
     expect(first.items.map((item) => item.caption)).toEqual(['Post 2', 'Post 1']);

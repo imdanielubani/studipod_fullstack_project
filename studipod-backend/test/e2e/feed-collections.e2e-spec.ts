@@ -93,7 +93,7 @@ async function post(
   author: Person,
   options: {
     audience?: 'EVERYONE' | 'PARTNERS';
-    status?: 'LIVE' | 'HELD' | 'HIDDEN' | 'REMOVED';
+    status?: 'LIVE' | 'HIDDEN' | 'REMOVED';
     hoursAgo?: number;
     photo?: boolean;
   } = {},
@@ -108,7 +108,7 @@ async function post(
       audience: options.audience ?? 'EVERYONE',
       status,
       createdAt: at,
-      publishedAt: status === 'HELD' ? null : at,
+      publishedAt: at,
       ...(options.photo === false
         ? {}
         : {
@@ -240,8 +240,8 @@ describe('Feed collections', () => {
     await partners(amara, chidi);
     const open = await post(amara);
     const forPartners = await post(amara, { audience: 'PARTNERS' });
-    const held = await post(amara, { status: 'HELD' });
-    const mixed = await created(amara, 'Mixed', [forPartners, open, held]);
+    const hidden = await post(amara, { status: 'HIDDEN' });
+    const mixed = await created(amara, 'Mixed', [forPartners, open, hidden]);
     const partnersOnly = await created(amara, 'Partners only', [forPartners]);
     const empty = await created(amara, 'Empty', []);
 
@@ -270,7 +270,7 @@ describe('Feed collections', () => {
     expect(ownPage.items.map((item) => [item.id, item.status])).toEqual([
       [forPartners, 'live'],
       [open, 'live'],
-      [held, 'inReview'],
+      [hidden, 'hidden'],
     ]);
 
     for (const id of [partnersOnly.id, empty.id, UNKNOWN]) {
@@ -282,7 +282,7 @@ describe('Feed collections', () => {
     // A post removed by an administrator leaves the collection for everyone.
     await t.prisma.feedPost.update({ where: { id: open }, data: { status: 'REMOVED' } });
     expect(await listOf(kwame, amara)).toEqual([]);
-    expect((await listOf(amara, amara))[0]?.postIds).toEqual([forPartners, held]);
+    expect((await listOf(amara, amara))[0]?.postIds).toEqual([forPartners, hidden]);
   });
 
   it('is "not found" across a block, either way', async () => {

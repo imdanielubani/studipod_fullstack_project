@@ -349,6 +349,7 @@ describe('Notification preferences', () => {
         { group: 'account', email: true, push: true, canChange: false },
         { group: 'updates', email: true, push: true, canChange: true },
         { group: 'feed', email: true, push: true, canChange: true },
+        { group: 'billing', email: true, push: true, canChange: true },
       ],
       quietHours: null,
       push: { isAvailable: false, publicKey: null },
@@ -397,9 +398,21 @@ describe('Notification preferences', () => {
     });
     expect(data<Preferences>(off).quietHours).toBeNull();
 
+    // Plan and payments save before billing sends anything, so the choice holds once it does.
+    const billing = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      groups: [{ group: 'billing', email: false, push: false }],
+    });
+    expect(billing.statusCode).toBe(200);
+    expect(data<Preferences>(billing).groups.at(-1)).toEqual({
+      group: 'billing',
+      email: false,
+      push: false,
+      canChange: true,
+    });
+
     for (const body of [
       { groups: [{ group: 'account', email: false }] },
-      { groups: [{ group: 'billing', email: false }] },
+      { groups: [{ group: 'marketing', email: false }] },
       { quietHours: { start: '25:00', end: '07:00' } },
       { quietHours: { start: '07:00', end: '07:00' } },
       { quietHours: { start: '22:00' } },

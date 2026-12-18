@@ -20,7 +20,7 @@ export const ADMIN_FEED_DOC_ERRORS = {
     status: HttpStatus.FORBIDDEN,
     code: 'FORBIDDEN',
     message: 'You do not have permission to do this.',
-    when: 'Missing feed.view (reading), feed.act (hide, remove, restore, comments, photos, decisions), feed.review (approve or decline held posts) or feed.posting_access (pauses). `meta.required` lists them.',
+    when: 'Missing feed.view (reading), feed.act (hide, remove, restore, comments, photos, decisions) or feed.posting_access (pauses). `meta.required` lists them.',
     meta: { required: ['feed.act'] },
   },
   notFound: {
@@ -33,7 +33,7 @@ export const ADMIN_FEED_DOC_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: CODES.invalidState,
     message: 'Only live items can be hidden.',
-    when: 'The item isn’t in a status the change starts from (hide or remove a live item, unhide a hidden one, restore a removed one, approve or decline a held one), the photo already has a description, or the pause already ended.',
+    when: 'The item isn’t in a status the change starts from (hide or remove a live item, unhide a hidden one, restore a removed one), the photo already has a description, or the pause already ended.',
   },
   alreadyDecided: {
     status: HttpStatus.CONFLICT,

@@ -53,7 +53,7 @@ import type {
 export interface ContentPage extends Paged<ContentView, ContentTab> {
   /** Every post (or reel), before the tab, search and filters. */
   readonly totalInArea: number;
-  readonly stats: { thisWeek: number; reported: number; held: number; overdue: number };
+  readonly stats: { thisWeek: number; reported: number; overdue: number };
 }
 export interface CommentPage extends Paged<CommentView, CommentTab> {
   readonly totalInArea: number;
@@ -94,13 +94,11 @@ export class AdminFeedListsService {
     private readonly files: AdminFeedMediaService,
   ) {}
 
-  /** Feed in the sidebar: held posts and reels plus everything with reports waiting. */
+  /** Feed in the sidebar: everything with reports waiting. */
   async waiting(): Promise<number> {
     const [content, comments, photos] = await Promise.all([
       this.prisma.feedPost.count({
-        where: {
-          OR: [{ status: 'HELD' }, { status: 'LIVE', reports: { some: OPEN_REPORT } }],
-        },
+        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
       }),
       this.prisma.feedComment.count({
         where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
@@ -158,13 +156,12 @@ export class AdminFeedListsService {
     const tabs: Record<ContentTab, Prisma.FeedPostWhereInput> = {
       all: {},
       reported: { reports: { some: {} } },
-      held: { status: 'HELD' },
       hidden: { status: 'HIDDEN' },
       removed: { status: 'REMOVED' },
     };
     const tab = query.tab ?? 'all';
     const { page, pageSize, skip } = paging(query);
-    const [counts, records, totalInArea, thisWeek, reported, held, overdue] = await Promise.all([
+    const [counts, records, totalInArea, thisWeek, reported, overdue] = await Promise.all([
       countTabs(CONTENT_TABS, (key) =>
         this.prisma.feedPost.count({ where: { AND: [filtered, tabs[key]] } }),
       ),
@@ -178,7 +175,6 @@ export class AdminFeedListsService {
       this.prisma.feedPost.count({ where: area }),
       this.prisma.feedPost.count({ where: { ...area, createdAt: { gte: daysAgo(7, now) } } }),
       this.prisma.feedPost.count({ where: { ...area, ...tabs.reported } }),
-      this.prisma.feedPost.count({ where: { ...area, ...tabs.held } }),
       this.prisma.feedPost.count({ where: { ...area, ...overdueWhere(now) } }),
     ]);
     const [people, files] = await Promise.all([
@@ -200,7 +196,7 @@ export class AdminFeedListsService {
       total: counts[tab],
       counts,
       totalInArea,
-      stats: { thisWeek, reported, held, overdue },
+      stats: { thisWeek, reported, overdue },
     };
   }
 

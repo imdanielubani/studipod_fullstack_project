@@ -63,8 +63,6 @@ export const NOTIFICATION_KEYS = [
   'feed.removed',
   'feed.hidden',
   'feed.restored',
-  'feed.approved',
-  'feed.declined',
   'feed.comments-off',
   'feed.comments-on',
   'feed.describe-photo',

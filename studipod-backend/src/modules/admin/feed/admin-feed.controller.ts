@@ -116,8 +116,8 @@ const actionOf = <T extends string>(param: string) =>
 /**
  * Sidebar › Feed: posts, reels, comments and photos candidates share, who may post, and
  * every action an administrator took. Reading needs feed.view; hiding, removing, restoring,
- * comments, photos and decisions need feed.act; approving or declining a first post needs
- * feed.review; pausing posting needs feed.posting_access. Removing a post, reel or comment,
+ * comments, photos and decisions need feed.act; pausing posting needs feed.posting_access.
+ * Posts and reels go live as soon as they are shared. Removing a post, reel or comment,
  * every decision, pausing someone and changing when a pause ends need the emailed code. The
  * people who report something are never named. Reports about a person's profile go to
  * Moderation, not here.
@@ -139,7 +139,7 @@ export class AdminFeedController {
   @Get('summary')
   @view(
     'Feed summary',
-    'Held posts and reels plus live items with reports waiting: the sidebar count.',
+    'Live posts, reels, comments and photos with reports waiting: the sidebar count.',
   )
   @ApiDataResponse(HttpStatus.OK, FeedSummaryDoc, 'The count.')
   async summary(): Promise<{ waiting: number }> {
@@ -161,7 +161,7 @@ export class AdminFeedController {
   @Get('content')
   @view(
     'Posts or reels',
-    'Newest first, 8 a page by default. Tabs: all, reported (any reports), held, hidden, removed; `counts` gives each tab with the same search and filters. q matches the text, the author’s full name or the number. `stats` are over every post (or reel).',
+    'Newest first, 8 a page by default. Tabs: all, reported (any reports), hidden, removed; `counts` gives each tab with the same search and filters. q matches the text, the author’s full name or the number. `stats` are over every post (or reel).',
     E.validation,
   )
   @ApiDataResponse(HttpStatus.OK, FeedContentPageDoc, 'The page.')
@@ -183,44 +183,6 @@ export class AdminFeedController {
     @Query() query: ContentDetailQueryDto,
   ): Promise<ContentView> {
     return this.items.content(id, query.kind);
-  }
-
-  @Post('content/:id/approve')
-  @ID
-  @change(
-    'feed.review',
-    'Approve a held post or reel',
-    'Publishes a first post held for review, with its photos. The author is told in a notification.',
-    E.notFound,
-    E.invalidState,
-  )
-  @ApiDataResponse(HttpStatus.OK, FeedChangeDoc, 'Done.')
-  approve(
-    @CurrentAdministrator() admin: Admin,
-    @Param('id') id: string,
-    @Body() body: FeedOptionalReasonDto,
-    @Req() request: FastifyRequest,
-  ): Promise<FeedChangeResponse> {
-    return this.actions.content(admin, id, 'approve', body.reason ?? '', requestContext(request));
-  }
-
-  @Post('content/:id/decline')
-  @ID
-  @change(
-    'feed.review',
-    'Decline a held post or reel',
-    'It is not published (nor its photos). The author is told why in a notification and can post again.',
-    E.notFound,
-    E.invalidState,
-  )
-  @ApiDataResponse(HttpStatus.OK, FeedChangeDoc, 'Done.')
-  decline(
-    @CurrentAdministrator() admin: Admin,
-    @Param('id') id: string,
-    @Body() body: FeedReasonDto,
-    @Req() request: FastifyRequest,
-  ): Promise<FeedChangeResponse> {
-    return this.actions.content(admin, id, 'decline', body.reason, requestContext(request));
   }
 
   @Post('content/:id/decision')

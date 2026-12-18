@@ -218,7 +218,7 @@ export class FeedReasonDto {
   reason!: string;
 }
 
-/** Unhide, approve and turning comments back on don’t need a reason. */
+/** Turning comments off and on doesn’t need a reason. */
 export class FeedOptionalReasonDto {
   @ApiPropertyOptional({ example: '', maxLength: RULES.reasonMax })
   @IsOptional()

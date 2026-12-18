@@ -62,16 +62,16 @@ export const FEED_AUDIT = {
 export const CONTENT_KINDS = ['post', 'reel'] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
-export const CONTENT_STATUSES = ['live', 'reported', 'held', 'hidden', 'removed'] as const;
+export const CONTENT_STATUSES = ['live', 'reported', 'hidden', 'removed'] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 export const COMMENT_STATUSES = ['live', 'reported', 'removed'] as const;
 export type CommentStatus = (typeof COMMENT_STATUSES)[number];
-export const PHOTO_STATUSES = ['live', 'reported', 'held', 'removed'] as const;
+export const PHOTO_STATUSES = ['live', 'reported', 'removed'] as const;
 export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
 export const ACCESS_STATUSES = ['paused', 'ended', 'restoredEarly'] as const;
 export type AccessStatus = (typeof ACCESS_STATUSES)[number];
 
-export const CONTENT_TABS = ['all', 'reported', 'held', 'hidden', 'removed'] as const;
+export const CONTENT_TABS = ['all', 'reported', 'hidden', 'removed'] as const;
 export type ContentTab = (typeof CONTENT_TABS)[number];
 export const COMMENT_TABS = ['all', 'reported', 'removed'] as const;
 export type CommentTab = (typeof COMMENT_TABS)[number];

@@ -421,8 +421,6 @@ export function contentStatus(record: {
       return 'removed';
     case 'HIDDEN':
       return 'hidden';
-    case 'HELD':
-      return 'held';
     default:
       return hasOpenReports(record.reports) ? 'reported' : 'live';
   }
@@ -500,7 +498,6 @@ export function photoStatus(record: {
   reports: readonly ReportRecord[];
 }): PhotoStatus {
   if (record.status === 'REMOVED') return 'removed';
-  if (record.status === 'HELD') return 'held';
   return hasOpenReports(record.reports) ? 'reported' : 'live';
 }
 
@@ -597,7 +594,7 @@ export function activityView(record: ActivityRecord, personExam: string): Activi
 /** Shared, reported, then every administrator action on the item, oldest first. */
 export function historyOf(
   noun: 'Post' | 'Reel' | 'Comment' | 'Photo',
-  created: { at: Date; wasHeld: boolean },
+  createdAt: Date,
   reports: readonly ReportRecord[],
   activity: ReadonlyArray<{
     createdAt: Date;
@@ -608,13 +605,7 @@ export function historyOf(
   }>,
 ): FeedHistoryView[] {
   const lines: FeedHistoryView[] = [
-    {
-      at: iso(created.at),
-      title: created.wasHeld ? `${noun} held for review` : `${noun} shared`,
-      detail: created.wasHeld
-        ? 'First posts from new accounts wait for an admin.'
-        : 'Went live in the feed.',
-    },
+    { at: iso(createdAt), title: `${noun} shared`, detail: 'Went live in the feed.' },
   ];
   const report = reportView(reports);
   if (report) {

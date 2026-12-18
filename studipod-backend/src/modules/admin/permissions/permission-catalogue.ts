@@ -57,9 +57,8 @@ export const PERMISSION_CATALOGUE = [
   {
     key: 'feed.act',
     description:
-      'Hide, remove and restore feed posts, reels, comments and photos, approve held posts and decide feed reports',
+      'Hide, remove and restore feed posts, reels, comments and photos and decide feed reports',
   },
-  { key: 'feed.review', description: 'Review reported feed items and their evidence' },
   {
     key: 'feed.posting_access',
     description: 'Pause a candidate’s posting, change when a pause ends and restore posting early',

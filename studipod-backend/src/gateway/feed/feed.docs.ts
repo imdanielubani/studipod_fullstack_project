@@ -23,7 +23,7 @@ export const FEED_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: CODES.notFound,
     message: 'This post isn’t available.',
-    when: 'No such post, reel, comment or person, or the candidate can’t see it: deleted, removed, hidden, waiting for review, shared with an audience they aren’t in, or a block either way.',
+    when: 'No such post, reel, comment or person, or the candidate can’t see it: deleted, removed, hidden, shared with an audience they aren’t in, or a block either way.',
   },
   emailNotVerified: {
     status: HttpStatus.FORBIDDEN,

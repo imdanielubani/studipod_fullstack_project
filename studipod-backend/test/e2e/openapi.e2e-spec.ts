@@ -404,8 +404,6 @@ describe('OpenAPI document', () => {
       ['admin/feed/filters', 'get', '200'],
       ['admin/feed/content', 'get', '200'],
       ['admin/feed/content/{id}', 'get', '404'],
-      ['admin/feed/content/{id}/approve', 'post', '409'],
-      ['admin/feed/content/{id}/decline', 'post', '409'],
       ['admin/feed/content/{id}/decision', 'post', '409'],
       ['admin/feed/content/{id}/{action}', 'post', '409'],
       ['admin/feed/comments', 'get', '200'],
@@ -432,6 +430,9 @@ describe('OpenAPI document', () => {
       );
       expect(JSON.stringify(documented.security)).toContain('accessToken');
     }
+    // Posts and reels go live at once: nothing to approve or decline.
+    expect(document.paths['/api/v1/admin/feed/content/{id}/approve']).toBeUndefined();
+    expect(document.paths['/api/v1/admin/feed/content/{id}/decline']).toBeUndefined();
     expect(Object.keys(document.components?.schemas ?? {})).toEqual(
       expect.arrayContaining([
         'FeedContentPageDoc',

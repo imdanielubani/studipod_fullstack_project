@@ -5,7 +5,7 @@ import type { FeedPersonView, PeopleMap } from './feed-context.service';
 
 // What the candidate Feed returns. Times are ISO strings; files are short-lived signed links.
 
-export type FeedPostStatus = 'live' | 'inReview' | 'hidden' | 'removed';
+export type FeedPostStatus = 'live' | 'hidden' | 'removed';
 
 export interface FeedMediaView {
   readonly id: string;
@@ -58,7 +58,7 @@ export interface FeedPostView {
   readonly audience: FeedAudienceName;
   /** The exams it is shared with (audience "exam"). */
   readonly exams: readonly { readonly id: string; readonly name: string }[];
-  /** When it went live; for a post waiting for review, when it was posted. */
+  /** When it went live: when it was shared. */
   readonly postedAt: string;
   readonly likeCount: number;
   readonly isLiked: boolean;
@@ -95,7 +95,6 @@ export type PostRecord = Prisma.FeedPostGetPayload<{ include: ReturnType<typeof 
 
 const STATUS: Record<PostRecord['status'], FeedPostStatus> = {
   LIVE: 'live',
-  HELD: 'inReview',
   HIDDEN: 'hidden',
   REMOVED: 'removed',
 };

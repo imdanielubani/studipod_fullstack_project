@@ -191,7 +191,7 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Admin feed',
-          'Sidebar › Feed: posts, reels, comments and photos candidates share (tabs, search, filters and stats), each item with its reports (never who sent them), decision and history, posts held for review, pauses on posting, and Activity. Reading needs feed.view; hiding, removing, restoring, comments, photos and decisions need feed.act; approving or declining a first post needs feed.review; pausing needs feed.posting_access. Removing a post, reel or comment, every decision, pausing and changing a pause end need an emailed code. Authors and reporters are told in the app, and by email for removals and pauses. Everything is recorded in Activity and audited.',
+          'Sidebar › Feed: posts, reels, comments and photos candidates share (tabs, search, filters and stats), each item with its reports (never who sent them), decision and history, pauses on posting, and Activity. Posts and reels go live as soon as they are shared; moderation only reacts to reports. Reading needs feed.view; hiding, removing, restoring, comments, photos and decisions need feed.act; pausing needs feed.posting_access. Removing a post, reel or comment, every decision, pausing and changing a pause end need an emailed code. Authors and reporters are told in the app, and by email for removals and pauses. Everything is recorded in Activity and audited.',
         )
         .addTag(
           'Notifications',

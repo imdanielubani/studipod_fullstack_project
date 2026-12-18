@@ -66,12 +66,11 @@ describe('statuses', () => {
   it('shows live items with open reports as reported', () => {
     expect(contentStatus({ status: 'LIVE', reports: open })).toBe('reported');
     expect(contentStatus({ status: 'LIVE', reports: handled })).toBe('live');
-    expect(contentStatus({ status: 'HELD', reports: open })).toBe('held');
     expect(contentStatus({ status: 'HIDDEN', reports: open })).toBe('hidden');
     expect(contentStatus({ status: 'REMOVED', reports: [] })).toBe('removed');
     expect(commentStatus({ status: 'LIVE', reports: open })).toBe('reported');
     expect(commentStatus({ status: 'REMOVED', reports: open })).toBe('removed');
-    expect(photoStatus({ status: 'HELD', reports: [] })).toBe('held');
+    expect(photoStatus({ status: 'REMOVED', reports: open })).toBe('removed');
     expect(photoStatus({ status: 'LIVE', reports: open })).toBe('reported');
   });
 
@@ -109,7 +108,7 @@ describe('historyOf', () => {
   it('starts with sharing, adds the reports, then every action in time order', () => {
     const lines = historyOf(
       'Post',
-      { at: at('2026-12-17T08:00:00.000Z'), wasHeld: false },
+      at('2026-12-17T08:00:00.000Z'),
       [report('2026-12-17T09:00:00.000Z', 'Spam'), report('2026-12-17T09:30:00.000Z', 'Spam')],
       [
         {
@@ -144,14 +143,13 @@ describe('historyOf', () => {
     expect(lines[3]?.detail).toBe('No reason needed.');
   });
 
-  it('says a first post was held', () => {
-    const [first] = historyOf(
-      'Reel',
-      { at: at('2026-12-17T08:00:00.000Z'), wasHeld: true },
-      [],
-      [],
-    );
-    expect(first?.title).toBe('Reel held for review');
+  it('says a reel went live when it was shared', () => {
+    const [first] = historyOf('Reel', at('2026-12-17T08:00:00.000Z'), [], []);
+    expect(first).toEqual({
+      at: '2026-12-17T08:00:00.000Z',
+      title: 'Reel shared',
+      detail: 'Went live in the feed.',
+    });
   });
 });
 

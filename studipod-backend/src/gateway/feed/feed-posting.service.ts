@@ -32,8 +32,6 @@ export interface FeedPostingStatusView {
   readonly pausedUntil: string | null;
   /** My exams, for "Exam candidates" in the composer. */
   readonly exams: readonly { readonly id: string; readonly name: string }[];
-  /** Their next post waits for an administrator (they have never had one approved). */
-  readonly needsReview: boolean;
 }
 
 export interface NewPostInput {
@@ -82,10 +80,9 @@ export class FeedPostingService {
 
   async status(userId: string): Promise<FeedPostingStatusView> {
     const now = new Date();
-    const [viewer, pause, needsReview, catalogue] = await Promise.all([
+    const [viewer, pause, catalogue] = await Promise.all([
       this.context.viewer(userId),
       this.activePause(userId, now),
-      this.needsReview(userId),
       this.context.catalogue(),
     ]);
     const reason = !viewer.isEmailVerified ? 'emailNotVerified' : pause ? 'paused' : null;
@@ -94,7 +91,6 @@ export class FeedPostingService {
       reason,
       pausedUntil: pause ? pause.until.toISOString() : null,
       exams: viewer.examIds.map((id) => ({ id, name: catalogue.exam(id)?.name ?? id })),
-      needsReview,
     };
   }
 
@@ -122,7 +118,6 @@ export class FeedPostingService {
       throw invalidField('media', 'unique', 'Each photo or video can be added once.');
     }
     const uploads = await this.uploadsOf(userId, ids);
-    const held = await this.needsReview(userId);
     const post = await this.prisma.$transaction(async (tx) => {
       const created = await tx.feedPost.create({
         data: {
@@ -133,8 +128,8 @@ export class FeedPostingService {
           examId: examIds[0] ?? null,
           aspect: input.aspect,
           commentsOff: input.commentsOff,
-          status: held ? 'HELD' : 'LIVE',
-          publishedAt: held ? null : now,
+          status: 'LIVE',
+          publishedAt: now,
           exams: { create: examIds.map((examId) => ({ examId })) },
           photos: {
             create: input.media.map((item, index) => {
@@ -151,7 +146,6 @@ export class FeedPostingService {
                 posterKey: upload.posterKey,
                 durationSeconds: upload.durationSeconds,
                 description: item.alt.trim() || null,
-                status: held ? 'HELD' : 'LIVE',
               };
             }),
           },
@@ -181,7 +175,6 @@ export class FeedPostingService {
     if (lengthMs < RULES.reelMinSeconds * 1000) {
       throw invalidField('endMs', 'min', `Reels are at least ${RULES.reelMinSeconds} second long.`);
     }
-    const held = await this.needsReview(userId);
     const post = await this.prisma.$transaction(async (tx) => {
       const created = await tx.feedPost.create({
         data: {
@@ -197,8 +190,8 @@ export class FeedPostingService {
           durationSeconds: Math.max(1, Math.round(lengthMs / 1000)),
           trimStartMs: input.startMs,
           trimEndMs: input.endMs,
-          status: held ? 'HELD' : 'LIVE',
-          publishedAt: held ? null : now,
+          status: 'LIVE',
+          publishedAt: now,
           exams: { create: examIds.map((examId) => ({ examId })) },
         },
         select: { id: true },
@@ -216,7 +209,6 @@ export class FeedPostingService {
       select: {
         id: true,
         kind: true,
-        status: true,
         text: true,
         audience: true,
         photos: {
@@ -274,7 +266,7 @@ export class FeedPostingService {
           data: { description: item.alt.trim() || null },
         });
       }
-      if (media) await this.applyMediaEdit(tx, postId, post.status === 'HELD', media);
+      if (media) await this.applyMediaEdit(tx, postId, media);
     });
     const keys = (media?.plan.removed ?? [])
       .flatMap((photo) => [photo.fileKey, photo.posterKey])
@@ -311,7 +303,6 @@ export class FeedPostingService {
   private async applyMediaEdit(
     tx: Prisma.TransactionClient,
     postId: string,
-    held: boolean,
     { plan, uploads }: MediaEdit,
   ): Promise<void> {
     if (plan.removed.length > 0) {
@@ -342,7 +333,6 @@ export class FeedPostingService {
           posterKey: upload.posterKey,
           durationSeconds: upload.durationSeconds,
           description: item.description,
-          status: held ? 'HELD' : 'LIVE',
         };
       }),
     });
@@ -410,15 +400,6 @@ export class FeedPostingService {
     });
     if (rows.length !== ids.length) throw uploadNotFound();
     return new Map(rows.map((row) => [row.id, row]));
-  }
-
-  /** A first post: they have never had a post or reel go live. */
-  private async needsReview(userId: string): Promise<boolean> {
-    const published = await this.prisma.feedPost.count({
-      where: { authorId: userId, publishedAt: { not: null } },
-      take: 1,
-    });
-    return published === 0;
   }
 
   private activePause(userId: string, now: Date) {

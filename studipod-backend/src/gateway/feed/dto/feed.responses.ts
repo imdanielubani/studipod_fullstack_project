@@ -80,7 +80,7 @@ export class FeedPostDoc {
   @ApiProperty({ enum: FEED_ASPECTS }) aspect!: string;
   @ApiProperty({ enum: FEED_AUDIENCES }) audience!: string;
   @ApiProperty({ type: [FeedExamDoc] }) exams!: FeedExamDoc[];
-  @ApiProperty({ example: AT, description: 'When it went live (or was posted, while waiting).' })
+  @ApiProperty({ example: AT, description: 'When it went live: when it was shared.' })
   postedAt!: string;
   @ApiProperty({ example: 24 }) likeCount!: number;
   @ApiProperty({ example: false }) isLiked!: boolean;
@@ -98,7 +98,7 @@ export class FeedPostDoc {
   @ApiProperty({ example: true, description: 'Reels: the candidate watched it.' })
   isSeen!: boolean;
   @ApiProperty({
-    enum: ['live', 'inReview', 'hidden', 'removed'],
+    enum: ['live', 'hidden', 'removed'],
     description: 'Anything but `live` only on the candidate’s own posts.',
   })
   status!: string;
@@ -146,8 +146,6 @@ export class PostingStatusDoc {
   reason!: string | null;
   @ApiProperty({ type: String, nullable: true, example: null }) pausedUntil!: string | null;
   @ApiProperty({ type: [FeedExamDoc] }) exams!: FeedExamDoc[];
-  @ApiProperty({ example: false, description: 'Their next post waits for an administrator.' })
-  needsReview!: boolean;
 }
 
 export class LikeStateDoc {

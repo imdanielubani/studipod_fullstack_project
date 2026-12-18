@@ -39,10 +39,9 @@ export class AdminFeedItemsService {
         kind === 'reel' ? 'We couldn’t find this reel.' : 'We couldn’t find this post.',
       );
     }
-    const [author, activity, wasHeld, files] = await Promise.all([
+    const [author, activity, files] = await Promise.all([
       this.people.one(record.authorId),
       this.itemActivity(record.id),
-      this.wasHeld(record.id, record.status),
       this.files.content(record),
     ]);
     const noun = record.kind === 'REEL' ? 'Reel' : 'Post';
@@ -50,7 +49,7 @@ export class AdminFeedItemsService {
       record,
       withoutOwnReports(author, record.reports.length),
       new Date(),
-      historyOf(noun, { at: record.createdAt, wasHeld }, record.reports, activity),
+      historyOf(noun, record.createdAt, record.reports, activity),
       files,
     );
   }
@@ -68,7 +67,7 @@ export class AdminFeedItemsService {
       record,
       withoutOwnReports(author, record.reports.length),
       new Date(),
-      historyOf('Comment', { at: record.createdAt, wasHeld: false }, record.reports, activity),
+      historyOf('Comment', record.createdAt, record.reports, activity),
     );
   }
 
@@ -86,12 +85,7 @@ export class AdminFeedItemsService {
       record,
       withoutOwnReports(author, record.reports.length),
       new Date(),
-      historyOf(
-        'Photo',
-        { at: record.createdAt, wasHeld: await this.wasHeld(record.postId, record.status) },
-        record.reports,
-        activity,
-      ),
+      historyOf('Photo', record.createdAt, record.reports, activity),
       file,
     );
   }
@@ -108,14 +102,5 @@ export class AdminFeedItemsService {
         administrator: { select: ADMIN_SELECT },
       },
     });
-  }
-
-  /** Held now, or approved or declined after being held. */
-  private async wasHeld(postId: string, status: string): Promise<boolean> {
-    if (status === 'HELD') return true;
-    const reviewed = await this.prisma.feedActivity.count({
-      where: { itemId: postId, historyWord: { in: ['Approved', 'Declined'] } },
-    });
-    return reviewed > 0;
   }
 }

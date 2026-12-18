@@ -37,8 +37,7 @@ import {
 } from './admin-feed.errors';
 
 export type ItemArea = 'posts' | 'reels' | 'comments' | 'photos';
-export type ContentAction =
-  'hide' | 'unhide' | 'remove' | 'restore' | 'approve' | 'decline' | 'commentsOff' | 'commentsOn';
+export type ContentAction = 'hide' | 'unhide' | 'remove' | 'restore' | 'commentsOff' | 'commentsOn';
 export type CommentAction = 'remove' | 'restore' | 'dismiss';
 export type PhotoAction = 'remove' | 'restore' | 'dismiss' | 'askDescription';
 
@@ -118,28 +117,6 @@ const CONTENT_RULES: Record<ContentAction, ActionRule> = {
     moderation: 'clear',
     blocked: 'This isn’t removed.',
   },
-  approve: {
-    from: ['HELD'],
-    to: 'LIVE',
-    verb: 'Approved',
-    history: 'Approved',
-    notice: 'feed.approved',
-    needsReason: false,
-    closesReports: false,
-    moderation: 'clear',
-    blocked: 'This isn’t waiting for review.',
-  },
-  decline: {
-    from: ['HELD'],
-    to: 'REMOVED',
-    verb: 'Declined',
-    history: 'Declined',
-    notice: 'feed.declined',
-    needsReason: true,
-    closesReports: true,
-    moderation: 'set',
-    blocked: 'This isn’t waiting for review.',
-  },
   commentsOff: {
     from: ['LIVE'],
     commentsOff: true,
@@ -170,11 +147,7 @@ const COMMENT_RULES: Record<Exclude<CommentAction, 'dismiss'>, ActionRule> = {
 };
 
 const PHOTO_RULES: Record<'remove' | 'restore', ActionRule> = {
-  remove: {
-    ...CONTENT_RULES.remove,
-    from: ['LIVE', 'HELD'],
-    blocked: 'This photo is already removed.',
-  },
+  remove: { ...CONTENT_RULES.remove, blocked: 'This photo is already removed.' },
   restore: { ...CONTENT_RULES.restore, blocked: 'This photo isn’t removed.' },
 };
 
@@ -209,7 +182,7 @@ const AUTHOR = { select: { id: true, firstName: true, lastName: true } } as cons
 const OPEN = { where: { resolvedAt: null }, select: { id: true } } as const;
 
 /**
- * Hide, remove, restore, approve, decline and the rest on posts, reels, comments and photos,
+ * Hide, remove, restore and the rest on posts, reels, comments and photos,
  * and decisions on reports. Removing a post, reel or comment and every decision need the
  * emailed code; the change is made when the code is confirmed.
  */
@@ -356,19 +329,6 @@ export class AdminFeedActionsService {
       const reporters = rule.closesReports
         ? await this.recorder.resolveReports(tx, reportWhere(target), now)
         : [];
-      if (target.type === 'POST' && rule.history === 'Approved') {
-        // A first post goes live now: its 24 hours in the feed start from approval.
-        await tx.feedPost.updateMany({
-          where: { id: target.id, publishedAt: null },
-          data: { publishedAt: now },
-        });
-      }
-      if (target.type === 'POST' && (rule.history === 'Approved' || rule.history === 'Declined')) {
-        await tx.feedPhoto.updateMany({
-          where: { postId: target.id, status: 'HELD' },
-          data: { status: rule.to ?? 'LIVE' },
-        });
-      }
       const activityId = await this.recorder.log(tx, admin, {
         area: target.activityArea,
         action: `${rule.verb} ${target.noun}`,

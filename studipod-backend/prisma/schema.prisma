@@ -2450,12 +2450,10 @@ enum FeedDismissalKind {
   NOT_INTERESTED
 }
 
-/// Posts, reels and photos use every value; comments are only LIVE or REMOVED.
+/// Posts and reels use every value; photos and comments are only LIVE or REMOVED.
 /// "Reported" isn't stored: it is a LIVE item with reports nobody has decided yet.
 enum FeedItemStatus {
   LIVE
-  /// A first post from a new account, waiting for an administrator.
-  HELD
   /// Out of every feed; the author still sees it, marked "Hidden by StudiPod".
   HIDDEN
   REMOVED
@@ -2519,10 +2517,10 @@ model FeedPost {
   shareCount       Int               @default(0) @map("share_count")
   /// When the author last changed the caption ("Edited").
   editedAt         DateTime?         @map("edited_at") @db.Timestamptz(3)
-  /// When it first went live: at posting, or when an administrator approved a first post.
+  /// When it went live: when it was shared.
   /// The feed and reels show items for 24 hours from this time; profiles keep them.
   publishedAt      DateTime?         @map("published_at") @db.Timestamptz(3)
-  /// Who last hid, removed, approved, declined or restored it, when and why.
+  /// Who last hid, removed or restored it, when and why.
   moderatedById    String?           @map("moderated_by_id") @db.Uuid
   moderatedAt      DateTime?         @map("moderated_at") @db.Timestamptz(3)
   moderationReason String?           @map("moderation_reason") @db.VarChar(500)
@@ -2708,7 +2706,7 @@ model FeedPhoto {
   description        String?        @db.VarChar(500)
   /// When an administrator last asked the author to describe it.
   descriptionAskedAt DateTime?      @map("description_asked_at") @db.Timestamptz(3)
-  /// LIVE, HELD (with a held post) or REMOVED.
+  /// LIVE or REMOVED.
   status             FeedItemStatus @default(LIVE)
   moderatedById      String?        @map("moderated_by_id") @db.Uuid
   moderatedAt        DateTime?      @map("moderated_at") @db.Timestamptz(3)

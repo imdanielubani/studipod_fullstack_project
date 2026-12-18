@@ -67,7 +67,7 @@ export class FeedPeopleService {
               AND: [
                 { authorId: personId, kind: 'REEL', status: 'LIVE' },
                 visibleTo(viewer),
-                freshFor(viewer, now),
+                freshFor(now),
                 { reelViews: { none: { userId } } },
               ],
             },

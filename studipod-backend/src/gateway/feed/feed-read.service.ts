@@ -53,7 +53,7 @@ export class FeedReadService {
     const where: Prisma.FeedPostWhereInput = {
       AND: [
         visibleTo(viewer),
-        freshFor(viewer, new Date()),
+        freshFor(new Date()),
         notDismissedBy(viewer),
         { status: { not: 'REMOVED' } },
         olderThan(this.cursor(cursor)),
@@ -69,7 +69,7 @@ export class FeedReadService {
       where: {
         AND: [
           visibleTo(viewer),
-          freshFor(viewer, new Date()),
+          freshFor(new Date()),
           notDismissedBy(viewer),
           { authorId: { not: userId }, status: 'LIVE', publishedAt: { gt: since } },
         ],
@@ -99,7 +99,7 @@ export class FeedReadService {
       AND: [
         { kind: 'REEL', status: 'LIVE' },
         visibleTo(viewer),
-        freshFor(viewer, new Date()),
+        freshFor(new Date()),
         notDismissedBy(viewer),
         tab === 'partners'
           ? { authorId: { in: partners } }
@@ -117,9 +117,9 @@ export class FeedReadService {
     const records = await this.prisma.feedPost.findMany({
       where: {
         AND: [
-          { kind: 'REEL', status: { in: ['LIVE', 'HELD'] } },
+          { kind: 'REEL', status: 'LIVE' },
           visibleTo(viewer),
-          freshFor(viewer, now),
+          freshFor(now),
           notDismissedBy(viewer),
           { authorId: { in: [userId, ...viewer.partnerIds] } },
         ],
@@ -149,8 +149,7 @@ export class FeedReadService {
 
   /**
    * A profile's grid: everything the viewer may see from that person, newest first, with no
-   * 24-hour limit. On their own profile the candidate also sees posts waiting for review,
-   * hidden and removed ones.
+   * 24-hour limit. On their own profile the candidate also sees hidden and removed ones.
    */
   async personPosts(
     userId: string,

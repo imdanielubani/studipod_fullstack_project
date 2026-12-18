@@ -159,7 +159,7 @@ export class NotificationsController {
   @ApiOperation({
     summary: 'Notification settings',
     description:
-      'Email and push for each group (account notices can’t be changed), quiet hours, and whether push is available with the public key to subscribe with.',
+      'Email and push for each group (account notices can’t be changed), quiet hours, and whether push is available with the public key to subscribe with. Groups: `messages`, `groups` (study groups), `sessions`, `partners`, `reminders`, `announcements`, `account` (always on), `updates`, `feed` (in-app and push only) and `billing` (plan and payments; nothing is sent in it until billing exists, but the choice is kept). In-app notices are always on.',
   })
   @ApiDataResponse(HttpStatus.OK, PreferencesDoc, 'The settings.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)

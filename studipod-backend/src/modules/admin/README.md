@@ -46,9 +46,10 @@ See [authentication-architecture.md](../../../docs/security/authentication-archi
   `page` and `pageSize` (8 by default, 50 at most) and return the page, the count of every tab,
   the area total and the header numbers. People who reported something are never named.
 - Hide, unhide, remove, restore, turn comments off or on, dismiss reports, ask for a photo
-  description and decide need `feed.act` (sensitive). Approving or declining a first post
-  needs `feed.review`. Pausing posting, moving its end date and restoring it early need
-  `feed.posting_access` (sensitive).
+  description and decide need `feed.act` (sensitive). Pausing posting, moving its end date and
+  restoring it early need `feed.posting_access` (sensitive).
+- Posts and reels go live as soon as they are shared: nothing waits for an administrator.
+  Moderation only reacts: reports, hiding, removing, restoring and pausing posting.
 - Removing a post, reel or comment, deciding on a report, pausing posting and moving a pause's
   end email the administrator a 6-digit code (`POST /admin/feed/challenges/{id}/confirm`), with
   the same rules as the Users actions. The permission is checked again when the code is
