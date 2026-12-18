@@ -54,10 +54,10 @@ function fail(status: number, code: string, message: string, meta: object = {}):
   throw new ApiError({ status, code, message, requestId: 'mock_req', meta: { ...meta } });
 }
 
-/** Reported posts, reels, comments and photos plus held posts and reels: the sidebar count. */
+/** Reported posts, reels, comments and photos: the sidebar count. */
 export function waitingCount(state: FeedState): number {
   return (
-    state.content.filter((item) => item.status === 'reported' || item.status === 'held').length +
+    state.content.filter((item) => item.status === 'reported').length +
     state.comments.filter((item) => item.status === 'reported').length +
     state.photos.filter((item) => item.status === 'reported').length
   );
@@ -101,7 +101,6 @@ const sharedWithMatches = (filter: string, sharedWith: string) => {
 const CONTENT_TABS: Record<ContentTab, (item: ContentItem) => boolean> = {
   all: () => true,
   reported: (item) => item.reports > 0,
-  held: (item) => item.status === 'held',
   hidden: (item) => item.status === 'hidden',
   removed: (item) => item.status === 'removed',
 };
@@ -246,7 +245,6 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
         stats: {
           thisWeek: items.filter((item) => isWithinDays(item.postedAt, 7)).length,
           reported: items.filter(CONTENT_TABS.reported).length,
-          held: items.filter(CONTENT_TABS.held).length,
           overdue: items.filter((item) => isOverdue(item, now)).length,
         },
       });

@@ -1,6 +1,5 @@
 import {
   CalendarClock,
-  CheckCircle2,
   Clock,
   Eye,
   EyeOff,
@@ -13,7 +12,6 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
-  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -36,7 +34,6 @@ export type FeedMenuEntry = {
 
 export type FeedAbilities = {
   canAct: boolean;
-  canReview: boolean;
   canManageAccess: boolean;
 };
 
@@ -92,7 +89,7 @@ function pauseEntry(person: FeedPerson, from: keyof typeof PAUSE_TEXT): FeedMenu
 }
 
 type ContentSpecs = Record<
-  'hide' | 'commentsOff' | 'commentsOn' | 'remove' | 'approve' | 'decline' | 'unhide' | 'restore',
+  'hide' | 'commentsOff' | 'commentsOn' | 'remove' | 'unhide' | 'restore',
   ActionDialogSpec
 >;
 
@@ -103,17 +100,7 @@ export function contentSpecs(item: ContentItem): ContentSpecs {
   const name = item.author.fullName;
   const everyone = item.sharedWith === 'Everyone';
   const contentChange =
-    (
-      action:
-        | 'hide'
-        | 'unhide'
-        | 'remove'
-        | 'restore'
-        | 'approve'
-        | 'decline'
-        | 'commentsOff'
-        | 'commentsOn',
-    ) =>
+    (action: 'hide' | 'unhide' | 'remove' | 'restore' | 'commentsOff' | 'commentsOn') =>
     ({ reason }: { reason: string }) => ({ kind: 'content' as const, id: item.id, action, reason });
 
   return {
@@ -173,31 +160,6 @@ export function contentSpecs(item: ContentItem): ContentSpecs {
       isDestructive: true,
       change: contentChange('remove'),
       toast: () => ({ title: `${Noun} removed`, description: `${name} was told why.` }),
-    },
-    approve: {
-      icon: CheckCircle2,
-      tone: 'success',
-      title: 'Approve and publish?',
-      description: `${possessive(name)} first ${noun} goes live ${everyone ? 'for everyone' : `in ${item.sharedWith}`}. Their next ${noun}s won’t need review.`,
-      needsReason: false,
-      confirmLabel: 'Approve and publish',
-      pendingLabel: 'Publishing…',
-      isDestructive: false,
-      change: contentChange('approve'),
-      toast: () => ({ title: `${Noun} published`, description: `${name} was told it’s live.` }),
-    },
-    decline: {
-      icon: XCircle,
-      tone: 'danger',
-      title: `Decline this ${noun}?`,
-      description: `It won’t be published. ${name} is told why and can post again.`,
-      needsReason: true,
-      reasonPlaceholder: `Why are you declining this ${noun}?`,
-      confirmLabel: `Decline ${noun}`,
-      pendingLabel: 'Declining…',
-      isDestructive: true,
-      change: contentChange('decline'),
-      toast: () => ({ title: `${Noun} declined`, description: `${name} was told why.` }),
     },
     unhide: {
       icon: Eye,
@@ -275,23 +237,6 @@ export function contentMenu(item: ContentItem, can: FeedAbilities): FeedMenuEntr
             icon: Trash2,
             tone: 'danger' as const,
             spec: specs.remove,
-          },
-        ];
-      case 'held':
-        return [
-          view,
-          can.canReview && {
-            key: 'approve',
-            label: 'Approve and publish',
-            icon: CheckCircle2,
-            spec: specs.approve,
-          },
-          can.canReview && {
-            key: 'decline',
-            label: `Decline ${noun}`,
-            icon: XCircle,
-            tone: 'danger' as const,
-            spec: specs.decline,
           },
         ];
       case 'hidden':

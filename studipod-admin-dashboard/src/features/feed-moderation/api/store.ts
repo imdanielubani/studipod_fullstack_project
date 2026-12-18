@@ -121,20 +121,6 @@ const CONTENT_ACTIONS: Record<
     told: TOLD_IN_APP,
     code: false,
   },
-  approve: {
-    status: 'live',
-    verb: 'Approved',
-    history: 'Approved',
-    told: TOLD_IN_APP,
-    code: false,
-  },
-  decline: {
-    status: 'removed',
-    verb: 'Declined',
-    history: 'Declined',
-    told: TOLD_IN_APP,
-    code: false,
-  },
   commentsOff: {
     keepModeration: true,
     verb: 'Turned off comments on',
@@ -180,29 +166,15 @@ function changeContent(
       historyLine(at, `${rule.history} by ${actor}`, change.reason || 'No reason needed.'),
     ],
   };
-  // Photos waiting with a first post go live, or are removed, with it.
-  const photos =
-    change.action === 'approve' || change.action === 'decline'
-      ? current.photos.map((photo) =>
-          photo.author.id === item.author.id && photo.status === 'held'
-            ? {
-                ...photo,
-                status: change.action === 'approve' ? ('live' as const) : ('removed' as const),
-                moderation:
-                  change.action === 'decline' ? { by: actor, at, reason: change.reason } : null,
-              }
-            : photo,
-        )
-      : current.photos;
   const area = item.kind === 'post' ? 'posts' : 'reels';
   return log(
-    { ...current, content: replace(current.content, next), photos },
+    { ...current, content: replace(current.content, next) },
     {
       area,
       action: `${rule.verb} ${item.kind}`,
       target: item.number,
       ...personRef(item.author),
-      reason: change.reason || (change.action === 'approve' ? 'First post, follows the rules' : ''),
+      reason: change.reason,
       detail: null,
       told: rule.told,
       confirmedWithCode: rule.code,

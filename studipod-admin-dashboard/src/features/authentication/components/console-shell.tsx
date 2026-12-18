@@ -50,7 +50,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     ? hasPermission(administrator.permissions, 'moderation.view')
     : false;
   const openReports = useLiveOpenReports(canSeeModeration && !hasEnded);
-  // Reported and held feed items waiting for an admin.
+  // Reported feed items waiting for an admin.
   const canSeeFeed = administrator ? hasPermission(administrator.permissions, 'feed.view') : false;
   const feedWaiting = useFeedWaitingCount(canSeeFeed && !hasEnded);
   const navCounts = useMemo<NavCounts>(

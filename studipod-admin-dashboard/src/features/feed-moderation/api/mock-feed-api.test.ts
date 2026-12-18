@@ -28,7 +28,6 @@ describe('createMockFeedApi', () => {
     expect(first.items).toHaveLength(FEED_PAGE_SIZE);
     expect(first.total).toBe(first.counts.all);
     expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
-    expect(first.counts.held).toBe(4);
     expect(first.totalInArea).toBe(first.total);
   });
 

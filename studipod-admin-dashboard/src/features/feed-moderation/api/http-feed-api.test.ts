@@ -74,9 +74,9 @@ describe('createHttpFeedApi', () => {
         { reason: 'Rule 4' },
       ],
       [
-        { kind: 'content', id: 'p1', action: 'approve', reason: '' },
-        'content/p1/approve',
-        { reason: '' },
+        { kind: 'content', id: 'p1', action: 'restore', reason: 'Fine on appeal' },
+        'content/p1/restore',
+        { reason: 'Fine on appeal' },
       ],
       [
         { kind: 'content', id: 'p1', action: 'commentsOff', reason: '' },

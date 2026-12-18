@@ -29,7 +29,6 @@ describe('sample feed', () => {
   it('has posts, reels, comments, photos and pauses in every state the screens show', () => {
     const state = sample();
     const posts = state.content.filter((item) => item.kind === 'post');
-    expect(posts.filter((item) => item.status === 'held')).toHaveLength(4);
     expect(posts.filter((item) => item.reports > 0)).toHaveLength(7);
     expect(state.comments.filter((item) => item.status === 'reported')).toHaveLength(6);
     expect(state.photos.filter((item) => item.status === 'removed')).toHaveLength(5);
@@ -49,9 +48,9 @@ describe('sample feed', () => {
     expect(state.activity.some((entry) => entry.action === 'Pause ended')).toBe(true);
   });
 
-  it('counts reported and held items for the sidebar', () => {
-    // 4 reported and 6 held posts and reels, 6 reported comments, 2 reported photos.
-    expect(waitingCount(sample())).toBe(18);
+  it('counts reported items for the sidebar', () => {
+    // 4 reported posts and reels, 6 reported comments, 2 reported photos.
+    expect(waitingCount(sample())).toBe(12);
   });
 });
 
@@ -88,21 +87,6 @@ describe('applyChange', () => {
       NOW,
     );
     expect(JSON.stringify(state)).toBe(before);
-  });
-
-  it('approves a held post and the photos waiting with it', () => {
-    const next = applyChange(
-      sample(),
-      { kind: 'content', id: 'post-3086', action: 'approve', reason: '' },
-      ACTOR,
-      NOW,
-    );
-    expect(content(next, 'POST-3086').status).toBe('live');
-    expect(next.photos.find((photo) => photo.fileName === 'whiteboard.webp')?.status).toBe('live');
-    expect(next.activity[0]).toMatchObject({
-      action: 'Approved post',
-      reason: 'First post, follows the rules',
-    });
   });
 
   it('turns comments off and on without touching the status', () => {

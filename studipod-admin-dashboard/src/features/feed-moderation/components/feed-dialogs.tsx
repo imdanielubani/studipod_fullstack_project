@@ -44,7 +44,7 @@ export type ActionDialogSpec = {
   tone: DialogTone;
   title: string;
   description: ReactNode;
-  /** False for popups without a reason (approve, turn off comments, ask for a description). */
+  /** False for popups without a reason (turn off comments, ask for a description). */
   needsReason: boolean;
   reasonPlaceholder?: string;
   /** A pause length: one select ("7 days, until Tue 22 Dec 2026"), or a select and the end date. */

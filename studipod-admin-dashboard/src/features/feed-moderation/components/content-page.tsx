@@ -167,7 +167,6 @@ function ContentList({ kind }: { kind: ContentKind }) {
   const footerNoun: Record<ContentTab, string> = {
     all: `${noun}s`,
     reported: `reported ${noun}s`,
-    held: `${noun}s waiting`,
     hidden: `hidden ${noun}s`,
     removed: `removed ${noun}s`,
   };
@@ -187,7 +186,6 @@ function ContentList({ kind }: { kind: ContentKind }) {
                   value: formatCount(data.stats.thisWeek),
                 },
                 { label: 'Reported', value: formatCount(data.stats.reported) },
-                { label: 'Held for review', value: formatCount(data.stats.held) },
               ]
             : undefined
         }
@@ -200,7 +198,6 @@ function ContentList({ kind }: { kind: ContentKind }) {
           tabs={[
             { key: 'all', label: 'All', count: count('all') },
             { key: 'reported', label: 'Reported', count: count('reported') },
-            { key: 'held', label: 'Held for review', compactLabel: 'Held', count: count('held') },
             { key: 'hidden', label: 'Hidden', count: count('hidden') },
             { key: 'removed', label: 'Removed', count: count('removed') },
           ]}
@@ -249,11 +246,7 @@ function ContentList({ kind }: { kind: ContentKind }) {
             description: 'Check the spelling, or search by the author’s full name.',
           })}
           noun={`${noun}s`}
-          footer={(from, to, total) =>
-            controls.tab === 'held'
-              ? `${showingLabel(from, to, total, footerNoun.held)} · first ${noun}s from new accounts wait for an admin`
-              : showingLabel(from, to, total, footerNoun[controls.tab])
-          }
+          footer={(from, to, total) => showingLabel(from, to, total, footerNoun[controls.tab])}
         />
       </PageContent>
       {controls.isFiltering ? (
@@ -292,10 +285,6 @@ const EMPTY_TABS = (noun: string): Record<ContentTab, { title: string; descripti
   reported: {
     title: `No reported ${noun}s`,
     description: `${capitalise(noun)}s people report show here until an admin decides.`,
-  },
-  held: {
-    title: `No ${noun}s waiting`,
-    description: `First ${noun}s from new accounts show here until an admin approves them.`,
   },
   hidden: {
     title: `No hidden ${noun}s`,

@@ -4,8 +4,9 @@ import { z } from 'zod';
  * Feed moderation: posts, reels, comments and photos candidates share in the feed, who may
  * post, and every action an administrator took. Implemented in studipod-backend under
  * /api/v1/admin/feed. Reading needs feed.view; hiding, removing, restoring, comments, photos
- * and decisions need feed.act; approving or declining a first post needs feed.review; pausing
- * needs feed.posting_access. People who report something are never named, only counted.
+ * and decisions need feed.act; pausing needs feed.posting_access. Posts and reels go live at
+ * once; moderation only follows reports. People who report something are never named, only
+ * counted.
  */
 const enc = encodeURIComponent;
 const iso = z.string();
@@ -64,7 +65,7 @@ export type FeedDecision = z.infer<typeof feedDecisionSchema>;
 /** Posts and reels share one shape. */
 export const CONTENT_KINDS = ['post', 'reel'] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
-export const CONTENT_STATUSES = ['live', 'reported', 'held', 'hidden', 'removed'] as const;
+export const CONTENT_STATUSES = ['live', 'reported', 'hidden', 'removed'] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 export const POST_CATEGORIES = ['Question', 'Notes', 'Win', 'Tip'] as const;
 export type PostCategory = (typeof POST_CATEGORIES)[number];
@@ -142,7 +143,7 @@ export const commentItemSchema = z.object({
 });
 export type CommentItem = z.infer<typeof commentItemSchema>;
 
-export const PHOTO_STATUSES = ['live', 'reported', 'held', 'removed'] as const;
+export const PHOTO_STATUSES = ['live', 'reported', 'removed'] as const;
 export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
 
 export const photoItemSchema = z.object({
@@ -236,7 +237,7 @@ export const FEED_PAGE_SIZE = 8;
 
 // ─── Lists ───────────────────────────────────────────────────────────────────────────────
 
-export type ContentTab = 'all' | 'reported' | 'held' | 'hidden' | 'removed';
+export type ContentTab = 'all' | 'reported' | 'hidden' | 'removed';
 export type CommentTab = 'all' | 'reported' | 'removed';
 export type PhotoTab = 'all' | 'reported' | 'noDescription' | 'removed';
 export type AccessTab = 'paused' | 'ended';
@@ -287,8 +288,8 @@ const pageOf = <T extends z.ZodType, C extends readonly [string, ...string[]], S
 
 export const contentPageSchema = pageOf(
   contentItemSchema,
-  ['all', 'reported', 'held', 'hidden', 'removed'],
-  ['thisWeek', 'reported', 'held', 'overdue'],
+  ['all', 'reported', 'hidden', 'removed'],
+  ['thisWeek', 'reported', 'overdue'],
 );
 export type ContentPage = z.infer<typeof contentPageSchema>;
 export const commentPageSchema = pageOf(
@@ -337,15 +338,7 @@ export type FeedChange =
   | {
       kind: 'content';
       id: string;
-      action:
-        | 'hide'
-        | 'unhide'
-        | 'remove'
-        | 'restore'
-        | 'approve'
-        | 'decline'
-        | 'commentsOff'
-        | 'commentsOn';
+      action: 'hide' | 'unhide' | 'remove' | 'restore' | 'commentsOff' | 'commentsOn';
       reason: string;
     }
   | { kind: 'comment'; id: string; action: 'remove' | 'restore' | 'dismiss'; reason: string }

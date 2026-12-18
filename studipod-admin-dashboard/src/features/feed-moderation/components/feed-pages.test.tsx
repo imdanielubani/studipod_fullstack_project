@@ -41,7 +41,7 @@ vi.mock('@/components/ui/toast', async (importOriginal) => ({
   notify: toast,
 }));
 
-const ALL = ['feed.view', 'feed.act', 'feed.review', 'feed.posting_access'];
+const ALL = ['feed.view', 'feed.act', 'feed.posting_access'];
 
 function renderPage(ui: ReactElement) {
   const client = new QueryClient({
@@ -82,7 +82,8 @@ describe('Feed posts', () => {
     renderPage(<ContentPage kind="post" />);
     const table = await screen.findByRole('table', { name: 'Feed posts' });
     expect(screen.getByRole('tab', { name: 'Reported · 7' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Held for review · 4/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Held/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Held for review')).not.toBeInTheDocument();
     expect(within(table).getAllByText('3 reports').length).toBeGreaterThan(0);
     expect(screen.getByText(/^Showing 1–8 of \d+ posts$/)).toBeInTheDocument();
   });
@@ -174,27 +175,6 @@ describe('Feed posts', () => {
         }),
       ),
     );
-  });
-
-  it('approves a post held for review', async () => {
-    renderPage(<ContentPage kind="post" />);
-    fireEvent.click(await screen.findByRole('tab', { name: /Held for review · 4/ }));
-    expect(
-      await screen.findByText(
-        'Showing 4 of 4 posts waiting · first posts from new accounts wait for an admin',
-      ),
-    ).toBeInTheDocument();
-    const dialog = await openMenu('POST-3086', 'Approve and publish');
-    expect(
-      within(dialog).getByText(/Kwame Mensah’s first post goes live in Final FRCA/),
-    ).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and publish' }));
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Post published' }),
-      ),
-    );
-    expect(await screen.findByRole('tab', { name: /Held for review · 3/ })).toBeInTheDocument();
   });
 
   it('shows who hid each post and why on the Hidden tab', async () => {

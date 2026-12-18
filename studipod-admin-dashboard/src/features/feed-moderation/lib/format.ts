@@ -31,7 +31,6 @@ type BadgeCopy = { label: string; tone: BadgeTone };
 export const CONTENT_STATUS: Record<ContentStatus, BadgeCopy> = {
   live: { label: 'Live', tone: 'success' },
   reported: { label: 'Reported', tone: 'warning' },
-  held: { label: 'Held for review', tone: 'brand' },
   hidden: { label: 'Hidden', tone: 'neutral' },
   removed: { label: 'Removed', tone: 'danger' },
 };
@@ -45,7 +44,6 @@ export const COMMENT_STATUS: Record<CommentStatus, BadgeCopy> = {
 export const PHOTO_STATUS: Record<PhotoStatus, BadgeCopy> = {
   live: CONTENT_STATUS.live,
   reported: CONTENT_STATUS.reported,
-  held: CONTENT_STATUS.held,
   removed: CONTENT_STATUS.removed,
 };
 

@@ -55,11 +55,8 @@ function seedHistory(
   const entries: FeedHistoryEntry[] = [
     {
       at: postedAt,
-      title: status === 'held' ? `${noun} held for review` : `${noun} shared`,
-      detail:
-        status === 'held'
-          ? 'First posts from new accounts wait for an admin.'
-          : 'Went live in the feed.',
+      title: `${noun} shared`,
+      detail: 'Went live in the feed.',
     },
   ];
   if (itemReport && reports > 0) {
@@ -125,7 +122,7 @@ const POSTS: ReadonlyArray<ContentSeed> = [
     photos: 1,
     sharedWith: EVERYONE,
     posted: [0, '07:58'],
-    status: 'held',
+    status: 'live',
   },
   {
     number: 'POST-3119',
@@ -142,7 +139,7 @@ const POSTS: ReadonlyArray<ContentSeed> = [
     text: 'Hi everyone, I’m new here, sitting in March. Any tips for the first month of revision?',
     category: 'Question',
     posted: [0, '06:50'],
-    status: 'held',
+    status: 'live',
   },
   {
     number: 'POST-3117',
@@ -180,7 +177,7 @@ const POSTS: ReadonlyArray<ContentSeed> = [
     photos: 1,
     sharedWith: EVERYONE,
     posted: [-1, '23:10'],
-    status: 'held',
+    status: 'live',
   },
   {
     number: 'POST-3106',
@@ -283,7 +280,7 @@ const POSTS: ReadonlyArray<ContentSeed> = [
     category: 'Notes',
     photos: 2,
     posted: [-2, '18:02'],
-    status: 'held',
+    status: 'live',
   },
   {
     number: 'POST-3083',
@@ -425,7 +422,7 @@ const REELS: ReadonlyArray<ContentSeed> = [
     text: 'My first reel, notes from week one',
     duration: '0:25',
     posted: [0, '07:30'],
-    status: 'held',
+    status: 'live',
   },
   {
     number: 'REEL-2210',
@@ -487,7 +484,7 @@ const REELS: ReadonlyArray<ContentSeed> = [
     text: 'First reel! Meet my study partner',
     duration: '0:18',
     posted: [-2, '19:22'],
-    status: 'held',
+    status: 'live',
   },
   {
     number: 'REEL-2184',
@@ -1051,7 +1048,7 @@ const PHOTOS: ReadonlyArray<PhotoSeed> = [
     description: null,
     sizeMb: 1.2,
     posted: [-2, '18:02'],
-    status: 'held',
+    status: 'live',
     asked: [-1, '11:05'],
   },
   {
