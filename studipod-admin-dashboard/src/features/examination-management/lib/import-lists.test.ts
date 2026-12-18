@@ -7,13 +7,16 @@ import type {
   CatalogueProfession,
   ProfessionGroup,
 } from '../api/contract';
-import { parseCsv, parseCsvRows, toCsv } from './csv';
+import { parseCsv, parseCsvInSlices, parseCsvRows, toCsv } from './csv';
 import {
   checkImport,
+  checkImportInSlices,
   exportRows,
+  FILE_TOO_LARGE,
   fileProblem,
+  IMPORT_LIMITS,
+  IMPORT_LIMITS_NOTE,
   LIST_INFO,
-  previewRows,
   readYesNo,
   skippedFileName,
   skippedRowsTable,
@@ -118,8 +121,20 @@ describe('fileProblem', () => {
     expect(fileProblem('exams', 'a.csv', parseCsv('name,country_code,live\n'))?.detail).toContain(
       'no rows',
     );
-    const many = `name,country_code,live\n${'X,GB,yes\n'.repeat(1001)}`;
-    expect(fileProblem('exams', 'a.csv', parseCsv(many))?.detail).toContain('the limit is 1,000');
+    const file = (rows: number) => `name,country_code,live\n${'X,GB,yes\n'.repeat(rows)}`;
+    expect(fileProblem('exams', 'a.csv', parseCsv(file(50_000)))).toBeNull();
+    expect(fileProblem('exams', 'a.csv', parseCsv(file(50_001)))).toEqual({
+      title: 'a.csv can’t be imported',
+      detail: 'It has 50,001 rows; the limit is 50,000. Split it into smaller files.',
+    });
+  });
+
+  it('states the limits from one constant', () => {
+    expect(IMPORT_LIMITS).toEqual({ rows: 50_000, bytes: 25 * 1024 * 1024, cell: 2_000 });
+    expect(IMPORT_LIMITS_NOTE).toBe('CSV, UTF-8 · up to 50,000 rows · 25 MB');
+    expect(FILE_TOO_LARGE).toBe(
+      'It’s larger than 25 MB. Split it into smaller files and import them one at a time.',
+    );
   });
 
   it('accepts a file that matches the template', () => {
@@ -280,17 +295,6 @@ describe('helpers', () => {
     expect(readYesNo('maybe', true)).toBeNull();
   });
 
-  it('previews the first rows and keeps some skipped ones in view', () => {
-    const rows = Array.from({ length: 10 }, (_, index) => ({
-      row: index + 2,
-      values: [],
-      display: { item: '', detail: '', flag: '' },
-      outcome: index === 9 ? ('skipped' as const) : ('new' as const),
-      note: null,
-    }));
-    expect(previewRows(rows, 6).map((row) => row.row)).toEqual([2, 3, 4, 5, 6, 11]);
-  });
-
   it('builds the skipped-rows file', () => {
     expect(skippedFileName('exams-nigeria-dec.csv')).toBe('exams-nigeria-dec-skipped.csv');
     expect(
@@ -380,5 +384,80 @@ describe('helpers', () => {
     expect(
       checkImport('exams', 'exams-template.csv', template, data).rows.map((r) => r.outcome),
     ).toEqual(['new', 'new']);
+  });
+});
+
+describe('large files', () => {
+  const ROWS = 50_000;
+  const about = 'A multiple choice exam on the sciences behind the specialty. '.repeat(6);
+  /** About 500 characters a row, with a quoted cell holding a comma and doubled quotes. */
+  const bigFile = () =>
+    toCsv(
+      LIST_INFO.exams.columns,
+      Array.from({ length: ROWS }, (_, i) => [
+        `Exam ${i}`,
+        'GB',
+        'Health',
+        'Royal College, "Examiners"',
+        'A summary.',
+        about,
+        'Anatomy; Physiology',
+        'Mar; Sep',
+        'yes',
+      ]),
+    );
+
+  it('reads a slice at a time with the same result as reading at once', async () => {
+    const text = 'a,b\r\n"x, ""y""",2\n\n"multi\nline",3\nlast,4';
+    const shares: number[] = [];
+    const sliced = await parseCsvInSlices(text, {
+      sliceChars: 4,
+      onProgress: (share) => shares.push(share),
+    });
+    expect(sliced).toEqual(parseCsv(text));
+    expect(sliced?.rows).toEqual([
+      ['x, "y"', '2'],
+      ['multi\nline', '3'],
+      ['last', '4'],
+    ]);
+    expect(shares.length).toBeGreaterThan(1);
+    expect(await parseCsvInSlices(text, { sliceChars: 4, isCancelled: () => true })).toBeNull();
+  });
+
+  it('reads and checks 50,000 rows in short slices', async () => {
+    const text = bigFile();
+    expect(text.length).toBeLessThan(IMPORT_LIMITS.bytes);
+    let longest = 0;
+    let last = performance.now();
+    const onProgress = () => {
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+    };
+    const table = await parseCsvInSlices(text, { onProgress });
+    expect(table?.rows).toHaveLength(ROWS);
+    expect(table?.rows[0]?.[3]).toBe('Royal College, "Examiners"');
+    expect(fileProblem('exams', 'big.csv', table!)).toBeNull();
+    last = performance.now();
+    const check = await checkImportInSlices('exams', 'big.csv', table!, data, { onProgress });
+    expect(check).toMatchObject({ added: ROWS, skipped: 0 });
+    // Measured: 0.7 s to read 22 MB, no slice over 100 ms. Short slices keep the page
+    // painting and taking clicks in between.
+    expect(longest).toBeLessThan(1_000);
+  }, 60_000);
+
+  it('checks in slices with the same result as checking at once, and can stop', async () => {
+    const table = parseCsv(
+      'name,country_code,live\nMDCN Assessment,NG,yes\nNew one,GB,yes\nnew one,GB,no\nBad,ZZ,yes',
+    );
+    expect(await checkImportInSlices('exams', 'a.csv', table, data, { sliceRows: 1 })).toEqual(
+      checkImport('exams', 'a.csv', table, data),
+    );
+    expect(
+      await checkImportInSlices('exams', 'a.csv', table, data, {
+        sliceRows: 1,
+        isCancelled: () => true,
+      }),
+    ).toBeNull();
   });
 });

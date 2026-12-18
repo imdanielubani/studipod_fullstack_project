@@ -52,12 +52,17 @@ const RECORD: ImportRecord = {
   ],
 };
 
-function chooseFile(name: string, text: string) {
+function chooseFile(name: string, text: string, size?: number) {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');
   if (!input) throw new Error('No file input');
   const file = new File([text], name, { type: 'text/csv' });
+  if (size !== undefined) Object.defineProperty(file, 'size', { value: size });
   fireEvent.change(input, { target: { files: [file] } });
 }
+
+/** An exams file with `rows` new exams. */
+const examsFile = (rows: number) =>
+  `name,country_code,live\n${Array.from({ length: rows }, (_, i) => `Exam ${i},GB,yes`).join('\n')}\n`;
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
@@ -159,4 +164,45 @@ describe('ImportExportPage', () => {
     expect(within(dialog).getByText(/Imported into Exams by Daniel Ubani/)).toBeInTheDocument();
     expect(within(within(dialog).getByRole('table')).getByText('PLAB 3')).toBeInTheDocument();
   });
+
+  it('states the limits and refuses a file over 25 MB', async () => {
+    renderWithQueries(<ImportExportPage />);
+    await screen.findByRole('button', { name: 'Choose file' });
+    expect(screen.getByText('CSV, UTF-8 · up to 50,000 rows · 25 MB')).toBeInTheDocument();
+    chooseFile('huge.csv', 'name,country_code,live\n', 25 * 1024 * 1024 + 1);
+    expect(await screen.findByText('huge.csv can’t be imported')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'It’s larger than 25 MB. Split it into smaller files and import them one at a time.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('checks a file of 50,000 rows a page at a time and refuses 50,001', async () => {
+    renderWithQueries(<ImportExportPage />);
+    await screen.findByRole('table');
+    chooseFile('too-many.csv', examsFile(50_001));
+    expect(
+      await screen.findByText(
+        'It has 50,001 rows; the limit is 50,000. Split it into smaller files.',
+        undefined,
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
+
+    chooseFile('full.csv', examsFile(50_000));
+    const dialog = await screen.findByRole(
+      'dialog',
+      { name: 'Check before importing' },
+      { timeout: 10_000 },
+    );
+    expect(within(dialog).getByRole('button', { name: 'Import 50,000 rows' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Showing 1–8 of 50,000 rows')).toBeInTheDocument();
+    const rows = within(dialog).getByRole('table');
+    expect(within(rows).getByText('Exam 0')).toBeInTheDocument();
+    expect(within(rows).queryByText('Exam 8')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next page' }));
+    expect(within(dialog).getByText('Showing 9–16 of 50,000 rows')).toBeInTheDocument();
+    expect(within(within(dialog).getByRole('table')).getByText('Exam 8')).toBeInTheDocument();
+  }, 30_000);
 });

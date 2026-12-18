@@ -15,12 +15,13 @@ import {
   useProfessionGroups,
   useProfessions,
 } from '../../api/queries';
-import { downloadCsv, parseCsv, toCsv } from '../../lib/csv';
+import { downloadCsv, parseCsvInSlices, toCsv } from '../../lib/csv';
 import { notifyCatalogueFailure } from '../../lib/errors';
 import {
+  FILE_TOO_LARGE,
   IMPORT_LIMITS,
   LIST_INFO,
-  checkImport,
+  checkImportInSlices,
   countOf,
   exportRows,
   fileProblem,
@@ -71,8 +72,7 @@ function useCatalogueSnapshot(): CatalogueSnapshot | null {
 function readProblem(file: File): string | null {
   if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv')
     return 'It isn’t a CSV file. Save it as CSV (UTF-8) and choose it again.';
-  if (file.size > IMPORT_LIMITS.bytes)
-    return 'It’s larger than 2 MB. Split it into smaller files and import them one at a time.';
+  if (file.size > IMPORT_LIMITS.bytes) return FILE_TOO_LARGE;
   return null;
 }
 
@@ -107,45 +107,51 @@ export function ImportExportPage() {
 
   const handleFile = async (file: File) => {
     const run = ++checkRun.current;
+    const cancelled = () => run !== checkRun.current;
     const problem = readProblem(file);
     if (problem) {
       invalid(file.name, problem);
       return;
     }
+    const started = Date.now();
+    let rows: number | null = null;
+    const show = (progressValue: number) =>
+      setZone({
+        kind: 'checking',
+        file: { name: file.name, bytes: file.size, rows, progress: progressValue },
+      });
+    show(5);
     const text = await file.text();
-    if (run !== checkRun.current) return;
+    if (cancelled()) return;
     if (text.includes('�')) {
       invalid(file.name, 'It isn’t saved as UTF-8. Save it as CSV (UTF-8) and choose it again.');
       return;
     }
-    const table = parseCsv(text);
+    // Large files are read and checked a slice at a time so the page keeps responding.
+    const table = await parseCsvInSlices(text, {
+      isCancelled: cancelled,
+      onProgress: (share) => show(5 + share * 25),
+    });
+    if (!table) return;
     const tableProblem = fileProblem(importList, file.name, table);
     if (tableProblem) {
       setZone({ kind: 'invalid', problem: tableProblem });
       return;
     }
-
-    const started = Date.now();
-    const show = (progressValue: number) =>
-      setZone({
-        kind: 'checking',
-        file: {
-          name: file.name,
-          bytes: file.size,
-          rows: table.rows.length,
-          progress: progressValue,
-        },
-      });
-    show(15);
+    rows = table.rows.length;
+    show(30);
     // The catalogue lists may still be loading on a slow connection.
     while (!snapshotRef.current) {
       await wait(150);
-      if (run !== checkRun.current) return;
+      if (cancelled()) return;
     }
-    show(60);
-    const result = checkImport(importList, file.name, table, snapshotRef.current);
+    const result = await checkImportInSlices(importList, file.name, table, snapshotRef.current, {
+      isCancelled: cancelled,
+      onProgress: (share) => show(30 + share * 70),
+    });
+    if (!result) return;
     await wait(Math.max(0, MIN_CHECK_MS - (Date.now() - started)));
-    if (run !== checkRun.current) return;
+    if (cancelled()) return;
     show(100);
     await wait(250);
     if (run !== checkRun.current) return;

@@ -59,7 +59,7 @@ const ACTIONS_CELL = 'w-[52px] pr-5';
  * transform on the row afterwards, so menus inside it position against the
  * page. Reduced motion turns it off globally.
  */
-function rowEnter(index: number): { className: string; style: CSSProperties } {
+export function rowEnter(index: number): { className: string; style: CSSProperties } {
   return {
     className:
       'animate-in slide-in-from-bottom-1 fill-mode-backwards animation-duration-200 ease-ui-out',

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 import {
   IMPORT_LISTS,
-  IMPORT_LIMITS,
+  IMPORT_LIMITS_NOTE,
   LIST_INFO,
   type FileProblem,
   type ImportListKey,
@@ -17,22 +17,21 @@ import { SelectField } from '../shared/controls';
 import { ByScreen } from '../shared/states';
 import { CardHeader, ImportCardShell } from './layout';
 
-/** The file being checked: name, size and rows, with progress. */
-export type CheckingFile = { name: string; bytes: number; rows: number; progress: number };
+/** The file being checked: name, size and rows (once read), with progress. */
+export type CheckingFile = { name: string; bytes: number; rows: number | null; progress: number };
 
 export type DropZoneState =
   | { kind: 'idle' }
   | { kind: 'checking'; file: CheckingFile }
   | { kind: 'invalid'; problem: FileProblem };
 
-const LIMITS_NOTE = `CSV, UTF-8 · up to ${IMPORT_LIMITS.rows.toLocaleString('en-GB')} rows · 2 MB`;
-
-/** "17 KB · 17 rows". */
+/** "17 KB · 17 rows"; just the size while the rows are being read. */
 function fileSummary(file: CheckingFile): string {
   const size =
     file.bytes < 1024 * 1024
       ? `${Math.max(1, Math.round(file.bytes / 1024))} KB`
       : `${(file.bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (file.rows === null) return size;
   return `${size} · ${file.rows.toLocaleString('en-GB')} ${file.rows === 1 ? 'row' : 'rows'}`;
 }
 
@@ -177,7 +176,7 @@ function DropZone({
         </div>
       )}
       {children}
-      <p className="text-caption text-fg-tertiary">{LIMITS_NOTE}</p>
+      <p className="text-caption text-fg-tertiary">{IMPORT_LIMITS_NOTE}</p>
     </div>
   );
 }

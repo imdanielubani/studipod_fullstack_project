@@ -11,6 +11,7 @@ import type { ImportRecord, ImportsApi } from './imports';
  * for the page load. Never part of production bundles.
  */
 const ROW_DELAY_MS = 120;
+const MOCK_SLOW_ROWS = 20;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const iso = (date: Date) => date.toISOString();
 
@@ -126,7 +127,8 @@ export function createMockImportsApi(catalogue: CatalogueApi): ImportsApi {
       let added = 0;
       let updated = 0;
       for (const [index, change] of changes.entries()) {
-        await wait(ROW_DELAY_MS);
+        // A short pause for the first rows shows the progress; a large file doesn't crawl.
+        if (index < MOCK_SLOW_ROWS) await wait(ROW_DELAY_MS);
         await applyChange(catalogue, change);
         const isUpdate = change.list === 'languages' ? change.exists : Boolean(change.id);
         if (isUpdate) updated += 1;

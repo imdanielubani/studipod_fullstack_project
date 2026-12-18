@@ -11,18 +11,15 @@ import type { ImportRecord } from '../../api/imports';
 import {
   LIST_INFO,
   importableRows,
-  previewRows,
   type CheckedRow,
   type ImportCheck,
   type ImportListKey,
   type RowOutcome,
 } from '../../lib/import-lists';
-import { isPhoneScreen } from '../../lib/format';
+import { Pagination, rowEnter, usePage } from '../shared/data-list';
 import { DialogFrame } from '../shared/dialogs';
 
-const PREVIEW_ROWS = 6;
-const PHONE_PREVIEW_ROWS = 4;
-const NOTHING_PREVIEW_ROWS = 3;
+const en = (value: number) => value.toLocaleString('en-GB');
 
 /** "12 / new exams" boxes above the rows. Zero shows in the neutral grey. */
 function Stat({
@@ -131,8 +128,12 @@ function RowsTable({ list, rows }: { list: ImportListKey; rows: ReadonlyArray<Pr
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.row} className="border-b border-line last:border-b-0">
+          {rows.map((row, index) => (
+            <tr
+              key={row.row}
+              className={cn('border-b border-line last:border-b-0', rowEnter(index).className)}
+              style={rowEnter(index).style}
+            >
               <td className="py-3 pl-4 text-body-sm text-fg-secondary tabular-nums">{row.row}</td>
               <td className={cn('py-3 pr-3 text-body-sm', itemClass(row))}>{row.display.item}</td>
               <td className="py-3 pr-3 text-body-sm text-fg">{row.display.detail}</td>
@@ -145,10 +146,14 @@ function RowsTable({ list, rows }: { list: ImportListKey; rows: ReadonlyArray<Pr
         </tbody>
       </table>
       <ul className="sm:hidden">
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <li
             key={row.row}
-            className="flex items-start justify-between gap-3 border-b border-line px-3 py-2.5 last:border-b-0"
+            className={cn(
+              'flex items-start justify-between gap-3 border-b border-line px-3 py-2.5 last:border-b-0',
+              rowEnter(index).className,
+            )}
+            style={rowEnter(index).style}
           >
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className={cn('truncate text-body-sm', itemClass(row))}>
@@ -164,6 +169,42 @@ function RowsTable({ list, rows }: { list: ImportListKey; rows: ReadonlyArray<Pr
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * Rows a page at a time, so a file of 50,000 rows stays quick to show. `resetKey` starts
+ * again at page 1 when the rows change.
+ */
+function PagedRows({
+  list,
+  rows,
+  resetKey,
+  noun = 'row',
+}: {
+  list: ImportListKey;
+  rows: ReadonlyArray<PreviewRow>;
+  resetKey: string;
+  /** "row", or "skipped row" for past imports. */
+  noun?: string;
+}) {
+  const paging = usePage(rows, resetKey);
+  const total = `${en(rows.length)} ${rows.length === 1 ? noun : `${noun}s`}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <RowsTable list={list} rows={paging.rows} />
+      <Pagination
+        page={paging.page}
+        pageCount={paging.pageCount}
+        onChange={paging.setPage}
+        className="px-0 py-0"
+        summary={
+          paging.pageCount === 1
+            ? `Showing ${total}`
+            : `Showing ${en(paging.from)}–${en(paging.to)} of ${total}`
+        }
+      />
     </div>
   );
 }
@@ -195,7 +236,7 @@ export function CheckImportDialog({
   const importable = importableRows(check).length;
   const total = check.rows.length;
   const { label } = LIST_INFO[check.list];
-  const rowsText = `${total.toLocaleString('en-GB')} ${total === 1 ? 'row' : 'rows'}`;
+  const rowsText = `${en(total)} ${total === 1 ? 'row' : 'rows'}`;
 
   if (importable === 0) {
     const skipped = check.rows.filter((row) => row.outcome === 'skipped');
@@ -226,9 +267,10 @@ export function CheckImportDialog({
         }
       >
         <Stats list={check.list} added={0} updated={0} skipped={check.skipped} verb="check" />
-        <RowsTable
+        <PagedRows
           list={check.list}
-          rows={(nothingSkipped ? check.rows : skipped).slice(0, NOTHING_PREVIEW_ROWS)}
+          rows={nothingSkipped ? check.rows : skipped}
+          resetKey={check.fileName}
         />
         <p className="text-caption text-fg-secondary">
           {nothingSkipped
@@ -241,8 +283,6 @@ export function CheckImportDialog({
     );
   }
 
-  // The dialog opens after a file is chosen, so the screen size is known here.
-  const preview = previewRows(check.rows, isPhoneScreen() ? PHONE_PREVIEW_ROWS : PREVIEW_ROWS);
   return (
     <DialogFrame
       open
@@ -258,7 +298,7 @@ export function CheckImportDialog({
             Cancel
           </Button>
           <Button onClick={onImport}>
-            {`Import ${importable.toLocaleString('en-GB')} ${importable === 1 ? 'row' : 'rows'}`}
+            {`Import ${en(importable)} ${importable === 1 ? 'row' : 'rows'}`}
           </Button>
         </>
       }
@@ -270,31 +310,35 @@ export function CheckImportDialog({
         skipped={check.skipped}
         verb="check"
       />
-      <RowsTable list={check.list} rows={preview} />
-      <p className="text-caption text-fg-secondary">
-        {`Showing ${preview.length} of ${rowsText}.`}
-        {check.unchanged > 0
-          ? ` ${check.unchanged.toLocaleString('en-GB')} ${check.unchanged === 1 ? 'row is' : 'rows are'} already in the list.`
-          : null}
-        {check.skipped > 0 ? (
-          <>
-            {' Skipped rows aren’t imported. '}
-            <TextButton
-              onClick={onDownloadSkipped}
-              className="text-caption font-normal underline max-sm:hidden"
-            >
-              Download skipped rows
-            </TextButton>
-          </>
-        ) : null}
-      </p>
+      <PagedRows list={check.list} rows={check.rows} resetKey={check.fileName} />
+      {check.unchanged > 0 || check.skipped > 0 ? (
+        <p className="text-caption text-fg-secondary">
+          {check.unchanged > 0
+            ? `${en(check.unchanged)} ${check.unchanged === 1 ? 'row is' : 'rows are'} already in the list. `
+            : null}
+          {check.skipped > 0 ? (
+            <>
+              {'Skipped rows aren’t imported. '}
+              <TextButton
+                onClick={onDownloadSkipped}
+                className="text-caption font-normal underline max-sm:hidden"
+              >
+                Download skipped rows
+              </TextButton>
+            </>
+          ) : null}
+        </p>
+      ) : null}
     </DialogFrame>
   );
 }
 
+/** Rows above which the server can take longer than a few seconds. */
+const LARGE_IMPORT_ROWS = 5_000;
+
 /** Shown while the rows are imported; it can't be closed. */
 export function ImportingDialog({ total, done }: { total: number; done: number }) {
-  const rows = `${total.toLocaleString('en-GB')} ${total === 1 ? 'row' : 'rows'}`;
+  const rows = `${en(total)} ${total === 1 ? 'row' : 'rows'}`;
   return (
     <DialogFrame
       open
@@ -302,7 +346,11 @@ export function ImportingDialog({ total, done }: { total: number; done: number }
       iconClassName="animate-spin"
       isAlert
       title={`Importing ${rows}…`}
-      description="Keep this page open. It only takes a few seconds."
+      description={
+        total > LARGE_IMPORT_ROWS
+          ? 'Keep this page open. A file this size can take a minute.'
+          : 'Keep this page open. It only takes a few seconds.'
+      }
     >
       <div className="flex flex-col gap-3">
         <div
@@ -318,7 +366,7 @@ export function ImportingDialog({ total, done }: { total: number; done: number }
             style={{ width: `${total === 0 ? 0 : (done / total) * 100}%` }}
           />
         </div>
-        <p className="text-caption text-fg-secondary">{`${done} of ${total} done`}</p>
+        <p className="text-caption text-fg-secondary">{`${en(done)} of ${en(total)} done`}</p>
       </div>
     </DialogFrame>
   );
@@ -369,12 +417,14 @@ export function ImportDetailsDialog({
       />
       {skipped > 0 ? (
         <>
-          <RowsTable
+          <PagedRows
             list={record.list}
             rows={record.skipped.map((row) => ({ ...row, outcome: 'skipped' as const }))}
+            resetKey={record.id}
+            noun="skipped row"
           />
           <p className="text-caption text-fg-secondary">
-            {`${skipped === 1 ? 'This row was' : `These ${skipped} rows were`} skipped. Fix ${skipped === 1 ? 'it' : 'them'} in the file and import it again; existing ${many} are updated, not duplicated.`}
+            {`${skipped === 1 ? 'This row was' : `These ${en(skipped)} rows were`} skipped. Fix ${skipped === 1 ? 'it' : 'them'} in the file and import it again; existing ${many} are updated, not duplicated.`}
           </p>
         </>
       ) : (

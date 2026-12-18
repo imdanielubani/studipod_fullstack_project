@@ -6,7 +6,7 @@ import {
   type CatalogueProfession,
   type ProfessionGroup,
 } from '../api/contract';
-import type { CsvTable } from './csv';
+import { nextTask, type CsvTable } from './csv';
 import {
   coversText,
   EXAM_COLUMNS,
@@ -21,8 +21,26 @@ import {
 export const IMPORT_LISTS = ['exams', 'professions', 'languages'] as const;
 export type ImportListKey = (typeof IMPORT_LISTS)[number];
 
-/** File limits, as the import card states them. */
-export const IMPORT_LIMITS = { rows: 1_000, bytes: 2 * 1024 * 1024, cell: 2_000 } as const;
+const MB = 1024 * 1024;
+
+/**
+ * File limits, as the import card states them. The server takes the same 50,000 rows;
+ * its request limit (32 MB) leaves room for the JSON around a 25 MB file's cells.
+ */
+export const IMPORT_LIMITS = { rows: 50_000, bytes: 25 * MB, cell: 2_000 } as const;
+
+const en = (value: number) => value.toLocaleString('en-GB');
+const LIMIT_SIZE = `${en(IMPORT_LIMITS.bytes / MB)} MB`;
+
+/** What the import card says a file can be: "CSV, UTF-8 · up to 50,000 rows · 25 MB". */
+export const IMPORT_LIMITS_NOTE = `CSV, UTF-8 · up to ${en(IMPORT_LIMITS.rows)} rows · ${LIMIT_SIZE}`;
+
+/** Why a file over the size limit can't be imported. */
+export const FILE_TOO_LARGE = `It’s larger than ${LIMIT_SIZE}. Split it into smaller files and import them one at a time.`;
+
+/** Why a file with too many rows can't be imported. */
+export const tooManyRows = (rows: number) =>
+  `It has ${en(rows)} rows; the limit is ${en(IMPORT_LIMITS.rows)}. Split it into smaller files.`;
 
 type ListInfo = {
   label: string;
@@ -218,7 +236,7 @@ export function fileProblem(
   if (table.rows.length > IMPORT_LIMITS.rows) {
     return {
       title,
-      detail: `It has ${table.rows.length.toLocaleString('en-GB')} rows; the limit is ${IMPORT_LIMITS.rows.toLocaleString('en-GB')}. Split it into smaller files.`,
+      detail: tooManyRows(table.rows.length),
     };
   }
   const long = table.rows.findIndex((cells) =>
@@ -227,14 +245,57 @@ export function fileProblem(
   if (long >= 0) {
     return {
       title,
-      detail: `Row ${long + 2} has a cell longer than ${IMPORT_LIMITS.cell.toLocaleString('en-GB')} characters. Shorten it and try again.`,
+      detail: `Row ${long + 2} has a cell longer than ${en(IMPORT_LIMITS.cell)} characters. Shorten it and try again.`,
     };
   }
   return null;
 }
 
 const clean = (value: string | undefined) => (value ?? '').trim().replace(/\s+/g, ' ');
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Lookups built once per file, so each row is checked without scanning the lists. */
+type SnapshotIndex = {
+  data: CatalogueSnapshot;
+  /** `GB|final frca` → the first exam with that country and name. */
+  exams: ReadonlyMap<string, CatalogueExam>;
+  countryCodes: ReadonlySet<string>;
+  professions: ReadonlyMap<string, CatalogueProfession>;
+  languages: ReadonlyMap<string, CatalogueLanguage>;
+  /** Lower-cased language name → the codes that use it. */
+  languageCodes: ReadonlyMap<string, ReadonlyArray<string>>;
+  groupsByName: ReadonlyMap<string, ProfessionGroup>;
+  groupsById: ReadonlyMap<string, ProfessionGroup>;
+};
+
+const examKey = (countryCode: string, name: string) => `${countryCode}|${name.toLowerCase()}`;
+
+/** A map of the first item for each key, as `Array.find` would return. */
+function firstBy<T>(items: ReadonlyArray<T>, key: (item: T) => string): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const item of items) {
+    const k = key(item);
+    if (!map.has(k)) map.set(k, item);
+  }
+  return map;
+}
+
+function indexSnapshot(data: CatalogueSnapshot): SnapshotIndex {
+  const languageCodes = new Map<string, string[]>();
+  for (const language of data.languages) {
+    const key = language.name.toLowerCase();
+    languageCodes.set(key, [...(languageCodes.get(key) ?? []), language.code]);
+  }
+  return {
+    data,
+    exams: firstBy(data.exams, (e) => examKey(e.countryCode, e.name)),
+    countryCodes: new Set(data.countries.map((c) => c.code)),
+    professions: firstBy(data.professions, (p) => p.name.toLowerCase()),
+    languages: firstBy(data.languages, (l) => l.code),
+    languageCodes,
+    groupsByName: firstBy(data.groups, (g) => g.name.toLowerCase()),
+    groupsById: firstBy(data.groups, (g) => g.id),
+  };
+}
 
 /** yes/no (also true/false, y/n and 1/0); empty means `fallback`; anything else is null. */
 export function readYesNo(value: string, fallback: boolean): boolean | null {
@@ -262,12 +323,13 @@ const nameProblem = (name: string) =>
       ? `Name is longer than ${CATALOGUE_LIMITS.name} characters`
       : null;
 
-function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
+function checkExam(cells: Record<string, string>, index: SnapshotIndex): RowCheck {
+  const { data } = index;
   const name = clean(cells.name);
   const code = clean(cells.country_code).toUpperCase();
   const liveCell = clean(cells.live);
   const live = liveCell ? readYesNo(liveCell, true) : undefined;
-  const existing = data.exams.find((e) => e.countryCode === code && same(e.name, name));
+  const existing = index.exams.get(examKey(code, name));
   const wasLive = existing ? existing.status === 'live' : undefined;
   const display = {
     item: name || '(empty)',
@@ -278,8 +340,7 @@ function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowC
   if (problem) return skip(display, problem);
   if (!code) return skip(display, 'Country code is empty');
   if (/^[A-Z]{3}$/.test(code)) return skip(display, 'Use the 2-letter country code, like US');
-  if (!data.countries.some((c) => c.code === code))
-    return skip(display, `Unknown country code ${code}`);
+  if (!index.countryCodes.has(code)) return skip(display, `Unknown country code ${code}`);
   if (live === null) return skip(display, '“live” must be yes or no');
   const read = readExamFields(cells, data.groups);
   if ('note' in read) return skip(display, read.note);
@@ -292,7 +353,7 @@ function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowC
       change: { list: 'exams', name, countryCode: code, live: live ?? true, ...read.fields },
     };
   const groupName = (id: string | null) =>
-    id === null ? 'No category' : (data.groups.find((g) => g.id === id)?.name ?? id);
+    id === null ? 'No category' : (index.groupsById.get(id)?.name ?? id);
   const { changes, notes } = examFieldDiff(read.fields, existing, groupName);
   const status = live === undefined ? null : liveChange(existing.status === 'live', live);
   if (status) notes.push(status);
@@ -313,7 +374,7 @@ function checkExam(cells: Record<string, string>, data: CatalogueSnapshot): RowC
     : { display, outcome: 'unchanged', note: 'Already in the list' };
 }
 
-function checkProfession(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
+function checkProfession(cells: Record<string, string>, index: SnapshotIndex): RowCheck {
   const name = clean(cells.name);
   const groupName = clean(cells.group);
   const popularCell = clean(cells.popular);
@@ -321,9 +382,9 @@ function checkProfession(cells: Record<string, string>, data: CatalogueSnapshot)
   // An empty cell keeps what an existing profession has; a new one is not popular and is live.
   const popular = popularCell ? readYesNo(popularCell, false) : undefined;
   const live = liveCell ? readYesNo(liveCell, true) : undefined;
-  const existing = data.professions.find((p) => same(p.name, name));
+  const existing = index.professions.get(name.toLowerCase());
   const wasLive = existing ? existing.status === 'live' : undefined;
-  const group = groupName ? data.groups.find((g) => same(g.name, groupName)) : undefined;
+  const group = groupName ? index.groupsByName.get(groupName.toLowerCase()) : undefined;
   const display = {
     item: name || '(empty)',
     detail: group?.name ?? (groupName || (existing?.groupName ?? '')),
@@ -365,12 +426,12 @@ function checkProfession(cells: Record<string, string>, data: CatalogueSnapshot)
     : { display, outcome: 'unchanged', note: 'Already in the list' };
 }
 
-function checkLanguage(cells: Record<string, string>, data: CatalogueSnapshot): RowCheck {
+function checkLanguage(cells: Record<string, string>, index: SnapshotIndex): RowCheck {
   const code = clean(cells.code).toLowerCase();
   const liveCell = clean(cells.live);
   // An empty cell keeps what an existing language has; a new one is shown.
   const live = liveCell ? readYesNo(liveCell, true) : undefined;
-  const existing = data.languages.find((l) => l.code === code);
+  const existing = index.languages.get(code);
   const wasLive = existing ? existing.status === 'live' : undefined;
   const name = clean(cells.name) || (existing?.name ?? '');
   const display = {
@@ -383,7 +444,7 @@ function checkLanguage(cells: Record<string, string>, data: CatalogueSnapshot): 
   if (!/^[a-z]{2,3}$/.test(code)) return skip(display, 'Use the ISO 639-1 code, like tl');
   if (live === null) return skip(display, '“live” must be yes or no');
   // Names are unique: another language with this name would make the import fail.
-  if (data.languages.some((l) => l.code !== code && same(l.name, name)))
+  if ((index.languageCodes.get(name.toLowerCase()) ?? []).some((other) => other !== code))
     return skip(display, `${name} is already in the list with another code`);
   const change = {
     list: 'languages' as const,
@@ -404,7 +465,7 @@ function checkLanguage(cells: Record<string, string>, data: CatalogueSnapshot): 
 
 const CHECKERS: Record<
   ImportListKey,
-  (cells: Record<string, string>, data: CatalogueSnapshot) => RowCheck
+  (cells: Record<string, string>, index: SnapshotIndex) => RowCheck
 > = { exams: checkExam, professions: checkProfession, languages: checkLanguage };
 
 /** The key that makes two rows the same item, to catch repeats within one file. */
@@ -420,20 +481,16 @@ function rowKey(
   return clean(cells.code).toLowerCase();
 }
 
-/** Checks every row of a file against the catalogue. Nothing changes until it is imported. */
-export function checkImport(
-  list: ImportListKey,
-  fileName: string,
-  table: CsvTable,
-  data: CatalogueSnapshot,
-): ImportCheck {
+/** Checks one row at a time, in file order; a repeat of an earlier row is skipped. */
+function rowChecker(list: ImportListKey, table: CsvTable, data: CatalogueSnapshot) {
   const { columns } = LIST_INFO[list];
+  const index = indexSnapshot(data);
   const seen = new Map<string, number>();
-  const rows = table.rows.map((cells, index): CheckedRow => {
+  return (cells: ReadonlyArray<string>, position: number): CheckedRow => {
     const byColumn = Object.fromEntries(table.header.map((column, i) => [column, cells[i] ?? '']));
-    const row = index + 2;
+    const row = position + 2;
     const values = columns.map((column) => byColumn[column] ?? '');
-    const result = CHECKERS[list](byColumn, data);
+    const result = CHECKERS[list](byColumn, index);
     const key = rowKey(list, byColumn, result.outcome);
     if (key !== null) {
       const first = seen.get(key);
@@ -448,33 +505,78 @@ export function checkImport(
       seen.set(key, row);
     }
     return { row, values, ...result };
-  });
-  const count = (outcome: RowOutcome) => rows.filter((r) => r.outcome === outcome).length;
+  };
+}
+
+function summarise(
+  list: ImportListKey,
+  fileName: string,
+  rows: ReadonlyArray<CheckedRow>,
+): ImportCheck {
+  const counts = { new: 0, update: 0, unchanged: 0, skipped: 0 };
+  for (const row of rows) counts[row.outcome] += 1;
   return {
     list,
     fileName,
-    columns,
+    columns: LIST_INFO[list].columns,
     rows,
-    added: count('new'),
-    updated: count('update'),
-    unchanged: count('unchanged'),
-    skipped: count('skipped'),
+    added: counts.new,
+    updated: counts.update,
+    unchanged: counts.unchanged,
+    skipped: counts.skipped,
   };
+}
+
+/** Checks every row of a file against the catalogue. Nothing changes until it is imported. */
+export function checkImport(
+  list: ImportListKey,
+  fileName: string,
+  table: CsvTable,
+  data: CatalogueSnapshot,
+): ImportCheck {
+  return summarise(list, fileName, table.rows.map(rowChecker(list, table, data)));
+}
+
+/** Rows checked between pauses: under 100 ms of work each, even on a busy laptop. */
+export const CHECK_SLICE_ROWS = 2_500;
+
+/**
+ * checkImport for large files: checks a slice of rows at a time and lets the page respond
+ * in between. Resolves to null when `isCancelled` says the file is no longer wanted.
+ */
+export async function checkImportInSlices(
+  list: ImportListKey,
+  fileName: string,
+  table: CsvTable,
+  data: CatalogueSnapshot,
+  {
+    isCancelled = () => false,
+    onProgress,
+    sliceRows = CHECK_SLICE_ROWS,
+  }: {
+    isCancelled?: () => boolean;
+    /** From 0 to 1. */
+    onProgress?: (share: number) => void;
+    sliceRows?: number;
+  } = {},
+): Promise<ImportCheck | null> {
+  const check = rowChecker(list, table, data);
+  const rows: CheckedRow[] = [];
+  for (let start = 0; start < table.rows.length; start += sliceRows) {
+    const end = Math.min(start + sliceRows, table.rows.length);
+    for (let i = start; i < end; i += 1) rows.push(check(table.rows[i] ?? [], i));
+    if (end < table.rows.length) {
+      onProgress?.(end / table.rows.length);
+      await nextTask();
+      if (isCancelled()) return null;
+    }
+  }
+  return summarise(list, fileName, rows);
 }
 
 /** Rows that will change the catalogue when imported. */
 export const importableRows = (check: ImportCheck) =>
   check.rows.filter((row) => row.outcome === 'new' || row.outcome === 'update');
-
-/**
- * The rows the check popup shows: the first few in file order, always
- * including some skipped ones so problems are visible.
- */
-export function previewRows(rows: ReadonlyArray<CheckedRow>, limit: number): CheckedRow[] {
-  const skipped = rows.filter((row) => row.outcome === 'skipped').slice(0, Math.ceil(limit / 2));
-  const others = rows.filter((row) => row.outcome !== 'skipped').slice(0, limit - skipped.length);
-  return [...others, ...skipped].sort((a, b) => a.row - b.row).slice(0, limit);
-}
 
 /** Skipped rows as CSV cells: the template columns plus why each was skipped. */
 export function skippedRowsTable(

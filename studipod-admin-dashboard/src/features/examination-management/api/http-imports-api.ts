@@ -5,6 +5,13 @@ import type { HttpClient } from '@/services/http/http-client';
 import { IMPORT_LISTS } from '../lib/import-lists';
 import type { ImportRecord, ImportsApi } from './imports';
 
+/**
+ * A full file (50,000 rows, up to 25 MB) has to upload and then be saved in one
+ * transaction, which the server allows up to two minutes. This waits a minute longer so a
+ * slow connection still sees the server's answer.
+ */
+export const IMPORT_REQUEST_TIMEOUT_MS = 180_000;
+
 /** CSV imports on studipod-backend (`/api/v1/admin/catalogue/imports`). */
 export const IMPORT_ENDPOINTS = { imports: 'admin/catalogue/imports' } as const;
 
@@ -49,8 +56,7 @@ export function createHttpImportsApi(http: HttpClient): ImportsApi {
           rows: rows.map(({ row, values }) => ({ row, values: [...values] })),
         },
         schema: importRecordSchema,
-        // A full file of 1,000 rows can take longer than ordinary requests.
-        timeoutMs: 60_000,
+        timeoutMs: IMPORT_REQUEST_TIMEOUT_MS,
       });
       onProgress?.(record.added + record.updated);
       return record;
