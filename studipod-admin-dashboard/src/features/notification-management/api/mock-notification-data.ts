@@ -51,6 +51,9 @@ export const FIELD_LABELS: Record<string, { label: string; example: string }> = 
     label: 'week summary',
     example: '2 sessions this week, 1 new partner and 41 days to Final FRCA',
   },
+  feedItem: { label: 'feed item', example: 'post' },
+  postPreview: { label: 'post preview', example: 'My oxygen cascade notes' },
+  commentPreview: { label: 'comment preview', example: 'Brilliant, saving this for Thursday.' },
 };
 
 export const fieldsOf = (keys: ReadonlyArray<string>): TemplateField[] =>
@@ -239,6 +242,36 @@ const EVENT_CATALOGUE: ReadonlyArray<CatalogueEntry> = [
       title: 'Partner request expires soon',
       body: '{{partnerName}}’s request expires tomorrow. Accept or decline it in Find partners.',
     },
+  },
+  {
+    key: 'feed.like',
+    group: 'feed',
+    name: 'Like on your post',
+    sentWhen: 'Someone likes their post or reel. One notice per post each hour, each person once',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'feedItem', 'postPreview', 'count', 'link'],
+    push: { title: '{{partnerName}} liked your {{feedItem}}', body: '{{postPreview}}' },
+    inApp: { title: '{{partnerName}} liked your {{feedItem}}', body: '{{postPreview}}' },
+  },
+  {
+    key: 'feed.comment',
+    group: 'feed',
+    name: 'Comment on your post',
+    sentWhen: 'Someone comments on their post or reel, or replies to a comment on it',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'feedItem', 'commentPreview', 'link'],
+    push: { title: '{{partnerName}} commented on your {{feedItem}}', body: '{{commentPreview}}' },
+    inApp: { title: '{{partnerName}} commented on your {{feedItem}}', body: '{{commentPreview}}' },
+  },
+  {
+    key: 'feed.reply',
+    group: 'feed',
+    name: 'Reply to your comment',
+    sentWhen: 'Someone replies to their comment on a post or reel',
+    isAlwaysOn: false,
+    fields: ['firstName', 'partnerName', 'feedItem', 'commentPreview', 'link'],
+    push: { title: '{{partnerName}} replied to your comment', body: '{{commentPreview}}' },
+    inApp: { title: '{{partnerName}} replied to your comment', body: '{{commentPreview}}' },
   },
 ];
 

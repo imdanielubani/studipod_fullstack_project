@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { formatCount, plural, quoted, reportedByLabel } from '../../lib/format';
 import { formatFeedWhen, formatFeedWhenInSentence } from '../../lib/time';
 import { userHref } from '../feed-ui';
+import { MediaGallery, MediaStrip, ReelPlayer } from './feed-media-view';
 import { outcomeOf, type Evidence, type ReviewModel } from './review-model';
 
 /** The author: name, who they are, and two numbers. */
@@ -148,6 +149,11 @@ export function EvidenceCard({
           {model.evidence.detail ? (
             <p className="text-caption text-fg-secondary">{model.evidence.detail}</p>
           ) : null}
+          <MediaStrip
+            media={model.evidence.media}
+            video={model.evidence.video}
+            onOpen={onPreview}
+          />
         </EvidenceRow>
         {first ? (
           <EvidenceRow icon={MessagesSquare} title="Notes from the people reporting">
@@ -413,7 +419,13 @@ export function FeedPreviewDialog({ model, onClose }: { model: ReviewModel; onCl
         <p className="text-body-md text-fg">
           {evidence.kind === 'photo' ? evidence.text.replace(/…$/, '') : evidence.text}
         </p>
-        {evidence.kind !== 'comment' && evidence.kind !== 'post' ? (
+        {evidence.video ? (
+          <div className="flex justify-center">
+            <ReelPlayer video={evidence.video} />
+          </div>
+        ) : evidence.media.length > 0 ? (
+          <MediaGallery media={evidence.media} />
+        ) : evidence.kind !== 'comment' && evidence.kind !== 'post' ? (
           <div className="grid aspect-video place-items-center rounded-lg bg-canvas text-icon">
             <div className="flex flex-col items-center gap-2">
               <Icon aria-hidden className="size-8" />

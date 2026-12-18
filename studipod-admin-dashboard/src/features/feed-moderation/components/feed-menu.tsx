@@ -103,7 +103,12 @@ export function examOptions(
 ): Array<{ value: string; label: string }> {
   return [
     { value: 'all', label: allLabel },
-    ...(withEveryone ? [{ value: 'everyone', label: 'Everyone' }] : []),
+    ...(withEveryone
+      ? [
+          { value: 'everyone', label: 'Everyone' },
+          { value: 'partners', label: 'Study partners' },
+        ]
+      : []),
     ...exams.map((exam) => ({ value: exam.id, label: exam.name })),
   ];
 }

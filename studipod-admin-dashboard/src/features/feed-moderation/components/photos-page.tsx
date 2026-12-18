@@ -27,6 +27,7 @@ import { formatFeedWhen } from '../lib/time';
 import { photoMenu } from './feed-actions';
 import { FeedFiltersDialog } from './feed-dialogs';
 import { FeedList } from './feed-list';
+import { MediaThumb } from './review/feed-media-view';
 import { examOptions, useFeedMenu, useListControls } from './feed-menu';
 import {
   FEED_CRUMB,
@@ -46,16 +47,12 @@ const DESCRIPTION =
 const postHref = (item: PhotoItem): Route | null =>
   item.postId ? itemHref('posts', item.postId) : null;
 
-/** A square tile standing in for the image, with the file name beside it. */
+/** A small copy of the image (or an icon without one), with the file name beside it. */
 export function PhotoCell({ item }: { item: PhotoItem }) {
+  const isVideo = item.kind === 'video';
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span
-        aria-hidden
-        className="grid size-10 shrink-0 place-items-center rounded-md border border-line bg-canvas text-icon"
-      >
-        <ImageIcon className="size-[18px]" />
-      </span>
+      <MediaThumb src={isVideo ? item.posterUrl : item.url} isVideo={isVideo} />
       <div className="flex min-w-0 flex-col gap-0.5">
         <Link
           href={itemHref('photos', item.id)}
@@ -64,7 +61,7 @@ export function PhotoCell({ item }: { item: PhotoItem }) {
           {item.fileName}
         </Link>
         <span className="truncate text-caption text-fg-secondary">
-          Photo {item.position} of {item.ofPhotos}
+          {isVideo ? 'Video' : 'Photo'} {item.position} of {item.ofPhotos}
         </span>
       </div>
     </div>

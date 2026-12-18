@@ -189,6 +189,7 @@ describe('group labels', () => {
   it('labels the new groups and shows unknown groups as written', () => {
     expect(groupLabel('partners')).toBe('Partners');
     expect(groupLabel('announcements')).toBe('Announcements');
+    expect(groupLabel('feed')).toBe('Feed activity');
     expect(groupLabel('billing')).toBe('Billing');
   });
 });

@@ -79,6 +79,26 @@ const reviewable = {
   history: z.array(feedHistorySchema),
 };
 
+/** A photo or video in a post; the link is signed and lasts a few minutes. */
+export const feedMediaSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['photo', 'video']),
+  url: z.string().nullable(),
+  posterUrl: z.string().nullable(),
+  alt: z.string().nullable(),
+  isRemoved: z.boolean(),
+});
+export type FeedMedia = z.infer<typeof feedMediaSchema>;
+
+/** A reel's video: candidates see the part from `startMs` to `endMs`. */
+export const feedVideoSchema = z.object({
+  url: z.string().nullable(),
+  posterUrl: z.string().nullable(),
+  startMs: int,
+  endMs: int.nullable(),
+});
+export type FeedVideo = z.infer<typeof feedVideoSchema>;
+
 export const contentItemSchema = z.object({
   id: z.string(),
   kind: z.enum(CONTENT_KINDS),
@@ -91,11 +111,15 @@ export const contentItemSchema = z.object({
   /** Reels only: "0:58". */
   duration: z.string().nullable(),
   author: feedPersonSchema,
-  /** An exam name, or "Everyone". */
+  /** An exam name, "Study partners" or "Everyone". */
   sharedWith: z.string(),
   postedAt: iso,
   status: z.enum(CONTENT_STATUSES),
   commentsOff: z.boolean(),
+  /** Photos and videos, in order (an older API sends none). */
+  media: z.array(feedMediaSchema).default([]),
+  /** Reels only. */
+  video: feedVideoSchema.nullable().default(null),
   ...reviewable,
 });
 export type ContentItem = z.infer<typeof contentItemSchema>;
@@ -140,6 +164,10 @@ export const photoItemSchema = z.object({
   status: z.enum(PHOTO_STATUSES),
   /** When the author was last asked to describe it. */
   descriptionAskedAt: iso.nullable(),
+  kind: z.enum(['photo', 'video']).default('photo'),
+  /** Signed and short-lived; null without file storage (or from an older API). */
+  url: z.string().nullable().default(null),
+  posterUrl: z.string().nullable().default(null),
   ...reviewable,
 });
 export type PhotoItem = z.infer<typeof photoItemSchema>;
@@ -218,7 +246,7 @@ export type EndsRange = 'any' | 'week' | 'month';
 export type WhenRange = 'week' | 'month' | 'year';
 
 type PageQuery = { search: string; page: number };
-/** `sharedWith`: "all", "everyone" or an exam id. */
+/** `sharedWith`: "all", "everyone", "partners" or an exam id. */
 export type ContentQuery = PageQuery & {
   kind: ContentKind;
   tab: ContentTab;

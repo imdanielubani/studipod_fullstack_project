@@ -6,9 +6,11 @@ import type {
   DecisionKind,
   FeedDecision,
   FeedHistoryEntry,
+  FeedMedia,
   FeedModeration,
   FeedPerson,
   FeedReport,
+  FeedVideo,
   PhotoItem,
 } from '../../api/contract';
 import {
@@ -36,7 +38,25 @@ export type Evidence = {
   text: string;
   /** The photo description, or where a comment was left. */
   detail: string | null;
+  /** The photos and videos to look at (none for comments, or without file storage). */
+  media: readonly FeedMedia[];
+  /** A reel's video, played from where it starts to where it ends. */
+  video: FeedVideo | null;
 };
+
+function photoMedia(item: PhotoItem): FeedMedia[] {
+  if (!item.url && !item.posterUrl) return [];
+  return [
+    {
+      id: item.id,
+      kind: item.kind,
+      url: item.url,
+      posterUrl: item.posterUrl,
+      alt: item.description,
+      isRemoved: item.status === 'removed',
+    },
+  ];
+}
 
 /** One reported (or reportable) item, whatever its kind, as the review page shows it. */
 export type ReviewModel = {
@@ -93,6 +113,8 @@ function fromContent(item: ContentItem, can: FeedAbilities): ReviewModel {
       label: isPost ? 'Post' : contentKindLine(item),
       text: item.text,
       detail: isPost ? contentKindLine(item) : null,
+      media: item.media,
+      video: item.video,
     },
     commentsOff: item.commentsOff,
     menu: contentMenu(item, can),
@@ -122,7 +144,14 @@ function fromComment(item: CommentItem, can: FeedAbilities): ReviewModel {
     decision: item.decision,
     moderation: item.moderation,
     history: item.history,
-    evidence: { kind: 'comment', label: 'Comment', text: item.text, detail: onLine(item) },
+    evidence: {
+      kind: 'comment',
+      label: 'Comment',
+      text: item.text,
+      detail: onLine(item),
+      media: [],
+      video: null,
+    },
     commentsOff: null,
     menu: commentMenu(item, can),
     quickKey: 'remove',
@@ -154,6 +183,8 @@ function fromPhoto(item: PhotoItem, can: FeedAbilities): ReviewModel {
       label: `Photo · ${item.fileName}`,
       text: item.postText,
       detail: item.description ? `Description: “${item.description}”` : 'No description',
+      media: photoMedia(item),
+      video: null,
     },
     commentsOff: null,
     menu: photoMenu(item, can, item.postId ? itemHref('posts', item.postId) : null),

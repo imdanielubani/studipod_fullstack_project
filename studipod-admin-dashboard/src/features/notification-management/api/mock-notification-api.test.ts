@@ -219,6 +219,29 @@ describe('createMockNotificationApi push setup and new messages', () => {
   });
 });
 
+describe('createMockNotificationApi feed activity', () => {
+  it('lists likes, comments and replies in the Feed activity group, push and in-app only', async () => {
+    for (const channel of ['push', 'inApp'] as const) {
+      const keys = [];
+      for (const search of ['Like on your post', 'Comment on your post', 'Reply to your comment']) {
+        const page = await api.listTemplates({ channel, search, page: 1 });
+        keys.push(...page.items.map((row) => [row.key, row.group]));
+      }
+      expect(keys).toEqual([
+        ['feed.like', 'feed'],
+        ['feed.comment', 'feed'],
+        ['feed.reply', 'feed'],
+      ]);
+    }
+    const email = await api.listTemplates({ channel: 'email', search: 'your post', page: 1 });
+    expect(email.items).toHaveLength(0);
+    const detail = await api.getTemplate('inApp', 'feed.like');
+    expect(detail.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(['partnerName', 'feedItem', 'postPreview']),
+    );
+  });
+});
+
 describe('createMockNotificationApi announcements', () => {
   const input = {
     title: 'New: mock exams',

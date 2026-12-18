@@ -12,6 +12,9 @@ import type {
 } from '../api/contract';
 import { isWithinDays } from './time';
 
+/** How the API names posts shared only with the author's study partners. */
+const PARTNERS = 'Study partners';
+
 const numberFormat = new Intl.NumberFormat('en-GB');
 export const formatCount = (value: number) => numberFormat.format(value);
 
@@ -59,12 +62,12 @@ export function contentKindLine(item: ContentItem): string {
   return `${item.category ?? 'Post'} · ${photos}`;
 }
 
-/** "Question in Final FRCA", "Reel in Everyone's feed". */
+/** "Question in Final FRCA", "Reel shared with everyone", "Tip shared with study partners". */
 export function contentWhere(item: ContentItem): string {
   const kind = item.kind === 'reel' ? 'Reel' : (item.category ?? 'Post');
-  return item.sharedWith === 'Everyone'
-    ? `${kind} shared with everyone`
-    : `${kind} in ${item.sharedWith}`;
+  if (item.sharedWith === 'Everyone') return `${kind} shared with everyone`;
+  if (item.sharedWith === PARTNERS) return `${kind} shared with study partners`;
+  return `${kind} in ${item.sharedWith}`;
 }
 
 /** "3 people, not shown". */

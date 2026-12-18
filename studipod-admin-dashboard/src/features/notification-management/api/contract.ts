@@ -31,6 +31,8 @@ export const GROUPS = [
   'account',
   /** Updates: new people on your exam, new exams, the weekly summary, exam requests. */
   'updates',
+  /** Feed activity: likes, comments and replies on a candidate's posts, reels and comments. */
+  'feed',
 ] as const;
 export type NotificationGroup = (typeof GROUPS)[number];
 

@@ -635,6 +635,9 @@ function content(kind: ContentKind, seed: ContentSeed, base: Date): ContentItem 
     status: seed.status,
     moderation: mod,
     commentsOff: false,
+    // The sample has no files: the review page shows its placeholder.
+    media: [],
+    video: null,
     decision: null,
     history: seedHistory(
       postedAt,
@@ -1129,6 +1132,9 @@ function photo(seed: PhotoSeed, base: Date): PhotoItem {
     status: seed.status,
     moderation: mod,
     descriptionAskedAt: seed.asked ? atDay(seed.asked[0], seed.asked[1], base) : null,
+    kind: 'photo',
+    url: null,
+    posterUrl: null,
     decision: null,
     history: seedHistory(postedAt, 'Photo', reports, itemReport, seed.status, mod),
   };

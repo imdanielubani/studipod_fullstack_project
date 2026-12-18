@@ -90,9 +90,13 @@ function pageOf<T, K extends string>(
   };
 }
 
-/** "all", "everyone" or an exam (mock exam ids are their names). */
-const sharedWithMatches = (filter: string, sharedWith: string) =>
-  filter === 'all' || (filter === 'everyone' ? sharedWith === 'Everyone' : sharedWith === filter);
+/** "all", "everyone", "partners" or an exam (mock exam ids are their names). */
+const sharedWithMatches = (filter: string, sharedWith: string) => {
+  if (filter === 'all') return true;
+  if (filter === 'everyone') return sharedWith === 'Everyone';
+  if (filter === 'partners') return sharedWith === 'Study partners';
+  return sharedWith === filter;
+};
 
 const CONTENT_TABS: Record<ContentTab, (item: ContentItem) => boolean> = {
   all: () => true,
@@ -214,7 +218,7 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
     getFilters: () => {
       const names = (values: ReadonlyArray<string>) =>
         [...new Set(values)]
-          .filter((name) => name !== 'Everyone' && name !== 'No exam yet')
+          .filter((name) => !['Everyone', 'Study partners', 'No exam yet'].includes(name))
           .sort()
           .map((name) => ({ id: name, name }));
       return respond({
