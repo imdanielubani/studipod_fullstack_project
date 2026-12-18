@@ -18,9 +18,9 @@ const FOCUS = 'focus-visible:shadow-focus focus-visible:outline-none';
 
 /** Header buttons (design "Profile header"): 36px, radius 8, grey unless they say otherwise. */
 export const HEADER_BUTTON = cn(
-  'flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 text-body-md font-medium whitespace-nowrap',
+  'flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md px-4 text-body-md font-medium whitespace-nowrap',
   'transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none',
-  'max-md:flex-1 max-md:px-2 max-md:text-body-sm',
+  'max-md:h-[34px] max-md:flex-1 max-md:gap-1 max-md:px-3 max-md:text-caption',
   FOCUS,
 );
 const GREY = 'bg-subtle text-fg hover:bg-line';
@@ -48,13 +48,14 @@ function FollowControl({ person, onUnfollow }: { person: FeedPerson; onUnfollow:
       <div className="max-md:flex-1 [&>div]:max-md:w-full">
         <ProfileMenu
           label={t('followingOptions', { name: person.name })}
+          sheetTitle={person.name}
           items={items}
           align="start"
           onSelect={(action) => (action === 'mute' ? actions.toggleMute() : onUnfollow())}
           triggerClassName={cn(HEADER_BUTTON, GREY, 'w-full')}
         >
           {t('following')}
-          <ShellIcon name="chev" size={16} />
+          <ShellIcon name="chev" size={16} className="max-md:size-3.5" />
         </ProfileMenu>
       </div>
     );
@@ -141,7 +142,7 @@ export function PersonActions({ person, onUnfollow }: PersonActionsProps) {
   const t = useTranslations('Feed.PersonProfile');
   const isPartner = person.relationship === 'partner';
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5 md:gap-2">
       <FollowControl person={person} onUnfollow={onUnfollow} />
       <Link href={messageHref(person.id)} className={cn(HEADER_BUTTON, GREY)}>
         {t('message')}
@@ -176,7 +177,7 @@ export function BlockToggle({ person, isBlocked }: { person: FeedPerson; isBlock
       type="button"
       onClick={() => (isBlocked ? actions.unblock() : open({ kind: 'block', personId: person.id }))}
       className={cn(
-        'flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] px-4 text-body-md font-medium transition-colors duration-150 ease-out',
+        'flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] px-4 text-body-md font-medium transition-colors duration-150 ease-out md:h-10',
         isBlocked
           ? 'bg-subtle text-fg hover:bg-line'
           : 'bg-danger-bg text-danger-fg hover:bg-danger-subtle',

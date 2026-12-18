@@ -59,7 +59,7 @@ describe('searchFeed', () => {
     expect(people.indexOf('joseph-adeyemi')).toBeLessThan(people.indexOf('kemi-adeyemi'));
     const matches = searchFeed({ ...base, query: 'pharmacology' });
     expect([...matches.postAuthorIds]).toEqual(
-      expect.arrayContaining(['chidi-okafor', 'kemi-adeyemi']),
+      expect.arrayContaining(['ifeoma-nwosu', 'kemi-adeyemi']),
     );
     expect(matches.postAuthorIds.has('joseph-adeyemi')).toBe(false);
   });

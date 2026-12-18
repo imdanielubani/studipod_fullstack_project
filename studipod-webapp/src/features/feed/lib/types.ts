@@ -34,7 +34,10 @@ export type FeedPerson = {
   exam: string;
   /** Short line under their name on a profile. */
   bio: string;
+  /** Town or city: "Manchester". */
   location: string;
+  /** Country, when it isn’t the United Kingdom. */
+  country?: string;
   /** ISO date they joined StudiPod. */
   joined: string;
   relationship: Relationship;

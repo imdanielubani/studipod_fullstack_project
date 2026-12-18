@@ -63,7 +63,16 @@ export function useSafetyToasts() {
           dismissLabel,
         });
       },
-      blocked(person: Named) {
+      /** On a profile (design 10 · Profile): the white toast with the title only, on phones too. */
+      blocked(person: Named, options: { isOnProfile?: boolean } = {}) {
+        if (options.isOnProfile) {
+          notify.success({
+            id: `blocked-${person.id}`,
+            title: t('blockedTitle', { name: person.name }),
+            dismissLabel,
+          });
+          return;
+        }
         success({
           id: `blocked-${person.id}`,
           title: t('blockedTitle', { name: person.name }),

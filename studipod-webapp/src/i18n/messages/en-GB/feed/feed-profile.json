@@ -2,6 +2,7 @@
   "PersonProfile": {
     "metaTitle": "{name}",
     "unavailableMeta": "Profile not available",
+    "phoneTitle": "Profile",
     "studyPartner": "Study partner",
     "follow": "Follow",
     "followName": "Follow {name}",
@@ -27,6 +28,9 @@
     "followedByTwo": "Followed by {first} and {second}",
     "followedByMany": "Followed by {first}, {second} and {count} others you know",
     "followedByManyShort": "Followed by {first}, {second} and {count} others",
+    "followedByThree": "Followed by {first}, {second} and {third}",
+    "followedByOneAndOthers": "Followed by {first} and {count} others",
+    "newToStudiPod": "New to StudiPod",
     "tabs": {
       "label": "Profile sections",
       "posts": "Posts",
@@ -46,6 +50,15 @@
     "about": {
       "exam": "Exam",
       "examDay": "Exam day {date} · {time}",
+      "examDayOnly": "Exam day {date}",
+      "passed": "Passed",
+      "examLine": "{name} · Exam day {date}, {time}",
+      "examLineOnly": "{name} · Exam day {date}",
+      "timeLower": {
+        "morning": "morning",
+        "afternoon": "afternoon",
+        "passed": "passed"
+      },
       "morning": "Morning",
       "afternoon": "Afternoon",
       "subjects": "Subjects",
@@ -66,8 +79,8 @@
       "joined": "On StudiPod since",
       "youAnd": "You and {firstName}",
       "partnersSince": "Study partners since {date}",
-      "requestPending": "You asked to study together. {firstName} hasn’t answered yet.",
-      "notPartners": "You aren’t study partners yet. Follow to send a partner request."
+      "sameSubject": "Same subject: {subject}",
+      "schedule": "Schedule a session"
     },
     "blocked": {
       "title": "You blocked {name}",

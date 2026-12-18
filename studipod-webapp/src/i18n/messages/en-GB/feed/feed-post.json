@@ -10,13 +10,14 @@
     "save": "Save post",
     "unsave": "Remove from saved",
     "more": "Post options",
-    "readMore": "more",
-    "readLess": "less",
     "cancel": "Cancel",
     "unavailableTitle": "This post isn’t available",
     "unavailableBody": "It may have been deleted, or the person who shared it may have limited who can see it.",
     "backToFeed": "Back to Feed",
-    "openProfile": "Open {name}’s profile"
+    "openProfile": "Open {name}’s profile",
+    "previousPost": "Previous post",
+    "nextPost": "Next post",
+    "postOf": "Post {index} of {total}"
   },
   "Comments": {
     "title": "Comments",
@@ -45,7 +46,8 @@
     "emptyBody": "Be the first to say something about this post.",
     "offTitle": "Comments are turned off",
     "offBody": "The person who shared this post turned off comments. You can still like, save or send it.",
-    "offBodyYours": "You turned off comments on this post. Turn them back on from Post options."
+    "offBodyYours": "You turned off comments on this post. Turn them back on from Post options.",
+    "backToPost": "Back to the post"
   },
   "Share": {
     "titlePost": "Send post",
@@ -116,6 +118,7 @@
     "bodyReel": "The person who posted it won’t know who reported it. A moderator reviews every report.",
     "bodyComment": "The person who wrote it won’t know who reported it. A moderator reviews every report.",
     "bodyProfile": "Tell us what’s wrong. {name} won’t know who reported them.",
+    "bodyProfilePhone": "{name} won’t know who reported them.",
     "question": "Why are you reporting it?",
     "reasons": {
       "patient": "Patient details or other private information",

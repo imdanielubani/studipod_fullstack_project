@@ -14,7 +14,7 @@ import { collectionHref } from './profile-data';
 /** Phones show the design's 80% size: a 64px ring, 56px cover and 10px label. */
 const RING = 'grid size-16 shrink-0 place-items-center rounded-full border md:size-20';
 const LABEL =
-  'w-full truncate text-center text-[10px] leading-[13px] font-medium text-fg md:text-caption';
+  'w-full truncate text-center text-[10px] leading-[13px] font-medium text-fg md:text-caption md:leading-4';
 const ITEM = 'flex w-[70px] flex-col items-center gap-1.5 md:w-[88px] md:gap-2';
 const FOCUS = 'focus-visible:shadow-focus focus-visible:outline-none';
 

@@ -71,11 +71,12 @@ describe('profile data', () => {
 
   it('gives every person an exam sitting, subjects and a place in the details', () => {
     const marcus = profileDetails(feedPerson('marcus-green'));
-    expect(marcus.category).toBe('Tech');
-    expect(marcus.sitting.date).toBe('Thu 4 Feb 2027');
+    expect(marcus.category).toBe('Technology');
+    expect(marcus.sitting.date).toBe('Wed 2 Dec 2026');
+    expect(marcus.sitting.time).toBe('passed');
     expect(marcus.sessionMinutes).toBe(45);
     const chidi = profileDetails(feedPerson('chidi-okafor'));
-    expect(chidi.followedBy).toEqual(['sarah-kelly', 'rahul-patel']);
+    expect(chidi.followedBy).toEqual(['sarah-kelly', 'rahul-patel', 'ben-turner']);
     expect(chidi.othersYouKnow).toBe(12);
   });
 
@@ -205,19 +206,25 @@ describe('someone else’s profile', () => {
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByText('Weak areas')).toBeTruthy();
     expect(within(panel).getByText('You and Chidi')).toBeTruthy();
-    expect(within(panel).getByText('Leeds, United Kingdom')).toBeTruthy();
+    expect(within(panel).getByText('Manchester, United Kingdom')).toBeTruthy();
+    expect(within(panel).getByRole('link', { name: /Schedule a session/ })).toBeTruthy();
   });
 
   it('opens Followers and Following in a popup, with search', () => {
     renderWith(<PersonProfilePage personId="chidi-okafor" preview="none" />);
-    fireEvent.click(screen.getAllByRole('button', { name: '312 followers, see who' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: '214 followers, see who' })[0]!);
     const dialog = screen.getByRole('dialog', { name: 'Chidi Okafor' });
     expect(within(dialog).getByText('Sarah Kelly')).toBeTruthy();
+    // The design's order: Sarah, Rahul, then Ifeoma before the other partners.
+    const names = within(dialog)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent ?? '');
+    expect(names[2]).toContain('Ifeoma Nwosu');
     fireEvent.change(within(dialog).getByPlaceholderText('Search followers'), {
       target: { value: 'zzz' },
     });
     expect(within(dialog).getByText('No one called “zzz” here.')).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: '140 following' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '180 following' }));
     expect(within(dialog).getByPlaceholderText('Search following')).toBeTruthy();
   });
 

@@ -54,13 +54,23 @@ function PersonAvatar({
   );
 }
 
-function NameLine({ person, as: Tag }: { person: FeedPerson; as: 'h1' | 'p' }) {
+function NameLine({
+  person,
+  as: Tag,
+  isBlocked,
+}: {
+  person: FeedPerson;
+  as: 'h1' | 'p';
+  isBlocked: boolean;
+}) {
   const t = useTranslations('Feed.PersonProfile');
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <Tag className="text-body-md font-semibold text-fg md:text-h3">{person.name}</Tag>
-      {person.relationship === 'partner' ? (
-        <span className="flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-caption font-medium text-link">
+    <div className="flex flex-wrap items-center gap-2 md:gap-3">
+      <Tag className="text-body-md font-medium text-fg md:text-h3 md:font-semibold">
+        {person.name}
+      </Tag>
+      {person.relationship === 'partner' && !isBlocked ? (
+        <span className="flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-caption font-medium text-link md:py-[3px]">
           <ShellIcon name="users" size={12} />
           {t('studyPartner')}
         </span>
@@ -72,18 +82,23 @@ function NameLine({ person, as: Tag }: { person: FeedPerson; as: 'h1' | 'p' }) {
 function Details({ person, isBlocked }: { person: FeedPerson; isBlocked: boolean }) {
   const details = profileDetails(person);
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-body-md text-fg-secondary md:font-semibold md:text-fg">
+    <div className="flex flex-col gap-[3px] md:gap-1">
+      <p className="text-body-sm text-fg-secondary md:text-body-md md:font-medium md:text-fg">
         {person.profession} · {person.exam}
       </p>
-      <p className="max-w-[480px] text-body-md text-fg">{person.bio}</p>
-      <p className="flex items-center gap-1.5 text-body-sm text-fg-secondary">
-        <ShellIcon name="globe" size={14} />
+      <p className="max-w-[480px] text-body-sm text-fg md:text-body-md">{person.bio}</p>
+      <p className="flex items-center gap-1 text-caption text-fg-secondary md:text-body-sm">
+        <ShellIcon name="globe" size={14} className="max-md:size-3" />
         {placeOf(person)}
       </p>
       {isBlocked ? null : (
-        <div className="mt-1.5">
-          <FollowedBy ids={details.followedBy} others={details.othersYouKnow} />
+        <div className="md:mt-3">
+          <FollowedBy
+            ids={details.followedBy}
+            others={details.othersYouKnow}
+            othersFollowing={details.othersFollowing}
+            isNew={details.isNew}
+          />
         </div>
       )}
     </div>
@@ -119,16 +134,16 @@ export function PersonHeader({ person, isBlocked, onOpenList, onUnfollow }: Pers
   return (
     <header className="flex flex-col gap-4">
       {/* Tablet and desktop */}
-      <div className="flex items-start gap-6 max-md:hidden lg:gap-16">
-        <div className="flex w-40 shrink-0 justify-center lg:w-[290px]">
+      <div className="flex items-start max-md:hidden">
+        <div className="flex w-[200px] shrink-0 justify-center lg:w-[290px]">
           <PersonAvatar
             person={person}
             className="size-40"
             textClassName="text-[52px] font-semibold"
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-4 pt-1">
-          <NameLine person={person} as="h1" />
+        <div className="flex min-w-0 flex-1 flex-col gap-4 pt-2">
+          <NameLine person={person} as="h1" isBlocked={isBlocked} />
           {actions}
           <ProfileStats {...stats} />
           <Details person={person} isBlocked={isBlocked} />
@@ -137,7 +152,7 @@ export function PersonHeader({ person, isBlocked, onOpenList, onUnfollow }: Pers
 
       {/* Phones */}
       <div className="flex flex-col gap-3 md:hidden">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-5">
           <PersonAvatar
             person={person}
             className="size-[88px]"
@@ -145,8 +160,8 @@ export function PersonHeader({ person, isBlocked, onOpenList, onUnfollow }: Pers
           />
           <ProfileStats {...stats} className="flex-1" />
         </div>
-        <div className="flex flex-col gap-0.5">
-          <NameLine person={person} as="p" />
+        <div className="flex flex-col gap-[3px]">
+          <NameLine person={person} as="p" isBlocked={isBlocked} />
           <Details person={person} isBlocked={isBlocked} />
         </div>
         {actions}

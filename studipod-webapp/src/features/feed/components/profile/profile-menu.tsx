@@ -26,6 +26,8 @@ type ProfileMenuProps<TAction extends string> = {
   triggerClassName: string;
   /** What the trigger shows (⋯, or "Following" with its chevron). */
   children: ReactNode;
+  /** A heading over the phone sheet's rows (design "Following (sheet)": the person's name). */
+  sheetTitle?: string;
 };
 
 const ROW = cn(
@@ -46,6 +48,7 @@ export function ProfileMenu<TAction extends string>({
   align = 'end',
   triggerClassName,
   children,
+  sheetTitle,
 }: ProfileMenuProps<TAction>) {
   const isWide = useMediaQuery(TABLET_UP);
   const { isOpen, toggle, close, triggerRef, panelRef, panelId } = useDropdown();
@@ -132,6 +135,11 @@ export function ProfileMenu<TAction extends string>({
         <h2 id={titleId} className="sr-only">
           {label}
         </h2>
+        {sheetTitle ? (
+          <p aria-hidden className="pb-2 text-h4 font-semibold text-fg">
+            {sheetTitle}
+          </p>
+        ) : null}
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.id} className="flex flex-col">

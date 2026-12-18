@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { cn } from '@/lib/utilities/cn';
@@ -10,6 +10,7 @@ import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
 import { findFeedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPerson } from '../../lib/types';
+import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { ConnectionsDialog } from './connections';
 import { MoreMenu } from './person-actions';
 import { PersonHeader } from './person-header';
@@ -28,7 +29,7 @@ import { usePreviewToast, useProfileStatus } from './use-profile-status';
 
 /** Every profile page shares this column: 936px wide, edge to edge on phones. */
 export const PROFILE_COLUMN =
-  'mx-auto flex w-full max-w-[936px] flex-col gap-6 max-md:-mx-4 max-md:w-auto md:gap-8';
+  'mx-auto flex w-full max-w-[936px] flex-col gap-3 max-md:-mx-4 max-md:w-auto md:gap-8 lg:pt-4';
 
 type TabId = 'posts' | 'about';
 
@@ -44,7 +45,7 @@ function PersonTabs({ person, preview }: { person: FeedPerson; preview: ProfileP
     { id: 'about', label: t('tabs.about'), icon: 'user' },
   ];
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <div className="flex flex-col gap-4 md:gap-0">
       <ProfileTabs
         tabs={tabs}
         active={tab}
@@ -80,7 +81,7 @@ function PersonProfile({ person, preview }: { person: FeedPerson; preview: Profi
 
   return (
     <>
-      <div className="flex flex-col gap-5 max-md:px-4 md:gap-8">
+      <div className="flex flex-col gap-4 max-md:px-4 md:gap-8">
         <PersonHeader
           person={person}
           isBlocked={isBlocked}
@@ -129,10 +130,16 @@ export function PersonProfilePage({ personId, preview }: PersonProfilePageProps)
   const { status, retry } = useProfileStatus(preview);
   usePreviewToast(preview);
 
-  // `?preview=blocked` starts the visit with them blocked, so Unblock works as it would.
+  // `?preview=blocked` starts the visit just after Block, with its toast, so Unblock works
+  // as it would.
+  const toasts = useSafetyToasts();
+  const hasBlocked = useRef(false);
   useEffect(() => {
-    if (preview === 'blocked' && person) useFeedStore.getState().block(person.id);
-  }, [preview, person]);
+    if (preview !== 'blocked' || !person || hasBlocked.current) return;
+    hasBlocked.current = true;
+    useFeedStore.getState().block(person.id);
+    toasts.blocked(person, { isOnProfile: true });
+  }, [preview, person, toasts]);
 
   const trailing = useMemo(
     () =>
@@ -145,7 +152,8 @@ export function PersonProfilePage({ personId, preview }: PersonProfilePageProps)
     [person, status],
   );
   usePhonePageHeader({
-    title: person?.name ?? t('unavailableMeta'),
+    // Loading, Couldn't load and Not available keep a plain "Profile" title (design).
+    title: person && status === 'ready' ? person.name : t('phoneTitle'),
     backHref: FEED_ROUTES.feed,
     hasTabBar: true,
     trailing,

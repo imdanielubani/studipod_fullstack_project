@@ -92,7 +92,7 @@ function OwnTabs({ preview }: { preview: ProfilePreview }) {
     { id: 'about', label: t('about'), icon: 'user' },
   ];
   return (
-    <div className="flex flex-col gap-4 md:gap-5">
+    <div className="flex flex-col gap-4 md:gap-0">
       <ProfileTabs tabs={tabs} active={tab} onChange={setTab} baseId={baseId} label={t('label')} />
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${tab}`}>
         {tab === 'about' ? (
@@ -141,7 +141,7 @@ export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) 
   const counts = { ...profile, posts: isEmpty ? 0 : posts.length };
   return (
     <div className={PROFILE_COLUMN}>
-      <div className="flex flex-col gap-5 max-md:px-4 md:gap-8">
+      <div className="flex flex-col gap-4 max-md:px-4 md:gap-8">
         <ProfileHeader profile={counts} onOpenList={setList} />
         {isEmpty ? null : <CollectionsRow personId={ME_ID} collections={collections} canAdd />}
       </div>

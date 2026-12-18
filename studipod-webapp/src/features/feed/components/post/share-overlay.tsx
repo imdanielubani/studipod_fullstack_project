@@ -171,7 +171,15 @@ function ShareForm({
           <h2 id={titleId} className="text-h4 font-semibold text-fg md:text-h3">
             {title}
           </h2>
-          <p className="text-body-sm text-fg-secondary max-md:hidden">{body}</p>
+          {/* A shared profile keeps its line and message box on phones too (design). */}
+          <p
+            className={cn(
+              'text-body-sm text-fg-secondary',
+              target.type !== 'profile' && 'max-md:hidden',
+            )}
+          >
+            {body}
+          </p>
         </div>
         <button
           type="button"
@@ -251,7 +259,11 @@ function ShareForm({
         autoComplete="off"
         onChange={(event) => setMessage(event.target.value)}
         placeholder={t('message')}
-        className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-body-sm text-fg placeholder:text-fg-tertiary focus:border-focus focus:shadow-focus focus:outline-none max-md:hidden"
+        className={cn(
+          'h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-body-sm text-fg placeholder:text-fg-tertiary focus:border-focus focus:shadow-focus focus:outline-none',
+          // Phones type at 16px so the page doesn't zoom.
+          target.type === 'profile' ? 'max-md:text-body-lg' : 'max-md:hidden',
+        )}
       />
 
       <div className="flex items-center gap-3 md:justify-between">

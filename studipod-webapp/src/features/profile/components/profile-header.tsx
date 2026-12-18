@@ -19,7 +19,7 @@ import type { OwnProfile } from './use-own-profile-view';
 
 const FOCUS = 'focus-visible:shadow-focus focus-visible:outline-none';
 const BUTTON = cn(
-  'flex h-9 items-center justify-center gap-1.5 rounded-lg bg-subtle px-4 text-body-md font-medium text-fg',
+  'flex h-9 items-center justify-center gap-1.5 rounded-md bg-subtle px-4 text-body-md font-medium text-fg',
   'transition-colors duration-150 ease-out hover:bg-line active:bg-line motion-reduce:transition-none',
   FOCUS,
 );
@@ -133,7 +133,7 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
   return (
     <header className="flex flex-col gap-4">
       {/* Tablet and desktop */}
-      <div className="flex items-start max-md:hidden lg:gap-16">
+      <div className="flex items-start max-md:hidden">
         <div className="flex w-[200px] shrink-0 justify-center lg:w-[290px]">
           <ProfileAvatar profile={profile} className="size-40 text-[56px]" />
         </div>

@@ -1,10 +1,12 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
+import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
 import { findFeedPerson } from '../../lib/sample-feed';
@@ -22,6 +24,7 @@ export function BlockOverlay() {
   const titleId = useId();
   const bodyId = useId();
   const toasts = useSafetyToasts();
+  const isOnProfile = usePathname().startsWith('/people/');
   const block = useFeedStore((state) => state.block);
   const { overlay, shown } = useOverlaySnapshot('block');
   const person = shown ? findFeedPerson(shown.personId) : undefined;
@@ -36,14 +39,21 @@ export function BlockOverlay() {
       isAlert
       isSheetOnPhone
     >
-      <div className="flex flex-col gap-2">
-        <h2 id={titleId} className="text-h3 font-semibold text-fg">
+      <div className={cn('flex flex-col gap-2', isOnProfile && 'gap-1 md:gap-1.5')}>
+        <h2
+          id={titleId}
+          className={cn('text-h3 font-semibold text-fg', isOnProfile && 'max-md:text-h4')}
+        >
           {t('title', { name })}
         </h2>
-        <p id={bodyId} className="text-body-md text-fg-secondary">
+        <p
+          id={bodyId}
+          className={cn('text-body-md text-fg-secondary', isOnProfile && 'max-md:text-body-sm')}
+        >
           {person?.relationship === 'partner' ? t('bodyPartner') : t('body')}
         </p>
-        <p className="text-body-sm text-fg-tertiary">{t('staffNote')}</p>
+        {/* The profile's own Block (design "Profile — Block") keeps to the title and line. */}
+        {isOnProfile ? null : <p className="text-body-sm text-fg-tertiary">{t('staffNote')}</p>}
       </div>
       <DialogActions>
         <Button
@@ -61,7 +71,7 @@ export function BlockOverlay() {
           onClick={() => {
             if (!person) return;
             block(person.id);
-            toasts.blocked(person);
+            toasts.blocked(person, { isOnProfile });
             closeOverlay({ isFinal: true });
           }}
         >

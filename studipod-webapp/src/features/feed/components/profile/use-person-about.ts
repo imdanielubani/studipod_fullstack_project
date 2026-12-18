@@ -2,7 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 
-import { useFeedStore } from '../../lib/feed-store';
+import { newSessionHref } from '@/features/app-shell/lib/navigation';
+
+import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPerson } from '../../lib/types';
 import type { AboutContent } from './profile-about';
 import { firstNameOf, placeOf, profileDetails } from './profile-data';
@@ -16,19 +18,39 @@ export function monthYear(isoDay: string): string {
   }).format(new Date(`${isoDay}T00:00:00Z`));
 }
 
+/**
+ * The first of their subjects you also work on (yours or one of your weak areas), for the
+ * "Same subject: Physics" line under a partner's "You and Chidi".
+ */
+function sharedSubjectRow(
+  subjects: readonly string[],
+  line: (subject: string) => string,
+): { icon: 'book'; line: string }[] {
+  const mine = profileDetails(feedPerson(ME_ID));
+  const shared = subjects.find(
+    (subject) => mine.subjects.includes(subject) || mine.weakAreas.includes(subject),
+  );
+  return shared ? [{ icon: 'book', line: line(shared) }] : [];
+}
+
 /** Someone else's About tab: their exam, subjects, weak areas, details and how you're linked. */
 export function usePersonAbout(person: FeedPerson): AboutContent {
   const t = useTranslations('Feed.PersonProfile.about');
-  const isRequested = useFeedStore((state) => !!state.requested[person.id]);
   const details = profileDetails(person);
   const firstName = firstNameOf(person);
 
+  // Only study partners get "You and Chidi" (design "Profile, about").
   const relation: AboutContent['relation'] =
     person.relationship === 'partner'
-      ? { icon: 'users', line: t('partnersSince', { date: monthYear(person.joined) }), title: '' }
-      : isRequested
-        ? { icon: 'clock', line: t('requestPending', { firstName }), title: '' }
-        : { icon: 'user', line: t('notPartners'), title: '' };
+      ? {
+          title: t('youAnd', { firstName }),
+          rows: [
+            { icon: 'users', line: t('partnersSince', { date: monthYear(person.joined) }) },
+            ...sharedSubjectRow(details.subjects, (subject) => t('sameSubject', { subject })),
+          ],
+          scheduleHref: newSessionHref(person.id),
+        }
+      : undefined;
 
   return {
     exam: { name: person.exam, sitting: details.sitting },
@@ -52,6 +74,6 @@ export function usePersonAbout(person: FeedPerson): AboutContent {
       { id: 'location', label: t('location'), value: placeOf(person) },
       { id: 'joined', label: t('joined'), value: monthYear(person.joined) },
     ],
-    relation: { ...relation, title: t('youAnd', { firstName }) },
+    relation,
   };
 }

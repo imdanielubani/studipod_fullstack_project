@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import { cn } from '@/lib/utilities/cn';
 
 import { profileHref } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
@@ -29,27 +30,29 @@ function CollectionHeader({
   const t = useTranslations('Feed.Collections');
   const isYours = person.id === ME_ID;
   return (
-    <header className="flex flex-col gap-4 max-md:px-4">
+    <header className="flex flex-col gap-4 max-md:p-4">
       <Link
         href={profileHref(person.id)}
-        className="flex w-fit items-center gap-1 rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:hidden"
+        className="flex w-fit items-center gap-1.5 rounded-sm text-body-md font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none max-md:hidden"
       >
         <ShellIcon name="chev-left" size={16} />
         <span className="sr-only">{t('back', { name: person.name })}</span>
         <span aria-hidden>{person.name}</span>
       </Link>
-      <div className="flex animate-enter items-center gap-4">
-        <span className="grid size-16 shrink-0 place-items-center rounded-full border border-line p-[3px] md:size-[72px]">
+      <div className="flex animate-enter items-center gap-3.5 md:gap-5">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full border border-line p-[3px] md:size-20">
           <span className="relative size-full overflow-hidden rounded-full bg-subtle">
             {collection.cover ? (
-              <Image src={collection.cover} alt="" fill sizes="72px" className="object-cover" />
+              <Image src={collection.cover} alt="" fill sizes="80px" className="object-cover" />
             ) : null}
           </span>
         </span>
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-h3 font-semibold text-fg md:text-h2">{collection.title}</h1>
-          <p className="text-body-sm text-fg-secondary">
-            {isYours ? t('postsCount', { count }) : t('postsBy', { count, name: person.name })}
+        <div className="flex flex-col gap-0.5 md:gap-1">
+          <h1 className="text-h4 font-semibold text-fg md:text-h3">{collection.title}</h1>
+          <p className="text-caption text-fg-secondary md:text-body-sm">
+            {isYours || count === 0
+              ? t('postsCount', { count })
+              : t('postsBy', { count, name: person.name })}
           </p>
         </div>
       </div>
@@ -91,10 +94,10 @@ export function CollectionPage({ personId, collectionId, preview }: CollectionPa
   }
 
   return (
-    <div className={PROFILE_COLUMN}>
+    <div className={cn(PROFILE_COLUMN, 'max-md:gap-0 md:gap-6')}>
       <CollectionHeader person={person} collection={collection} count={posts.length} />
       {posts.length === 0 ? (
-        <ProfileEmpty icon="layers" title={t('emptyTitle')} body={t('emptyBody')} />
+        <ProfileEmpty icon="layers" title={t('emptyTitle')} body={t('emptyBody')} isCompact />
       ) : (
         <PostGrid items={postItems(posts)} label={collection.title} />
       )}

@@ -91,7 +91,7 @@ export function ProfileTabs<TId extends string>({
               onClick={() => onChange(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
               className={cn(
-                'flex h-12 cursor-pointer items-center justify-center gap-1.5 text-[11px] leading-4 font-semibold tracking-[0.08em] uppercase',
+                'flex h-[50px] cursor-pointer items-center justify-center gap-1.5 text-[11px] leading-4 font-semibold tracking-[0.08em] uppercase',
                 'transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none',
                 isActive ? 'text-fg' : 'text-fg-secondary hover:text-fg',
               )}

@@ -67,7 +67,7 @@ function TileMark({ isVideo, isMultiple }: { isVideo: boolean; isMultiple: boole
 }
 
 /** One square of a profile grid (design "Profile/Tile"): cropped photo, marks, hover numbers. */
-function PostTile({ post }: { post: FeedPost }) {
+function PostTile({ post, sequence }: { post: FeedPost; sequence: readonly string[] }) {
   const t = useTranslations('Feed.PersonProfile.tile');
   const likes = useFeedStore((state) => state.likes);
   const open = useFeedUi((state) => state.open);
@@ -79,7 +79,7 @@ function PostTile({ post }: { post: FeedPost }) {
     <button
       type="button"
       aria-label={`${t('open', { caption: post.caption })}. ${t('likes', { count })}, ${t('comments', { count: post.commentCount })}`}
-      onClick={() => open({ kind: 'viewer', postId: post.id, fromProfile: true })}
+      onClick={() => open({ kind: 'viewer', postId: post.id, fromProfile: true, sequence })}
       className={TILE}
     >
       <TileImage src={src} alt={first.alt} />
@@ -107,6 +107,8 @@ const keyOf = (item: GridItem) => (item.kind === 'post' ? item.post.id : item.re
  * post viewer over the profile; tiles rise in one after another when the grid appears.
  */
 export function PostGrid({ items, label }: { items: readonly GridItem[]; label: string }) {
+  // The viewer moves through the grid’s posts in order (reels open in the Reels player).
+  const sequence = items.flatMap((item) => (item.kind === 'post' ? [item.post.id] : []));
   return (
     <ul aria-label={label} className="grid grid-cols-3 gap-[3px] md:gap-1">
       {items.map((item, index) => (
@@ -120,7 +122,7 @@ export function PostGrid({ items, label }: { items: readonly GridItem[]; label: 
           }
         >
           {item.kind === 'post' ? (
-            <PostTile post={item.post} />
+            <PostTile post={item.post} sequence={sequence} />
           ) : (
             <ReelTile reel={item.reel} href={item.href} />
           )}
@@ -138,26 +140,43 @@ type EmptyStateProps = {
   title: string;
   body: string;
   action?: ReactNode;
+  /** Collections: a 16/24 title and 13/18 line at every size (design "Collection (empty)"). */
+  isCompact?: boolean;
   className?: string;
 };
 
 /** Empty tab or list (design "No posts yet", "Nothing saved yet"): a ringed icon, title and line. */
-export function ProfileEmpty({ icon, title, body, action, className }: EmptyStateProps) {
+export function ProfileEmpty({
+  icon,
+  title,
+  body,
+  action,
+  isCompact = false,
+  className,
+}: EmptyStateProps) {
   return (
     <div
       className={cn(
-        'flex animate-enter flex-col items-center gap-2 px-6 py-14 text-center md:py-20',
+        'flex animate-enter flex-col items-center gap-2 px-6 py-14 text-center',
+        isCompact ? 'gap-2.5 px-8' : 'md:py-20',
         className,
       )}
     >
       <span
         aria-hidden
-        className="mb-2 grid size-14 place-items-center rounded-full border-[1.5px] border-fg text-fg md:size-16"
+        className="grid size-14 place-items-center rounded-full border-[1.5px] border-fg text-fg md:size-16"
       >
         <ShellIcon name={icon} size={26} />
       </span>
-      <p className="text-h4 font-semibold text-fg md:text-h3">{title}</p>
-      <p className="max-w-[360px] text-body-sm text-fg-secondary md:text-body-md">{body}</p>
+      <p className={cn('text-h4 font-semibold text-fg', !isCompact && 'md:text-h3')}>{title}</p>
+      <p
+        className={cn(
+          'max-w-[360px] text-body-sm text-fg-secondary',
+          !isCompact && 'md:text-body-md',
+        )}
+      >
+        {body}
+      </p>
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );

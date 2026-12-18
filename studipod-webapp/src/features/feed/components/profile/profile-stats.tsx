@@ -22,7 +22,7 @@ type ProfileStatsProps = {
 };
 
 const ITEM =
-  'flex items-baseline gap-1 max-md:flex-1 max-md:flex-col max-md:items-center max-md:gap-0';
+  'flex items-baseline gap-1 max-md:flex-1 max-md:flex-col max-md:items-center max-md:gap-0.5';
 const COUNT = 'text-body-md font-medium text-fg max-md:text-h4 max-md:font-semibold';
 const WORD = 'text-body-md text-fg max-md:text-caption';
 const PRESSABLE =
@@ -94,38 +94,74 @@ export function ProfileStats({
 
 type FollowedByProps = {
   ids: readonly string[];
+  /** More people you know who follow them. */
   others: number;
+  /** More people who follow them that you don't know. */
+  othersFollowing?: number;
+  /** Nobody you know follows them yet: "New to StudiPod" in place of the names. */
+  isNew?: boolean;
 };
 
-/** "Followed by Sarah Kelly, Rahul Patel and 12 others you know", with their small avatars. */
-export function FollowedBy({ ids, others }: FollowedByProps) {
+type FollowedByCopy = { long: string; short: string };
+
+function useFollowedByCopy(
+  names: readonly string[],
+  others: number,
+  othersFollowing: number,
+): FollowedByCopy | null {
+  const t = useTranslations('Feed.PersonProfile');
+  const [first, second, third] = names;
+  if (!first) return null;
+  if (!second) {
+    const one =
+      othersFollowing > 0
+        ? t('followedByOneAndOthers', { first, count: othersFollowing })
+        : t('followedByOne', { first });
+    return { long: one, short: one };
+  }
+  if (others > 0) {
+    return {
+      long: t('followedByMany', { first, second, count: others }),
+      short: t('followedByManyShort', { first, second, count: others }),
+    };
+  }
+  const named = third
+    ? t('followedByThree', { first, second, third })
+    : t('followedByTwo', { first, second });
+  return { long: named, short: named };
+}
+
+/**
+ * "Followed by Sarah Kelly, Rahul Patel and 12 others you know" with up to three small
+ * avatars, or "New to StudiPod" for someone nobody you know follows yet.
+ */
+export function FollowedBy({ ids, others, othersFollowing = 0, isNew = false }: FollowedByProps) {
   const t = useTranslations('Feed.PersonProfile');
   const people = ids.map(feedPerson);
-  const [first, second] = people;
-  if (!first) return null;
-  const long = !second
-    ? t('followedByOne', { first: first.name })
-    : others > 0
-      ? t('followedByMany', { first: first.name, second: second.name, count: others })
-      : t('followedByTwo', { first: first.name, second: second.name });
-  const short =
-    second && others > 0
-      ? t('followedByManyShort', { first: first.name, second: second.name, count: others })
-      : long;
+  const copy = useFollowedByCopy(
+    people.map((person) => person.name),
+    others,
+    othersFollowing,
+  );
+  if (!copy) {
+    if (!isNew) return null;
+    return <p className="text-caption text-fg-secondary">{t('newToStudiPod')}</p>;
+  }
+  const { long, short } = copy;
   return (
-    <p className="flex items-center gap-2 text-caption text-fg-secondary">
+    <p className="flex items-center gap-1.5 text-caption text-fg-secondary md:gap-2">
       <span aria-hidden className="flex shrink-0">
         {people.slice(0, 3).map((person, index) => (
           <FeedAvatar
             key={person.id}
             person={person}
             size={24}
-            className={cn('ring-2 ring-surface', index > 0 && '-ml-1.5')}
+            className={cn('ring-2 ring-surface max-md:size-5', index > 0 && '-ml-1.5 md:-ml-2')}
           />
         ))}
       </span>
-      <span className="max-md:hidden">{long}</span>
-      <span className="md:hidden">{short}</span>
+      <span className="max-lg:hidden">{long}</span>
+      <span className="lg:hidden">{short}</span>
     </p>
   );
 }

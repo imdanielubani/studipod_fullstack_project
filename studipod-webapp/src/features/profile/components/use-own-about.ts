@@ -65,7 +65,6 @@ export function useOwnAbout(): AboutContent {
         month: formatDay(examDay, { withWeekday: false }).split(' ')[1]?.toUpperCase() ?? '',
         day: String(examDay.getDate()),
         date: formatDay(examDay, { withYear: true }),
-        time: 'morning',
       },
     },
     subjects: sample.subjects,
