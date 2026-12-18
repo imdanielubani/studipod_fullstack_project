@@ -31,6 +31,9 @@ describe('event notification catalogue', () => {
       'session.partner-waiting': 'sessions:inApp,push',
       'partner.request-expiring': 'partners:email,inApp,push',
       'message.reaction': 'messages:inApp,push',
+      'feed.like': 'feed:inApp,push',
+      'feed.comment': 'feed:inApp,push',
+      'feed.reply': 'feed:inApp,push',
     });
     for (const entry of EVENT_NOTIFICATIONS) {
       expect(entry.isAlwaysOn).toBe(false);
@@ -72,6 +75,10 @@ describe('event notification catalogue', () => {
       'sessionTitle',
       'messagePreview',
       'reaction',
+      // Feed activity: the person's own post and the comment written to them, like a message.
+      'feedItem',
+      'postPreview',
+      'commentPreview',
     ]);
     for (const entry of EVENT_NOTIFICATIONS) {
       const push = entry.defaults.push;
@@ -106,5 +113,36 @@ describe('event notification catalogue', () => {
     expect(hrefFor('session.partner-waiting', { sessionId: 's1' })).toBe('/sessions/s1');
     expect(hrefFor('partner.request-expiring', { requestId: 'r1' })).toBe('/partners?tab=requests');
     expect(eventHrefFor('session.reminder', { sessionId: 's1' })).toBeNull();
+  });
+
+  it('opens a liked or commented post on its own page and a reel in Reels', () => {
+    expect(hrefFor('feed.like', { postId: 'p1', feedKind: 'post' })).toBe('/feed/posts/p1');
+    expect(hrefFor('feed.comment', { postId: 'p1', commentId: 'c1' })).toBe('/feed/posts/p1');
+    expect(hrefFor('feed.reply', { postId: 'r1', commentId: 'c1', feedKind: 'reel' })).toBe(
+      '/feed/reels?reel=r1',
+    );
+    expect(hrefFor('feed.like', {})).toBe('/feed');
+    // Notices from administrators still open the feed.
+    expect(hrefFor('feed.removed', { postId: 'p1' })).toBe('/feed');
+  });
+
+  it('groups likes per post and names "Chidi Okafor liked your reel"', () => {
+    expect(GROUPED_NOTICE_KEYS.has('feed.like')).toBe(true);
+    expect(GROUPED_NOTICE_KEYS.has('feed.comment')).toBe(false);
+    const like = findEntry('feed.like');
+    const reply = findEntry('feed.reply');
+    if (!like?.defaults.inApp || !reply?.defaults.inApp) throw new Error('missing');
+    expect(
+      renderCopy(like, like.defaults.inApp, { partnerName: 'Chidi Okafor', feedItem: 'reel' }),
+    ).toEqual({ title: 'Chidi Okafor liked your reel', body: 'Open it to see who liked it.' });
+    expect(
+      renderCopy(reply, reply.defaults.inApp, {
+        partnerName: 'Amara Nwosu',
+        commentPreview: 'Same, the diagram helped me too.',
+      }),
+    ).toEqual({
+      title: 'Amara Nwosu replied to your comment',
+      body: 'Same, the diagram helped me too.',
+    });
   });
 });

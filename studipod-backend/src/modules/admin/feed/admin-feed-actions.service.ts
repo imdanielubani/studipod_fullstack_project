@@ -356,6 +356,13 @@ export class AdminFeedActionsService {
       const reporters = rule.closesReports
         ? await this.recorder.resolveReports(tx, reportWhere(target), now)
         : [];
+      if (target.type === 'POST' && rule.history === 'Approved') {
+        // A first post goes live now: its 24 hours in the feed start from approval.
+        await tx.feedPost.updateMany({
+          where: { id: target.id, publishedAt: null },
+          data: { publishedAt: now },
+        });
+      }
       if (target.type === 'POST' && (rule.history === 'Approved' || rule.history === 'Declined')) {
         await tx.feedPhoto.updateMany({
           where: { postId: target.id, status: 'HELD' },

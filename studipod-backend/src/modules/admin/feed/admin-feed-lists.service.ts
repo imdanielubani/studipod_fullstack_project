@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
 import type { Prisma } from '../../../database/prisma/generated/client';
+import { AdminFeedMediaService } from './admin-feed-media.service';
 import { AdminFeedPeopleService } from './admin-feed-people.service';
 import {
   ACCESS_TABS,
@@ -83,11 +84,14 @@ const NEWEST = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
 const OPEN_REPORT = { resolvedAt: null } as const;
 
 /** Lists of admin Feed: what each tab, search and filter shows, with counts and page stats. */
+const ONLY_PHOTOS = { kind: 'PHOTO' } as const satisfies Prisma.FeedPhotoWhereInput;
+
 @Injectable()
 export class AdminFeedListsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly people: AdminFeedPeopleService,
+    private readonly files: AdminFeedMediaService,
   ) {}
 
   /** Feed in the sidebar: held posts and reels plus everything with reports waiting. */
@@ -101,7 +105,9 @@ export class AdminFeedListsService {
       this.prisma.feedComment.count({
         where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
       }),
-      this.prisma.feedPhoto.count({ where: { status: 'LIVE', reports: { some: OPEN_REPORT } } }),
+      this.prisma.feedPhoto.count({
+        where: { kind: 'PHOTO', status: 'LIVE', reports: { some: OPEN_REPORT } },
+      }),
     ]);
     return content + comments + photos;
   }
@@ -175,13 +181,18 @@ export class AdminFeedListsService {
       this.prisma.feedPost.count({ where: { ...area, ...tabs.held } }),
       this.prisma.feedPost.count({ where: { ...area, ...overdueWhere(now) } }),
     ]);
-    const people = await this.people.load(records.map((record) => record.authorId));
+    const [people, files] = await Promise.all([
+      this.people.load(records.map((record) => record.authorId)),
+      Promise.all(records.map((record) => this.files.content(record, now))),
+    ]);
     return {
-      items: records.map((record) =>
+      items: records.map((record, index) =>
         contentView(
           record,
           withoutOwnReports(people.get(record.authorId) ?? UNKNOWN_PERSON, record.reports.length),
           now,
+          [],
+          files[index],
         ),
       ),
       page,
@@ -254,6 +265,8 @@ export class AdminFeedListsService {
     const now = new Date();
     const filtered: Prisma.FeedPhotoWhereInput = {
       AND: [
+        // Videos in a post are moderated with the post.
+        ONLY_PHOTOS,
         { post: sharedWithWhere(query.sharedWith) },
         postedWhere(query.posted, now),
         photoSearch(query.q),
@@ -279,15 +292,20 @@ export class AdminFeedListsService {
           skip,
           take: pageSize,
         }),
-        this.prisma.feedPhoto.count(),
-        this.prisma.feedPhoto.count({ where: { createdAt: { gte: daysAgo(7, now) } } }),
-        this.prisma.feedPhoto.count({ where: tabs.reported }),
-        this.prisma.feedPhoto.count({ where: tabs.noDescription }),
-        this.prisma.feedPhoto.count({ where: overdueWhere(now) }),
+        this.prisma.feedPhoto.count({ where: ONLY_PHOTOS }),
+        this.prisma.feedPhoto.count({
+          where: { ...ONLY_PHOTOS, createdAt: { gte: daysAgo(7, now) } },
+        }),
+        this.prisma.feedPhoto.count({ where: { AND: [ONLY_PHOTOS, tabs.reported] } }),
+        this.prisma.feedPhoto.count({ where: { AND: [ONLY_PHOTOS, tabs.noDescription] } }),
+        this.prisma.feedPhoto.count({ where: { AND: [ONLY_PHOTOS, overdueWhere(now)] } }),
       ]);
-    const people = await this.people.load(records.map((record) => record.post.authorId));
+    const [people, files] = await Promise.all([
+      this.people.load(records.map((record) => record.post.authorId)),
+      Promise.all(records.map((record) => this.files.media(record, now))),
+    ]);
     return {
-      items: records.map((record) =>
+      items: records.map((record, index) =>
         photoView(
           record,
           withoutOwnReports(
@@ -295,6 +313,8 @@ export class AdminFeedListsService {
             record.reports.length,
           ),
           now,
+          [],
+          files[index],
         ),
       ),
       page,
@@ -506,7 +526,12 @@ function postedWhere(range: PostedRange | undefined, now: Date) {
 function sharedWithWhere(sharedWith: string | undefined): Prisma.FeedPostWhereInput {
   if (!sharedWith || sharedWith === 'all') return {};
   if (sharedWith === 'everyone') return { audience: 'EVERYONE' };
-  return { audience: 'EXAM', examId: sharedWith };
+  if (sharedWith === 'partners') return { audience: 'PARTNERS' };
+  // One of the exams it is shared with (the first is also kept on the post).
+  return {
+    audience: 'EXAM',
+    OR: [{ examId: sharedWith }, { exams: { some: { examId: sharedWith } } }],
+  };
 }
 
 /** The pause ends, or ended, within the range of now, either way. */

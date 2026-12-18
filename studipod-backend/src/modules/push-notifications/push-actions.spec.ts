@@ -1,4 +1,4 @@
-import { pushActionsFor } from './push-actions';
+import { eventPushTag, pushActionsFor } from './push-actions';
 
 const SESSION_ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 
@@ -33,5 +33,15 @@ describe('pushActionsFor', () => {
     ]);
     expect(pushActionsFor('session.accepted', { sessionId: SESSION_ID }, '/sessions')).toEqual([]);
     expect(pushActionsFor('moderation.notice', {}, '/settings/account-standing')).toEqual([]);
+  });
+});
+
+describe('eventPushTag', () => {
+  it('keeps one push per post for likes, comments and replies, each kind apart', () => {
+    expect(eventPushTag('feed.like', { postId: 'p1', actorId: 'a' })).toBe('feed.like:p1');
+    expect(eventPushTag('feed.comment', { postId: 'p1', commentId: 'c1' })).toBe('feed.comment:p1');
+    expect(eventPushTag('feed.reply', { postId: 'p1', commentId: 'c2' })).toBe('feed.reply:p1');
+    expect(eventPushTag('feed.like', {})).toBeNull();
+    expect(eventPushTag('feed.removed', { postId: 'p1' })).toBeNull();
   });
 });

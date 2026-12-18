@@ -29,6 +29,8 @@ interface MatchRow {
   edited_at: Date | null;
   deleted_at: Date | null;
   reply_to_id: string | null;
+  shared_post_id: string | null;
+  shared_profile_id: string | null;
 }
 
 /** `%`, `_` and `\` match themselves, so the words are searched as typed. */
@@ -74,7 +76,8 @@ export class MessageSearchService {
     const pattern = likePattern(query.q);
     const rows = await this.prisma.$queryRaw<MatchRow[]>`
       SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at,
-             m.delivered_at, m.seen_at, m.removed_at, m.edited_at, m.deleted_at, m.reply_to_id
+             m.delivered_at, m.seen_at, m.removed_at, m.edited_at, m.deleted_at, m.reply_to_id,
+             m.shared_post_id, m.shared_profile_id
       FROM messages m
       JOIN conversations c ON c.id = m.conversation_id
       WHERE (
@@ -141,5 +144,7 @@ function toMessageRow(row: MatchRow): MessageRow {
     editedAt: row.edited_at,
     deletedAt: row.deleted_at,
     replyToId: row.reply_to_id,
+    sharedPostId: row.shared_post_id,
+    sharedProfileId: row.shared_profile_id,
   };
 }

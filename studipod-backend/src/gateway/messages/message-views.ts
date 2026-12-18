@@ -18,6 +18,12 @@ import {
   MESSAGING_RULES as RULES,
   type DeliveryStatus,
 } from '../../modules/messaging/messaging.constants';
+import { sharedPostCards, unavailablePost, type SharedPostView } from '../feed/feed-shared-posts';
+import {
+  sharedProfileCards,
+  unavailableProfile,
+  type SharedProfileView,
+} from '../feed/feed-shared-profiles';
 
 export {
   ATTACHMENT_SELECT,
@@ -81,6 +87,16 @@ export interface MessageView {
   readonly text: string | null;
   /** Its file; null when it has none, or it was removed or deleted. */
   readonly attachment: AttachmentView | null;
+  /**
+   * A Feed post or reel sent with it (the text is the optional note); null when none, or the
+   * message was removed or deleted.
+   */
+  readonly sharedPost: SharedPostView | null;
+  /**
+   * A candidate's profile sent with it (the text is the optional note); null when none, or
+   * the message was removed or deleted.
+   */
+  readonly sharedProfile: SharedProfileView | null;
   readonly at: string;
   readonly status: DeliveryStatus | null;
   /** Removed by StudiPod. */
@@ -113,6 +129,10 @@ export interface MessageRow {
   readonly editedAt: Date | null;
   readonly deletedAt: Date | null;
   readonly replyToId: string | null;
+  /** A Feed post or reel sent to the chat. */
+  readonly sharedPostId?: string | null;
+  /** A candidate's profile sent to the chat. */
+  readonly sharedProfileId?: string | null;
 }
 
 interface QuotedRow {
@@ -141,6 +161,10 @@ export interface MessageDetails {
   readonly blockedByMe: ReadonlySet<string>;
   /** People mentioned in each message: user id and full name. */
   readonly mentions?: ReadonlyMap<string, readonly { userId: string; name: string }[]>;
+  /** Shared Feed posts as the person reading may see them, by post id. */
+  readonly sharedPosts?: ReadonlyMap<string, SharedPostView>;
+  /** Shared profiles as the person reading may see them, by user id. */
+  readonly sharedProfiles?: ReadonlyMap<string, SharedProfileView>;
 }
 
 const NO_DETAILS: MessageDetails = {
@@ -202,6 +226,15 @@ export function messageView(
     sender: senderOf(row.senderId),
     text: gone ? null : row.body,
     attachment: file ? attachmentView(file, details.links.get(row.id) ?? null) : null,
+    sharedPost:
+      gone || !row.sharedPostId
+        ? null
+        : (details.sharedPosts?.get(row.sharedPostId) ?? unavailablePost(row.sharedPostId)),
+    sharedProfile:
+      gone || !row.sharedProfileId
+        ? null
+        : (details.sharedProfiles?.get(row.sharedProfileId) ??
+          unavailableProfile(row.sharedProfileId)),
     at: row.createdAt.toISOString(),
     // Study groups show "sent" only: no delivered or seen ticks.
     status: !fromMe
@@ -364,7 +397,13 @@ export async function messageViews(
   rows: readonly MessageRow[],
   userId: string,
 ): Promise<MessageView[]> {
-  const [details, receiptsOff, blockedByMe] = await Promise.all([
+  const sharedIds = rows.flatMap((row) =>
+    row.sharedPostId && !isGone(row) ? [row.sharedPostId] : [],
+  );
+  const profileIds = rows.flatMap((row) =>
+    row.sharedProfileId && !isGone(row) ? [row.sharedProfileId] : [],
+  );
+  const [details, receiptsOff, blockedByMe, sharedPosts, sharedProfiles] = await Promise.all([
     loadDetails(prisma, storage, rows),
     receiptsOffIn(
       prisma,
@@ -375,8 +414,22 @@ export async function messageViews(
       userId,
       rows.map((row) => row.senderId),
     ),
+    sharedIds.length === 0
+      ? Promise.resolve(undefined)
+      : sharedPostCards(prisma, storage, userId, sharedIds),
+    profileIds.length === 0
+      ? Promise.resolve(undefined)
+      : sharedProfileCards(prisma, storage, userId, profileIds),
   ]);
-  return rows.map((row) => messageView(row, userId, { ...details, receiptsOff, blockedByMe }));
+  return rows.map((row) =>
+    messageView(row, userId, {
+      ...details,
+      receiptsOff,
+      blockedByMe,
+      sharedPosts,
+      sharedProfiles,
+    }),
+  );
 }
 
 /**

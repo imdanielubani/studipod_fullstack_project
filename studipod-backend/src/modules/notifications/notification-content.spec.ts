@@ -16,6 +16,27 @@ describe('previewText', () => {
       'Sent a PDF: Notes.pdf',
     );
   });
+
+  it('says a post was shared when it has no note, and shows the note when it has one', () => {
+    expect(previewText({ body: '', attachment: null, sharedPostId: 'post-1' })).toBe(
+      'Shared a post',
+    );
+    expect(previewText({ body: 'Read this', attachment: null, sharedPostId: 'post-1' })).toBe(
+      'Read this',
+    );
+  });
+
+  it('says a profile was shared when it has no note, and shows the note when it has one', () => {
+    expect(previewText({ body: '', attachment: null, sharedProfileId: 'user-1' })).toBe(
+      'Shared a profile',
+    );
+    expect(previewText({ body: '  ', attachment: null, sharedProfileId: 'user-1' })).toBe(
+      'Shared a profile',
+    );
+    expect(
+      previewText({ body: 'Study with them', attachment: null, sharedProfileId: 'user-1' }),
+    ).toBe('Study with them');
+  });
 });
 
 describe('NotificationContentService.fields', () => {

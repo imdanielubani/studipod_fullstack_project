@@ -71,6 +71,10 @@ export interface ConversationView {
     readonly isDeleted: boolean;
     /** The file it carries (its text is empty when sent without a caption). */
     readonly attachment: FileSummaryView | null;
+    /** It carries a Feed post or reel ("Shared a post" when its text is empty). */
+    readonly isSharedPost: boolean;
+    /** It carries a candidate's profile ("Shared a profile" when its text is empty). */
+    readonly isSharedProfile: boolean;
     /** Who sent it, in a study group's chat; null in one-to-one conversations. */
     readonly sender: MessageSenderView | null;
     /**
@@ -130,6 +134,8 @@ interface LastMessageRow {
   readonly deletedAt: Date | null;
   readonly attachmentKind: string | null;
   readonly attachmentName: string | null;
+  readonly sharedPostId: string | null;
+  readonly sharedProfileId: string | null;
 }
 
 type DirectRow = ConversationRow & { readonly userAId: string; readonly userBId: string };
@@ -304,6 +310,9 @@ export class ConversationViewsService {
                         kind: last.attachmentKind,
                         fileName: last.attachmentName ?? '',
                       }),
+                isSharedPost: !last.removedAt && !last.deletedAt && last.sharedPostId !== null,
+                isSharedProfile:
+                  !last.removedAt && !last.deletedAt && last.sharedProfileId !== null,
                 sender: null,
                 senderBlockedByYou: false,
               }
@@ -415,6 +424,9 @@ export class ConversationViewsService {
                         kind: last.attachmentKind,
                         fileName: last.attachmentName ?? '',
                       }),
+                isSharedPost: !last.removedAt && !last.deletedAt && last.sharedPostId !== null,
+                isSharedProfile:
+                  !last.removedAt && !last.deletedAt && last.sharedProfileId !== null,
                 sender: senders.get(`${group.id}:${last.senderId}`) ?? null,
                 senderBlockedByYou: last.senderId !== userId && blockedByMe.has(last.senderId),
               }
@@ -487,11 +499,14 @@ export class ConversationViewsService {
         deleted_at: Date | null;
         attachment_kind: string | null;
         attachment_name: string | null;
+        shared_post_id: string | null;
+        shared_profile_id: string | null;
       }[]
     >`
       SELECT DISTINCT ON (m.conversation_id)
         m.id, m.conversation_id, m.sender_id, m.body, m.created_at, m.delivered_at, m.seen_at,
-        m.removed_at, m.deleted_at, a.kind AS attachment_kind, a.file_name AS attachment_name
+        m.removed_at, m.deleted_at, a.kind AS attachment_kind, a.file_name AS attachment_name,
+        m.shared_post_id, m.shared_profile_id
       FROM messages m
       LEFT JOIN message_attachments a ON a.message_id = m.id
       WHERE m.conversation_id = ANY(${[...ids]}::uuid[])
@@ -514,6 +529,8 @@ export class ConversationViewsService {
           deletedAt: row.deleted_at,
           attachmentKind: row.attachment_kind,
           attachmentName: row.attachment_name,
+          sharedPostId: row.shared_post_id,
+          sharedProfileId: row.shared_profile_id,
         },
       ]),
     );

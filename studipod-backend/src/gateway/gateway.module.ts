@@ -60,6 +60,15 @@ import { OnboardingMatchingService } from './onboarding/onboarding-matching.serv
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
 import { OnboardingController } from './onboarding/onboarding.controller';
 import { OnboardingService } from './onboarding/onboarding.service';
+import { FeedCommentsService } from './feed/feed-comments.service';
+import { FeedContextService } from './feed/feed-context.service';
+import { FeedEngageService } from './feed/feed-engage.service';
+import { FeedPeopleService } from './feed/feed-people.service';
+import { FeedPostingService } from './feed/feed-posting.service';
+import { FeedPresenterService } from './feed/feed-presenter.service';
+import { FeedReadService } from './feed/feed-read.service';
+import { FeedUploadsService } from './feed/feed-uploads.service';
+import { FeedController } from './feed/feed.controller';
 import { PartnerConnectionsService } from './partners/partner-connections.service';
 import { PartnerRequestsService } from './partners/partner-requests.service';
 import { PartnersContextService } from './partners/partners-context.service';
@@ -114,6 +123,7 @@ import { SupportController } from './support/support.controller';
     EmailChangeLinkController,
     DataExportController,
     PartnersController,
+    FeedController,
     SessionsController,
     SessionRoomController,
     SessionFeedbackController,
@@ -146,6 +156,14 @@ import { SupportController } from './support/support.controller';
     PartnersDiscoverService,
     PartnerRequestsService,
     PartnerConnectionsService,
+    FeedContextService,
+    FeedPresenterService,
+    FeedReadService,
+    FeedPostingService,
+    FeedUploadsService,
+    FeedEngageService,
+    FeedCommentsService,
+    FeedPeopleService,
     SessionsService,
     SessionActionsService,
     SessionRoomService,

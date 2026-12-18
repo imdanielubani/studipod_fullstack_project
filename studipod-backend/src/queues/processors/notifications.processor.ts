@@ -53,6 +53,9 @@ const BLOCK_CHECKED_KEYS: ReadonlySet<string> = new Set([
   'group.mention',
   'message.reaction',
   'session.partner-waiting',
+  'feed.like',
+  'feed.comment',
+  'feed.reply',
 ]);
 const BATCH_SIZE = 500;
 

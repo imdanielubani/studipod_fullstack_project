@@ -1,10 +1,17 @@
 import type { PrismaService } from '../../database/prisma.service';
 import type { FeedActivityArea } from '../../database/prisma/generated/client';
+import {
+  feedActivityFields,
+  isFeedActivityKey,
+  loadFeedActivityLookups,
+  type FeedActivityLookups,
+} from './feed-activity-fields';
 
 // The words of feed notices (see feed-notification-catalogue.ts): what the thing was, the
 // reason the administrator gave, the outcome for people who reported it, and when a pause on
 // posting ends. Notices carry only ids (an Activity entry or a pause); the words are read when
 // the notice is shown or sent. Used by NotificationContentService for in-app rows and email.
+// Likes, comments and replies (feed activity) get their words from feed-activity-fields.ts.
 
 export interface FeedLookups {
   readonly activity: ReadonlyMap<
@@ -12,6 +19,8 @@ export interface FeedLookups {
     { readonly area: FeedActivityArea; readonly action: string; readonly reason: string }
   >;
   readonly pauses: ReadonlyMap<string, { readonly until: Date; readonly reason: string }>;
+  /** Posts and comments that likes, comments and replies refer to. */
+  readonly feedActivity?: FeedActivityLookups;
 }
 
 const ITEM_NOUNS: Record<FeedActivityArea, string> = {
@@ -27,7 +36,7 @@ const str = (value: unknown): string | null =>
 
 export async function loadFeedLookups(
   prisma: PrismaService,
-  items: readonly { readonly data: Readonly<Record<string, unknown>> }[],
+  items: readonly { readonly key: string; readonly data: Readonly<Record<string, unknown>> }[],
 ): Promise<FeedLookups> {
   const activityIds = new Set<string>();
   const pauseIds = new Set<string>();
@@ -37,7 +46,7 @@ export async function loadFeedLookups(
     const pauseId = str(item.data.feedPauseId);
     if (pauseId) pauseIds.add(pauseId);
   }
-  const [activity, pauses] = await Promise.all([
+  const [activity, pauses, feedActivity] = await Promise.all([
     activityIds.size === 0
       ? Promise.resolve([])
       : prisma.feedActivity.findMany({
@@ -50,12 +59,14 @@ export async function loadFeedLookups(
           where: { id: { in: [...pauseIds] } },
           select: { id: true, until: true, reason: true, endReason: true },
         }),
+    loadFeedActivityLookups(prisma, items),
   ]);
   return {
     activity: new Map(activity.map((row) => [row.id, row])),
     pauses: new Map(
       pauses.map((row) => [row.id, { until: row.until, reason: row.endReason ?? row.reason }]),
     ),
+    feedActivity,
   };
 }
 
@@ -92,6 +103,7 @@ export function feedFields(
   lookups: FeedLookups | undefined,
   timeZone: string | null,
 ): Record<string, string> {
+  if (isFeedActivityKey(key)) return feedActivityFields(key, data, lookups?.feedActivity);
   if (!key.startsWith('feed.') || !lookups) return {};
   const fields: Record<string, string> = {};
   const activityId = str(data.feedActivityId);

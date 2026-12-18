@@ -1,5 +1,6 @@
 import type { Prisma } from '../../../database/prisma/generated/client';
 import type { CatalogueSnapshot } from '../../catalogue/catalogue-snapshot';
+import { NO_FILES, type AdminMediaView, type ContentFiles } from './admin-feed-media.service';
 import { fullName, maskEmail } from '../users/admin-users-present';
 import { professionOf } from '../users/admin-users.service';
 import {
@@ -37,6 +38,18 @@ export const CONTENT_INCLUDE = {
   reports: { select: REPORT_SELECT, orderBy: { createdAt: 'asc' } },
   decisions: DECISION_INCLUDE,
   _count: { select: { photos: { where: { status: { not: 'REMOVED' } } } } },
+  photos: {
+    orderBy: { position: 'asc' },
+    select: {
+      id: true,
+      kind: true,
+      fileKey: true,
+      contentType: true,
+      posterKey: true,
+      description: true,
+      status: true,
+    },
+  },
 } as const satisfies Prisma.FeedPostInclude;
 
 export const COMMENT_INCLUDE = {
@@ -162,6 +175,10 @@ export interface ContentView extends Reviewable {
   readonly postedAt: string;
   readonly status: ContentStatus;
   readonly commentsOff: boolean;
+  /** Its photos and videos, in order, removed ones marked. */
+  readonly media: AdminMediaView[];
+  /** Reels: the video and the part candidates see. */
+  readonly video: ContentFiles['video'];
 }
 
 export interface CommentView extends Reviewable {
@@ -192,6 +209,11 @@ export interface PhotoView extends Reviewable {
   readonly postedAt: string;
   readonly status: PhotoStatus;
   readonly descriptionAskedAt: string | null;
+  /** A photo, or a video in a post. */
+  readonly kind: 'photo' | 'video';
+  /** Signed and short-lived; null when file storage isn't set up. */
+  readonly url: string | null;
+  readonly posterUrl: string | null;
 }
 
 export interface AccessView {
@@ -381,7 +403,12 @@ function reviewable(
   };
 }
 
-export function sharedWithOf(audience: 'EVERYONE' | 'EXAM', exam: { name: string } | null): string {
+/** An exam name (the first, for a post shared with several), "Study partners" or "Everyone". */
+export function sharedWithOf(
+  audience: 'EVERYONE' | 'EXAM' | 'PARTNERS',
+  exam: { name: string } | null,
+): string {
+  if (audience === 'PARTNERS') return 'Study partners';
   return audience === 'EXAM' && exam ? exam.name : 'Everyone';
 }
 
@@ -406,6 +433,7 @@ export function contentView(
   author: FeedPersonView,
   now: Date,
   history: FeedHistoryView[] = [],
+  files: ContentFiles = NO_FILES,
 ): ContentView {
   const kind: ContentKind = record.kind === 'REEL' ? 'reel' : 'post';
   const status = contentStatus(record);
@@ -423,6 +451,8 @@ export function contentView(
     postedAt: iso(record.createdAt),
     status,
     commentsOff: record.commentsOff,
+    media: files.media,
+    video: files.video,
     ...reviewable(record.reports, status, moderation, decisionView(record.decisions[0], kind), now),
     history,
   };
@@ -481,6 +511,7 @@ export function photoView(
   author: FeedPersonView,
   now: Date,
   history: FeedHistoryView[] = [],
+  file: Pick<AdminMediaView, 'url' | 'posterUrl'> = { url: null, posterUrl: null },
 ): PhotoView {
   const status = photoStatus(record);
   const moderation = moderationView(status === 'removed', record);
@@ -500,6 +531,9 @@ export function photoView(
     postedAt: iso(record.createdAt),
     status,
     descriptionAskedAt: record.descriptionAskedAt ? iso(record.descriptionAskedAt) : null,
+    kind: record.kind === 'VIDEO' ? 'video' : 'photo',
+    url: file.url,
+    posterUrl: file.posterUrl,
     ...reviewable(
       record.reports,
       status,

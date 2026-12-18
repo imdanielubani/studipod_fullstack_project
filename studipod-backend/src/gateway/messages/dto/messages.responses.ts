@@ -102,6 +102,73 @@ export class AttachmentDoc extends FileSummaryDoc {
   @ApiProperty({ type: String, nullable: true, example: AT }) urlExpiresAt!: string | null;
 }
 
+class SharedPostAuthorDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'Amara Okafor' }) fullName!: string;
+  @ApiProperty({ example: 'AO' }) initials!: string;
+  @ApiProperty({ type: String, nullable: true, example: null }) avatarUrl!: string | null;
+}
+
+export class SharedPostDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({
+    example: true,
+    description:
+      'False when it was deleted, removed or hidden, or isn’t shared with the person reading. The other fields are then null, false or 0.',
+  })
+  isAvailable!: boolean;
+  @ApiProperty({ enum: ['post', 'reel'], nullable: true, example: 'post' })
+  kind!: 'post' | 'reel' | null;
+  @ApiProperty({ type: SharedPostAuthorDoc, nullable: true })
+  author!: SharedPostAuthorDoc | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Three tips for the viva',
+    description: 'The caption, cut to 200 characters.',
+  })
+  text!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description: 'The first photo, or a video’s cover still. Signed: lasts a few minutes.',
+  })
+  imageUrl!: string | null;
+  @ApiProperty({ example: false, description: 'A reel, or a post that starts with a video.' })
+  isVideo!: boolean;
+  @ApiProperty({ example: 2, description: 'Photos and videos in a post (0 for reels).' })
+  mediaCount!: number;
+}
+
+export class SharedProfileDoc {
+  @ApiProperty({ example: ID, description: 'The candidate’s user id.' }) id!: string;
+  @ApiProperty({
+    example: true,
+    description:
+      'False when the account is closed, suspended or blocked, or either person blocked the other. The other fields are then null, empty or false.',
+  })
+  isAvailable!: boolean;
+  @ApiProperty({ type: String, nullable: true, example: 'Amara Okafor' })
+  fullName!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'AO' })
+  initials!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: null, description: 'Profile photo link.' })
+  avatarUrl!: string | null;
+  @ApiProperty({
+    example: 'Final FRCA',
+    description: 'Their main exam; empty without one.',
+  })
+  exam!: string;
+  @ApiProperty({ example: false, description: 'A study partner of the person reading.' })
+  isPartner!: boolean;
+  @ApiProperty({
+    example: false,
+    description: 'The person reading’s own profile (the app opens their own profile page).',
+  })
+  isMe!: boolean;
+}
+
 class LastMessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({
@@ -127,6 +194,16 @@ class LastMessageDoc {
     description: 'Its file (the text is empty when sent without a caption).',
   })
   attachment!: FileSummaryDoc | null;
+  @ApiProperty({
+    example: false,
+    description: 'It carries a Feed post or reel ("Shared a post" when the text is empty).',
+  })
+  isSharedPost!: boolean;
+  @ApiProperty({
+    example: false,
+    description: 'It carries a candidate’s profile ("Shared a profile" when the text is empty).',
+  })
+  isSharedProfile!: boolean;
   @ApiProperty({
     type: MessageSenderDoc,
     nullable: true,
@@ -278,6 +355,20 @@ export class MessageDoc {
     description: 'Its file: a JPG, PNG or WebP image, or a PDF. Null when removed or deleted.',
   })
   attachment!: AttachmentDoc | null;
+  @ApiProperty({
+    type: SharedPostDoc,
+    nullable: true,
+    description:
+      'A Feed post or reel sent with it (the text is then an optional note). Null when none, or removed or deleted.',
+  })
+  sharedPost!: SharedPostDoc | null;
+  @ApiProperty({
+    type: SharedProfileDoc,
+    nullable: true,
+    description:
+      'A candidate’s profile sent with it (the text is then an optional note). Each person in the chat sees it as they may: unavailable when blocked either way or the account is closed. Null when none, or removed or deleted.',
+  })
+  sharedProfile!: SharedProfileDoc | null;
   @ApiProperty({ example: AT }) at!: string;
   @ApiProperty({
     enum: DELIVERY_STATUSES,

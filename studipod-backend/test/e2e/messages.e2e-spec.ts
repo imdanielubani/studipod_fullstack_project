@@ -1231,6 +1231,205 @@ describe('Messages', () => {
     expect(await t.prisma.messageAttachment.count()).toBe(0);
   });
 
+  it('sends a Feed post to a chat, shown only while it is shared with the reader', async () => {
+    const amara = await candidate('Amara', 'Sharer');
+    const ben = await candidate('Ben', 'Reader');
+    const cleo = await candidate('Cleo', 'Stranger');
+    await partners(amara, ben);
+    const conversationId = await open(amara, ben);
+    const post = await t.prisma.feedPost.create({
+      data: {
+        kind: 'POST',
+        authorId: amara.id,
+        text: 'Three tips for the viva',
+        audience: 'EVERYONE',
+        publishedAt: new Date(),
+        photos: {
+          create: {
+            position: 1,
+            fileKey: `feed/${amara.id}/tips.webp`,
+            fileName: 'tips.webp',
+            sizeBytes: 1000,
+            contentType: 'image/webp',
+          },
+        },
+      },
+    });
+    // Cleo's post is for her study partners only: Amara can't open it, so can't send it.
+    const hidden = await t.prisma.feedPost.create({
+      data: {
+        kind: 'POST',
+        authorId: cleo.id,
+        text: 'Partners only',
+        audience: 'PARTNERS',
+        publishedAt: new Date(),
+      },
+    });
+    const path = `/messages/conversations/${conversationId}/messages`;
+
+    const refused = await call('POST', path, amara.token, { text: '', sharedPostId: hidden.id });
+    expect(refused.statusCode).toBe(400);
+    expect(errorOf(refused).details).toEqual([{ field: 'sharedPostId', issue: 'unavailable' }]);
+    // An empty message is still refused without a post.
+    expect((await call('POST', path, amara.token, { text: '' })).statusCode).toBe(400);
+
+    const sent = await call('POST', path, amara.token, { text: '', sharedPostId: post.id });
+    expect(sent.statusCode).toBe(201);
+    const message = data<Message & { sharedPost: Record<string, unknown> | null }>(sent);
+    expect(message.text).toBe('');
+    expect(message.sharedPost).toMatchObject({
+      id: post.id,
+      isAvailable: true,
+      kind: 'post',
+      author: { id: amara.id, fullName: 'Amara Sharer', initials: 'AS' },
+      text: 'Three tips for the viva',
+      isVideo: false,
+      mediaCount: 1,
+    });
+    expect(String(message.sharedPost?.imageUrl)).toContain(
+      `${TEST_PRIVATE_URL}/feed/${amara.id}/tips.webp`,
+    );
+
+    const withNote = await call('POST', path, amara.token, {
+      text: 'Look at the second tip',
+      sharedPostId: post.id,
+    });
+    expect(withNote.statusCode).toBe(201);
+
+    type SharedMessage = Message & { sharedPost: { isAvailable: boolean; kind: string | null } };
+    const seenByBen = async () =>
+      data<{ items: SharedMessage[] }>(await call('GET', path, ben.token)).items;
+    expect((await seenByBen()).map((item) => item.sharedPost?.isAvailable)).toEqual([true, true]);
+    const benList = await list(ben);
+    expect(benList.items[0]?.lastMessage).toEqual(
+      expect.objectContaining({ text: 'Look at the second tip', isSharedPost: true }),
+    );
+
+    // Removed by StudiPod, then deleted: the messages stay and say it isn't available.
+    await t.prisma.feedPost.update({ where: { id: post.id }, data: { status: 'REMOVED' } });
+    expect((await seenByBen()).map((item) => item.sharedPost)).toEqual([
+      expect.objectContaining({ id: post.id, isAvailable: false, kind: null, author: null }),
+      expect.objectContaining({ id: post.id, isAvailable: false }),
+    ]);
+    await t.prisma.feedPost.delete({ where: { id: post.id } });
+    expect((await seenByBen()).every((item) => item.sharedPost?.isAvailable === false)).toBe(true);
+  });
+
+  it('sends a profile to a chat as a card, shown only while the reader may see them', async () => {
+    const amara = await candidate('Amara', 'Sharer');
+    const ben = await candidate('Ben', 'Reader');
+    const cleo = await candidate('Cleo', 'Shared');
+    const dara = await candidate('Dara', 'Blocker');
+    await partners(amara, ben);
+    const conversationId = await open(amara, ben);
+    const examId = 'gb-shared-profile-exam';
+    await t.prisma.catalogueExam.upsert({
+      where: { id: examId },
+      create: { id: examId, name: 'Shared Profile Exam', countryCode: 'GB' },
+      update: {},
+    });
+    await t.prisma.candidateOnboarding.create({
+      data: {
+        userId: cleo.id,
+        answers: { exam: { exams: [{ examId, month: null }] } },
+        completedSteps: ['exam'],
+        answeredSteps: ['exam'],
+      },
+    });
+    // Dara blocked Amara: Amara can't send Dara's profile.
+    await t.prisma.userBlock.create({
+      data: { blockerId: dara.id, blockedId: amara.id, source: 'MESSAGES' },
+    });
+    const path = `/messages/conversations/${conversationId}/messages`;
+
+    const blocked = await call('POST', path, amara.token, { text: '', sharedProfileId: dara.id });
+    expect(blocked.statusCode).toBe(400);
+    expect(errorOf(blocked).details).toEqual([{ field: 'sharedProfileId', issue: 'unavailable' }]);
+    const unknown = await call('POST', path, amara.token, {
+      text: '',
+      sharedProfileId: '00000000-0000-7000-8000-000000000000',
+    });
+    expect(unknown.statusCode).toBe(400);
+    expect(errorOf(unknown).details).toEqual([{ field: 'sharedProfileId', issue: 'unavailable' }]);
+    const notAnId = await call('POST', path, amara.token, { text: '', sharedProfileId: 'cleo' });
+    expect(notAnId.statusCode).toBe(400);
+    const post = await t.prisma.feedPost.create({
+      data: { kind: 'POST', authorId: amara.id, text: 'Tips', publishedAt: new Date() },
+    });
+    const both = await call('POST', path, amara.token, {
+      text: '',
+      sharedPostId: post.id,
+      sharedProfileId: cleo.id,
+    });
+    expect(both.statusCode).toBe(400);
+    expect(errorOf(both).details).toEqual([{ field: 'sharedProfileId', issue: 'conflict' }]);
+
+    const sent = await call('POST', path, amara.token, { text: '', sharedProfileId: cleo.id });
+    expect(sent.statusCode).toBe(201);
+    const message = data<Message & { sharedProfile: Record<string, unknown> | null }>(sent);
+    expect(message.text).toBe('');
+    expect(message.sharedProfile).toEqual({
+      id: cleo.id,
+      isAvailable: true,
+      fullName: 'Cleo Shared',
+      initials: 'CS',
+      avatarUrl: null,
+      exam: 'Shared Profile Exam',
+      isPartner: false,
+      isMe: false,
+    });
+
+    const own = await call('POST', path, amara.token, {
+      text: 'Add me for the viva',
+      sharedProfileId: amara.id,
+    });
+    expect(own.statusCode).toBe(201);
+    expect(data<{ sharedProfile: Record<string, unknown> }>(own).sharedProfile).toMatchObject({
+      id: amara.id,
+      isAvailable: true,
+      isMe: true,
+    });
+
+    type SharedMessage = Message & {
+      sharedProfile: { id: string; isAvailable: boolean; isPartner: boolean; isMe: boolean };
+    };
+    const seenBy = async (person: Person) =>
+      data<{ items: SharedMessage[] }>(await call('GET', path, person.token)).items;
+    // Ben sees Amara's own profile as a partner's, not as his own.
+    expect((await seenBy(ben)).map((item) => item.sharedProfile)).toEqual([
+      expect.objectContaining({ id: cleo.id, isAvailable: true, isPartner: false, isMe: false }),
+      expect.objectContaining({ id: amara.id, isAvailable: true, isPartner: true, isMe: false }),
+    ]);
+    const benList = await list(ben);
+    expect(benList.items[0]?.lastMessage).toEqual(
+      expect.objectContaining({
+        text: 'Add me for the viva',
+        isSharedPost: false,
+        isSharedProfile: true,
+      }),
+    );
+
+    // Ben blocks Cleo: her card is unavailable to him, and still shows to Amara.
+    await t.prisma.userBlock.create({
+      data: { blockerId: ben.id, blockedId: cleo.id, source: 'MESSAGES' },
+    });
+    expect((await seenBy(ben))[0]?.sharedProfile).toEqual({
+      id: cleo.id,
+      isAvailable: false,
+      fullName: null,
+      initials: null,
+      avatarUrl: null,
+      exam: '',
+      isPartner: false,
+      isMe: false,
+    });
+    expect((await seenBy(amara))[0]?.sharedProfile).toMatchObject({ isAvailable: true });
+
+    // A closed account is unavailable to everyone.
+    await t.prisma.user.update({ where: { id: cleo.id }, data: { status: 'DEACTIVATED' } });
+    expect((await seenBy(amara))[0]?.sharedProfile).toMatchObject({ isAvailable: false });
+  });
+
   it('documents every endpoint under the Messages tag', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
     const expected: Record<string, string[]> = {

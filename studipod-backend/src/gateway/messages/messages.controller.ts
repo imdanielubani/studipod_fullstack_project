@@ -252,7 +252,7 @@ export class MessagesController {
   @ApiOperation({
     summary: 'Send a message',
     description:
-      'Text of 1 to 2000 characters, at most 30 messages a minute. Archived chats stay archived. `replyToId` quotes an earlier message of this conversation. In a message request the candidate opened, this is its one message (at most 10 requests in 24 hours). In a study group’s chat, `mentions` lists members written as "@Full Name": they get a "mentioned you" notice (in-app and push) instead of the new group message notice, even when they muted the group.',
+      'Text of 1 to 2000 characters, at most 30 messages a minute. `sharedPostId` sends a Feed post or reel the sender can see (the text is then an optional note); each person in the chat sees it only if it is shared with them. `sharedProfileId` sends a candidate’s profile as a card the same way (not both in one message; refused when the account isn’t active or either person blocked the other). Archived chats stay archived. `replyToId` quotes an earlier message of this conversation. In a message request the candidate opened, this is its one message (at most 10 requests in 24 hours). In a study group’s chat, `mentions` lists members written as "@Full Name": they get a "mentioned you" notice (in-app and push) instead of the new group message notice, even when they muted the group.',
   })
   @ApiDataResponse(HttpStatus.CREATED, MessageDoc, 'The message, status "sent".')
   @ApiErrorResponses(
@@ -272,10 +272,11 @@ export class MessagesController {
     return this.messages.send(
       candidate.id,
       id,
-      body.text,
+      body.text ?? '',
       body.replyToId,
       undefined,
       body.mentions,
+      { postId: body.sharedPostId, profileId: body.sharedProfileId },
     );
   }
 

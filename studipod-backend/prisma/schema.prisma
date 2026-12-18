@@ -447,6 +447,16 @@ model User {
   feedReports         FeedReport[]               @relation("FeedReporter")
   feedPostingPauses   FeedPostingPause[]         @relation("FeedPostingPauses")
   feedActivity        FeedActivity[]             @relation("FeedActivityPerson")
+  feedUploads         FeedUpload[]               @relation("FeedUploads")
+  feedLikes           FeedLike[]                 @relation("FeedLikes")
+  feedCommentLikes    FeedCommentLike[]          @relation("FeedCommentLikes")
+  feedSaves           FeedSave[]                 @relation("FeedSaves")
+  feedDismissals      FeedDismissal[]            @relation("FeedDismissals")
+  feedMutesMade       FeedMute[]                 @relation("FeedMutesMade")
+  feedMutesAgainst    FeedMute[]                 @relation("FeedMutesAgainst")
+  feedUnfollowsMade   FeedUnfollow[]             @relation("FeedUnfollowsMade")
+  feedUnfollowsGot    FeedUnfollow[]             @relation("FeedUnfollowsAgainst")
+  feedReelViews       FeedReelView[]             @relation("FeedReelViews")
 
   @@index([status, createdAt])
   @@index([plan])
@@ -656,10 +666,11 @@ model CatalogueExam {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  group     CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
-  updatedBy Administrator?            @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
-  groups    StudyGroup[]
-  feedPosts FeedPost[]
+  group         CatalogueProfessionGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  updatedBy     Administrator?            @relation("CatalogueExamEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  groups        StudyGroup[]
+  feedPosts     FeedPost[]
+  feedPostExams FeedPostExam[]            @relation("FeedPostExams")
 
   @@unique([countryCode, name])
   @@index([countryCode, status])
@@ -1534,23 +1545,29 @@ model ConversationMember {
 /// A private message. Never returned to administrators unless they open it for a report
 /// (Moderation › Private messages, 30 minutes, with a reason and an emailed code).
 model Message {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  conversationId String    @map("conversation_id") @db.Uuid
-  senderId       String    @map("sender_id") @db.Uuid
-  body           String    @db.VarChar(2000)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id              String    @id @default(uuid(7)) @db.Uuid
+  conversationId  String    @map("conversation_id") @db.Uuid
+  senderId        String    @map("sender_id") @db.Uuid
+  body            String    @db.VarChar(2000)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When the recipient's app first loaded it.
-  deliveredAt    DateTime? @map("delivered_at") @db.Timestamptz(3)
+  deliveredAt     DateTime? @map("delivered_at") @db.Timestamptz(3)
   /// When the recipient read the conversation after it arrived.
-  seenAt         DateTime? @map("seen_at") @db.Timestamptz(3)
+  seenAt          DateTime? @map("seen_at") @db.Timestamptz(3)
   /// Removed by StudiPod: the text is no longer shown to anyone.
-  removedAt      DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedAt       DateTime? @map("removed_at") @db.Timestamptz(3)
   /// When the sender last changed the text (earlier versions in message_edits).
-  editedAt       DateTime? @map("edited_at") @db.Timestamptz(3)
+  editedAt        DateTime? @map("edited_at") @db.Timestamptz(3)
   /// Deleted for everyone by the sender: neither person sees the text. Kept for Moderation.
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
   /// The message this one replies to, in the same conversation.
-  replyToId      String?   @map("reply_to_id") @db.Uuid
+  replyToId       String?   @map("reply_to_id") @db.Uuid
+  /// A Feed post or reel sent to the chat. No foreign key: when the post is deleted the
+  /// message stays and shows it is no longer available.
+  sharedPostId    String?   @map("shared_post_id") @db.Uuid
+  /// A candidate's profile sent to the chat. No foreign key: when the account goes the
+  /// message stays and shows the profile is no longer available.
+  sharedProfileId String?   @map("shared_profile_id") @db.Uuid
 
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
@@ -1565,6 +1582,8 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([senderId, createdAt])
+  @@index([sharedPostId])
+  @@index([sharedProfileId])
   @@map("messages")
 }
 
@@ -2412,6 +2431,22 @@ enum FeedPostCategory {
 enum FeedAudience {
   EVERYONE
   EXAM
+  /// The author's study partners.
+  PARTNERS
+}
+
+/// What a file in a post or reel is.
+enum FeedMediaKind {
+  PHOTO
+  VIDEO
+}
+
+/// A candidate taking a post or reel out of their own feed.
+enum FeedDismissalKind {
+  /// "Hide post": undone from the toast.
+  HIDE
+  /// "Not interested": fewer like it.
+  NOT_INTERESTED
 }
 
 /// Posts, reels and photos use every value; comments are only LIVE or REMOVED.
@@ -2470,8 +2505,22 @@ model FeedPost {
   /// Reels only: the video in the private storage bucket and its length.
   videoKey         String?           @map("video_key") @db.VarChar(255)
   durationSeconds  Int?              @map("duration_seconds") @db.SmallInt
+  /// Reels only: the video's type ("video/mp4"), its cover still and the part to play.
+  videoContentType String?           @map("video_content_type") @db.VarChar(60)
+  posterKey        String?           @map("poster_key") @db.VarChar(255)
+  trimStartMs      Int?              @map("trim_start_ms")
+  trimEndMs        Int?              @map("trim_end_ms")
+  /// How photos are framed in the feed: "original", "1:1", "4:5" or "16:9".
+  aspect           String            @default("original") @db.VarChar(10)
   status           FeedItemStatus    @default(LIVE)
   commentsOff      Boolean           @default(false) @map("comments_off")
+  /// Times it was sent to a chat or had its link copied.
+  shareCount       Int               @default(0) @map("share_count")
+  /// When the author last changed the caption ("Edited").
+  editedAt         DateTime?         @map("edited_at") @db.Timestamptz(3)
+  /// When it first went live: at posting, or when an administrator approved a first post.
+  /// The feed and reels show items for 24 hours from this time; profiles keep them.
+  publishedAt      DateTime?         @map("published_at") @db.Timestamptz(3)
   /// Who last hid, removed, approved, declined or restored it, when and why.
   moderatedById    String?           @map("moderated_by_id") @db.Uuid
   moderatedAt      DateTime?         @map("moderated_at") @db.Timestamptz(3)
@@ -2479,17 +2528,158 @@ model FeedPost {
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  author      User           @relation("FeedPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  exam        CatalogueExam? @relation(fields: [examId], references: [id], onDelete: SetNull)
-  moderatedBy Administrator? @relation("FeedPostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  author      User            @relation("FeedPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  exam        CatalogueExam?  @relation(fields: [examId], references: [id], onDelete: SetNull)
+  moderatedBy Administrator?  @relation("FeedPostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
   photos      FeedPhoto[]
   comments    FeedComment[]
   reports     FeedReport[]
   decisions   FeedDecision[]
+  exams       FeedPostExam[]
+  likes       FeedLike[]
+  saves       FeedSave[]
+  dismissals  FeedDismissal[]
+  reelViews   FeedReelView[]
 
   @@index([kind, status, createdAt])
   @@index([authorId, createdAt])
+  @@index([status, publishedAt])
   @@map("feed_posts")
+}
+
+/// An exam a post is shared with (audience EXAM). `FeedPost.examId` keeps the first one.
+model FeedPostExam {
+  postId String @map("post_id") @db.Uuid
+  examId String @map("exam_id") @db.VarChar(120)
+
+  post FeedPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  exam CatalogueExam @relation("FeedPostExams", fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([postId, examId])
+  @@index([examId])
+  @@map("feed_post_exams")
+}
+
+/// A photo or video uploaded in the composer before the post is shared. Becomes a FeedPhoto
+/// (or the reel's video) when the post is shared; left-over uploads are deleted after a day.
+model FeedUpload {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  ownerId         String        @map("owner_id") @db.Uuid
+  kind            FeedMediaKind
+  /// Object key in the private storage bucket.
+  fileKey         String        @map("file_key") @db.VarChar(255)
+  contentType     String        @map("content_type") @db.VarChar(60)
+  fileName        String        @map("file_name") @db.VarChar(255)
+  sizeBytes       Int           @map("size_bytes")
+  width           Int?
+  height          Int?
+  /// Videos: the cover still the browser made, and the length.
+  posterKey       String?       @map("poster_key") @db.VarChar(255)
+  durationSeconds Int?          @map("duration_seconds") @db.SmallInt
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner User @relation("FeedUploads", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([createdAt])
+  @@map("feed_uploads")
+}
+
+model FeedLike {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post FeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User     @relation("FeedLikes", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@index([postId, createdAt])
+  @@map("feed_likes")
+}
+
+model FeedCommentLike {
+  commentId String   @map("comment_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  comment FeedComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation("FeedCommentLikes", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("feed_comment_likes")
+}
+
+/// A post or reel saved with the bookmark: listed in Saved on the candidate's own profile.
+model FeedSave {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post FeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User     @relation("FeedSaves", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+  @@map("feed_saves")
+}
+
+model FeedDismissal {
+  postId    String            @map("post_id") @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  kind      FeedDismissalKind
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post FeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User     @relation("FeedDismissals", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("feed_dismissals")
+}
+
+/// Muting someone in the feed: their posts and reels stop showing. They aren't told.
+model FeedMute {
+  userId    String   @map("user_id") @db.Uuid
+  mutedId   String   @map("muted_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User @relation("FeedMutesMade", fields: [userId], references: [id], onDelete: Cascade)
+  muted User @relation("FeedMutesAgainst", fields: [mutedId], references: [id], onDelete: Cascade)
+
+  @@id([userId, mutedId])
+  @@index([mutedId])
+  @@map("feed_mutes")
+}
+
+/// "Unfollow": a study partner stays a partner, but their posts leave the candidate's feed.
+model FeedUnfollow {
+  userId    String   @map("user_id") @db.Uuid
+  partnerId String   @map("partner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User @relation("FeedUnfollowsMade", fields: [userId], references: [id], onDelete: Cascade)
+  partner User @relation("FeedUnfollowsAgainst", fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@id([userId, partnerId])
+  @@index([partnerId])
+  @@map("feed_unfollows")
+}
+
+/// A reel the candidate has watched (the grey outline in Partner reels).
+model FeedReelView {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post FeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User     @relation("FeedReelViews", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("feed_reel_views")
 }
 
 /// A photo in a post, in order. Shown as PHOTO-5530.
@@ -2499,10 +2689,19 @@ model FeedPhoto {
   postId             String         @map("post_id") @db.Uuid
   /// 1-based place in the post.
   position           Int            @db.SmallInt
+  /// A post can mix photos and short videos; admin Photos lists the photos only.
+  kind               FeedMediaKind  @default(PHOTO)
   /// Object key in the storage bucket.
   fileKey            String         @map("file_key") @db.VarChar(255)
   fileName           String         @map("file_name") @db.VarChar(255)
   sizeBytes          Int            @map("size_bytes")
+  /// "image/jpeg", "video/mp4"; null on photos stored before this was kept (JPEG).
+  contentType        String?        @map("content_type") @db.VarChar(60)
+  width              Int?
+  height             Int?
+  /// Videos: the cover still and the length.
+  posterKey          String?        @map("poster_key") @db.VarChar(255)
+  durationSeconds    Int?           @map("duration_seconds") @db.SmallInt
   /// The words for screen readers; null when the author didn't add any.
   description        String?        @db.VarChar(500)
   /// When an administrator last asked the author to describe it.
@@ -2531,6 +2730,8 @@ model FeedComment {
   number           Int            @unique @default(autoincrement())
   postId           String         @map("post_id") @db.Uuid
   authorId         String         @map("author_id") @db.Uuid
+  /// The comment it answers (replies are one level deep).
+  parentId         String?        @map("parent_id") @db.Uuid
   text             String         @db.VarChar(2000)
   /// LIVE or REMOVED.
   status           FeedItemStatus @default(LIVE)
@@ -2540,13 +2741,17 @@ model FeedComment {
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  post        FeedPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author      User           @relation("FeedCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  moderatedBy Administrator? @relation("FeedCommentModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  post        FeedPost          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author      User              @relation("FeedCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  moderatedBy Administrator?    @relation("FeedCommentModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  parent      FeedComment?      @relation("FeedCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     FeedComment[]     @relation("FeedCommentReplies")
   reports     FeedReport[]
   decisions   FeedDecision[]
+  likes       FeedCommentLike[]
 
   @@index([postId, createdAt])
+  @@index([parentId, createdAt])
   @@index([authorId, createdAt])
   @@index([status, createdAt])
   @@map("feed_comments")

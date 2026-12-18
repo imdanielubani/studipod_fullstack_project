@@ -98,6 +98,9 @@ describe('NotificationsProcessor: event notices', () => {
       'group.mention',
       'session.partner-waiting',
       'partner.request-expiring',
+      'feed.like',
+      'feed.comment',
+      'feed.reply',
     ]) {
       const { processor, dispatcher } = setup({ blocks: 1 });
       await expect(

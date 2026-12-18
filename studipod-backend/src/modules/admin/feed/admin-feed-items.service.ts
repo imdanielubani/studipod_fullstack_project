@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
 import { isUuid } from '../../authentication/admin/account/uuid';
+import { AdminFeedMediaService } from './admin-feed-media.service';
 import { AdminFeedPeopleService } from './admin-feed-people.service';
 import { feedItemNotFound } from './admin-feed.errors';
 import {
@@ -25,6 +26,7 @@ export class AdminFeedItemsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly people: AdminFeedPeopleService,
+    private readonly files: AdminFeedMediaService,
   ) {}
 
   /** A post or reel. With `kind`, a reel asked for as a post (or the other way) is not found. */
@@ -37,10 +39,11 @@ export class AdminFeedItemsService {
         kind === 'reel' ? 'We couldn’t find this reel.' : 'We couldn’t find this post.',
       );
     }
-    const [author, activity, wasHeld] = await Promise.all([
+    const [author, activity, wasHeld, files] = await Promise.all([
       this.people.one(record.authorId),
       this.itemActivity(record.id),
       this.wasHeld(record.id, record.status),
+      this.files.content(record),
     ]);
     const noun = record.kind === 'REEL' ? 'Reel' : 'Post';
     return contentView(
@@ -48,6 +51,7 @@ export class AdminFeedItemsService {
       withoutOwnReports(author, record.reports.length),
       new Date(),
       historyOf(noun, { at: record.createdAt, wasHeld }, record.reports, activity),
+      files,
     );
   }
 
@@ -73,9 +77,10 @@ export class AdminFeedItemsService {
       ? await this.prisma.feedPhoto.findUnique({ where: { id }, include: PHOTO_INCLUDE })
       : null;
     if (!record) throw feedItemNotFound('We couldn’t find this photo.');
-    const [author, activity] = await Promise.all([
+    const [author, activity, file] = await Promise.all([
       this.people.one(record.post.authorId),
       this.itemActivity(record.id),
+      this.files.media(record),
     ]);
     return photoView(
       record,
@@ -87,6 +92,7 @@ export class AdminFeedItemsService {
         record.reports,
         activity,
       ),
+      file,
     );
   }
 

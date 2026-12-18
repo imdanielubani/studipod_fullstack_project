@@ -2,7 +2,8 @@ import type { CatalogueEntry, TemplateCopy } from './notification-catalogue';
 
 // Notices about things people do to each other: study group membership (removed, roles,
 // owner, deleted, new members), @mentions and reactions in Messages, a partner waiting in the
-// session room, and a partner request about to expire. Part of NOTIFICATION_CATALOGUE; kept
+// session room, a partner request about to expire, and likes, comments and replies on Feed
+// posts and reels. Part of NOTIFICATION_CATALOGUE; kept
 // here so the main catalogue stays readable. Type-only imports: no import cycle at runtime.
 
 const both = (title: string, body: string, push?: TemplateCopy) => ({
@@ -14,7 +15,12 @@ const both = (title: string, body: string, push?: TemplateCopy) => ({
 export const GROUPED_NOTICE_KEYS: ReadonlySet<string> = new Set([
   'group.member-joined',
   'message.reaction',
+  'feed.like',
 ]);
+
+/** Feed activity: someone liked, commented on or replied to what you shared. */
+export const FEED_ACTIVITY_KEYS = ['feed.like', 'feed.comment', 'feed.reply'] as const;
+export type FeedActivityKey = (typeof FEED_ACTIVITY_KEYS)[number];
 
 export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
   {
@@ -159,7 +165,45 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     }),
     fallbackBody: 'Open the conversation to see it.',
   },
+  {
+    key: 'feed.like',
+    group: 'feed',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Like on your post',
+    sentWhen:
+      'Someone likes your post or reel. Likes on one post within an hour share one notice and one push, and each person counts once however often they like it again. Never between people who blocked each other.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} liked your {{feedItem}}', '{{postPreview}}'),
+    fallbackBody: 'Open it to see who liked it.',
+  },
+  {
+    key: 'feed.comment',
+    group: 'feed',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Comment on your post',
+    sentWhen:
+      'Someone comments on your post or reel, or replies to a comment on it. Never your own comments or between people who blocked each other.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} commented on your {{feedItem}}', '{{commentPreview}}'),
+    fallbackBody: 'Open it to read the comments.',
+  },
+  {
+    key: 'feed.reply',
+    group: 'feed',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Reply to your comment',
+    sentWhen:
+      'Someone replies to your comment on a post or reel. Sent instead of the comment notice when it is also your post, so one reply is one notice.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} replied to your comment', '{{commentPreview}}'),
+    fallbackBody: 'Open the post to read the reply.',
+  },
 ];
+
+const FEED_ACTIVITY: ReadonlySet<string> = new Set(FEED_ACTIVITY_KEYS);
 
 /** Where the notices above open in the webapp, or null for the usual rules. */
 export function eventHrefFor(key: string, data: Readonly<Record<string, unknown>>): string | null {
@@ -172,5 +216,13 @@ export function eventHrefFor(key: string, data: Readonly<Record<string, unknown>
     return `/sessions/${data.sessionId}`;
   }
   if (key === 'partner.request-expiring') return '/partners?tab=requests';
+  if (FEED_ACTIVITY.has(key)) return feedItemHref(data);
   return null;
+}
+
+/** A post opens on its own page and a reel in Reels; the Feed when the id is missing. */
+function feedItemHref(data: Readonly<Record<string, unknown>>): string {
+  const postId = typeof data.postId === 'string' ? encodeURIComponent(data.postId) : null;
+  if (!postId) return '/feed';
+  return data.feedKind === 'reel' ? `/feed/reels?reel=${postId}` : `/feed/posts/${postId}`;
 }

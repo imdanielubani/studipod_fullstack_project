@@ -41,6 +41,10 @@ interface MessageFacts {
   readonly removedAt: Date | null;
   readonly deletedAt: Date | null;
   readonly attachment: { readonly kind: string; readonly fileName: string } | null;
+  /** A Feed post or reel sent to the chat. */
+  readonly sharedPostId?: string | null;
+  /** A candidate's profile sent to the chat. */
+  readonly sharedProfileId?: string | null;
 }
 
 /** Everything the items of one page (or one delivery) refer to, loaded together. */
@@ -153,6 +157,8 @@ export class NotificationContentService {
                 removedAt: true,
                 deletedAt: true,
                 attachment: { select: { kind: true, fileName: true } },
+                sharedPostId: true,
+                sharedProfileId: true,
               },
             }),
         this.prisma.candidateOnboarding.findMany({
@@ -252,8 +258,15 @@ export class NotificationContentService {
   }
 }
 
-/** A file's caption, else "Sent a photo" or "Sent a PDF: notes.pdf". */
-export function previewText(message: Pick<MessageFacts, 'body' | 'attachment'>): string {
+/**
+ * A file's caption, else "Sent a photo" or "Sent a PDF: notes.pdf"; without a note, a shared
+ * post's "Shared a post" and a shared profile's "Shared a profile".
+ */
+export function previewText(
+  message: Pick<MessageFacts, 'body' | 'attachment' | 'sharedPostId' | 'sharedProfileId'>,
+): string {
+  if (!message.body.trim() && message.sharedPostId) return 'Shared a post';
+  if (!message.body.trim() && message.sharedProfileId) return 'Shared a profile';
   if (message.body.trim() || !message.attachment) return message.body;
   return message.attachment.kind === 'image'
     ? 'Sent a photo'

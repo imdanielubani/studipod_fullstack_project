@@ -6,6 +6,7 @@ import {
   DASHBOARD_ORIGIN,
   resetState,
   seedAdministrator,
+  TEST_PRIVATE_URL,
   WEBAPP_ORIGIN,
   type TestApp,
 } from './support/test-app';
@@ -369,12 +370,46 @@ describe('Lists', () => {
       data<Page<unknown>>(await call('GET', '/admin/feed/comments?where=reel', token)).total,
     ).toBe(0);
 
-    const photos = data<Page<{ number: string; ofPhotos: number; postNumber: string }>>(
-      await call('GET', '/admin/feed/photos', token),
-    );
+    const photos = data<
+      Page<{ number: string; ofPhotos: number; postNumber: string; kind: string; url: string }>
+    >(await call('GET', '/admin/feed/photos', token));
     expect(photos.counts).toEqual({ all: 2, reported: 0, noDescription: 1, removed: 0 });
     expect(photos.stats.noDescription).toBe(1);
-    expect(photos.items[0]).toMatchObject({ ofPhotos: 2, postNumber: 'POST-3121' });
+    expect(photos.items[0]).toMatchObject({ ofPhotos: 2, postNumber: 'POST-3121', kind: 'photo' });
+    expect(photos.items[0]!.url).toMatch(new RegExp(`^${TEST_PRIVATE_URL}/feed/`));
+  });
+
+  it('gives moderators short-lived links to photos and the reel video', async () => {
+    const withPhotos = await post(sarah, 'Revision wall', { photos: 2 });
+    const reel = await t.prisma.feedPost.create({
+      data: {
+        kind: 'REEL',
+        authorId: sarah.id,
+        text: 'Bohr effect in a minute',
+        audience: 'EVERYONE',
+        status: 'LIVE',
+        durationSeconds: 42,
+        videoKey: `feed/${sarah.id}/clip.mp4`,
+        videoContentType: 'video/mp4',
+        posterKey: `feed/${sarah.id}/clip-cover.jpg`,
+        trimStartMs: 5000,
+        trimEndMs: 47000,
+      },
+    });
+
+    const item = data<{ media: { kind: string; url: string; isRemoved: boolean }[] }>(
+      await call('GET', `/admin/feed/content/${withPhotos.id}`, token),
+    );
+    expect(item.media.map((media) => media.kind)).toEqual(['photo', 'photo']);
+    expect(item.media[0]!.url).toContain(`${TEST_PRIVATE_URL}/feed/${sarah.id}/0.jpg`);
+    expect(item.media[0]!.isRemoved).toBe(false);
+
+    const video = data<{
+      video: { url: string; posterUrl: string; startMs: number; endMs: number };
+    }>(await call('GET', `/admin/feed/content/${reel.id}`, token)).video;
+    expect(video).toMatchObject({ startMs: 5000, endMs: 47000 });
+    expect(video.url).toContain(`${TEST_PRIVATE_URL}/feed/${sarah.id}/clip.mp4`);
+    expect(video.posterUrl).toContain('clip-cover.jpg');
   });
 });
 

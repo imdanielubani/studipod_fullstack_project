@@ -12,6 +12,7 @@ import { AdminFeedConfirmService } from './admin-feed-confirm.service';
 import { AdminFeedController } from './admin-feed.controller';
 import { AdminFeedItemsService } from './admin-feed-items.service';
 import { AdminFeedListsService } from './admin-feed-lists.service';
+import { AdminFeedMediaService } from './admin-feed-media.service';
 import { AdminFeedPeopleService } from './admin-feed-people.service';
 import { AdminFeedRecorder } from './admin-feed-recorder.service';
 
@@ -28,6 +29,7 @@ import { AdminFeedRecorder } from './admin-feed-recorder.service';
   controllers: [AdminFeedController],
   providers: [
     AdminFeedPeopleService,
+    AdminFeedMediaService,
     AdminFeedListsService,
     AdminFeedItemsService,
     AdminFeedChallengesService,

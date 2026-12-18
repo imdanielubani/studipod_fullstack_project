@@ -50,6 +50,8 @@ import type {
   ReportMessagesDto,
   UpdateConversationDto,
 } from './dto/messages.dto';
+import { shareablePost } from '../feed/feed-shared-posts';
+import { shareableProfile } from '../feed/feed-shared-profiles';
 import { messageViews, receiptsOffIn, type MessageView } from './message-views';
 import {
   conversationNotFound,
@@ -84,6 +86,12 @@ export interface MessagingSettingsView {
 export interface OutgoingFile {
   readonly file: ProcessedAttachment;
   readonly fileName: string | undefined;
+}
+
+/** A Feed post or a candidate's profile sent to the chat as a card (at most one). */
+export interface SharedTarget {
+  readonly postId?: string;
+  readonly profileId?: string;
 }
 
 export { acceptsRequests } from '../../modules/messaging/message-policy';
@@ -417,7 +425,10 @@ export class MessagesService {
     replyToId?: string,
     outgoing?: OutgoingFile,
     mentions?: readonly string[],
+    shared: SharedTarget = {},
   ): Promise<MessageView> {
+    const { postId: sharedPostId, profileId: sharedProfileId } = shared;
+    const isSharing = Boolean(sharedPostId || sharedProfileId);
     const row = await this.member(userId, conversationId);
     const now = new Date();
     const restriction = await this.cases.activeRestriction(userId, now);
@@ -441,8 +452,11 @@ export class MessagesService {
       if (outgoing) throw fileNotAllowed();
       await this.checkRequestLimit(userId, now);
     }
+    if (typeof text !== 'string') {
+      throw invalidField('text', 'type', 'Write a message of up to 2000 characters.');
+    }
     const body = text.trim();
-    if (body.length > RULES.textMax || (body.length === 0 && !outgoing)) {
+    if (body.length > RULES.textMax || (body.length === 0 && !outgoing && !isSharing)) {
       throw invalidField(
         'text',
         'length',
@@ -459,6 +473,15 @@ export class MessagesService {
       if (!quoted) {
         throw invalidField('replyToId', 'unavailable', 'You can’t reply to this message.');
       }
+    }
+    if (sharedPostId && sharedProfileId) {
+      throw invalidField('sharedProfileId', 'conflict', 'Send a post or a profile, not both.');
+    }
+    if (sharedPostId && !(await shareablePost(this.prisma, userId, sharedPostId))) {
+      throw invalidField('sharedPostId', 'unavailable', 'This post can’t be shared.');
+    }
+    if (sharedProfileId && !(await shareableProfile(this.prisma, userId, sharedProfileId))) {
+      throw invalidField('sharedProfileId', 'unavailable', 'This profile can’t be shared.');
     }
     // Study group chats only: people named "@Full Name" who are in the group.
     const mentionIds = isDirect(row)
@@ -491,6 +514,8 @@ export class MessagesService {
             body,
             createdAt: now,
             replyToId: replyToId ?? null,
+            sharedPostId: sharedPostId ?? null,
+            sharedProfileId: sharedProfileId ?? null,
           },
         });
         if (stored) {

@@ -14,6 +14,34 @@ const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 const AT = '2026-12-17T09:12:00.000Z';
 const AREAS = ['posts', 'reels', 'comments', 'photos', 'access'] as const;
 
+const LINK = 'https://files.studipod.com/feed/…?X-Amz-Signature=…';
+
+export class FeedMediaDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ enum: ['photo', 'video'] }) kind!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: LINK,
+    description: 'Signed, opens the file for a few minutes. Null when file storage is off.',
+  })
+  url!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Videos: the cover still.' })
+  posterUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: 'Handwritten notes.' }) alt!: string | null;
+  @ApiProperty({ example: false, description: 'Removed by an administrator.' })
+  isRemoved!: boolean;
+}
+
+export class FeedVideoDoc {
+  @ApiProperty({ type: String, nullable: true, example: LINK }) url!: string | null;
+  @ApiProperty({ type: String, nullable: true }) posterUrl!: string | null;
+  @ApiProperty({ example: 0, description: 'Candidates see it from here (ms).' })
+  startMs!: number;
+  @ApiProperty({ type: Number, nullable: true, example: 42000, description: 'To here (ms).' })
+  endMs!: number | null;
+}
+
 export class FeedPersonDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ example: 'Sarah Kelly' }) fullName!: string;
@@ -89,7 +117,11 @@ export class FeedContentDoc extends ReviewableDoc {
   @ApiProperty({ type: String, nullable: true, example: '0:58', description: 'Reels only.' })
   duration!: string | null;
   @ApiProperty({ type: FeedPersonDoc }) author!: FeedPersonDoc;
-  @ApiProperty({ example: 'Final FRCA', description: 'An exam name, or "Everyone".' })
+  @ApiProperty({
+    example: 'Final FRCA',
+    description:
+      'An exam name (the first, when shared with several), "Study partners" or "Everyone".',
+  })
   sharedWith!: string;
   @ApiProperty({ example: AT }) postedAt!: string;
   @ApiProperty({
@@ -98,6 +130,10 @@ export class FeedContentDoc extends ReviewableDoc {
   })
   status!: string;
   @ApiProperty({ example: false }) commentsOff!: boolean;
+  @ApiProperty({ type: [FeedMediaDoc], description: 'Photos and videos, in order.' })
+  media!: FeedMediaDoc[];
+  @ApiProperty({ type: FeedVideoDoc, nullable: true, description: 'Reels only.' })
+  video!: FeedVideoDoc | null;
 }
 
 export class FeedCommentDoc extends ReviewableDoc {
@@ -130,6 +166,10 @@ export class FeedPhotoDoc extends ReviewableDoc {
   @ApiProperty({ example: AT }) postedAt!: string;
   @ApiProperty({ enum: PHOTO_STATUSES }) status!: string;
   @ApiProperty({ type: String, nullable: true, example: AT }) descriptionAskedAt!: string | null;
+  @ApiProperty({ enum: ['photo', 'video'] }) kind!: string;
+  @ApiProperty({ type: String, nullable: true, example: LINK, description: 'Signed, short-lived.' })
+  url!: string | null;
+  @ApiProperty({ type: String, nullable: true }) posterUrl!: string | null;
 }
 
 export class FeedAccessDoc {

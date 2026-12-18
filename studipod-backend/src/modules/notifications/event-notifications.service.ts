@@ -14,6 +14,15 @@ type GroupNoticeKey = Extract<
   | 'group.deleted'
 >;
 
+/** A comment or reply someone added to a post or reel. */
+export interface FeedCommentAdded {
+  readonly postId: string;
+  readonly commentId: string;
+  readonly authorId: string;
+  /** The comment they replied to, or null for a comment on the post itself. */
+  readonly repliedToId: string | null;
+}
+
 export interface Reaction {
   readonly conversationId: string;
   readonly messageId: string;
@@ -26,8 +35,8 @@ const SWEEP_BATCH = 500;
 
 /**
  * Notices about what people do to each other (see `event-notification-catalogue.ts`): study
- * group membership, reactions, a partner waiting in the room, and partner requests about to
- * expire. In-app rows here, push and email through the worker (preferences, quiet hours and
+ * group membership, reactions, a partner waiting in the room, partner requests about to
+ * expire, and likes, comments and replies in the Feed. In-app rows here, push and email through the worker (preferences, quiet hours and
  * the account checks apply there). Nothing goes to someone who isn't active, and nothing that
  * names another person goes between people who blocked each other. Never throws.
  */
@@ -259,6 +268,72 @@ export class EventNotifications {
     });
   }
 
+  /**
+   * Someone liked a post or reel: its author hears it, grouped per post (one push per post per
+   * hour). Each person counts once: liking again after an unlike never tells the author twice,
+   * even once the notice was read. Never for your own like, an author who isn't active, or
+   * between people who blocked each other. Unliking leaves the notice as it is.
+   */
+  async feedLiked(postId: string, likerId: string): Promise<void> {
+    await this.safely('feed.like', async () => {
+      const post = await this.prisma.feedPost.findUnique({
+        where: { id: postId },
+        select: { authorId: true, kind: true, author: { select: { status: true } } },
+      });
+      if (!post || post.authorId === likerId || post.author.status !== 'ACTIVE') return;
+      const authorId = post.authorId;
+      if ((await this.blockedWith(likerId, [authorId])).size > 0) return;
+      const already = await this.prisma.notification.findFirst({
+        where: {
+          userId: authorId,
+          type: 'feed.like',
+          threadKey: postId,
+          data: { path: ['actorIds'], string_contains: likerId },
+        },
+        select: { id: true },
+      });
+      if (already) return;
+      const ref = { postId, actorId: likerId, feedKind: feedKindOf(post.kind) };
+      const notice = await this.notifications.grouped(authorId, 'feed.like', postId, ref);
+      if (notice?.isNew) {
+        await this.producer.deliver({ notificationKey: 'feed.like', userId: authorId, ref });
+      }
+    });
+  }
+
+  /**
+   * Someone commented on a post or reel, or replied to a comment. The author of the comment
+   * they replied to hears `feed.reply`; the post's author hears `feed.comment` unless they
+   * already heard the reply, so nobody gets two notices for one comment. Never the person who
+   * wrote it, and never between people who blocked each other.
+   */
+  async feedCommented(comment: FeedCommentAdded): Promise<void> {
+    await this.safely('feed.comment', async () => {
+      const { postId, commentId, authorId, repliedToId } = comment;
+      const post = await this.prisma.feedPost.findUnique({
+        where: { id: postId },
+        select: { authorId: true, kind: true },
+      });
+      if (!post) return;
+      const recipients = new Map<string, 'feed.reply' | 'feed.comment'>();
+      if (repliedToId) {
+        const parent = await this.prisma.feedComment.findUnique({
+          where: { id: repliedToId },
+          select: { authorId: true },
+        });
+        if (parent && parent.authorId !== authorId) recipients.set(parent.authorId, 'feed.reply');
+      }
+      if (post.authorId !== authorId && !recipients.has(post.authorId)) {
+        recipients.set(post.authorId, 'feed.comment');
+      }
+      const blocked = await this.blockedWith(authorId, [...recipients.keys()]);
+      const ref = { postId, commentId, actorId: authorId, feedKind: feedKindOf(post.kind) };
+      for (const [userId, key] of recipients) {
+        if (!blocked.has(userId)) await this.tell(userId, key, ref);
+      }
+    });
+  }
+
   private async tell(
     userId: string,
     key: NotificationKey,
@@ -298,4 +373,9 @@ export class EventNotifications {
       );
     }
   }
+}
+
+/** "post" or "reel": kept on the notice so its link opens the right page. */
+function feedKindOf(kind: string): 'post' | 'reel' {
+  return kind === 'REEL' ? 'reel' : 'post';
 }

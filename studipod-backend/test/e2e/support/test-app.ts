@@ -129,6 +129,12 @@ export class MemoryObjectStorage {
     });
   }
 
+  /** A link that opens a file in the page (feed photos and videos), signed like the real one. */
+  signedPrivateViewUrl(key: string, _contentType: string, now: Date = new Date()): Promise<string> {
+    const start = Math.floor(now.getTime() / 300_000) * 300_000;
+    return Promise.resolve(`${TEST_PRIVATE_URL}/${key}?signed=${start}&view=1`);
+  }
+
   /** A download link that lasts `expiresInSeconds`, like the real one. */
   signedPrivateDownloadUrl(
     key: string,

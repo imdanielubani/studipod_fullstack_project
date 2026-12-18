@@ -13,6 +13,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import {
   CONVERSATION_FILTERS,
@@ -80,12 +81,35 @@ export class SendMessageDto {
     example: 'Are we still on for 7pm?',
     minLength: 1,
     maxLength: MESSAGING_RULES.textMax,
+    description:
+      'With `sharedPostId` or `sharedProfileId` it is an optional note: send an empty string for none (up to 2000 characters).',
   })
   @Transform(trim)
+  @ValidateIf(
+    (dto: SendMessageDto) => dto.sharedPostId === undefined && dto.sharedProfileId === undefined,
+  )
   @IsString()
   @MinLength(1)
   @MaxLength(MESSAGING_RULES.textMax)
   text!: string;
+
+  @ApiPropertyOptional({
+    example: ID,
+    description:
+      'Sends a Feed post or reel to the chat. It must be live and shared with the sender; people in the chat it isn’t shared with see that it isn’t available.',
+  })
+  @IsOptional()
+  @IsUUID()
+  sharedPostId?: string;
+
+  @ApiPropertyOptional({
+    example: ID,
+    description:
+      'Sends a candidate’s profile to the chat as a card (not with `sharedPostId`). The account must be active and neither person blocked the other; each person in the chat sees it as unavailable when that isn’t so for them.',
+  })
+  @IsOptional()
+  @IsUUID()
+  sharedProfileId?: string;
 
   @ApiPropertyOptional({
     example: ID,

@@ -11,8 +11,8 @@ import { jwtConfig } from './config/jwt.config';
 
 const BODY_LIMIT_BYTES = 1024 * 1024;
 const CORS_MAX_AGE_SECONDS = 600;
-/** The largest file any route takes (a Messages attachment); routes set tighter limits. */
-const MULTIPART_MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** The largest file any route takes (a Feed video); routes set tighter limits. */
+const MULTIPART_MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 /**
  * Fastify adapter: trusts exactly N proxy hops (Cloudflare + Traefik = 2) so a

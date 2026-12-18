@@ -171,6 +171,31 @@ export class ObjectStorage implements OnModuleDestroy {
   }
 
   /**
+   * One signed link that shows a private object in the page (feed photos and videos). Same
+   * fixed windows as signedPrivateUrl, so a file keeps the same link (and the browser's cached
+   * copy) for a whole window. Videos stream from it with range requests.
+   */
+  async signedPrivateViewUrl(
+    key: string,
+    contentType: string,
+    now: Date = new Date(),
+  ): Promise<string> {
+    const windowMs = this.settings.signedUrlTtlSeconds * 1000;
+    const signingDate = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+    return getSignedUrl(
+      this.requireClient(),
+      new GetObjectCommand({
+        Bucket: this.settings.privateBucket,
+        Key: key,
+        ResponseContentType: contentType,
+        ResponseContentDisposition: 'inline',
+        ResponseCacheControl: 'private, max-age=300',
+      }),
+      { expiresIn: this.settings.signedUrlTtlSeconds * 2, signingDate },
+    );
+  }
+
+  /**
    * One signed download link to a private object that lasts `expiresInSeconds` (at most 7 days,
    * the S3 limit). Used for the emailed Download your data link. The link carries only the
    * object key and signature, never the file's contents.

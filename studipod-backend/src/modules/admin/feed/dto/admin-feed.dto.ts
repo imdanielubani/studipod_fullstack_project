@@ -105,7 +105,7 @@ export class ContentQueryDto extends FeedPageQueryDto {
     description: '"all", "everyone" (shared with everyone) or an exam id ("gb-final-frca").',
   })
   @IsOptional()
-  @Matches(EXAM_SLUG, { message: 'sharedWith must be all, everyone or an exam id' })
+  @Matches(EXAM_SLUG, { message: 'sharedWith must be all, everyone, partners or an exam id' })
   sharedWith?: string;
 
   @ApiPropertyOptional({ enum: POSTED_RANGES, default: 'any' })
@@ -147,7 +147,7 @@ export class PhotosQueryDto extends FeedPageQueryDto {
     description: '"all", "everyone" (shared with everyone) or an exam id ("gb-final-frca").',
   })
   @IsOptional()
-  @Matches(EXAM_SLUG, { message: 'sharedWith must be all, everyone or an exam id' })
+  @Matches(EXAM_SLUG, { message: 'sharedWith must be all, everyone, partners or an exam id' })
   sharedWith?: string;
 
   @ApiPropertyOptional({ enum: POSTED_RANGES, default: 'any' })

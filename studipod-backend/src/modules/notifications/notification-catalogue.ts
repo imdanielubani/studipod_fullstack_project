@@ -46,6 +46,9 @@ export const NOTIFICATION_KEYS = [
   'session.partner-waiting',
   'partner.request-expiring',
   'message.reaction',
+  'feed.like',
+  'feed.comment',
+  'feed.reply',
   'account.finish-setup',
   'exam.countdown',
   'exam.tomorrow',
@@ -107,6 +110,12 @@ export const NOTIFICATION_FIELDS = [
     example: 'We removed it from the feed.',
   },
   { key: 'pauseEnds', label: 'Pause ends', example: 'Tue 22 Dec 2026' },
+  { key: 'postPreview', label: 'Post preview', example: 'My oxygen cascade notes' },
+  {
+    key: 'commentPreview',
+    label: 'Comment preview',
+    example: 'Brilliant, saving this for Thursday.',
+  },
 ] as const;
 export type NotificationFieldKey = (typeof NOTIFICATION_FIELDS)[number]['key'];
 export type NotificationData = Partial<Record<NotificationFieldKey, string>>;

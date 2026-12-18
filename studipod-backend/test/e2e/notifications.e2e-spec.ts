@@ -348,6 +348,7 @@ describe('Notification preferences', () => {
         { group: 'announcements', email: true, push: true, canChange: true },
         { group: 'account', email: true, push: true, canChange: false },
         { group: 'updates', email: true, push: true, canChange: true },
+        { group: 'feed', email: true, push: true, canChange: true },
       ],
       quietHours: null,
       push: { isAvailable: false, publicKey: null },
