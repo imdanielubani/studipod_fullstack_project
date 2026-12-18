@@ -36,10 +36,15 @@
       "seePlans": "See plans"
     },
     "TopBar": {
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
       "messages": "Messages",
       "messagesUnread": "Messages, {count} unread",
       "notifications": "Notifications",
       "notificationsUnread": "Notifications, new"
+    },
+    "PullToRefresh": {
+      "refreshing": "Refreshing…"
     },
     "Search": {
       "placeholder": "Search partners, exams, groups",

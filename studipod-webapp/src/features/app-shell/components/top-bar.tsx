@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 
 import { NotificationsPanel } from '@/features/notifications/components/notifications-panel';
 import { cn } from '@/lib/utilities/cn';
 
 import { useDropdown } from '../hooks/use-dropdown';
 import { SHELL_ROUTES } from '../lib/navigation';
+import { reloadApp } from '../lib/pull-to-refresh';
 import type { ShellData } from '../lib/shell-data';
 import { Avatar } from './avatar';
 import { ShellIcon } from './shell-icon';
@@ -37,7 +39,7 @@ type TopBarProps = {
 
 /**
  * Top bar for tablet and desktop (design "Top Bar", 64px): the search field that opens the
- * ⌘K palette, Messages, the notifications bell and the user menu.
+ * ⌘K palette, Refresh, Messages, the notifications bell and the user menu.
  */
 export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
   const t = useTranslations('Shell');
@@ -84,6 +86,8 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
         </button>
 
         <span className="flex-1" />
+
+        <RefreshButton />
 
         <Link
           href={SHELL_ROUTES.messages}
@@ -177,5 +181,39 @@ export function TopBar({ data, onOpenSearch, onLogOut }: TopBarProps) {
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * Reloads the page, for laptops and desktops (and the installed app, which has no browser
+ * reload button). The arrow spins until the page unloads; the reload then shows the app
+ * icon while the session is restored. F5 and Ctrl+R do the same.
+ */
+function RefreshButton() {
+  const t = useTranslations('Shell.TopBar');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  return (
+    <button
+      type="button"
+      title={t('refresh')}
+      aria-label={isRefreshing ? t('refreshing') : t('refresh')}
+      aria-keyshortcuts="F5 Control+R Meta+R"
+      disabled={isRefreshing}
+      onClick={() => {
+        setIsRefreshing(true);
+        // One frame so the spinning arrow is on screen before the page unloads.
+        window.requestAnimationFrame(() => reloadApp());
+      }}
+      className={cn(ICON_BUTTON, 'disabled:cursor-default')}
+    >
+      <span
+        className={cn(
+          'grid place-items-center',
+          isRefreshing && 'animate-spin [animation-duration:0.8s] motion-reduce:animate-none',
+        )}
+      >
+        <ShellIcon name="refresh" size={20} />
+      </span>
+    </button>
   );
 }

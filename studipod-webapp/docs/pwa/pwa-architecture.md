@@ -55,6 +55,24 @@ Chromium's `beforeinstallprompt` is captured for an in-app Install button. See
 `start_url` is `/`. Once the `(marketing)` and `(candidate)` routes exist, `/` decides where
 a signed-in candidate lands.
 
+## Refreshing a page
+
+The installed app has no browser controls, phones switch the page's bounce off (so the
+browser's own pull to refresh never starts), and on tablets and desktops the page area
+scrolls inside its own box. The app therefore brings its own refresh, on every page:
+
+- **Touch screens (phones, tablets, touch laptops):** pull down from the top of a page. A
+  round arrow slides out from under the top bar, turns with the pull and goes blue once
+  far enough; letting go reloads. It never starts inside popups, sheets, full-screen
+  viewers or fields, while typing, when the page is scrolled down, or on sideways swipes.
+  Anything else can opt out with `data-no-pull-refresh`. Code:
+  `src/features/app-shell/components/pull-to-refresh.tsx`.
+- **Tablets, laptops and desktops:** the Refresh button in the top bar (F5 and Ctrl+R
+  also work).
+
+A refresh is a full reload: it lands on the app icon while `POST /auth/refresh` restores
+the session ([splash screen](../features/splash-screen.md)).
+
 ## Network status awareness (planned)
 
 - A `useOnlineStatus` hook (in `src/hooks`) based on `navigator.onLine` plus `online` /
