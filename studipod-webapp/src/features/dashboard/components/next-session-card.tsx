@@ -127,7 +127,12 @@ function SessionRow({ next }: { next: NextSession }) {
             })}
           </p>
           <p className="flex items-center gap-2">
-            <Avatar initials={partner.initials} tone={partner.tone} size={24} />
+            <Avatar
+              initials={partner.initials}
+              tone={partner.tone}
+              photoUrl={partner.photoUrl}
+              size={24}
+            />
             <span className="text-caption text-fg-secondary">
               {t('with', { name: partner.name })}
             </span>

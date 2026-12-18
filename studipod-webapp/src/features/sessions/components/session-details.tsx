@@ -131,7 +131,12 @@ export function SessionDetails({
           isPage && 'max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-surface',
         )}
       >
-        <Avatar initials={partner.initials} tone={partner.tone} size={36} />
+        <Avatar
+          initials={partner.initials}
+          tone={partner.tone}
+          photoUrl={partner.photoUrl}
+          size={36}
+        />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body-md font-semibold text-fg">{partner.name}</span>
           <span className="text-caption text-fg-secondary">

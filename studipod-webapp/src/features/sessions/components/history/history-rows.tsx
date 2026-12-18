@@ -141,7 +141,12 @@ export function HistoryTable({
                 </td>
                 <td className={CELL}>
                   <span className="flex min-w-0 items-center gap-2">
-                    <Avatar initials={partner.initials} tone={partner.tone} size={24} />
+                    <Avatar
+                      initials={partner.initials}
+                      tone={partner.tone}
+                      photoUrl={partner.photoUrl}
+                      size={24}
+                    />
                     <span className="min-w-0 truncate text-body-sm text-fg">{partner.name}</span>
                   </span>
                 </td>

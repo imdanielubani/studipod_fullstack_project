@@ -187,6 +187,7 @@ function MatchRow({ match, query, onOpen }: { match: Match; query: string; onOpe
       <PresenceAvatar
         initials={avatar.initials}
         tone={avatar.tone}
+        photoUrl={avatar.photoUrl}
         size={36}
         presence={presenceOf(match.conversation)}
       />

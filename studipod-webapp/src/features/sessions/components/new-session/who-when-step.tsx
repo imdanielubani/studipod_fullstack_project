@@ -250,7 +250,12 @@ function PractiseNowPartner({ draft, onChange, showErrors }: WhoWhenStepProps) {
             title={
               <span className="flex items-center gap-3">
                 <span className="relative">
-                  <Avatar initials={person.initials} tone={person.tone} size={32} />
+                  <Avatar
+                    initials={person.initials}
+                    tone={person.tone}
+                    photoUrl={person.photoUrl}
+                    size={32}
+                  />
                   <span
                     aria-hidden
                     className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-surface bg-success"

@@ -80,6 +80,7 @@ export function IncomingRequestItem({
       <Avatar
         initials={partner.initials}
         tone={partner.tone}
+        photoUrl={partner.photoUrl}
         size={48}
         className="max-md:size-11"
       />
@@ -162,6 +163,7 @@ export function SentRequestItem({
       <Avatar
         initials={partner.initials}
         tone={partner.tone}
+        photoUrl={partner.photoUrl}
         size={48}
         className="max-md:size-11"
       />

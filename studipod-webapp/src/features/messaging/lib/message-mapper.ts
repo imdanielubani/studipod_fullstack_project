@@ -74,6 +74,7 @@ export function toMessagesPerson(partner: MessagesPerson, now: number = Date.now
     firstName: partner.firstName,
     initials: partner.initials,
     tone: toneFor(partner.id),
+    photoUrl: partner.avatarUrl,
     profession: partner.profession ?? '',
     city: partner.city ?? '',
     isOnline: presence?.isOnline ?? false,

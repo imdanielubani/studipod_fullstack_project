@@ -48,6 +48,8 @@ export type Person = {
   firstName: string;
   initials: string;
   tone: AvatarTone;
+  /** Their profile photo (API people); the initials show without one. */
+  photoUrl?: string | null;
   profession: string;
   city: string;
   isOnline: boolean;
@@ -782,6 +784,8 @@ export function titleOf(conversation: Conversation): string {
 export function avatarOf(conversation: Conversation): {
   initials: string;
   tone: AvatarTone;
+  /** The person's profile photo; null for groups and people without one. */
+  photoUrl: string | null;
   isOnline: boolean;
   /** Whether online status is known (it isn't with the API yet): hides the dot. */
   hasPresence: boolean;
@@ -790,6 +794,7 @@ export function avatarOf(conversation: Conversation): {
     return {
       initials: conversation.group.initials,
       tone: conversation.group.tone,
+      photoUrl: null,
       isOnline: false,
       hasPresence: false,
     };
@@ -800,6 +805,7 @@ export function avatarOf(conversation: Conversation): {
   return {
     initials: person?.initials ?? '',
     tone: person?.tone ?? 'blue',
+    photoUrl: person?.photoUrl ?? null,
     isOnline: hasPresence && (person?.isOnline ?? false),
     hasPresence,
   };

@@ -457,6 +457,43 @@ describe('Messages with the API', () => {
     ).toBeTruthy();
   });
 
+  it("shows the partner's profile photo in the list, the thread header and their messages", async () => {
+    const photo = 'https://media.example.com/candidates/u-sarah/photo-1.webp';
+    api.conversations.mockImplementation((filter) =>
+      Promise.resolve({
+        items:
+          filter === 'archived'
+            ? []
+            : [conversationView({ partner: { ...SARAH_PERSON, avatarUrl: photo } })],
+        unreadTotal: 1,
+        restriction: null,
+        requestsCount: 0,
+      }),
+    );
+    renderMessages({ conversationId: 'c-1' });
+    const region = await screen.findByRole('region', { name: /Sarah Kingsley/ });
+    await within(region).findByText('Shall we practise tonight?');
+    const photosIn = (element: Element) =>
+      Array.from(element.querySelectorAll('img')).filter((image) => image.src === photo);
+    const list = screen.getByRole('list', { name: 'Conversations' });
+    expect(photosIn(list)).toHaveLength(1);
+    // The header's avatar and the avatar beside their message.
+    expect(photosIn(thread()).length).toBeGreaterThanOrEqual(2);
+    const [first] = photosIn(list);
+    if (first) fireEvent.error(first);
+    // A photo that fails to load falls back to their initials.
+    expect(photosIn(list)).toHaveLength(0);
+    expect(within(list).getByText('SK')).toBeTruthy();
+  });
+
+  it('shows initials when the partner has no photo', async () => {
+    renderMessages({ conversationId: 'c-1' });
+    const list = await screen.findByRole('list', { name: 'Conversations' });
+    await within(list).findByText('Sarah Kingsley');
+    expect(list.querySelector('img')).toBeNull();
+    expect(within(list).getByText('SK')).toBeTruthy();
+  });
+
   it('shows "… is typing" when the other person types, until their message arrives', async () => {
     route = { conversationId: 'c-1' };
     // The app frame listens for chat events (MessagesBadgeSync); Messages draws them.

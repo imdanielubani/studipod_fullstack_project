@@ -36,6 +36,8 @@ export type Person = {
   firstName: string;
   initials: string;
   tone: AvatarTone;
+  /** Their profile photo (API people); the initials show without one. */
+  photoUrl?: string | null;
   profession: string;
   city: string;
   isSameTimezone: boolean;

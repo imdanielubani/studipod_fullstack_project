@@ -84,7 +84,7 @@ export function TypingIndicator({ personId }: { personId: PersonId }) {
   const person = personOf(personId);
   return (
     <div className="flex animate-fade-in items-end gap-2" role="status">
-      <Avatar initials={person.initials} tone={person.tone} size={28} />
+      <Avatar initials={person.initials} tone={person.tone} photoUrl={person.photoUrl} size={28} />
       <span className="flex h-6 w-[52px] items-center justify-center gap-1 rounded-full border border-line bg-surface">
         {[0, 1, 2].map((dot) => (
           <span
@@ -209,6 +209,7 @@ export function BubbleRow({
         <Avatar
           initials={sender.initials}
           tone={sender.tone}
+          photoUrl={sender.photoUrl}
           size={28}
           className={cn('mb-5', isGroup && isContinued && 'invisible')}
         />

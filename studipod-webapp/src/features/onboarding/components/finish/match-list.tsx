@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { PartnerMatch } from '../../api';
 import { sharedExamsLine } from '@/features/matching/lib/shared-exams';
 
+import { PhotoCircle } from '../photo-circle';
 import { AVATAR_COLOURS, initialsOf } from './finish-data';
 
 /** "Also preparing for Final FRCA and Primary FRCA" (", … and 2 more" beyond two). */
@@ -16,8 +17,8 @@ function SharedExams({ match }: { match: PartnerMatch }) {
 }
 
 /**
- * Suggested partners (design 10 · All set): one bordered card, a row per partner with an
- * initials avatar, name, "profession · city · availability" and the match pill. Someone on a
+ * Suggested partners (design 10 · All set): one bordered card, a row per partner with their
+ * photo (or initials), name, "profession · city · availability" and the match pill. Someone on a
  * related exam (same category) has a blue line naming it. The rows rise in one after another.
  */
 export function MatchList({ matches }: { matches: readonly PartnerMatch[] }) {
@@ -33,13 +34,13 @@ export function MatchList({ matches }: { matches: readonly PartnerMatch[] }) {
           key={match.id}
           className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
         >
-          <span
-            aria-hidden
+          <PhotoCircle
+            photoUrl={match.photoUrl}
             className="grid size-9 shrink-0 place-items-center rounded-full text-caption font-medium text-on-brand"
             style={{ backgroundColor: AVATAR_COLOURS[index % AVATAR_COLOURS.length] }}
           >
             {initialsOf(match.displayName)}
-          </span>
+          </PhotoCircle>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-body-sm font-medium text-fg">{match.displayName}</span>
             <span className="text-caption text-fg-secondary">

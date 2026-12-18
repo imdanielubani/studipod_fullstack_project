@@ -16,6 +16,8 @@ const DOT_SIZES: Record<AvatarSize, string> = {
 type PresenceAvatarProps = {
   initials: string;
   tone: AvatarTone;
+  /** Their profile photo; the initials show when there is none or it fails to load. */
+  photoUrl?: string | null;
   size: AvatarSize;
   /** Online (green), offline (hollow grey) or null for no dot (groups, hidden or blocked). */
   presence: PresenceState;
@@ -27,10 +29,17 @@ type PresenceAvatarProps = {
  * colour so it stands off any avatar tone. Decorative: rows say "Online", "Last seen …" or "Offline" in their label.
  * The dot fades in, and swaps colour gently when someone comes online or leaves.
  */
-export function PresenceAvatar({ initials, tone, size, presence, className }: PresenceAvatarProps) {
+export function PresenceAvatar({
+  initials,
+  tone,
+  photoUrl,
+  size,
+  presence,
+  className,
+}: PresenceAvatarProps) {
   return (
     <span className={cn('relative inline-flex shrink-0', className)}>
-      <Avatar initials={initials} tone={tone} size={size} />
+      <Avatar initials={initials} tone={tone} photoUrl={photoUrl} size={size} />
       {presence ? (
         <span
           aria-hidden

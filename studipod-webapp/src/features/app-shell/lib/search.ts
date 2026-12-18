@@ -17,8 +17,8 @@ export type SearchResult = {
   section: SearchSection;
   label: string;
   href: Route;
-  /** Partners show initials; everything else an icon. */
-  avatar?: { initials: string; tone: AvatarTone };
+  /** Partners show their photo (else initials); everything else an icon. */
+  avatar?: { initials: string; tone: AvatarTone; photoUrl?: string | null };
   icon?: ShellIconName;
 };
 

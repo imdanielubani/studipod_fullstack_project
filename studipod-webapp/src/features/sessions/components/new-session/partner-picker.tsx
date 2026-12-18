@@ -109,7 +109,12 @@ export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerP
                 key={id}
                 className="flex max-w-full animate-pop items-center gap-2 rounded-full bg-brand-soft py-1 pr-1 pl-1"
               >
-                <Avatar initials={person.initials} tone={person.tone} size={28} />
+                <Avatar
+                  initials={person.initials}
+                  tone={person.tone}
+                  photoUrl={person.photoUrl}
+                  size={28}
+                />
                 <span className="truncate text-body-md font-medium text-fg">{person.name}</span>
                 <button
                   type="button"
@@ -183,7 +188,12 @@ export function PartnerPicker({ labelId, value, onChange, max, error }: PartnerP
                   index === active && 'bg-subtle',
                 )}
               >
-                <Avatar initials={person.initials} tone={person.tone} size={32} />
+                <Avatar
+                  initials={person.initials}
+                  tone={person.tone}
+                  photoUrl={person.photoUrl}
+                  size={32}
+                />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-body-md font-medium text-fg">{person.name}</span>
                   <span className="truncate text-caption text-fg-tertiary">

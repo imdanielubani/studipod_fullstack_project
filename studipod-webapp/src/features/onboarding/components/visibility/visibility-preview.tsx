@@ -13,6 +13,7 @@ import {
   usesPresetHours,
 } from '../exam-days/exam-days-utils';
 import { usePrimaryExamName, useExamDayFormat } from '../exam-days/use-exam-days-format';
+import { PhotoCircle } from '../photo-circle';
 import { usePreviewLabels } from './use-preview-labels';
 
 type VisibilityPreviewProps = {
@@ -92,12 +93,12 @@ export function VisibilityPreview({
         {t('title')}
       </h2>
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden
+        <PhotoCircle
+          photoUrl={progress.photoUrl}
           className="grid size-12 shrink-0 place-items-center rounded-full bg-[#3b82f6] text-h4 font-semibold text-on-brand"
         >
           {initials}
-        </span>
+        </PhotoCircle>
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-h4 font-semibold text-fg">{name}</p>
           {identityLine ? (

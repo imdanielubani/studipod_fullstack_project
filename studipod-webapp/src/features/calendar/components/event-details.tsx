@@ -253,7 +253,12 @@ function EventDetails({ event, titleId, onClose, onAction, isSheet = false }: Ev
         </DetailLine>
       </ul>
       <div className="flex items-center gap-3">
-        <Avatar initials={partner.initials} tone={partner.tone} size={28} />
+        <Avatar
+          initials={partner.initials}
+          tone={partner.tone}
+          photoUrl={partner.photoUrl}
+          size={28}
+        />
         <span className="min-w-0 flex-1 truncate text-body-md font-medium text-fg">
           {partner.name}
         </span>

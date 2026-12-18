@@ -220,7 +220,13 @@ function PractiseNowBody({
               className="absolute inset-0 rounded-full bg-action-primary/25 motion-safe:animate-ping"
             />
           ) : null}
-          <Avatar initials={partner.initials} tone={partner.tone} size={48} className="relative" />
+          <Avatar
+            initials={partner.initials}
+            tone={partner.tone}
+            photoUrl={partner.photoUrl}
+            size={48}
+            className="relative"
+          />
           {stage === 'accepted' ? (
             <span
               aria-hidden

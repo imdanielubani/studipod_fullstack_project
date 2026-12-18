@@ -610,7 +610,13 @@ function ConversationRow({ conversation, isSelected, onOpen, onHold }: RowProps)
         isSelected ? 'bg-brand-soft' : 'hover:bg-subtle active:bg-subtle',
       )}
     >
-      <PresenceAvatar initials={avatar.initials} tone={avatar.tone} size={44} presence={presence} />
+      <PresenceAvatar
+        initials={avatar.initials}
+        tone={avatar.tone}
+        photoUrl={avatar.photoUrl}
+        size={44}
+        presence={presence}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span

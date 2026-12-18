@@ -25,6 +25,8 @@ export type ShareChat = {
   memberCount: number;
   initials: string;
   tone: FeedTone;
+  /** The partner's profile photo; null for groups and people without one. */
+  photoUrl: string | null;
   /** The partner's user id (they aren't offered their own post). */
   personId: string | null;
 };
@@ -44,6 +46,7 @@ export function toShareChats(views: readonly ConversationView[]): ShareChat[] {
           memberCount: view.group.memberCount,
           initials: view.group.initials,
           tone: toneFor(view.group.id),
+          photoUrl: null,
           personId: null,
         },
       ];
@@ -58,6 +61,7 @@ export function toShareChats(views: readonly ConversationView[]): ShareChat[] {
           memberCount: 0,
           initials: view.partner.initials,
           tone: toneFor(view.partner.id),
+          photoUrl: view.partner.avatarUrl,
           personId: view.partner.id,
         },
       ];

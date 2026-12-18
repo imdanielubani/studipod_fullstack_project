@@ -211,7 +211,7 @@ export function ConversationStartIntro({ personId }: { personId: PersonId }) {
   const person = personOf(personId);
   return (
     <div className="m-auto flex max-w-[420px] animate-pop flex-col items-center gap-2 py-8 text-center">
-      <Avatar initials={person.initials} tone={person.tone} size={72} />
+      <Avatar initials={person.initials} tone={person.tone} photoUrl={person.photoUrl} size={72} />
       <h2 className="mt-1 text-h4 font-semibold text-fg">{person.name}</h2>
       <p className="text-body-sm text-fg-secondary">{t('body', { name: person.name })}</p>
     </div>

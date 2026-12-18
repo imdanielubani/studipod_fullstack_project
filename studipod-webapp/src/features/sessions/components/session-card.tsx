@@ -69,7 +69,12 @@ export function SessionCard({
   const isPickedOut = opensInPanel ? isSelected : session.isToday;
   const withPartner = (
     <span className="flex min-w-0 items-center gap-2 text-body-sm text-fg-secondary">
-      <Avatar initials={partner.initials} tone={partner.tone} size={24} />
+      <Avatar
+        initials={partner.initials}
+        tone={partner.tone}
+        photoUrl={partner.photoUrl}
+        size={24}
+      />
       <span className="truncate md:hidden">{t('card.withShort', { name: partner.name })}</span>
       <span className="hidden truncate md:inline">
         {t('card.with', { name: partner.name, exam: session.exam })}

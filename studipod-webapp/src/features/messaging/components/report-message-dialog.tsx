@@ -115,7 +115,12 @@ function ReportForm({ message, canBlock, titleId, onCancel, onSend }: ReportForm
       </h2>
 
       <figure className="flex gap-3 rounded-lg bg-subtle p-3">
-        <Avatar initials={sender.initials} tone={sender.tone} size={28} />
+        <Avatar
+          initials={sender.initials}
+          tone={sender.tone}
+          photoUrl={sender.photoUrl}
+          size={28}
+        />
         <div className="flex min-w-0 flex-col gap-0.5">
           <figcaption className="text-caption text-fg-tertiary">
             {t('meta', { name, time: formatClock(message.time) })}

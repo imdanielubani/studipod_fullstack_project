@@ -87,6 +87,7 @@ export function SearchResults({
                     <Avatar
                       initials={result.avatar.initials}
                       tone={result.avatar.tone}
+                      photoUrl={result.avatar.photoUrl}
                       size={isPalette ? 28 : 32}
                     />
                   ) : result.icon ? (

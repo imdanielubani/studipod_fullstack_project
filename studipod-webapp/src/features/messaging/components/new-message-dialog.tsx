@@ -52,6 +52,8 @@ type Option = {
   detail: string;
   initials: string;
   tone: AvatarTone;
+  /** The partner's profile photo; null for groups and people without one. */
+  photoUrl: string | null;
   isNewPartner: boolean;
   /** Their online dot, when both of you share it. */
   presence: PresenceState;
@@ -127,6 +129,7 @@ function partnersWithoutConversation(
       detail: [partner.profession, partner.city].filter(Boolean).join(' · '),
       initials: partner.initials,
       tone: 'blue',
+      photoUrl: partner.photoUrl,
       isNewPartner: false,
       ...partnerStatus(partner, words, now),
     }));
@@ -172,6 +175,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
         detail: [person.profession, person.city].filter(Boolean).join(' · '),
         initials: person.initials,
         tone: person.tone,
+        photoUrl: person.photoUrl ?? null,
         isNewPartner: conversation.isNewPartner,
         presence: presenceOf(conversation),
         status: presenceTextOf(conversation, presenceWords, now),
@@ -196,6 +200,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
             detail: t('members', { count: memberCountOf(conversation.group) }),
             initials: conversation.group.initials,
             tone: conversation.group.tone,
+            photoUrl: null,
             isNewPartner: false,
             presence: null,
             status: null,
@@ -256,6 +261,7 @@ function NewMessageForm({ titleId, conversations, isLive, onCancel, onStart }: F
           <PresenceAvatar
             initials={option.initials}
             tone={option.tone}
+            photoUrl={option.photoUrl}
             size={36}
             presence={option.presence}
           />

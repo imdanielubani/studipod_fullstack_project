@@ -57,6 +57,7 @@ export function GroupAvatars({
           key={id}
           initials={personOf(id).initials}
           tone={personOf(id).tone}
+          photoUrl={personOf(id).photoUrl}
           size={size}
           className="ring-2 ring-surface"
         />
@@ -145,6 +146,7 @@ function SampleGroupInfo({
         name: person.name,
         initials: person.initials,
         tone: person.tone,
+        photoUrl: person.photoUrl ?? null,
         badge: id === group.moderatorId ? t('moderator') : null,
       };
     }),
@@ -153,6 +155,7 @@ function SampleGroupInfo({
       name: myName,
       initials: myInitials,
       tone: 'brand' as const,
+      photoUrl: data.user?.photoUrl ?? null,
       badge: null,
       isMe: true,
     },
@@ -207,6 +210,7 @@ function LiveGroupInfo({
         name: member.fullName,
         initials: member.initials,
         tone: member.isMe ? ('brand' as const) : toneFor(member.id),
+        photoUrl: member.avatarUrl,
         badge: member.role === 'member' ? null : tg(`roles.${member.role}`),
         isMe: member.isMe,
       }))
@@ -240,6 +244,7 @@ type InfoMember = {
   name: string;
   initials: string;
   tone: AvatarTone;
+  photoUrl: string | null;
   badge: string | null;
   isMe?: boolean;
 };
@@ -318,7 +323,12 @@ function GroupInfoLayout({
           <ul className="flex enter-stagger flex-col gap-1">
             {members.map((member) => (
               <li key={member.id} className="flex min-h-11 items-center gap-3">
-                <Avatar initials={member.initials} tone={member.tone} size={32} />
+                <Avatar
+                  initials={member.initials}
+                  tone={member.tone}
+                  photoUrl={member.photoUrl}
+                  size={32}
+                />
                 <span className="min-w-0 flex-1 truncate text-body-md text-fg">{member.name}</span>
                 {member.isMe ? (
                   <span className="rounded-full bg-subtle px-2 py-0.5 text-caption font-medium text-fg-secondary">

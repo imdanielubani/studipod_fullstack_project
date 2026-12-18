@@ -106,6 +106,7 @@ export function toPerson(person: SessionPerson, timeZone?: string): Person {
     firstName: person.firstName,
     initials: person.initials,
     tone: toneFor(person.id),
+    photoUrl: person.avatarUrl,
     profession: person.profession ?? '',
     city: person.city ?? '',
     isSameTimezone: !person.timeZone || !mine || person.timeZone === mine,

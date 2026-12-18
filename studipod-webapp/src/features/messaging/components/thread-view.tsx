@@ -723,6 +723,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
             <PresenceAvatar
               initials={avatar.initials}
               tone={avatar.tone}
+              photoUrl={avatar.photoUrl}
               size={40}
               presence={presenceOf(conversation)}
             />
