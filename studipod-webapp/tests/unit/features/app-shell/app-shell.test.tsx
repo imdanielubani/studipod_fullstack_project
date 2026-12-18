@@ -282,6 +282,9 @@ describe('AppShell', () => {
     fireEvent.click(within(tabs).getByRole('button', { name: 'More' }));
     const sheet = screen.getByRole('dialog', { name: 'More' });
     expect(within(sheet).getByRole('link', { name: 'Exam directory' })).toBeTruthy();
+    expect(within(sheet).getByRole('link', { name: 'Account' }).getAttribute('href')).toBe(
+      '/profile',
+    );
     expect(within(sheet).getByRole('button', { name: 'Log out' })).toBeTruthy();
   });
 });

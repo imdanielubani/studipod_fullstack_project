@@ -53,6 +53,11 @@
         "any": "Partners at any level"
       }
     },
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "create": {
+      "label": "Create",
+      "post": "Create post",
+      "reel": "Create reel"
+    }
   }
 }

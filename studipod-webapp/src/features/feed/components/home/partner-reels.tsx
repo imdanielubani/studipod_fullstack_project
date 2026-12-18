@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFresh } from '../../lib/expiry';
 import { useFeedStore } from '../../lib/feed-store';
 import { partnerReelsHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
@@ -128,7 +129,10 @@ export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: 
   const seen = useFeedStore((state) => state.seenReels);
   const blocked = useFeedStore((state) => state.blocked);
   const muted = useFeedStore((state) => state.muted);
-  const reels = FEED_REELS.filter((reel) => !blocked[reel.authorId] && !muted[reel.authorId]);
+  // Reels leave this row 24 hours after they were posted.
+  const reels = FEED_REELS.filter(
+    (reel) => isFresh(reel) && !blocked[reel.authorId] && !muted[reel.authorId],
+  );
   const unseen = reels.filter((reel) => !seen[reel.id]);
   const ordered = [...unseen, ...reels.filter((reel) => seen[reel.id])];
 

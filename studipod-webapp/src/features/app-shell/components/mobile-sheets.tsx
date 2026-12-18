@@ -54,8 +54,8 @@ function LogOutRow({ label, onLogOut }: { label: string; onLogOut: () => void })
 type SheetProps = { open: boolean; onClose: () => void; onLogOut: () => void };
 
 /**
- * Phone "More" sheet (design "Mobile / More menu open"): six shortcuts, then Subscription,
- * Settings, Help and Log out. Slides up on the drawer curve (from Dialog).
+ * Phone "More" sheet (design "Mobile / More menu open"): six shortcuts, then Account (your
+ * profile), Subscription, Settings, Help and Log out. Slides up on the drawer curve (from Dialog).
  */
 export function MoreSheet({ open, onClose, onLogOut }: SheetProps) {
   const t = useTranslations('Shell');

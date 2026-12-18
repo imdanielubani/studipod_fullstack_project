@@ -370,31 +370,13 @@
 }
 
 /*
- * Staggered entrance for a group the candidate sees occasionally (a form, a step): each child
- * fades and rises 40ms after the previous one. Decorative only — never blocks interaction.
+ * Entrance for a group (a form, a step): all children rise 6px together, quickly. No fades and
+ * no one-after-another delays (simple motion only). Decorative; never blocks interaction.
  */
 @utility enter-stagger {
   /* Children with their own animation (a pop, a spinner) keep it. */
   & > :not([class*='animate-']) {
     animation: var(--animate-enter);
-  }
-  & > :nth-child(2) {
-    animation-delay: 40ms;
-  }
-  & > :nth-child(3) {
-    animation-delay: 80ms;
-  }
-  & > :nth-child(4) {
-    animation-delay: 120ms;
-  }
-  & > :nth-child(5) {
-    animation-delay: 160ms;
-  }
-  & > :nth-child(6) {
-    animation-delay: 200ms;
-  }
-  & > :nth-child(n + 7) {
-    animation-delay: 240ms;
   }
 }
 

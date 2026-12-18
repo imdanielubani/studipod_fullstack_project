@@ -7,6 +7,7 @@ import {
   PARTNER_REEL_EXTRAS,
   REEL_MORE_COMMENTS,
 } from '../../lib/sample-feed';
+import { isFresh } from '../../lib/expiry';
 import type { FeedComment, FeedPerson, FeedPost, FeedReel } from '../../lib/types';
 
 /**
@@ -40,6 +41,8 @@ export type ReelHiding = {
 };
 
 export function isReelVisible(reel: FeedReel, hiding: ReelHiding): boolean {
+  // Reels leave the Reels page and partner reels 24 hours after they were posted.
+  if (!isFresh(reel)) return false;
   return !(
     hiding.notInterested[reel.id] ||
     hiding.reported[reel.id] ||

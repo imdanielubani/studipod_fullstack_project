@@ -64,6 +64,13 @@ describe('Account (your profile)', () => {
     });
   });
 
+  it('creates a post or a reel from the +', () => {
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Create' })[0]!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Create reel' }));
+    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+  });
+
   it('switches between Posts, Saved and About', () => {
     renderPage();
     const tabs = screen.getByRole('tablist', { name: 'Profile sections' });

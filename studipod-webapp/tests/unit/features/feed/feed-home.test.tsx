@@ -16,6 +16,7 @@ import {
   postingStateOf,
 } from '@/features/feed/components/home/feed-preview';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
+import { isFresh } from '@/features/feed/lib/expiry';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { FEED_POSTS, MY_POSTS } from '@/features/feed/lib/sample-feed';
 import { kindOf, matchesFilter } from '@/features/notifications/lib/notification-kinds';
@@ -101,7 +102,15 @@ describe('feed order', () => {
 
   it('never shows the same post twice', () => {
     const posts = visibleFeedPosts([FEED_POSTS[0]!], FEED_POSTS, NO_FILTERS);
-    expect(posts).toHaveLength(FEED_POSTS.length);
+    expect(new Set(posts.map((post) => post.id)).size).toBe(posts.length);
+    expect(posts).toHaveLength(FEED_POSTS.filter((post) => isFresh(post)).length);
+  });
+
+  it('leaves out posts more than 24 hours old', () => {
+    const old = { ...FEED_POSTS[0]!, id: 'old', ago: '1 day ago' };
+    const fresh = { ...FEED_POSTS[0]!, id: 'fresh', ago: '23 hours ago' };
+    const ids = visibleFeedPosts([], [old, fresh], NO_FILTERS).map((post) => post.id);
+    expect(ids).toEqual(['fresh']);
   });
 });
 

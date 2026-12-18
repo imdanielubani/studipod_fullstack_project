@@ -15,6 +15,7 @@ import { ME_ID } from '@/features/feed/lib/sample-feed';
 import { EDIT_FROM_PROFILE_HREF } from '@/features/settings/hooks/use-return-to-profile';
 import { cn } from '@/lib/utilities/cn';
 
+import { CreateButton } from './create-button';
 import type { OwnProfile } from './use-own-profile-view';
 
 const FOCUS = 'focus-visible:shadow-focus focus-visible:outline-none';
@@ -127,6 +128,7 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
               <ShellIcon name="settings" size={16} />
               {t('settings')}
             </Link>
+            <CreateButton className={cn(BUTTON, 'w-9 px-0')} />
           </div>
           <ProfileStats {...stats} />
           <div className="flex flex-col gap-1">
@@ -148,7 +150,7 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
           <h1 className="text-body-md font-medium text-fg">{profile.name}</h1>
           <Details profile={profile} />
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5">
           <Link href={EDIT_FROM_PROFILE_HREF} className={cn(BUTTON, PHONE_BUTTON)}>
             {t('editProfile')}
           </Link>
@@ -159,6 +161,7 @@ export function ProfileHeader({ profile, onOpenList }: ProfileHeaderProps) {
           >
             {t('shareProfile')}
           </button>
+          <CreateButton className={cn(BUTTON, PHONE_BUTTON, 'w-[34px] px-0')} />
         </div>
       </div>
     </header>

@@ -96,6 +96,8 @@ export type FeedPost = {
   audience: Audience;
   /** "2 hours ago". */
   ago: string;
+  /** When it was posted, when known exactly (posts made in this visit). */
+  postedAt?: string;
   likeCount: number;
   /** You liked it before this visit (the count already includes your like). */
   isLikedByYou?: boolean;
@@ -123,6 +125,8 @@ export type FeedReel = {
   shareCount: number;
   comments: readonly FeedComment[];
   ago: string;
+  /** When it was posted, when known exactly (reels made in this visit). */
+  postedAt?: string;
   /** Not watched yet: the blue outline in the Partner reels row. */
   isNew: boolean;
 };

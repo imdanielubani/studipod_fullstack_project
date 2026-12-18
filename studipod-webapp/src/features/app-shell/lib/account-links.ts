@@ -23,8 +23,9 @@ export const USER_SHEET_LINKS: readonly AccountLink[] = USER_MENU_LINKS.filter(
   (link) => link.id !== 'help',
 );
 
-/** Rows under the shortcuts in the phone "More" sheet. Log out follows. */
+/** Rows under the shortcuts in the phone "More" sheet: Account (your profile) first. Log out follows. */
 export const MORE_SHEET_LINKS: readonly AccountLink[] = [
+  { id: 'profile', href: SHELL_ROUTES.profile, icon: 'user' },
   { id: 'subscription', href: SHELL_ROUTES.subscription, icon: 'card' },
   { id: 'settings', href: SHELL_ROUTES.settings, icon: 'settings' },
   { id: 'help', href: SHELL_ROUTES.help, icon: 'help' },

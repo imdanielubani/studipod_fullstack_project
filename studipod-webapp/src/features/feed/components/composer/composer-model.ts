@@ -242,6 +242,7 @@ export function buildPost(fields: PostFields): FeedPost {
     audience: fields.audience.audience,
     exams: fields.audience.audience === 'exam' ? fields.audience.exams : undefined,
     ago: 'Just now',
+    postedAt: new Date().toISOString(),
     likeCount: 0,
     commentCount: 0,
     shareCount: 0,

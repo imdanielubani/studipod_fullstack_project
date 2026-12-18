@@ -1,4 +1,5 @@
 import { FEED_PHOTOS, MY_POSTS, ME_ID } from '../../lib/sample-feed';
+import { isFresh } from '../../lib/expiry';
 import type { FeedPost } from '../../lib/types';
 
 /**
@@ -177,6 +178,8 @@ export function visibleFeedPosts(
     if (seen.has(post.id)) return false;
     seen.add(post.id);
     if (filters.deleted[post.id] || filters.notInterested[post.id]) return false;
+    // Posts and reels leave the Feed 24 hours after they were posted.
+    if (!isFresh(post)) return false;
     return !filters.muted[post.authorId] && !filters.blocked[post.authorId];
   });
 }
