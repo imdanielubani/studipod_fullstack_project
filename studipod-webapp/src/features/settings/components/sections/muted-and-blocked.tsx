@@ -5,7 +5,9 @@ import { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
+import { isFeedLive } from '@/features/feed/api';
 import { FeedAvatar } from '@/features/feed/components/feed-avatar';
+import { useMutedPeopleQuery } from '@/features/feed/hooks/use-feed-queries';
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { findFeedPerson } from '@/features/feed/lib/sample-feed';
 import type { FeedPerson } from '@/features/feed/lib/types';
@@ -19,11 +21,21 @@ const ROW = 'flex items-center gap-3';
 
 type MutedEntry = { person: FeedPerson; mutedOn: string | null };
 
-/** Sample mutes first, then people muted in the Feed during this visit ("Muted today"). */
+/**
+ * With the API: everyone you muted, newest first, leaving the list as soon as you unmute.
+ * Without it: sample mutes first, then people muted in the Feed during this visit.
+ */
 function useMutedPeople(isEmptyPreview: boolean): readonly MutedEntry[] {
+  const isLive = isFeedLive();
   const sample = useSampleMutes((state) => state.mutes);
   const feedMuted = useFeedStore((state) => state.muted);
+  const live = useMutedPeopleQuery(isLive && !isEmptyPreview);
   if (isEmptyPreview) return [];
+  if (isLive) {
+    return (live.data ?? [])
+      .filter((entry) => feedMuted[entry.person.id])
+      .map((entry) => ({ person: entry.person, mutedOn: entry.mutedAt }));
+  }
   const sampleIds = new Set(sample.map((entry) => entry.personId));
   const fromFeed = Object.keys(feedMuted)
     .filter((id) => !sampleIds.has(id))
@@ -129,8 +141,9 @@ function FeedBlockedRows({ people }: { people: readonly FeedPerson[] }) {
  */
 export function MutedAndBlocked({ preview }: { preview: SettingsPreview }) {
   const feedBlocked = useFeedStore((state) => state.blocked);
+  // With the API, Blocked users already lists everyone blocked from the Feed too.
   const people =
-    preview === 'empty'
+    preview === 'empty' || isFeedLive()
       ? []
       : Object.keys(feedBlocked).flatMap((id) => {
           const person = findFeedPerson(id);

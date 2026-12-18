@@ -1,10 +1,17 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
+import { notify } from '@/components/ui/toast';
+import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
+import { getFeedApi, isFeedLive } from '../../api';
+import { peopleInComments, toComment } from '../../api/adapt';
+import { feedKeys } from '../../hooks/use-feed-queries';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedReel } from '../../lib/types';
@@ -12,6 +19,7 @@ import { FeedAvatar } from '../feed-avatar';
 import { insertAtCursor, QuickEmojiRow } from '../quick-emoji-row';
 import { ON_DARK_FOCUS } from './reel-controls';
 import { replyKey } from './reel-data';
+import type { FeedComment } from '../../lib/types';
 
 /** Who a reply goes to: always a comment at the top of a thread. */
 export type ReplyTarget = { commentId: string; name: string };
@@ -58,15 +66,46 @@ export function ReelCommentInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const addComment = useFeedStore((state) => state.addComment);
+  const queryClient = useQueryClient();
+  const [isSending, setIsSending] = useState(false);
   const author = feedPerson(reel.authorId);
-  const canPost = text.trim().length > 0;
+  const canPost = text.trim().length > 0 && !isSending;
   const placeholder = replyTarget
     ? t('replyTo', { name: replyTarget.name })
     : t('addCommentFor', { name: author.name });
 
+  /** With the API: sent, then shown in place straight away while the list reloads. */
+  const sendLive = async (body: string) => {
+    setIsSending(true);
+    try {
+      const view = await getFeedApi().addComment(reel.id, body, replyTarget?.commentId);
+      const cache = useFeedCache.getState();
+      cache.remember({ people: peopleInComments([view]) });
+      cache.setComments(
+        reel.id,
+        withComment(cache.comments[reel.id] ?? [], toComment(view), replyTarget?.commentId),
+      );
+      setText('');
+      onPosted();
+      void queryClient.invalidateQueries({ queryKey: feedKeys.comments(reel.id) });
+    } catch (error: unknown) {
+      const message =
+        isApiError(error) && error.status > 0 && error.status < 500
+          ? error.message
+          : t('postFailed');
+      notify.error({ title: message, phoneText: message, dismissLabel: t('dismiss') });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canPost) return;
+    if (isFeedLive()) {
+      void sendLive(text.trim());
+      return;
+    }
     const targetId = replyTarget ? replyKey(reel.id, replyTarget.commentId) : reel.id;
     addComment(targetId, {
       id: `${targetId}-mine-${Date.now()}`,
@@ -132,6 +171,15 @@ export function ReelCommentInput({
     </form>
   );
 
+  if (reel.areCommentsOff) {
+    return (
+      <p
+        className={cn('text-body-sm', isOnDark ? 'text-white/75' : 'text-fg-secondary', className)}
+      >
+        {t('off')}
+      </p>
+    );
+  }
   if (!hasQuickEmoji) return form;
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -139,5 +187,17 @@ export function ReelCommentInput({
       <QuickEmojiRow onPick={addEmoji} className="lg:hidden" />
       {form}
     </div>
+  );
+}
+
+/** The list with a new comment added: at the end, or under the comment it answers. */
+export function withComment(
+  list: readonly FeedComment[],
+  comment: FeedComment,
+  parentId: string | undefined,
+): readonly FeedComment[] {
+  if (!parentId) return [...list, comment];
+  return list.map((entry) =>
+    entry.id === parentId ? { ...entry, replies: [...(entry.replies ?? []), comment] } : entry,
   );
 }

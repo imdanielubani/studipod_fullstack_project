@@ -48,6 +48,11 @@ export const NOTIFICATION_TYPES = [
   'session.partner-waiting',
   'partner.request-expiring',
   'message.reaction',
+  // Feed activity: likes, comments and replies on your posts, reels and comments. They open
+  // the post (`/feed/posts/<id>`) or the reel (`/feed/reels?reel=<id>`).
+  'feed.like',
+  'feed.comment',
+  'feed.reply',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -95,6 +100,8 @@ export const PREFERENCE_GROUPS = [
   'account',
   /** New people on your exam, new exams, the weekly summary and exam requests. */
   'updates',
+  /** Likes, comments and replies on your posts, reels and comments (in-app and push). */
+  'feed',
 ] as const;
 export type PreferenceGroup = (typeof PREFERENCE_GROUPS)[number];
 

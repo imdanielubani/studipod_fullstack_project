@@ -1,8 +1,9 @@
+import { useFeedCache } from './feed-cache';
 import type { FeedCollection, FeedComment, FeedPerson, FeedPost, FeedReel } from './types';
 
 /**
- * Sample Feed content (design 20B · Feed). The Feed is not connected to the API yet, so
- * these people, posts and reels are what every Feed screen shows. Nothing is fetched or sent.
+ * Sample Feed content (design 20B · Feed), for development and tests without the API. With
+ * the API, the lookups below answer from what the Feed loaded (feed-cache) first.
  */
 
 const PHOTOS = {
@@ -311,15 +312,29 @@ export const FEED_PEOPLE: readonly FeedPerson[] = [
 
 const PEOPLE_BY_ID = new Map(FEED_PEOPLE.map((entry) => [entry.id, entry]));
 
-/** The person with this id; sample ids are fixed, so a missing one is a programming error. */
+/** Someone the Feed hasn't loaded yet: shown by initials until their details arrive. */
+function unknownPerson(id: string): FeedPerson {
+  return person({
+    id,
+    name: 'StudiPod member',
+    initials: 'SM',
+    tone: 'slate',
+    profession: '',
+    exam: '',
+    bio: '',
+    location: '',
+    joined: '',
+    relationship: 'none',
+  });
+}
+
+/** The person with this id: as loaded from the API, else the sample's. */
 export function feedPerson(id: string): FeedPerson {
-  const found = PEOPLE_BY_ID.get(id);
-  if (!found) throw new Error(`Unknown Feed person: ${id}`);
-  return found;
+  return findFeedPerson(id) ?? unknownPerson(id);
 }
 
 export function findFeedPerson(id: string): FeedPerson | undefined {
-  return PEOPLE_BY_ID.get(id);
+  return useFeedCache.getState().people[id] ?? PEOPLE_BY_ID.get(id);
 }
 
 const comment = (
@@ -766,7 +781,10 @@ export function postsBy(authorId: string): readonly FeedPost[] {
 }
 
 export function findPost(id: string): FeedPost | undefined {
-  return [...MY_POSTS, ...FEED_POSTS, ...PROFILE_POSTS].find((post) => post.id === id);
+  return (
+    useFeedCache.getState().posts[id] ??
+    [...MY_POSTS, ...FEED_POSTS, ...PROFILE_POSTS].find((post) => post.id === id)
+  );
 }
 
 /** Your own reel: first in Partner reels, as "Your reel". */

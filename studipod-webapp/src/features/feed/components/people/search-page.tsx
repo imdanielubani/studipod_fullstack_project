@@ -8,6 +8,7 @@ import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
 import {
@@ -19,6 +20,7 @@ import {
 } from './people-logic';
 import { RecentSearches } from './search-recent';
 import { NoResults, SearchResultsPanel } from './search-results';
+import { useLivePeopleSearch } from './use-live-people';
 
 type FeedSearchProps = { initialQuery: string; initialTab: SearchTab };
 
@@ -50,9 +52,20 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
   const blocked = useFeedStore((state) => state.blocked);
   const hidden = useFeedStore((state) => state.hidden);
   const deleted = useFeedStore((state) => state.deleted);
+  const isLive = isFeedLive();
+  const live = useLivePeopleSearch(query, isLive);
+  const sampleResults = useMemo(
+    () => (isLive ? null : searchFeed({ query, myPosts, blocked, hidden, deleted })),
+    [isLive, query, myPosts, blocked, hidden, deleted],
+  );
   const results = useMemo(
-    () => searchFeed({ query, myPosts, blocked, hidden, deleted }),
-    [query, myPosts, blocked, hidden, deleted],
+    () =>
+      sampleResults ?? {
+        people: live.people,
+        posts: live.posts,
+        postAuthorIds: new Set<string>(),
+      },
+    [sampleResults, live.people, live.posts],
   );
   const hasQuery = query.trim().length > 0;
   const hasResults = results.people.length > 0 || results.posts.length > 0;
@@ -101,6 +114,12 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
               onSeeAllPeople={() => change(query, 'people')}
               onOpenResult={() => addRecentSearch(query)}
             />
+          ) : isLive && live.isError ? (
+            <LiveSearchError onRetry={live.retry} />
+          ) : isLive && live.isLoading ? (
+            <p role="status" className="py-10 text-center text-body-sm text-fg-secondary">
+              {t('searching')}
+            </p>
           ) : (
             <NoResults query={query} onSearch={searchFor} />
           )}
@@ -108,6 +127,27 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
       ) : (
         <RecentSearches onSearch={searchFor} />
       )}
+    </div>
+  );
+}
+
+/** People couldn't be looked up (the API didn't answer), with Try again. */
+function LiveSearchError({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('Feed.Search');
+  return (
+    <div
+      role="alert"
+      className="flex animate-enter flex-col items-center gap-2 px-6 py-10 text-center"
+    >
+      <p className="text-body-md font-semibold text-fg">{t('errorTitle')}</p>
+      <p className="text-body-sm text-fg-secondary">{t('errorBody')}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-1 h-9 cursor-pointer rounded-lg border border-line bg-surface px-4 text-body-md font-medium text-fg transition-[background-color,transform] duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none"
+      >
+        {t('tryAgain')}
+      </button>
     </div>
   );
 }

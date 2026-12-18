@@ -7,6 +7,8 @@ import { ShellIcon } from '@/components/ui/icon';
 import { useFloatAboveKeyboard, type VisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedComment, FeedPost } from '../../lib/types';
@@ -15,6 +17,8 @@ import { useSheetDrag } from '../use-sheet-drag';
 import { useVisibleComments } from './post-card';
 import { CommentComposer, type ReplyTarget } from './comment-composer';
 import { CommentItem } from './comment-item';
+import { FeedSpinner } from '../home/feed-end';
+import { useLiveComments, useLivePendingCount } from './live-comments';
 import { commentKey } from './post-lookup';
 
 type CommentsPanelProps = {
@@ -42,7 +46,9 @@ type CommentsPanelProps = {
 
 /** Top-level comments as you see them: yours added, deleted, reported or blocked ones gone. */
 export function useThreadComments(post: FeedPost): FeedComment[] {
-  const visible = useVisibleComments(post.id, post.comments);
+  // With the API, every comment loaded for the panel (the post itself has only the first few).
+  const loaded = useFeedCache((state) => state.comments[post.id]);
+  const visible = useVisibleComments(post.id, loaded ?? post.comments);
   const reported = useFeedStore((state) => state.reported);
   const blocked = useFeedStore((state) => state.blocked);
   return visible.filter(
@@ -54,7 +60,11 @@ export function useThreadComments(post: FeedPost): FeedComment[] {
 export function useCommentCount(post: FeedPost): number {
   const added = useFeedStore((state) => state.addedComments);
   const deleted = useFeedStore((state) => state.deletedComments);
+  const pending = useLivePendingCount(post.id);
+  // With the API the post's own count is kept up to date as you comment and delete.
+  const live = useFeedCache((state) => state.posts[post.id]);
   if (post.areCommentsOff) return 0;
+  if (isFeedLive()) return (live ?? post).commentCount + pending;
   const yours = Object.entries(added)
     .filter(([key]) => key === post.id || key.startsWith(`${post.id}#replies#`))
     .flatMap(([, list]) => list)
@@ -98,6 +108,7 @@ export function CommentsPanel({
   const t = useTranslations('Feed.Comments');
   const comments = useThreadComments(post);
   const count = useCommentCount(post);
+  const { isLoading } = useLiveComments(post.areCommentsOff ? '' : post.id);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [justPosted, setJustPosted] = useState<ReadonlySet<string>>(new Set());
   const author = feedPerson(post.authorId);
@@ -115,6 +126,8 @@ export function CommentsPanel({
   let body;
   if (post.areCommentsOff) {
     body = <PanelState title={t('offTitle')} body={isMine ? t('offBodyYours') : t('offBody')} />;
+  } else if (isLoading && comments.length === 0) {
+    body = <FeedSpinner label={t('loading')} className="flex-1" />;
   } else if (comments.length === 0) {
     body = <PanelState title={t('emptyTitle')} body={t('emptyBody')} />;
   } else {

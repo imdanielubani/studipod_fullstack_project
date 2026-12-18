@@ -3,11 +3,12 @@
 import { useTranslations } from 'next-intl';
 
 import { joinExams, summariseAudience, type AudienceChoice } from './composer-model';
+import { useMyExamNames } from './composer-exams';
 
 /** The words for who sees a post: the pill, the footer line and the "Post shared" toast. */
 export function useAudienceCopy(choice: AudienceChoice) {
   const t = useTranslations('Feed.Composer');
-  const summary = summariseAudience(choice);
+  const summary = summariseAudience(choice, useMyExamNames());
   switch (summary.type) {
     case 'oneExam':
       return {

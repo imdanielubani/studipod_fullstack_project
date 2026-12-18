@@ -9,6 +9,7 @@ import {
   REEL_STATES,
   type ComposerState,
 } from './composer-states';
+import { usePostingStatus } from './composer-exams';
 import { ComposerPreviewOpener } from './composer-preview';
 import { PostComposer } from './post-composer';
 import { ReelComposer } from './reel-composer';
@@ -66,15 +67,26 @@ type ContentProps = {
   onClosed: () => void;
 };
 
+/**
+ * Why a new post or reel can't be started, with the API: email not confirmed, or posting
+ * paused. Editing your own post is always allowed.
+ */
+function useLiveBlock(isNew: boolean): 'verifyEmail' | 'cantPost' | null {
+  const status = usePostingStatus();
+  if (!isNew || !status || status.canPost) return null;
+  return status.reason === 'emailNotVerified' ? 'verifyEmail' : 'cantPost';
+}
+
 function ComposerContent({ overlay, open, onClose, onClosed }: ContentProps) {
   const preview: ComposerState | undefined = isComposerState(overlay.preview)
     ? overlay.preview
     : undefined;
-  if (preview && BLOCKED_STATES.includes(preview)) {
+  const liveBlock = useLiveBlock(!overlay.editPostId);
+  if (liveBlock || (preview && BLOCKED_STATES.includes(preview))) {
     return (
       <BlockedDialog
         open={open}
-        reason={preview === 'verifyEmail' ? 'verifyEmail' : 'cantPost'}
+        reason={liveBlock ?? (preview === 'verifyEmail' ? 'verifyEmail' : 'cantPost')}
         onClose={onClose}
         onClosed={onClosed}
       />

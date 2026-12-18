@@ -69,7 +69,12 @@ export function ReelComment({
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const deleteComment = useFeedStore((state) => state.deleteComment);
   const open = useFeedUi((state) => state.open);
-  const { isLiked, count } = likeState(likes, likeKey, comment.likeCount);
+  const { isLiked, count } = likeState(
+    likes,
+    likeKey,
+    comment.likeCount,
+    comment.isLikedByYou ?? false,
+  );
   const [presses, setPresses] = useState(0);
   const isYours = comment.authorId === ME_ID;
   const toasts = useSafetyToasts();
@@ -82,10 +87,12 @@ export function ReelComment({
   const onReport = () =>
     open({ kind: 'report', target: { type: 'comment', id: comment.id, parentId: reelId } });
 
+  // Yours to delete; on your own reel you can delete others' comments too (the API says so).
   const menuItems: readonly CommentMenuItem[] = isYours
     ? [{ label: t('delete'), isDanger: true, onSelect: onDelete }]
     : [
         { label: t('copyText'), onSelect: onCopy },
+        ...(comment.canDelete ? [{ label: t('delete'), isDanger: true, onSelect: onDelete }] : []),
         { label: t('report'), isDanger: true, onSelect: onReport },
       ];
 

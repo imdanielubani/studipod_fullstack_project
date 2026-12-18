@@ -14,7 +14,7 @@ import { isOtherButton, VIEWER_CONTENT } from '../backdrop-close';
 import { ON_DARK_FOCUS, SoundButton } from '../reels/reel-controls';
 import { CommentComposer } from './comment-composer';
 import { CommentsPanel, useCommentCount } from './comments-panel';
-import { PostMedia } from './post-media';
+import { isRemoteMedia, PostMedia } from './post-media';
 import { AuthorBlock, CloseButton, ViewerRail } from './viewer-parts';
 import {
   closeForNavigation,
@@ -266,8 +266,9 @@ function CommentsPreview({ post, onClose }: { post: FeedPost; onClose: () => voi
             ON_DARK_FOCUS,
           )}
         >
-          {cover ? (
+          {cover?.src ? (
             <Image
+              unoptimized={isRemoteMedia(cover.src)}
               src={cover.src}
               alt=""
               fill

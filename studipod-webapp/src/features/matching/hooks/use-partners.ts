@@ -10,7 +10,11 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
+import { screenId } from '@/features/feed/api/adapt';
+import { useFeedStore } from '@/features/feed/lib/feed-store';
+import { onFeedBlockSynced } from '@/features/feed/lib/feed-sync';
 import { useRealtime, useRealtimeRestored } from '@/lib/realtime';
 
 import {
@@ -41,6 +45,20 @@ export const partnersKeys = {
 
 const STALE_MS = 30_000;
 const api = () => loadPartnersApi();
+/** The Feed's queries (feedKeys.all): their posts come back or go once a block changes. */
+const FEED_KEY = ['feed'] as const;
+
+/**
+ * A block or unblock made here shows in the Feed at once: their posts, comments and
+ * profile follow the new choice without a reload.
+ */
+function useTellFeedAboutBlock() {
+  const queryClient = useQueryClient();
+  return (userId: string, isBlocked: boolean) => {
+    useFeedStore.getState().learn({ blocked: { [screenId(userId)]: isBlocked } });
+    void queryClient.invalidateQueries({ queryKey: FEED_KEY });
+  };
+}
 
 /** Exams, filter options, the rules from the admin dashboard and this week's allowance. */
 export function usePartnersOverview() {
@@ -130,10 +148,21 @@ export function usePartnersList() {
 }
 
 export function useBlockedUsers() {
+  const queryClient = useQueryClient();
+  // Blocks and unblocks made in the Feed while this list is open.
+  useEffect(
+    () =>
+      onFeedBlockSynced(
+        () => void queryClient.invalidateQueries({ queryKey: partnersKeys.blocks }),
+      ),
+    [queryClient],
+  );
   return useQuery({
     queryKey: partnersKeys.blocks,
     queryFn: async () => (await api()).listBlocks(),
     staleTime: STALE_MS,
+    // Opened after a block in the Feed: always the list as it is now.
+    refetchOnMount: 'always',
     retry: 1,
   });
 }
@@ -278,6 +307,7 @@ export function useRemovePartner() {
 /** Block: they leave My partners, Requests and Discover at once. */
 export function useBlockUser() {
   const { edit, rollback, refresh } = useOptimistic();
+  const tellFeed = useTellFeedAboutBlock();
   return useMutation({
     mutationFn: async ({ userId, source }: { userId: string; source: BlockSource }) =>
       (await api()).block(userId, source),
@@ -285,6 +315,7 @@ export function useBlockUser() {
       await edit(partnersKeys.list, withoutPartner(userId)),
       await edit(partnersKeys.requests, withoutRequestsWith(userId)),
     ],
+    onSuccess: (_result, { userId }) => tellFeed(userId, true),
     onError: (_error, _input, saved) => rollback(saved),
     onSettled: refresh,
   });
@@ -292,6 +323,7 @@ export function useBlockUser() {
 
 export function useUnblockUser() {
   const { edit, rollback, refresh } = useOptimistic();
+  const tellFeed = useTellFeedAboutBlock();
   return useMutation({
     mutationFn: async (userId: string) => (await api()).unblock(userId),
     onMutate: async (userId) => [
@@ -299,6 +331,7 @@ export function useUnblockUser() {
         list.filter((entry) => entry.userId !== userId),
       ),
     ],
+    onSuccess: (_result, userId) => tellFeed(userId, false),
     onError: (_error, _id, saved) => rollback(saved),
     onSettled: refresh,
   });
@@ -306,8 +339,12 @@ export function useUnblockUser() {
 
 export function useReportUser() {
   const { edit, rollback, refresh } = useOptimistic();
+  const tellFeed = useTellFeedAboutBlock();
   return useMutation({
     mutationFn: async (input: NewReport) => (await api()).report(input),
+    onSuccess: (_result, input) => {
+      if (input.alsoBlock) tellFeed(input.userId, true);
+    },
     onMutate: async (input) =>
       input.alsoBlock
         ? [

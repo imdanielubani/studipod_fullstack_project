@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { Bone } from '@/features/app-shell/components/page-states';
 import { cn } from '@/lib/utilities/cn';
 
 import { likeState, useFeedStore } from '../../lib/feed-store';
@@ -40,11 +41,15 @@ function TileStats({ likes, comments }: { likes: number; comments: number }) {
 }
 
 function TileImage({ src, alt }: { src: string; alt: string }) {
+  // A video with no still yet: the grey square stays.
+  if (!src) return null;
   return (
     <Image
       src={src}
       alt={alt}
       fill
+      // API photos are short-lived signed links: shown as they are, not through the optimiser.
+      unoptimized={/^https?:/.test(src)}
       sizes="(min-width: 1280px) 312px, 33vw"
       className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
     />
@@ -62,6 +67,22 @@ function TileMark({ isVideo, isMultiple }: { isVideo: boolean; isMultiple: boole
   );
 }
 
+/** Your own posts that aren't live: a small label in the corner ("In review", "Removed"). */
+function TileStatus({ status }: { status: FeedPost['status'] }) {
+  const t = useTranslations('Feed.PersonProfile.tile');
+  if (!status || status === 'live') return null;
+  return (
+    <span
+      className={cn(
+        'absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium md:bottom-2 md:left-2',
+        status === 'inReview' ? 'bg-warning-bg text-warning-fg' : 'bg-danger-bg text-danger-fg',
+      )}
+    >
+      {t(status)}
+    </span>
+  );
+}
+
 /** One square of a profile grid (design "Profile/Tile"): cropped photo, marks, hover numbers. */
 function PostTile({ post, sequence }: { post: FeedPost; sequence: readonly string[] }) {
   const t = useTranslations('Feed.PersonProfile.tile');
@@ -69,8 +90,7 @@ function PostTile({ post, sequence }: { post: FeedPost; sequence: readonly strin
   const open = useFeedUi((state) => state.open);
   const { count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
   const first = post.media[0];
-  if (!first) return null;
-  const src = first.kind === 'photo' ? first.src : first.poster;
+  const src = !first ? '' : first.kind === 'photo' ? first.src : first.poster;
   return (
     <button
       type="button"
@@ -78,8 +98,16 @@ function PostTile({ post, sequence }: { post: FeedPost; sequence: readonly strin
       onClick={() => open({ kind: 'viewer', postId: post.id, fromProfile: true, sequence })}
       className={TILE}
     >
-      <TileImage src={src} alt={first.alt} />
-      <TileMark isVideo={first.kind === 'video'} isMultiple={post.media.length > 1} />
+      {first ? (
+        <TileImage src={src} alt={first.alt} />
+      ) : (
+        // Words only: the start of the caption on the grey square.
+        <span className="absolute inset-0 line-clamp-6 p-2.5 text-left text-caption text-fg md:p-4 md:text-body-sm">
+          {post.caption}
+        </span>
+      )}
+      <TileMark isVideo={first?.kind === 'video'} isMultiple={post.media.length > 1} />
+      <TileStatus status={post.status} />
       <TileStats likes={count} comments={post.commentCount} />
     </button>
   );
@@ -118,6 +146,66 @@ export function PostGrid({ items, label }: { items: readonly GridItem[]; label: 
         </li>
       ))}
     </ul>
+  );
+}
+
+type GridFooterProps = {
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  isError: boolean;
+  onMore: () => void;
+  onRetry: () => void;
+};
+
+/** Under a grid that loads a page at a time: Show more, or Try again when a page failed. */
+export function GridFooter({ hasMore, isLoadingMore, isError, onMore, onRetry }: GridFooterProps) {
+  const t = useTranslations('Feed.PersonProfile');
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="flex animate-enter flex-col items-center gap-2 px-6 py-8 text-center"
+      >
+        <p className="text-body-md font-semibold text-fg">{t('gridErrorTitle')}</p>
+        <p className="text-body-sm text-fg-secondary">{t('gridErrorBody')}</p>
+        <button type="button" onClick={onRetry} className={FOOTER_BUTTON}>
+          {t('tryAgain')}
+        </button>
+      </div>
+    );
+  }
+  if (!hasMore && !isLoadingMore) return null;
+  return (
+    <div className="flex justify-center py-5">
+      <button
+        type="button"
+        onClick={onMore}
+        disabled={isLoadingMore}
+        aria-busy={isLoadingMore}
+        className={FOOTER_BUTTON}
+      >
+        {isLoadingMore ? t('loadingMore') : t('showMore')}
+      </button>
+    </div>
+  );
+}
+
+const FOOTER_BUTTON = cn(
+  'h-9 cursor-pointer rounded-lg border border-line bg-surface px-4 text-body-md font-medium text-fg',
+  'transition-[background-color,transform] duration-150 ease-out hover:bg-subtle active:scale-[0.97] disabled:cursor-default disabled:text-fg-secondary',
+  'focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none motion-reduce:active:scale-100',
+);
+
+/** The loading grid under a header that has arrived: two rows of grey squares. */
+export function GridSkeleton() {
+  const t = useTranslations('Feed.PersonProfile.states');
+  return (
+    <div role="status" aria-busy="true" className="grid grid-cols-3 gap-[3px] md:gap-1">
+      <span className="sr-only">{t('loading')}</span>
+      {Array.from({ length: 6 }, (_, index) => (
+        <Bone key={index} className="aspect-square w-full rounded-none" />
+      ))}
+    </div>
   );
 }
 

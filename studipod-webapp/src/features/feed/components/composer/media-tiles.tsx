@@ -65,7 +65,7 @@ type MediaTileProps = {
   index: number;
   total: number;
   onOpen: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   onMove: (to: number) => void;
   onDragStartTile: () => void;
   onDropTile: () => void;
@@ -162,14 +162,16 @@ export function MediaTile({
           className="pointer-events-none absolute inset-0 rounded-lg border-2 border-danger"
         />
       ) : null}
-      <button
-        type="button"
-        aria-label={t('remove', { kind: item.kind, index: number })}
-        onClick={onRemove}
-        className="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-full bg-black/75 text-white transition-transform duration-150 ease-out hover:scale-105 focus-visible:shadow-focus focus-visible:outline-none active:scale-95"
-      >
-        <ShellIcon name="x" size={12} />
-      </button>
+      {onRemove ? (
+        <button
+          type="button"
+          aria-label={t('remove', { kind: item.kind, index: number })}
+          onClick={onRemove}
+          className="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-full bg-black/75 text-white transition-transform duration-150 ease-out hover:scale-105 focus-visible:shadow-focus focus-visible:outline-none active:scale-95"
+        >
+          <ShellIcon name="x" size={12} />
+        </button>
+      ) : null}
     </li>
   );
 }

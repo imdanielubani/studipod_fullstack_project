@@ -13,7 +13,8 @@ import { CommentsPanel, useCommentCount } from './comments-panel';
 import { openFresh } from './overlay-return';
 import { LikedByLine, PostHeader } from './post-card';
 import { ActionButton, LikeButton } from './post-actions';
-import { useFeedPost } from './post-lookup';
+import { useFeedPost, useFeedPostState } from './post-lookup';
+import { FeedSpinner } from '../home/feed-end';
 import { PostMedia } from './post-media';
 import { PostUnavailable } from './post-unavailable';
 
@@ -106,12 +107,17 @@ function PostDetail({ post }: { post: FeedPost }) {
 export function PostPage({ postId }: { postId: string }) {
   const t = useTranslations('Feed.Viewer');
   const post = useFeedPost(postId);
+  const loadState = useFeedPostState(postId);
   const isBlocked = useFeedStore((state) => (post ? !!state.blocked[post.authorId] : false));
   usePhonePageHeader({ title: t('pageTitle'), backHref: FEED_ROUTES.feed, hasTabBar: false });
 
   return (
     <div className="flex w-full flex-1 flex-col pb-6 md:px-6 md:py-6 lg:px-8">
-      {post && !isBlocked ? (
+      {loadState === 'loading' ? (
+        <div className="grid flex-1 place-items-center px-4 py-10">
+          <FeedSpinner label={t('loading')} />
+        </div>
+      ) : post && !isBlocked ? (
         <PostDetail post={post} />
       ) : (
         <div className="grid flex-1 place-items-center px-4 py-10">

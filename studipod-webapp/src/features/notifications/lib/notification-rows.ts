@@ -11,6 +11,7 @@ export const NOTIFICATION_SECTIONS = [
   'sessions',
   'partners',
   'messagesGroups',
+  'feed',
   'accountBilling',
 ] as const;
 export type NotificationSection = (typeof NOTIFICATION_SECTIONS)[number];
@@ -42,6 +43,7 @@ export const ROW_IDS = [
   'newMessages',
   'groupInvitations',
   'groupUpdates',
+  'feedActivity',
   'videoMinutes',
   'payments',
   'security',
@@ -94,6 +96,8 @@ export const NOTIFICATION_ROWS: readonly NotificationRow[] = [
     starts: { inApp: true, email: false, push: true },
     extra: 'digest',
   }),
+  // Likes, comments and replies on your posts, reels and comments (sent in-app and as push).
+  row('feedActivity', 'feed', 'feed', { starts: { inApp: true, email: false, push: true } }),
   row('videoMinutes', 'accountBilling', null),
   row('payments', 'accountBilling', null, { always: ['email'] }),
   row('security', 'accountBilling', null, { always: ['inApp', 'email'] }),

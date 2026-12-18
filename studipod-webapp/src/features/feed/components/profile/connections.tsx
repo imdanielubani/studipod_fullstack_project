@@ -8,6 +8,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
+import { useConnectionsPagesQuery } from '../../hooks/use-feed-queries';
 import { FeedAvatar } from '../feed-avatar';
 import { profileHref } from '../../lib/feed-routes';
 import type { FeedPerson } from '../../lib/types';
@@ -141,6 +143,43 @@ function ListTabs({ person, list, onListChange, emptyList, isPage }: Connections
   );
 }
 
+type ListPeople = {
+  everyone: readonly FeedPerson[];
+  isLoading: boolean;
+  isError: boolean;
+  /** More people on the server (the API's pages). */
+  hasMorePages: boolean;
+  isLoadingMore: boolean;
+  loadMore: () => void;
+  retry: () => void;
+};
+
+/** The list's people: from the API a page at a time, or the sample's. */
+function useListPeople(person: FeedPerson, list: ConnectionList, isEmpty: boolean): ListPeople {
+  const isLive = isFeedLive();
+  const query = useConnectionsPagesQuery(person.id, list, isLive && !isEmpty);
+  if (!isLive || isEmpty) {
+    return {
+      everyone: isEmpty ? [] : list === 'followers' ? followersOf(person) : followingOf(person),
+      isLoading: false,
+      isError: false,
+      hasMorePages: false,
+      isLoadingMore: false,
+      loadMore: () => undefined,
+      retry: () => undefined,
+    };
+  }
+  return {
+    everyone: query.data?.pages.flatMap((page) => page.people) ?? [],
+    isLoading: query.isPending,
+    isError: query.isError,
+    hasMorePages: query.hasNextPage,
+    isLoadingMore: query.isFetchingNextPage,
+    loadMore: () => void query.fetchNextPage(),
+    retry: () => void query.refetch(),
+  };
+}
+
 /**
  * Followers and Following (design "Followers (popup)", "Followers" on phones): the two lists
  * with their counts, a search, six people at first and Show more, or an empty state.
@@ -148,6 +187,7 @@ function ListTabs({ person, list, onListChange, emptyList, isPage }: Connections
 export function ConnectionsPanel(props: ConnectionsPanelProps) {
   const { person, list, emptyList } = props;
   const t = useTranslations('Feed.Connections');
+  const tStates = useTranslations('Feed.PersonProfile');
   const [query, setQuery] = useState('');
   const [isAll, setIsAll] = useState(false);
   // Each list starts fresh: no search and only the first six.
@@ -157,12 +197,49 @@ export function ConnectionsPanel(props: ConnectionsPanelProps) {
     setQuery('');
     setIsAll(false);
   }
-  const everyone =
-    emptyList === list ? [] : list === 'followers' ? followersOf(person) : followingOf(person);
+  const people = useListPeople(person, list, emptyList === list);
+  const everyone = people.everyone;
   const matches = everyone.filter((entry) => matchesName(entry, query));
   const shown = isAll || query ? matches : matches.slice(0, CONNECTIONS_PAGE_SIZE);
-  const hasMore = shown.length < matches.length;
+  const hasMore = shown.length < matches.length || (isAll && people.hasMorePages);
+  const showMore = () => {
+    if (shown.length < matches.length) setIsAll(true);
+    else people.loadMore();
+  };
   const isFollowers = list === 'followers';
+
+  if (people.isLoading || people.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ListTabs {...props} />
+        {people.isError ? (
+          <div
+            role="alert"
+            className={cn('flex flex-col items-center gap-2 py-8 text-center', props.bodyClassName)}
+          >
+            <p className="text-body-md font-semibold text-fg">{tStates('states.errorTitle')}</p>
+            <button
+              type="button"
+              onClick={people.retry}
+              className={cn(
+                'cursor-pointer rounded-sm text-body-md font-medium text-link hover:underline',
+                FOCUS,
+              )}
+            >
+              {tStates('tryAgain')}
+            </button>
+          </div>
+        ) : (
+          <p
+            role="status"
+            className={cn('py-8 text-center text-body-sm text-fg-secondary', props.bodyClassName)}
+          >
+            {tStates('states.loading')}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -203,7 +280,8 @@ export function ConnectionsPanel(props: ConnectionsPanelProps) {
           {hasMore ? (
             <button
               type="button"
-              onClick={() => setIsAll(true)}
+              onClick={showMore}
+              disabled={people.isLoadingMore}
               className={cn(
                 'w-fit cursor-pointer rounded-sm text-body-md font-medium text-link hover:underline',
                 FOCUS,

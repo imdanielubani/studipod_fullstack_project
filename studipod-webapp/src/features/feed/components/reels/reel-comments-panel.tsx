@@ -14,12 +14,14 @@ import { VIEWER_CONTENT } from '../backdrop-close';
 import { useSheetDrag } from '../use-sheet-drag';
 import { ReelComment } from './reel-comment';
 import { ReelCommentInput, type ReplyTarget } from './reel-comment-input';
-import type { ReelThread } from './reel-hooks';
+import type { ReelCommentsLoad, ReelThread } from './reel-hooks';
 
 type ReelCommentsPanelProps = {
   reel: FeedReel;
   threads: readonly ReelThread[];
   total: number;
+  /** With the API: the full list loading, or failed to load. */
+  load?: ReelCommentsLoad;
   replyTarget: ReplyTarget | null;
   onReply: (target: ReplyTarget) => void;
   onCancelReply: () => void;
@@ -46,6 +48,7 @@ export function ReelCommentsPanel({
   reel,
   threads,
   total,
+  load,
   replyTarget,
   onReply,
   onCancelReply,
@@ -116,7 +119,29 @@ export function ReelCommentsPanel({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 lg:px-5">
-          {threads.length === 0 ? (
+          {load?.isLoading ? (
+            <div role="status" className="flex h-full min-h-[220px] items-center justify-center">
+              <span className="sr-only">{t('loading')}</span>
+              <span
+                aria-hidden
+                className="size-7 animate-spin rounded-full border-[3px] border-info-subtle border-t-action-primary motion-reduce:animate-none"
+              />
+            </div>
+          ) : load?.isError ? (
+            <div
+              role="alert"
+              className="flex h-full min-h-[220px] animate-enter flex-col items-center justify-center gap-3 px-6 text-center"
+            >
+              <p className="text-body-md font-medium text-fg">{t('loadError')}</p>
+              <button
+                type="button"
+                onClick={load.retry}
+                className="cursor-pointer rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+              >
+                {t('tryAgain')}
+              </button>
+            </div>
+          ) : threads.length === 0 ? (
             <div className="flex h-full min-h-[220px] animate-fade-in flex-col items-center justify-center gap-2 px-6 text-center">
               <span className="mb-2 grid size-16 place-items-center rounded-full border-2 border-fg text-fg">
                 <ShellIcon name="comment" size={28} />

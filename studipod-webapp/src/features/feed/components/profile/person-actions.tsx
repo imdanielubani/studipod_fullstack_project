@@ -1,12 +1,18 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
-import { newSessionHref } from '@/features/app-shell/lib/navigation';
+import { notify } from '@/components/ui/toast';
+import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
+import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import type { FeedPerson } from '../../lib/types';
@@ -132,6 +138,41 @@ export function MoreMenu({
   );
 }
 
+/** With the API: Message opens your chat with them, starting one if there's none. */
+function LiveMessageButton({ person }: { person: FeedPerson }) {
+  const t = useTranslations('Feed.PersonProfile');
+  const tm = useTranslations('Messages');
+  const messages = useLiveMessages();
+  const router = useRouter();
+  const [isOpening, setIsOpening] = useState(false);
+  const open = async () => {
+    setIsOpening(true);
+    try {
+      const conversationId = await messages.start(person.id);
+      router.push(`${SHELL_ROUTES.messages}/${conversationId}` as Route);
+    } catch {
+      setIsOpening(false);
+      notify.error({
+        id: 'profile-message',
+        title: tm('toasts.startFailedTitle'),
+        description: tm('toasts.startFailedBody'),
+        dismissLabel: tm('toastDismiss'),
+      });
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void open()}
+      disabled={isOpening}
+      aria-busy={isOpening}
+      className={cn(HEADER_BUTTON, GREY)}
+    >
+      {t('message')}
+    </button>
+  );
+}
+
 type PersonActionsProps = { person: FeedPerson; onUnfollow: () => void };
 
 /**
@@ -144,9 +185,13 @@ export function PersonActions({ person, onUnfollow }: PersonActionsProps) {
   return (
     <div className="flex items-center gap-1.5 md:gap-2">
       <FollowControl person={person} onUnfollow={onUnfollow} />
-      <Link href={messageHref(person.id)} className={cn(HEADER_BUTTON, GREY)}>
-        {t('message')}
-      </Link>
+      {isFeedLive() ? (
+        <LiveMessageButton person={person} />
+      ) : (
+        <Link href={messageHref(person.id)} className={cn(HEADER_BUTTON, GREY)}>
+          {t('message')}
+        </Link>
+      )}
       {isPartner ? (
         <Link
           href={newSessionHref(person.id)}

@@ -2,13 +2,16 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { EditExamsDialog } from './edit-exams-dialog';
 import { SuggestionCard, SuggestionRow } from './follow-button';
@@ -20,6 +23,7 @@ import {
   type SuggestionSource,
 } from './people-logic';
 import { OVERLINE, SuggestedEmpty, SuggestedError, SuggestedSkeleton } from './suggested-states';
+import { useLiveSuggestions } from './use-live-people';
 import { useSuggestions } from './use-suggestions';
 
 /** How long Try again shows the loading state before the suggestions come back. */
@@ -55,19 +59,35 @@ type SuggestedForYouProps = { preview: SuggestedPreview; filter: SuggestionFilte
 export function SuggestedForYou({ preview, filter }: SuggestedForYouProps) {
   const t = useTranslations('Feed.Suggested');
   usePhonePageHeader({ title: t('title'), backHref: FEED_ROUTES.feed, hasTabBar: true });
-  const suggestions = useSuggestions();
-  const [state, setState] = useState<ViewState>(() => initialState(preview));
-  const [isEditOpen, setIsEditOpen] = useState(preview === 'edit');
+  const router = useRouter();
+  const isLive = isFeedLive();
+  const sampleSuggestions = useSuggestions();
+  const live = useLiveSuggestions(isLive);
+  const suggestions = isLive ? live.suggestions : sampleSuggestions;
+  const [sampleState, setState] = useState<ViewState>(() => initialState(preview));
+  const [isEditOpen, setIsEditOpen] = useState(!isLive && preview === 'edit');
+  const state: ViewState = !isLive
+    ? sampleState
+    : live.isError
+      ? 'error'
+      : live.isLoading
+        ? 'loading'
+        : 'ready';
+  // With the API your exams live in My exams; without it, the sample's Edit my exams popup.
+  const editExams = () => (isLive ? router.push(SHELL_ROUTES.myExams) : setIsEditOpen(true));
 
   useEffect(() => {
-    if (state !== 'loading' || preview === 'loading') return undefined;
+    if (isLive || sampleState !== 'loading' || preview === 'loading') return undefined;
     const timer = setTimeout(() => setState('ready'), RETRY_MS);
     return () => clearTimeout(timer);
-  }, [state, preview]);
+  }, [isLive, sampleState, preview]);
 
   const total = suggestions.partners.length + suggestions.everyone.length;
   const shown: ViewState = state === 'ready' && total === 0 ? 'empty' : state;
-  const sources = SUGGESTION_SOURCES.filter((source) => filter === 'all' || filter === source);
+  // The API doesn't say who comes from your partners' circles: one list, no group chips.
+  const sources = isLive
+    ? (['everyone'] as const)
+    : SUGGESTION_SOURCES.filter((source) => filter === 'all' || filter === source);
 
   return (
     // Tablets: start higher, where the design puts Back to the Feed.
@@ -85,20 +105,22 @@ export function SuggestedForYou({ preview, filter }: SuggestedForYouProps) {
       </header>
       <h1 className="sr-only md:hidden">{t('title')}</h1>
 
-      {shown === 'ready' || shown === 'loading' ? (
+      {!isLive && (shown === 'ready' || shown === 'loading') ? (
         <FilterChips filter={filter} suggestions={suggestions} />
       ) : null}
 
       {shown === 'loading' ? <SuggestedSkeleton sources={sources} /> : null}
-      {shown === 'error' ? <SuggestedError onRetry={() => setState('loading')} /> : null}
-      {shown === 'empty' ? <SuggestedEmpty onEditExams={() => setIsEditOpen(true)} /> : null}
+      {shown === 'error' ? (
+        <SuggestedError onRetry={() => (isLive ? live.retry() : setState('loading'))} />
+      ) : null}
+      {shown === 'empty' ? <SuggestedEmpty onEditExams={editExams} /> : null}
       {shown === 'ready' ? <SuggestionGroups sources={sources} suggestions={suggestions} /> : null}
 
       <EditExamsDialog
         open={isEditOpen}
         onClose={() => {
           setIsEditOpen(false);
-          if (state === 'empty') setState('ready');
+          if (sampleState === 'empty') setState('ready');
         }}
       />
     </div>

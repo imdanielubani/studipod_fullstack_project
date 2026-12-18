@@ -1,6 +1,7 @@
 {
   "Viewer": {
     "label": "Post by {name}",
+    "loading": "Loading post",
     "close": "Close post",
     "pageTitle": "Post",
     "metaExam": "{exam} · {ago}",
@@ -44,6 +45,7 @@
     "list": "Comments on {name}’s post",
     "emptyTitle": "No comments yet",
     "emptyBody": "Be the first to say something about this post.",
+    "loading": "Loading comments",
     "offTitle": "Comments are turned off",
     "offBody": "The person who shared this post turned off comments. You can still like, save or send it.",
     "offBodyYours": "You turned off comments on this post. Turn them back on from Post options.",
@@ -69,7 +71,16 @@
     "message": "Add a message (optional)",
     "copyLink": "Copy link",
     "send": "{count, plural, =0 {Send} other {Send to #}}",
-    "close": "Close"
+    "sending": "Sending",
+    "close": "Close",
+    "partnerOnly": "Partner",
+    "partnerWith": "Partner · {profession}",
+    "loadingChats": "Loading your chats",
+    "chatsError": "Couldn’t load your chats.",
+    "tryAgain": "Try again",
+    "notSentTitle": "Not sent",
+    "notSent": "Couldn’t send to {recipients}. Check your connection and try again.",
+    "dismiss": "Dismiss"
   },
   "LikedBy": {
     "title": "{count, plural, one {Liked by # person} other {Liked by # people}}",
@@ -86,7 +97,8 @@
     "cancelRequest": "Cancel your partner request to {name}",
     "showMore": "Show {count} more",
     "emptyTitle": "No likes yet",
-    "emptyBody": "When people like this post, they’ll show here."
+    "emptyBody": "When people like this post, they’ll show here.",
+    "loading": "Loading likes"
   },
   "Menu": {
     "label": "Post options",

@@ -153,6 +153,10 @@ export type LastMessage = {
   sender?: MessageSender | null;
   /** Group chats: you blocked its sender (missing from older APIs means no). */
   senderBlockedByYou?: boolean;
+  /** It carries a Feed post or reel ("Shared a post" when its text is empty). */
+  isSharedPost?: boolean;
+  /** It carries someone's profile ("Shared a profile" when its text is empty). */
+  isSharedProfile?: boolean;
 };
 
 /** A message request waiting for an answer; `fromMe` when you sent it. */
@@ -204,6 +208,42 @@ export type QuotedMessage = {
 /** One emoji on a message: how many chose it, and whether you did. */
 export type ReactionCount = { emoji: string; count: number; isMine: boolean };
 
+/**
+ * A Feed post or reel sent to a chat, as you may see it. Not available when it was deleted,
+ * removed or hidden, or isn't shared with you: the other fields are then empty.
+ */
+export type SharedPostView = {
+  id: string;
+  isAvailable: boolean;
+  kind: 'post' | 'reel' | null;
+  author: { id: string; fullName: string; initials: string; avatarUrl: string | null } | null;
+  /** The caption, cut to 200 characters. */
+  text: string | null;
+  /** The first photo or a video's cover still; signed and short-lived. */
+  imageUrl: string | null;
+  isVideo: boolean;
+  /** Photos and videos in a post (0 for reels). */
+  mediaCount: number;
+};
+
+/**
+ * Someone's profile sent to a chat, as you may see it. Not available when the account is
+ * closed or either of you blocked the other: the other fields are then empty.
+ */
+export type SharedProfileView = {
+  id: string;
+  isAvailable: boolean;
+  fullName: string | null;
+  initials: string | null;
+  avatarUrl: string | null;
+  /** Their main exam ("Final FRCA"); empty without one. */
+  exam: string;
+  /** Your study partner. */
+  isPartner: boolean;
+  /** Your own profile. */
+  isMe: boolean;
+};
+
 /** Someone named "@Full Name" in a study group message; `isMe` when it's you. */
 export type MessageMention = { userId: string; name: string; isMe: boolean };
 
@@ -216,6 +256,10 @@ export type MessageView = {
   text: string | null;
   /** Its file; null when removed or deleted. */
   attachment: Attachment | null;
+  /** A Feed post or reel sent with it (its text is the optional note). */
+  sharedPost?: SharedPostView | null;
+  /** Someone's profile sent with it (its text is the optional note). */
+  sharedProfile?: SharedProfileView | null;
   at: string;
   /** Only on your own messages. Always "sent" in group chats (no delivered or seen). */
   status: MessageStatus | null;
@@ -297,11 +341,18 @@ export interface MessagesApi {
   /**
    * `replyToId`: quotes an earlier message of this conversation. `mentions`: group chats, the
    * ids of members written as "@Full Name" in the text (at most 10; ignored one-to-one).
+   * `sharedPostId`: sends a Feed post or reel; `sharedProfileId`: sends someone's profile (not
+   * both). The text is then an optional note ('' for none).
    */
   send(
     id: string,
     text: string,
-    options?: { replyToId?: string; mentions?: readonly string[] },
+    options?: {
+      replyToId?: string;
+      mentions?: readonly string[];
+      sharedPostId?: string;
+      sharedProfileId?: string;
+    },
   ): Promise<MessageView>;
   /** One photo or PDF with an optional caption (`text`). */
   sendFile(

@@ -47,6 +47,55 @@ export function useFeedEnd(initial: FeedEndState) {
   return { state, markerRef };
 }
 
+type PagedQuery = {
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => unknown;
+};
+
+/**
+ * The same marker for the API's feed: when it comes into view the next page loads, and when
+ * there is none left (and something was shown) it says you've seen everything.
+ */
+export function useLiveFeedEnd(query: PagedQuery, hasPosts: boolean) {
+  const markerRef = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+
+  useEffect(() => {
+    const marker = markerRef.current;
+    if (!marker || !hasNextPage || isFetchingNextPage) return undefined;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage();
+      },
+      { rootMargin: '0px 0px 400px 0px' },
+    );
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const state: FeedEndState = isFetchingNextPage
+    ? 'loading'
+    : !hasNextPage && hasPosts
+      ? 'end'
+      : 'idle';
+  return { state, markerRef };
+}
+
+/** A spinner that says what is loading to screen readers (comments, likes, a post). */
+export function FeedSpinner({ label, className }: { label: string; className?: string }) {
+  return (
+    <div role="status" className={cn('flex items-center justify-center py-6', className)}>
+      <span
+        aria-hidden
+        className="size-6 animate-spin rounded-full border-2 border-info-subtle border-t-action-primary motion-reduce:animate-none"
+      />
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
 /** "Loading more posts" with a spinner (design "Loading more"). */
 export function LoadingMore() {
   const t = useTranslations('Feed.Home');

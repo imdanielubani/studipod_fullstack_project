@@ -11,7 +11,9 @@ import { ShellIcon } from '@/components/ui/icon';
 import { RadioCard } from '@/components/ui/radio-card';
 import { cn } from '@/lib/utilities/cn';
 
+import type { FeedReportReason } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
+import { syncFeed, syncPersonReport } from '../../lib/feed-sync';
 import type { FeedTarget } from '../../lib/feed-ui-store';
 import { findFeedPerson } from '../../lib/sample-feed';
 import { closeOverlay, useOverlaySnapshot } from '../post/overlay-return';
@@ -36,6 +38,36 @@ export const REPORT_REASONS: Readonly<Record<FeedTarget['type'], readonly Report
   comment: ['sharingPatient', 'sharingLiveExam', 'harassment', 'spam', 'other'],
   profile: ['impersonation', 'sharingPatient', 'sharingLiveExam', 'harassment', 'spam', 'other'],
 };
+
+/** The reason as the Feed API knows it (comments can't be reported as false information). */
+export function apiReason(target: FeedTarget, reason: ReportReason): FeedReportReason {
+  const mapped: FeedReportReason =
+    reason === 'sharingPatient'
+      ? 'patient'
+      : reason === 'sharingLiveExam'
+        ? 'liveExam'
+        : reason === 'impersonation'
+          ? 'other'
+          : reason;
+  return target.type === 'comment' && mapped === 'falseInfo' ? 'other' : mapped;
+}
+
+/** With the API: sends the report (posts, reels and comments to admin Feed, people to Moderation). */
+export function sendReport(target: FeedTarget, reason: ReportReason, details: string): void {
+  const note = details.trim() || undefined;
+  if (target.type === 'profile') {
+    syncPersonReport(target.id, apiReason(target, reason), note, false);
+    return;
+  }
+  syncFeed((api) =>
+    api.report({
+      type: target.type === 'comment' ? 'comment' : 'post',
+      id: target.id,
+      reason: apiReason(target, reason),
+      ...(note && target.type !== 'comment' ? { note } : {}),
+    }),
+  );
+}
 
 /** What a sent report records: the post, reel or comment, or the person. */
 export function reportKey(target: FeedTarget): string {
@@ -90,6 +122,7 @@ function ReportForm({ target, titleId, bodyId }: FormProps) {
     const store = useFeedStore.getState();
     if (target.type === 'profile') store.reportPerson(target.id);
     else store.reportPost(reportKey(target));
+    sendReport(target, reason, hasDetails ? details : '');
     const isBlocking = canBlock && alsoBlock && !!person;
     if (isBlocking) store.block(person.id);
     toasts.reported(target, person, isBlocking);

@@ -20,6 +20,8 @@ export type ReelVideo = {
   durationSeconds: number;
   name: string;
   isObjectUrl: boolean;
+  /** The chosen file, sent when the reel is shared (with the API). */
+  file?: File;
 };
 
 export type ReelProblem =
@@ -53,7 +55,10 @@ export const EMPTY_REEL_DRAFT: ReelDraft = {
   problem: null,
 };
 
-/** "Recent videos" on phones: sample stills and lengths (the browser can't list a gallery). */
+/**
+ * "Recent videos" on phones: sample stills and lengths (the browser can't list a gallery).
+ * Sample only: with the API, phones show just "Choose a video".
+ */
 export const RECENT_VIDEOS: ReadonlyArray<{ id: string; poster: string; seconds: number }> = [
   { id: 'recent-1', poster: FEED_PHOTOS.diabetes, seconds: 58 },
   { id: 'recent-2', poster: FEED_PHOTOS.heart, seconds: 75 },
@@ -65,6 +70,12 @@ export const RECENT_VIDEOS: ReadonlyArray<{ id: string; poster: string; seconds:
   { id: 'recent-8', poster: FEED_PHOTOS.studyTable, seconds: 130 },
   { id: 'recent-9', poster: FEED_PHOTOS.heart, seconds: 47 },
 ];
+
+/** Whether the trimmed part is a length a reel can be (1 to 90 seconds). */
+export function isReelLengthAllowed(draft: Pick<ReelDraft, 'start' | 'end'>): boolean {
+  const length = draft.end - draft.start;
+  return length >= REEL_MIN_SECONDS && length <= REEL_MAX_SECONDS;
+}
 
 /** Checks a chosen file before it becomes the reel. */
 export function reelFileProblem(file: File): ReelProblem | null {

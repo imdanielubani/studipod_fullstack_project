@@ -8,7 +8,11 @@ import { ShellIcon } from '@/components/ui/icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 
+import { isFeedLive } from '../../api';
+import { useHomeFeedQuery } from '../../hooks/use-feed-queries';
 import { FEED_ROUTES } from '../../lib/feed-routes';
+import { useFeedStore } from '../../lib/feed-store';
+import { useEnsureFeedMe } from './feed-me';
 import { SuggestionsRail } from '../people/suggestions';
 import { ComposerRow } from './composer-row';
 import { FeedSkeleton } from './feed-skeleton';
@@ -21,7 +25,7 @@ import {
 } from './feed-states';
 import { FeedStream } from './feed-stream';
 import { emptyKindOf, postingStateOf, type FeedPreview } from './feed-preview';
-import { OfflineBanner, usePostingGate } from './posting-notices';
+import { OfflineBanner, useFeedPosting, usePostingGate } from './posting-notices';
 import { QuickMenu } from './quick-menu';
 import { scrollFeedToTop } from './scroll';
 
@@ -89,12 +93,31 @@ function hasQuickButton(view: FeedPreview): boolean {
   );
 }
 
+/**
+ * With the API, the state the Feed is in: loading, failed (nothing to show), empty (no posts
+ * yet, or no exam in My exams) or the Feed. A `?preview=` other than default still wins.
+ */
+function useLiveView(view: FeedPreview, hasExams: boolean): FeedPreview {
+  const home = useHomeFeedQuery();
+  const hasOwnPosts = useFeedStore((state) => state.myPosts.length > 0);
+  if (!isFeedLive() || view !== 'default') return view;
+  if (home.isPending) return 'loading';
+  const isEmpty = !(home.data?.pages[0]?.posts.length ?? 0) && !hasOwnPosts;
+  if (home.isError && isEmpty) return 'error';
+  if (isEmpty) return hasExams ? 'noPostsInline' : 'noExam';
+  return view;
+}
+
 export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
   const t = useTranslations('Feed');
-  const [view, setView] = useState<FeedPreview>(preview);
+  const [chosenView, setView] = useState<FeedPreview>(preview);
   const [isRetrying, setIsRetrying] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const onPostingBlocked = usePostingGate(postingStateOf(view));
+  const home = useHomeFeedQuery();
+  const posting = useFeedPosting(postingStateOf(chosenView));
+  const view = useLiveView(chosenView, posting.hasExams);
+  const onPostingBlocked = usePostingGate(posting.state, posting.pausedUntil);
+  useEnsureFeedMe(posting.exam);
   useFeedPhoneHeader(view);
 
   useEffect(() => {
@@ -106,7 +129,10 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
     return () => window.clearTimeout(timer);
   }, [isRetrying]);
 
-  const retry = () => setIsRetrying(true);
+  const retry = () => {
+    if (isFeedLive()) void home.refetch();
+    else setIsRetrying(true);
+  };
   const backToTop = () => {
     scrollFeedToTop();
     titleRef.current?.focus({ preventScroll: true });
@@ -116,7 +142,7 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
   if (view === 'removed') return <RemovedPostPage />;
 
   const emptyKind = isRetrying ? null : emptyKindOf(view);
-  const isLoading = isRetrying || view === 'loading';
+  const isLoading = isRetrying || view === 'loading' || (view === 'error' && home.isFetching);
 
   return (
     <section
@@ -155,11 +181,16 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
             </>
           ) : null}
           {!isLoading && view !== 'error' && view !== 'noPostsInline' ? (
-            <FeedStream view={view} onPostingBlocked={onPostingBlocked} onBackToTop={backToTop} />
+            <FeedStream
+              view={view}
+              posting={isFeedLive() ? posting : undefined}
+              onPostingBlocked={onPostingBlocked}
+              onBackToTop={backToTop}
+            />
           ) : null}
         </WithRail>
       )}
-      {hasQuickButton(view) && !isLoading ? (
+      {hasQuickButton(view) && !isLoading && posting.state === 'allowed' ? (
         <QuickMenu isInitiallyOpen={preview === 'quickMenu'} onPostingBlocked={onPostingBlocked} />
       ) : null}
     </section>

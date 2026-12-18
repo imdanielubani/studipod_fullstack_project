@@ -1,6 +1,6 @@
 /**
- * The Feed's shapes (design 20B · Feed). Sample content only: nothing here is fetched or
- * sent, so every type describes what the screens show rather than an API payload.
+ * The Feed's shapes (design 20B · Feed): what the screens show. The sample and the API
+ * (features/feed/api, converted in adapt.ts) both fill them.
  */
 
 /** Avatar fills from the Feed design, an initials palette with no semantic token. */
@@ -46,6 +46,8 @@ export type FeedPerson = {
   followingCount: number;
   /** Why they are suggested ("Study partner of Chidi Okafor"). */
   reason?: string;
+  /** Their profile photo, when they have one (the API's); initials show otherwise. */
+  photoUrl?: string | null;
 };
 
 /** Who can see a post: exam candidates (the default), study partners, or everyone. */
@@ -67,6 +69,8 @@ export type FeedMedia =
       kind: 'video';
       /** The still shown before it plays (sample videos have no file). */
       poster: string;
+      /** The video itself (a short-lived link); sample videos have none. */
+      src?: string;
       alt: string;
       /** "0:42". */
       duration: string;
@@ -82,10 +86,14 @@ export type FeedComment = {
   ago: string;
   likeCount: number;
   replies?: readonly FeedComment[];
+  /** You liked it before this visit (the count already includes your like). */
+  isLikedByYou?: boolean;
+  /** Yours, or on your post: you can delete it. Worked out from the ids when not given. */
+  canDelete?: boolean;
 };
 
 /** Moderation state of your own post. */
-export type PostStatus = 'live' | 'inReview' | 'removed';
+export type PostStatus = 'live' | 'inReview' | 'hidden' | 'removed';
 
 export type FeedPost = {
   id: string;
@@ -111,6 +119,10 @@ export type FeedPost = {
   status?: PostStatus;
   /** Exams it was shared to (your own posts). */
   exams?: readonly string[];
+  /** You saved it before this visit. */
+  isSavedByYou?: boolean;
+  /** Why an administrator removed or hid it (your own posts). */
+  moderationReason?: string;
 };
 
 export type FeedReel = {
@@ -129,6 +141,17 @@ export type FeedReel = {
   postedAt?: string;
   /** Not watched yet: the blue outline in the Partner reels row. */
   isNew: boolean;
+  /** The video (a short-lived link); sample reels have none and play their still. */
+  src?: string;
+  /** Plays from here to `endMs` (milliseconds into the video). */
+  startMs?: number;
+  endMs?: number;
+  isLikedByYou?: boolean;
+  isSavedByYou?: boolean;
+  areCommentsOff?: boolean;
+  status?: PostStatus;
+  audience?: Audience;
+  exams?: readonly string[];
 };
 
 /** Profile collections (highlights): subject notes, reels and wins. */

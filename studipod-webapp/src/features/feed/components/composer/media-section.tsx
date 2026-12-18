@@ -45,7 +45,7 @@ export function MediaSection({
   phoneAddRef,
 }: MediaSectionProps) {
   const t = useTranslations('Feed.Composer');
-  const { draft, dispatch, addFiles, remove } = controls;
+  const { draft, dispatch, addFiles, remove, isSizeLocked } = controls;
   const addRef = useRef<HTMLButtonElement>(null);
   const dragged = useRef<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -87,7 +87,7 @@ export function MediaSection({
       <div className="flex items-baseline justify-between max-md:hidden">
         <h3 className="text-body-md font-medium text-fg">{t('photosAndVideos')}</h3>
         <span className="flex items-center gap-3 text-caption text-fg-secondary">
-          {count > 0 ? (
+          {count > 0 && !isSizeLocked ? (
             <button
               type="button"
               onClick={onCrop}

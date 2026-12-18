@@ -214,6 +214,7 @@
         "sessions": "Sessions",
         "partners": "Partners",
         "messagesGroups": "Messages & groups",
+        "feed": "Feed",
         "accountBilling": "Account & billing"
       },
       "rows": {
@@ -252,6 +253,10 @@
         "groupUpdates": {
           "title": "Group updates",
           "body": "New posts, files and group sessions"
+        },
+        "feedActivity": {
+          "title": "Likes, comments & replies",
+          "body": "When someone likes or comments on your posts and reels, or replies to your comment"
         },
         "videoMinutes": {
           "title": "Video minutes & plan",

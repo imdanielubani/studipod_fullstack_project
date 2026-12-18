@@ -10,7 +10,8 @@ import { cn } from '@/lib/utilities/cn';
 import { BarTextButton, IconButton, PHONE_BAR } from './composer-frame';
 import { formatDuration, REEL_MAX_SECONDS } from './composer-model';
 import { filesFromDrop, isFileDrag } from './file-picker';
-import { RECENT_VIDEOS, type ReelDraft } from './reel-draft';
+import type { RECENT_VIDEOS } from './reel-draft';
+import { type ReelDraft } from './reel-draft';
 import { ReelPreview, type CoverStill } from './reel-media';
 
 type ReelChooseStepProps = {
@@ -21,6 +22,8 @@ type ReelChooseStepProps = {
   onNext: () => void;
   onFiles: (files: readonly File[]) => void;
   onSample: (sample: (typeof RECENT_VIDEOS)[number]) => void;
+  /** The sample's recent videos; none with the API. */
+  samples: typeof RECENT_VIDEOS;
   openPicker: () => void;
 };
 
@@ -43,6 +46,7 @@ export function ReelChooseStep({
   onNext,
   onFiles,
   onSample,
+  samples,
   openPicker,
 }: ReelChooseStepProps) {
   const t = useTranslations('Feed.ReelComposer');
@@ -141,10 +145,12 @@ export function ReelChooseStep({
       </div>
 
       <div className="flex flex-col gap-3 md:hidden">
-        <div className="flex flex-col gap-1 px-4 pt-3">
-          <h3 className="text-body-sm font-medium text-fg">{t('recentTitle')}</h3>
-          <p className="text-caption text-fg-secondary">{t('recentBody')}</p>
-        </div>
+        {samples.length > 0 ? (
+          <div className="flex flex-col gap-1 px-4 pt-3">
+            <h3 className="text-body-sm font-medium text-fg">{t('recentTitle')}</h3>
+            <p className="text-caption text-fg-secondary">{t('recentBody')}</p>
+          </div>
+        ) : null}
         <ul className="grid grid-cols-3 gap-0.5">
           <li>
             <button
@@ -156,7 +162,7 @@ export function ReelChooseStep({
               <span className="text-body-sm font-medium">{t('chooseFileShort')}</span>
             </button>
           </li>
-          {RECENT_VIDEOS.map((sample) => {
+          {samples.map((sample) => {
             const isOver = sample.seconds > REEL_MAX_SECONDS;
             const isOn = video?.name === sample.id;
             const duration = formatDuration(sample.seconds);

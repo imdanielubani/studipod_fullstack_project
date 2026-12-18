@@ -1,10 +1,12 @@
+import { isFeedLive } from '../../api';
 import { ME_ID, MY_EXAMS } from '../../lib/sample-feed';
 import type { AspectRatio, Audience, FeedMedia, FeedPost } from '../../lib/types';
 
 /**
  * New post and New reel rules (design 20B · Feed, sections "6 · New post" and "4 · Creating
  * posts and reels"). Pure helpers only, so every rule can be checked without a screen.
- * Nothing is uploaded: files stay on this device as object URLs.
+ * With the API, files upload as soon as they are added (use-post-draft, live-upload); on the
+ * sample they stay on this device as object URLs.
  */
 
 export const MAX_MEDIA = 10;
@@ -52,21 +54,31 @@ export type DraftMedia = {
   /** Natural width / height, once known (for "Original"). */
   ratio?: number;
   crop: Crop;
+  /** The chosen file, kept to upload it (again, after Retry). */
+  file?: File;
+  /** The API's id for the uploaded file, once it has finished uploading. */
+  uploadId?: string;
 };
 
 export type AspectChoice = 'original' | AspectRatio;
 
 export type AudienceChoice = { audience: Audience; exams: readonly string[] };
 
+/**
+ * The sample's exams. With the API no exams are named up front: an empty list means your
+ * first exam (summariseAudience, and sharing sends your first exam's id).
+ */
+const DEFAULT_EXAMS: readonly string[] = isFeedLive() ? [] : MY_EXAMS.slice(0, 1);
+
 /** Exam candidates of your first exam: the default for a new post. */
 export const DEFAULT_POST_AUDIENCE: AudienceChoice = {
   audience: 'exam',
-  exams: MY_EXAMS.slice(0, 1),
+  exams: DEFAULT_EXAMS,
 };
 /** Reels start with your study partners, as in the design. */
 export const DEFAULT_REEL_AUDIENCE: AudienceChoice = {
   audience: 'partners',
-  exams: MY_EXAMS.slice(0, 1),
+  exams: DEFAULT_EXAMS,
 };
 
 /** Candidates preparing for each sample exam (Choose exams). */
@@ -80,8 +92,9 @@ const EXAM_CANDIDATES: Readonly<Record<string, number>> = {
   'AWS Solutions Architect': 1_870,
 };
 
+/** The sample's candidates per exam; the API doesn't say, so none show with it. */
 export function examCandidates(exam: string): number | undefined {
-  return EXAM_CANDIDATES[exam];
+  return isFeedLive() ? undefined : EXAM_CANDIDATES[exam];
 }
 
 export function mediaKindOf(type: string): MediaKind | null {
@@ -145,6 +158,8 @@ export function summariseAudience(
   if (choice.audience === 'partners') return { type: 'partners' };
   if (choice.audience === 'everyone') return { type: 'everyone' };
   const exams = choice.exams.length > 0 ? choice.exams : allExams.slice(0, 1);
+  // My exams not loaded yet (or none): say "My exams" rather than naming none.
+  if (exams.length === 0) return { type: 'allExams', count: allExams.length };
   if (exams.length >= allExams.length && allExams.length > 1) {
     return { type: 'allExams', count: allExams.length };
   }

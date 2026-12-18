@@ -51,6 +51,8 @@
       "deletedMine": "You deleted a message",
       "photo": "Photo",
       "pdf": "PDF: {name}",
+      "sharedPost": "Shared a post",
+      "sharedProfile": "Shared a profile",
       "requestSent": "Message request sent",
       "requestDraft": "Message request, say hello",
       "requestsRow": "Message requests",
@@ -395,9 +397,23 @@
     },
     "sharedPost": {
       "label": "Post by {name}",
+      "reelLabel": "Reel by {name}",
       "viewPost": "View post",
+      "viewReel": "Watch reel",
       "viewPostLabel": "View {name}’s post",
-      "unavailable": "This post isn’t available any more."
+      "viewReelLabel": "Watch {name}’s reel",
+      "video": "Video",
+      "unavailable": "This post isn’t available any more.",
+      "loading": "Loading the post"
+    },
+    "sharedProfile": {
+      "label": "Profile of {name}",
+      "ownLabel": "Your profile",
+      "partner": "Study partner",
+      "viewProfile": "View profile",
+      "viewProfileLabel": "View {name}’s profile",
+      "viewOwnProfileLabel": "View your profile",
+      "unavailable": "This profile isn’t available any more."
     },
     "freshChat": {
       "body": "This is the start of your conversation with {name}."

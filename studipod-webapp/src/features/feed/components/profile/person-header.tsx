@@ -17,18 +17,27 @@ import { FollowedBy, ProfileStats, type ConnectionList } from './profile-stats';
 /** Instagram's ring for unwatched reels, in the design's blue to rose. */
 const NEW_REEL_RING = 'bg-[conic-gradient(from_200deg,#2563eb,#7c3aed,#e11d48,#f59e0b,#2563eb)]';
 
+/** With the API: the profile endpoint's answers in place of the sample's. */
+export type LiveHeader = {
+  hasNewReel: boolean;
+  followedBy: readonly string[];
+  othersYouKnow: number;
+};
+
 function PersonAvatar({
   person,
   className,
   textClassName,
+  live,
 }: {
   person: FeedPerson;
   className: string;
   textClassName: string;
+  live?: LiveHeader;
 }) {
   const t = useTranslations('Feed.PersonProfile');
   const seenReels = useFeedStore((state) => state.seenReels);
-  const isNew = hasNewReel(person.id, seenReels);
+  const isNew = live ? live.hasNewReel : hasNewReel(person.id, seenReels);
   const avatar = (
     <span
       className={cn(
@@ -79,26 +88,49 @@ function NameLine({
   );
 }
 
-function Details({ person, isBlocked }: { person: FeedPerson; isBlocked: boolean }) {
+function Details({
+  person,
+  isBlocked,
+  live,
+}: {
+  person: FeedPerson;
+  isBlocked: boolean;
+  live?: LiveHeader;
+}) {
   const details = profileDetails(person);
+  const studyLine = [person.profession, person.exam].filter(Boolean).join(' · ');
   return (
     <div className="flex flex-col gap-[3px] md:gap-1">
-      <p className="text-body-sm text-fg-secondary md:text-body-md md:font-medium md:text-fg">
-        {person.profession} · {person.exam}
-      </p>
-      <p className="max-w-[480px] text-body-sm text-fg md:text-body-md">{person.bio}</p>
-      <p className="flex items-center gap-1 text-caption text-fg-secondary md:text-body-sm">
-        <ShellIcon name="globe" size={14} className="max-md:size-3" />
-        {placeOf(person)}
-      </p>
+      {studyLine ? (
+        <p className="text-body-sm text-fg-secondary md:text-body-md md:font-medium md:text-fg">
+          {studyLine}
+        </p>
+      ) : null}
+      {person.bio ? (
+        <p className="max-w-[480px] text-body-sm text-fg md:text-body-md">{person.bio}</p>
+      ) : null}
+      {person.location ? (
+        <p className="flex items-center gap-1 text-caption text-fg-secondary md:text-body-sm">
+          <ShellIcon name="globe" size={14} className="max-md:size-3" />
+          {placeOf(person)}
+        </p>
+      ) : null}
       {isBlocked ? null : (
         <div className="md:mt-3">
-          <FollowedBy
-            ids={details.followedBy}
-            others={details.othersYouKnow}
-            othersFollowing={details.othersFollowing}
-            isNew={details.isNew}
-          />
+          {live ? (
+            <FollowedBy
+              ids={live.followedBy}
+              others={live.othersYouKnow}
+              othersFollowing={live.othersYouKnow}
+            />
+          ) : (
+            <FollowedBy
+              ids={details.followedBy}
+              others={details.othersYouKnow}
+              othersFollowing={details.othersFollowing}
+              isNew={details.isNew}
+            />
+          )}
         </div>
       )}
     </div>
@@ -110,6 +142,7 @@ type PersonHeaderProps = {
   isBlocked: boolean;
   onOpenList: (list: ConnectionList) => void;
   onUnfollow: () => void;
+  live?: LiveHeader;
 };
 
 /**
@@ -118,7 +151,13 @@ type PersonHeaderProps = {
  * buttons, numbers, profession and exam, bio, place and who you know that follows them.
  * Blocked: one Unblock button in place of the buttons.
  */
-export function PersonHeader({ person, isBlocked, onOpenList, onUnfollow }: PersonHeaderProps) {
+export function PersonHeader({
+  person,
+  isBlocked,
+  onOpenList,
+  onUnfollow,
+  live,
+}: PersonHeaderProps) {
   const stats = {
     personId: person.id,
     posts: person.postCount,
@@ -140,13 +179,14 @@ export function PersonHeader({ person, isBlocked, onOpenList, onUnfollow }: Pers
             person={person}
             className="size-40"
             textClassName="text-[52px] font-semibold"
+            live={live}
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-4 pt-2">
           <NameLine person={person} as="h1" isBlocked={isBlocked} />
           {actions}
           <ProfileStats {...stats} />
-          <Details person={person} isBlocked={isBlocked} />
+          <Details person={person} isBlocked={isBlocked} live={live} />
         </div>
       </div>
 
@@ -157,12 +197,13 @@ export function PersonHeader({ person, isBlocked, onOpenList, onUnfollow }: Pers
             person={person}
             className="size-[88px]"
             textClassName="text-h3 font-semibold"
+            live={live}
           />
           <ProfileStats {...stats} className="flex-1" />
         </div>
         <div className="flex flex-col gap-[3px]">
           <NameLine person={person} as="p" isBlocked={isBlocked} />
-          <Details person={person} isBlocked={isBlocked} />
+          <Details person={person} isBlocked={isBlocked} live={live} />
         </div>
         {actions}
       </div>

@@ -596,7 +596,12 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     const replyTo = item.kind === 'text' && !isGone ? item.replyTo : undefined;
     const body =
       item.kind === 'text' ? (
-        <TextBodyWithPost postId={isGone ? undefined : item.sharedPost?.postId} isMine={isMine}>
+        <TextBodyWithPost
+          post={isGone ? undefined : item.sharedPost}
+          profile={isGone ? undefined : item.sharedProfile}
+          isMine={isMine}
+          showsBubble={Boolean(item.text || item.attachment || replyTo || item.status === 'failed')}
+        >
           <TextBubble
             text={isGone ? goneText : item.text}
             isMine={isMine}

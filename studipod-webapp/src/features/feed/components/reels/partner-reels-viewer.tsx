@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react';
@@ -22,14 +21,15 @@ import {
   firstUnseenIndex,
   isReelVisible,
   nextPosition,
-  partnerReelGroups,
   previousPosition,
   type PartnerPosition,
   type PartnerReelGroup,
 } from './reel-data';
+import { usePartnerGroups, type ReelsLoad } from './reel-live';
+import { ReelPoster } from './reel-video';
 import { ReelOptions } from './reel-options';
 import { ReelsScreen } from './reels-screen';
-import { ReelsMessage, ReelsStateButton } from './reels-states';
+import { ReelsLoading, ReelsMessage, ReelsStateButton } from './reels-states';
 
 /** The phone hint ("Swipe left for Sarah Kelly") shows for this long. */
 const HINT_MS = 4000;
@@ -37,18 +37,33 @@ const HINT_MS = 4000;
 const SWIPE_PX = 50;
 
 /** The partners' reels you can watch now; the reel on screen stays even once hidden. */
-function useGroups(currentId: string | null): readonly PartnerReelGroup[] {
+function useGroups(currentId: string | null): ReelsLoad & {
+  groups: readonly PartnerReelGroup[];
+  all: readonly PartnerReelGroup[];
+} {
   const notInterested = useFeedStore((state) => state.notInterested);
   const reported = useFeedStore((state) => state.reported);
   const muted = useFeedStore((state) => state.muted);
   const blocked = useFeedStore((state) => state.blocked);
   const hiding = { notInterested, reported, muted, blocked };
-  return partnerReelGroups()
+  const source = usePartnerGroups();
+  const groups = source.groups
     .map((group) => ({
       ...group,
       reels: group.reels.filter((reel) => reel.id === currentId || isReelVisible(reel, hiding)),
     }))
     .filter((group) => group.reels.length > 0);
+  return { ...source, groups, all: source.groups };
+}
+
+/** Where a person's reels start: their first one you haven't watched. */
+function startOf(
+  groups: readonly PartnerReelGroup[],
+  personId: string,
+  seen: Readonly<Record<string, true>>,
+): string | null {
+  const start = groups.find((group) => group.person.id === personId);
+  return start ? (start.reels[firstUnseenIndex(start.reels, seen)]?.id ?? null) : null;
 }
 
 function locate(
@@ -71,16 +86,21 @@ function locate(
  */
 export function PartnerReelsViewer({ personId }: { personId: string }) {
   const t = useTranslations('Feed.PartnerReels');
+  const tReels = useTranslations('Feed.Reels');
   const router = useRouter();
   const seen = useFeedStore((state) => state.seenReels);
   const markReelSeen = useFeedStore((state) => state.markReelSeen);
   const isOverlayOpen = useFeedUi((state) => state.overlay !== null);
-  const [currentId, setCurrentId] = useState<string | null>(() => {
-    const start = partnerReelGroups().find((group) => group.person.id === personId);
-    return start ? (start.reels[firstUnseenIndex(start.reels, seen)]?.id ?? null) : null;
-  });
-  const groups = useGroups(currentId);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const { groups, all, status, retry } = useGroups(currentId);
+  // The sample is there at once; the API's reels arrive after the first render.
+  const [hasStarted, setHasStarted] = useState(false);
+  if (!hasStarted && status === 'ready') {
+    setHasStarted(true);
+    setCurrentId(startOf(all, personId, seen));
+  }
   const position = locate(groups, currentId);
+  const currentReel = position ? groups[position.group]?.reels[position.reel] : undefined;
   const [isPaused, setIsPaused] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [optionsReel, setOptionsReel] = useState<FeedReel | null>(null);
@@ -89,9 +109,11 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
   // Typing a reply: the reel stays put behind the keyboard and only the reply bar rides on it.
   const keyboardArea = useVisibleArea(isReplying);
 
+  // A still counts as watched once it shows; a video once it starts playing (the card).
+  const isStill = !currentReel?.src;
   useEffect(() => {
-    if (currentId) markReelSeen(currentId);
-  }, [currentId, markReelSeen]);
+    if (currentId && isStill) markReelSeen(currentId);
+  }, [currentId, isStill, markReelSeen]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsHintOn(false), HINT_MS);
@@ -99,6 +121,32 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
   }, []);
 
   const close = () => router.push(FEED_ROUTES.feed);
+
+  if (status === 'error') {
+    return (
+      <ReelsScreen label={t('title')} onKeyDown={(event) => event.key === 'Escape' && close()}>
+        <div className="flex h-full items-center justify-center md:py-10">
+          <ReelsMessage
+            isAlert
+            icon="alert"
+            title={tReels('errorTitle')}
+            body={tReels('errorBody')}
+            action={<ReelsStateButton onClick={retry}>{tReels('tryAgain')}</ReelsStateButton>}
+          />
+        </div>
+      </ReelsScreen>
+    );
+  }
+
+  if (!hasStarted || status === 'loading') {
+    return (
+      <ReelsScreen label={t('title')} onKeyDown={(event) => event.key === 'Escape' && close()}>
+        <div className="flex h-full items-center justify-center md:py-10">
+          <ReelsLoading />
+        </div>
+      </ReelsScreen>
+    );
+  }
 
   if (!position) {
     return (
@@ -219,6 +267,7 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
           onClose={close}
           onOptions={setOptionsReel}
           onReplyFocusChange={setIsReplying}
+          onStarted={() => markReelSeen(group.reels[position.reel]?.id ?? '')}
           keyboardArea={keyboardArea}
           hintName={isHintOn && nextGroup ? nextGroup.person.name : null}
           className="h-full w-full md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-128px)]"
@@ -261,7 +310,7 @@ function PreviewCard({
         ON_DARK_FOCUS,
       )}
     >
-      <Image src={reel.poster} alt="" fill sizes="208px" className="object-cover" />
+      <ReelPoster src={reel.poster} alt="" sizes="208px" className="object-cover" />
       <span className="absolute inset-0 bg-[#0b1120]/55 transition-colors duration-200 ease-out group-hover/preview:bg-[#0b1120]/40" />
       <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-3 text-center">
         <FeedAvatar person={group.person} size={40} className="mb-1 ring-2 ring-white" />

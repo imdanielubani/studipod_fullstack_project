@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { notify } from '@/components/ui/toast';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { isApiError } from '@/lib/api/api-error';
 
+import { isFeedLive } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { useAudienceCopy } from './audience-copy';
@@ -15,10 +17,14 @@ import { ComposerDialog } from './composer-frame';
 import { localId, VIDEO_ACCEPT } from './composer-model';
 import { SAMPLE_REEL_CAPTION, type ComposerState } from './composer-states';
 import { useFilePicker } from './file-picker';
+import { useMyExams, useRefreshAfterShare } from './composer-exams';
+import { dataUrlToBlob, isAbort, uploadFile } from './live-upload';
+import { shareReel } from './live-share';
 import {
   buildReelPost,
   clampTrim,
   EMPTY_REEL_DRAFT,
+  isReelLengthAllowed,
   RECENT_VIDEOS,
   reelFileProblem,
   STRIP_COUNT,
@@ -32,6 +38,7 @@ import { CoverPicker, coverStills } from './reel-media';
 import { DiscardDialog } from './small-dialogs';
 import { readVideo, useVideoFrames } from './video-frames';
 
+/** The sample's pretend network time for sharing. */
 const SHARE_DELAY_MS = 700;
 /** Used when a browser can't read a chosen video's length. */
 const UNKNOWN_LENGTH_SECONDS = 30;
@@ -75,8 +82,10 @@ type ReelComposerProps = {
 
 /**
  * New reel: choose a video, trim it and pick a cover (phones edit on their own page), add a
- * caption and who can see it, then share. Nothing is uploaded; the reel joins your posts for
- * this visit and "Reel shared" says where people will see it.
+ * caption and who can see it, then share. With the API, Share uploads the video with the
+ * chosen cover (showing its progress) and shares the trimmed part; on the sample nothing is
+ * sent and the reel joins your posts for this visit. "Reel shared" says where people will
+ * see it.
  */
 export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerProps) {
   const t = useTranslations('Feed.ReelComposer');
@@ -88,6 +97,11 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
   const [isCoverOpen, setIsCoverOpen] = useState(false);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const isLive = isFeedLive();
+  const myExams = useMyExams();
+  const refreshFeed = useRefreshAfterShare();
+  const upload = useRef<AbortController | null>(null);
   const urls = useRef(new Set<string>());
   const shared = useRef<string | null>(null);
   const timer = useRef<number | null>(null);
@@ -101,6 +115,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
     const created = urls.current;
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
+      upload.current?.abort();
       created.forEach((url) => {
         if (url !== shared.current) URL.revokeObjectURL(url);
       });
@@ -121,11 +136,13 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
       setDraft((current) =>
         withVideo(current, {
           src,
-          poster: info?.frames[0] ?? RECENT_VIDEOS[0]?.poster ?? '',
+          // The sample stands in with a sample still; with the API there is no stand-in.
+          poster: info?.frames[0] ?? (isLive ? '' : (RECENT_VIDEOS[0]?.poster ?? '')),
           durationSeconds:
             info && info.durationSeconds > 0 ? info.durationSeconds : UNKNOWN_LENGTH_SECONDS,
           name: file.name,
           isObjectUrl: true,
+          file,
         }),
       );
     });
@@ -150,8 +167,85 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
     else onClose();
   };
 
+  const announce = (postId: string) =>
+    notify.success({
+      id: 'reel-shared',
+      title: t('toastTitle'),
+      description: copy.toast,
+      dismissLabel: t('dismiss'),
+      action: {
+        label: t('view'),
+        onClick: () => useFeedUi.getState().open({ kind: 'viewer', postId }),
+      },
+    });
+
+  const failed = (message: string) =>
+    notify.error({
+      id: 'reel-share-failed',
+      title: message,
+      phoneText: message,
+      dismissLabel: t('dismiss'),
+    });
+
+  /**
+   * With the API: uploads the video and its cover, then shares the trimmed part. Cancel stops
+   * the upload (see `cancelUpload`); once the file is sent, the share goes ahead.
+   */
+  const shareLive = async (file: File, src: string) => {
+    const controller = new AbortController();
+    upload.current = controller;
+    setUploadProgress(0);
+    try {
+      const cover = stills[draft.coverIndex]?.src ?? '';
+      const poster = cover.startsWith('data:') ? (dataUrlToBlob(cover) ?? undefined) : undefined;
+      const uploadId = await uploadFile({
+        file,
+        kind: 'video',
+        src,
+        ...(poster ? { poster } : {}),
+        signal: controller.signal,
+        onProgress: (percent) => {
+          if (!controller.signal.aborted) setUploadProgress(percent);
+        },
+      });
+      // Cancelled just as it finished: the reel is not shared.
+      if (controller.signal.aborted) return;
+      if (upload.current === controller) upload.current = null;
+      setUploadProgress(100);
+      const post = await shareReel(draft, uploadId, myExams);
+      useFeedStore.getState().addPost(post);
+      announce(post.id);
+      refreshFeed();
+      setIsSharing(false);
+      setUploadProgress(null);
+      onClose();
+    } catch (error: unknown) {
+      // Cancelled or closed: Cancel already put things back, and there is nothing to say.
+      if (isAbort(error) || controller.signal.aborted) return;
+      setIsSharing(false);
+      setUploadProgress(null);
+      failed(
+        isApiError(error) && error.status >= 400 && error.status < 500
+          ? error.message
+          : t('couldntShare'),
+      );
+    } finally {
+      if (upload.current === controller) upload.current = null;
+    }
+  };
+
   const share = () => {
     if (!video || isSharing) return;
+    if (isLive) {
+      if (!video.file || !video.src) return;
+      if (!isReelLengthAllowed(draft)) {
+        failed(t('tooShort'));
+        return;
+      }
+      setIsSharing(true);
+      void shareLive(video.file, video.src);
+      return;
+    }
     setIsSharing(true);
     timer.current = window.setTimeout(() => {
       const poster = stills[draft.coverIndex]?.src ?? video.poster;
@@ -163,19 +257,35 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
       );
       if (video.isObjectUrl) shared.current = video.src;
       useFeedStore.getState().addPost(post);
-      notify.success({
-        id: 'reel-shared',
-        title: t('toastTitle'),
-        description: copy.toast,
-        dismissLabel: t('dismiss'),
-        action: {
-          label: t('view'),
-          onClick: () => useFeedUi.getState().open({ kind: 'viewer', postId: post.id }),
-        },
-      });
+      announce(post.id);
       setIsSharing(false);
       onClose();
     }, SHARE_DELAY_MS);
+  };
+
+  /**
+   * Cancel while the video uploads: stops the upload and clears the progress and the video,
+   * so they can choose again. No message: they asked for it. False when nothing is uploading.
+   */
+  const cancelUpload = (): boolean => {
+    const controller = upload.current;
+    if (!controller) return false;
+    upload.current = null;
+    controller.abort();
+    setIsSharing(false);
+    setUploadProgress(null);
+    const src = draft.video?.isObjectUrl ? draft.video.src : null;
+    if (src) {
+      URL.revokeObjectURL(src);
+      urls.current.delete(src);
+    }
+    setDraft((current) => ({ ...current, video: null, start: 0, end: 0, coverIndex: 0 }));
+    setStep('choose');
+    return true;
+  };
+
+  const cancel = () => {
+    if (!cancelUpload()) requestClose();
   };
 
   const next = () => setStep(isTabletUp ? 'details' : 'edit');
@@ -198,6 +308,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
           onNext={next}
           onFiles={chooseFiles}
           onSample={(sample) => setDraft((current) => withVideo(current, sampleVideo(sample)))}
+          samples={isLive ? [] : RECENT_VIDEOS}
           openPicker={() => picker.open(VIDEO_ACCEPT, false)}
         />
       ) : null}
@@ -221,8 +332,10 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
           stills={stills}
           frames={frames}
           isSharing={isSharing}
+          uploadProgress={uploadProgress}
           onBack={() => setStep(isTabletUp ? 'choose' : 'edit')}
           onRequestClose={requestClose}
+          onCancel={cancel}
           onShare={share}
           onCaption={(caption) => update({ caption })}
           onCover={(coverIndex) => update({ coverIndex })}

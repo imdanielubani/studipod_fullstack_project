@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
@@ -22,6 +21,7 @@ import { FeedAvatar } from '../feed-avatar';
 import { ON_DARK_FOCUS, PauseGlyph, PlayGlyph, PLAIN_CONTROL, SoundButton } from './reel-controls';
 import { durationMs, type PartnerReelGroup } from './reel-data';
 import { useReelProgress } from './reel-hooks';
+import { ReelMedia, useReelVideo } from './reel-video';
 
 type PartnerReelCardProps = {
   group: PartnerReelGroup;
@@ -35,6 +35,8 @@ type PartnerReelCardProps = {
   onClose: () => void;
   onOptions: (reel: FeedReel) => void;
   onReplyFocusChange: (isFocused: boolean) => void;
+  /** The video started playing (it counts as watched). */
+  onStarted?: () => void;
   /** What the on-screen keyboard leaves visible while a reply is typed (phones and tablets). */
   keyboardArea: VisibleArea | null;
   /** The next partner's name for the phone hint, while it shows. */
@@ -62,6 +64,7 @@ export function PartnerReelCard({
   onClose,
   onOptions,
   onReplyFocusChange,
+  onStarted,
   keyboardArea,
   hintName,
   className,
@@ -72,9 +75,19 @@ export function PartnerReelCard({
   const { person } = group;
   const isOwn = person.id === ME_ID;
   const barRef = useRef<HTMLSpanElement>(null);
+  // A real video moves on when its part ends; a still moves on by the clock.
+  const video = useReelVideo(reel ?? EMPTY);
+  const playback = {
+    isActive: true,
+    isPlaying: !isPaused && !isHeld,
+    isLooping: false,
+    barRef,
+    onEnd: onNext,
+    onStarted,
+  };
   useReelProgress(barRef, {
     durationMs: reel ? durationMs(reel.duration) : 0,
-    isActive: true,
+    isActive: !video.usesVideo,
     isPlaying: !isPaused && !isHeld,
     onEnd: onNext,
   });
@@ -91,14 +104,14 @@ export function PartnerReelCard({
       })}
       className={cn('relative overflow-hidden bg-[#1e293b] md:rounded-2xl', className)}
     >
-      <Image
+      <ReelMedia
         key={reel.id}
-        src={reel.poster}
-        alt={reel.alt}
-        fill
+        reel={reel}
+        video={video}
+        playback={playback}
         priority
         sizes="(min-width: 768px) 560px, 100vw"
-        className="animate-fade-in object-cover"
+        posterClassName="animate-fade-in"
       />
       <button
         type="button"
@@ -264,7 +277,7 @@ function ReplyRow({
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const open = useFeedUi((state) => state.open);
-  const { isLiked } = likeState(likes, reel.id, reel.likeCount);
+  const { isLiked } = likeState(likes, reel.id, reel.likeCount, reel.isLikedByYou ?? false);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -343,3 +356,19 @@ function ReplyRow({
     </div>
   );
 }
+
+/** Stands in while a group has no reel at this position, so the hooks run the same way. */
+const EMPTY: FeedReel = {
+  id: '',
+  authorId: '',
+  poster: '',
+  alt: '',
+  caption: '',
+  duration: '0:00',
+  likeCount: 0,
+  commentCount: 0,
+  shareCount: 0,
+  comments: [],
+  ago: '',
+  isNew: false,
+};

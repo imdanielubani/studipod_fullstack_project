@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,10 +50,14 @@ const INITIAL_FEED = useFeedStore.getState();
 const NO_FILTERS = { deleted: {}, notInterested: {}, muted: {}, blocked: {} };
 
 function renderHome(preview?: Parameters<typeof FeedHome>[0]['preview']) {
+  // The app always has a query client (AppProviders); on the sample it never fetches.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrap = (children: ReactNode) => (
-    <NextIntlClientProvider locale="en-GB" messages={messages} timeZone="Europe/London">
-      {children}
-    </NextIntlClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={messages} timeZone="Europe/London">
+        {children}
+      </NextIntlClientProvider>
+    </QueryClientProvider>
   );
   return render(wrap(<FeedHome preview={preview} />));
 }

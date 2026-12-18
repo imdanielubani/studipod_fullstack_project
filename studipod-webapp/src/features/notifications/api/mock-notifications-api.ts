@@ -454,7 +454,8 @@ function defaultPreferences(): NotificationPreferences {
   return {
     groups: PREFERENCE_GROUPS.map((group) => ({
       group,
-      email: group !== 'messages',
+      // Messages start without email; Feed activity is never emailed.
+      email: group !== 'messages' && group !== 'feed',
       push: true,
       canChange: group !== 'account',
     })),

@@ -9,9 +9,9 @@ import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { MY_EXAMS } from '../../lib/sample-feed';
 import { IconButton } from './composer-frame';
 import { examCandidates } from './composer-model';
+import { useMyExamNames } from './composer-exams';
 
 type ExamsDialogProps = {
   open: boolean;
@@ -30,19 +30,18 @@ export function ExamsDialog({ open, selected, onDone, onCancel }: ExamsDialogPro
   const tc = useTranslations('Feed.Composer');
   const titleId = useId();
   const bodyId = useId();
+  const myExams = useMyExamNames();
   const [picked, setPicked] = useState<readonly string[]>(selected);
   const [query, setQuery] = useState('');
-  const total = MY_EXAMS.length;
+  const total = myExams.length;
   const isAll = picked.length === total;
-  const visible = MY_EXAMS.filter((exam) =>
-    exam.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const visible = myExams.filter((exam) => exam.toLowerCase().includes(query.trim().toLowerCase()));
 
   const toggle = (exam: string) =>
     setPicked((current) =>
       current.includes(exam)
         ? current.filter((entry) => entry !== exam)
-        : MY_EXAMS.filter((entry) => entry === exam || current.includes(entry)),
+        : myExams.filter((entry) => entry === exam || current.includes(entry)),
     );
 
   let status = t('selected', { count: picked.length });
@@ -92,7 +91,7 @@ export function ExamsDialog({ open, selected, onDone, onCancel }: ExamsDialogPro
       >
         <Checkbox
           checked={isAll}
-          onChange={() => setPicked(isAll ? [] : MY_EXAMS)}
+          onChange={() => setPicked(isAll ? [] : myExams)}
           label={
             <span className="flex flex-col">
               <span className="text-body-md font-medium text-fg">{t('all')}</span>

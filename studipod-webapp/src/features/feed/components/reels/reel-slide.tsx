@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 
@@ -15,12 +14,15 @@ import { ReelCaption } from './reel-caption';
 import { PlayGlyph, RailButton, RailLike, SoundButton } from './reel-controls';
 import { durationMs } from './reel-data';
 import { useReelComments, useReelProgress } from './reel-hooks';
+import { ReelMedia, ReelPoster, useReelVideo } from './reel-video';
 
 type ReelSlideProps = {
   reel: FeedReel;
   index: number;
   total: number;
   isActive: boolean;
+  /** Next to the reel on screen: its video starts loading so it plays at once. */
+  isNear?: boolean;
   isPaused: boolean;
   onTogglePause: () => void;
   isPartner: boolean;
@@ -42,6 +44,7 @@ export function ReelSlide({
   index,
   total,
   isActive,
+  isNear = isActive,
   isPaused,
   onTogglePause,
   isPartner,
@@ -53,10 +56,21 @@ export function ReelSlide({
   const t = useTranslations('Feed.Reels');
   const author = feedPerson(reel.authorId);
   const barRef = useRef<HTMLSpanElement>(null);
-  // The sample reels loop, like a video set to repeat.
+  const markReelSeen = useFeedStore((state) => state.markReelSeen);
+  // Reels loop, like a video set to repeat. Only reels near the screen load their video.
+  const video = useReelVideo(reel, isNear);
+  const playback = {
+    isActive,
+    isPlaying: !isPaused,
+    isLooping: true,
+    barRef,
+    onEnd: () => undefined,
+    onStarted: () => markReelSeen(reel.id),
+  };
+  // Sample reels (and a video that won't load) are stills: the clock moves the line.
   useReelProgress(barRef, {
     durationMs: durationMs(reel.duration),
-    isActive,
+    isActive: isActive && !video.usesVideo,
     isPlaying: !isPaused,
     onEnd: () => undefined,
   });
@@ -78,13 +92,12 @@ export function ReelSlide({
           {...VIEWER_CONTENT}
           className="relative h-full w-full overflow-hidden bg-[#1e293b] md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl"
         >
-          <Image
-            src={reel.poster}
-            alt={reel.alt}
-            fill
+          <ReelMedia
+            reel={reel}
+            video={video}
+            playback={playback}
             sizes="(min-width: 768px) 600px, 100vw"
             priority={index === 0}
-            className="object-cover"
           />
           <button
             type="button"
@@ -172,7 +185,7 @@ function ReelRail({
   const isSaved = useFeedStore((state) => !!state.saved[reel.id]);
   const toggleSave = useFeedStore((state) => state.toggleSave);
   const open = useFeedUi((state) => state.open);
-  const { isLiked, count } = likeState(likes, reel.id, reel.likeCount);
+  const { isLiked, count } = likeState(likes, reel.id, reel.likeCount, reel.isLikedByYou ?? false);
   const { total } = useReelComments(reel, hasNoSampleComments);
   const author = feedPerson(reel.authorId);
 
@@ -210,7 +223,7 @@ function ReelRail({
           aria-hidden
           className="relative hidden size-8 overflow-hidden rounded-lg border-2 border-white/80 lg:block"
         >
-          <Image src={reel.poster} alt="" fill sizes="32px" className="object-cover" />
+          <ReelPoster src={reel.poster} alt="" sizes="32px" className="object-cover" />
         </span>
       ) : null}
     </div>

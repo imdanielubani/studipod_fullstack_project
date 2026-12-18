@@ -12,11 +12,10 @@ import { cn } from '@/lib/utilities/cn';
 
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { MY_EXAMS } from '../../lib/sample-feed';
 import { EmptyIllustration } from './empty-illustration';
 import { REMOVED_SAMPLE } from './feed-home-sample';
 import type { FeedEmptyKind } from './feed-preview';
-import { OfflineBanner, useLongDate } from './posting-notices';
+import { OfflineBanner, useFeedExamName, useLongDate } from './posting-notices';
 
 const STATE_CARD =
   'flex flex-col items-center justify-center gap-3 bg-surface px-5 py-10 text-center md:rounded-2xl md:border md:border-line';
@@ -141,7 +140,7 @@ type EmptyContent = {
 function useEmptyContent(kind: FeedEmptyKind, onRetry: () => void): EmptyContent {
   const t = useTranslations('Feed.Empty');
   const open = useFeedUi((state) => state.open);
-  const exam = MY_EXAMS[0] ?? '';
+  const exam = useFeedExamName();
   switch (kind) {
     case 'noPosts':
       return {
@@ -241,7 +240,7 @@ export function FeedEmptyState({ kind, onRetry }: { kind: FeedEmptyKind; onRetry
 export function FeedColumnEmpty() {
   const t = useTranslations('Feed.Empty');
   const open = useFeedUi((state) => state.open);
-  const exam = MY_EXAMS[0] ?? '';
+  const exam = useFeedExamName();
   return (
     <section
       aria-labelledby="feed-column-empty-title"

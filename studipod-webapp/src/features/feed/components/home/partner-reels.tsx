@@ -1,12 +1,13 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
+import { usePartnerReelsQuery } from '../../hooks/use-feed-queries';
 import { isFresh } from '../../lib/expiry';
 import { useFeedStore } from '../../lib/feed-store';
 import { partnerReelsHref } from '../../lib/feed-routes';
@@ -14,6 +15,7 @@ import { useFeedUi } from '../../lib/feed-ui-store';
 import { FEED_REELS, feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPost, FeedReel } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
+import { ReelPoster } from '../reels/reel-video';
 
 const TILE =
   'relative h-[150px] w-24 shrink-0 snap-start overflow-hidden rounded-[14px] transition-transform duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97]';
@@ -35,6 +37,48 @@ function useMyFreshReels(): readonly FeedPost[] {
 }
 
 /**
+ * Your reels from the last 24 hours as the viewer plays them, newest first: the ones you
+ * shared in this visit, then (with the API) the ones the server has.
+ */
+function useYourReels(): { ids: readonly string[]; poster: string | null } {
+  const shared = useMyFreshReels();
+  const deleted = useFeedStore((state) => state.deleted);
+  const live = usePartnerReelsQuery();
+  const loaded = isFeedLive()
+    ? (live.data?.mine ?? []).filter((reel) => !deleted[reel.id] && isFresh(reel))
+    : [];
+  const ids = [...new Set([...shared.map((post) => post.id), ...loaded.map((reel) => reel.id)])];
+  const first = shared[0]?.media[0];
+  const poster = first?.kind === 'video' ? first.poster : (loaded[0]?.poster ?? null);
+  return { ids, poster: ids.length ? poster : null };
+}
+
+/** The row's partner cards: each partner's latest reel, watched once all theirs are. */
+function usePartnerTiles(): readonly { reel: FeedReel; isSeen: boolean }[] {
+  const seen = useFeedStore((state) => state.seenReels);
+  const blocked = useFeedStore((state) => state.blocked);
+  const muted = useFeedStore((state) => state.muted);
+  const live = usePartnerReelsQuery();
+  const isShown = (reel: FeedReel) =>
+    reel.authorId !== ME_ID && isFresh(reel) && !blocked[reel.authorId] && !muted[reel.authorId];
+  if (isFeedLive()) {
+    const tiles = (live.data?.groups ?? []).flatMap((group) => {
+      const reels = group.reels.filter(isShown);
+      const latest = reels.at(-1);
+      return latest ? [{ reel: latest, isSeen: reels.every((reel) => !!seen[reel.id]) }] : [];
+    });
+    return [...tiles.filter((tile) => !tile.isSeen), ...tiles.filter((tile) => tile.isSeen)];
+  }
+  // Reels leave this row 24 hours after they were posted; yours show in the first card.
+  const reels = FEED_REELS.filter(isShown);
+  const unseen = reels.filter((reel) => !seen[reel.id]);
+  return [...unseen, ...reels.filter((reel) => seen[reel.id])].map((reel) => ({
+    reel,
+    isSeen: !!seen[reel.id],
+  }));
+}
+
+/**
  * "Your reel": opens New reel. Once you have shared a reel in the last 24 hours it shows
  * that reel instead, like your partners' cards; tapping it plays your reels and the small +
  * makes another.
@@ -43,27 +87,23 @@ function YourReelTile({ isBlocked, onBlocked }: YourReelTileProps) {
   const t = useTranslations('Feed.Home.reels');
   const open = useFeedUi((state) => state.open);
   const me = feedPerson(ME_ID);
-  const mine = useMyFreshReels();
-  const latest = mine[0];
+  const mine = useYourReels();
   const create = () => (isBlocked ? onBlocked() : open({ kind: 'composer', mode: 'reel' }));
   const plus = <ShellIcon name="plus" size={12} />;
 
-  if (latest && latest.media[0]?.kind === 'video') {
+  if (mine.poster !== null) {
     return (
       <li className="relative shrink-0 snap-start">
         <button
           type="button"
           aria-label={t('watchYours')}
           aria-haspopup="dialog"
-          onClick={() =>
-            open({ kind: 'viewer', postId: latest.id, sequence: mine.map((post) => post.id) })
-          }
+          onClick={() => open({ kind: 'viewer', postId: mine.ids[0] ?? '', sequence: mine.ids })}
           className={cn(TILE, 'group block cursor-pointer')}
         >
-          <Image
-            src={latest.media[0].poster}
+          <ReelPoster
+            src={mine.poster}
             alt=""
-            fill
             sizes="96px"
             className="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04]"
           />
@@ -149,10 +189,9 @@ function PartnerTile({ reel, isSeen }: { reel: FeedReel; isSeen: boolean }) {
         }
         className={cn(TILE, 'group block')}
       >
-        <Image
+        <ReelPoster
           src={reel.poster}
           alt=""
-          fill
           sizes="96px"
           className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
         />
@@ -202,16 +241,7 @@ type PartnerReelsProps = {
  */
 export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: PartnerReelsProps) {
   const t = useTranslations('Feed.Home.reels');
-  const seen = useFeedStore((state) => state.seenReels);
-  const blocked = useFeedStore((state) => state.blocked);
-  const muted = useFeedStore((state) => state.muted);
-  // Reels leave this row 24 hours after they were posted; yours show in the first card.
-  const reels = FEED_REELS.filter(
-    (reel) =>
-      reel.authorId !== ME_ID && isFresh(reel) && !blocked[reel.authorId] && !muted[reel.authorId],
-  );
-  const unseen = reels.filter((reel) => !seen[reel.id]);
-  const ordered = [...unseen, ...reels.filter((reel) => seen[reel.id])];
+  const tiles = usePartnerTiles();
 
   return (
     <section
@@ -235,8 +265,8 @@ export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: 
         className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto overscroll-x-contain px-4 md:scroll-px-0 md:gap-3.5 md:px-0"
       >
         <YourReelTile isBlocked={isPostingBlocked} onBlocked={onPostingBlocked} />
-        {ordered.map((reel) => (
-          <PartnerTile key={reel.id} reel={reel} isSeen={!!seen[reel.id]} />
+        {tiles.map(({ reel, isSeen }) => (
+          <PartnerTile key={reel.id} reel={reel} isSeen={isSeen} />
         ))}
       </ul>
     </section>

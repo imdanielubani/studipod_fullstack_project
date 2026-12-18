@@ -45,6 +45,9 @@ export type PostDraftAction =
   | { type: 'video'; id: string; poster: string | null; duration: string }
   | { type: 'tick'; step: number }
   | { type: 'fail'; id: string }
+  | { type: 'progress'; id: string; progress: number }
+  | { type: 'uploaded'; id: string; uploadId: string }
+  | { type: 'tooBig'; id: string }
   | { type: 'retry'; id: string }
   | { type: 'notice'; notice: Notice | null };
 
@@ -126,6 +129,28 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
       return {
         ...draft,
         media: update(draft.media, action.id, (item) => ({ ...item, status: 'failed' })),
+      };
+    case 'progress':
+      return {
+        ...draft,
+        media: update(draft.media, action.id, (item) =>
+          item.status === 'uploading' ? { ...item, progress: action.progress } : item,
+        ),
+      };
+    case 'uploaded':
+      return {
+        ...draft,
+        media: update(draft.media, action.id, (item) => ({
+          ...item,
+          status: 'ready',
+          progress: 100,
+          uploadId: action.uploadId,
+        })),
+      };
+    case 'tooBig':
+      return {
+        ...draft,
+        media: update(draft.media, action.id, (item) => ({ ...item, status: 'tooBig' })),
       };
     case 'retry':
       return {

@@ -533,6 +533,14 @@ function usePreviewText() {
         }
         return preview.by === 'me' ? t('you', { text: words }) : words;
       }
+      case 'sharedPost':
+      case 'sharedProfile': {
+        const words = t(preview.kind);
+        if (preview.by === 'member') {
+          return t('member', { firstName: preview.firstName ?? '', text: words });
+        }
+        return preview.by === 'me' ? t('you', { text: words }) : words;
+      }
       case 'requestDraft':
         return t('requestDraft');
       case 'removed':

@@ -4,7 +4,9 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { notify } from '@/components/ui/toast';
+import { isApiError } from '@/lib/api/api-error';
 
+import { isFeedLive } from '../../api';
 import { useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { FEED_PHOTOS, findPost } from '../../lib/sample-feed';
@@ -29,10 +31,12 @@ import {
 import { CropStep } from './crop-step';
 import { useFilePicker } from './file-picker';
 import { EMPTY_POST_DRAFT, isPostDirty, type PostDraft } from './post-draft';
+import { useMyExams, useRefreshAfterShare } from './composer-exams';
+import { saveEdit, sharePost } from './live-share';
 import { DescribeDialog, DiscardDialog } from './small-dialogs';
 import { usePostDraft } from './use-post-draft';
 
-/** The pretend network time for sharing. */
+/** The sample's pretend network time for sharing. */
 const SHARE_DELAY_MS = 700;
 
 type PostComposerProps = {
@@ -59,15 +63,19 @@ function initialSetup(
 
 /**
  * New post and Edit post: writing, adding photos and videos, crop and size, describing
- * photos, who can see it, and sharing. Nothing is uploaded; sharing adds the post to the
- * Feed for this visit and shows "Post shared" with View.
+ * photos, who can see it, and sharing. With the API, files upload as they are added and
+ * Share sends the post; on the sample nothing is sent and the post joins the Feed for this
+ * visit. Either way "Post shared" shows with View.
  */
 export function PostComposer({ open, editPostId, preview, onClose, onClosed }: PostComposerProps) {
   const t = useTranslations('Feed.Composer');
   const titleId = useId();
   const editPost = useEditPost(editPostId);
   const [setup] = useState(() => initialSetup(editPost, preview));
-  const controls = usePostDraft(setup.draft, setup.ui.isUploadPaused);
+  const isLive = isFeedLive();
+  const myExams = useMyExams();
+  const refreshFeed = useRefreshAfterShare();
+  const controls = usePostDraft(setup.draft, setup.ui.isUploadPaused, isLive && !!editPost);
   const { draft, dispatch, addFiles, keepUrls } = controls;
   const isEdit = !!editPost;
   const [step, setStep] = useState(setup.ui.step ?? 'compose');
@@ -76,7 +84,7 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
   );
   const [isDiscardOpen, setIsDiscardOpen] = useState(setup.ui.dialog === 'discard');
   const [isSharing, setIsSharing] = useState(false);
-  const [hasShareFailed] = useState(!!setup.ui.hasShareFailed);
+  const [hasShareFailed, setHasShareFailed] = useState(!!setup.ui.hasShareFailed);
   const timer = useRef<number | null>(null);
   const copy = useAudienceCopy(draft.audience);
 
@@ -99,6 +107,56 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
     else onClose();
   };
 
+  const announceSaved = () =>
+    notify.success({
+      title: t('toast.savedTitle'),
+      description: t('toast.savedBody'),
+      dismissLabel: t('toast.dismiss'),
+    });
+
+  const announceShared = (postId: string) =>
+    notify.success({
+      id: 'post-shared',
+      title: t('toast.sharedTitle'),
+      description: copy.toast,
+      dismissLabel: t('toast.dismiss'),
+      action: {
+        label: t('toast.view'),
+        onClick: () => useFeedUi.getState().open({ kind: 'viewer', postId }),
+      },
+    });
+
+  /** With the API: sends the post (or the changes), then shows it in the Feed. */
+  const shareLive = async () => {
+    try {
+      if (editPost) {
+        useFeedStore.getState().updatePost(await saveEdit(editPost, draft, myExams));
+        announceSaved();
+      } else {
+        const post = await sharePost(draft, myExams);
+        useFeedStore.getState().addPost(post);
+        announceShared(post.id);
+      }
+      refreshFeed();
+      setIsSharing(false);
+      onClose();
+    } catch (error: unknown) {
+      setIsSharing(false);
+      // The server said why (posting paused, an upload gone): say that; otherwise the
+      // "couldn't share" message with Try again.
+      if (isApiError(error) && error.status >= 400 && error.status < 500) {
+        notify.error({
+          id: 'post-share-failed',
+          title: error.message,
+          phoneText: error.message,
+          dismissLabel: t('toast.dismiss'),
+        });
+      } else {
+        setHasShareFailed(true);
+      }
+    }
+  };
+
   const finish = () => {
     const media = draft.media.map((item) => toFeedMedia(item, FEED_PHOTOS.ultrasound));
     const fields = {
@@ -111,32 +169,23 @@ export function PostComposer({ open, editPostId, preview, onClose, onClosed }: P
     keepUrls(draft.media);
     if (editPost) {
       useFeedStore.getState().updatePost(applyEdit(editPost, fields));
-      notify.success({
-        title: t('toast.savedTitle'),
-        description: t('toast.savedBody'),
-        dismissLabel: t('toast.dismiss'),
-      });
+      announceSaved();
       onClose();
       return;
     }
     const post = buildPost({ ...fields, id: localId('post') });
     useFeedStore.getState().addPost(post);
-    notify.success({
-      id: 'post-shared',
-      title: t('toast.sharedTitle'),
-      description: copy.toast,
-      dismissLabel: t('toast.dismiss'),
-      action: {
-        label: t('toast.view'),
-        onClick: () => useFeedUi.getState().open({ kind: 'viewer', postId: post.id }),
-      },
-    });
+    announceShared(post.id);
     onClose();
   };
 
   const share = () => {
     if (shareBlocker(draft.media, draft.caption) || isSharing) return;
     setIsSharing(true);
+    if (isLive) {
+      void shareLive();
+      return;
+    }
     timer.current = window.setTimeout(() => {
       setIsSharing(false);
       finish();

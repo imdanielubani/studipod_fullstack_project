@@ -266,7 +266,7 @@ function PhoneToolbar({ controls, phoneAddRef, onAdd, onCrop, footer }: PhoneToo
           />
           {draft.areCommentsOff ? t('commentsOff') : t('commentsAllowed')}
         </button>
-        {draft.media.length > 0 ? (
+        {draft.media.length > 0 && !controls.isSizeLocked ? (
           <button type="button" onClick={onCrop} aria-label={t('editSize')} className={TOOL}>
             <ShellIcon name="layers" size={20} className="text-icon-brand" />
           </button>

@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedUi } from '../../lib/feed-ui-store';
-import { feedPerson, ME_ID, MY_EXAMS } from '../../lib/sample-feed';
+import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import { FeedAvatar } from '../feed-avatar';
+import { useFeedExamName } from './posting-notices';
 
 type ComposerRowProps = {
   /** Posting is closed for now (email not verified, offline): the row dims and explains why. */
@@ -21,7 +22,7 @@ export function ComposerRow({ onBlocked }: ComposerRowProps) {
   const t = useTranslations('Feed.Home.composer');
   const open = useFeedUi((state) => state.open);
   const me = feedPerson(ME_ID);
-  const exam = MY_EXAMS[0] ?? '';
+  const exam = useFeedExamName();
   const isBlocked = onBlocked !== null;
 
   return (

@@ -14,6 +14,8 @@ import {
   type FileSummary,
   type MessageSender,
   type QuotedMessage,
+  type SharedPostView,
+  type SharedProfileView,
   type ConversationListFilter,
   type ConversationsPage,
   type ConversationView,
@@ -116,6 +118,8 @@ export const conversationSchema = z
         attachment: fileSummarySchema.nullable().default(null),
         sender: senderSchema,
         senderBlockedByYou: z.boolean().default(false),
+        isSharedPost: z.boolean().default(false),
+        isSharedProfile: z.boolean().default(false),
       })
       .nullable(),
     unreadCount: z.number().int().nonnegative(),
@@ -143,6 +147,35 @@ const quotedSchema = z.object({
   isDeleted: z.boolean(),
 }) satisfies z.ZodType<QuotedMessage>;
 
+export const sharedPostSchema = z.object({
+  id: z.string().min(1),
+  isAvailable: z.boolean(),
+  kind: z.enum(['post', 'reel']).nullable(),
+  author: z
+    .object({
+      id: z.string().min(1),
+      fullName: z.string(),
+      initials: z.string(),
+      avatarUrl: z.string().nullable(),
+    })
+    .nullable(),
+  text: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  isVideo: z.boolean(),
+  mediaCount: z.number().int().nonnegative(),
+}) satisfies z.ZodType<SharedPostView>;
+
+export const sharedProfileSchema = z.object({
+  id: z.string().min(1),
+  isAvailable: z.boolean(),
+  fullName: z.string().nullable().default(null),
+  initials: z.string().nullable().default(null),
+  avatarUrl: z.string().nullable().default(null),
+  exam: z.string().default(''),
+  isPartner: z.boolean().default(false),
+  isMe: z.boolean().default(false),
+}) satisfies z.ZodType<SharedProfileView>;
+
 // Fields added later default, so an older API still reads.
 export const messageSchema = z.object({
   id: z.string().min(1),
@@ -150,6 +183,8 @@ export const messageSchema = z.object({
   sender: senderSchema,
   text: z.string().nullable(),
   attachment: attachmentSchema.nullable().default(null),
+  sharedPost: sharedPostSchema.nullable().default(null),
+  sharedProfile: sharedProfileSchema.nullable().default(null),
   at: isoDate,
   status,
   isRemoved: z.boolean(),
@@ -241,6 +276,8 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
           text,
           ...(options.replyToId ? { replyToId: options.replyToId } : {}),
           ...(options.mentions?.length ? { mentions: [...options.mentions] } : {}),
+          ...(options.sharedPostId ? { sharedPostId: options.sharedPostId } : {}),
+          ...(options.sharedProfileId ? { sharedProfileId: options.sharedProfileId } : {}),
         },
       }),
     sendFile: (id, file, options = {}) => {

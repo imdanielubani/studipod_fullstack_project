@@ -173,6 +173,8 @@ export function mapConversations(
               ? { senderFirstName: view.lastMessage.sender.firstName }
               : {}),
             ...(view.lastMessage.senderBlockedByYou ? { isFromBlocked: true } : {}),
+            ...(view.lastMessage.isSharedPost ? { isSharedPost: true } : {}),
+            ...(view.lastMessage.isSharedProfile ? { isSharedProfile: true } : {}),
           }
         : null,
       cantMessage: view.cantMessageReason,
@@ -208,6 +210,10 @@ export function mapMessages(
       ...(view.isDeleted ? { isDeleted: true } : {}),
       ...(view.editedAt ? { isEdited: true } : {}),
       ...(view.attachment ? { attachment: view.attachment } : {}),
+      ...(view.sharedPost
+        ? { sharedPost: { postId: view.sharedPost.id, card: view.sharedPost } }
+        : {}),
+      ...(view.sharedProfile ? { sharedProfile: view.sharedProfile } : {}),
       ...(view.replyTo
         ? {
             replyTo: {

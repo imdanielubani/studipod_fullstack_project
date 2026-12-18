@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
@@ -39,6 +39,92 @@ function PlayGlyph() {
   );
 }
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function subscribeReducedMotion(onChange: () => void): () => void {
+  const query = window.matchMedia?.(REDUCED_MOTION);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+}
+
+/** Whether the device asks for less motion (false on the server). */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia?.(REDUCED_MOTION).matches ?? false,
+    () => false,
+  );
+}
+
+/**
+ * Files from the server come as short-lived signed links on the storage host, which the
+ * image optimiser does not know; they load as they are. Sample pictures stay optimised.
+ */
+export function isRemoteMedia(src: string): boolean {
+  return /^https?:\/\//i.test(src);
+}
+
+/** A still or photo, or a plain panel when the server has none yet. */
+function MediaStill({
+  src,
+  alt,
+  sizes,
+  isPriority,
+}: {
+  src: string;
+  alt: string;
+  sizes: string;
+  isPriority?: boolean;
+}) {
+  if (!src) return <span role="img" aria-label={alt} className="absolute inset-0 bg-[#0f172a]" />;
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={isPriority}
+      unoptimized={isRemoteMedia(src)}
+      draggable={false}
+      className="object-cover"
+    />
+  );
+}
+
+/**
+ * Plays or pauses the real video as the button says, muted as the Feed's sound choice says,
+ * and only while it is on screen (it pauses when you scroll past it).
+ */
+function usePlayback(isPlaying: boolean, isMuted: boolean) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [isOnScreen, setIsOnScreen] = useState(false);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsOnScreen(!!entry?.isIntersecting && entry.intersectionRatio >= 0.5),
+      { threshold: [0, 0.5, 1] },
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    video.muted = isMuted;
+    if (isPlaying && isOnScreen) {
+      // Browsers may refuse to start (data saver, sound rules): the still stays.
+      void video.play()?.catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [isPlaying, isMuted, isOnScreen]);
+
+  return ref;
+}
+
 type VideoProps = {
   media: Extract<FeedMedia, { kind: 'video' }>;
   sizes: string;
@@ -55,21 +141,31 @@ type VideoProps = {
  */
 export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: VideoProps) {
   const t = useTranslations('Feed.PostCard');
-  const [isPlaying, setIsPlaying] = useState(true);
+  // People who ask for less motion start real videos still; Play starts them.
+  const isReduced = usePrefersReducedMotion();
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const isPlaying = choice ?? !(media.src && isReduced);
   const isMuted = useFeedStore((state) => state.isMuted);
   const setMuted = useFeedStore((state) => state.setMuted);
+  const videoRef = usePlayback(isPlaying, isMuted);
 
   return (
-    <div className="absolute inset-0">
-      <Image
-        src={media.poster}
-        alt={media.alt}
-        fill
-        sizes={sizes}
-        priority={isPriority}
-        draggable={false}
-        className="object-cover"
-      />
+    <div className="absolute inset-0 bg-[#0f172a]">
+      {media.src ? (
+        <video
+          ref={videoRef}
+          src={media.src}
+          poster={media.poster || undefined}
+          aria-label={media.alt}
+          muted
+          playsInline
+          loop
+          preload="metadata"
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : (
+        <MediaStill src={media.poster} alt={media.alt} sizes={sizes} isPriority={isPriority} />
+      )}
       {onOpen ? (
         <button
           type="button"
@@ -91,7 +187,7 @@ export function FeedVideo({ media, sizes, isPriority, onOpen, openLabel }: Video
           aria-pressed={!isPlaying}
           onClick={(event) => {
             event.stopPropagation();
-            setIsPlaying((value) => !value);
+            setChoice(!isPlaying);
           }}
           className={ROUND_CONTROL}
         >
@@ -196,14 +292,11 @@ export function PostMedia({
             className="relative size-full shrink-0 snap-center"
           >
             {item.kind === 'photo' ? (
-              <Image
+              <MediaStill
                 src={item.src}
                 alt={item.alt}
-                fill
                 sizes={sizes}
-                priority={isPriority && position === 0}
-                draggable={false}
-                className="object-cover"
+                isPriority={isPriority && position === 0}
               />
             ) : (
               <FeedVideo

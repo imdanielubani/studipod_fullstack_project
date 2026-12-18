@@ -1,14 +1,20 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon } from '@/components/ui/icon';
+import { notify } from '@/components/ui/toast';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
+import { apiId } from '../../api/adapt';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
+import { syncFeed } from '../../lib/feed-sync';
 import type { FeedTarget } from '../../lib/feed-ui-store';
 import { FEED_PEOPLE, findFeedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPerson } from '../../lib/types';
@@ -16,6 +22,7 @@ import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { FeedAvatar } from '../feed-avatar';
 import { closeOverlay, useOverlaySnapshot } from './overlay-return';
 import { targetPersonId } from './post-lookup';
+import { sendToChats, useShareChats, type ShareChat } from './share-recipients';
 
 /** Your study groups in the sample (Messages has the same Final FRCA group). */
 export const SHARE_GROUPS = [
@@ -27,8 +34,6 @@ export const SHARE_GROUPS = [
   },
   { id: 'group-physics-evenings', name: 'Physics evenings', initials: 'PE', memberCount: 4 },
 ] as const;
-
-type ShareGroup = (typeof SHARE_GROUPS)[number];
 
 /**
  * Partners you can send to: never someone you blocked, nor the person the post, reel or
@@ -46,6 +51,25 @@ export function sharePartners(
 
 const matches = (name: string, query: string) =>
   name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+
+/**
+ * With the API, a post or reel shared (link copied, or sent) counts once more: the count goes
+ * up at once and the server keeps it. Profiles have no count.
+ */
+export function countShare(target: FeedTarget): void {
+  if (target.type !== 'post' && target.type !== 'reel') return;
+  const id = target.id;
+  syncFeed(async (api) => {
+    const { shareCount } = await api.share(id);
+    const cache = useFeedCache.getState();
+    const post = cache.posts[id];
+    const reel = cache.reels[id];
+    cache.remember({
+      ...(post ? { posts: [{ ...post, shareCount }] } : {}),
+      ...(reel ? { reels: [{ ...reel, shareCount }] } : {}),
+    });
+  });
+}
 
 function RecipientRow({
   label,
@@ -93,7 +117,7 @@ function RecipientRow({
   );
 }
 
-function GroupAvatar({ group }: { group: ShareGroup }) {
+function GroupAvatar({ group }: { group: { initials: string } }) {
   return (
     <span
       aria-hidden
@@ -104,6 +128,18 @@ function GroupAvatar({ group }: { group: ShareGroup }) {
   );
 }
 
+/** Your real chats, with the API. */
+type LiveChats = {
+  chats: readonly ShareChat[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+  queryClient: QueryClient;
+};
+
+/** One row to tick: a partner or a study group (sample people, or a live chat). */
+type Recipient = { id: string; label: string; detail: string; avatar: ReactNode };
+
 const OVERLINE =
   'px-2 pt-2 pb-1 text-caption font-medium tracking-wide text-fg-secondary uppercase max-md:sr-only';
 
@@ -111,13 +147,17 @@ function ShareForm({
   target,
   titleId,
   isFromViewer,
+  live,
 }: {
   target: FeedTarget;
   titleId: string;
   isFromViewer?: boolean;
+  live?: LiveChats;
 }) {
   const t = useTranslations('Feed.Share');
+  const format = useFormatter();
   const toasts = useSafetyToasts();
+  const [isSending, setIsSending] = useState(false);
   const searchId = useId();
   const messageId = useId();
   const blocked = useFeedStore((state) => state.blocked);
@@ -126,8 +166,44 @@ function ShareForm({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const profileName = target.type === 'profile' ? (findFeedPerson(target.id)?.name ?? '') : '';
 
-  const partners = sharePartners(target, blocked).filter((person) => matches(person.name, query));
-  const groups = SHARE_GROUPS.filter((group) => matches(group.name, query));
+  const ownerId = targetPersonId(target, [], {});
+  const liveChats = (live?.chats ?? []).filter(
+    (chat) => matches(chat.name, query) && (!ownerId || chat.personId !== apiId(ownerId)),
+  );
+  const partners: Recipient[] = live
+    ? liveChats
+        .filter((chat) => chat.kind === 'partner')
+        .map((chat) => ({
+          id: chat.id,
+          label: chat.name,
+          detail: chat.profession
+            ? t('partnerWith', { profession: chat.profession })
+            : t('partnerOnly'),
+          avatar: <FeedAvatar person={chat} size={40} />,
+        }))
+    : sharePartners(target, blocked)
+        .filter((person) => matches(person.name, query))
+        .map((person) => ({
+          id: person.id,
+          label: person.name,
+          detail: t('partnerDetail', { exam: person.exam }),
+          avatar: <FeedAvatar person={person} size={40} />,
+        }));
+  const groups: Recipient[] = live
+    ? liveChats
+        .filter((chat) => chat.kind === 'group')
+        .map((chat) => ({
+          id: chat.id,
+          label: chat.name,
+          detail: t('groupDetail', { count: chat.memberCount }),
+          avatar: <GroupAvatar group={chat} />,
+        }))
+    : SHARE_GROUPS.filter((group) => matches(group.name, query)).map((group) => ({
+        id: group.id,
+        label: group.name,
+        detail: t('groupDetail', { count: group.memberCount }),
+        avatar: <GroupAvatar group={group} />,
+      }));
   const toggle = (id: string) =>
     setPicked((ids) => {
       const next = new Set(ids);
@@ -156,9 +232,40 @@ function ShareForm({
         ? t('bodyReel')
         : t('bodyPost');
 
+  const sendLive = async (chats: LiveChats) => {
+    const chosen = (chats.chats ?? []).filter((chat) => picked.has(chat.id));
+    setIsSending(true);
+    const { sent, failed } = await sendToChats(target, chosen, message, chats.queryClient);
+    setIsSending(false);
+    if (sent.length > 0) {
+      toasts.sent(
+        target.type,
+        sent.filter((chat) => chat.kind === 'partner').map((chat) => chat.name),
+        sent.filter((chat) => chat.kind === 'group').map((chat) => chat.name),
+      );
+      countShare(target);
+    }
+    if (failed.length > 0) {
+      notify.error({
+        id: 'share-not-sent',
+        title: t('notSentTitle'),
+        description: t('notSent', { recipients: format.list(failed.map((chat) => chat.name)) }),
+        dismissLabel: t('dismiss'),
+      });
+      // The ones that failed stay ticked so Send tries them again.
+      setPicked(new Set(failed.map((chat) => chat.id)));
+      return;
+    }
+    closeOverlay();
+  };
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (picked.size === 0) return;
+    if (picked.size === 0 || isSending) return;
+    if (live) {
+      void sendLive(live);
+      return;
+    }
     const people = FEED_PEOPLE.filter((person) => picked.has(person.id)).map(
       (person) => person.name,
     );
@@ -166,6 +273,7 @@ function ShareForm({
       (group) => group.name,
     );
     toasts.sent(target.type, people, groupNames);
+    countShare(target);
     closeOverlay();
   };
 
@@ -213,7 +321,18 @@ function ShareForm({
       </div>
 
       <div className="-mx-2 flex max-h-[min(320px,40dvh)] min-h-0 flex-col overflow-y-auto px-0">
-        {partners.length + groups.length === 0 ? (
+        {live?.isLoading ? (
+          <p role="status" className="px-2 py-6 text-center text-body-sm text-fg-secondary">
+            {t('loadingChats')}
+          </p>
+        ) : live?.isError ? (
+          <div className="flex flex-col items-center gap-2 px-2 py-6 text-center">
+            <p className="text-body-sm text-fg-secondary">{t('chatsError')}</p>
+            <Button variant="secondary" size="sm" onClick={live.retry}>
+              {t('tryAgain')}
+            </Button>
+          </div>
+        ) : partners.length + groups.length === 0 ? (
           <p className="px-2 py-6 text-center text-body-sm text-fg-secondary">
             {query.trim() ? t('noResults', { query: query.trim() }) : t('noPartners')}
           </p>
@@ -222,14 +341,14 @@ function ShareForm({
           <>
             <h3 className={OVERLINE}>{t('partners')}</h3>
             <ul className="flex flex-col gap-0.5">
-              {partners.map((person) => (
+              {partners.map((row) => (
                 <RecipientRow
-                  key={person.id}
-                  label={person.name}
-                  detail={t('partnerDetail', { exam: person.exam })}
-                  avatar={<FeedAvatar person={person} size={40} />}
-                  isChecked={picked.has(person.id)}
-                  onToggle={() => toggle(person.id)}
+                  key={row.id}
+                  label={row.label}
+                  detail={row.detail}
+                  avatar={row.avatar}
+                  isChecked={picked.has(row.id)}
+                  onToggle={() => toggle(row.id)}
                 />
               ))}
             </ul>
@@ -239,14 +358,14 @@ function ShareForm({
           <>
             <h3 className={OVERLINE}>{t('groups')}</h3>
             <ul className="flex flex-col gap-0.5">
-              {groups.map((group) => (
+              {groups.map((row) => (
                 <RecipientRow
-                  key={group.id}
-                  label={group.name}
-                  detail={t('groupDetail', { count: group.memberCount })}
-                  avatar={<GroupAvatar group={group} />}
-                  isChecked={picked.has(group.id)}
-                  onToggle={() => toggle(group.id)}
+                  key={row.id}
+                  label={row.label}
+                  detail={row.detail}
+                  avatar={row.avatar}
+                  isChecked={picked.has(row.id)}
+                  onToggle={() => toggle(row.id)}
                 />
               ))}
             </ul>
@@ -278,6 +397,7 @@ function ShareForm({
           className="h-12 flex-1 md:h-10 md:flex-none"
           onClick={() => {
             void toasts.copyLink(target);
+            countShare(target);
             closeOverlay();
           }}
         >
@@ -287,14 +407,33 @@ function ShareForm({
         <Button
           type="submit"
           size="md"
-          disabled={picked.size === 0}
+          disabled={picked.size === 0 || isSending}
+          aria-busy={isSending}
           className="h-12 flex-1 md:h-10 md:flex-none"
         >
           <ShellIcon name="send" size={16} />
-          {t('send', { count: picked.size })}
+          {isSending ? t('sending') : t('send', { count: picked.size })}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** With the API: the form lists your real chats and sends the post to them. */
+function LiveShareForm(props: { target: FeedTarget; titleId: string; isFromViewer?: boolean }) {
+  const queryClient = useQueryClient();
+  const chats = useShareChats(true);
+  return (
+    <ShareForm
+      {...props}
+      live={{
+        chats: chats.data,
+        isLoading: chats.isPending,
+        isError: chats.isError,
+        retry: () => void chats.refetch(),
+        queryClient,
+      }}
+    />
   );
 }
 
@@ -316,12 +455,21 @@ export function ShareOverlay() {
       className="md:max-h-[calc(100dvh-48px)] md:w-[520px]"
     >
       {shown ? (
-        <ShareForm
-          key={key}
-          target={shown.target}
-          titleId={titleId}
-          isFromViewer={shown.isFromViewer}
-        />
+        isFeedLive() ? (
+          <LiveShareForm
+            key={key}
+            target={shown.target}
+            titleId={titleId}
+            isFromViewer={shown.isFromViewer}
+          />
+        ) : (
+          <ShareForm
+            key={key}
+            target={shown.target}
+            titleId={titleId}
+            isFromViewer={shown.isFromViewer}
+          />
+        )
       ) : (
         <h2 id={titleId} className="sr-only" />
       )}

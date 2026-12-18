@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
+import { isFeedLive } from '../../api';
+import { useCommentsQuery } from '../../hooks/use-feed-queries';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
 import { ME_ID } from '../../lib/sample-feed';
 import type { FeedComment, FeedReel } from '../../lib/types';
@@ -97,14 +100,53 @@ export type ReelThread = {
   isYours: boolean;
 };
 
+export type ReelCommentsLoad = {
+  /** The full list is on its way (the panel shows a loading line). */
+  isLoading: boolean;
+  isError: boolean;
+  retry: () => void;
+};
+
+const NO_COMMENTS: readonly FeedComment[] = [];
+
+/**
+ * With the API: the reel's comments oldest first, each with its replies, without the ones
+ * you deleted. The full list loads only when `isLoading` asks for it (the panel is open);
+ * until then the count is the reel's own.
+ */
+function useLiveReelComments(reel: FeedReel, shouldLoad: boolean) {
+  const deleted = useFeedStore((state) => state.deletedComments);
+  const query = useCommentsQuery(reel.id, shouldLoad && reel.id !== '');
+  const loaded = useFeedCache((state) => state.comments[reel.id]);
+  const list = loaded ?? (shouldLoad ? NO_COMMENTS : reel.comments);
+  const threads: ReelThread[] = list
+    .filter((comment) => !deleted[comment.id])
+    .map((comment) => ({
+      comment,
+      replies: (comment.replies ?? []).filter((reply) => !deleted[reply.id]),
+      isYours: comment.authorId === ME_ID,
+    }));
+  const shown = threads.reduce((sum, thread) => sum + 1 + thread.replies.length, 0);
+  const total = loaded ? shown : Math.max(0, reel.commentCount);
+  const load: ReelCommentsLoad = {
+    isLoading: shouldLoad && !loaded && query.isPending,
+    isError: shouldLoad && !loaded && query.isError,
+    retry: () => void query.refetch(),
+  };
+  return { threads, total, load };
+}
+
 /**
  * A reel's comments as the panel shows them: yours first (newest first), then the sample
  * ones, each with its replies (the sample's, then yours). Deleted ones are left out.
  * `hasNoSample` shows the "No comments yet" state with the sample comments taken away.
+ * With the API, `shouldLoad` fetches the full list (only the open panel needs it).
  */
-export function useReelComments(reel: FeedReel, hasNoSample = false) {
+export function useReelComments(reel: FeedReel, hasNoSample = false, shouldLoad = false) {
+  const live = useLiveReelComments(reel, isFeedLive() && shouldLoad);
   const added = useFeedStore((state) => state.addedComments);
   const deleted = useFeedStore((state) => state.deletedComments);
+  if (isFeedLive()) return live;
   const sample = hasNoSample ? [] : sampleReelComments(reel);
   const yours = [...(added[reel.id] ?? [])].reverse().filter((entry) => !deleted[entry.id]);
 
@@ -122,5 +164,6 @@ export function useReelComments(reel: FeedReel, hasNoSample = false) {
     0,
   );
   const total = reelCommentTotal(reel, sample.length, yours.length + yourReplies);
-  return { threads, total };
+  const load: ReelCommentsLoad = { isLoading: false, isError: false, retry: () => undefined };
+  return { threads, total, load };
 }

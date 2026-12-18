@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 
@@ -9,6 +8,7 @@ import { cn } from '@/lib/utilities/cn';
 import type { FeedReel } from '../../lib/types';
 import { isOtherButton, VIEWER_CONTENT } from '../backdrop-close';
 import { ON_DARK_FOCUS, SoundButton } from './reel-controls';
+import { ReelPoster } from './reel-video';
 
 /**
  * Phones and tablets with comments open: the reel shrinks into the space above the comments
@@ -51,7 +51,7 @@ export function ReelCommentsPreview({
             ON_DARK_FOCUS,
           )}
         >
-          <Image src={reel.poster} alt="" fill sizes="320px" className="object-cover" />
+          <ReelPoster src={reel.poster} alt="" sizes="320px" className="object-cover" />
         </button>
       </div>
       <SoundButton className="absolute right-4 bottom-3 size-10" />

@@ -10,6 +10,7 @@ import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import { FeedAvatar } from '../feed-avatar';
 import { insertAtCursor, QuickEmojiRow } from '../quick-emoji-row';
+import { sendComment } from './live-comments';
 import { repliesKey } from './post-lookup';
 
 export type ReplyTarget = { commentId: string; name: string };
@@ -64,13 +65,9 @@ export function CommentComposer({
     if (!canPost) return;
     const commentId = `${postId}-mine-${Date.now()}`;
     const target = replyTo ? repliesKey(postId, replyTo.commentId) : postId;
-    addComment(target, {
-      id: commentId,
-      authorId: ME_ID,
-      text: text.trim(),
-      ago: 'now',
-      likeCount: 0,
-    });
+    const pending = { id: commentId, authorId: ME_ID, text: text.trim(), ago: 'now', likeCount: 0 };
+    addComment(target, pending);
+    sendComment(postId, target, pending, replyTo?.commentId ?? null);
     setText('');
     onPosted?.(commentId, replyTo?.commentId ?? null);
     onCancelReply?.();

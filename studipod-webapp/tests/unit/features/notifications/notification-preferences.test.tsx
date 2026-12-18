@@ -162,7 +162,7 @@ describe('notification preferences', () => {
     stubPushBrowser('default', 'granted');
     renderSection();
     const table = await screen.findByRole('region', { name: 'What' });
-    for (const name of ['Sessions', 'Partners', 'Messages & groups', 'Account & billing']) {
+    for (const name of ['Sessions', 'Partners', 'Messages & groups', 'Feed', 'Account & billing']) {
       expect(within(table).getByRole('group', { name })).toBeTruthy();
     }
     expect(screen.getByText('daniel.ubani@nhs.net · verified')).toBeTruthy();
@@ -178,6 +178,14 @@ describe('notification preferences', () => {
     const security = screen.getByText('Security').closest('li') as HTMLElement;
     expect(within(security).getAllByText('Always')).toHaveLength(2);
     expect(within(security).getAllByRole('switch')).toHaveLength(1);
+    // Likes, comments and replies have their own row, never emailed.
+    const feed = within(table).getByRole('group', { name: 'Feed' });
+    expect(within(feed).getByText('Likes, comments & replies')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('switch', { name: 'Email for Likes, comments & replies' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
   });
 
   it('changes one kind at a time on this screen and says it’s saved', async () => {

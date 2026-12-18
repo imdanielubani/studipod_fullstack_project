@@ -2,12 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 
+import { isFeedLive } from '../../api';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
+import { syncFeed } from '../../lib/feed-sync';
 import type { FeedOverlay } from '../../lib/feed-ui-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPost } from '../../lib/types';
 import type { MenuItem } from '../post/action-menu';
 import { openFresh, openOver } from '../post/overlay-return';
+import { countShare } from '../post/share-overlay';
 import { useSafetyToasts } from './use-safety-toasts';
 
 type Options = {
@@ -19,6 +23,20 @@ type Options = {
   /** The viewer to come back to after Report or Block popups opened from it. */
   returnTo?: FeedOverlay;
 };
+
+/** Turns comments on or off on your post; with the API the server keeps it. */
+function setCommentsOff(post: FeedPost, isOff: boolean): void {
+  const changed = { ...post, areCommentsOff: isOff || undefined };
+  const show = (next: FeedPost) => {
+    useFeedStore.getState().updatePost(next);
+    if (isFeedLive()) useFeedCache.getState().remember({ posts: [next] });
+  };
+  show(changed);
+  syncFeed(
+    (api) => api.updatePost(post.id, { commentsOff: isOff }),
+    () => show(post),
+  );
+}
 
 /**
  * What ⋯ offers on a post. Your post: Edit post, Change who can see it, Turn comments off or
@@ -43,7 +61,10 @@ export function usePostMenuItems(
     id: 'copy',
     label: t('copyLink'),
     icon: 'link',
-    onSelect: () => void toasts.copyLink(target),
+    onSelect: () => {
+      void toasts.copyLink(target);
+      countShare(target);
+    },
   };
 
   if (post.authorId === ME_ID) {
@@ -56,7 +77,7 @@ export function usePostMenuItems(
         label: post.areCommentsOff ? t('commentsOn') : t('commentsOff'),
         icon: 'comment',
         onSelect: () => {
-          store().updatePost({ ...post, areCommentsOff: !post.areCommentsOff });
+          setCommentsOff(post, !post.areCommentsOff);
           toasts.commentsToggled(!post.areCommentsOff);
         },
       },

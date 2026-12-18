@@ -9,6 +9,8 @@ import type {
   GroupMemberRole,
   MessageMention,
   MessageRequest,
+  SharedPostView,
+  SharedProfileView,
 } from '../api/contract';
 
 /** Design states reachable with `?preview=` (UI only, on sample data). */
@@ -240,7 +242,8 @@ export type QuotedItem = {
 };
 
 /** A Feed post shared in a message (its card opens the post). */
-export type SharedPostRef = { postId: string };
+/** A Feed post sent to a chat; live chats carry the card as the API drew it for you. */
+export type SharedPostRef = { postId: string; card?: SharedPostView };
 
 /** One emoji on a message: how many chose it, and whether you did. */
 export type Reaction = { emoji: string; count: number; isMine: boolean };
@@ -281,6 +284,8 @@ export type ThreadItem =
       isFromBlocked?: boolean;
       /** Sample: a Feed post shared with the message, shown as a card above the words. */
       sharedPost?: SharedPostRef;
+      /** Live: someone's profile shared with the message, shown as a card above the words. */
+      sharedProfile?: SharedProfileView;
     }
   | {
       kind: 'invite';
@@ -377,6 +382,10 @@ export type Conversation = {
     senderFirstName?: string;
     /** Group chats: you blocked who sent it, so the preview doesn't show it. */
     isFromBlocked?: boolean;
+    /** It carries a Feed post ("Shared a post" without a note). */
+    isSharedPost?: boolean;
+    /** It carries someone's profile ("Shared a profile" without a note). */
+    isSharedProfile?: boolean;
   } | null;
   /** Live: why new messages can't be sent; null when they can. */
   cantMessage?: CantMessageReason | null;
@@ -859,6 +868,10 @@ export type Preview =
   | { kind: 'new' }
   | { kind: 'text'; by: 'me' | 'other' | 'member'; firstName?: string; text: string }
   | { kind: 'file'; by: 'me' | 'other' | 'member'; firstName?: string; file: FileSummary }
+  /** A Feed post sent without a note. */
+  | { kind: 'sharedPost'; by: 'me' | 'other' | 'member'; firstName?: string }
+  /** Someone's profile sent without a note. */
+  | { kind: 'sharedProfile'; by: 'me' | 'other' | 'member'; firstName?: string }
   /** A message request you opened and haven't sent yet. */
   | { kind: 'requestDraft' }
   | { kind: 'invite'; byMe: boolean; short: string }
@@ -916,6 +929,10 @@ function livePreviewOf(conversation: Conversation): Preview {
   const firstName = isMember ? { firstName: summary.senderFirstName } : {};
   if (!summary.text && summary.attachment) {
     return { kind: 'file', by, ...firstName, file: summary.attachment };
+  }
+  if (!summary.text && summary.isSharedPost) return { kind: 'sharedPost', by, ...firstName };
+  if (!summary.text && summary.isSharedProfile) {
+    return { kind: 'sharedProfile', by, ...firstName };
   }
   return { kind: 'text', by, ...firstName, text: summary.text };
 }

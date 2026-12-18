@@ -1,12 +1,16 @@
 import { create } from 'zustand';
 
+import { isFeedLive } from '../api';
+import { apiId as apiIdOf } from '../api/adapt';
+import { syncBlock, syncCancelRequest, syncFeed, syncLike, syncPartnerRequest } from './feed-sync';
 import { FEED_REELS, MY_POSTS } from './sample-feed';
 import type { FeedComment, FeedPost } from './types';
 
 /**
  * What the candidate has done in the Feed during this visit: likes, saves, follows, hidden
- * and reported posts, muted and blocked people, new posts and comments. Kept in memory only
- * (the Feed is not connected to the API yet), so a reload starts again from the sample.
+ * and reported posts, muted and blocked people, new posts and comments. Changes show at once;
+ * with the API each one is also sent (feed-sync), and put back if the server refuses. On the
+ * sample nothing is sent, so a reload starts again from the sample.
  * Every action returns new objects; nothing is changed in place.
  */
 type Flags = Readonly<Record<string, true>>;
@@ -62,6 +66,18 @@ type FeedState = {
   removeRecentSearch: (query: string) => void;
   clearRecentSearches: () => void;
   setMuted: (isMuted: boolean) => void;
+  /** What the API says about things already loaded (saved, watched, muted, requested). */
+  learn: (facts: {
+    saved?: Readonly<Record<string, boolean>>;
+    seenReels?: Readonly<Record<string, boolean>>;
+    muted?: Readonly<Record<string, boolean>>;
+    unfollowed?: Readonly<Record<string, boolean>>;
+    requested?: Readonly<Record<string, boolean>>;
+    /** Blocks made or undone elsewhere (Settings, Find partners). */
+    blocked?: Readonly<Record<string, boolean>>;
+  }) => void;
+  /** Your posts as the API has them (your profile), newest first. */
+  setMyPosts: (posts: readonly FeedPost[]) => void;
 };
 
 const MAX_RECENT_SEARCHES = 8;
@@ -76,7 +92,20 @@ const INITIAL_SEEN = Object.fromEntries(
   FEED_REELS.filter((reel) => !reel.isNew).map((reel) => [reel.id, true] as const),
 ) as Flags;
 
-export const useFeedStore = create<FeedState>((set) => ({
+const IS_LIVE = isFeedLive();
+
+/** Flags with each fact applied: true sets the flag, false clears it. */
+function applyFacts(flags: Flags, facts: Readonly<Record<string, boolean>> | undefined): Flags {
+  if (!facts) return flags;
+  const next: Record<string, true> = { ...flags };
+  for (const [id, isSet] of Object.entries(facts)) {
+    if (isSet) next[id] = true;
+    else delete next[id];
+  }
+  return next;
+}
+
+export const useFeedStore = create<FeedState>((set, get) => ({
   likes: {},
   saved: {},
   requested: {},
@@ -86,52 +115,127 @@ export const useFeedStore = create<FeedState>((set) => ({
   reportedPeople: {},
   muted: {},
   blocked: {},
-  seenReels: INITIAL_SEEN,
-  myPosts: MY_POSTS,
+  seenReels: IS_LIVE ? {} : INITIAL_SEEN,
+  myPosts: IS_LIVE ? [] : MY_POSTS,
   deleted: {},
   addedComments: {},
   deletedComments: {},
-  recentSearches: ['oxygen cascade', 'Chidi Okafor', 'ultrasound artefacts', 'mock oral'],
+  recentSearches: IS_LIVE
+    ? []
+    : ['oxygen cascade', 'Chidi Okafor', 'ultrasound artefacts', 'mock oral'],
   isMuted: true,
 
-  toggleLike: (id, isLikedNow) =>
-    set((state) => ({ likes: { ...state.likes, [id]: !isLikedNow } })),
-  toggleSave: (id) =>
-    set((state) => ({
-      saved: state.saved[id] ? withoutFlag(state.saved, id) : withFlag(state.saved, id),
-    })),
-  requestPartner: (personId) =>
-    set((state) => ({ requested: withFlag(state.requested, personId) })),
-  cancelRequest: (personId) =>
-    set((state) => ({ requested: withoutFlag(state.requested, personId) })),
-  hidePost: (id) => set((state) => ({ hidden: withFlag(state.hidden, id) })),
-  unhidePost: (id) => set((state) => ({ hidden: withoutFlag(state.hidden, id) })),
-  markNotInterested: (id) => set((state) => ({ notInterested: withFlag(state.notInterested, id) })),
+  toggleLike: (id, isLikedNow) => {
+    const before = get().likes;
+    set({ likes: { ...before, [id]: !isLikedNow } });
+    syncLike(id, !isLikedNow, () => set({ likes: before }));
+  },
+  toggleSave: (id) => {
+    const wasSaved = !!get().saved[id];
+    const flip = () =>
+      set((state) => ({
+        saved: state.saved[id] ? withoutFlag(state.saved, id) : withFlag(state.saved, id),
+      }));
+    flip();
+    syncFeed((api) => api.save(id, !wasSaved), flip);
+  },
+  requestPartner: (personId) => {
+    set((state) => ({ requested: withFlag(state.requested, personId) }));
+    syncPartnerRequest(personId, () =>
+      set((state) => ({ requested: withoutFlag(state.requested, personId) })),
+    );
+  },
+  cancelRequest: (personId) => {
+    set((state) => ({ requested: withoutFlag(state.requested, personId) }));
+    syncCancelRequest(personId, () =>
+      set((state) => ({ requested: withFlag(state.requested, personId) })),
+    );
+  },
+  hidePost: (id) => {
+    set((state) => ({ hidden: withFlag(state.hidden, id) }));
+    syncFeed(
+      (api) => api.dismiss(id, 'hide'),
+      () => set((state) => ({ hidden: withoutFlag(state.hidden, id) })),
+    );
+  },
+  unhidePost: (id) => {
+    set((state) => ({ hidden: withoutFlag(state.hidden, id) }));
+    syncFeed((api) => api.undismiss(id));
+  },
+  markNotInterested: (id) => {
+    set((state) => ({ notInterested: withFlag(state.notInterested, id) }));
+    syncFeed(
+      (api) => api.dismiss(id, 'notInterested'),
+      () => set((state) => ({ notInterested: withoutFlag(state.notInterested, id) })),
+    );
+  },
   reportPost: (id) => set((state) => ({ reported: withFlag(state.reported, id) })),
   reportPerson: (personId) =>
     set((state) => ({ reportedPeople: withFlag(state.reportedPeople, personId) })),
-  mute: (personId) => set((state) => ({ muted: withFlag(state.muted, personId) })),
-  unmute: (personId) => set((state) => ({ muted: withoutFlag(state.muted, personId) })),
-  block: (personId) =>
+  mute: (personId) => {
+    set((state) => ({ muted: withFlag(state.muted, personId) }));
+    syncFeed(
+      (api) => api.mute(apiIdOf(personId), true),
+      () => set((state) => ({ muted: withoutFlag(state.muted, personId) })),
+    );
+  },
+  unmute: (personId) => {
+    set((state) => ({ muted: withoutFlag(state.muted, personId) }));
+    syncFeed(
+      (api) => api.mute(apiIdOf(personId), false),
+      () => set((state) => ({ muted: withFlag(state.muted, personId) })),
+    );
+  },
+  block: (personId) => {
+    const before = get();
     set((state) => ({
       blocked: withFlag(state.blocked, personId),
       requested: withoutFlag(state.requested, personId),
-    })),
-  unblock: (personId) => set((state) => ({ blocked: withoutFlag(state.blocked, personId) })),
+    }));
+    syncBlock(personId, true, () => set({ blocked: before.blocked, requested: before.requested }));
+  },
+  unblock: (personId) => {
+    set((state) => ({ blocked: withoutFlag(state.blocked, personId) }));
+    syncBlock(personId, false, () =>
+      set((state) => ({ blocked: withFlag(state.blocked, personId) })),
+    );
+  },
   unfollowed: {},
-  unfollow: (personId) => set((state) => ({ unfollowed: withFlag(state.unfollowed, personId) })),
-  refollow: (personId) => set((state) => ({ unfollowed: withoutFlag(state.unfollowed, personId) })),
-  markReelSeen: (id) => set((state) => ({ seenReels: withFlag(state.seenReels, id) })),
+  unfollow: (personId) => {
+    set((state) => ({ unfollowed: withFlag(state.unfollowed, personId) }));
+    syncFeed(
+      (api) => api.unfollow(apiIdOf(personId), true),
+      () => set((state) => ({ unfollowed: withoutFlag(state.unfollowed, personId) })),
+    );
+  },
+  refollow: (personId) => {
+    set((state) => ({ unfollowed: withoutFlag(state.unfollowed, personId) }));
+    syncFeed(
+      (api) => api.unfollow(apiIdOf(personId), false),
+      () => set((state) => ({ unfollowed: withFlag(state.unfollowed, personId) })),
+    );
+  },
+  markReelSeen: (id) => {
+    if (get().seenReels[id]) return;
+    set((state) => ({ seenReels: withFlag(state.seenReels, id) }));
+    syncFeed((api) => api.seen(id));
+  },
   addPost: (post) => set((state) => ({ myPosts: [post, ...state.myPosts] })),
   updatePost: (post) =>
     set((state) => ({
       myPosts: state.myPosts.map((entry) => (entry.id === post.id ? post : entry)),
     })),
-  deletePost: (id) =>
+  deletePost: (id) => {
+    const before = get();
     set((state) => ({
       deleted: withFlag(state.deleted, id),
       myPosts: state.myPosts.filter((entry) => entry.id !== id),
-    })),
+    }));
+    syncFeed(
+      (api) => api.deletePost(id),
+      () => set({ deleted: before.deleted, myPosts: before.myPosts }),
+    );
+  },
   addComment: (targetId, comment) =>
     set((state) => ({
       addedComments: {
@@ -139,8 +243,13 @@ export const useFeedStore = create<FeedState>((set) => ({
         [targetId]: [...(state.addedComments[targetId] ?? []), comment],
       },
     })),
-  deleteComment: (commentId) =>
-    set((state) => ({ deletedComments: withFlag(state.deletedComments, commentId) })),
+  deleteComment: (commentId) => {
+    set((state) => ({ deletedComments: withFlag(state.deletedComments, commentId) }));
+    syncFeed(
+      (api) => api.deleteComment(commentId),
+      () => set((state) => ({ deletedComments: withoutFlag(state.deletedComments, commentId) })),
+    );
+  },
   addRecentSearch: (query) =>
     set((state) => {
       const trimmed = query.trim();
@@ -154,6 +263,16 @@ export const useFeedStore = create<FeedState>((set) => ({
     set((state) => ({ recentSearches: state.recentSearches.filter((entry) => entry !== query) })),
   clearRecentSearches: () => set({ recentSearches: [] }),
   setMuted: (isMuted) => set({ isMuted }),
+  learn: (facts) =>
+    set((state) => ({
+      saved: applyFacts(state.saved, facts.saved),
+      seenReels: applyFacts(state.seenReels, facts.seenReels),
+      muted: applyFacts(state.muted, facts.muted),
+      unfollowed: applyFacts(state.unfollowed, facts.unfollowed),
+      requested: applyFacts(state.requested, facts.requested),
+      blocked: applyFacts(state.blocked, facts.blocked),
+    })),
+  setMyPosts: (posts) => set({ myPosts: posts }),
 }));
 
 /** Whether a post or reel is liked now, and its count including your like. */

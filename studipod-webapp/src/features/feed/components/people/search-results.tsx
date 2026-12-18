@@ -8,6 +8,7 @@ import { useId } from 'react';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
 import { postHref } from '../../lib/feed-routes';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
@@ -315,7 +316,8 @@ export function NoResults({
   onSearch: (term: string) => void;
 }) {
   const t = useTranslations('Feed.Search');
-  const terms = suggestTerms(query);
+  // The suggested words come from the sample; with the API there are none to offer.
+  const terms = isFeedLive() ? [] : suggestTerms(query);
   return (
     <div
       role="status"

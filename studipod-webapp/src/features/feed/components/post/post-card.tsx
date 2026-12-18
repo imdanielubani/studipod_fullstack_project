@@ -17,6 +17,8 @@ import { ExpandableCaption } from '../expandable-caption';
 import { FeedAvatar } from '../feed-avatar';
 import { reelForPost } from '../reels/reel-data';
 import { ActionButton, LikeButton } from './post-actions';
+import { isFeedLive } from '../../api';
+import { sendComment, useLivePendingCount } from './live-comments';
 import { targetPath } from './post-lookup';
 import { PostMedia } from './post-media';
 
@@ -210,7 +212,10 @@ function CommentLine({ comment }: { comment: FeedComment }) {
 export function useVisibleComments(targetId: string, comments: readonly FeedComment[]) {
   const added = useFeedStore((state) => state.addedComments[targetId]);
   const deleted = useFeedStore((state) => state.deletedComments);
-  return [...comments, ...(added ?? [])].filter((entry) => !deleted[entry.id]);
+  const known = new Set(comments.map((entry) => entry.id));
+  return [...comments, ...(added ?? []).filter((entry) => !known.has(entry.id))].filter(
+    (entry) => !deleted[entry.id],
+  );
 }
 
 /** "Add a comment … Post": a real field, Post turns blue once there is something to send. */
@@ -225,13 +230,15 @@ export function CommentBox({ targetId, className }: { targetId: string; classNam
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canPost) return;
-    addComment(targetId, {
+    const pending: FeedComment = {
       id: `${targetId}-mine-${Date.now()}`,
       authorId: ME_ID,
       text: text.trim(),
       ago: 'now',
       likeCount: 0,
-    });
+    };
+    addComment(targetId, pending);
+    sendComment(targetId, targetId, pending, null);
     setText('');
   };
 
@@ -302,7 +309,11 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
   const comments = useVisibleComments(post.id, post.comments);
   const addedCount = comments.length - post.comments.length;
-  const commentCount = post.commentCount + Math.max(0, addedCount);
+  const livePending = useLivePendingCount(post.id);
+  // With the API the post's count is kept up to date; only comments on their way add to it.
+  const commentCount = isFeedLive()
+    ? post.commentCount + livePending
+    : post.commentCount + Math.max(0, addedCount);
   // The first two comments, then any you added during this visit so you can see them.
   const firstTwo = comments.slice(0, 2);
   const sampleIds = new Set(post.comments.map((entry) => entry.id));

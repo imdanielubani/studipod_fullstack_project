@@ -2,6 +2,9 @@
 
 import type { Route } from 'next';
 
+import { isFeedLive } from '../../api';
+import { useFeedPostQuery } from '../../hooks/use-feed-queries';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
 import { FEED_ROUTES, postHref, profileHref } from '../../lib/feed-routes';
 import type { FeedTarget } from '../../lib/feed-ui-store';
@@ -16,7 +19,7 @@ import type { FeedComment, FeedPost, FeedReel } from '../../lib/types';
 export const ALL_REELS: readonly FeedReel[] = [...FEED_REELS, ...DISCOVER_REELS];
 
 export function findReel(id: string): FeedReel | undefined {
-  return ALL_REELS.find((reel) => reel.id === id);
+  return useFeedCache.getState().reels[id] ?? ALL_REELS.find((reel) => reel.id === id);
 }
 
 /** A post as it is now: your edits and new posts win over the sample; deleted ones are gone. */
@@ -32,7 +35,22 @@ export function resolvePost(
 export function useFeedPost(id: string): FeedPost | undefined {
   const myPosts = useFeedStore((state) => state.myPosts);
   const deleted = useFeedStore((state) => state.deleted);
+  // With the API: what the Feed loaded, and the post itself when it isn't loaded yet.
+  const cached = useFeedCache((state) => state.posts[id]);
+  const isLive = isFeedLive();
+  useFeedPostQuery(id, isLive && !cached && !deleted[id]);
+  if (isLive && !deleted[id]) return myPosts.find((post) => post.id === id) ?? cached;
   return resolvePost(id, myPosts, deleted);
+}
+
+/** With the API: the post page's state while it loads, or when it isn't there (404). */
+export function useFeedPostState(id: string): 'ready' | 'loading' | 'missing' {
+  const cached = useFeedCache((state) => state.posts[id]);
+  const isLive = isFeedLive();
+  const query = useFeedPostQuery(id, isLive && !cached);
+  if (!isLive || cached) return 'ready';
+  if (query.isPending && query.fetchStatus !== 'idle') return 'loading';
+  return query.isError ? 'missing' : 'ready';
 }
 
 /** Where a comment's replies added in this visit are kept (`addedComments` key). */
@@ -49,7 +67,11 @@ type Added = Readonly<Record<string, readonly FeedComment[]>>;
 
 /** Every comment on a post or reel, replies included, with the ones you added. */
 export function allComments(parentId: string, added: Added): FeedComment[] {
-  const base = findPost(parentId)?.comments ?? findReel(parentId)?.comments ?? [];
+  const base =
+    useFeedCache.getState().comments[parentId] ??
+    findPost(parentId)?.comments ??
+    findReel(parentId)?.comments ??
+    [];
   const top = [...base, ...(added[parentId] ?? [])];
   const replies = top.flatMap((entry) => [
     ...(entry.replies ?? []),

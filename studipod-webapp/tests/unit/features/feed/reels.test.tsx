@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,10 +50,13 @@ const NO_FLAGS = { notInterested: {}, reported: {}, muted: {}, blocked: {} };
 const INITIAL_FEED = useFeedStore.getState();
 
 function renderWithIntl(node: React.ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      {node}
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        {node}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 

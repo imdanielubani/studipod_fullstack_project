@@ -6,13 +6,22 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { Avatar } from '@/features/app-shell/components/avatar';
+import { toneFor } from '@/features/feed/api/adapt';
 import { FeedAvatar } from '@/features/feed/components/feed-avatar';
-import { postHref } from '@/features/feed/lib/feed-routes';
-import { findFeedPerson, findPost } from '@/features/feed/lib/sample-feed';
+import { postHref, profileHref } from '@/features/feed/lib/feed-routes';
+import {
+  targetPath,
+  useFeedPost,
+  useFeedPostState,
+} from '@/features/feed/components/post/post-lookup';
+import { isRemoteMedia } from '@/features/feed/components/post/post-media';
+import { PlayGlyph } from '@/features/feed/components/reels/reel-controls';
+import { findFeedPerson, ME_ID } from '@/features/feed/lib/sample-feed';
 import type { FeedMedia } from '@/features/feed/lib/types';
 import { cn } from '@/lib/utilities/cn';
 
-import { personOf, type PersonId } from '../lib/sample-messages';
+import type { SharedPostView, SharedProfileView } from '../api/contract';
+import { personOf, type PersonId, type SharedPostRef } from '../lib/sample-messages';
 
 const coverOf = (media: FeedMedia) => (media.kind === 'photo' ? media.src : media.poster);
 
@@ -22,16 +31,22 @@ const coverOf = (media: FeedMedia) => (media.kind === 'photo' ? media.src : medi
  */
 export function SharedPostCard({ postId }: { postId: string }) {
   const t = useTranslations('Messages.sharedPost');
-  const post = findPost(postId);
+  // From the Feed's cache, or loaded from the server when this chat is the first place it shows.
+  const post = useFeedPost(postId);
+  const state = useFeedPostState(postId);
   const author = post ? findFeedPerson(post.authorId) : undefined;
-  if (!post || !author) {
+  if (state === 'loading') {
     return (
-      <p className="w-[320px] max-w-full rounded-2xl border border-dashed border-line bg-subtle px-4 py-3 text-body-sm text-fg-tertiary italic">
-        {t('unavailable')}
-      </p>
+      <div
+        role="status"
+        aria-label={t('loading')}
+        className="h-[236px] w-[320px] max-w-full animate-pulse rounded-2xl border border-line bg-subtle motion-reduce:animate-none"
+      />
     );
   }
+  if (!post || !author) return <UnavailablePost />;
   const cover = post.media[0];
+  const coverSrc = cover ? coverOf(cover) : '';
   return (
     <article
       aria-label={t('label', { name: author.name })}
@@ -41,14 +56,21 @@ export function SharedPostCard({ postId }: { postId: string }) {
         <FeedAvatar person={author} size={28} />
         <p className="min-w-0 truncate text-body-md font-medium text-fg">{author.name}</p>
       </div>
-      {cover ? (
+      {coverSrc ? (
         <Link
           href={postHref(post.id)}
           tabIndex={-1}
           aria-hidden
           className="relative block aspect-[16/9] bg-subtle"
         >
-          <Image src={coverOf(cover)} alt="" fill sizes="320px" className="object-cover" />
+          <Image
+            src={coverSrc}
+            alt=""
+            fill
+            sizes="320px"
+            unoptimized={isRemoteMedia(coverSrc)}
+            className="object-cover"
+          />
         </Link>
       ) : null}
       <div className="flex flex-col gap-1 px-3 py-2.5">
@@ -59,6 +81,121 @@ export function SharedPostCard({ postId }: { postId: string }) {
           className="w-fit rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {t('viewPost')}
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+function UnavailablePost() {
+  const t = useTranslations('Messages.sharedPost');
+  return (
+    <p className="w-[320px] max-w-full rounded-2xl border border-dashed border-line bg-subtle px-4 py-3 text-body-sm text-fg-tertiary italic">
+      {t('unavailable')}
+    </p>
+  );
+}
+
+/**
+ * A post or reel sent to a live chat, drawn from what the server says this reader may see:
+ * deleted, removed or not shared with them shows that it isn't available.
+ */
+export function LiveSharedPostCard({ card }: { card: SharedPostView }) {
+  const t = useTranslations('Messages.sharedPost');
+  if (!card.isAvailable || !card.author || !card.kind) return <UnavailablePost />;
+  const isReel = card.kind === 'reel';
+  const href = targetPath({ type: isReel ? 'reel' : 'post', id: card.id });
+  const name = card.author.fullName;
+  return (
+    <article
+      aria-label={isReel ? t('reelLabel', { name }) : t('label', { name })}
+      className="flex w-[320px] max-w-full animate-enter flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left"
+    >
+      <div className="flex items-center gap-2 px-3 py-2.5">
+        <FeedAvatar
+          person={{ initials: card.author.initials, tone: toneFor(card.author.id) }}
+          size={28}
+        />
+        <p className="min-w-0 truncate text-body-md font-medium text-fg">{name}</p>
+      </div>
+      {card.imageUrl ? (
+        <Link
+          href={href}
+          tabIndex={-1}
+          aria-hidden
+          className={cn('relative block bg-subtle', isReel ? 'aspect-[4/5]' : 'aspect-[16/9]')}
+        >
+          <Image
+            src={card.imageUrl}
+            alt=""
+            fill
+            sizes="320px"
+            // Signed, short-lived links from private storage: the optimiser can't fetch them.
+            unoptimized
+            className="object-cover"
+          />
+          {card.isVideo ? (
+            <span className="absolute inset-0 grid place-items-center">
+              <span className="grid size-11 place-items-center rounded-full bg-black/55 text-white">
+                <PlayGlyph size="md" />
+              </span>
+            </span>
+          ) : null}
+        </Link>
+      ) : null}
+      <div className="flex flex-col gap-1 px-3 py-2.5">
+        {card.text ? <p className="line-clamp-3 text-body-md text-fg">{card.text}</p> : null}
+        <Link
+          href={href}
+          aria-label={isReel ? t('viewReelLabel', { name }) : t('viewPostLabel', { name })}
+          className="w-fit rounded-sm text-body-sm font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          {isReel ? t('viewReel') : t('viewPost')}
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+function UnavailableProfile() {
+  const t = useTranslations('Messages.sharedProfile');
+  return (
+    <p className="w-[320px] max-w-full rounded-2xl border border-dashed border-line bg-subtle px-4 py-3 text-body-sm text-fg-tertiary italic">
+      {t('unavailable')}
+    </p>
+  );
+}
+
+/**
+ * Someone's profile sent to a live chat, drawn from what the server says this reader may see:
+ * their photo, full name, exam and View profile. A closed account, or a block either way,
+ * shows that it isn't available.
+ */
+export function LiveSharedProfileCard({ card }: { card: SharedProfileView }) {
+  const t = useTranslations('Messages.sharedProfile');
+  if (!card.isAvailable || !card.fullName) return <UnavailableProfile />;
+  const name = card.fullName;
+  const initials = card.initials ?? '';
+  const details = [card.isPartner ? t('partner') : '', card.exam].filter(Boolean).join(' · ');
+  return (
+    <article
+      aria-label={card.isMe ? t('ownLabel') : t('label', { name })}
+      className="flex w-[320px] max-w-full animate-enter items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left"
+    >
+      {card.avatarUrl ? (
+        <Avatar initials={initials} photoUrl={card.avatarUrl} size={44} />
+      ) : (
+        <FeedAvatar person={{ initials, tone: toneFor(card.id) }} size={44} />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="truncate text-body-md font-medium text-fg">{name}</p>
+        {details ? <p className="truncate text-body-sm text-fg-secondary">{details}</p> : null}
+        <Link
+          href={profileHref(card.isMe ? ME_ID : card.id)}
+          aria-label={card.isMe ? t('viewOwnProfileLabel') : t('viewProfileLabel', { name })}
+          className="w-fit rounded-sm text-body-sm font-medium text-link transition-colors duration-150 ease-out hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          {t('viewProfile')}
         </Link>
       </div>
     </article>
@@ -81,15 +218,36 @@ export function ConversationStartIntro({ personId }: { personId: PersonId }) {
   );
 }
 
-type TextBodyWithPostProps = { postId: string | undefined; isMine: boolean; children: ReactNode };
+type TextBodyWithPostProps = {
+  post: SharedPostRef | undefined;
+  /** Someone's profile it shares (live chats). */
+  profile?: SharedProfileView | undefined;
+  isMine: boolean;
+  /** False when the post was sent without a note: only the card shows. */
+  showsBubble?: boolean;
+  children: ReactNode;
+};
 
-/** A message's bubble, with the post it shares (if any) as a card above it. */
-export function TextBodyWithPost({ postId, isMine, children }: TextBodyWithPostProps) {
-  if (!postId) return <>{children}</>;
+/** A message's bubble, with the post or profile it shares (if any) as a card above it. */
+export function TextBodyWithPost({
+  post,
+  profile,
+  isMine,
+  showsBubble = true,
+  children,
+}: TextBodyWithPostProps) {
+  if (!post && !profile) return <>{children}</>;
   return (
     <div className={cn('flex flex-col gap-1.5', isMine ? 'items-end' : 'items-start')}>
-      <SharedPostCard postId={postId} />
-      {children}
+      {post ? (
+        post.card ? (
+          <LiveSharedPostCard card={post.card} />
+        ) : (
+          <SharedPostCard postId={post.postId} />
+        )
+      ) : null}
+      {profile ? <LiveSharedProfileCard card={profile} /> : null}
+      {showsBubble ? children : null}
     </div>
   );
 }

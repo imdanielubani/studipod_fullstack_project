@@ -8,6 +8,7 @@ import {
   REEL_MORE_COMMENTS,
 } from '../../lib/sample-feed';
 import { isFresh } from '../../lib/expiry';
+import { useFeedCache } from '../../lib/feed-cache';
 import type { FeedComment, FeedPerson, FeedPost, FeedReel } from '../../lib/types';
 
 /**
@@ -96,6 +97,9 @@ export function reelsForTab(tab: ReelsTab): readonly FeedReel[] {
 export function reelForPost(post: FeedPost): FeedReel | undefined {
   const media = post.media[0];
   if (media?.kind !== 'video' || !media.isReel) return undefined;
+  // From the API, a reel in the Feed has the reel's own id.
+  const loaded = useFeedCache.getState().reels[post.id];
+  if (loaded) return loaded;
   return [...reelsForTab('partners'), ...reelsForTab('forYou')].find(
     (reel) => reel.authorId === post.authorId && reel.poster === media.poster,
   );

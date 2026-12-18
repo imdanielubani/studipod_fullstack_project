@@ -13,16 +13,30 @@ import { PROFILE_COLUMN } from '@/features/feed/components/profile/person-profil
 import { AboutCards } from '@/features/feed/components/profile/profile-about';
 import { CollectionsRow } from '@/features/feed/components/profile/profile-collections';
 import { profileCollections } from '@/features/feed/components/profile/profile-data';
-import { PostGrid, ProfileEmpty, postItems } from '@/features/feed/components/profile/profile-grid';
+import {
+  GridFooter,
+  GridSkeleton,
+  PostGrid,
+  ProfileEmpty,
+  postItems,
+} from '@/features/feed/components/profile/profile-grid';
 import type { ProfilePreview } from '@/features/feed/components/profile/profile-preview';
 import { ProfileError, ProfileSkeleton } from '@/features/feed/components/profile/profile-states';
 import type { ConnectionList } from '@/features/feed/components/profile/profile-stats';
 import { ProfileTabs, type ProfileTab } from '@/features/feed/components/profile/profile-tabs';
+import {
+  useLivePersonPosts,
+  useLiveProfile,
+  useLiveSaved,
+  type LivePosts,
+} from '@/features/feed/components/profile/use-live-profile';
 import { useProfileStatus } from '@/features/feed/components/profile/use-profile-status';
+import { isFeedLive } from '@/features/feed/api';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { feedPerson, ME_ID } from '@/features/feed/lib/sample-feed';
 
 import { ProfileHeader } from './profile-header';
+import { useLiveOwnAbout, useLiveOwnHeader } from './use-live-own-about';
 import { useOwnAbout } from './use-own-about';
 import { useOwnPosts, useSavedItems, useSeedSavedPreview } from './use-own-posts';
 import { useOwnProfileView } from './use-own-profile-view';
@@ -42,10 +56,33 @@ function SettingsLink() {
   );
 }
 
+/** Your posts: with the API, every one of yours (in review, hidden and removed too). */
+function useMyPosts(): Pick<LivePosts, 'posts' | 'isLoading'> & {
+  footer: React.ComponentProps<typeof GridFooter> | null;
+} {
+  const isLive = isFeedLive();
+  const sample = useOwnPosts();
+  const live = useLivePersonPosts(ME_ID, isLive);
+  if (!isLive) return { posts: sample, isLoading: false, footer: null };
+  return {
+    posts: live.posts,
+    isLoading: live.isLoading,
+    footer: {
+      hasMore: live.hasMore,
+      isLoadingMore: live.isLoadingMore,
+      isError: live.isError,
+      onMore: live.loadMore,
+      onRetry: live.retry,
+    },
+  };
+}
+
 function OwnPosts({ preview }: { preview: ProfilePreview }) {
   const t = useTranslations('Profile');
   const open = useFeedUi((state) => state.open);
-  const posts = useOwnPosts();
+  const { posts, isLoading, footer } = useMyPosts();
+  if (isLoading) return <GridSkeleton />;
+  if (footer?.isError && posts.length === 0) return <GridFooter {...footer} />;
   if (posts.length === 0 || preview === 'no-posts') {
     return (
       <ProfileEmpty
@@ -61,12 +98,32 @@ function OwnPosts({ preview }: { preview: ProfilePreview }) {
       />
     );
   }
-  return <PostGrid items={postItems(posts)} label={t('tabs.posts')} />;
+  return (
+    <>
+      <PostGrid items={postItems(posts)} label={t('tabs.posts')} />
+      {footer ? <GridFooter {...footer} /> : null}
+    </>
+  );
 }
 
 function OwnSaved() {
   const t = useTranslations('Profile');
-  const items = useSavedItems();
+  const isLive = isFeedLive();
+  const sample = useSavedItems();
+  const live = useLiveSaved(isLive);
+  const items = isLive ? live.items : sample;
+  if (isLive && live.isLoading) return <GridSkeleton />;
+  if (isLive && live.isError && items.length === 0) {
+    return (
+      <GridFooter
+        hasMore={false}
+        isLoadingMore={false}
+        isError
+        onMore={live.retry}
+        onRetry={live.retry}
+      />
+    );
+  }
   if (items.length === 0) {
     return <ProfileEmpty icon="bookmark" title={t('savedEmptyTitle')} body={t('savedEmptyBody')} />;
   }
@@ -77,7 +134,42 @@ function OwnSaved() {
         {t('savedNote')}
       </p>
       <PostGrid items={items} label={t('tabs.saved')} />
+      {isLive ? (
+        <GridFooter
+          hasMore={live.hasMore}
+          isLoadingMore={live.isLoadingMore}
+          isError={live.isError}
+          onMore={live.loadMore}
+          onRetry={live.retry}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** Your About tab: the sample's details, or with the API what you saved, loading first. */
+function OwnAbout() {
+  const t = useTranslations('Feed.PersonProfile');
+  const isLive = isFeedLive();
+  const sample = useOwnAbout();
+  const live = useLiveOwnAbout(isLive);
+  if (!isLive) return <AboutCards content={sample} />;
+  if (live.content) return <AboutCards content={live.content} />;
+  if (live.isError) {
+    return (
+      <GridFooter
+        hasMore={false}
+        isLoadingMore={false}
+        isError
+        onMore={live.retry}
+        onRetry={live.retry}
+      />
+    );
+  }
+  return (
+    <p role="status" className="py-10 text-center text-body-sm text-fg-secondary">
+      {t('states.loading')}
+    </p>
   );
 }
 
@@ -85,7 +177,6 @@ function OwnTabs({ preview }: { preview: ProfilePreview }) {
   const t = useTranslations('Profile.tabs');
   const baseId = useId();
   const [tab, setTab] = useState<TabId>(preview === 'saved' ? 'saved' : 'posts');
-  const about = useOwnAbout();
   const tabs: readonly ProfileTab<TabId>[] = [
     { id: 'posts', label: t('posts'), icon: 'grid' },
     { id: 'saved', label: t('saved'), icon: 'bookmark' },
@@ -96,7 +187,7 @@ function OwnTabs({ preview }: { preview: ProfilePreview }) {
       <ProfileTabs tabs={tabs} active={tab} onChange={setTab} baseId={baseId} label={t('label')} />
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${tab}`}>
         {tab === 'about' ? (
-          <AboutCards content={about} />
+          <OwnAbout />
         ) : tab === 'saved' ? (
           <OwnSaved />
         ) : (
@@ -114,13 +205,33 @@ function OwnTabs({ preview }: { preview: ProfilePreview }) {
  * share in the Feed. Phones: your name in the top bar with Back and a Settings gear.
  */
 export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) {
-  const profile = useOwnProfileView();
-  const posts = useOwnPosts();
-  const { status, retry } = useProfileStatus(preview);
+  const isLive = isFeedLive();
+  const sampleProfile = useOwnProfileView();
+  const { posts } = useMyPosts();
+  const sample = useProfileStatus(preview);
+  // With the API: your numbers from /feed/people/me (the header waits for them).
+  const live = useLiveProfile(ME_ID, isLive);
+  const liveHeader = useLiveOwnHeader(isLive);
+  const status = isLive && live.status !== 'notFound' ? live.status : sample.status;
+  const retry = isLive ? live.retry : sample.retry;
+  const profile = useMemo(
+    () =>
+      isLive && live.person
+        ? {
+            ...sampleProfile,
+            posts: live.person.postCount,
+            followers: live.person.followerCount,
+            following: live.person.followingCount,
+            ...(liveHeader ?? { studyLine: null, bio: '', place: null }),
+          }
+        : sampleProfile,
+    [isLive, live.person, liveHeader, sampleProfile],
+  );
   const [list, setList] = useState<ConnectionList | null>(null);
   const me = feedPerson(ME_ID);
-  const collections = useMemo(() => profileCollections(me), [me]);
-  const isEmpty = preview === 'no-posts' || posts.length === 0;
+  // Collections come from the sample's subjects; with the API there are none to show yet.
+  const collections = useMemo(() => (isLive ? [] : profileCollections(me)), [isLive, me]);
+  const isEmpty = preview === 'no-posts' || (isLive ? profile.posts === 0 : posts.length === 0);
   useSeedSavedPreview(preview === 'saved');
   const trailing = useMemo(() => <SettingsLink />, []);
   usePhonePageHeader({
@@ -138,12 +249,14 @@ export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) 
     );
   }
 
-  const counts = { ...profile, posts: isEmpty ? 0 : posts.length };
+  const counts = { ...profile, posts: isEmpty ? 0 : isLive ? profile.posts : posts.length };
   return (
     <div className={PROFILE_COLUMN}>
       <div className="flex flex-col gap-4 max-md:px-4 md:gap-8">
         <ProfileHeader profile={counts} onOpenList={setList} />
-        {isEmpty ? null : <CollectionsRow personId={ME_ID} collections={collections} canAdd />}
+        {isEmpty || isLive ? null : (
+          <CollectionsRow personId={ME_ID} collections={collections} canAdd />
+        )}
       </div>
       <OwnTabs preview={preview} />
       <ConnectionsDialog

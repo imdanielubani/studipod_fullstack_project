@@ -16,6 +16,9 @@ import { ShellIcon } from '@/components/ui/icon';
 import { useKeyboardLayout } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
+import { useFeedPostQuery } from '../../hooks/use-feed-queries';
+import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
@@ -25,14 +28,9 @@ import { focusVisibleCommentInput, ReelCommentInput, type ReplyTarget } from './
 import { ReelCommentsPanel } from './reel-comments-panel';
 import { ReelCommentsPreview } from './reel-comments-preview';
 import { ScreenButton } from './reel-controls';
-import {
-  clampIndex,
-  isReelVisible,
-  reelsForTab,
-  type ReelsPreview,
-  type ReelsTab,
-} from './reel-data';
+import { clampIndex, isReelVisible, type ReelsPreview, type ReelsTab } from './reel-data';
 import { usePresence, useReelComments } from './reel-hooks';
+import { useTabReels, type ReelsLoad } from './reel-live';
 import { ReelOptions } from './reel-options';
 import { ReelSlide } from './reel-slide';
 import { ReelsScreen } from './reels-screen';
@@ -54,21 +52,42 @@ const RETRY_MS = 300;
 const WHEEL_GAP_MS = 300;
 const COMMENTS_EXIT_MS = 150;
 
-/** The reels the list shows, without hidden ones; the empty previews show none. */
-function useVisibleReels(tab: ReelsTab, preview: ReelsPreview): readonly FeedReel[] {
+type VisibleReels = ReelsLoad & {
+  reels: readonly FeedReel[];
+  loadMoreNear: (index: number) => void;
+};
+
+/**
+ * The reels the list shows, without hidden ones; the empty previews show none. With the API,
+ * a copied link to a reel that isn't in this list puts that reel first.
+ */
+function useVisibleReels(
+  tab: ReelsTab,
+  preview: ReelsPreview,
+  startReelId: string | undefined,
+): VisibleReels {
   const notInterested = useFeedStore((state) => state.notInterested);
   const reported = useFeedStore((state) => state.reported);
   const muted = useFeedStore((state) => state.muted);
   const blocked = useFeedStore((state) => state.blocked);
+  const list = useTabReels(tab);
+  const isInList = list.reels.some((reel) => reel.id === startReelId);
+  const needsLinked = isFeedLive() && !!startReelId && list.status === 'ready' && !isInList;
+  const linkedQuery = useFeedPostQuery(startReelId ?? '', needsLinked);
+  const linked = useFeedCache((state) => (startReelId ? state.reels[startReelId] : undefined));
   if (
     (tab === 'forYou' && preview === 'empty') ||
     (tab === 'partners' && preview === 'partnersEmpty')
   ) {
-    return [];
+    return { ...list, reels: [] };
   }
-  return reelsForTab(tab).filter((reel) =>
-    isReelVisible(reel, { notInterested, reported, muted, blocked }),
-  );
+  const all = needsLinked && linked ? [linked, ...list.reels] : list.reels;
+  const status = needsLinked && linkedQuery.isPending ? 'loading' : list.status;
+  return {
+    ...list,
+    status,
+    reels: all.filter((reel) => isReelVisible(reel, { notInterested, reported, muted, blocked })),
+  };
 }
 
 /**
@@ -85,16 +104,30 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
   const router = useRouter();
   const panelId = useId();
   const openOverlay = useFeedUi((state) => state.open);
-  const reels = useVisibleReels(tab, preview);
-  const [status, setStatus] = useState<Status>(() =>
+  const visible = useVisibleReels(tab, preview, startReelId);
+  const { reels } = visible;
+  const [sampleStatus, setStatus] = useState<Status>(() =>
     preview === 'loading' ? 'loading' : preview === 'error' ? 'error' : 'ready',
   );
+  // The sample's states follow ?preview=; the API's follow the request.
+  const status: Status = isFeedLive() ? visible.status : sampleStatus;
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.max(
       0,
       reels.findIndex((reel) => reel.id === startReelId),
     ),
   );
+  // With the API the list arrives after the first render: start at the linked reel then.
+  const [hasPlacedStart, setHasPlacedStart] = useState(reels.length > 0);
+  if (!hasPlacedStart && status === 'ready' && reels.length > 0) {
+    setHasPlacedStart(true);
+    setActiveIndex(
+      Math.max(
+        0,
+        reels.findIndex((reel) => reel.id === startReelId),
+      ),
+    );
+  }
   const [isPaused, setIsPaused] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(preview === 'noComments');
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
@@ -109,17 +142,24 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
   const activeReel = reels[index] ?? null;
   const isReady = status === 'ready' && activeReel !== null;
   const hasNoSampleComments = preview === 'noComments';
-  const { threads, total } = useReelComments(activeReel ?? EMPTY_REEL, hasNoSampleComments);
+  const { threads, total, load } = useReelComments(
+    activeReel ?? EMPTY_REEL,
+    hasNoSampleComments,
+    comments.isMounted,
+  );
 
   useEffect(() => {
-    if (status !== 'loading' || preview === 'loading') return undefined;
+    if (isFeedLive() || sampleStatus !== 'loading' || preview === 'loading') return undefined;
     const timer = window.setTimeout(() => setStatus('ready'), RETRY_MS);
     return () => window.clearTimeout(timer);
-  }, [status, preview]);
+  }, [sampleStatus, preview]);
+
+  const retry = () => (isFeedLive() ? visible.retry() : setStatus('loading'));
 
   const close = () => router.push(FEED_ROUTES.feed);
 
   const settle = (next: number) => {
+    visible.loadMoreNear(next);
     if (next === index) return;
     setActiveIndex(next);
     setIsPaused(false);
@@ -266,11 +306,7 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
                   icon="alert"
                   title={t('errorTitle')}
                   body={t('errorBody')}
-                  action={
-                    <ReelsStateButton onClick={() => setStatus('loading')}>
-                      {t('tryAgain')}
-                    </ReelsStateButton>
-                  }
+                  action={<ReelsStateButton onClick={retry}>{t('tryAgain')}</ReelsStateButton>}
                 />
               </StateFrame>
             ) : activeReel === null ? (
@@ -309,6 +345,7 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
                     index={position}
                     total={reels.length}
                     isActive={position === index}
+                    isNear={Math.abs(position - index) <= 1}
                     isPaused={isPaused}
                     onTogglePause={() => setIsPaused((value) => !value)}
                     isPartner={tab === 'partners'}
@@ -333,6 +370,7 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
                 reel={activeReel}
                 threads={threads}
                 total={total}
+                load={load}
                 replyTarget={replyTarget}
                 onReply={onReply}
                 onCancelReply={() => setReplyTarget(null)}

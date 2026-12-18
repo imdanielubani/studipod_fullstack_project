@@ -15,6 +15,7 @@ import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { FeedAvatar } from '../feed-avatar';
 import { useAgoLabel } from '../reels/reel-comment';
 import { ActionMenu, type MenuItem } from './action-menu';
+import { countDeleted } from './live-comments';
 import { commentKey, repliesKey } from './post-lookup';
 
 const SMALL_BUTTON =
@@ -39,7 +40,9 @@ function useReplies(postId: string, comment: FeedComment): FeedComment[] {
   const deleted = useFeedStore((state) => state.deletedComments);
   const reported = useFeedStore((state) => state.reported);
   const blocked = useFeedStore((state) => state.blocked);
-  return [...(comment.replies ?? []), ...(added ?? [])].filter(
+  const own = comment.replies ?? [];
+  const known = new Set(own.map((entry) => entry.id));
+  return [...own, ...(added ?? []).filter((entry) => !known.has(entry.id))].filter(
     (entry) =>
       !deleted[entry.id] && !reported[commentKey(postId, entry.id)] && !blocked[entry.authorId],
   );
@@ -59,7 +62,7 @@ function CommentLike({
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const [presses, setPresses] = useState(0);
-  const { isLiked } = likeState(likes, key, comment.likeCount);
+  const { isLiked } = likeState(likes, key, comment.likeCount, comment.isLikedByYou);
   return (
     <button
       type="button"
@@ -109,8 +112,15 @@ export function CommentItem({
   const [isThreadOpen, setIsThreadOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { count } = likeState(likes, commentKey(postId, comment.id), comment.likeCount);
+  const { count } = likeState(
+    likes,
+    commentKey(postId, comment.id),
+    comment.likeCount,
+    comment.isLikedByYou,
+  );
   const isMine = comment.authorId === ME_ID;
+  // Yours, or anyone's on your post (the API says so); on the sample only yours.
+  const canDelete = isMine || comment.canDelete === true;
   const showThread = isThreadOpen || replies.some((entry) => openThreadIds?.has(entry.id));
 
   const menuItems: MenuItem[] = [
@@ -120,26 +130,34 @@ export function CommentItem({
       icon: 'file',
       onSelect: () => void toasts.copyComment(comment.text),
     },
-    isMine
-      ? {
-          id: 'delete',
-          label: t('delete'),
-          icon: 'trash',
-          isDanger: true,
-          hasDivider: true,
-          onSelect: () => {
-            deleteComment(comment.id);
-            toasts.commentDeleted('post');
+    ...(canDelete
+      ? [
+          {
+            id: 'delete',
+            label: t('delete'),
+            icon: 'trash' as const,
+            isDanger: true,
+            hasDivider: true,
+            onSelect: () => {
+              deleteComment(comment.id);
+              countDeleted(postId);
+              toasts.commentDeleted('post');
+            },
           },
-        }
-      : {
-          id: 'report',
-          label: t('report'),
-          icon: 'alert',
-          isDanger: true,
-          hasDivider: true,
-          onSelect: () => onReport(comment),
-        },
+        ]
+      : []),
+    ...(isMine
+      ? []
+      : [
+          {
+            id: 'report',
+            label: t('report'),
+            icon: 'alert' as const,
+            isDanger: true,
+            hasDivider: !canDelete,
+            onSelect: () => onReport(comment),
+          },
+        ]),
   ];
 
   return (
