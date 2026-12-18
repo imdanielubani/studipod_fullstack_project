@@ -2,10 +2,10 @@
 
 import type { Route } from 'next';
 import { usePathname, useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { LOGIN_REASONS, ROUTES } from '@/constants/routes';
+import { AppIconView, LaunchBackdrop } from '@/features/splash/components/app-icon-view';
 import { SplashView } from '@/features/splash/components/splash-view';
 import { useLaunchStatus } from '@/features/splash/hooks/use-launch-status';
 import { hasLaunched, markLaunched } from '@/features/splash/lib/launch-memory';
@@ -38,9 +38,10 @@ function currentPath(pathname: string): string {
  * - Session in memory: the page shows straight away, and the session is renewed a minute
  *   before its access token expires.
  * - None yet (a reload or a link opened directly): the session is restored from the HttpOnly
- *   cookie, retrying network problems; signed out goes to Log in and comes back here
- *   afterwards. The splash shows only when the app opens: a reload of a tab that already
- *   opened restores quietly (the splash still shows a slow or missing connection).
+ *   cookie (`POST /auth/refresh`), retrying network problems; signed out goes to Log in and
+ *   comes back here afterwards. The splash shows only when the app opens: a reload of a tab
+ *   that already opened shows the animated app icon instead (the splash still shows a slow
+ *   or missing connection).
  * - The session ends while here: expired goes to Log in with "You’ve been logged out";
  *   logging out is left to the log-out flow, which already navigates.
  */
@@ -77,16 +78,15 @@ export function SessionGate({ children }: { children: ReactNode }) {
 const noSubscription = () => () => {};
 
 /**
- * Whether the app already opened in this tab. The server can't know, so the first render
- * is the quiet surface and the splash takes over straight after on a first open.
+ * Whether the app already opened in this tab; null on the server and while hydrating,
+ * when only the browser tab knows. Both answers start from the same brand-dark backdrop.
  */
-function useHasLaunched(): boolean {
-  return useSyncExternalStore(noSubscription, hasLaunched, () => true);
+function useHasLaunched(): boolean | null {
+  return useSyncExternalStore<boolean | null>(noSubscription, hasLaunched, () => null);
 }
 
 /** While the session is restored; the store is filled when one is found. */
 function SessionCheck({ onSignedOut }: { onSignedOut: () => void }) {
-  const t = useTranslations('Common');
   const isReopen = useHasLaunched();
   const { phase, retry } = useLaunchStatus({
     checkSession,
@@ -94,13 +94,9 @@ function SessionCheck({ onSignedOut }: { onSignedOut: () => void }) {
       if (!session) onSignedOut();
     },
   });
-  if (isReopen && (phase === 'launch' || phase === 'loading')) {
-    return (
-      <div role="status" className="min-h-dvh bg-canvas">
-        <span className="sr-only">{t('loading')}</span>
-      </div>
-    );
-  }
+  if (isReopen === null) return <LaunchBackdrop />;
+  // A reload of a tab that already opened: the app icon while the session is restored.
+  if (isReopen && (phase === 'launch' || phase === 'loading')) return <AppIconView />;
   return <SplashView phase={phase} year={new Date().getFullYear()} onRetry={retry} />;
 }
 

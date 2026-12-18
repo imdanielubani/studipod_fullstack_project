@@ -1,0 +1,55 @@
+/*
+ * Reload screen motion. The icon arrives with a small spring (80% to 100%, fading in), then
+ * breathes gently while the session is restored, and a soft ring keeps spreading behind
+ * it to show the app is working. The short delay keeps a fast restore from flashing.
+ */
+.halo {
+  animation: halo-spread 1.6s cubic-bezier(0.22, 1, 0.36, 1) 440ms infinite backwards;
+}
+
+.icon {
+  animation:
+    icon-arrive 360ms cubic-bezier(0.34, 1.56, 0.64, 1) 80ms backwards,
+    icon-breathe 1.8s ease-in-out 440ms infinite alternate;
+}
+
+@keyframes icon-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes icon-breathe {
+  to {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes halo-spread {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* Reduced motion: the icon only fades in, nothing moves or repeats. */
+@media (prefers-reduced-motion: reduce) {
+  .halo {
+    display: none;
+  }
+
+  .icon {
+    animation: icon-fade 200ms ease-out 80ms backwards !important;
+  }
+}
+
+@keyframes icon-fade {
+  from {
+    opacity: 0;
+  }
+}

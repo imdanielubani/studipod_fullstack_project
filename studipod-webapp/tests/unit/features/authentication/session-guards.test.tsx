@@ -119,7 +119,7 @@ describe('SessionGate', () => {
     expect(screen.getByText('Practise for your exam with the right partner.')).toBeTruthy();
   });
 
-  it('restores quietly, without the splash, on a reload of a tab that already opened', async () => {
+  it('shows the app icon, not the splash, on a reload of a tab that already opened', async () => {
     window.sessionStorage.setItem('studipod.app.launched', '1');
     let finish: (session: Session) => void = () => {};
     checkSession.mockImplementation(
