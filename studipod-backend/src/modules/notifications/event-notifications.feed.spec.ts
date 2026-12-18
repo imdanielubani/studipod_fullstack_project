@@ -191,3 +191,86 @@ describe('EventNotifications: comments and replies in the Feed', () => {
     expect(notifications.create).not.toHaveBeenCalled();
   });
 });
+
+describe('EventNotifications: likes on comments in the Feed', () => {
+  const liked = (
+    authorId = 'amara',
+    status = 'ACTIVE',
+    kind = 'POST',
+  ): { authorId: string; postId: string; author: { status: string }; post: { kind: string } } => ({
+    authorId,
+    postId: 'p1',
+    author: { status },
+    post: { kind },
+  });
+
+  function withComment(comment: ReturnType<typeof liked> | null, options: Options = {}) {
+    const ctx = setup(options);
+    ctx.prisma.feedComment.findUnique.mockImplementation(() =>
+      Promise.resolve(comment as unknown as null),
+    );
+    return ctx;
+  }
+
+  it('tells the comment’s author in one notice per comment and queues one push', async () => {
+    const { notices, prisma, notifications, producer } = withComment(
+      liked('amara', 'ACTIVE', 'REEL'),
+    );
+    await notices.feedCommentLiked('c1', 'chidi');
+    const ref = { postId: 'p1', commentId: 'c1', actorId: 'chidi', feedKind: 'reel' };
+    expect(notifications.grouped).toHaveBeenCalledWith('amara', 'feed.comment-like', 'c1', ref);
+    expect(producer.deliver).toHaveBeenCalledWith({
+      notificationKey: 'feed.comment-like',
+      userId: 'amara',
+      ref,
+    });
+    expect(prisma.notification.findFirst).toHaveBeenCalledWith({
+      where: {
+        userId: 'amara',
+        type: 'feed.comment-like',
+        threadKey: 'c1',
+        data: { path: ['actorIds'], string_contains: 'chidi' },
+      },
+      select: { id: true },
+    });
+  });
+
+  it('adds later likes without another push, and never counts a person twice', async () => {
+    const later = withComment(liked(), { grouped: { isNew: false } });
+    await later.notices.feedCommentLiked('c1', 'chidi');
+    expect(later.notifications.grouped).toHaveBeenCalled();
+    expect(later.producer.deliver).not.toHaveBeenCalled();
+
+    const again = withComment(liked(), { alreadyLiked: true });
+    await again.notices.feedCommentLiked('c1', 'chidi');
+    expect(again.notifications.grouped).not.toHaveBeenCalled();
+    expect(again.producer.deliver).not.toHaveBeenCalled();
+  });
+
+  it('is silent for your own like, a missing comment, an inactive author and blocks', async () => {
+    const own = withComment(liked('chidi'));
+    await own.notices.feedCommentLiked('c1', 'chidi');
+    expect(own.notifications.grouped).not.toHaveBeenCalled();
+
+    const missing = withComment(null);
+    await missing.notices.feedCommentLiked('c1', 'chidi');
+    expect(missing.notifications.grouped).not.toHaveBeenCalled();
+
+    const inactive = withComment(liked('amara', 'DEACTIVATED'));
+    await inactive.notices.feedCommentLiked('c1', 'chidi');
+    expect(inactive.notifications.grouped).not.toHaveBeenCalled();
+
+    const blocked = withComment(liked(), { blocks: [{ blockerId: 'chidi', blockedId: 'amara' }] });
+    await blocked.notices.feedCommentLiked('c1', 'chidi');
+    expect(blocked.notifications.grouped).not.toHaveBeenCalled();
+  });
+
+  it('never throws, so the like still succeeds', async () => {
+    const { notices, prisma, producer } = withComment(liked());
+    prisma.feedComment.findUnique.mockImplementation(() =>
+      Promise.reject(new Error('database down')),
+    );
+    await expect(notices.feedCommentLiked('c1', 'chidi')).resolves.toBeUndefined();
+    expect(producer.deliver).not.toHaveBeenCalled();
+  });
+});

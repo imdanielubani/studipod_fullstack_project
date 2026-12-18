@@ -101,6 +101,7 @@ describe('NotificationsProcessor: event notices', () => {
       'feed.like',
       'feed.comment',
       'feed.reply',
+      'feed.comment-like',
     ]) {
       const { processor, dispatcher } = setup({ blocks: 1 });
       await expect(

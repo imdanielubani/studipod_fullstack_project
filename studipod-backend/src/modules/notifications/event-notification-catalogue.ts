@@ -3,7 +3,7 @@ import type { CatalogueEntry, TemplateCopy } from './notification-catalogue';
 // Notices about things people do to each other: study group membership (removed, roles,
 // owner, deleted, new members), @mentions and reactions in Messages, a partner waiting in the
 // session room, a partner request about to expire, and likes, comments and replies on Feed
-// posts and reels. Part of NOTIFICATION_CATALOGUE; kept
+// posts and reels, and likes on Feed comments. Part of NOTIFICATION_CATALOGUE; kept
 // here so the main catalogue stays readable. Type-only imports: no import cycle at runtime.
 
 const both = (title: string, body: string, push?: TemplateCopy) => ({
@@ -16,10 +16,16 @@ export const GROUPED_NOTICE_KEYS: ReadonlySet<string> = new Set([
   'group.member-joined',
   'message.reaction',
   'feed.like',
+  'feed.comment-like',
 ]);
 
-/** Feed activity: someone liked, commented on or replied to what you shared. */
-export const FEED_ACTIVITY_KEYS = ['feed.like', 'feed.comment', 'feed.reply'] as const;
+/** Feed activity: someone liked, commented on or replied to what you shared, or liked your comment. */
+export const FEED_ACTIVITY_KEYS = [
+  'feed.like',
+  'feed.comment',
+  'feed.reply',
+  'feed.comment-like',
+] as const;
 export type FeedActivityKey = (typeof FEED_ACTIVITY_KEYS)[number];
 
 export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
@@ -201,6 +207,18 @@ export const EVENT_NOTIFICATIONS: readonly CatalogueEntry[] = [
     defaults: both('{{partnerName}} replied to your comment', '{{commentPreview}}'),
     fallbackBody: 'Open the post to read the reply.',
   },
+  {
+    key: 'feed.comment-like',
+    group: 'feed',
+    channels: ['inApp', 'push'],
+    isAlwaysOn: false,
+    name: 'Like on your comment',
+    sentWhen:
+      'Someone likes your comment or reply on a post or reel. Likes on one comment within an hour share one notice and one push, and each person counts once however often they like it again. Never your own likes or between people who blocked each other.',
+    emailTemplate: null,
+    defaults: both('{{partnerName}} liked your comment', '{{commentPreview}}'),
+    fallbackBody: 'Open the post to see your comment.',
+  },
 ];
 
 const FEED_ACTIVITY: ReadonlySet<string> = new Set(FEED_ACTIVITY_KEYS);
@@ -220,9 +238,21 @@ export function eventHrefFor(key: string, data: Readonly<Record<string, unknown>
   return null;
 }
 
-/** A post opens on its own page and a reel in Reels; the Feed when the id is missing. */
+/**
+ * A post opens on its own page and a reel in Reels; the Feed when the id is missing. Notices
+ * about a comment (a comment, a reply, a like on a comment) carry it, so the page scrolls to it.
+ */
 function feedItemHref(data: Readonly<Record<string, unknown>>): string {
   const postId = typeof data.postId === 'string' ? encodeURIComponent(data.postId) : null;
   if (!postId) return '/feed';
-  return data.feedKind === 'reel' ? `/feed/reels?reel=${postId}` : `/feed/posts/${postId}`;
+  const commentId =
+    typeof data.commentId === 'string' && data.commentId.length > 0
+      ? encodeURIComponent(data.commentId)
+      : null;
+  if (data.feedKind === 'reel') {
+    return commentId
+      ? `/feed/reels?reel=${postId}&comment=${commentId}`
+      : `/feed/reels?reel=${postId}`;
+  }
+  return commentId ? `/feed/posts/${postId}?comment=${commentId}` : `/feed/posts/${postId}`;
 }

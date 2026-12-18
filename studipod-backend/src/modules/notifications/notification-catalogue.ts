@@ -49,6 +49,7 @@ export const NOTIFICATION_KEYS = [
   'feed.like',
   'feed.comment',
   'feed.reply',
+  'feed.comment-like',
   'account.finish-setup',
   'exam.countdown',
   'exam.tomorrow',

@@ -39,7 +39,7 @@ export function pushActionsFor(
 /**
  * The push tag of grouped and per-person notices, so a later push replaces the earlier one
  * of the same thread only: a reaction per message, new members per group, a mention apart
- * from the group's messages, likes, comments and replies per post. Null for the usual tag (conversation, session, request …).
+ * from the group's messages, likes, comments and replies per post, likes on a comment per comment. Null for the usual tag (conversation, session, request …).
  */
 export function eventPushTag(key: string, ref: Readonly<Record<string, string>>): string | null {
   if (key === 'message.reaction' && ref.messageId) return `reaction:${ref.messageId}`;
@@ -48,6 +48,8 @@ export function eventPushTag(key: string, ref: Readonly<Record<string, string>>)
   if ((key === 'feed.like' || key === 'feed.comment' || key === 'feed.reply') && ref.postId) {
     return `${key}:${ref.postId}`;
   }
+  // Likes on a comment: one push per comment.
+  if (key === 'feed.comment-like' && ref.commentId) return `${key}:${ref.commentId}`;
   if (key.startsWith('group.') && key !== 'group.message' && ref.groupId) {
     return `${key}:${ref.groupId}`;
   }

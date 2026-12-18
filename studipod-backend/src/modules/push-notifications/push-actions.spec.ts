@@ -41,6 +41,10 @@ describe('eventPushTag', () => {
     expect(eventPushTag('feed.like', { postId: 'p1', actorId: 'a' })).toBe('feed.like:p1');
     expect(eventPushTag('feed.comment', { postId: 'p1', commentId: 'c1' })).toBe('feed.comment:p1');
     expect(eventPushTag('feed.reply', { postId: 'p1', commentId: 'c2' })).toBe('feed.reply:p1');
+    expect(eventPushTag('feed.comment-like', { postId: 'p1', commentId: 'c3' })).toBe(
+      'feed.comment-like:c3',
+    );
+    expect(eventPushTag('feed.comment-like', { postId: 'p1' })).toBeNull();
     expect(eventPushTag('feed.like', {})).toBeNull();
     expect(eventPushTag('feed.removed', { postId: 'p1' })).toBeNull();
   });

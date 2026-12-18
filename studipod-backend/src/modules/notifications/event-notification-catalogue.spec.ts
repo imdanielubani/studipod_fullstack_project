@@ -34,6 +34,7 @@ describe('event notification catalogue', () => {
       'feed.like': 'feed:inApp,push',
       'feed.comment': 'feed:inApp,push',
       'feed.reply': 'feed:inApp,push',
+      'feed.comment-like': 'feed:inApp,push',
     });
     for (const entry of EVENT_NOTIFICATIONS) {
       expect(entry.isAlwaysOn).toBe(false);
@@ -115,11 +116,19 @@ describe('event notification catalogue', () => {
     expect(eventHrefFor('session.reminder', { sessionId: 's1' })).toBeNull();
   });
 
-  it('opens a liked or commented post on its own page and a reel in Reels', () => {
+  it('opens a liked or commented post on its own page and a reel in Reels, at the comment', () => {
     expect(hrefFor('feed.like', { postId: 'p1', feedKind: 'post' })).toBe('/feed/posts/p1');
-    expect(hrefFor('feed.comment', { postId: 'p1', commentId: 'c1' })).toBe('/feed/posts/p1');
+    expect(hrefFor('feed.comment', { postId: 'p1', commentId: 'c1' })).toBe(
+      '/feed/posts/p1?comment=c1',
+    );
     expect(hrefFor('feed.reply', { postId: 'r1', commentId: 'c1', feedKind: 'reel' })).toBe(
-      '/feed/reels?reel=r1',
+      '/feed/reels?reel=r1&comment=c1',
+    );
+    expect(hrefFor('feed.comment-like', { postId: 'p1', commentId: 'c2', feedKind: 'post' })).toBe(
+      '/feed/posts/p1?comment=c2',
+    );
+    expect(hrefFor('feed.comment-like', { postId: 'r1', commentId: 'c2', feedKind: 'reel' })).toBe(
+      '/feed/reels?reel=r1&comment=c2',
     );
     expect(hrefFor('feed.like', {})).toBe('/feed');
     // Notices from administrators still open the feed.
@@ -129,6 +138,18 @@ describe('event notification catalogue', () => {
   it('groups likes per post and names "Chidi Okafor liked your reel"', () => {
     expect(GROUPED_NOTICE_KEYS.has('feed.like')).toBe(true);
     expect(GROUPED_NOTICE_KEYS.has('feed.comment')).toBe(false);
+    expect(GROUPED_NOTICE_KEYS.has('feed.comment-like')).toBe(true);
+    const commentLike = findEntry('feed.comment-like');
+    if (!commentLike?.defaults.inApp) throw new Error('missing');
+    expect(
+      renderCopy(commentLike, commentLike.defaults.inApp, {
+        partnerName: 'Chidi Okafor',
+        commentPreview: 'Brilliant, saving this for Thursday.',
+      }),
+    ).toEqual({
+      title: 'Chidi Okafor liked your comment',
+      body: 'Brilliant, saving this for Thursday.',
+    });
     const like = findEntry('feed.like');
     const reply = findEntry('feed.reply');
     if (!like?.defaults.inApp || !reply?.defaults.inApp) throw new Error('missing');

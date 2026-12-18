@@ -56,6 +56,7 @@ const BLOCK_CHECKED_KEYS: ReadonlySet<string> = new Set([
   'feed.like',
   'feed.comment',
   'feed.reply',
+  'feed.comment-like',
 ]);
 const BATCH_SIZE = 500;
 

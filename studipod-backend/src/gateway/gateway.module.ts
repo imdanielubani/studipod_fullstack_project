@@ -60,6 +60,8 @@ import { OnboardingMatchingService } from './onboarding/onboarding-matching.serv
 import { OnboardingPhotoService } from './onboarding/onboarding-photo.service';
 import { OnboardingController } from './onboarding/onboarding.controller';
 import { OnboardingService } from './onboarding/onboarding.service';
+import { FeedCollectionsController } from './feed/feed-collections.controller';
+import { FeedCollectionsService } from './feed/feed-collections.service';
 import { FeedCommentsService } from './feed/feed-comments.service';
 import { FeedContextService } from './feed/feed-context.service';
 import { FeedEngageService } from './feed/feed-engage.service';
@@ -124,6 +126,7 @@ import { SupportController } from './support/support.controller';
     DataExportController,
     PartnersController,
     FeedController,
+    FeedCollectionsController,
     SessionsController,
     SessionRoomController,
     SessionFeedbackController,
@@ -164,6 +167,7 @@ import { SupportController } from './support/support.controller';
     FeedEngageService,
     FeedCommentsService,
     FeedPeopleService,
+    FeedCollectionsService,
     SessionsService,
     SessionActionsService,
     SessionRoomService,

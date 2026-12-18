@@ -559,7 +559,11 @@ export class FeedController {
 
   @Put('comments/:id/like')
   @COMMENT_ID
-  @ApiOperation({ summary: 'Like a comment' })
+  @ApiOperation({
+    summary: 'Like a comment',
+    description:
+      'Liking twice is harmless. The comment’s author gets a `feed.comment-like` notice (in-app and push, grouped per comment, once per person; never for your own like or between people who blocked each other).',
+  })
   @ApiDataResponse(HttpStatus.OK, LikeStateDoc, 'The like and the count.')
   @ApiErrorResponses(E.unauthenticated, E.notFound, E.rateLimited)
   likeComment(

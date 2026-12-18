@@ -36,7 +36,7 @@ const SWEEP_BATCH = 500;
 /**
  * Notices about what people do to each other (see `event-notification-catalogue.ts`): study
  * group membership, reactions, a partner waiting in the room, partner requests about to
- * expire, and likes, comments and replies in the Feed. In-app rows here, push and email through the worker (preferences, quiet hours and
+ * expire, and likes, comments and replies in the Feed (and likes on comments). In-app rows here, push and email through the worker (preferences, quiet hours and
  * the account checks apply there). Nothing goes to someone who isn't active, and nothing that
  * names another person goes between people who blocked each other. Never throws.
  */
@@ -280,25 +280,63 @@ export class EventNotifications {
         where: { id: postId },
         select: { authorId: true, kind: true, author: { select: { status: true } } },
       });
-      if (!post || post.authorId === likerId || post.author.status !== 'ACTIVE') return;
-      const authorId = post.authorId;
-      if ((await this.blockedWith(likerId, [authorId])).size > 0) return;
-      const already = await this.prisma.notification.findFirst({
-        where: {
-          userId: authorId,
-          type: 'feed.like',
-          threadKey: postId,
-          data: { path: ['actorIds'], string_contains: likerId },
-        },
-        select: { id: true },
-      });
-      if (already) return;
+      if (!post || post.author.status !== 'ACTIVE') return;
       const ref = { postId, actorId: likerId, feedKind: feedKindOf(post.kind) };
-      const notice = await this.notifications.grouped(authorId, 'feed.like', postId, ref);
-      if (notice?.isNew) {
-        await this.producer.deliver({ notificationKey: 'feed.like', userId: authorId, ref });
-      }
+      await this.likedOnce('feed.like', post.authorId, postId, ref);
     });
+  }
+
+  /**
+   * Someone liked a comment or reply: its author hears it, grouped per comment (one push per
+   * comment per hour), with the same rules as likes on a post: each person once, never your
+   * own like, an author who isn't active, or between people who blocked each other.
+   */
+  async feedCommentLiked(commentId: string, likerId: string): Promise<void> {
+    await this.safely('feed.comment-like', async () => {
+      const comment = await this.prisma.feedComment.findUnique({
+        where: { id: commentId },
+        select: {
+          authorId: true,
+          postId: true,
+          author: { select: { status: true } },
+          post: { select: { kind: true } },
+        },
+      });
+      if (!comment || comment.author.status !== 'ACTIVE') return;
+      const ref = {
+        postId: comment.postId,
+        commentId,
+        actorId: likerId,
+        feedKind: feedKindOf(comment.post.kind),
+      };
+      await this.likedOnce('feed.comment-like', comment.authorId, commentId, ref);
+    });
+  }
+
+  /** A grouped like notice on `threadKey`, once per person, never to yourself or across blocks. */
+  private async likedOnce(
+    key: 'feed.like' | 'feed.comment-like',
+    authorId: string,
+    threadKey: string,
+    ref: Readonly<Record<string, string>> & { readonly actorId: string },
+  ): Promise<void> {
+    const likerId = ref.actorId;
+    if (authorId === likerId) return;
+    if ((await this.blockedWith(likerId, [authorId])).size > 0) return;
+    const already = await this.prisma.notification.findFirst({
+      where: {
+        userId: authorId,
+        type: key,
+        threadKey,
+        data: { path: ['actorIds'], string_contains: likerId },
+      },
+      select: { id: true },
+    });
+    if (already) return;
+    const notice = await this.notifications.grouped(authorId, key, threadKey, ref);
+    if (notice?.isNew) {
+      await this.producer.deliver({ notificationKey: key, userId: authorId, ref });
+    }
   }
 
   /**

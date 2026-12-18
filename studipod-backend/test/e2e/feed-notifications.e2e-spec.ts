@@ -3,7 +3,8 @@ import { CandidateSessionService } from '../../src/gateway/candidate-auth/candid
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
 
 // Feed activity notices against the database: likes (grouped per post, each person once),
-// comments and replies (one notice per person per comment), blocks and the "feed" group.
+// comments and replies (one notice per person per comment), likes on comments (grouped per
+// comment, each person once), links that open at the comment, blocks and the "feed" group.
 
 const API = '/api/v1';
 const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
@@ -61,7 +62,7 @@ async function feedInbox(person: Person): Promise<Notice[]> {
   const response = await call('GET', '/notifications', person.token);
   expect(response.statusCode).toBe(200);
   return data<{ items: Notice[] }>(response).items.filter((item) =>
-    ['feed.like', 'feed.comment', 'feed.reply'].includes(item.type),
+    ['feed.like', 'feed.comment', 'feed.reply', 'feed.comment-like'].includes(item.type),
   );
 }
 
@@ -121,6 +122,15 @@ async function comment(
   });
   expect(response.statusCode).toBe(201);
   return data<Comment>(response);
+}
+
+async function likeComment(person: Person, commentId: string, isLiked = true): Promise<void> {
+  const response = await call(
+    isLiked ? 'PUT' : 'DELETE',
+    `/feed/comments/${commentId}/like`,
+    person.token,
+  );
+  expect(response.statusCode).toBe(200);
 }
 
 async function like(person: Person, postId: string, isLiked = true): Promise<void> {
@@ -219,7 +229,7 @@ describe('Feed notifications: comments and replies', () => {
         type: 'feed.comment',
         title: 'Chidi Okafor commented on your post',
         body: 'Brilliant, saving this for Thursday.',
-        href: `/feed/posts/${postId}`,
+        href: `/feed/posts/${postId}?comment=${top.id}`,
       }),
     ]);
 
@@ -229,7 +239,7 @@ describe('Feed notifications: comments and replies', () => {
         type: 'feed.reply',
         title: 'Tunde Bello replied to your comment',
         body: 'Same, the diagram helped me too.',
-        href: `/feed/posts/${postId}`,
+        href: `/feed/posts/${postId}?comment=${reply.id}`,
       }),
     ]);
     const forAmara = await feedInbox(amara);
@@ -252,12 +262,12 @@ describe('Feed notifications: comments and replies', () => {
     const own = await comment(amara, postId, 'Ask me anything');
     expect(await feedInbox(amara)).toEqual([]);
 
-    await comment(chidi, postId, 'How long did it take?', own.id);
+    const asked = await comment(chidi, postId, 'How long did it take?', own.id);
     expect(await feedInbox(amara)).toEqual([
       expect.objectContaining({
         type: 'feed.reply',
         title: 'Chidi Okafor replied to your comment',
-        href: `/feed/reels?reel=${postId}`,
+        href: `/feed/reels?reel=${postId}&comment=${asked.id}`,
       }),
     ]);
   });
@@ -289,6 +299,85 @@ describe('Feed notifications: comments and replies', () => {
       expect.objectContaining({
         type: 'feed.comment',
         body: 'Open it to read the comments.',
+      }),
+    ]);
+  });
+});
+
+describe('Feed notifications: likes on comments', () => {
+  it('tells the comment’s author once per person, grouped per comment, opening at it', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const chidi = await candidate('Chidi', 'Okafor');
+    const tunde = await candidate('Tunde', 'Bello');
+    const postId = await livePost(tunde);
+    const mine = await comment(amara, postId, 'The diagram on slide 3 is the key one.');
+
+    await likeComment(chidi, mine.id);
+    expect(await feedInbox(amara)).toEqual([
+      expect.objectContaining({
+        type: 'feed.comment-like',
+        title: 'Chidi Okafor liked your comment',
+        body: 'The diagram on slide 3 is the key one.',
+        href: `/feed/posts/${postId}?comment=${mine.id}`,
+        isUnread: true,
+      }),
+    ]);
+    expect((await feedInbox(amara))[0]?.actor).toMatchObject({ id: chidi.id });
+
+    // Liking, unliking and liking again never adds a second notice.
+    await likeComment(chidi, mine.id, false);
+    await likeComment(chidi, mine.id);
+    expect(await feedInbox(amara)).toHaveLength(1);
+
+    // Another person joins the same notice while it is unread.
+    await likeComment(tunde, mine.id);
+    const grouped = await feedInbox(amara);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0]).toMatchObject({ title: 'Tunde Bello and 1 other liked your comment' });
+  });
+
+  it('opens a liked reply in Reels at the reply, never for your own like', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const chidi = await candidate('Chidi', 'Okafor');
+    const reelId = await livePost(chidi, 'Ultrasound physics', 'REEL');
+    const top = await comment(chidi, reelId, 'Questions welcome');
+    const reply = await comment(amara, reelId, 'Which probe did you use?', top.id);
+
+    await likeComment(amara, reply.id);
+    expect((await feedInbox(amara)).filter((n) => n.type === 'feed.comment-like')).toEqual([]);
+
+    await likeComment(chidi, reply.id);
+    expect((await feedInbox(amara)).filter((n) => n.type === 'feed.comment-like')).toEqual([
+      expect.objectContaining({
+        title: 'Chidi Okafor liked your comment',
+        body: 'Which probe did you use?',
+        href: `/feed/reels?reel=${reelId}&comment=${reply.id}`,
+      }),
+    ]);
+  });
+
+  it('never tells across a block, and shows no words once the comment is deleted', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const chidi = await candidate('Chidi', 'Okafor');
+    const tunde = await candidate('Tunde', 'Bello');
+    const postId = await livePost(tunde);
+    const mine = await comment(amara, postId, 'Check the oxygen cascade first.');
+    await t.prisma.userBlock.create({
+      data: { blockerId: chidi.id, blockedId: amara.id, source: 'PROFILE' },
+    });
+
+    // Chidi blocked Amara: the like is saved, but Amara never hears about it.
+    await likeComment(chidi, mine.id);
+    expect(await feedInbox(amara)).toEqual([]);
+
+    await likeComment(tunde, mine.id);
+    expect(await feedInbox(amara)).toHaveLength(1);
+    expect((await call('DELETE', `/feed/comments/${mine.id}`, amara.token)).statusCode).toBe(204);
+    expect(await feedInbox(amara)).toEqual([
+      expect.objectContaining({
+        type: 'feed.comment-like',
+        title: 'Tunde Bello liked your comment',
+        body: 'Open the post to see your comment.',
       }),
     ]);
   });

@@ -457,6 +457,7 @@ model User {
   feedUnfollowsMade   FeedUnfollow[]             @relation("FeedUnfollowsMade")
   feedUnfollowsGot    FeedUnfollow[]             @relation("FeedUnfollowsAgainst")
   feedReelViews       FeedReelView[]             @relation("FeedReelViews")
+  feedCollections     FeedCollection[]           @relation("FeedCollections")
 
   @@index([status, createdAt])
   @@index([plan])
@@ -2528,9 +2529,9 @@ model FeedPost {
   createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  author      User            @relation("FeedPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
-  exam        CatalogueExam?  @relation(fields: [examId], references: [id], onDelete: SetNull)
-  moderatedBy Administrator?  @relation("FeedPostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  author      User                 @relation("FeedPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  exam        CatalogueExam?       @relation(fields: [examId], references: [id], onDelete: SetNull)
+  moderatedBy Administrator?       @relation("FeedPostModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
   photos      FeedPhoto[]
   comments    FeedComment[]
   reports     FeedReport[]
@@ -2540,6 +2541,7 @@ model FeedPost {
   saves       FeedSave[]
   dismissals  FeedDismissal[]
   reelViews   FeedReelView[]
+  collections FeedCollectionPost[]
 
   @@index([kind, status, createdAt])
   @@index([authorId, createdAt])
@@ -2901,4 +2903,38 @@ model FeedChallenge {
 
   @@index([administratorId, consumedAt])
   @@map("feed_challenges")
+}
+
+/// A named set of the candidate's own posts and reels, shown in the row on their profile.
+model FeedCollection {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  /// 1 to 40 characters, trimmed; unique per owner whatever the case (citext).
+  title     String   @db.Citext
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner User                 @relation("FeedCollections", fields: [ownerId], references: [id], onDelete: Cascade)
+  posts FeedCollectionPost[]
+
+  @@unique([ownerId, title])
+  @@index([ownerId, createdAt])
+  @@map("feed_collections")
+}
+
+/// A post in a collection, in the order the owner chose.
+model FeedCollectionPost {
+  collectionId String   @map("collection_id") @db.Uuid
+  postId       String   @map("post_id") @db.Uuid
+  /// 1-based place in the collection.
+  position     Int      @db.SmallInt
+  addedAt      DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  collection FeedCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  post       FeedPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, postId])
+  @@index([collectionId, position])
+  @@index([postId])
+  @@map("feed_collection_posts")
 }

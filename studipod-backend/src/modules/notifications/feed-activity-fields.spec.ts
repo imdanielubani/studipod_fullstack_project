@@ -42,6 +42,18 @@ describe('feedActivityFields', () => {
     ).toBe('');
   });
 
+  it('gives a liked comment its words, and none once it is removed or deleted', () => {
+    expect(
+      feedActivityFields('feed.comment-like', { postId: 'p1', commentId: 'c1' }, lookups),
+    ).toMatchObject({ feedItem: 'post', commentPreview: 'Brilliant, saving this for Thursday.' });
+    for (const commentId of ['c2', 'deleted']) {
+      expect(
+        feedActivityFields('feed.comment-like', { postId: 'p1', commentId }, lookups)
+          .commentPreview,
+      ).toBe('');
+    }
+  });
+
   it('falls back to the kind kept on the notice, and adds nothing for other keys', () => {
     expect(feedActivityFields('feed.like', { postId: 'x', feedKind: 'reel' }, undefined)).toEqual({
       feedItem: 'reel',

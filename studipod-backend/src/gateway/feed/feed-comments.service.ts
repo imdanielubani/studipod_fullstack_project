@@ -137,6 +137,8 @@ export class FeedCommentsService {
         create: { commentId, userId },
         update: {},
       });
+      // The comment's author hears it (grouped per comment, once per person); never fails the like.
+      await this.events.feedCommentLiked(commentId, userId);
     } else {
       await this.prisma.feedCommentLike.deleteMany({ where: { commentId, userId } });
     }
