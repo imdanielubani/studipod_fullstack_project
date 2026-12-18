@@ -12,9 +12,8 @@ It does not show again while the app stays open in that tab or window:
 - Moving between pages never reloads the app, so the splash never appears on a page change.
 - A reload, or a link typed into the same tab, shows the **app icon** on the same brand-dark
   background while `POST /auth/refresh` restores the session: the icon springs in (80% to
-  100%) after an 80ms pause, so a fast restore never flashes, then breathes gently with a
-  soft ring spreading behind it until the page is ready. Reduced motion: the icon only
-  fades in. The splash still steps in if the connection is slow or missing, so those
+  100%) after an 80ms pause, so a fast restore never flashes, then breathes gently until
+  the page is ready. No fades. Reduced motion: the icon simply appears after the pause. The splash still steps in if the connection is slow or missing, so those
   states stay reachable.
 - Before the page is interactive, the server cannot tell an open from a reload, so the first
   paint is the shared brand-dark background, and the splash or the icon appears on it.
