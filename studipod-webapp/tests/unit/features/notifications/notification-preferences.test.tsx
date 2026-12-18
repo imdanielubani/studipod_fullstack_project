@@ -182,10 +182,78 @@ describe('notification preferences', () => {
     const feed = within(table).getByRole('group', { name: 'Feed' });
     expect(within(feed).getByText('Likes, comments & replies')).toBeTruthy();
     expect(
-      screen
-        .getByRole('switch', { name: 'Email for Likes, comments & replies' })
-        .getAttribute('aria-checked'),
-    ).toBe('false');
+      screen.queryByRole('switch', { name: 'Email for Likes, comments & replies' }),
+    ).toBeNull();
+    expect(within(feed).getByText('Likes, comments & replies: never sent by email')).toBeTruthy();
+  });
+
+  describe('Feed activity push', () => {
+    const withFeed = (push: boolean) =>
+      preferences({
+        groups: [...preferences().groups, { group: 'feed', email: true, push, canChange: true }],
+      });
+
+    it('shows the saved push choice and saves a change to the feed group', async () => {
+      stubPushBrowser('granted', 'granted');
+      api.preferences.mockResolvedValue(withFeed(false));
+      api.updatePreferences.mockResolvedValue(withFeed(true));
+      renderSection();
+      const feedPush = await screen.findByRole('switch', {
+        name: 'Push for Likes, comments & replies',
+      });
+      await waitFor(() => expect(feedPush.getAttribute('aria-checked')).toBe('false'));
+      fireEvent.click(feedPush);
+      // Moves before the API answers.
+      await waitFor(() => expect(feedPush.getAttribute('aria-checked')).toBe('true'));
+      await waitFor(() =>
+        expect(api.updatePreferences).toHaveBeenCalledWith({
+          groups: [{ group: 'feed', push: true }],
+        }),
+      );
+      await waitFor(() =>
+        expect(notifySuccess).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Changes saved' }),
+        ),
+      );
+      expect(feedPush.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('puts the switch back and says so when saving fails', async () => {
+      stubPushBrowser('granted', 'granted');
+      api.preferences.mockResolvedValue(withFeed(true));
+      api.updatePreferences.mockRejectedValue(new Error('offline'));
+      renderSection();
+      const feedPush = await screen.findByRole('switch', {
+        name: 'Push for Likes, comments & replies',
+      });
+      await waitFor(() => expect(feedPush.getAttribute('aria-checked')).toBe('true'));
+      fireEvent.click(feedPush);
+      await waitFor(() =>
+        expect(notifyError).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'We couldn’t save that' }),
+        ),
+      );
+      expect(feedPush.getAttribute('aria-checked')).toBe('true');
+      expect(notifySuccess).not.toHaveBeenCalled();
+    });
+
+    it('never shows an email switch for it on phones, and sums up the saved push', async () => {
+      stubPushBrowser('granted', 'granted');
+      globalThis.__mediaMatches = false;
+      api.preferences.mockResolvedValue(withFeed(false));
+      api.updatePreferences.mockResolvedValue(withFeed(true));
+      const view = renderSection();
+      const link = await screen.findByRole('link', { name: /^Likes, comments & replies/ });
+      expect(link.textContent).toContain('In-app');
+      expect(link.textContent).not.toContain('push');
+      view.unmount();
+
+      searchParams = 'row=feedActivity';
+      renderSection();
+      expect(await screen.findByText('Never sent by email')).toBeTruthy();
+      expect(screen.queryByRole('switch', { name: 'Email' })).toBeNull();
+      expect(screen.getByRole('switch', { name: 'Push' })).toBeTruthy();
+    });
   });
 
   it('changes one kind at a time on this screen and says it’s saved', async () => {

@@ -97,7 +97,7 @@ const commentSchema: z.ZodType<ApiComment> = z.lazy(() =>
   }),
 );
 
-const postSchema = z.object({
+export const postSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(['post', 'reel']),
   author: personSchema,

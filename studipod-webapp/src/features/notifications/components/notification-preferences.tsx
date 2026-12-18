@@ -37,8 +37,9 @@ const TABLET_UP = '(min-width: 768px)';
 /**
  * Settings › Notifications (design "Notification settings", 17 Dec 2026): the three channels,
  * then in-app, email and push for each kind of notification, then quiet hours. Push and quiet
- * hours save to the account; the choices for each kind of notification are kept on this screen
- * for now. Phones list each kind, and each opens its own page (`?row=`).
+ * hours save to the account, and so does push for Feed activity; the other choices for each
+ * kind of notification are kept on this screen for now. Phones list each kind, and each opens
+ * its own page (`?row=`).
  */
 export function NotificationPreferences({ preview }: { preview: SettingsPreview }) {
   const t = useTranslations('Notifications.Preferences');

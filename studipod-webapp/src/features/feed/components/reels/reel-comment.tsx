@@ -12,6 +12,7 @@ import { profileHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedComment } from '../../lib/types';
+import { COMMENT_HIGHLIGHT_TRANSITION, useCommentFocus } from '../comment-focus';
 import { FeedAvatar } from '../feed-avatar';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { CommentMenu, type CommentMenuItem } from './reel-comment-menu';
@@ -46,6 +47,8 @@ type ReelCommentProps = {
   parentId?: string;
   /** Highlighted while you write a reply to it. */
   isReplyTarget?: boolean;
+  /** Opened from a notification (`?comment=`): scrolled into view and highlighted briefly. */
+  isFocused?: boolean;
   onReply?: () => void;
 };
 
@@ -59,6 +62,7 @@ export function ReelComment({
   comment,
   parentId,
   isReplyTarget,
+  isFocused = false,
   onReply,
 }: ReelCommentProps) {
   const t = useTranslations('Feed.ReelComments');
@@ -78,6 +82,7 @@ export function ReelComment({
   const [presses, setPresses] = useState(0);
   const isYours = comment.authorId === ME_ID;
   const toasts = useSafetyToasts();
+  const { ref: focusRef, isHighlighted } = useCommentFocus<HTMLLIElement>(isFocused);
 
   const onCopy = () => void toasts.copyComment(comment.text);
   const onDelete = () => {
@@ -98,10 +103,14 @@ export function ReelComment({
 
   return (
     <li
+      ref={focusRef}
       className={cn(
-        'flex animate-enter gap-3 rounded-lg py-2 transition-colors duration-200 ease-out',
+        'flex animate-enter gap-3 rounded-lg py-2',
+        COMMENT_HIGHLIGHT_TRANSITION,
         parentId ? 'pl-[44px]' : '',
-        isReplyTarget && '-mx-2 bg-info-subtle px-2',
+        // Highlighted while you reply to it, or briefly when a notification opened it.
+        (isReplyTarget || isHighlighted) &&
+          (parentId ? '-mx-2 bg-info-subtle pr-2 pl-[52px]' : '-mx-2 bg-info-subtle px-2'),
       )}
     >
       <Link

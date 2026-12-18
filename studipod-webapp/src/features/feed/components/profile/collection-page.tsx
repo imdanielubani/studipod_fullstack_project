@@ -3,29 +3,35 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { cn } from '@/lib/utilities/cn';
 
+import { isFeedLive } from '../../api';
 import { profileHref } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
 import { findFeedPerson, findPost, ME_ID } from '../../lib/sample-feed';
 import type { FeedCollection, FeedPerson, FeedPost } from '../../lib/types';
 import { PROFILE_COLUMN } from './person-profile-page';
+import { LiveCollectionPage } from './live-collection-page';
 import { findCollection } from './profile-data';
 import { PostGrid, postItems, ProfileEmpty } from './profile-grid';
 import type { ProfilePreview } from './profile-preview';
 import { ProfileUnavailable } from './profile-states';
 
-function CollectionHeader({
+export function CollectionHeader({
   person,
   collection,
   count,
+  actions,
 }: {
   person: FeedPerson;
   collection: FeedCollection;
   count: number;
+  /** Your own collection with the API: Edit and Delete. */
+  actions?: ReactNode;
 }) {
   const t = useTranslations('Feed.Collections');
   const isYours = person.id === ME_ID;
@@ -41,14 +47,28 @@ function CollectionHeader({
       </Link>
       <div className="flex animate-enter items-center gap-3.5 md:gap-5">
         <span className="grid size-14 shrink-0 place-items-center rounded-full border border-line p-[3px] md:size-20">
-          <span className="relative size-full overflow-hidden rounded-full bg-subtle">
+          <span
+            className={cn(
+              'relative size-full overflow-hidden rounded-full',
+              collection.cover ? 'bg-subtle' : 'bg-brand-soft',
+            )}
+          >
             {collection.cover ? (
-              <Image src={collection.cover} alt="" fill sizes="80px" className="object-cover" />
+              <Image
+                src={collection.cover}
+                alt=""
+                fill
+                sizes="80px"
+                unoptimized={/^https?:/.test(collection.cover)}
+                className="object-cover"
+              />
             ) : null}
           </span>
         </span>
-        <div className="flex flex-col gap-0.5 md:gap-1">
-          <h1 className="text-h4 font-semibold text-fg md:text-h3">{collection.title}</h1>
+        <div className="flex min-w-0 flex-col gap-0.5 md:gap-1">
+          <h1 className="text-h4 font-semibold break-words text-fg md:text-h3">
+            {collection.title}
+          </h1>
           <p className="text-caption text-fg-secondary md:text-body-sm">
             {isYours || count === 0
               ? t('postsCount', { count })
@@ -56,6 +76,7 @@ function CollectionHeader({
           </p>
         </div>
       </div>
+      {actions}
     </header>
   );
 }
@@ -66,7 +87,15 @@ type CollectionPageProps = { personId: string; collectionId: string; preview: Pr
  * A collection (design "Collection (subject)", "(reels)", "(wins)", "(empty)"): its cover,
  * name and count, then its posts as the profile grid, or "Nothing in this collection yet".
  */
-export function CollectionPage({ personId, collectionId, preview }: CollectionPageProps) {
+export function CollectionPage(props: CollectionPageProps) {
+  if (isFeedLive()) {
+    return <LiveCollectionPage personId={props.personId} collectionId={props.collectionId} />;
+  }
+  return <SampleCollectionPage {...props} />;
+}
+
+/** The sample's collections, built from a person's subjects, reels and wins. */
+function SampleCollectionPage({ personId, collectionId, preview }: CollectionPageProps) {
   const t = useTranslations('Feed.Collections');
   const deleted = useFeedStore((state) => state.deleted);
   const person = findFeedPerson(personId);

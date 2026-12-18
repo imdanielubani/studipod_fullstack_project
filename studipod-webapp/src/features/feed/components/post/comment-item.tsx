@@ -12,6 +12,7 @@ import { profileHref } from '../../lib/feed-routes';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedComment } from '../../lib/types';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
+import { COMMENT_HIGHLIGHT_TRANSITION, useCommentFocus } from '../comment-focus';
 import { FeedAvatar } from '../feed-avatar';
 import { useAgoLabel } from '../reels/reel-comment';
 import { ActionMenu, type MenuItem } from './action-menu';
@@ -32,6 +33,11 @@ type CommentItemProps = {
   onNavigate?: () => void;
   /** Ids of replies you just posted, so their thread opens. */
   openThreadIds?: ReadonlySet<string>;
+  /**
+   * The comment a notification opened (`?comment=`): it scrolls into view and is highlighted,
+   * and a reply's thread opens.
+   */
+  focusId?: string | null;
 };
 
 /** A comment's replies: the sample ones and yours, minus deleted, reported or blocked. */
@@ -101,6 +107,7 @@ export function CommentItem({
   onReport,
   onNavigate,
   openThreadIds,
+  focusId = null,
 }: CommentItemProps) {
   const t = useTranslations('Feed.Comments');
   const agoLabel = useAgoLabel();
@@ -110,6 +117,12 @@ export function CommentItem({
   const deleteComment = useFeedStore((state) => state.deleteComment);
   const replies = useReplies(postId, comment);
   const [isThreadOpen, setIsThreadOpen] = useState(false);
+  // A notification about a reply opens its thread until you fold it away.
+  const [isFocusFolded, setIsFocusFolded] = useState(false);
+  const { ref: focusRef, isHighlighted } = useCommentFocus<HTMLDivElement>(
+    focusId !== null && comment.id === focusId,
+  );
+  const hasFocusedReply = focusId !== null && replies.some((entry) => entry.id === focusId);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { count } = likeState(
@@ -121,7 +134,10 @@ export function CommentItem({
   const isMine = comment.authorId === ME_ID;
   // Yours, or anyone's on your post (the API says so); on the sample only yours.
   const canDelete = isMine || comment.canDelete === true;
-  const showThread = isThreadOpen || replies.some((entry) => openThreadIds?.has(entry.id));
+  const showThread =
+    isThreadOpen ||
+    replies.some((entry) => openThreadIds?.has(entry.id)) ||
+    (hasFocusedReply && !isFocusFolded);
 
   const menuItems: MenuItem[] = [
     {
@@ -162,7 +178,14 @@ export function CommentItem({
 
   return (
     <li className="flex animate-enter flex-col gap-3">
-      <div className="flex items-start gap-3">
+      <div
+        ref={focusRef}
+        className={cn(
+          '-m-1.5 flex items-start gap-3 rounded-lg p-1.5',
+          COMMENT_HIGHLIGHT_TRANSITION,
+          isHighlighted && 'bg-info-subtle',
+        )}
+      >
         <Link
           href={profileHref(author.id)}
           onClick={onNavigate}
@@ -219,7 +242,10 @@ export function CommentItem({
           <button
             type="button"
             aria-expanded={showThread}
-            onClick={() => setIsThreadOpen(!showThread)}
+            onClick={() => {
+              setIsThreadOpen(!showThread);
+              if (showThread) setIsFocusFolded(true);
+            }}
             className={cn(SMALL_BUTTON, 'flex w-fit items-center gap-2')}
           >
             <span aria-hidden className="h-px w-6 bg-line-strong" />
@@ -236,6 +262,7 @@ export function CommentItem({
                   onReply={() => onReply(comment)}
                   onReport={onReport}
                   onNavigate={onNavigate}
+                  focusId={focusId}
                 />
               ))}
             </ul>

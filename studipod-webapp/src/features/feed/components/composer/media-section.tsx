@@ -51,7 +51,7 @@ export function MediaSection({
   const [isDragOver, setIsDragOver] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const count = draft.media.length;
-  const message = mediaMessage(draft.media, draft.caption, draft.notice);
+  const message = mediaMessage(draft.media, draft.notice);
 
   const onDrop = (event: DragEvent) => {
     setIsDragOver(false);
@@ -96,7 +96,7 @@ export function MediaSection({
               {t('editSize')}
             </button>
           ) : null}
-          {count === 0 ? t('required') : t('countOf', { count })}
+          {count === 0 ? t('optional') : t('countOf', { count })}
         </span>
       </div>
 
@@ -106,9 +106,7 @@ export function MediaSection({
           onClick={() => openPicker(MEDIA_ACCEPT)}
           className={cn(
             'flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none max-md:hidden',
-            message?.type === 'captionOnly'
-              ? 'border-danger bg-danger-bg'
-              : 'border-line-strong bg-subtle hover:bg-brand-soft',
+            'border-line-strong bg-subtle hover:bg-brand-soft',
             isDragOver && 'border-solid border-line-brand bg-brand-soft',
           )}
         >

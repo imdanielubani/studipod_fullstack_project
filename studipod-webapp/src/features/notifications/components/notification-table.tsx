@@ -7,13 +7,14 @@ import { useId } from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
-import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { PhoneTitle } from '@/features/settings/components/settings-frame';
 import { settingsHref } from '@/features/settings/lib/sections';
 import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
+import { usePreferences } from '../hooks/use-notifications';
+import { useRowChoices, useSavedToast } from '../hooks/use-row-choices';
 import {
   CHANNELS,
   DIGESTS,
@@ -22,6 +23,7 @@ import {
   REMINDER_MINUTES,
   REMINDER_TIMES,
   rowsIn,
+  shownChoices,
   useNotificationRows,
   type Channel,
   type NotificationRow,
@@ -43,27 +45,6 @@ const LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 /** The sample session the reminder note is about (design: Sarah Kelly at 19:00). */
 const SAMPLE_SESSION = { time: '19:00', partner: 'Sarah Kelly' } as const;
-
-function useSavedToast() {
-  const t = useTranslations('Notifications.Preferences');
-  return () =>
-    notify.success({
-      id: 'notification-settings-saved',
-      title: t('savedTitle'),
-      description: t('savedBody'),
-      dismissLabel: t('dismiss'),
-    });
-}
-
-/** Choose a channel for a row and say it's saved. */
-function useChoose() {
-  const choose = useNotificationRows((state) => state.choose);
-  const saved = useSavedToast();
-  return (rowId: RowId, channel: Channel, isOn: boolean) => {
-    choose(rowId, channel, isOn);
-    saved();
-  };
-}
 
 /**
  * Tablet and desktop: "What · In-app · Email · Push", grouped Sessions, Partners, Messages &
@@ -128,8 +109,7 @@ function TableSection({
 
 function TableRow({ entry, push }: { entry: NotificationRow; push: PushColumn }) {
   const t = useTranslations('Notifications.Preferences');
-  const choices = useNotificationRows((state) => state.choices[entry.id]);
-  const choose = useChoose();
+  const { choices, set } = useRowChoices(entry);
   if (!choices) return null;
   const title = t(`rows.${entry.id}.title`);
   return (
@@ -139,8 +119,11 @@ function TableRow({ entry, push }: { entry: NotificationRow; push: PushColumn })
           <p className="text-body-md font-medium text-fg">{title}</p>
           <p className="text-body-sm text-fg-secondary">{t(`rows.${entry.id}.body`)}</p>
         </div>
-        {CHANNELS.map((channel) =>
-          entry.always.includes(channel) ? (
+        {CHANNELS.map((channel) => {
+          if (entry.never.includes(channel)) {
+            return <NotSent key={channel} label={t('notSent', { group: title })} />;
+          }
+          return entry.always.includes(channel) ? (
             <Always key={channel} label={t('always')} />
           ) : (
             <ChannelSwitch
@@ -149,10 +132,10 @@ function TableRow({ entry, push }: { entry: NotificationRow; push: PushColumn })
               checked={choices[channel]}
               isMuted={channel === 'push' && !push.isOn}
               disabled={channel === 'push' && !push.isAvailable}
-              onChange={(isOn) => choose(entry.id, channel, isOn)}
+              onChange={(isOn) => set(channel, isOn)}
             />
-          ),
-        )}
+          );
+        })}
       </div>
       {entry.extra === 'reminders' ? <ReminderChips /> : null}
       {entry.extra === 'digest' ? <DigestSelect /> : null}
@@ -284,6 +267,7 @@ export const rowHref = (rowId: RowId) => `${settingsHref('notifications')}?row=$
 export function PhoneNotificationList() {
   const t = useTranslations('Notifications.Preferences');
   const choices = useNotificationRows((state) => state.choices);
+  const preferences = usePreferences().data;
   const summary = useRowSummary();
   return (
     <div className="flex flex-col gap-2">
@@ -310,7 +294,7 @@ export function PhoneNotificationList() {
                         {t(`rows.${entry.id}.title`)}
                       </span>
                       <span className="text-caption text-fg-secondary">
-                        {summary(entry, rowChoices)}
+                        {summary(entry, shownChoices(entry, rowChoices, preferences))}
                       </span>
                     </span>
                     <ShellIcon name="chev-right" size={16} className="shrink-0 text-icon" />
@@ -336,8 +320,7 @@ export function PhoneRowDetail({
   isPushOn: boolean;
 }) {
   const t = useTranslations('Notifications.Preferences');
-  const choices = useNotificationRows((state) => state.choices[entry.id]);
-  const choose = useChoose();
+  const { choices, set } = useRowChoices(entry);
   if (!choices) return null;
   const title = t(`rows.${entry.id}.title`);
   const isAlways = (channel: Channel) => entry.always.includes(channel);
@@ -352,15 +335,22 @@ export function PhoneRowDetail({
           description={isAlways('inApp') ? t('always') : undefined}
           checked={choices.inApp}
           disabled={isAlways('inApp')}
-          onChange={(isOn) => choose(entry.id, 'inApp', isOn)}
+          onChange={(isOn) => set('inApp', isOn)}
         />
-        <Switch
-          label={t('email')}
-          description={isAlways('email') ? t('always') : email}
-          checked={choices.email}
-          disabled={isAlways('email')}
-          onChange={(isOn) => choose(entry.id, 'email', isOn)}
-        />
+        {entry.never.includes('email') ? (
+          <div className="flex flex-col gap-0.5">
+            <p className="text-body-md font-medium text-fg">{t('email')}</p>
+            <p className="text-caption text-fg-secondary">{t('notEmailed')}</p>
+          </div>
+        ) : (
+          <Switch
+            label={t('email')}
+            description={isAlways('email') ? t('always') : email}
+            checked={choices.email}
+            disabled={isAlways('email')}
+            onChange={(isOn) => set('email', isOn)}
+          />
+        )}
         <Switch
           label={t('push')}
           description={
@@ -368,7 +358,7 @@ export function PhoneRowDetail({
           }
           checked={isPushOn && choices.push}
           disabled={!isPushOn}
-          onChange={(isOn) => choose(entry.id, 'push', isOn)}
+          onChange={(isOn) => set('push', isOn)}
         />
       </div>
       {entry.extra === 'reminders' ? <PhoneReminders /> : null}
@@ -431,6 +421,15 @@ export function nextReminder(reminders: readonly ReminderTime[], now: Date): str
   if (!upcoming) return null;
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${pad(upcoming.getHours())}:${pad(upcoming.getMinutes())}`;
+}
+
+/** An empty cell for a channel this kind is never sent on, named for screen readers. */
+function NotSent({ label }: { label: string }) {
+  return (
+    <span className="flex justify-center">
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 function Always({ label }: { label: string }) {

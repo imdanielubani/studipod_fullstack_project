@@ -158,12 +158,19 @@ const KINDS: Record<string, KindStyle> = {
   'exam.new-in-directory': { ...UPDATE, icon: 'book' },
   'account.weekly-summary': UPDATE,
   // "Rate your session": links to /sessions/<id>/feedback (Sessions filter).
-  // Feed: comments, replies and mentions open the post; likes open it too; Follow sends a
+  // Feed: comments, replies and mentions open the post (at the comment); likes open it too; Follow sends a
   // partner request, which opens their profile; a removed post opens why it was removed.
   'feed.comment': FEED,
   'feed.reply': { ...FEED, icon: 'reply' },
   'feed.mention': FEED,
   'feed.like': { ...FEED, icon: 'heart-filled', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
+  // A like on your comment or reply opens the post or reel at that comment.
+  'feed.comment-like': {
+    ...FEED,
+    icon: 'heart-filled',
+    tile: 'bg-danger-bg',
+    tint: 'text-icon-danger',
+  },
   'feed.follow': { ...FEED, isRequest: true, icon: 'user' },
   'feed.post-removed': { ...FEED, icon: 'alert', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
   'session.feedback': {

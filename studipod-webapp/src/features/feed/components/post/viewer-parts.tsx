@@ -17,6 +17,7 @@ import { FeedAvatar } from '../feed-avatar';
 import { FollowLink } from './post-card';
 import { ActionButton, LikeButton } from './post-actions';
 import { closeOverlay } from './overlay-return';
+import { isTextPost } from './text-post';
 
 const RAIL_BUTTON = 'text-white';
 
@@ -32,7 +33,8 @@ type AuthorBlockProps = {
 
 /**
  * "Chidi Okafor / Final FRCA · 2 hours ago" and the caption over the dark viewer. A long
- * caption shows three lines with "See more".
+ * caption shows three lines with "See more". A text post's words fill the panel above, so
+ * they don't show twice.
  */
 export function AuthorBlock({
   post,
@@ -74,7 +76,7 @@ export function AuthorBlock({
         </div>
         {trailing}
       </div>
-      {post.caption ? (
+      {post.caption && !isTextPost(post) ? (
         <ExpandableCaption
           text={post.caption}
           isOnDark

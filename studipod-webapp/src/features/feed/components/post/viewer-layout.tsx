@@ -16,6 +16,7 @@ import { ActionMenu } from './action-menu';
 import { CommentsPanel, useCommentCount } from './comments-panel';
 import { openOver } from './overlay-return';
 import { PostMedia } from './post-media';
+import { isTextPost, TEXT_POST_ATTRIBUTE, TextPostSurface } from './text-post';
 import { CompactViewer } from './viewer-compact';
 import { AuthorBlock, CloseButton, ViewerRail } from './viewer-parts';
 import { useViewerSequence } from './viewer-sequence';
@@ -34,7 +35,7 @@ const DESKTOP = '(min-width: 1024px)';
 const WHEEL_GAP_MS = 300;
 
 /** Wheel and keys move between posts, except over the comments or in a field. */
-const KEEPS_WHEEL = '[data-viewer-comments], input, textarea';
+const KEEPS_WHEEL = `[data-viewer-comments], [${TEXT_POST_ATTRIBUTE}], input, textarea`;
 
 /**
  * Desktop: rounded photo column, actions beside it, comments panel on the right. With more
@@ -134,7 +135,11 @@ function DesktopViewer({
           )}
         >
           <div className="flex min-h-0 flex-1 items-center">
-            <PostMedia media={post.media} aspect={post.aspect} sizes="506px" isPriority />
+            {isTextPost(post) ? (
+              <TextPostSurface text={post.caption} />
+            ) : (
+              <PostMedia media={post.media} aspect={post.aspect} sizes="506px" isPriority />
+            )}
           </div>
           <AuthorBlock
             post={post}

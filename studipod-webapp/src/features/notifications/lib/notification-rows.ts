@@ -5,7 +5,8 @@ import type { NotificationPreferences, PreferenceGroup } from '../api';
 /**
  * Settings › Notifications rows (design "Notification settings", 17 Dec 2026): what each row
  * is about, which channels can be changed, and the saved group it starts from. Choices are
- * kept on this screen only for now; the saved groups stay as they are.
+ * kept on this screen only for now; the saved groups stay as they are. The one exception is
+ * a row with `savesPush`: its push switch saves to its group and shows what the API has.
  */
 export const NOTIFICATION_SECTIONS = [
   'sessions',
@@ -60,6 +61,10 @@ export type NotificationRow = {
   group: PreferenceGroup | null;
   /** Channels that are always on ("✓ Always"). */
   always: readonly Channel[];
+  /** Channels this kind is never sent on: no switch, always off. */
+  never: readonly Channel[];
+  /** The push switch saves to the row's group and shows the saved value. */
+  savesPush?: boolean;
   /** First choices for a row with no saved group (and for in-app, which isn't saved yet). */
   starts: RowChoices;
   extra?: 'reminders' | 'digest';
@@ -70,14 +75,18 @@ const row = (
   id: RowId,
   section: NotificationSection,
   group: PreferenceGroup | null,
-  options: Partial<Pick<NotificationRow, 'always' | 'starts' | 'extra'>> = {},
+  options: Partial<
+    Pick<NotificationRow, 'always' | 'never' | 'starts' | 'extra' | 'savesPush'>
+  > = {},
 ): NotificationRow => ({
   id,
   section,
   group,
   always: options.always ?? [],
+  never: options.never ?? [],
   starts: options.starts ?? ALL_ON,
   ...(options.extra ? { extra: options.extra } : {}),
+  ...(options.savesPush ? { savesPush: true } : {}),
 });
 
 export const NOTIFICATION_ROWS: readonly NotificationRow[] = [
@@ -96,8 +105,13 @@ export const NOTIFICATION_ROWS: readonly NotificationRow[] = [
     starts: { inApp: true, email: false, push: true },
     extra: 'digest',
   }),
-  // Likes, comments and replies on your posts, reels and comments (sent in-app and as push).
-  row('feedActivity', 'feed', 'feed', { starts: { inApp: true, email: false, push: true } }),
+  // Likes, comments and replies on your posts, reels and comments: in-app and push, never
+  // emailed. Its push switch saves to the "feed" group.
+  row('feedActivity', 'feed', 'feed', {
+    starts: { inApp: true, email: false, push: true },
+    never: ['email'],
+    savesPush: true,
+  }),
   row('videoMinutes', 'accountBilling', null),
   row('payments', 'accountBilling', null, { always: ['email'] }),
   row('security', 'accountBilling', null, { always: ['inApp', 'email'] }),
@@ -124,8 +138,29 @@ export function startingChoices(
   return withAlways(entry, choices);
 }
 
+/** The saved group behind a row whose push switch saves, if the account can change it. */
+export function savedGroupOf(
+  entry: NotificationRow,
+  preferences: NotificationPreferences | undefined,
+) {
+  if (!entry.savesPush || !entry.group || !preferences) return null;
+  const saved = preferences.groups.find((group) => group.group === entry.group);
+  return saved?.canChange ? saved : null;
+}
+
+/** What a row shows: the screen's choices, with push from the API for a row that saves it. */
+export function shownChoices(
+  entry: NotificationRow,
+  choices: RowChoices,
+  preferences: NotificationPreferences | undefined,
+): RowChoices {
+  const saved = savedGroupOf(entry, preferences);
+  return withAlways(entry, saved ? { ...choices, push: saved.push } : choices);
+}
+
 function withAlways(entry: NotificationRow, choices: RowChoices): RowChoices {
-  return entry.always.reduce((all, channel) => ({ ...all, [channel]: true }), choices);
+  const never = entry.never.reduce((all, channel) => ({ ...all, [channel]: false }), choices);
+  return entry.always.reduce((all, channel) => ({ ...all, [channel]: true }), never);
 }
 
 type RowsState = {
@@ -162,7 +197,9 @@ export const useNotificationRows = create<RowsState>((set) => ({
     set((state) => {
       const entry = findRow(rowId);
       const current = state.choices[rowId];
-      if (!entry || !current || entry.always.includes(channel)) return state;
+      if (!entry || !current || entry.always.includes(channel) || entry.never.includes(channel)) {
+        return state;
+      }
       return { choices: { ...state.choices, [rowId]: { ...current, [channel]: isOn } } };
     }),
   toggleReminder: (time) =>

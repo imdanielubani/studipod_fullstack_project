@@ -32,6 +32,8 @@ type CommentsPanelProps = {
   isFromProfile?: boolean;
   /** Hides the "Comments 8" header (the post page has its own). */
   hasHeader?: boolean;
+  /** A comment a notification opened (`?comment=`): scrolled to and highlighted if it's here. */
+  focusCommentId?: string | null;
   /** Quick emoji over the field (the viewer's comments sheet on phones and tablets). */
   hasQuickEmoji?: boolean;
   /** A bottom sheet (phones and tablets): a grabber, and dragging the header down closes it. */
@@ -100,6 +102,7 @@ export function CommentsPanel({
   onNavigate,
   isFromProfile,
   hasHeader = true,
+  focusCommentId = null,
   hasQuickEmoji,
   isSheet = false,
   floatArea = null,
@@ -142,6 +145,7 @@ export function CommentsPanel({
             comment={comment}
             postId={post.id}
             openThreadIds={justPosted}
+            focusId={focusCommentId}
             onReply={(entry) =>
               setReplyTo({ commentId: entry.id, name: feedPerson(entry.authorId).name })
             }

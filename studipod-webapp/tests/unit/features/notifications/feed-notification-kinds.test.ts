@@ -13,7 +13,7 @@ import {
 } from '@/features/notifications/lib/notification-rows';
 import messages from '@/i18n/messages/en-GB/notifications.json';
 
-const FEED_ACTIVITY = ['feed.like', 'feed.comment', 'feed.reply'] as const;
+const FEED_ACTIVITY = ['feed.like', 'feed.comment', 'feed.reply', 'feed.comment-like'] as const;
 
 const item = (type: string) => ({
   id: 'n',
@@ -40,6 +40,11 @@ describe('feed activity notices', () => {
     });
     expect(kindOf('feed.comment')).toMatchObject({ category: 'feed', icon: 'comment' });
     expect(kindOf('feed.reply')).toMatchObject({ category: 'feed', icon: 'reply' });
+    expect(kindOf('feed.comment-like')).toMatchObject({
+      category: 'feed',
+      icon: 'heart-filled',
+      tile: 'bg-danger-bg',
+    });
     for (const type of FEED_ACTIVITY) {
       expect(kindOf(type).isRequest).toBeUndefined();
       expect(matchesFilter(item(type), 'feed')).toBe(true);
@@ -52,6 +57,9 @@ describe('feed activity notices', () => {
       '/feed/posts/0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e',
     );
     expect(safeHref('/feed/reels?reel=r1')).toBe('/feed/reels?reel=r1');
+    // Notices about a comment open at it.
+    expect(safeHref('/feed/posts/p1?comment=c1')).toBe('/feed/posts/p1?comment=c1');
+    expect(safeHref('/feed/reels?reel=r1&comment=c1')).toBe('/feed/reels?reel=r1&comment=c1');
   });
 
   it('come from the mock API with feed links, full names and no long dash', () => {
@@ -65,6 +73,10 @@ describe('feed activity notices', () => {
     expect(items.find((entry) => entry.type === 'feed.reply')?.title).toBe(
       'Rahul Patel replied to your comment',
     );
+    expect(items.find((entry) => entry.type === 'feed.comment-like')).toMatchObject({
+      title: 'Chidi Okafor liked your comment',
+      href: '/feed/posts/post-ben-heart?comment=c1',
+    });
   });
 });
 

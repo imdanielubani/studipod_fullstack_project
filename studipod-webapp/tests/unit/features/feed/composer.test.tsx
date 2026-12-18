@@ -169,15 +169,16 @@ describe('composer rules', () => {
     expect(withAlt.media[0]?.alt).toHaveLength(250);
   });
 
-  it('blocks sharing without a photo or video and explains why', () => {
+  it('blocks sharing an empty post and explains why', () => {
     expect(shareBlocker([], '')).toEqual({ type: 'empty' });
-    expect(shareBlocker([], 'Hello')).toEqual({ type: 'captionOnly' });
-    expect(mediaMessage([], 'Hello', null)).toEqual({ type: 'captionOnly' });
+    expect(shareBlocker([], '   ')).toEqual({ type: 'empty' });
+    expect(shareBlocker([], 'Hello')).toBeNull();
+    expect(mediaMessage([], null)).toBeNull();
     expect(shareBlocker([item({ status: 'tooBig', sizeBytes: 14 * MB })], '')).toEqual({
       type: 'tooBig',
       index: 1,
     });
-    expect(mediaMessage([item({ status: 'tooBig', sizeBytes: 14 * MB })], '', null)).toMatchObject({
+    expect(mediaMessage([item({ status: 'tooBig', sizeBytes: 14 * MB })], null)).toMatchObject({
       size: '14 MB',
     });
     expect(shareBlocker([item()], '')).toBeNull();
@@ -275,15 +276,13 @@ describe('New post', () => {
     open({ kind: 'composer', mode: 'post' });
     const dialog = screen.getByRole('dialog', { name: 'New post' });
     expect(
-      within(dialog).getAllByText('Add at least one photo or video to share.').length,
+      within(dialog).getAllByText('Write something or add a photo or video to share.').length,
     ).toBeGreaterThan(0);
     const share = within(dialog).getByRole('button', { name: 'Share post' }) as HTMLButtonElement;
     expect(share.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText('Caption'), { target: { value: 'Hello' } });
-    // One line under the photos on wider screens, one banner above the phone toolbar.
-    expect(
-      within(dialog).getAllByText('Add at least one photo or video. Posts can’t be text only.'),
-    ).toHaveLength(2);
+    // Words on their own are a text post.
+    expect(share.disabled).toBe(false);
     expect(within(dialog).getAllByText('5 / 2,000').length).toBe(2);
   });
 

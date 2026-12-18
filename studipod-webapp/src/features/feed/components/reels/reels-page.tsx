@@ -42,6 +42,11 @@ type ReelsPageProps = {
   preview: ReelsPreview;
   /** Opened from a copied link: start at this reel. */
   startReelId?: string;
+  /**
+   * Opened from a notification about a comment on `startReelId`: its comments open at this
+   * comment. Nothing happens if the comment or the reel is gone.
+   */
+  focusCommentId?: string;
 };
 
 type Status = 'loading' | 'error' | 'ready';
@@ -99,7 +104,7 @@ function useVisibleReels(
  * staying above the keyboard. On tablets and desktops, clicking the dark background around
  * the reel closes Reels, like the X.
  */
-export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
+export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPageProps) {
   const t = useTranslations('Feed.Reels');
   const router = useRouter();
   const panelId = useId();
@@ -141,6 +146,13 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
   const index = clampIndex(activeIndex, reels.length);
   const activeReel = reels[index] ?? null;
   const isReady = status === 'ready' && activeReel !== null;
+  // A notification about a comment opens the linked reel's comments once it is showing.
+  const isOnLinkedReel = !!startReelId && activeReel?.id === startReelId;
+  const [hasOpenedLinkedComments, setHasOpenedLinkedComments] = useState(false);
+  if (!hasOpenedLinkedComments && focusCommentId && isReady && isOnLinkedReel) {
+    setHasOpenedLinkedComments(true);
+    setIsCommentsOpen(true);
+  }
   const hasNoSampleComments = preview === 'noComments';
   const { threads, total, load } = useReelComments(
     activeReel ?? EMPTY_REEL,
@@ -377,6 +389,7 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
                 onClose={closeComments}
                 isClosing={comments.isClosing}
                 floatArea={keyboard.floatArea}
+                focusCommentId={isOnLinkedReel ? focusCommentId : null}
               />
             </>
           ) : null}

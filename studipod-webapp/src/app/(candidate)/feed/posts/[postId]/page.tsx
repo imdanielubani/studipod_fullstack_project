@@ -9,14 +9,25 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('pageTitle') };
 }
 
-type PostRouteProps = { params: Promise<{ postId: string }> };
+type PostRouteProps = {
+  params: Promise<{ postId: string }>;
+  searchParams: Promise<{ comment?: string | string[] }>;
+};
 
-/** A single post (design 20B section 7), where links copied from Share open. */
-export default async function PostRoute({ params }: PostRouteProps) {
+/**
+ * A single post (design 20B section 7), where links copied from Share open. Notifications
+ * about a comment add `?comment=<id>`: the page scrolls to that comment and highlights it.
+ */
+export default async function PostRoute({ params, searchParams }: PostRouteProps) {
   const { postId } = await params;
+  const { comment } = await searchParams;
   return (
     <PageTransition>
-      <PostPage key={postId} postId={decodeURIComponent(postId)} />
+      <PostPage
+        key={postId}
+        postId={decodeURIComponent(postId)}
+        focusCommentId={typeof comment === 'string' ? comment : undefined}
+      />
     </PageTransition>
   );
 }

@@ -49,10 +49,12 @@ export const NOTIFICATION_TYPES = [
   'partner.request-expiring',
   'message.reaction',
   // Feed activity: likes, comments and replies on your posts, reels and comments. They open
-  // the post (`/feed/posts/<id>`) or the reel (`/feed/reels?reel=<id>`).
+  // the post (`/feed/posts/<id>`) or the reel (`/feed/reels?reel=<id>`); notices about a
+  // comment add `comment=<commentId>` so the page scrolls to it.
   'feed.like',
   'feed.comment',
   'feed.reply',
+  'feed.comment-like',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

@@ -14,7 +14,7 @@
     "tryAgain": "Try again",
     "whoCanSeeLabel": "Who can see it: {audience}",
     "photosAndVideos": "Photos and videos",
-    "required": "Required, up to 10",
+    "optional": "Optional, up to 10",
     "countOf": "{count} of 10",
     "dropTitle": "Drag photos or videos here or",
     "chooseFiles": "choose files",
@@ -23,7 +23,7 @@
     "add": "Add",
     "addMedia": "Add a photo or video",
     "captionLabel": "Caption",
-    "captionPlaceholder": "Write a caption (optional)",
+    "captionPlaceholder": "Write something, or add a caption to your photos",
     "counter": "{count} / {max}",
     "turnOffComments": "Turn off comments",
     "photoOrVideo": "Photo or video",
@@ -49,12 +49,11 @@
       "failed": "{kind, select, photo {Photo} other {Video}} {index} didn’t upload. Check your connection and try again.",
       "failedPhone": "{kind, select, photo {Photo} other {Video}} {index} didn’t upload. Tap it to try again.",
       "uploading": "Uploading {count, plural, one {# photo} other {# photos}}. You can keep writing.",
-      "captionOnly": "Add at least one photo or video. Posts can’t be text only.",
       "describeHint": "Add a short description to each photo so everyone can follow it. Select a photo to add one."
     },
     "footer": {
-      "empty": "Add at least one photo or video to share.",
-      "captionOnly": "Add a photo or video to share. The caption is optional.",
+      "empty": "Write something or add a photo or video to share.",
+      "editEmpty": "Write a caption or keep a photo or video to save your post.",
       "uploading": "Share post is ready when the upload finishes.",
       "failed": "Retry or remove {kind, select, photo {photo} other {video}} {index} to share.",
       "edited": "Your post will show “Edited”."

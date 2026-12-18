@@ -11,6 +11,7 @@ import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { ConnectionsDialog } from '@/features/feed/components/profile/connections';
 import { PROFILE_COLUMN } from '@/features/feed/components/profile/person-profile-page';
 import { AboutCards } from '@/features/feed/components/profile/profile-about';
+import { LiveCollectionsRow } from '@/features/feed/components/profile/live-collections';
 import { CollectionsRow } from '@/features/feed/components/profile/profile-collections';
 import { profileCollections } from '@/features/feed/components/profile/profile-data';
 import {
@@ -229,7 +230,7 @@ export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) 
   );
   const [list, setList] = useState<ConnectionList | null>(null);
   const me = feedPerson(ME_ID);
-  // Collections come from the sample's subjects; with the API there are none to show yet.
+  // The sample builds collections from your subjects; with the API they are your own.
   const collections = useMemo(() => (isLive ? [] : profileCollections(me)), [isLive, me]);
   const isEmpty = preview === 'no-posts' || (isLive ? profile.posts === 0 : posts.length === 0);
   useSeedSavedPreview(preview === 'saved');
@@ -254,8 +255,10 @@ export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) 
     <div className={PROFILE_COLUMN}>
       <div className="flex flex-col gap-4 max-md:px-4 md:gap-8">
         <ProfileHeader profile={counts} onOpenList={setList} />
-        {isEmpty || isLive ? null : (
-          <CollectionsRow personId={ME_ID} collections={collections} canAdd />
+        {isLive ? (
+          <LiveCollectionsRow personId={ME_ID} />
+        ) : isEmpty ? null : (
+          <CollectionsRow personId={ME_ID} collections={collections} />
         )}
       </div>
       <OwnTabs preview={preview} />

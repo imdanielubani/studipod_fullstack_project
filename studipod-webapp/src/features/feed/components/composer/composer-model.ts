@@ -179,17 +179,12 @@ export type MediaMessage =
   | { type: 'tooBig'; index: number; kind: MediaKind; size: string }
   | { type: 'failed'; index: number; kind: MediaKind; id: string }
   | { type: 'uploading'; count: number }
-  | { type: 'captionOnly' }
   | { type: 'describeHint' }
   | null;
 
 export type Notice = { type: 'wrongType'; name: string } | { type: 'limitReached' };
 
-export function mediaMessage(
-  media: readonly DraftMedia[],
-  caption: string,
-  notice: Notice | null,
-): MediaMessage {
+export function mediaMessage(media: readonly DraftMedia[], notice: Notice | null): MediaMessage {
   if (notice) return notice;
   const tooBig = media.findIndex((item) => item.status === 'tooBig');
   if (tooBig >= 0) {
@@ -204,20 +199,22 @@ export function mediaMessage(
   const uploading = media.filter((item) => item.status === 'uploading').length;
   if (uploading > 0) return { type: 'uploading', count: uploading };
   if (media.length >= MAX_MEDIA) return { type: 'limitReached' };
-  if (media.length === 0) return caption.trim() ? { type: 'captionOnly' } : null;
+  if (media.length === 0) return null;
   return { type: 'describeHint' };
 }
 
-/** Why Share is off, or null when the post can be shared. */
+/**
+ * Why Share is off, or null when the post can be shared. A post needs words, a photo or
+ * video, or both: a caption on its own is a text post.
+ */
 export type ShareBlocker =
   | { type: 'empty' }
-  | { type: 'captionOnly' }
   | { type: 'uploading' }
   | { type: 'failed'; index: number }
   | { type: 'tooBig'; index: number };
 
 export function shareBlocker(media: readonly DraftMedia[], caption: string): ShareBlocker | null {
-  if (media.length === 0) return caption.trim() ? { type: 'captionOnly' } : { type: 'empty' };
+  if (media.length === 0) return caption.trim() ? null : { type: 'empty' };
   const tooBig = media.findIndex((item) => item.status === 'tooBig');
   if (tooBig >= 0) return { type: 'tooBig', index: tooBig + 1 };
   const failed = media.findIndex((item) => item.status === 'failed');

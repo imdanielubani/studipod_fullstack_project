@@ -5,12 +5,16 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utilities/cn';
 
-const CLAMP: Readonly<Record<2 | 3, string>> = { 2: 'line-clamp-2', 3: 'line-clamp-3' };
+const CLAMP: Readonly<Record<2 | 3 | 6, string>> = {
+  2: 'line-clamp-2',
+  3: 'line-clamp-3',
+  6: 'line-clamp-6',
+};
 
 type ExpandableCaptionProps = {
   text: string;
   /** How many lines show before "See more". */
-  lines?: 2 | 3;
+  lines?: 2 | 3 | 6;
   /** Longer than this, the description is cut at a word and "See more" shows, on any screen. */
   maxChars?: number;
   /** Light text on the dark viewers and reels; dark text on the white Feed. */

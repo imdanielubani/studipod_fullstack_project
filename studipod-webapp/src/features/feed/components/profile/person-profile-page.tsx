@@ -15,6 +15,7 @@ import { findFeedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPerson, FeedPost } from '../../lib/types';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { ConnectionsDialog } from './connections';
+import { LiveCollectionsRow } from './live-collections';
 import { MoreMenu } from './person-actions';
 import { PersonHeader } from './person-header';
 import { AboutCards } from './profile-about';
@@ -153,7 +154,7 @@ function PersonProfile({ person, preview, live }: PersonProfileProps) {
   const [unfollowing, setUnfollowing] = useState<FeedPerson | null>(null);
   const isBlocked = useFeedStore((state) => !!state.blocked[person.id]);
   const actions = useProfileActions(person);
-  // Collections are built from the sample's subjects; the API has none yet, so none show.
+  // The sample builds collections from subjects; with the API they are the person's own.
   const collections = useMemo(() => (live ? [] : profileCollections(person)), [person, live]);
   const emptyList =
     preview === 'no-followers' ? 'followers' : preview === 'no-following' ? 'following' : null;
@@ -176,7 +177,9 @@ function PersonProfile({ person, preview, live }: PersonProfileProps) {
               : undefined
           }
         />
-        {isBlocked || preview === 'no-posts' ? null : (
+        {isBlocked || preview === 'no-posts' ? null : live ? (
+          <LiveCollectionsRow personId={person.id} />
+        ) : (
           <CollectionsRow personId={person.id} collections={collections} />
         )}
       </div>

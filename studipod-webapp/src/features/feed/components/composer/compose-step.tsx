@@ -53,8 +53,7 @@ export function ComposeStep(props: ComposeStepProps) {
   const isDisabled = !!blocker || isSharing;
 
   let footer = copy.shared;
-  if (blocker?.type === 'empty') footer = t('footer.empty');
-  if (blocker?.type === 'captionOnly') footer = t('footer.captionOnly');
+  if (blocker?.type === 'empty') footer = isEdit ? t('footer.editEmpty') : t('footer.empty');
   if (blocker?.type === 'uploading') footer = t('footer.uploading');
   // Too big keeps the audience line: the red message under the photos already says what to do.
   if (blocker?.type === 'failed') {
@@ -199,6 +198,7 @@ export function ComposeStep(props: ComposeStepProps) {
         onAdd={() => setIsAddMenuOpen(true)}
         onCrop={props.onCrop}
         footer={footer}
+        isEditEmpty={isEdit && blocker?.type === 'empty'}
       />
     </div>
   );
@@ -210,31 +210,39 @@ type PhoneToolbarProps = {
   onAdd: () => void;
   onCrop: () => void;
   footer: string;
+  /** Edit post with no words and no files left: Save stays off, and this says why. */
+  isEditEmpty: boolean;
 };
 
 const TOOL =
   'inline-flex h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-body-md text-fg transition-colors duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:text-fg-disabled disabled:hover:bg-transparent';
 
 /** Phones: the counter and the Photo or video, Comments and Size buttons pinned to the bottom. */
-function PhoneToolbar({ controls, phoneAddRef, onAdd, onCrop, footer }: PhoneToolbarProps) {
+function PhoneToolbar({
+  controls,
+  phoneAddRef,
+  onAdd,
+  onCrop,
+  footer,
+  isEditEmpty,
+}: PhoneToolbarProps) {
   const t = useTranslations('Feed.Composer');
   const { draft, dispatch } = controls;
   const count = draft.caption.length.toLocaleString('en-GB');
   const isFull = draft.media.length >= MAX_MEDIA;
-  const needsMedia = shareBlocker(draft.media, draft.caption)?.type === 'captionOnly';
   return (
     <div className="sticky bottom-0 flex flex-col bg-surface md:hidden">
-      <p className="sr-only">{footer}</p>
+      {isEditEmpty ? null : <p className="sr-only">{footer}</p>}
       <p className="px-4 pb-0.5 text-right text-caption text-fg-tertiary tabular-nums">
         {t('counter', { count, max: CAPTION_MAX.toLocaleString('en-GB') })}
       </p>
-      {needsMedia ? (
+      {isEditEmpty ? (
         <div
-          role="alert"
-          className="mx-4 mb-1 flex animate-enter items-start gap-2 rounded-lg border border-danger-subtle bg-danger-bg px-3 py-2.5 text-body-sm text-danger-fg"
+          role="status"
+          className="mx-4 mb-1 flex animate-enter items-start gap-2 rounded-lg border border-line bg-subtle px-3 py-2.5 text-body-sm text-fg-secondary"
         >
-          <ShellIcon name="alert" size={16} className="mt-0.5 shrink-0 text-icon-danger" />
-          <p>{t('messages.captionOnly')}</p>
+          <ShellIcon name="info" size={16} className="mt-0.5 shrink-0 text-info-fg" />
+          <p>{footer}</p>
         </div>
       ) : null}
       <div className="flex items-center gap-1 border-t border-line px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
@@ -244,7 +252,7 @@ function PhoneToolbar({ controls, phoneAddRef, onAdd, onCrop, footer }: PhoneToo
           onClick={onAdd}
           aria-haspopup="menu"
           disabled={isFull}
-          className={cn(TOOL, needsMedia && 'ring-2 ring-[var(--color-icon-brand)] ring-inset')}
+          className={TOOL}
         >
           <ShellIcon
             name="image"

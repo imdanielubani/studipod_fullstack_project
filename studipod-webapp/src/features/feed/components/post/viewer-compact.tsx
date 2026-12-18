@@ -14,7 +14,8 @@ import { isOtherButton, VIEWER_CONTENT } from '../backdrop-close';
 import { ON_DARK_FOCUS, SoundButton } from '../reels/reel-controls';
 import { CommentComposer } from './comment-composer';
 import { CommentsPanel, useCommentCount } from './comments-panel';
-import { isRemoteMedia, PostMedia } from './post-media';
+import { ASPECT_CLASS, isRemoteMedia, PostMedia } from './post-media';
+import { isTextPost, TextPostSurface } from './text-post';
 import { AuthorBlock, CloseButton, ViewerRail } from './viewer-parts';
 import {
   closeForNavigation,
@@ -206,12 +207,16 @@ function CompactSlide({
             style={ratio}
             className="w-[min(100%,calc((100dvh-300px)*var(--ratio)))] md:w-[min(100%,calc((100dvh-320px)*var(--ratio)))]"
           >
-            <PostMedia
-              media={post.media}
-              aspect={post.aspect}
-              sizes="(min-width: 768px) 584px, 100vw"
-              isPriority={isActive}
-            />
+            {isTextPost(post) ? (
+              <TextPostSurface text={post.caption} className={ASPECT_CLASS[post.aspect]} />
+            ) : (
+              <PostMedia
+                media={post.media}
+                aspect={post.aspect}
+                sizes="(min-width: 768px) 584px, 100vw"
+                isPriority={isActive}
+              />
+            )}
           </div>
         </div>
         <div {...phoneContent} className="shrink-0">
@@ -266,7 +271,14 @@ function CommentsPreview({ post, onClose }: { post: FeedPost; onClose: () => voi
             ON_DARK_FOCUS,
           )}
         >
-          {cover?.src ? (
+          {isTextPost(post) ? (
+            <span
+              aria-hidden
+              className="absolute inset-0 overflow-hidden bg-brand-soft p-4 text-left text-body-md text-fg"
+            >
+              <span className="line-clamp-6 whitespace-pre-line">{post.caption}</span>
+            </span>
+          ) : cover?.src ? (
             <Image
               unoptimized={isRemoteMedia(cover.src)}
               src={cover.src}

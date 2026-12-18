@@ -17,9 +17,7 @@
       "physics": "Physics",
       "mockOrals": "Mock orals",
       "new": "New",
-      "newLabel": "New highlight",
-      "soonTitle": "Highlights are coming soon",
-      "soonBody": "You’ll be able to pin your best posts here."
+      "newLabel": "New highlight"
     },
     "tabs": {
       "label": "Profile sections",

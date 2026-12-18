@@ -22,7 +22,7 @@ const TONE: Readonly<Record<Tone, { text: string; icon?: ShellIconName; iconClas
 
 /**
  * The line under the photos: a wrong file, a file that's too big, a failed upload (with
- * Retry), the upload in progress, the 10 photo limit, a caption without photos, or the hint
+ * Retry), the upload in progress, the 10 photo limit, or the hint
  * to describe each photo. Problems are announced as they appear.
  */
 export function MediaMessageLine({
@@ -61,10 +61,6 @@ export function MediaMessageLine({
       tone = 'brand';
       text = t('messages.uploading', { count: message.count });
       break;
-    case 'captionOnly':
-      tone = 'danger';
-      text = t('messages.captionOnly');
-      break;
     default:
       text = t('messages.describeHint');
   }
@@ -77,7 +73,7 @@ export function MediaMessageLine({
         'flex animate-fade-in items-start gap-2',
         message.type === 'describeHint' ? 'text-caption' : 'text-body-sm',
         style.text,
-        (message.type === 'describeHint' || message.type === 'captionOnly') && 'max-md:hidden',
+        message.type === 'describeHint' && 'max-md:hidden',
       )}
     >
       {style.icon ? (

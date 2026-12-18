@@ -294,7 +294,9 @@ function PostTile({ post, onOpen }: { post: FeedPost; onOpen: () => void }) {
           className="object-cover transition-transform duration-300 ease-out group-active:scale-[0.98]"
         />
       ) : (
-        <span className="line-clamp-4 p-2 text-caption text-fg">{post.caption}</span>
+        <span className="absolute inset-0 overflow-hidden bg-brand-soft p-2 text-caption font-medium text-fg">
+          <span className="line-clamp-4 break-words whitespace-pre-line">{post.caption}</span>
+        </span>
       )}
       {post.media.length > 1 || first?.kind === 'video' ? (
         <ShellIcon

@@ -425,6 +425,24 @@ export const FEED_POSTS: readonly FeedPost[] = [
     ],
   },
   {
+    // Words only: a text post, with no photo or video.
+    id: 'post-oliver-viva',
+    authorId: 'oliver-bennett',
+    caption:
+      'The tip that finally fixed my viva nerves: answer the question you were asked in one sentence first, then build on it. My examiner said it made every answer easy to follow.\n\nTwo weeks of practising this with a partner changed how I sound under pressure. What structure works for you?',
+    media: [],
+    aspect: '4:5',
+    audience: 'exam',
+    ago: '4 hours ago',
+    likeCount: 24,
+    likedById: 'chidi-okafor',
+    commentCount: 3,
+    shareCount: 2,
+    comments: [
+      comment('c1', 'chidi-okafor', 'One sentence first. Writing that on my mirror.', '3h', 4),
+    ],
+  },
+  {
     id: 'post-priya-cascade',
     authorId: 'priya-shah',
     caption: 'Three ways I remember the oxygen cascade. Save this one for your viva.',
@@ -668,7 +686,7 @@ export const FEED_REELS: readonly FeedReel[] = [
   },
   {
     id: 'reel-grace',
-    authorId: 'grace-eze',
+    authorId: 'oliver-bennett',
     poster: PHOTOS.oralPractice,
     alt: 'Grace Eze celebrating after a practice oral',
     caption: 'First practice oral done. Nervous, but it went well.',

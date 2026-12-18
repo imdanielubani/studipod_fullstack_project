@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { ShellIcon } from '@/components/ui/icon';
-import { notify } from '@/components/ui/toast';
 import { cn } from '@/lib/utilities/cn';
 
 import type { FeedCollection } from '../../lib/types';
@@ -41,9 +40,14 @@ function CollectionLink({
               alt=""
               fill
               sizes="70px"
+              // API covers are short-lived signed links: shown as they are, not through the optimiser.
+              unoptimized={/^https?:/.test(collection.cover)}
               className="object-cover transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none"
             />
-          ) : null}
+          ) : (
+            // Only text posts in it: a brand-tinted cover.
+            <span aria-hidden className="absolute inset-0 bg-brand-soft" />
+          )}
           {collection.kind === 'reels' ? (
             <ShellIcon name="video" size={22} className="relative text-white drop-shadow" />
           ) : null}
@@ -56,22 +60,14 @@ function CollectionLink({
   );
 }
 
-function NewCollection() {
+function NewCollection({ onAdd }: { onAdd: () => void }) {
   const t = useTranslations('Feed.Collections');
-  const dismissLabel = useTranslations('Feed.ProfileToasts')('dismiss');
   return (
     <li className={ITEM}>
       <button
         type="button"
         aria-label={t('newLabel')}
-        onClick={() =>
-          notify.info({
-            id: 'profile-new-collection',
-            title: t('soonTitle'),
-            description: t('soonBody'),
-            dismissLabel,
-          })
-        }
+        onClick={onAdd}
         className={cn(
           RING,
           'cursor-pointer border-dashed border-line-strong p-1 transition-colors duration-150 ease-out md:p-[5px]',
@@ -92,14 +88,14 @@ function NewCollection() {
 type CollectionsRowProps = {
   personId: string;
   collections: readonly FeedCollection[];
-  /** Your own profile ends with "New". */
-  canAdd?: boolean;
+  /** Your own profile ends with "New", which opens New collection. */
+  onAdd?: () => void;
 };
 
 /** The row of collections under a profile's header; it scrolls sideways on phones. */
-export function CollectionsRow({ personId, collections, canAdd = false }: CollectionsRowProps) {
+export function CollectionsRow({ personId, collections, onAdd }: CollectionsRowProps) {
   const t = useTranslations('Feed.Collections');
-  if (collections.length === 0 && !canAdd) return null;
+  if (collections.length === 0 && !onAdd) return null;
   return (
     <ul
       aria-label={t('label')}
@@ -110,7 +106,7 @@ export function CollectionsRow({ personId, collections, canAdd = false }: Collec
           <CollectionLink personId={personId} collection={collection} />
         </li>
       ))}
-      {canAdd ? <NewCollection /> : null}
+      {onAdd ? <NewCollection onAdd={onAdd} /> : null}
     </ul>
   );
 }

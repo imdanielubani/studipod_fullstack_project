@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
+import { cn } from '@/lib/utilities/cn';
 
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { FEED_ROUTES } from '../../lib/feed-routes';
@@ -17,6 +18,7 @@ import { useFeedPost, useFeedPostState } from './post-lookup';
 import { FeedSpinner } from '../home/feed-end';
 import { PostMedia } from './post-media';
 import { PostUnavailable } from './post-unavailable';
+import { isTextPost, TextPostSurface } from './text-post';
 
 function PostActionsRow({ post, onComment }: { post: FeedPost; onComment: () => void }) {
   const t = useTranslations('Feed.PostCard');
@@ -55,24 +57,37 @@ function PostActionsRow({ post, onComment }: { post: FeedPost; onComment: () => 
   );
 }
 
-function PostDetail({ post }: { post: FeedPost }) {
+function PostDetail({ post, focusCommentId }: { post: FeedPost; focusCommentId?: string }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const focusComment = () => panelRef.current?.querySelector<HTMLInputElement>('input')?.focus();
 
   return (
     <article className="mx-auto flex w-full max-w-[640px] animate-enter flex-col overflow-hidden border-y border-line bg-surface md:rounded-2xl md:border lg:grid lg:h-[min(820px,calc(100dvh-160px))] lg:max-w-[1080px] lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="flex items-center bg-[#050a17] lg:min-h-0">
-        <PostMedia
-          media={post.media}
-          aspect={post.aspect}
-          sizes="(min-width: 1024px) 680px, 640px"
-          isPriority
-        />
-      </div>
+      {isTextPost(post) ? (
+        // Words only: on desktop they fill the left side; narrower, they show under the name.
+        <div className="hidden lg:flex lg:min-h-0">
+          <TextPostSurface text={post.caption} />
+        </div>
+      ) : (
+        <div className="flex items-center bg-[#050a17] lg:min-h-0">
+          <PostMedia
+            media={post.media}
+            aspect={post.aspect}
+            sizes="(min-width: 1024px) 680px, 640px"
+            isPriority
+          />
+        </div>
+      )}
       <div className="flex min-h-0 flex-col lg:border-l lg:border-line">
         <PostHeader post={post} />
         {post.caption ? (
-          <ExpandableCaption text={post.caption} className="px-4 pb-3 text-body-md text-fg" />
+          <ExpandableCaption
+            text={post.caption}
+            className={cn(
+              'px-4 pb-3 text-body-md text-fg',
+              isTextPost(post) && 'text-body-lg lg:hidden',
+            )}
+          />
         ) : null}
         <div className="order-last lg:order-none">
           <PostActionsRow post={post} onComment={focusComment} />
@@ -84,6 +99,7 @@ function PostDetail({ post }: { post: FeedPost }) {
           <CommentsPanel
             post={post}
             hasHeader={false}
+            focusCommentId={focusCommentId}
             onReport={(comment) =>
               openFresh({
                 kind: 'report',
@@ -102,9 +118,10 @@ function PostDetail({ post }: { post: FeedPost }) {
  * A post on its own page (/feed/posts/<id>, where copied links lead): the same post as the
  * viewer, inside the app. Desktop: photo on the left, the post and its comments on the
  * right. Tablet and phone: one column. Unknown, deleted or blocked posts show "This post
- * isn’t available".
+ * isn’t available". From a notification about a comment (`?comment=`), that comment is
+ * scrolled to and highlighted (its thread opened for a reply); a deleted one is just absent.
  */
-export function PostPage({ postId }: { postId: string }) {
+export function PostPage({ postId, focusCommentId }: { postId: string; focusCommentId?: string }) {
   const t = useTranslations('Feed.Viewer');
   const post = useFeedPost(postId);
   const loadState = useFeedPostState(postId);
@@ -118,7 +135,7 @@ export function PostPage({ postId }: { postId: string }) {
           <FeedSpinner label={t('loading')} />
         </div>
       ) : post && !isBlocked ? (
-        <PostDetail post={post} />
+        <PostDetail post={post} focusCommentId={focusCommentId} />
       ) : (
         <div className="grid flex-1 place-items-center px-4 py-10">
           <PostUnavailable />

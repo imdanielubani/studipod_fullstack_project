@@ -83,7 +83,10 @@ function TileStatus({ status }: { status: FeedPost['status'] }) {
   );
 }
 
-/** One square of a profile grid (design "Profile/Tile"): cropped photo, marks, hover numbers. */
+/**
+ * One square of a profile grid (design "Profile/Tile"): cropped photo, marks, hover numbers.
+ * A text post shows the start of its words on a brand-tinted square.
+ */
 function PostTile({ post, sequence }: { post: FeedPost; sequence: readonly string[] }) {
   const t = useTranslations('Feed.PersonProfile.tile');
   const likes = useFeedStore((state) => state.likes);
@@ -96,14 +99,19 @@ function PostTile({ post, sequence }: { post: FeedPost; sequence: readonly strin
       type="button"
       aria-label={`${t('open', { caption: post.caption })}. ${t('likes', { count })}, ${t('comments', { count: post.commentCount })}`}
       onClick={() => open({ kind: 'viewer', postId: post.id, fromProfile: true, sequence })}
-      className={TILE}
+      className={cn(TILE, !first && 'bg-brand-soft')}
     >
       {first ? (
         <TileImage src={src} alt={first.alt} />
       ) : (
-        // Words only: the start of the caption on the grey square.
-        <span className="absolute inset-0 line-clamp-6 p-2.5 text-left text-caption text-fg md:p-4 md:text-body-sm">
-          {post.caption}
+        // Words only: the start of the caption on a brand-tinted square.
+        <span
+          aria-hidden
+          className="absolute inset-0 overflow-hidden p-2.5 text-left text-body-sm font-semibold text-fg md:p-5 md:text-h4"
+        >
+          <span className="line-clamp-4 break-words whitespace-pre-line md:line-clamp-5">
+            {post.caption}
+          </span>
         </span>
       )}
       <TileMark isVideo={first?.kind === 'video'} isMultiple={post.media.length > 1} />

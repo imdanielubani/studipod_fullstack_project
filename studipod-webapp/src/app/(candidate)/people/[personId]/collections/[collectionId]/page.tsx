@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
 import { PageTransition } from '@/components/motion/page-transition';
+import { isFeedLive } from '@/features/feed/api';
 import { CollectionPage } from '@/features/feed/components/profile/collection-page';
 import { findCollection } from '@/features/feed/components/profile/profile-data';
 import { parseProfilePreview } from '@/features/feed/components/profile/profile-preview';
@@ -15,6 +16,8 @@ type PersonCollectionPageProps = {
 export async function generateMetadata({ params }: PersonCollectionPageProps): Promise<Metadata> {
   const { personId, collectionId } = await params;
   const t = await getTranslations('Feed.Collections');
+  // With the API the server doesn't load the collection: a plain title.
+  if (isFeedLive()) return { title: t('metaTitle') };
   const person = findFeedPerson(decodeURIComponent(personId));
   const collection = person ? findCollection(person, decodeURIComponent(collectionId)) : undefined;
   return {

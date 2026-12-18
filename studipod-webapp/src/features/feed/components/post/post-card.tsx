@@ -21,6 +21,7 @@ import { isFeedLive } from '../../api';
 import { sendComment, useLivePendingCount } from './live-comments';
 import { targetPath } from './post-lookup';
 import { PostMedia } from './post-media';
+import { isTextPost } from './text-post';
 
 const AUDIENCE_ICON = {
   exam: 'audience-exam',
@@ -290,7 +291,8 @@ type PostCardProps = {
  * Post card (design "Feed/Post card"): header, caption, photos or video, Like, Comment and
  * Share, who liked it, two comments with "View all", and a comment box. Phones: edge to
  * edge with no rounded corners; tablet and desktop: a 16px-radius card with a border. A long
- * caption shows three lines with "See more". Tapping a reel opens it on the Reels page;
+ * caption shows three lines with "See more"; a text post shows its words larger, up to six
+ * lines. Tapping a reel opens it on the Reels page;
  * tapping a photo or video opens the viewer, which then moves through the listed posts.
  * Comment and "View all comments" open the comments over the Feed.
  */
@@ -333,7 +335,17 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
       </span>
       <PostHeader post={post} />
       {post.caption ? (
-        <ExpandableCaption text={post.caption} className="px-4 pb-3 text-body-md text-fg" />
+        isTextPost(post) ? (
+          // Words only: the text is the post, so it reads larger and runs longer.
+          <ExpandableCaption
+            text={post.caption}
+            lines={6}
+            maxChars={320}
+            className="px-4 pb-2 text-body-lg text-fg"
+          />
+        ) : (
+          <ExpandableCaption text={post.caption} className="px-4 pb-3 text-body-md text-fg" />
+        )
       ) : null}
       <PostMedia
         media={post.media}

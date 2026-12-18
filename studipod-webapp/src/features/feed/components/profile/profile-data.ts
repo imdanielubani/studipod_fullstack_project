@@ -248,8 +248,9 @@ export function profilePosts(
 }
 
 const isVideoPost = (post: FeedPost) => post.media[0]?.kind === 'video';
-const coverOf = (post: FeedPost | undefined): string => {
-  const media = post?.media[0];
+/** The first photo or video still among `posts` (text posts have none), or '' for none. */
+const coverOf = (posts: readonly FeedPost[]): string => {
+  const media = posts.find((post) => post.media.length > 0)?.media[0];
   if (!media) return '';
   return media.kind === 'photo' ? media.src : media.poster;
 };
@@ -276,7 +277,7 @@ export function profileCollections(person: FeedPerson): readonly FeedCollection[
     id,
     kind,
     title,
-    cover: coverOf(entries[0]),
+    cover: coverOf(entries),
     postIds: entries.map((post) => post.id),
   });
   const all = [

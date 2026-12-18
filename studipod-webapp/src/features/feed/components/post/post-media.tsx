@@ -259,6 +259,9 @@ export function PostMedia({
 
   const dragSwipe = useDragSwipe(trackRef, index, total, goTo);
 
+  // A text post: its words show instead, so there is no empty box.
+  if (total === 0) return null;
+
   return (
     <div
       role={total > 1 ? 'region' : undefined}

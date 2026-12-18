@@ -99,12 +99,10 @@ describe('Account (your profile)', () => {
     expect(within(panel).getByText('Similar level to me')).toBeTruthy();
   });
 
-  it('shows your collections and says new ones are coming', () => {
+  it('shows the sample collections, with New only where the API makes them', () => {
     renderPage();
     expect(screen.getByRole('link', { name: 'Open the Reels collection' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'New collection' }));
-    expect(notifyInfo).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Collections are coming soon' }),
-    );
+    expect(screen.queryByRole('button', { name: 'New collection' })).toBeNull();
+    expect(notifyInfo).not.toHaveBeenCalled();
   });
 });

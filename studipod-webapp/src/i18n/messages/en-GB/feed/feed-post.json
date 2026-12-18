@@ -18,7 +18,8 @@
     "openProfile": "Open {name}’s profile",
     "previousPost": "Previous post",
     "nextPost": "Next post",
-    "postOf": "Post {index} of {total}"
+    "postOf": "Post {index} of {total}",
+    "textPost": "Post text"
   },
   "Comments": {
     "title": "Comments",

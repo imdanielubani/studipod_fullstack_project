@@ -33,6 +33,8 @@ type ReelCommentsPanelProps = {
    * keyboard: the panel floats there so its field sits on top of the keyboard.
    */
   floatArea?: VisibleArea | null;
+  /** A comment a notification opened (`?comment=`): scrolled to and highlighted if it's here. */
+  focusCommentId?: string | null;
 };
 
 /**
@@ -55,6 +57,7 @@ export function ReelCommentsPanel({
   onClose,
   isClosing,
   floatArea = null,
+  focusCommentId = null,
 }: ReelCommentsPanelProps) {
   const t = useTranslations('Feed.ReelComments');
   const titleId = useId();
@@ -158,6 +161,7 @@ export function ReelCommentsPanel({
                   thread={thread}
                   replyTarget={replyTarget}
                   onReply={onReply}
+                  focusCommentId={focusCommentId}
                 />
               ))}
             </ul>
@@ -197,11 +201,13 @@ function ThreadItems({
   thread,
   replyTarget,
   onReply,
+  focusCommentId,
 }: {
   reelId: string;
   thread: ReelThread;
   replyTarget: ReplyTarget | null;
   onReply: (target: ReplyTarget) => void;
+  focusCommentId: string | null;
 }) {
   const { comment, replies } = thread;
   return (
@@ -210,10 +216,17 @@ function ThreadItems({
         reelId={reelId}
         comment={comment}
         isReplyTarget={replyTarget?.commentId === comment.id}
+        isFocused={comment.id === focusCommentId}
         onReply={() => onReply({ commentId: comment.id, name: feedPerson(comment.authorId).name })}
       />
       {replies.map((reply) => (
-        <ReelComment key={reply.id} reelId={reelId} comment={reply} parentId={comment.id} />
+        <ReelComment
+          key={reply.id}
+          reelId={reelId}
+          comment={reply}
+          parentId={comment.id}
+          isFocused={reply.id === focusCommentId}
+        />
       ))}
     </>
   );
