@@ -86,15 +86,16 @@ type CollectionPageProps = { personId: string; collectionId: string; preview: Pr
 /**
  * A collection (design "Collection (subject)", "(reels)", "(wins)", "(empty)"): its cover,
  * name and count, then its posts as the profile grid, or "Nothing in this collection yet".
+ * Your own come from the collections store on the sample too, with Edit and Delete.
  */
 export function CollectionPage(props: CollectionPageProps) {
-  if (isFeedLive()) {
+  if (isFeedLive() || props.personId === ME_ID) {
     return <LiveCollectionPage personId={props.personId} collectionId={props.collectionId} />;
   }
   return <SampleCollectionPage {...props} />;
 }
 
-/** The sample's collections, built from a person's subjects, reels and wins. */
+/** Someone else's sample collections, built from their subjects, reels and wins. */
 function SampleCollectionPage({ personId, collectionId, preview }: CollectionPageProps) {
   const t = useTranslations('Feed.Collections');
   const deleted = useFeedStore((state) => state.deleted);

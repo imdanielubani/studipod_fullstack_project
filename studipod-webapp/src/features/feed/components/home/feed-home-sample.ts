@@ -1,49 +1,11 @@
-import { FEED_PHOTOS, MY_POSTS, ME_ID } from '../../lib/sample-feed';
+import { FEED_PHOTOS, MY_POSTS } from '../../lib/sample-feed';
 import { isFresh } from '../../lib/expiry';
 import type { FeedPost } from '../../lib/types';
 
 /**
- * Sample content only the Feed home shows (design 20B · Feed, section 1): your post waiting
- * for review, the posts behind "3 new posts" and the post an admin removed. Nothing here is
- * fetched or sent.
+ * Sample content only the Feed home shows (design 20B · Feed, section 1): the posts behind
+ * "3 new posts" and the post an admin removed. Nothing here is fetched or sent.
  */
-
-/** Your post right after sharing it, while a moderator checks it ("Waiting for review"). */
-export const REVIEW_POST: FeedPost = {
-  id: 'post-me-review',
-  authorId: ME_ID,
-  caption:
-    'My notes from tonight’s physics session with Sarah Kelly: Doppler, the oxygen cascade and a page of practice questions. Corrections welcome.',
-  media: [
-    {
-      id: 'm1',
-      kind: 'photo',
-      src: FEED_PHOTOS.oralPractice,
-      alt: 'Two doctors high-fiving in front of a whiteboard that says Oral Exam Practice',
-    },
-    {
-      id: 'm2',
-      kind: 'photo',
-      src: FEED_PHOTOS.ultrasound,
-      alt: 'Handwritten notes on ultrasound and the Doppler effect',
-    },
-    {
-      id: 'm3',
-      kind: 'photo',
-      src: FEED_PHOTOS.cardiacOutput,
-      alt: 'A tablet showing a graph of cardiac output during exercise',
-    },
-  ],
-  aspect: '4:5',
-  audience: 'exam',
-  ago: 'Just now',
-  likeCount: 0,
-  commentCount: 0,
-  shareCount: 0,
-  comments: [],
-  status: 'inReview',
-  exams: ['Final FRCA'],
-};
 
 /** The posts that arrived while you were reading: they appear when you tap the pill. */
 export const NEW_POSTS: readonly FeedPost[] = [

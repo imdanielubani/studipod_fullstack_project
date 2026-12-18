@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedHome } from '@/features/feed/components/home/feed-home';
 import {
   NEW_POSTS,
-  REVIEW_POST,
   sharedThisVisit,
   visibleFeedPosts,
 } from '@/features/feed/components/home/feed-home-sample';
@@ -77,6 +76,8 @@ describe('feed previews', () => {
     expect(parseFeedPreview('noExam')).toBe('noExam');
     expect(parseFeedPreview(['caughtUp', 'error'])).toBe('caughtUp');
     expect(parseFeedPreview('nope')).toBe('default');
+    // Posts go live straight away: there is no "waiting for review" state any more.
+    expect(parseFeedPreview('inReview')).toBe('default');
     expect(parseFeedPreview(undefined)).toBe('default');
   });
 
@@ -92,7 +93,12 @@ describe('feed previews', () => {
 
 describe('feed order', () => {
   it('puts posts shared this visit first and drops what you skipped', () => {
-    const mine = { ...REVIEW_POST, id: 'post-me-new', status: undefined };
+    const mine = {
+      ...MY_POSTS[0]!,
+      id: 'post-me-new',
+      ago: 'Just now',
+      postedAt: new Date().toISOString(),
+    };
     expect(sharedThisVisit([mine, ...MY_POSTS])).toEqual([mine]);
     const [first, second] = FEED_POSTS;
     const posts = visibleFeedPosts([mine], FEED_POSTS, {
@@ -145,11 +151,6 @@ describe('Feed home', () => {
     expect(notifyInfo).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the review notice above your post', () => {
-    renderHome('inReview');
-    expect(screen.getAllByText(messages.Feed.Home.review.title).length).toBeGreaterThan(0);
-  });
-
   it('tries again after an error', () => {
     vi.useFakeTimers();
     renderHome('error');
@@ -197,14 +198,7 @@ describe('Feed home', () => {
 
   it('shows the Quick button over the working Feed only', () => {
     const quickName = messages.Feed.Quick.open;
-    for (const preview of [
-      'loading',
-      'error',
-      'offline',
-      'verifyEmail',
-      'inReview',
-      'cantPost',
-    ] as const) {
+    for (const preview of ['loading', 'error', 'offline', 'verifyEmail', 'cantPost'] as const) {
       const { unmount } = renderHome(preview);
       expect(screen.queryByRole('button', { name: quickName })).toBeNull();
       unmount();

@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { NAV_BACK } from '@/components/motion/page-transition';
 import { cn } from '@/lib/utilities/cn';
 
+import type { IntentHandlers } from '../hooks/use-prefetch-on-intent';
 import { isActivePath, SHELL_ROUTES, TAB_ITEMS, type TabItem } from '../lib/navigation';
 import type { ShellData } from '../lib/shell-data';
 import { Avatar } from './avatar';
@@ -43,6 +44,8 @@ type MobileTopBarProps =
       trailing?: ReactNode;
       /** Makes the title a button (a group chat's name opens Group info). */
       onTitleClick?: () => void;
+      /** Starts loading what the title button opens when it is touched or focused. */
+      titleIntent?: IntentHandlers;
     };
 
 /**
@@ -74,6 +77,7 @@ export function MobileTopBar(props: MobileTopBarProps) {
         {props.onTitleClick ? (
           <button
             type="button"
+            {...props.titleIntent}
             onClick={props.onTitleClick}
             aria-haspopup="dialog"
             className="min-h-11 min-w-0 flex-1 cursor-pointer truncate rounded-lg text-left text-h4 font-semibold text-fg transition-colors duration-150 focus-visible:shadow-focus focus-visible:outline-none active:text-link motion-reduce:transition-none"

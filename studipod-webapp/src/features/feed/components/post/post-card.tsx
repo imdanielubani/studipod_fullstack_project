@@ -128,14 +128,7 @@ export function PostHeader({ post, isOnDark, hasMenu = true }: PostHeaderProps) 
               {t('meta', { profession: author.profession, exam: author.exam, ago: post.ago })}
             </span>
           </span>
-          {post.status === 'inReview' ? (
-            <span className="inline-flex items-center gap-1">
-              <ShellIcon name="eye-off" size={14} />
-              {t('onlyYou')}
-            </span>
-          ) : (
-            <AudienceLabel audience={post.audience} />
-          )}
+          <AudienceLabel audience={post.audience} />
           {post.isEdited ? <span>· {t('edited')}</span> : null}
         </p>
       </div>

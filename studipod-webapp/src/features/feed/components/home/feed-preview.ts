@@ -9,7 +9,6 @@ export const FEED_PREVIEWS = [
   'error',
   'offline',
   'verifyEmail',
-  'inReview',
   'postNotAvailable',
   'removed',
   'cantPost',

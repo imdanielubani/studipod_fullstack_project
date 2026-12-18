@@ -12,6 +12,7 @@ import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { ActionMenu, type ActionMenuItem } from '@/features/messaging/components/action-menu';
 import { Pill } from '@/features/matching/components/partner-bits';
+import { usePartnersListPrefetch } from '@/features/matching/hooks/use-partners-prefetch';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
@@ -121,6 +122,8 @@ function GroupView({ group }: { group: GroupDetail }) {
   const t = useTranslations('Groups');
   const format = useFormatter();
   const actions = useGroupActions(group);
+  // Invite partners lists your partners: they start loading when its button is touched.
+  const inviteIntent = usePartnersListPrefetch();
   const isMember = group.myRole !== null;
   const isSuspended = group.status === 'suspended';
   const canReport = canReportGroup(group);
@@ -259,6 +262,7 @@ function GroupView({ group }: { group: GroupDetail }) {
           ) : null}
           {group.can.invite ? (
             <Button
+              {...inviteIntent}
               variant={chatHref ? 'secondary' : 'primary'}
               size="md"
               onClick={actions.onInvite}

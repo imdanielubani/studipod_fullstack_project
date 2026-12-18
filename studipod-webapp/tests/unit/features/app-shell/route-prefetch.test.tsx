@@ -10,6 +10,17 @@ import { matchRoute, prefetchRouteData } from '@/features/app-shell/lib/route-pr
 import { homeSummaryOptions } from '@/features/dashboard/hooks/use-home';
 import { commentsOptions, homeFeedOptions } from '@/features/feed/hooks/use-feed-queries';
 import { groupOptions } from '@/features/groups/hooks/use-groups';
+import { useGroupPrefetch } from '@/features/groups/hooks/use-groups-prefetch';
+import { ActionsMenu } from '@/features/matching/components/my-partners/partner-actions-menu';
+import {
+  candidateProfileOptions,
+  partnersListOptions,
+} from '@/features/matching/hooks/use-partners';
+import { usePartnersListPrefetch } from '@/features/matching/hooks/use-partners-prefetch';
+import { ActionMenu } from '@/features/messaging/components/action-menu';
+import { messages as appMessages } from '@/i18n/messages';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { conversationsOptions, threadOptions } from '@/features/messaging/hooks/use-messages';
 import { sessionsOverviewOptions } from '@/features/sessions/hooks/use-sessions';
 
@@ -183,5 +194,118 @@ describe('prefetch on intent', () => {
     expect(link.getAttribute('href')).toBe('/groups/g-2');
     expect(onFocus).toHaveBeenCalledTimes(1);
     expect(keys).toEqual([groupOptions('g-2').queryKey]);
+  });
+});
+
+function GroupInfoButton({ groupId }: { groupId: string | null }) {
+  const intent = useGroupPrefetch(groupId);
+  return (
+    <button type="button" {...intent}>
+      Group info
+    </button>
+  );
+}
+
+function InviteButton() {
+  const intent = usePartnersListPrefetch();
+  return (
+    <button type="button" {...intent}>
+      Invite
+    </button>
+  );
+}
+
+function withProviders(queryClient: QueryClient, ui: ReactNode) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en-GB" messages={appMessages}>
+        {ui}
+      </NextIntlClientProvider>
+    </QueryClientProvider>
+  );
+}
+
+describe('popups that load on intent', () => {
+  it('loads the group for Group info, with the key the popup reads', () => {
+    const { queryClient, keys } = recordingClient();
+    render(withProviders(queryClient, <GroupInfoButton groupId="g-9" />));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Group info' }));
+    expect(keys).toEqual([groupOptions('g-9').queryKey]);
+  });
+
+  it('loads nothing for a sample group chat or in sample mode', () => {
+    const { queryClient, keys } = recordingClient();
+    const view = render(withProviders(queryClient, <GroupInfoButton groupId={null} />));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Group info' }));
+    view.unmount();
+    source.sessions = 'sample';
+    render(withProviders(queryClient, <GroupInfoButton groupId="g-9" />));
+    fireEvent.focus(screen.getByRole('button', { name: 'Group info' }));
+    expect(keys).toEqual([]);
+  });
+
+  it('loads your partners for Invite partners', () => {
+    const { queryClient, keys } = recordingClient();
+    render(withProviders(queryClient, <InviteButton />));
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Invite' }));
+    expect(keys).toEqual([partnersListOptions().queryKey]);
+  });
+
+  it('starts a conversation menu item’s load on touch, hover or focus', () => {
+    const { queryClient, keys } = recordingClient();
+    const intent = vi.fn();
+    render(
+      withProviders(
+        queryClient,
+        <ActionMenu
+          label="Conversation options"
+          title="Final FRCA group"
+          items={[
+            {
+              id: 'groupInfo',
+              label: 'Group info',
+              icon: 'info',
+              intent: { onPointerEnter: intent, onPointerDown: intent, onFocus: intent },
+            },
+            { id: 'mute', label: 'Mute', icon: 'bell' },
+          ]}
+          onSelect={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Conversation options' }));
+    // The menu focuses its first item as it opens: that is intent too.
+    expect(intent).toHaveBeenCalled();
+    intent.mockClear();
+    fireEvent.pointerEnter(screen.getByRole('menuitem', { name: 'Mute' }));
+    expect(intent).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByRole('menuitem', { name: 'Group info' }));
+    expect(intent).toHaveBeenCalledTimes(1);
+    expect(keys).toEqual([]);
+  });
+
+  it('loads the profile from View profile in My partners and Requests menus only', () => {
+    const { queryClient, keys } = recordingClient();
+    render(
+      withProviders(
+        queryClient,
+        <ActionsMenu
+          items={[
+            { action: 'withdraw', icon: 'x' },
+            { action: 'viewProfile', icon: 'user' },
+          ]}
+          title="Ben Turner"
+          label="Actions for Ben Turner"
+          labelOf={(action) => (action === 'viewProfile' ? 'View profile' : 'Withdraw')}
+          onAction={vi.fn()}
+          profileId="u-ben"
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben Turner' }));
+    fireEvent.pointerEnter(screen.getByRole('menuitem', { name: 'Withdraw' }));
+    expect(keys).toEqual([]);
+    fireEvent.pointerDown(screen.getByRole('menuitem', { name: 'View profile' }));
+    expect(keys).toEqual([candidateProfileOptions('u-ben').queryKey]);
   });
 });

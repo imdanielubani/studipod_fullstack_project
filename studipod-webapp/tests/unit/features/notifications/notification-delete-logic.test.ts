@@ -104,6 +104,7 @@ describe('contract parsing', () => {
       'account',
       'updates',
       'feed',
+      'billing',
     ]);
     const groups = PREFERENCE_GROUPS.map((group) => ({
       group,
@@ -118,6 +119,13 @@ describe('contract parsing', () => {
         push: { isAvailable: true, publicKey: 'key' },
       }).success,
     ).toBe(true);
+    // A group the API adds later is left out, not a reason to fail.
+    const parsed = preferencesSchema.parse({
+      groups: [...groups, { group: 'marketing', email: true, push: true, canChange: true }],
+      quietHours: null,
+      push: { isAvailable: true, publicKey: 'key' },
+    });
+    expect(parsed.groups.map((entry) => entry.group)).toEqual([...PREFERENCE_GROUPS]);
   });
 
   it('builds the delete paths', () => {

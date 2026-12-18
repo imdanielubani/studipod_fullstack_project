@@ -319,6 +319,8 @@
       "pushFirstPhone": "Turn on push on this phone first",
       "notSent": "{group}: never sent by email",
       "notEmailed": "Never sent by email",
+      "notSentPush": "{group}: never sent by push",
+      "notPushed": "Never sent by push",
       "rowSavedTitle": "Saved",
       "PushPopup": {
         "title": "Get reminders on this computer",

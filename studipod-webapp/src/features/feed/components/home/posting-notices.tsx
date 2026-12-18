@@ -199,12 +199,6 @@ export function PostingPausedNotice({ until = POSTING_PAUSED_UNTIL }: { until?: 
   );
 }
 
-/** "Your post is waiting for review" above your post (design "Alert/Waiting for review"). */
-export function ReviewNotice() {
-  const t = useTranslations('Feed.Home.review');
-  return <FeedNotice tone="warning" icon="clock" title={t('title')} body={t('body')} />;
-}
-
 /** The offline banner over posts from your last visit (design "Banner/Offline"). */
 export function OfflineBanner({ text, short }: { text: string; short?: string }) {
   return (

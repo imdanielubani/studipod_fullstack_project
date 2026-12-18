@@ -5,7 +5,7 @@ import type { CollectionsApi } from './collections-contract';
 import { FEED_ERROR_CODES } from './contract';
 import { createHttpCollectionsApi } from './http-collections-api';
 import { feedSource } from './index';
-import { createMockCollectionsApi } from './mock-collections-api';
+import { createSampleCollectionsApi } from './sample-collections-api';
 
 export * from './collections-contract';
 
@@ -24,9 +24,9 @@ function unavailableCollectionsApi(): CollectionsApi {
 let collectionsApi: CollectionsApi | null = null;
 
 /**
- * Collections for this environment: studipod-backend with an API URL, an empty in-memory
- * mock in development without one (the profile row shows the sample's collections there),
- * and unavailable in a production build without an API URL.
+ * Collections for this environment: studipod-backend with an API URL, an in-memory store over
+ * your sample posts in development without one (New, Edit and Delete work there too), and
+ * unavailable in a production build without an API URL.
  */
 export function getCollectionsApi(): CollectionsApi {
   if (collectionsApi) return collectionsApi;
@@ -42,7 +42,7 @@ export function getCollectionsApi(): CollectionsApi {
   } else if (source === 'unavailable') {
     collectionsApi = unavailableCollectionsApi();
   } else {
-    collectionsApi = createMockCollectionsApi({ meId: 'me' });
+    collectionsApi = createSampleCollectionsApi();
   }
   return collectionsApi;
 }

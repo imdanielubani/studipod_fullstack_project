@@ -67,17 +67,12 @@ function TileMark({ isVideo, isMultiple }: { isVideo: boolean; isMultiple: boole
   );
 }
 
-/** Your own posts that aren't live: a small label in the corner ("In review", "Removed"). */
+/** Your own posts that aren't live: a small label in the corner ("Hidden", "Removed"). */
 function TileStatus({ status }: { status: FeedPost['status'] }) {
   const t = useTranslations('Feed.PersonProfile.tile');
   if (!status || status === 'live') return null;
   return (
-    <span
-      className={cn(
-        'absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium md:bottom-2 md:left-2',
-        status === 'inReview' ? 'bg-warning-bg text-warning-fg' : 'bg-danger-bg text-danger-fg',
-      )}
-    >
+    <span className="absolute bottom-1.5 left-1.5 rounded-full bg-danger-bg px-2 py-0.5 text-[11px] leading-4 font-medium text-danger-fg md:bottom-2 md:left-2">
       {t(status)}
     </span>
   );

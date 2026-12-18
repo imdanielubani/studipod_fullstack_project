@@ -27,7 +27,7 @@ export type ApiAspect = (typeof API_ASPECTS)[number];
 
 export const API_RELATIONSHIPS = ['you', 'partner', 'requested', 'none'] as const;
 
-export const API_POST_STATUSES = ['live', 'inReview', 'hidden', 'removed'] as const;
+export const API_POST_STATUSES = ['live', 'hidden', 'removed'] as const;
 
 /** Reasons for reporting a post or reel (comments use all but `liveExam` and `falseInfo`). */
 export const FEED_REPORT_REASONS = [
@@ -130,7 +130,6 @@ export type ApiPostingStatus = {
   reason: 'emailNotVerified' | 'paused' | null;
   pausedUntil: string | null;
   exams: { id: string; name: string }[];
-  needsReview: boolean;
 };
 
 export type ApiProfile = {

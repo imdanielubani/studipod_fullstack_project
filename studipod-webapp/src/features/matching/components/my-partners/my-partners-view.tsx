@@ -182,7 +182,7 @@ function PartnerRow({ partner, onAction }: PartnerRowProps) {
         {status ? <div className="mt-1 md:hidden">{status}</div> : null}
       </div>
       {status ? <div className="hidden shrink-0 md:block">{status}</div> : null}
-      <PartnerActionsMenu name={partner.name} onAction={onAction} />
+      <PartnerActionsMenu name={partner.name} partnerId={partner.id} onAction={onAction} />
     </li>
   );
 }

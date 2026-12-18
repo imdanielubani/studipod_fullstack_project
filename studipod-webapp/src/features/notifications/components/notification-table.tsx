@@ -22,10 +22,12 @@ import {
   NOTIFICATION_SECTIONS,
   REMINDER_MINUTES,
   REMINDER_TIMES,
+  channelState,
+  rowChoices,
   rowsIn,
-  shownChoices,
   useNotificationRows,
   type Channel,
+  type ChannelState,
   type NotificationRow,
   type ReminderTime,
   type RowId,
@@ -109,7 +111,7 @@ function TableSection({
 
 function TableRow({ entry, push }: { entry: NotificationRow; push: PushColumn }) {
   const t = useTranslations('Notifications.Preferences');
-  const { choices, set } = useRowChoices(entry);
+  const { choices, stateOf, set } = useRowChoices(entry);
   if (!choices) return null;
   const title = t(`rows.${entry.id}.title`);
   return (
@@ -120,10 +122,16 @@ function TableRow({ entry, push }: { entry: NotificationRow; push: PushColumn })
           <p className="text-body-sm text-fg-secondary">{t(`rows.${entry.id}.body`)}</p>
         </div>
         {CHANNELS.map((channel) => {
-          if (entry.never.includes(channel)) {
-            return <NotSent key={channel} label={t('notSent', { group: title })} />;
+          const state = stateOf(channel);
+          if (state === 'never') {
+            return (
+              <NotSent
+                key={channel}
+                label={t(channel === 'push' ? 'notSentPush' : 'notSent', { group: title })}
+              />
+            );
           }
-          return entry.always.includes(channel) ? (
+          return state === 'always' ? (
             <Always key={channel} label={t('always')} />
           ) : (
             <ChannelSwitch
@@ -225,12 +233,14 @@ function DigestSelect() {
   );
 }
 
+type StateOf = (channel: Channel) => ChannelState;
+
 /** "In-app, email, push", "In-app, email (always)" or "Off" for a phone row. */
 function useChannelSummary() {
   const t = useTranslations('Notifications.Preferences');
-  return (entry: NotificationRow, choices: RowChoices) => {
+  return (choices: RowChoices, stateOf: StateOf) => {
     const names = CHANNELS.filter((channel) => choices[channel]).map((channel) => {
-      if (channel === 'email' && entry.always.includes('email')) return t('emailAlwaysLower');
+      if (channel === 'email' && stateOf('email') === 'always') return t('emailAlwaysLower');
       return t(`${channel}Lower`);
     });
     if (names.length === 0) return t('channelsOff');
@@ -244,20 +254,20 @@ function useRowSummary() {
   const reminders = useNotificationRows((state) => state.reminders);
   const digest = useNotificationRows((state) => state.digest);
   const channels = useChannelSummary();
-  return (entry: NotificationRow, choices: RowChoices) => {
+  return (entry: NotificationRow, choices: RowChoices, stateOf: StateOf) => {
     if (entry.extra === 'reminders') {
       if (reminders.length === 0) return t('noReminders');
       const isAll = CHANNELS.every((channel) => choices[channel]);
       return t('remindSummary', {
         times: LIST.format(reminders.map((time) => t(`remindersShort.${time}`))),
-        channels: isAll ? t('allChannels') : channels(entry, choices),
+        channels: isAll ? t('allChannels') : channels(choices, stateOf),
       });
     }
-    if (entry.extra === 'digest') {
+    if (entry.extra === 'digest' && choices.email) {
       const withoutEmail = { ...choices, email: false };
-      return t(`digestSummary.${digest}`, { channels: channels(entry, withoutEmail) });
+      return t(`digestSummary.${digest}`, { channels: channels(withoutEmail, stateOf) });
     }
-    return channels(entry, choices);
+    return channels(choices, stateOf);
   };
 }
 
@@ -266,9 +276,9 @@ export const rowHref = (rowId: RowId) => `${settingsHref('notifications')}?row=$
 /** Phones: each kind of notification is a row that opens its own page. */
 export function PhoneNotificationList() {
   const t = useTranslations('Notifications.Preferences');
-  const choices = useNotificationRows((state) => state.choices);
   const preferences = usePreferences().data;
   const summary = useRowSummary();
+  if (!preferences) return null;
   return (
     <div className="flex flex-col gap-2">
       {NOTIFICATION_SECTIONS.map((section) => (
@@ -278,8 +288,7 @@ export function PhoneNotificationList() {
           </p>
           <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
             {rowsIn(section).map((entry) => {
-              const rowChoices = choices[entry.id];
-              if (!rowChoices) return null;
+              const stateOf = (channel: Channel) => channelState(entry, channel, preferences);
               return (
                 <li key={entry.id} className="border-b border-line last:border-b-0">
                   <Link
@@ -294,7 +303,7 @@ export function PhoneNotificationList() {
                         {t(`rows.${entry.id}.title`)}
                       </span>
                       <span className="text-caption text-fg-secondary">
-                        {summary(entry, shownChoices(entry, rowChoices, preferences))}
+                        {summary(entry, rowChoices(entry, preferences), stateOf)}
                       </span>
                     </span>
                     <ShellIcon name="chev-right" size={16} className="shrink-0 text-icon" />
@@ -320,10 +329,10 @@ export function PhoneRowDetail({
   isPushOn: boolean;
 }) {
   const t = useTranslations('Notifications.Preferences');
-  const { choices, set } = useRowChoices(entry);
+  const { choices, stateOf, set } = useRowChoices(entry);
   if (!choices) return null;
   const title = t(`rows.${entry.id}.title`);
-  const isAlways = (channel: Channel) => entry.always.includes(channel);
+  const isAlways = (channel: Channel) => stateOf(channel) === 'always';
   return (
     <div className="flex animate-enter flex-col gap-4">
       <PhoneTitle title={title} backHref={settingsHref('notifications')} />
@@ -337,11 +346,8 @@ export function PhoneRowDetail({
           disabled={isAlways('inApp')}
           onChange={(isOn) => set('inApp', isOn)}
         />
-        {entry.never.includes('email') ? (
-          <div className="flex flex-col gap-0.5">
-            <p className="text-body-md font-medium text-fg">{t('email')}</p>
-            <p className="text-caption text-fg-secondary">{t('notEmailed')}</p>
-          </div>
+        {stateOf('email') === 'never' ? (
+          <NeverSent title={t('email')} line={t('notEmailed')} />
         ) : (
           <Switch
             label={t('email')}
@@ -351,15 +357,21 @@ export function PhoneRowDetail({
             onChange={(isOn) => set('email', isOn)}
           />
         )}
-        <Switch
-          label={t('push')}
-          description={
-            isPushOn ? undefined : <span className="text-warning-fg">{t('pushFirstPhone')}</span>
-          }
-          checked={isPushOn && choices.push}
-          disabled={!isPushOn}
-          onChange={(isOn) => set('push', isOn)}
-        />
+        {stateOf('push') === 'never' ? (
+          <NeverSent title={t('push')} line={t('notPushed')} />
+        ) : isAlways('push') ? (
+          <Switch label={t('push')} description={t('always')} checked disabled onChange={noop} />
+        ) : (
+          <Switch
+            label={t('push')}
+            description={
+              isPushOn ? undefined : <span className="text-warning-fg">{t('pushFirstPhone')}</span>
+            }
+            checked={isPushOn && choices.push}
+            disabled={!isPushOn}
+            onChange={(isOn) => set('push', isOn)}
+          />
+        )}
       </div>
       {entry.extra === 'reminders' ? <PhoneReminders /> : null}
       {entry.extra === 'digest' ? <DigestSelect /> : null}
@@ -421,6 +433,18 @@ export function nextReminder(reminders: readonly ReminderTime[], now: Date): str
   if (!upcoming) return null;
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${pad(upcoming.getHours())}:${pad(upcoming.getMinutes())}`;
+}
+
+const noop = () => undefined;
+
+/** Phones: a channel this kind is never sent on ("Email · Never sent by email"). */
+function NeverSent({ title, line }: { title: string; line: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <p className="text-body-md font-medium text-fg">{title}</p>
+      <p className="text-caption text-fg-secondary">{line}</p>
+    </div>
+  );
 }
 
 /** An empty cell for a channel this kind is never sent on, named for screen readers. */

@@ -4,7 +4,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { NotificationPreferences, NotificationsApi } from '@/features/notifications/api';
+import {
+  PREFERENCE_GROUPS,
+  type NotificationPreferences,
+  type NotificationsApi,
+  type PreferenceGroup,
+} from '@/features/notifications/api';
 import { NotificationPreferences as PreferencesSection } from '@/features/notifications/components/notification-preferences';
 import { nextReminder } from '@/features/notifications/components/notification-table';
 import { useNotificationRows } from '@/features/notifications/lib/notification-rows';
@@ -51,14 +56,15 @@ vi.mock('@/features/notifications/api', async (importOriginal) => ({
 const PUBLIC_KEY =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
+/** Every group as the API sends it: all on, messages not emailed, account locked. */
 function preferences(overrides: Partial<NotificationPreferences> = {}): NotificationPreferences {
   return {
-    groups: [
-      { group: 'messages', email: false, push: true, canChange: true },
-      { group: 'sessions', email: true, push: true, canChange: true },
-      { group: 'reminders', email: true, push: true, canChange: true },
-      { group: 'account', email: true, push: true, canChange: false },
-    ],
+    groups: PREFERENCE_GROUPS.map((group) => ({
+      group,
+      email: group !== 'messages',
+      push: true,
+      canChange: group !== 'account',
+    })),
     quietHours: { start: '22:00', end: '07:00' },
     push: { isAvailable: true, publicKey: PUBLIC_KEY },
     ...overrides,
@@ -175,9 +181,20 @@ describe('notification preferences', () => {
         .getByRole('switch', { name: 'Email for Booking requests' })
         .getAttribute('aria-checked'),
     ).toBe('true');
+    // Security notices are always in the app and by email, and never pushed.
     const security = screen.getByText('Security').closest('li') as HTMLElement;
     expect(within(security).getAllByText('Always')).toHaveLength(2);
-    expect(within(security).getAllByRole('switch')).toHaveLength(1);
+    expect(within(security).queryAllByRole('switch')).toHaveLength(0);
+    expect(within(security).getByText('Security: never sent by push')).toBeTruthy();
+    // Report outcomes come in the app only.
+    const reports = screen.getByText('Reports you made').closest('li') as HTMLElement;
+    expect(within(reports).getAllByText('Always')).toHaveLength(1);
+    expect(within(reports).getByText('Reports you made: never sent by email')).toBeTruthy();
+    expect(within(reports).getByText('Reports you made: never sent by push')).toBeTruthy();
+    // In-app can't be turned off: every kind shows it as always on.
+    expect(screen.queryByRole('switch', { name: /^In-app for / })).toBeNull();
+    const kinds = within(table).getAllByRole('listitem');
+    for (const kind of kinds) expect(within(kind).getAllByText('Always').length).toBeGreaterThan(0);
     // Likes, comments and replies have their own row, never emailed.
     const feed = within(table).getByRole('group', { name: 'Feed' });
     expect(within(feed).getByText('Likes, comments & replies')).toBeTruthy();
@@ -187,27 +204,42 @@ describe('notification preferences', () => {
     expect(within(feed).getByText('Likes, comments & replies: never sent by email')).toBeTruthy();
   });
 
-  describe('Feed activity push', () => {
-    const withFeed = (push: boolean) =>
-      preferences({
-        groups: [...preferences().groups, { group: 'feed', email: true, push, canChange: true }],
-      });
+  /** The preferences with one group changed, as the API answers a saved change. */
+  const changed = (group: PreferenceGroup, patch: { email?: boolean; push?: boolean }) =>
+    preferences({
+      groups: preferences().groups.map((entry) =>
+        entry.group === group ? { ...entry, ...patch } : entry,
+      ),
+    });
 
-    it('shows the saved push choice and saves a change to the feed group', async () => {
+  /** A save that waits, so the switch can be seen moving; call the result to refuse it. */
+  const refusedSave = () => {
+    let refuse: (error: Error) => void = () => undefined;
+    api.updatePreferences.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    );
+    return () => refuse(new Error('offline'));
+  };
+
+  const checked = (name: string) =>
+    screen.getByRole('switch', { name }).getAttribute('aria-checked');
+
+  describe('saving each kind (desktop table)', () => {
+    it('saves email to the kind’s group, and kinds sharing it move together', async () => {
       stubPushBrowser('granted', 'granted');
-      api.preferences.mockResolvedValue(withFeed(false));
-      api.updatePreferences.mockResolvedValue(withFeed(true));
+      api.updatePreferences.mockResolvedValue(changed('sessions', { email: false }));
       renderSection();
-      const feedPush = await screen.findByRole('switch', {
-        name: 'Push for Likes, comments & replies',
-      });
-      await waitFor(() => expect(feedPush.getAttribute('aria-checked')).toBe('false'));
-      fireEvent.click(feedPush);
+      const booking = await screen.findByRole('switch', { name: 'Email for Booking requests' });
+      expect(booking.getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(booking);
       // Moves before the API answers.
-      await waitFor(() => expect(feedPush.getAttribute('aria-checked')).toBe('true'));
+      await waitFor(() => expect(booking.getAttribute('aria-checked')).toBe('false'));
       await waitFor(() =>
         expect(api.updatePreferences).toHaveBeenCalledWith({
-          groups: [{ group: 'feed', push: true }],
+          groups: [{ group: 'sessions', email: false }],
         }),
       );
       await waitFor(() =>
@@ -215,33 +247,140 @@ describe('notification preferences', () => {
           expect.objectContaining({ title: 'Changes saved' }),
         ),
       );
-      expect(feedPush.getAttribute('aria-checked')).toBe('true');
+      // Rescheduled & cancelled is the same saved group; reminders are their own.
+      expect(checked('Email for Rescheduled & cancelled')).toBe('false');
+      expect(checked('Email for Session reminders')).toBe('true');
+    });
+
+    it('saves push for group invitations, video minutes and Feed activity', async () => {
+      stubPushBrowser('granted', 'granted');
+      renderSection();
+      fireEvent.click(await screen.findByRole('switch', { name: 'Push for Group invitations' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Email for Video minutes & plan' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Push for Likes, comments & replies' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Push for Exam & profession requests' }));
+      await waitFor(() => expect(api.updatePreferences).toHaveBeenCalledTimes(4));
+      expect(api.updatePreferences.mock.calls.map(([change]) => change)).toEqual([
+        { groups: [{ group: 'groups', push: false }] },
+        { groups: [{ group: 'billing', email: false }] },
+        { groups: [{ group: 'feed', push: false }] },
+        { groups: [{ group: 'updates', push: false }] },
+      ]);
+      // Group invitations and receipts: no email switch (never emailed, always emailed).
+      expect(screen.queryByRole('switch', { name: 'Email for Group invitations' })).toBeNull();
+      expect(screen.queryByRole('switch', { name: 'Email for Payments & receipts' })).toBeNull();
+      expect(screen.getByRole('switch', { name: 'Push for Payments & receipts' })).toBeTruthy();
     });
 
     it('puts the switch back and says so when saving fails', async () => {
       stubPushBrowser('granted', 'granted');
-      api.preferences.mockResolvedValue(withFeed(true));
-      api.updatePreferences.mockRejectedValue(new Error('offline'));
+      const failSave = refusedSave();
       renderSection();
-      const feedPush = await screen.findByRole('switch', {
-        name: 'Push for Likes, comments & replies',
-      });
-      await waitFor(() => expect(feedPush.getAttribute('aria-checked')).toBe('true'));
-      fireEvent.click(feedPush);
+      const email = await screen.findByRole('switch', { name: 'Email for New messages' });
+      expect(email.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(email);
+      // Moves at once, then back when the API refuses.
+      await waitFor(() => expect(email.getAttribute('aria-checked')).toBe('true'));
+      failSave();
       await waitFor(() =>
         expect(notifyError).toHaveBeenCalledWith(
           expect.objectContaining({ title: 'We couldn’t save that' }),
         ),
       );
-      expect(feedPush.getAttribute('aria-checked')).toBe('true');
+      expect(email.getAttribute('aria-checked')).toBe('false');
+      expect(api.updatePreferences).toHaveBeenCalledWith({
+        groups: [{ group: 'messages', email: true }],
+      });
+
+      api.updatePreferences.mockRejectedValue(new Error('offline'));
+      const partners = screen.getByRole('switch', { name: 'Push for Partner requests' });
+      fireEvent.click(partners);
+      await waitFor(() => expect(notifyError).toHaveBeenCalledTimes(2));
+      expect(partners.getAttribute('aria-checked')).toBe('true');
       expect(notifySuccess).not.toHaveBeenCalled();
     });
 
-    it('never shows an email switch for it on phones, and sums up the saved push', async () => {
+    it('shows what the API has saved', async () => {
       stubPushBrowser('granted', 'granted');
+      api.preferences.mockResolvedValue(changed('partners', { email: false, push: false }));
+      renderSection();
+      await screen.findByRole('switch', { name: 'Email for Partner requests' });
+      expect(checked('Email for Partner requests')).toBe('false');
+      expect(checked('Push for Partner requests')).toBe('false');
+      expect(checked('Push for Booking requests')).toBe('true');
+    });
+  });
+
+  describe('saving each kind (phones)', () => {
+    beforeEach(() => {
       globalThis.__mediaMatches = false;
-      api.preferences.mockResolvedValue(withFeed(false));
-      api.updatePreferences.mockResolvedValue(withFeed(true));
+    });
+
+    it('saves email and push from a kind’s own page', async () => {
+      stubPushBrowser('granted', 'granted');
+      searchParams = 'row=partnerRequests';
+      api.updatePreferences.mockResolvedValue(changed('partners', { email: false }));
+      renderSection();
+      const email = await screen.findByRole('switch', { name: 'Email' });
+      expect(screen.getByRole('switch', { name: 'In-app' }).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect((screen.getByRole('switch', { name: 'In-app' }) as HTMLButtonElement).disabled).toBe(
+        true,
+      );
+      fireEvent.click(email);
+      await waitFor(() =>
+        expect(api.updatePreferences).toHaveBeenCalledWith({
+          groups: [{ group: 'partners', email: false }],
+        }),
+      );
+      await waitFor(() =>
+        expect(notifySuccess).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Changes saved' }),
+        ),
+      );
+      expect(screen.getByRole('switch', { name: 'Email' }).getAttribute('aria-checked')).toBe(
+        'false',
+      );
+    });
+
+    it('puts a phone switch back when saving fails', async () => {
+      stubPushBrowser('granted', 'granted');
+      searchParams = 'row=videoMinutes';
+      const failSave = refusedSave();
+      renderSection();
+      const email = await screen.findByRole('switch', { name: 'Email' });
+      expect(email.getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(email);
+      await waitFor(() => expect(email.getAttribute('aria-checked')).toBe('false'));
+      failSave();
+      await waitFor(() =>
+        expect(notifyError).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'We couldn’t save that' }),
+        ),
+      );
+      expect(api.updatePreferences).toHaveBeenCalledWith({
+        groups: [{ group: 'billing', email: false }],
+      });
+      expect(screen.getByRole('switch', { name: 'Email' }).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+    });
+
+    it('shows account notices as always sent, and never pushed', async () => {
+      stubPushBrowser('granted', 'granted');
+      searchParams = 'row=security';
+      renderSection();
+      const email = await screen.findByRole('switch', { name: 'Email' });
+      expect((email as HTMLButtonElement).disabled).toBe(true);
+      expect(email.getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText('Never sent by push')).toBeTruthy();
+      expect(screen.queryByRole('switch', { name: 'Push' })).toBeNull();
+    });
+
+    it('never shows an email switch for Feed activity, and sums up the saved push', async () => {
+      stubPushBrowser('granted', 'granted');
+      api.preferences.mockResolvedValue(changed('feed', { push: false }));
       const view = renderSection();
       const link = await screen.findByRole('link', { name: /^Likes, comments & replies/ });
       expect(link.textContent).toContain('In-app');
@@ -254,20 +393,6 @@ describe('notification preferences', () => {
       expect(screen.queryByRole('switch', { name: 'Email' })).toBeNull();
       expect(screen.getByRole('switch', { name: 'Push' })).toBeTruthy();
     });
-  });
-
-  it('changes one kind at a time on this screen and says it’s saved', async () => {
-    stubPushBrowser('default', 'granted');
-    renderSection();
-    const email = await screen.findByRole('switch', { name: 'Email for New messages' });
-    fireEvent.click(email);
-    expect(email.getAttribute('aria-checked')).toBe('true');
-    expect(notifySuccess).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changes saved' }));
-    const sessions = screen.getAllByRole('switch', { name: 'Email for Accepted & declined' });
-    fireEvent.click(sessions[0]!);
-    expect(sessions[0]!.getAttribute('aria-checked')).toBe('false');
-    expect(sessions[1]!.getAttribute('aria-checked')).toBe('true');
-    expect(api.updatePreferences).not.toHaveBeenCalled();
   });
 
   it('chooses when session reminders arrive and how group updates are emailed', async () => {

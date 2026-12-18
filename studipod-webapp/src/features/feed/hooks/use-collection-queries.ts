@@ -10,13 +10,16 @@ import {
   type CollectionChanges,
   type NewCollectionInput,
 } from '../api/collections';
+import { findOwnSamplePost } from '../api/sample-collections-api';
 import { ME_ID } from '../lib/sample-feed';
-import type { FeedCollection } from '../lib/types';
+import type { ApiPost } from '../api/contract';
+import type { FeedCollection, FeedPost } from '../lib/types';
 import { rememberPosts } from './use-feed-queries';
 
 /**
- * Profile collections from studipod-backend: the row on a profile, one collection's page, and
- * New, Edit and Delete on your own. Off while the Feed runs on the sample.
+ * Profile collections: the row on a profile, one collection's page, and New, Edit and Delete
+ * on your own. From studipod-backend, or on the sample from the in-memory store over your
+ * own sample posts (other people's sample collections are built in profile-data instead).
  */
 
 export const collectionKeys = {
@@ -27,7 +30,10 @@ export const collectionKeys = {
 
 const STALE_MS = 30_000;
 
-/** A collection as the profile row shows it: the cover is a photo or a video's still. */
+/**
+ * A collection as the profile row shows it: the cover is a photo or a video's still, and one
+ * that opens on a video gets the video mark.
+ */
 export function toCollection(view: ApiCollection): FeedCollection {
   const cover = view.cover
     ? view.cover.kind === 'photo'
@@ -36,7 +42,7 @@ export function toCollection(view: ApiCollection): FeedCollection {
     : null;
   return {
     id: view.id,
-    kind: 'subject',
+    kind: view.cover?.kind === 'video' ? 'reels' : 'subject',
     title: view.title,
     cover: cover ?? '',
     postIds: view.postIds,
@@ -53,9 +59,20 @@ export function useCollectionsQuery(personId: string, enabled = true) {
         personId === ME_ID ? await api.mine() : await api.personCollections(apiId(personId));
       return data.items;
     },
-    enabled: isFeedLive() && enabled,
+    // On the sample the store only holds your own.
+    enabled: (isFeedLive() || personId === ME_ID) && enabled,
     staleTime: STALE_MS,
   });
+}
+
+/** The page's posts: the API's are remembered like any others; the sample's are already known. */
+function postsOf(items: readonly ApiPost[]): { posts: FeedPost[] } {
+  if (isFeedLive()) return rememberPosts(items);
+  return {
+    posts: items
+      .map((item) => findOwnSamplePost(item.id))
+      .filter((post): post is FeedPost => post !== undefined),
+  };
 }
 
 /** One collection and its posts, 30 at a time in the owner's order. */
@@ -66,13 +83,13 @@ export function useCollectionQuery(id: string, enabled = true) {
       const page = await getCollectionsApi().collection(id, pageParam ?? undefined);
       return {
         collection: page.collection,
-        ...rememberPosts(page.items),
+        ...postsOf(page.items),
         nextCursor: page.nextCursor,
       };
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last: { nextCursor: string | null }) => last.nextCursor,
-    enabled: isFeedLive() && enabled,
+    enabled,
     staleTime: STALE_MS,
   });
 }

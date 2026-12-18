@@ -12,6 +12,7 @@ import {
   type PartnerReport,
   type PartnerTarget,
 } from '@/features/matching/components/my-partners/partner-dialogs';
+import { useGroupPrefetch } from '@/features/groups/hooks/use-groups-prefetch';
 import { ProfileDialog } from '@/features/matching/components/profile/profile-dialog';
 import { useCandidateProfile } from '@/features/matching/hooks/use-partners';
 
@@ -223,10 +224,12 @@ export function useConversationActions(
     if (!quiet) toast('left', t('toasts.leftTitle', { name: title }), t('toasts.leftBody'));
   };
   const groupChat = useGroupChatActions(conversation, leftGroup);
+  // Group info loads the group once open: it starts when its button is touched.
+  const groupInfoIntent = useGroupPrefetch(conversation.group?.groupId);
 
   const conversationMenu: ActionMenuItem<ConversationAction>[] = isGroup
     ? [
-        { id: 'groupInfo', label: t('menu.groupInfo'), icon: 'info' },
+        { id: 'groupInfo', label: t('menu.groupInfo'), icon: 'info', intent: groupInfoIntent },
         { id: 'mute', label: t(conversation.isMuted ? 'menu.unmute' : 'menu.mute'), icon: 'bell' },
         { id: 'markUnread', label: t('menu.markUnread'), icon: 'mail' },
         {
@@ -584,6 +587,7 @@ export function useConversationActions(
     toggleReaction,
     changeFailed,
     openGroupInfo: () => setIsGroupInfoOpen(true),
+    groupInfoIntent,
     unblock,
     unarchive: () => setArchived(false),
     dialogs,

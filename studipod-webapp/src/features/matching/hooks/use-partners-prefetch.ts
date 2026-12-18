@@ -16,15 +16,15 @@ import {
 } from './use-partners';
 
 /*
- * Find partners' popups load once open. These start that load when the button that opens
+ * Find partners' popups (and My partners' and Requests' View profile) load once open. These start that load when the button that opens
  * them is touched, hovered or focused, with the popup's own query options.
  */
 
-/** The profile popup: the candidate's full profile. */
-export function useCandidateProfilePrefetch(id: string): IntentHandlers {
+/** The profile popup: the candidate's full profile (nothing without an id). */
+export function useCandidateProfilePrefetch(id: string | null): IntentHandlers {
   const prefetch = useCallback(
     (queryClient: QueryClient) => {
-      if (canPrefetchData()) void queryClient.prefetchQuery(candidateProfileOptions(id));
+      if (id && canPrefetchData()) void queryClient.prefetchQuery(candidateProfileOptions(id));
     },
     [id],
   );

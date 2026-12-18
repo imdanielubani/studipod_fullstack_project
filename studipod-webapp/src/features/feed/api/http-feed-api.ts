@@ -140,7 +140,6 @@ const statusSchema = z.object({
   reason: z.enum(['emailNotVerified', 'paused']).nullable(),
   pausedUntil: isoDate.nullable(),
   exams: z.array(z.object({ id: z.string(), name: z.string() })),
-  needsReview: z.boolean(),
 });
 
 const profileSchema = z.object({

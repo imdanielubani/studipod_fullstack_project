@@ -25,6 +25,8 @@ export type MockCollectionsOptions = {
   meId: string;
   /** Every post the mock knows, the candidate's and other people's. */
   posts?: readonly ApiPost[];
+  /** Or a lookup, for posts that come and go while it runs (the sample's own posts). */
+  postById?: (id: string) => ApiPost | undefined;
   /** Collections that exist before the first call. */
   collections?: readonly Omit<StoredCollection, 'createdAt' | 'updatedAt'>[];
 };
@@ -53,7 +55,8 @@ const normalise = (title: string) => title.trim().replace(/\s+/g, ' ');
  */
 export function createMockCollectionsApi(options: MockCollectionsOptions): CollectionsApi {
   const { meId } = options;
-  const posts = new Map((options.posts ?? []).map((post) => [post.id, post]));
+  const known = new Map((options.posts ?? []).map((post) => [post.id, post]));
+  const posts = { get: options.postById ?? ((id: string) => known.get(id)) };
   let sequence = 0;
   const now = () => new Date(Date.UTC(2026, 11, 18, 9, 0, sequence++)).toISOString();
   let stored: StoredCollection[] = (options.collections ?? []).map((entry) => ({

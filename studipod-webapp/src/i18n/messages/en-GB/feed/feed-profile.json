@@ -46,7 +46,6 @@
     "gridErrorBody": "Check your connection and try again.",
     "tryAgain": "Try again",
     "tile": {
-      "inReview": "In review",
       "hidden": "Hidden",
       "removed": "Removed",
       "open": "Open post: {caption}",

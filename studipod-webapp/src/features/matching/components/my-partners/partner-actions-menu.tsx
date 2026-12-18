@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { handleMenuKeyDown, useDropdown } from '@/features/app-shell/hooks/use-dropdown';
+import { useCandidateProfilePrefetch } from '@/features/matching/hooks/use-partners-prefetch';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
 
@@ -32,6 +33,8 @@ const ITEMS: MenuItem<PartnerAction>[] = [
 
 type PartnerActionsMenuProps = {
   name: string;
+  /** Their id: View profile starts loading their profile when touched. */
+  partnerId: string;
   onAction: (action: PartnerAction) => void;
 };
 
@@ -39,7 +42,7 @@ type PartnerActionsMenuProps = {
  * The row's ⋯ menu (design "partner actions menu"): view, schedule and message, then the
  * ones that end things: remove, and block and report in red.
  */
-export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) {
+export function PartnerActionsMenu({ name, partnerId, onAction }: PartnerActionsMenuProps) {
   const t = useTranslations('Partners');
   return (
     <ActionsMenu
@@ -49,6 +52,7 @@ export function PartnerActionsMenu({ name, onAction }: PartnerActionsMenuProps) 
       labelOf={(action) => t(`actions.${action}`)}
       onAction={onAction}
       triggerData={{ 'data-partner-actions': name }}
+      profileId={partnerId}
     />
   );
 }
@@ -63,6 +67,8 @@ type ActionsMenuProps<A extends string> = {
   onAction: (action: A) => void;
   /** Data attributes on the ⋯ button, so focus can find its way back to it. */
   triggerData?: Record<`data-${string}`, string>;
+  /** Whose row it is: View profile starts loading their profile on touch, hover or focus. */
+  profileId?: string;
 };
 
 /**
@@ -78,8 +84,11 @@ export function ActionsMenu<A extends string>({
   labelOf,
   onAction,
   triggerData,
+  profileId,
 }: ActionsMenuProps<A>) {
   const t = useTranslations('Partners');
+  const profileIntent = useCandidateProfilePrefetch(profileId ?? null);
+  const intentOf = (action: A) => (action === 'viewProfile' ? profileIntent : {});
   const { isOpen, toggle, close, triggerRef, panelRef, panelId } = useDropdown();
   const isWide = useMediaQuery(TABLET_UP);
   const sheetTitleId = useId();
@@ -141,6 +150,7 @@ export function ActionsMenu<A extends string>({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                {...intentOf(item.action)}
                 onClick={() => choose(item.action)}
                 className={cn(
                   'flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-body-sm',
@@ -198,6 +208,7 @@ export function ActionsMenu<A extends string>({
             >
               <button
                 type="button"
+                {...intentOf(item.action)}
                 onClick={() => {
                   pendingRef.current = item.action;
                   setIsSheetOpen(false);

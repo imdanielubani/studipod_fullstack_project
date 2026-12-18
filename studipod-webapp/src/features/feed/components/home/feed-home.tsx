@@ -84,8 +84,8 @@ function WithRail({ children, hasRail }: { children: ReactNode; hasRail: boolean
  */
 /**
  * The Quick button shows over the working Feed only (design 20B, section 1): not while it
- * loads or failed, nor beside a notice that you cannot post (offline, email not verified, a
- * post in review, posting paused) or the end of the feed.
+ * loads or failed, nor beside a notice that you cannot post (offline, email not verified,
+ * posting paused) or the end of the feed.
  */
 function hasQuickButton(view: FeedPreview): boolean {
   return (

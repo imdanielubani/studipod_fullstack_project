@@ -338,6 +338,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
     hasTabBar: false,
     trailing: isWide ? undefined : menu,
     onTitleClick: isGroup ? actions.openGroupInfo : undefined,
+    titleIntent: isGroup ? actions.groupInfoIntent : undefined,
   });
 
   const deliver = (messageId: string) => {
@@ -713,6 +714,7 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
       <ThreadHeader
         conversation={conversation}
         onOpenGroupInfo={actions.openGroupInfo}
+        groupInfoIntent={actions.groupInfoIntent}
         menu={isWide ? menu : null}
         leading={
           isGroup ? (

@@ -85,7 +85,7 @@ describe('Settings › Notifications for the feed', () => {
     expect(NOTIFICATION_SECTIONS).toContain('feed');
     expect(rowsIn('feed').map((row) => row.id)).toEqual(['feedActivity']);
     const row = NOTIFICATION_ROWS.find((entry) => entry.id === 'feedActivity');
-    expect(row).toMatchObject({ group: 'feed', always: [] });
+    expect(row).toMatchObject({ groups: ['feed'], always: [], never: ['email'] });
     const words = messages.Notifications.Preferences;
     expect(words.sections.feed).toBe('Feed');
     expect(words.rows.feedActivity.title).toBe('Likes, comments & replies');

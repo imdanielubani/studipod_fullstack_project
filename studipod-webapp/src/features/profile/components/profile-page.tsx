@@ -12,8 +12,6 @@ import { ConnectionsDialog } from '@/features/feed/components/profile/connection
 import { PROFILE_COLUMN } from '@/features/feed/components/profile/person-profile-page';
 import { AboutCards } from '@/features/feed/components/profile/profile-about';
 import { LiveCollectionsRow } from '@/features/feed/components/profile/live-collections';
-import { CollectionsRow } from '@/features/feed/components/profile/profile-collections';
-import { profileCollections } from '@/features/feed/components/profile/profile-data';
 import {
   GridFooter,
   GridSkeleton,
@@ -57,7 +55,7 @@ function SettingsLink() {
   );
 }
 
-/** Your posts: with the API, every one of yours (in review, hidden and removed too). */
+/** Your posts: with the API, every one of yours (hidden and removed too). */
 function useMyPosts(): Pick<LivePosts, 'posts' | 'isLoading'> & {
   footer: React.ComponentProps<typeof GridFooter> | null;
 } {
@@ -230,8 +228,6 @@ export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) 
   );
   const [list, setList] = useState<ConnectionList | null>(null);
   const me = feedPerson(ME_ID);
-  // The sample builds collections from your subjects; with the API they are your own.
-  const collections = useMemo(() => (isLive ? [] : profileCollections(me)), [isLive, me]);
   const isEmpty = preview === 'no-posts' || (isLive ? profile.posts === 0 : posts.length === 0);
   useSeedSavedPreview(preview === 'saved');
   const trailing = useMemo(() => <SettingsLink />, []);
@@ -255,11 +251,8 @@ export function ProfilePage({ preview = 'none' }: { preview?: ProfilePreview }) 
     <div className={PROFILE_COLUMN}>
       <div className="flex flex-col gap-4 max-md:px-4 md:gap-8">
         <ProfileHeader profile={counts} onOpenList={setList} />
-        {isLive ? (
-          <LiveCollectionsRow personId={ME_ID} />
-        ) : isEmpty ? null : (
-          <CollectionsRow personId={ME_ID} collections={collections} />
-        )}
+        {/* Your collections and New: from the API, or on the sample from the in-memory store. */}
+        {isLive || !isEmpty ? <LiveCollectionsRow personId={ME_ID} /> : null}
       </div>
       <OwnTabs preview={preview} />
       <ConnectionsDialog

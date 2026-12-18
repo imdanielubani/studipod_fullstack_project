@@ -13,7 +13,6 @@ import { FEED_ROUTES } from '../../lib/feed-routes';
 import type { FeedPost } from '../../lib/types';
 import { PostCard } from '../post/post-card';
 import { HiddenPostNotice } from '../safety/hidden-post';
-import { ReviewNotice } from './posting-notices';
 
 /** Hiding a post folds the card away over 220ms before the "Post hidden" row takes its place. */
 const COLLAPSE_MS = 220;
@@ -59,8 +58,8 @@ type FeedPostSlotProps = {
 
 /**
  * One place in the feed: the post card, or the "Post hidden" row once you hide it (the card
- * fades and shrinks away first, and Undo brings it back the same way). Your own post waiting
- * for review has the notice above it; one an admin removed shows a short card instead.
+ * fades and shrinks away first, and Undo brings it back the same way). Your own post that an
+ * admin removed shows a short card instead.
  */
 export function FeedPostSlot({ post, isPriority, isNew, sequence }: FeedPostSlotProps) {
   const isHidden = useFeedStore((state) => !!state.hidden[post.id]);
@@ -95,7 +94,6 @@ export function FeedPostSlot({ post, isPriority, isNew, sequence }: FeedPostSlot
         </div>
       ) : (
         <div key="post" className={cn('flex flex-col gap-2 md:gap-5', hasSwapped && 'animate-pop')}>
-          {post.status === 'inReview' ? <ReviewNotice /> : null}
           <PostCard post={post} isPriority={isPriority} sequence={sequence} />
         </div>
       )}

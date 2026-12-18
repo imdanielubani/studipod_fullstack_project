@@ -1,12 +1,19 @@
 import { create } from 'zustand';
 
-import type { NotificationPreferences, PreferenceGroup } from '../api';
+import type {
+  GroupPreference,
+  NotificationPreferences,
+  PreferencesChange,
+  PreferenceGroup,
+} from '../api';
 
 /**
  * Settings › Notifications rows (design "Notification settings", 17 Dec 2026): what each row
- * is about, which channels can be changed, and the saved group it starts from. Choices are
- * kept on this screen only for now; the saved groups stay as they are. The one exception is
- * a row with `savesPush`: its push switch saves to its group and shows what the API has.
+ * is about and the saved groups (studipod-backend `/notifications/preferences`) behind it.
+ * Each row shows email and push from its groups and saves a change to every one of them, so
+ * rows that share a group move together. In-app is always on (the API has no switch for it).
+ * A channel is "always" where the notices are always sent (account notices, receipts and
+ * security emails) and "never" where none of the row's notices go that way.
  */
 export const NOTIFICATION_SECTIONS = [
   'sessions',
@@ -57,67 +64,55 @@ export type RowId = (typeof ROW_IDS)[number];
 export type NotificationRow = {
   id: RowId;
   section: NotificationSection;
-  /** The saved group this row starts from; null for rows that are new on this screen. */
-  group: PreferenceGroup | null;
-  /** Channels that are always on ("✓ Always"). */
+  /** The saved groups behind its email and push switches; a change saves to all of them. */
+  groups: readonly PreferenceGroup[];
+  /** Channels always sent, whatever the groups say (security and receipt emails). */
   always: readonly Channel[];
-  /** Channels this kind is never sent on: no switch, always off. */
+  /** Channels none of its notices are sent on: no switch, shown as never sent. */
   never: readonly Channel[];
-  /** The push switch saves to the row's group and shows the saved value. */
-  savesPush?: boolean;
-  /** First choices for a row with no saved group (and for in-app, which isn't saved yet). */
-  starts: RowChoices;
   extra?: 'reminders' | 'digest';
 };
 
-const ALL_ON: RowChoices = { inApp: true, email: true, push: true };
 const row = (
   id: RowId,
   section: NotificationSection,
-  group: PreferenceGroup | null,
-  options: Partial<
-    Pick<NotificationRow, 'always' | 'never' | 'starts' | 'extra' | 'savesPush'>
-  > = {},
+  groups: readonly PreferenceGroup[],
+  options: Partial<Pick<NotificationRow, 'always' | 'never' | 'extra'>> = {},
 ): NotificationRow => ({
   id,
   section,
-  group,
+  groups,
   always: options.always ?? [],
   never: options.never ?? [],
-  starts: options.starts ?? ALL_ON,
   ...(options.extra ? { extra: options.extra } : {}),
-  ...(options.savesPush ? { savesPush: true } : {}),
 });
 
+/** Account notices (decisions, reports, data and security) have no push. */
+const ACCOUNT = { always: ['email'], never: ['push'] } as const satisfies Partial<NotificationRow>;
+
 export const NOTIFICATION_ROWS: readonly NotificationRow[] = [
-  row('bookingRequests', 'sessions', 'sessions'),
-  row('sessionReplies', 'sessions', 'sessions'),
-  row('sessionReminders', 'sessions', 'reminders', { extra: 'reminders' }),
-  row('sessionChanges', 'sessions', 'sessions', { always: ['email'] }),
-  row('partnerRequests', 'partners', 'partners'),
-  row('partnerReplies', 'partners', 'partners'),
-  row('newMessages', 'messagesGroups', 'messages', {
-    starts: { inApp: true, email: false, push: true },
-  }),
-  row('groupInvitations', 'messagesGroups', 'groups'),
-  // Email for group updates comes as a digest, so the switch starts off.
-  row('groupUpdates', 'messagesGroups', null, {
-    starts: { inApp: true, email: false, push: true },
-    extra: 'digest',
-  }),
-  // Likes, comments and replies on your posts, reels and comments: in-app and push, never
-  // emailed. Its push switch saves to the "feed" group.
-  row('feedActivity', 'feed', 'feed', {
-    starts: { inApp: true, email: false, push: true },
-    never: ['email'],
-    savesPush: true,
-  }),
-  row('videoMinutes', 'accountBilling', null),
-  row('payments', 'accountBilling', null, { always: ['email'] }),
-  row('security', 'accountBilling', null, { always: ['inApp', 'email'] }),
-  row('yourData', 'accountBilling', null, { always: ['inApp', 'email'] }),
-  row('examRequests', 'accountBilling', 'updates'),
-  row('reports', 'accountBilling', null),
+  // Requests, replies, new times and cancellations are one saved group, "sessions".
+  row('bookingRequests', 'sessions', ['sessions']),
+  row('sessionReplies', 'sessions', ['sessions']),
+  row('sessionReminders', 'sessions', ['reminders'], { extra: 'reminders' }),
+  row('sessionChanges', 'sessions', ['sessions']),
+  row('partnerRequests', 'partners', ['partners']),
+  row('partnerReplies', 'partners', ['partners']),
+  row('newMessages', 'messagesGroups', ['messages']),
+  // Invitations come in the app and by push, never by email.
+  row('groupInvitations', 'messagesGroups', ['groups'], { never: ['email'] }),
+  row('groupUpdates', 'messagesGroups', ['groups'], { extra: 'digest' }),
+  // Likes, comments and replies on your posts, reels and comments: never emailed.
+  row('feedActivity', 'feed', ['feed'], { never: ['email'] }),
+  row('videoMinutes', 'accountBilling', ['billing']),
+  // Receipts always come by email.
+  row('payments', 'accountBilling', ['billing'], { always: ['email'] }),
+  row('security', 'accountBilling', ['account'], ACCOUNT),
+  row('yourData', 'accountBilling', ['account'], ACCOUNT),
+  // Answers about exams and professions you asked for: in the app and by push.
+  row('examRequests', 'accountBilling', ['updates'], { never: ['email'] }),
+  // Report outcomes are in-app notices only.
+  row('reports', 'accountBilling', ['account'], { never: ['email', 'push'] }),
 ];
 
 export const rowsIn = (section: NotificationSection) =>
@@ -126,82 +121,75 @@ export const rowsIn = (section: NotificationSection) =>
 export const findRow = (id: string | null) =>
   NOTIFICATION_ROWS.find((entry) => entry.id === id) ?? null;
 
-/** A row's first choices: email and push from its saved group, when it has one. */
-export function startingChoices(
+/** How a channel shows on a row: a switch, "Always", or never sent. */
+export type ChannelState = 'switch' | 'always' | 'never';
+
+/** The row's saved groups as the API sent them (one it doesn't send is left out). */
+function savedGroupsOf(
+  entry: NotificationRow,
+  preferences: NotificationPreferences,
+): GroupPreference[] {
+  return preferences.groups.filter((group) => entry.groups.includes(group.group));
+}
+
+export function channelState(
+  entry: NotificationRow,
+  channel: Channel,
+  preferences: NotificationPreferences,
+): ChannelState {
+  if (entry.never.includes(channel)) return 'never';
+  if (channel === 'inApp' || entry.always.includes(channel)) return 'always';
+  const saved = savedGroupsOf(entry, preferences);
+  // A group the account can't change (account notices), or none the API knows: always sent.
+  if (saved.length === 0 || saved.some((group) => !group.canChange)) return 'always';
+  return 'switch';
+}
+
+/** What a row shows: email and push on only while every one of its groups has them on. */
+export function rowChoices(
   entry: NotificationRow,
   preferences: NotificationPreferences,
 ): RowChoices {
-  const saved = preferences.groups.find((group) => group.group === entry.group);
-  const choices = saved?.canChange
-    ? { ...entry.starts, email: saved.email, push: saved.push }
-    : entry.starts;
-  return withAlways(entry, choices);
+  const saved = savedGroupsOf(entry, preferences);
+  const valueOf = (channel: Channel): boolean => {
+    const state = channelState(entry, channel, preferences);
+    if (state !== 'switch') return state === 'always';
+    return saved.every((group) => (channel === 'email' ? group.email : group.push));
+  };
+  return { inApp: valueOf('inApp'), email: valueOf('email'), push: valueOf('push') };
 }
 
-/** The saved group behind a row whose push switch saves, if the account can change it. */
-export function savedGroupOf(
+/** The change that turns a row's email or push on or off, in every one of its groups. */
+export function rowChange(
   entry: NotificationRow,
-  preferences: NotificationPreferences | undefined,
-) {
-  if (!entry.savesPush || !entry.group || !preferences) return null;
-  const saved = preferences.groups.find((group) => group.group === entry.group);
-  return saved?.canChange ? saved : null;
+  channel: Exclude<Channel, 'inApp'>,
+  isOn: boolean,
+): PreferencesChange {
+  return { groups: entry.groups.map((group) => ({ group, [channel]: isOn })) };
 }
 
-/** What a row shows: the screen's choices, with push from the API for a row that saves it. */
-export function shownChoices(
-  entry: NotificationRow,
-  choices: RowChoices,
-  preferences: NotificationPreferences | undefined,
-): RowChoices {
-  const saved = savedGroupOf(entry, preferences);
-  return withAlways(entry, saved ? { ...choices, push: saved.push } : choices);
-}
-
-function withAlways(entry: NotificationRow, choices: RowChoices): RowChoices {
-  const never = entry.never.reduce((all, channel) => ({ ...all, [channel]: false }), choices);
-  return entry.always.reduce((all, channel) => ({ ...all, [channel]: true }), never);
-}
-
+/**
+ * When session reminders come and the group updates email digest: kept on this screen for
+ * now (the API has no per-person setting for them yet).
+ */
 type RowsState = {
   /** Whose choices these are; another account starts again. */
   owner: string | null;
-  choices: Partial<Record<RowId, RowChoices>>;
   reminders: readonly ReminderTime[];
   digest: Digest;
-  startFor: (owner: string, preferences: NotificationPreferences) => void;
-  choose: (rowId: RowId, channel: Channel, isOn: boolean) => void;
+  startFor: (owner: string) => void;
   toggleReminder: (time: ReminderTime) => void;
   setDigest: (digest: Digest) => void;
 };
 
 export const useNotificationRows = create<RowsState>((set) => ({
   owner: null,
-  choices: {},
   reminders: ['day', 'hour'],
   digest: 'daily',
-  startFor: (owner, preferences) =>
+  startFor: (owner) =>
     set((state) =>
-      state.owner === owner
-        ? state
-        : {
-            owner,
-            choices: Object.fromEntries(
-              NOTIFICATION_ROWS.map((entry) => [entry.id, startingChoices(entry, preferences)]),
-            ),
-            reminders: ['day', 'hour'],
-            digest: 'daily',
-          },
+      state.owner === owner ? state : { owner, reminders: ['day', 'hour'], digest: 'daily' },
     ),
-  choose: (rowId, channel, isOn) =>
-    set((state) => {
-      const entry = findRow(rowId);
-      const current = state.choices[rowId];
-      if (!entry || !current || entry.always.includes(channel) || entry.never.includes(channel)) {
-        return state;
-      }
-      return { choices: { ...state.choices, [rowId]: { ...current, [channel]: isOn } } };
-    }),
   toggleReminder: (time) =>
     set((state) => ({
       reminders: REMINDER_TIMES.filter((each) =>

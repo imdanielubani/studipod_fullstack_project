@@ -13,7 +13,7 @@ import type { FeedPost } from '../../lib/types';
 import { SuggestionsStrip } from '../people/suggestions';
 import { ComposerRow } from './composer-row';
 import { EndOfFeed, LoadingMore, useFeedEnd, useLiveFeedEnd } from './feed-end';
-import { NEW_POSTS, REVIEW_POST, sharedThisVisit, visibleFeedPosts } from './feed-home-sample';
+import { NEW_POSTS, sharedThisVisit, visibleFeedPosts } from './feed-home-sample';
 import { FeedPostSlot } from './feed-post-slot';
 import type { FeedPreview } from './feed-preview';
 import { NewPostsPill } from './new-posts-pill';
@@ -21,9 +21,8 @@ import { PartnerReels } from './partner-reels';
 import { PostingPausedNotice, VerifyEmailNotice } from './posting-notices';
 import { scrollFeedToTop } from './scroll';
 
-/** The sample posts for a preview: your post under review first, or Chidi's edited. */
+/** The sample posts for a preview: Chidi's shows as edited under "3 new posts". */
 function samplePosts(view: FeedPreview): readonly FeedPost[] {
-  if (view === 'inReview') return [REVIEW_POST, ...FEED_POSTS];
   if (view === 'newPosts') {
     const [first, ...rest] = FEED_POSTS;
     return first ? [{ ...first, isEdited: true }, ...rest] : FEED_POSTS;
@@ -134,8 +133,6 @@ export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: Fee
       <PartnerReels
         isPostingBlocked={onPostingBlocked !== null}
         onPostingBlocked={() => onPostingBlocked?.()}
-        // Just after posting, the Feed opens on your post: the row is left out (tablet keeps it).
-        className={view === 'inReview' ? 'max-md:hidden lg:hidden' : undefined}
       />
       {view === 'verifyEmail' || posting?.state === 'verifyEmail' ? <VerifyEmailNotice /> : null}
       {view === 'cantPost' || posting?.state === 'paused' ? (

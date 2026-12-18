@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 
 import { Dialog } from '@/components/ui/dialog';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
+import type { IntentHandlers } from '@/features/app-shell/hooks/use-prefetch-on-intent';
 import { handleMenuKeyDown, useDropdown } from '@/features/app-shell/hooks/use-dropdown';
 import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utilities/cn';
@@ -17,6 +18,8 @@ export type ActionMenuItem<TAction extends string> = {
   icon: ShellIconName;
   isDanger?: boolean;
   dividerBefore?: boolean;
+  /** Starts loading what the action opens when the row is touched, hovered or focused. */
+  intent?: IntentHandlers;
 };
 
 /** A row of emojis above the actions (a message's reactions). */
@@ -230,6 +233,7 @@ export function ActionMenu<TAction extends string>({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                {...item.intent}
                 onClick={() => choose(item.id)}
                 className={cn(
                   'flex h-[38px] w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-body-md',
@@ -356,6 +360,7 @@ export function ActionPopup<TAction extends string>({
           <li key={item.id} className={cn(item.dividerBefore && 'mt-1 border-t border-line pt-1')}>
             <button
               type="button"
+              {...item.intent}
               onClick={() => runAfterClose(() => onSelect(item.id))}
               className={cn(
                 'flex h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left text-body-md',

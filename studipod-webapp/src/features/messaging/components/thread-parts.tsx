@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import type { IntentHandlers } from '@/features/app-shell/hooks/use-prefetch-on-intent';
 import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { ACCOUNT_STANDING_HREF } from '@/features/moderation/lib/standing-routes';
 import { useMinuteNow } from '@/lib/presence/use-presence';
@@ -80,6 +81,8 @@ type ThreadHeaderProps = {
   menu: ReactNode;
   /** A group chat's name opens Group info. */
   onOpenGroupInfo: () => void;
+  /** Starts loading the group when its name is touched, hovered or focused. */
+  groupInfoIntent?: IntentHandlers;
 };
 
 /**
@@ -87,7 +90,13 @@ type ThreadHeaderProps = {
  * button back to the list; a group's name opens Group info, as its ⋯ does. Phones: the top bar has the name (a group's opens Group
  * info) and ⋯, so a status strip sits under it.
  */
-export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: ThreadHeaderProps) {
+export function ThreadHeader({
+  conversation,
+  leading,
+  menu,
+  onOpenGroupInfo,
+  groupInfoIntent,
+}: ThreadHeaderProps) {
   const t = useTranslations('Messages.thread');
   const status = useConversationStatus(conversation);
   const isGroup = conversation.kind === 'group';
@@ -103,6 +112,7 @@ export function ThreadHeader({ conversation, leading, menu, onOpenGroupInfo }: T
             {isGroup ? (
               <button
                 type="button"
+                {...groupInfoIntent}
                 onClick={onOpenGroupInfo}
                 aria-haspopup="dialog"
                 className="max-w-full cursor-pointer truncate rounded-sm text-left underline-offset-2 transition-colors duration-150 hover:text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none"

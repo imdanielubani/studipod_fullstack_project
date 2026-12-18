@@ -28,10 +28,6 @@
       "findPeople": "Find people to follow",
       "backToTop": "Back to top"
     },
-    "review": {
-      "title": "Your post is waiting for review",
-      "body": "Only you can see it until a moderator checks it, usually within a few hours. We’ll let you know when it’s live."
-    },
     "removedInline": {
       "title": "Your post was removed",
       "body": "It broke the StudiPod rules, so only you can see this.",

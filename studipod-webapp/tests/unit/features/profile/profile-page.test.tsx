@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as CollectionsModule from '@/features/feed/api/collections';
+import type { CollectionsApi } from '@/features/feed/api/collections-contract';
+import { createSampleCollectionsApi } from '@/features/feed/api/sample-collections-api';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { ProfilePage } from '@/features/profile/components/profile-page';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
@@ -17,6 +20,13 @@ vi.mock('@/components/ui/toast', () => ({
     info: (content: unknown) => notifyInfo(content),
     dismiss: vi.fn(),
   },
+}));
+
+// A fresh sample collections store for each test.
+const collections = vi.hoisted(() => ({ api: null as CollectionsApi | null }));
+vi.mock('@/features/feed/api/collections', async (importOriginal) => ({
+  ...(await importOriginal<typeof CollectionsModule>()),
+  getCollectionsApi: () => collections.api!,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -38,6 +48,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_AUTH_MOCK', 'true');
+  collections.api = createSampleCollectionsApi();
   useSettingsStore.getState().reset();
   notifySuccess.mockClear();
   notifyInfo.mockClear();
@@ -99,10 +110,22 @@ describe('Account (your profile)', () => {
     expect(within(panel).getByText('Similar level to me')).toBeTruthy();
   });
 
-  it('shows the sample collections, with New only where the API makes them', () => {
+  it('shows your sample collections with New, which makes one from your posts', async () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'Open the Reels collection' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'New collection' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Open the Reels collection' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New collection' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New collection' });
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Mock orals' } });
+    fireEvent.click((await within(dialog).findAllByRole('checkbox'))[0]!);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    expect(
+      await screen.findByRole('link', { name: 'Open the Mock orals collection' }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(notifySuccess).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Collection created' }),
+      ),
+    );
     expect(notifyInfo).not.toHaveBeenCalled();
   });
 });

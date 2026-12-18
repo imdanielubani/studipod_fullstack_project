@@ -93,7 +93,7 @@ export type FeedComment = {
 };
 
 /** Moderation state of your own post. */
-export type PostStatus = 'live' | 'inReview' | 'hidden' | 'removed';
+export type PostStatus = 'live' | 'hidden' | 'removed';
 
 export type FeedPost = {
   id: string;

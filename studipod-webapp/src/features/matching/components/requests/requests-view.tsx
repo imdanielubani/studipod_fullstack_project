@@ -215,6 +215,7 @@ export function RequestsView({
                     labelOf={(action) => t(`menu.${action}`)}
                     onAction={(action) => onReceivedAction(request, action)}
                     triggerData={{ 'data-request-actions': request.id }}
+                    profileId={request.candidate.id}
                   />
                 </div>
               </li>
@@ -267,6 +268,7 @@ export function RequestsView({
                     labelOf={(action) => t(`menu.${action}`)}
                     onAction={(action) => onSentAction(request, action)}
                     triggerData={{ 'data-request-actions': request.id }}
+                    profileId={request.candidate.id}
                   />
                 </div>
               </li>

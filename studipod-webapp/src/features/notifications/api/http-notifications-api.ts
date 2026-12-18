@@ -13,6 +13,7 @@ import {
   type NotificationsApi,
   type NotificationsPage,
   type NotificationView,
+  type PreferenceGroup,
 } from './contract';
 
 /** Notifications routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
@@ -52,15 +53,26 @@ export const notificationsPageSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<NotificationsPage>;
 
+const isKnownGroup = (group: string): group is PreferenceGroup =>
+  (PREFERENCE_GROUPS as readonly string[]).includes(group);
+
 export const preferencesSchema = z.object({
-  groups: z.array(
-    z.object({
-      group: z.enum(PREFERENCE_GROUPS),
-      email: z.boolean(),
-      push: z.boolean(),
-      canChange: z.boolean(),
-    }),
-  ),
+  // A group this app doesn't know yet (the API added one) is left out, not an error.
+  groups: z
+    .array(
+      z.object({
+        group: z.string(),
+        email: z.boolean(),
+        push: z.boolean(),
+        canChange: z.boolean(),
+      }),
+    )
+    .transform((groups) =>
+      groups.flatMap((entry) => {
+        const { group } = entry;
+        return isKnownGroup(group) ? [{ ...entry, group }] : [];
+      }),
+    ),
   quietHours: z.object({ start: clock, end: clock }).nullable(),
   push: z.object({ isAvailable: z.boolean(), publicKey: z.string().min(1).nullable() }),
 }) satisfies z.ZodType<NotificationPreferences>;

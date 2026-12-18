@@ -36,10 +36,9 @@ const TABLET_UP = '(min-width: 768px)';
 
 /**
  * Settings › Notifications (design "Notification settings", 17 Dec 2026): the three channels,
- * then in-app, email and push for each kind of notification, then quiet hours. Push and quiet
- * hours save to the account, and so does push for Feed activity; the other choices for each
- * kind of notification are kept on this screen for now. Phones list each kind, and each opens
- * its own page (`?row=`).
+ * then in-app, email and push for each kind of notification, then quiet hours. Push, quiet
+ * hours and each kind's email and push save to the account (in-app is always on). Phones list
+ * each kind, and each opens its own page (`?row=`).
  */
 export function NotificationPreferences({ preview }: { preview: SettingsPreview }) {
   const t = useTranslations('Notifications.Preferences');
@@ -52,8 +51,8 @@ export function NotificationPreferences({ preview }: { preview: SettingsPreview 
   const email = useSessionStore((state) => state.session?.candidate.email ?? '');
   const startRows = useNotificationRows((state) => state.startFor);
   useEffect(() => {
-    if (query.data) startRows(email || 'guest', query.data);
-  }, [query.data, email, startRows]);
+    startRows(email || 'guest');
+  }, [email, startRows]);
 
   // A subscription this browser already has goes to the API again (it may have been renewed).
   const isPushOn = push.state === 'on';

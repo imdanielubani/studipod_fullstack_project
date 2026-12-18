@@ -43,9 +43,6 @@
     "pause": "Pause video",
     "mute": "Mute",
     "unmute": "Turn sound on",
-    "inReview": "Waiting for review",
-    "onlyYou": "Only you for now",
-    "inReviewBody": "Only you can see this post until it has been checked. This usually takes a few minutes.",
     "removed": "This post was removed",
     "removedBody": "It goes against the community guidelines, so nobody else can see it."
   },

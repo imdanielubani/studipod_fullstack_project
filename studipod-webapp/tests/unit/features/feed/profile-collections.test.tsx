@@ -9,10 +9,13 @@ import type { ApiPerson, ApiPost, FeedApi } from '@/features/feed/api';
 import type * as CollectionsModule from '@/features/feed/api/collections';
 import type { CollectionsApi } from '@/features/feed/api/collections-contract';
 import { createMockCollectionsApi } from '@/features/feed/api/mock-collections-api';
+import { createSampleCollectionsApi } from '@/features/feed/api/sample-collections-api';
 import { messages } from '@/i18n/messages';
 import { ApiError, isApiError } from '@/lib/api/api-error';
 
-// Collections with the API: the Feed and collections calls go to these fakes.
+// Collections with the API: the Feed and collections calls go to these fakes. `live.on`
+// false runs them on the sample (the in-memory store over your own sample posts).
+const live = vi.hoisted(() => ({ on: true }));
 const feed = { personPosts: vi.fn() };
 const holder: { api: CollectionsApi | null } = { api: null };
 const push = vi.fn();
@@ -23,8 +26,8 @@ vi.mock('@/features/feed/api', async (importOriginal) => {
   const actual = await importOriginal<typeof FeedApiModule>();
   return {
     ...actual,
-    isFeedLive: () => true,
-    feedSource: () => 'http',
+    isFeedLive: () => live.on,
+    feedSource: () => (live.on ? 'http' : 'sample'),
     getFeedApi: () => feed as unknown as FeedApi,
   };
 });
@@ -56,6 +59,8 @@ const { collectionProblem, titleProblem } =
   await import('@/features/feed/components/profile/collection-errors');
 const { toCollection } = await import('@/features/feed/hooks/use-collection-queries');
 const { useFeedCache } = await import('@/features/feed/lib/feed-cache');
+const { useFeedStore } = await import('@/features/feed/lib/feed-store');
+const { postsBy } = await import('@/features/feed/lib/sample-feed');
 
 const ME = 'u-me';
 const CHIDI = 'u-chidi';
@@ -118,7 +123,7 @@ function post(id: string, author: ApiPerson, overrides: Partial<ApiPost> = {}): 
 }
 
 const MINE = [post('m1', MY_SELF), post('m2', MY_SELF), post('m3', MY_SELF)];
-const HELD = post('m4', MY_SELF, { status: 'inReview' });
+const HELD = post('m4', MY_SELF, { status: 'hidden' });
 const THEIRS = [post('c1', CHIDI_PERSON), post('c2', CHIDI_PERSON, { status: 'hidden' })];
 
 function freshApi(): CollectionsApi {
@@ -155,6 +160,7 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
 }
 
 beforeEach(() => {
+  live.on = true;
   holder.api = freshApi();
   feed.personPosts.mockReset();
   feed.personPosts.mockResolvedValue({ items: MINE, nextCursor: null });
@@ -354,5 +360,81 @@ describe('a collection page', () => {
   it('says a gone or hidden collection isn’t available', async () => {
     renderWith(<LiveCollectionPage personId={CHIDI} collectionId="col-hidden" />);
     expect(await screen.findByText('This collection isn’t available')).toBeTruthy();
+  });
+});
+
+describe('collections on the sample', () => {
+  const myPosts = () => postsBy('me');
+
+  beforeEach(() => {
+    live.on = false;
+    holder.api = createSampleCollectionsApi();
+  });
+
+  it('starts with your Reels and subjects, and makes, edits and deletes like the API', async () => {
+    const api = createSampleCollectionsApi();
+    const titles = (await api.mine()).items.map((item) => item.title);
+    expect(titles[0]).toBe('Reels');
+    expect(titles.length).toBeGreaterThan(1);
+
+    const [first, second] = myPosts();
+    const made = await api.create({ title: 'Mock orals', postIds: [second!.id, first!.id] });
+    expect(made).toMatchObject({ title: 'Mock orals', isMine: true, postCount: 2 });
+    expect(made.postIds).toEqual([second!.id, first!.id]);
+    expect(await codeOf(api.create({ title: 'reels', postIds: [] }))).toBe(
+      'feed.collection_name_taken',
+    );
+    // Someone else's sample post can't go in.
+    const theirs = postsBy('chidi-okafor')[0]!;
+    expect(await codeOf(api.create({ title: 'Theirs', postIds: [theirs.id] }))).toBe(
+      'VALIDATION_FAILED',
+    );
+
+    await api.update(made.id, { title: 'Orals' });
+    await api.remove('reels');
+    expect((await api.mine()).items.map((item) => item.title)).toContain('Orals');
+    expect((await api.mine()).items.map((item) => item.id)).not.toContain('reels');
+  });
+
+  it('leaves a post you delete out of your collections', async () => {
+    const api = createSampleCollectionsApi();
+    const post = myPosts()[0]!;
+    const made = await api.create({ title: 'One post', postIds: [post.id] });
+    useFeedStore.setState({ deleted: { ...useFeedStore.getState().deleted, [post.id]: true } });
+    expect((await api.collection(made.id)).collection.postCount).toBe(0);
+    useFeedStore.setState({ deleted: {} });
+  });
+
+  it('shows New on your row and makes a collection from your sample posts', async () => {
+    renderWith(<LiveCollectionsRow personId="me" />);
+    expect(await screen.findByRole('link', { name: 'Open the Reels collection' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'New collection' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New collection' });
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Mock orals' } });
+    const tiles = await within(dialog).findAllByRole('checkbox');
+    // Your posts made this visit, then your older ones.
+    const own = new Set([...useFeedStore.getState().myPosts, ...myPosts()].map((post) => post.id));
+    expect(tiles.length).toBe(own.size);
+    fireEvent.click(tiles[0]!);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+    expect(
+      await screen.findByRole('link', { name: 'Open the Mock orals collection' }),
+    ).toBeTruthy();
+    expect(feed.personPosts).not.toHaveBeenCalled();
+  });
+
+  it('opens your sample collection with Edit and Delete', async () => {
+    renderWith(<LiveCollectionPage personId="me" collectionId="reels" />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reels' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const editor = await screen.findByRole('dialog', { name: 'Edit collection' });
+    expect((within(editor).getByLabelText('Name') as HTMLInputElement).value).toBe('Reels');
+    fireEvent.click(within(editor).getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Delete “Reels”?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/profile'));
+    expect((await holder.api!.mine()).items.map((item) => item.id)).not.toContain('reels');
   });
 });

@@ -2,6 +2,8 @@ import type { Route } from 'next';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { create } from 'zustand';
 
+import type { IntentHandlers } from '../hooks/use-prefetch-on-intent';
+
 import { SHELL_ROUTES } from './navigation';
 
 export type PhonePageHeader = {
@@ -14,6 +16,8 @@ export type PhonePageHeader = {
   trailing?: ReactNode;
   /** Makes the title a button (a group chat's name opens Group info). */
   onTitleClick?: () => void;
+  /** Starts loading what the title button opens when it is touched or focused. */
+  titleIntent?: IntentHandlers;
 };
 
 /**
@@ -91,11 +95,12 @@ export function usePhonePageHeader({
   hasTabBar,
   trailing,
   onTitleClick,
+  titleIntent,
 }: PhonePageHeader): void {
   useLayoutEffect(() => {
     usePageHeaderStore.setState({
-      header: { title, backHref, hasTabBar, trailing, onTitleClick },
+      header: { title, backHref, hasTabBar, trailing, onTitleClick, titleIntent },
     });
-  }, [title, backHref, hasTabBar, trailing, onTitleClick]);
+  }, [title, backHref, hasTabBar, trailing, onTitleClick, titleIntent]);
   useLayoutEffect(() => () => usePageHeaderStore.setState({ header: null }), []);
 }

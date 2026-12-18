@@ -104,6 +104,8 @@ export const PREFERENCE_GROUPS = [
   'updates',
   /** Likes, comments and replies on your posts, reels and comments (in-app and push). */
   'feed',
+  /** Video minutes, plan changes, receipts and failed payments (once billing exists). */
+  'billing',
 ] as const;
 export type PreferenceGroup = (typeof PREFERENCE_GROUPS)[number];
 
@@ -111,7 +113,7 @@ export type GroupPreference = {
   group: PreferenceGroup;
   email: boolean;
   push: boolean;
-  /** False for messages that are always sent (account). */
+  /** False for messages that are always sent (account). In-app is always on for every group. */
   canChange: boolean;
 };
 
