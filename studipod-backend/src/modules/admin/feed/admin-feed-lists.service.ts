@@ -94,9 +94,9 @@ export class AdminFeedListsService {
     private readonly files: AdminFeedMediaService,
   ) {}
 
-  /** Feed in the sidebar: everything with reports waiting. */
+  /** Feed in the sidebar: everything with reports waiting, profile collections included. */
   async waiting(): Promise<number> {
-    const [content, comments, photos] = await Promise.all([
+    const [content, comments, photos, collections] = await Promise.all([
       this.prisma.feedPost.count({
         where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
       }),
@@ -106,8 +106,11 @@ export class AdminFeedListsService {
       this.prisma.feedPhoto.count({
         where: { kind: 'PHOTO', status: 'LIVE', reports: { some: OPEN_REPORT } },
       }),
+      this.prisma.feedCollection.count({
+        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
+      }),
     ]);
-    return content + comments + photos;
+    return content + comments + photos + collections;
   }
 
   async filters(): Promise<FeedFilters> {
@@ -395,6 +398,7 @@ export class AdminFeedListsService {
       reels: { area: 'REELS' },
       comments: { area: 'COMMENTS' },
       photos: { area: 'PHOTOS' },
+      collections: { area: 'COLLECTIONS' },
       access: { area: 'ACCESS' },
     };
     const kept = { createdAt: { gte: daysAgo(RULES.activityDays, now) } };
@@ -481,13 +485,13 @@ export class AdminFeedListsService {
 
 const PERSON_NAME = { select: { firstName: true, lastName: true } } as const;
 
-function paging(query: { page?: number; pageSize?: number }) {
+export function paging(query: { page?: number; pageSize?: number }) {
   const page = query.page ?? 1;
   const pageSize = query.pageSize ?? RULES.defaultPageSize;
   return { page, pageSize, skip: (page - 1) * pageSize };
 }
 
-async function countTabs<K extends string>(
+export async function countTabs<K extends string>(
   keys: readonly K[],
   count: (key: K) => Promise<number>,
 ): Promise<Record<K, number>> {
@@ -502,7 +506,7 @@ export const daysAgo = (days: number, now: Date) => new Date(now.getTime() - day
 const daysAhead = (days: number, now: Date) => new Date(now.getTime() + days * RULES.dayMs);
 
 /** Live, with an open report more than 4 hours old. */
-function overdueWhere(now: Date) {
+export function overdueWhere(now: Date) {
   return {
     status: 'LIVE' as const,
     reports: {

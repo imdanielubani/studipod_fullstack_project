@@ -6,6 +6,8 @@ import {
   RetryableDeliveryError,
   type NotificationDispatcher,
 } from '../../modules/notifications/notification-dispatcher.service';
+import type { GroupDigestService } from '../../modules/notifications/group-digest.service';
+import type { NotificationPreferencesService } from '../../modules/notifications/notification-preferences.service';
 import type { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
 import type { NotificationsService } from '../../modules/notifications/notifications.service';
 import type { ScheduledNoticesService } from '../../modules/notifications/scheduled-notices.service';
@@ -17,7 +19,7 @@ import { NotificationsProcessor, type ProcessedJob } from './notifications.proce
 
 const STARTS_AT = '2026-12-20T18:00:00.000Z';
 
-function setup(session: unknown = null) {
+function setup(session: unknown = null, remindersOff: readonly string[] = []) {
   const dispatcher = {
     deliver: jest.fn(() => Promise.resolve({ status: 'delivered', deliveryId: 'd1' })),
   };
@@ -47,6 +49,7 @@ function setup(session: unknown = null) {
     notificationDelivery: { deleteMany: jest.fn(() => Promise.resolve({ count: 3 })) },
     notification: { deleteMany: jest.fn(() => Promise.resolve({ count: 2 })) },
   };
+  const groupDigests = { send: jest.fn(() => Promise.resolve({ status: 'sent', updates: 2 })) };
   const processor = new NotificationsProcessor(
     prisma as unknown as PrismaService,
     dispatcher as unknown as NotificationDispatcher,
@@ -60,9 +63,14 @@ function setup(session: unknown = null) {
     announcements as unknown as AnnouncementSender,
     eventNotices as unknown as EventNotifications,
     scheduledNotices as unknown as ScheduledNoticesService,
+    {
+      forDelivery: () => Promise.resolve({ remindersOff }),
+    } as unknown as NotificationPreferencesService,
+    groupDigests as unknown as GroupDigestService,
   );
   return {
     processor,
+    groupDigests,
     dispatcher,
     notifications,
     producer,
@@ -199,6 +207,45 @@ describe('NotificationsProcessor', () => {
       userId: 'u1',
       ref: { sessionId: 's1' },
     });
+  });
+
+  it('sends only the reminders this person kept in Settings › Notifications', async () => {
+    const booked = {
+      status: 'CONFIRMED',
+      startsAt: new Date(STARTS_AT),
+      participants: [{ response: 'ACCEPTED', leftAt: null }],
+    };
+    const { processor, notifications } = setup(booked, ['first', 'roomOpen']);
+    const run = (name: string, which?: 'first' | 'second') =>
+      processor.process({
+        name,
+        data: { sessionId: 's1', userId: 'u1', startsAt: STARTS_AT, ...(which ? { which } : {}) },
+        attemptsMade: 0,
+        opts: {},
+        updateData: jest.fn(),
+      });
+    await expect(run('session-reminder', 'first')).resolves.toEqual({ status: 'turned-off' });
+    await expect(run('room-open')).resolves.toEqual({ status: 'turned-off' });
+    await expect(run('session-reminder', 'second')).resolves.toEqual({ status: 'queued' });
+    expect(notifications.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a queued study group digest up to the run that queued it', async () => {
+    const { processor, groupDigests } = setup();
+    await expect(
+      processor.process({
+        name: 'group-digest',
+        data: { userId: 'u1', until: '2026-12-21T07:05:00.000Z', period: 'daily' },
+        attemptsMade: 0,
+        opts: {},
+        updateData: jest.fn(),
+      }),
+    ).resolves.toEqual({ status: 'sent', updates: 2 });
+    expect(groupDigests.send).toHaveBeenCalledWith(
+      'u1',
+      new Date('2026-12-21T07:05:00.000Z'),
+      'daily',
+    );
   });
 
   it('skips a reminder for a session that moved or was cancelled', async () => {

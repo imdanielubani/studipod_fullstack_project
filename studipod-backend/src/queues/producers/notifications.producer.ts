@@ -22,11 +22,13 @@ import {
   announcementStartJobId,
   messageEmailJobId,
   dataExportJobId,
+  groupDigestJobId,
   reminderJobId,
   type AnnouncementJob,
   type AnnouncementStartJob,
   type DataExportJob,
   type DeliverJob,
+  type GroupDigestJob,
   type MessageEmailJob,
   type PartnerWaitingJob,
   type RoomOpenJob,
@@ -101,6 +103,14 @@ export class NotificationsProducer {
       ...ONE_OFF_JOB_OPTIONS,
       delay: Math.max(0, at.getTime() - now.getTime()),
       jobId: reminderJobId('partner-waiting', job.sessionId, job.userId),
+    });
+  }
+
+  /** One person's study group digest email now (one job per person and run). */
+  groupDigest(job: GroupDigestJob): Promise<boolean> {
+    return this.add(NOTIFICATION_JOBS.groupDigest, job, {
+      ...ONE_OFF_JOB_OPTIONS,
+      jobId: groupDigestJobId(job),
     });
   }
 

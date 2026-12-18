@@ -43,7 +43,15 @@ export type EmailBlock =
   | { readonly type: 'button'; readonly label: string; readonly href: string }
   | { readonly type: 'details'; readonly rows: readonly (readonly [string, string])[] }
   | { readonly type: 'notice'; readonly title: string; readonly text: string }
-  | { readonly type: 'quote'; readonly text: string };
+  | { readonly type: 'quote'; readonly text: string }
+  /** One entry of a digest: what it is about, what happened and a link to it. */
+  | {
+      readonly type: 'update';
+      readonly title: string;
+      readonly text: string;
+      readonly href: string;
+      readonly linkLabel: string;
+    };
 
 /** The words of one email, after placeholders are filled in. */
 export interface EmailDocument {
@@ -189,6 +197,8 @@ function BlockView({ block, accent }: { readonly block: EmailBlock; readonly acc
       return <Notice title={block.title} text={block.text} />;
     case 'quote':
       return <Quote text={block.text} accent={accent} />;
+    case 'update':
+      return <Update block={block} accent={accent} />;
   }
 }
 
@@ -334,6 +344,44 @@ function Notice({ title, text }: { readonly title: string; readonly text: string
         {title ? <strong>{title} </strong> : null}
         {text}
       </Text>
+    </Section>
+  );
+}
+
+/** One digest entry: a bold title, what happened and a link to open it. */
+function Update({
+  block,
+  accent,
+}: {
+  readonly block: Extract<EmailBlock, { type: 'update' }>;
+  readonly accent: string;
+}) {
+  return (
+    <Section
+      style={{
+        backgroundColor: C.muted,
+        border: `1px solid ${C.border}`,
+        borderRadius: '12px',
+        padding: '14px 18px',
+        margin: '0 0 12px',
+      }}
+    >
+      <Text style={{ margin: 0, color: C.textPrimary, fontSize: '15px', lineHeight: '22px' }}>
+        <strong>{block.title}</strong>
+      </Text>
+      <Text
+        style={{
+          margin: '4px 0 8px',
+          color: C.textSecondary,
+          fontSize: '14px',
+          lineHeight: '22px',
+        }}
+      >
+        {block.text}
+      </Text>
+      <Link href={block.href} style={{ color: accent, fontSize: '14px', fontWeight: 600 }}>
+        {block.linkLabel}
+      </Link>
     </Section>
   );
 }
@@ -511,6 +559,9 @@ export function documentText(brand: EmailBrand, document: EmailDocument): string
         break;
       case 'quote':
         parts.push(`“${block.text}”`);
+        break;
+      case 'update':
+        parts.push(`${block.title}\n${block.text}\n${block.linkLabel}: ${block.href}`);
         break;
     }
   }

@@ -94,10 +94,48 @@ export const FEED_NOTIFICATIONS: readonly CatalogueEntry[] = [
     isAlwaysOn: true,
     name: 'Feed report reviewed',
     sentWhen:
-      'An administrator decides on a post, reel, comment or photo you reported. Never says who decided.',
+      'An administrator decides on a post, reel, comment, photo or collection you reported. Never says who decided.',
     emailTemplate: null,
     defaults: inApp('We reviewed your report', 'Thanks for telling us. {{feedOutcome}}'),
     fallbackBody: 'Thanks for telling us.',
+  },
+  {
+    key: 'feed.collection-removed',
+    group: 'account',
+    channels: ['inApp', 'email'],
+    isAlwaysOn: true,
+    name: 'Collection removed',
+    sentWhen:
+      'An administrator removes one of your profile collections, on its own or after reports. Says why.',
+    emailTemplate: 'candidate.feed-collection-removed',
+    defaults: inApp(
+      'Your collection was removed',
+      'Nobody can see it now. The posts in it stay on your profile. Reason: {{feedReason}}',
+    ),
+    fallbackBody: 'The posts in it stay on your profile.',
+  },
+  {
+    key: 'feed.collection-renamed',
+    group: 'account',
+    channels: ['inApp'],
+    isAlwaysOn: true,
+    name: 'Collection renamed',
+    sentWhen:
+      'An administrator gives one of your profile collections a new name after reports. Says why.',
+    emailTemplate: null,
+    defaults: inApp('We renamed your collection', 'Reason: {{feedReason}}'),
+    fallbackBody: 'Open your profile to see its new name.',
+  },
+  {
+    key: 'feed.collection-restored',
+    group: 'account',
+    channels: ['inApp'],
+    isAlwaysOn: true,
+    name: 'Collection back',
+    sentWhen: 'An administrator restores one of your profile collections.',
+    emailTemplate: null,
+    defaults: inApp('Your collection is back', 'It’s on your profile again.'),
+    fallbackBody: 'It’s on your profile again.',
   },
   {
     key: 'feed.posting-paused',
@@ -134,7 +172,8 @@ export const FEED_NOTIFICATIONS: readonly CatalogueEntry[] = [
   },
 ];
 
-/** Feed notices open the feed. */
+/** Feed notices open the feed; notices about a collection open the candidate's profile. */
 export function feedHrefFor(key: string): string | null {
+  if (key.startsWith('feed.collection-')) return '/profile';
   return key.startsWith('feed.') ? '/feed' : null;
 }

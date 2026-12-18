@@ -34,6 +34,8 @@ import {
   type FeedChangeResult,
 } from './admin-feed-actions.service';
 import type { FeedChallengeView } from './admin-feed-challenges.service';
+import type { CollectionView } from './admin-feed-collection-views';
+import { AdminFeedCollectionsService, type CollectionPage } from './admin-feed-collections.service';
 import { AdminFeedConfirmService } from './admin-feed-confirm.service';
 import { AdminFeedItemsService } from './admin-feed-items.service';
 import {
@@ -51,6 +53,9 @@ import {
   AccessQueryDto,
   ActivityQueryDto,
   ChangePauseEndDto,
+  CollectionActionParams,
+  CollectionChangeDto,
+  CollectionsQueryDto,
   CommentActionParams,
   CommentsQueryDto,
   ContentActionParams,
@@ -70,6 +75,8 @@ import {
   FeedChallengeDoc,
   FeedChallengeWrapDoc,
   FeedChangeDoc,
+  FeedCollectionDoc,
+  FeedCollectionPageDoc,
   FeedCommentDoc,
   FeedCommentPageDoc,
   FeedContentDoc,
@@ -119,8 +126,9 @@ const actionOf = <T extends string>(param: string) =>
  * comments, photos and decisions need feed.act; pausing posting needs feed.posting_access.
  * Posts and reels go live as soon as they are shared. Removing a post, reel or comment,
  * every decision, pausing someone and changing when a pause ends need the emailed code. The
- * people who report something are never named. Reports about a person's profile go to
- * Moderation, not here.
+ * people who report something are never named. Profile collections are moderated here too,
+ * only after reports: removing one needs the emailed code. Reports about a person's profile
+ * go to Moderation, not here.
  */
 @ApiTags('Admin feed')
 @ApiBearerAuth('accessToken')
@@ -134,12 +142,13 @@ export class AdminFeedController {
     private readonly actions: AdminFeedActionsService,
     private readonly access: AdminFeedAccessService,
     private readonly codes: AdminFeedConfirmService,
+    private readonly collections: AdminFeedCollectionsService,
   ) {}
 
   @Get('summary')
   @view(
     'Feed summary',
-    'Live posts, reels, comments and photos with reports waiting: the sidebar count.',
+    'Live posts, reels, comments, photos and profile collections with reports waiting: the sidebar count.',
   )
   @ApiDataResponse(HttpStatus.OK, FeedSummaryDoc, 'The count.')
   async summary(): Promise<{ waiting: number }> {
@@ -367,6 +376,58 @@ export class AdminFeedController {
     );
   }
 
+  // ─── Profile collections ───────────────────────────────────────────────────────────────
+
+  @Get('collections')
+  @view(
+    'Profile collections',
+    'Newest first, 8 a page by default. Collections show on profiles at once; nothing is approved first. Tabs: all, reported (any reports), removed; `counts` gives each tab with the same search. q matches the title, the owner’s full name or the number (COLLECTION-42). `stats` are over every collection.',
+    E.validation,
+  )
+  @ApiDataResponse(HttpStatus.OK, FeedCollectionPageDoc, 'The page.')
+  collectionList(@Query() query: CollectionsQueryDto): Promise<CollectionPage> {
+    return this.collections.list(query);
+  }
+
+  @Get('collections/:id')
+  @ID
+  @view(
+    'A profile collection',
+    'With its owner, the posts and reels in it in the owner’s order (each opens at Feed › Posts or Reels), its reports (never who sent them) and history. Removed ones show here too.',
+    E.notFound,
+  )
+  @ApiDataResponse(HttpStatus.OK, FeedCollectionDoc, 'The collection.')
+  collection(@Param('id') id: string): Promise<CollectionView> {
+    return this.collections.item(id);
+  }
+
+  @Post('collections/:id/:action')
+  @ApiParam({ name: 'id', example: EXAMPLE_ID })
+  @ApiParam({ name: 'action', enum: ['dismiss', 'rename', 'remove', 'restore'] })
+  @change(
+    'feed.act',
+    'Change a profile collection',
+    'Each needs a reason. dismiss: ends the open reports and it stays up. rename: gives it the neutral `title` (needed, up to 40 characters) and ends the open reports; the owner is told in the app while it is live. remove (live → removed): emails a code and returns `{ challenge }`; once confirmed nobody sees it, not even its owner, who is told by email and in the app. restore (removed → live): the owner is told in the app. The people who reported it hear the outcome, never who decided.',
+    E.notFound,
+    E.invalidState,
+    E.alreadyDecided,
+  )
+  @ApiDataResponse(HttpStatus.OK, FeedChangeDoc, 'Done, or `{ challenge }` for remove.')
+  collectionAction(
+    @CurrentAdministrator() admin: Admin,
+    @Param() params: CollectionActionParams,
+    @Body() body: CollectionChangeDto,
+    @Req() request: FastifyRequest,
+  ): Promise<FeedChangeResponse> {
+    return this.collections.act(
+      admin,
+      params.id,
+      params.action,
+      { reason: body.reason, title: body.title },
+      requestContext(request),
+    );
+  }
+
   // ─── Posting access ────────────────────────────────────────────────────────────────────
 
   @Get('posting-access')
@@ -456,7 +517,7 @@ export class AdminFeedController {
   @ApiOperation({
     summary: 'Confirm with the code',
     description:
-      'Carries out the removal, decision, pause or new end date the code was sent for, if the administrator still holds the permission it needs. Only the administrator who asked can confirm. Too many wrong codes lock them out. Audited.',
+      'Carries out the removal (of a post, reel, comment or collection), decision, pause or new end date the code was sent for, if the administrator still holds the permission it needs. Only the administrator who asked can confirm. Too many wrong codes lock them out. Audited.',
   })
   @ApiErrorResponses(
     E.unauthenticated,

@@ -30,6 +30,8 @@ export const NOTIFICATION_JOBS = {
   scheduledNotices: 'scheduled-notices',
   /** Daily: new exams in the Exam directory, per home country. */
   examDirectory: 'exam-directory',
+  /** One person's daily or weekly study group digest email (queued by the hourly run). */
+  groupDigest: 'group-digest',
 } as const;
 export type NotificationJobName = (typeof NOTIFICATION_JOBS)[keyof typeof NOTIFICATION_JOBS];
 
@@ -86,6 +88,19 @@ export interface SessionFeedbackJob {
   readonly userId: string;
   readonly endsAt: string;
 }
+
+/** Study group updates held for this person up to `until` go in one email. */
+export interface GroupDigestJob {
+  readonly userId: string;
+  /** ISO time of the hourly run: updates held later wait for the next digest. */
+  readonly until: string;
+  /** Which digest it is, for the words ("today", "this week"). */
+  readonly period: 'daily' | 'weekly' | 'instant';
+}
+
+/** One digest per person and run. */
+export const groupDigestJobId = (job: GroupDigestJob): string =>
+  `${NOTIFICATION_JOBS.groupDigest}:${job.userId}:${new Date(job.until).getTime()}`;
 
 /** Only the request id: the worker reads everything else. */
 export interface DataExportJob {

@@ -10,6 +10,10 @@ import {
   type FeedChangeResult,
 } from './admin-feed-actions.service';
 import {
+  AdminFeedCollectionsService,
+  type CollectionCodePayload,
+} from './admin-feed-collections.service';
+import {
   AdminFeedChallengesService,
   type FeedChallengeView,
 } from './admin-feed-challenges.service';
@@ -29,6 +33,7 @@ export class AdminFeedConfirmService {
     private readonly challenges: AdminFeedChallengesService,
     private readonly actions: AdminFeedActionsService,
     private readonly access: AdminFeedAccessService,
+    private readonly collections: AdminFeedCollectionsService,
   ) {}
 
   /** Checks the code, then makes the change it was for. Permissions are checked again. */
@@ -43,7 +48,11 @@ export class AdminFeedConfirmService {
     if (challenge.purpose === 'PAUSE' || challenge.purpose === 'CHANGE_END') {
       return this.access.confirmed(admin, challenge.payload as unknown as AccessPayload, context);
     }
-    return this.actions.confirmed(admin, challenge.payload as unknown as CodePayload, context);
+    const payload = challenge.payload as unknown as CodePayload | CollectionCodePayload;
+    if (payload.kind === 'collection') {
+      return this.collections.confirmed(admin, payload, context);
+    }
+    return this.actions.confirmed(admin, payload, context);
   }
 
   resend(admin: AuthenticatedAdministrator, challengeId: string): Promise<FeedChallengeView> {

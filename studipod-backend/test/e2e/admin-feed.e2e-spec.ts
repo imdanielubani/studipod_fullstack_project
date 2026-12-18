@@ -735,3 +735,276 @@ describe('Posting access', () => {
     ).toEqual([{ id: FRCA, name: 'Final FRCA' }]);
   });
 });
+
+describe('Profile collections', () => {
+  interface CollectionItem {
+    id: string;
+    number: string;
+    title: string;
+    status: string;
+    postCount: number;
+    reports: number;
+    owner: { fullName: string; earlierReports: number };
+    report: { reason: string; notes: string[] } | null;
+    moderation: { by: string; reason: string } | null;
+    posts: { id: string; number: string; kind: string; status: string }[];
+    history: { title: string; detail: string }[];
+  }
+
+  async function collectionOf(owner: Person, title: string, postIds: string[], at = new Date()) {
+    return t.prisma.feedCollection.create({
+      data: {
+        ownerId: owner.id,
+        title,
+        createdAt: at,
+        posts: { create: postIds.map((postId, index) => ({ postId, position: index + 1 })) },
+      },
+    });
+  }
+
+  /** Reported through the webapp, as a candidate does it. */
+  async function reportCollection(reporter: Person, id: string, reason: string) {
+    const response = await call(
+      'POST',
+      '/feed/reports',
+      reporter.token,
+      { type: 'collection', id, reason, note: 'Please look' },
+      WEBAPP_ORIGIN,
+    );
+    expect(response.statusCode).toBe(204);
+  }
+
+  const item = async (id: string) =>
+    data<CollectionItem>(await call('GET', `/admin/feed/collections/${id}`, token));
+  const act = (id: string, action: string, body: object) =>
+    call('POST', `/admin/feed/collections/${id}/${action}`, token, body);
+
+  beforeEach(async () => {
+    await t.prisma.$executeRawUnsafe('ALTER SEQUENCE feed_collections_number_seq RESTART WITH 42');
+  });
+
+  it('lists collections with tabs, search, counts, stats and the sidebar count', async () => {
+    const first = await post(sarah, 'Cardiac notes');
+    const reel = await post(sarah, 'Viva reel', { kind: 'REEL' });
+    const reported = await collectionOf(sarah, 'Paper 2 answers', [first.id, reel.id]);
+    await collectionOf(tobi, 'Wins', [], new Date(Date.now() - 10 * DAY));
+    await reportCollection(amara, reported.id, 'liveExam');
+    await reportCollection(tobi, reported.id, 'liveExam');
+
+    const page = data<Page<CollectionItem>>(await call('GET', '/admin/feed/collections', token));
+    expect(page.counts).toEqual({ all: 2, reported: 1, removed: 0 });
+    expect(page.totalInArea).toBe(2);
+    expect(page.stats).toEqual({ thisWeek: 1, reported: 1, removed: 0, overdue: 0 });
+    expect(page.items[0]).toMatchObject({
+      number: 'COLLECTION-42',
+      title: 'Paper 2 answers',
+      status: 'reported',
+      postCount: 2,
+      reports: 2,
+      owner: { fullName: 'Sarah Kelly', earlierReports: 0 },
+      report: {
+        reason: 'Sharing questions from a live exam',
+        notes: ['Please look', 'Please look'],
+      },
+      posts: [],
+      history: [],
+    });
+
+    const search = async (query: string) =>
+      data<Page<CollectionItem>>(await call('GET', `/admin/feed/collections?${query}`, token));
+    expect((await search('q=paper')).items.map((row) => row.id)).toEqual([reported.id]);
+    expect((await search('q=tobi%20okonkwo')).items.map((row) => row.title)).toEqual(['Wins']);
+    expect((await search('q=COLLECTION-42')).total).toBe(1);
+    expect((await search('tab=reported')).total).toBe(1);
+    expect((await search('page=2&pageSize=1')).items).toHaveLength(1);
+    expect((await call('GET', '/admin/feed/collections?tab=held', token)).statusCode).toBe(400);
+
+    expect(data<{ waiting: number }>(await call('GET', '/admin/feed/summary', token))).toEqual({
+      waiting: 1,
+    });
+
+    const detail = await item(reported.id);
+    expect(detail.posts).toEqual([
+      expect.objectContaining({ id: first.id, number: 'POST-3121', kind: 'post', status: 'live' }),
+      expect.objectContaining({
+        id: reel.id,
+        number: 'REEL-3122',
+        kind: 'reel',
+      }),
+    ]);
+    expect(detail.history.map((line) => line.title)).toEqual([
+      'Collection made',
+      'Reported by 2 people',
+    ]);
+    // Reporters are never named.
+    expect(JSON.stringify(detail)).not.toContain('Amara');
+    expect((await call('GET', '/admin/feed/collections/nope', token)).statusCode).toBe(404);
+  });
+
+  it('needs feed.act to change a collection', async () => {
+    const collection = await collectionOf(sarah, 'Notes', []);
+    const viewer = await admin(VIEWER, 'Dorothy', 'Vaughan', [
+      await roleWith('feed-viewer', ['feed.view']),
+    ]);
+    expect((await call('GET', '/admin/feed/collections', viewer)).statusCode).toBe(200);
+    const rename = await call('POST', `/admin/feed/collections/${collection.id}/rename`, viewer, {
+      reason: 'Spam',
+      title: 'Other',
+    });
+    expect(rename.statusCode).toBe(403);
+  });
+
+  it('dismisses the reports: it stays up and the reporters hear back', async () => {
+    const collection = await collectionOf(sarah, 'Notes', [(await post(sarah, 'Notes')).id]);
+    await reportCollection(amara, collection.id, 'spam');
+    const done = await act(collection.id, 'dismiss', { reason: 'Not against the rules.' });
+    expect(done.statusCode).toBe(200);
+    expect(data<{ area: string; id: string }>(done)).toEqual({
+      area: 'collections',
+      id: collection.id,
+    });
+    expect((await item(collection.id)).status).toBe('live');
+    expect((await notices(amara)).map((notice) => notice.type)).toEqual(['feed.report-reviewed']);
+    expect(await notices(sarah)).toHaveLength(0);
+    const again = await act(collection.id, 'dismiss', { reason: 'Again' });
+    expect(again.statusCode).toBe(409);
+    expect(errorOf(again).code).toBe('feed.already_decided');
+  });
+
+  it('renames to a neutral title with a reason and tells the owner in the app', async () => {
+    const collection = await collectionOf(sarah, 'Paper 2 answers', [
+      (await post(sarah, 'Notes')).id,
+    ]);
+    await collectionOf(sarah, 'Wins', []);
+    await reportCollection(amara, collection.id, 'liveExam');
+
+    const missing = await act(collection.id, 'rename', { reason: 'Exam answers' });
+    expect(missing.statusCode).toBe(400);
+    expect(errorOf(missing).details?.[0]?.field).toBe('title');
+    const taken = await act(collection.id, 'rename', { reason: 'Exam answers', title: 'WINS' });
+    expect(taken.statusCode).toBe(409);
+    expect(errorOf(taken).code).toBe('feed.invalid_state');
+
+    const done = await act(collection.id, 'rename', {
+      reason: 'Names a live exam paper.',
+      title: '  Revision   notes ',
+    });
+    expect(done.statusCode).toBe(200);
+    const after = await item(collection.id);
+    expect(after).toMatchObject({ title: 'Revision notes', status: 'live' });
+    expect(after.history.at(-1)).toEqual(
+      expect.objectContaining({
+        title: 'Renamed by Grace Hopper',
+        detail: 'From “Paper 2 answers” to “Revision notes”. Names a live exam paper.',
+      }),
+    );
+    const owner = await inbox(sarah);
+    expect(owner[0]).toMatchObject({
+      type: 'feed.collection-renamed',
+      title: 'We renamed your collection',
+      body: 'Reason: Names a live exam paper.',
+      href: '/profile',
+    });
+    const reporter = await inbox(amara);
+    expect(reporter[0]?.body).toBe('Thanks for telling us. We gave it a new name.');
+    const [entry] = (await activity(token, '&tab=collections')).items;
+    expect(entry).toMatchObject({
+      action: 'Renamed collection',
+      target: 'COLLECTION-42',
+      person: 'Sarah Kelly',
+      told: 'in a notification',
+      link: { area: 'collections', id: collection.id },
+    });
+    // The owner sees the new name.
+    const mine = data<{ items: { title: string }[] }>(
+      await call('GET', '/feed/collections', sarah.token, undefined, WEBAPP_ORIGIN),
+    ).items;
+    expect(mine.map((row) => row.title)).toEqual(['Revision notes', 'Wins']);
+  });
+
+  it('removes only with the emailed code: gone for everyone, the owner emailed why', async () => {
+    const collection = await collectionOf(sarah, 'Paper 2 answers', [
+      (await post(sarah, 'Notes')).id,
+    ]);
+    await reportCollection(amara, collection.id, 'liveExam');
+    const asked = await act(collection.id, 'remove', { reason: 'Shares a live exam paper.' });
+    expect(
+      (await t.prisma.feedCollection.findUniqueOrThrow({ where: { id: collection.id } })).status,
+    ).toBe('LIVE');
+    const done = await confirm(token, asked);
+    expect(done.statusCode).toBe(200);
+    expect(data<{ area: string }>(done).area).toBe('collections');
+
+    const removed = await item(collection.id);
+    expect(removed).toMatchObject({
+      status: 'removed',
+      moderation: { by: 'Grace Hopper', reason: 'Shares a live exam paper.' },
+    });
+    for (const viewer of [sarah, amara]) {
+      const response = await call(
+        'GET',
+        `/feed/collections/${collection.id}`,
+        viewer.token,
+        undefined,
+        WEBAPP_ORIGIN,
+      );
+      expect(response.statusCode).toBe(404);
+    }
+    const email = await sendEmail(sarah, 'feed.collection-removed');
+    expect(email?.subject).toBe('We removed one of your collections');
+    expect(email?.text).toContain('Reason: Shares a live exam paper.');
+    expect((await inbox(sarah))[0]).toMatchObject({
+      type: 'feed.collection-removed',
+      title: 'Your collection was removed',
+    });
+    expect((await inbox(amara))[0]?.body).toBe(
+      'Thanks for telling us. We removed it from their profile.',
+    );
+    const [entry] = (await activity(token)).items;
+    expect(entry).toMatchObject({
+      action: 'Removed collection',
+      told: 'by email and in the app',
+      confirmedWithCode: true,
+    });
+    const tabs = data<Page<CollectionItem>>(await call('GET', '/admin/feed/collections', token));
+    expect(tabs.counts).toEqual({ all: 1, reported: 1, removed: 1 });
+    expect(data<{ waiting: number }>(await call('GET', '/admin/feed/summary', token)).waiting).toBe(
+      0,
+    );
+  });
+
+  it('restores a removed collection unless its name was used again', async () => {
+    const collection = await collectionOf(sarah, 'Notes', [(await post(sarah, 'Notes')).id]);
+    await t.prisma.feedCollection.update({
+      where: { id: collection.id },
+      data: { status: 'REMOVED' },
+    });
+    const notRemoved = await collectionOf(sarah, 'Wins', []);
+    expect((await act(notRemoved.id, 'restore', { reason: 'x' })).statusCode).toBe(409);
+
+    const reused = await collectionOf(sarah, 'notes', []);
+    const blocked = await act(collection.id, 'restore', { reason: 'Reviewed again.' });
+    expect(blocked.statusCode).toBe(409);
+    expect(errorOf(blocked).code).toBe('feed.invalid_state');
+    await t.prisma.feedCollection.delete({ where: { id: reused.id } });
+
+    const done = await act(collection.id, 'restore', { reason: 'Reviewed again.' });
+    expect(done.statusCode).toBe(200);
+    expect(await item(collection.id)).toMatchObject({ status: 'live', moderation: null });
+    expect((await inbox(sarah))[0]).toMatchObject({
+      type: 'feed.collection-restored',
+      title: 'Your collection is back',
+    });
+    expect(
+      (
+        await call(
+          'GET',
+          `/feed/collections/${collection.id}`,
+          sarah.token,
+          undefined,
+          WEBAPP_ORIGIN,
+        )
+      ).statusCode,
+    ).toBe(200);
+  });
+});

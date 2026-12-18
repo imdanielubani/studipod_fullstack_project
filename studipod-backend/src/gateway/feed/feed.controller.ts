@@ -63,6 +63,7 @@ import {
   type CommentLikeView,
   type CommentPageView,
 } from './feed-comments.service';
+import { FeedCollectionsService } from './feed-collections.service';
 import { FeedEngageService, type LikersPageView, type LikeStateView } from './feed-engage.service';
 import {
   FeedPeopleService,
@@ -104,6 +105,7 @@ export class FeedController {
     private readonly engage: FeedEngageService,
     private readonly comments: FeedCommentsService,
     private readonly people: FeedPeopleService,
+    private readonly collections: FeedCollectionsService,
   ) {}
 
   // ─── Reading ──────────────────────────────────────────────────────────────────────────
@@ -591,9 +593,9 @@ export class FeedController {
   @Post('reports')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: 'Report a post, reel or comment',
+    summary: 'Report a post, reel, comment or collection',
     description:
-      'Goes to admin Feed. The author is never told who reported it. Reporting the same thing again keeps the first report.',
+      'Goes to admin Feed. The author is never told who reported it. Reporting the same thing again keeps the first report. A collection is reported for its title; only someone else’s collection the candidate can open.',
   })
   @ApiNoContentResponse({ description: 'Reported.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.notAllowed, E.rateLimited)
@@ -601,6 +603,10 @@ export class FeedController {
     @CurrentCandidate() candidate: Candidate,
     @Body() body: FeedReportDto,
   ): Promise<void> {
+    if (body.type === 'collection') {
+      await this.collections.report(candidate.id, body.id, body.reason, body.note);
+      return;
+    }
     await this.engage.report(
       candidate.id,
       { type: body.type, id: body.id },

@@ -414,6 +414,9 @@ describe('OpenAPI document', () => {
       ['admin/feed/photos/{id}', 'get', '404'],
       ['admin/feed/photos/{id}/decision', 'post', '200'],
       ['admin/feed/photos/{id}/{action}', 'post', '409'],
+      ['admin/feed/collections', 'get', '200'],
+      ['admin/feed/collections/{id}', 'get', '404'],
+      ['admin/feed/collections/{id}/{action}', 'post', '409'],
       ['admin/feed/posting-access', 'get', '200'],
       ['admin/feed/posting-access', 'post', '200'],
       ['admin/feed/posting-access/{id}/end-date', 'post', '409'],
@@ -441,7 +444,24 @@ describe('OpenAPI document', () => {
         'FeedActivityPageDoc',
         'FeedChallengeWrapDoc',
         'FeedChangeDoc',
+        'FeedCollectionPageDoc',
+        'FeedCollectionDoc',
       ]),
     );
+    // Collections: remove, rename, dismiss and restore, with a reason and a title to rename.
+    const collectionAction = op('admin/feed/collections/{id}/{action}', 'post') as Op & {
+      parameters?: { name: string; schema?: { enum?: string[] } }[];
+      responses: Record<string, unknown>;
+    };
+    expect(
+      collectionAction.parameters?.find((parameter) => parameter.name === 'action')?.schema?.enum,
+    ).toEqual(['dismiss', 'rename', 'remove', 'restore']);
+    expect(Object.keys(collectionAction.responses)).toEqual(
+      expect.arrayContaining(['200', '400', '404', '409']),
+    );
+    expect(JSON.stringify(document.components?.schemas?.CollectionChangeDto)).toContain('title');
+    // Candidates report collections at the same endpoint as posts and comments.
+    const reportType = JSON.stringify(document.components?.schemas?.FeedReportDto);
+    expect(reportType).toContain('collection');
   });
 });

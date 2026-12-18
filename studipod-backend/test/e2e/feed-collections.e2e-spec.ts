@@ -384,4 +384,108 @@ describe('Feed collections', () => {
     // The posts stay.
     expect((await call('GET', `/feed/posts/${one}`, amara.token)).statusCode).toBe(200);
   });
+
+  it('lets candidates report someone else’s collection, once, for a reason that fits a title', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const kwame = await candidate('Kwame', 'Mensah');
+    const collection = await created(amara, 'Paper 2 answers', [await post(amara)]);
+    const report = (person: Person, body: object) =>
+      call('POST', '/feed/reports', person.token, {
+        type: 'collection',
+        id: collection.id,
+        ...body,
+      });
+
+    const first = await report(kwame, { reason: 'liveExam', note: '  Live paper. ' });
+    expect(first.statusCode).toBe(204);
+    // Reporting again keeps the first report.
+    expect((await report(kwame, { reason: 'spam' })).statusCode).toBe(204);
+    const rows = await t.prisma.feedReport.findMany({ where: { collectionId: collection.id } });
+    expect(rows).toEqual([
+      expect.objectContaining({
+        targetType: 'COLLECTION',
+        reporterId: kwame.id,
+        reason: 'Sharing questions from a live exam',
+        note: 'Live paper.',
+        resolvedAt: null,
+      }),
+    ]);
+
+    const wrongReason = await report(kwame, { reason: 'falseInfo' });
+    expect(wrongReason.statusCode).toBe(400);
+    expect(errorOf(wrongReason).details?.[0]?.field).toBe('reason');
+
+    const own = await report(amara, { reason: 'spam' });
+    expect(own.statusCode).toBe(403);
+    expect(errorOf(own).code).toBe('feed.not_allowed');
+
+    const unknown = await call('POST', '/feed/reports', kwame.token, {
+      type: 'collection',
+      id: UNKNOWN,
+      reason: 'spam',
+    });
+    expect(unknown.statusCode).toBe(404);
+  });
+
+  it('can’t report a collection across a block or with nothing the reporter may see', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const kwame = await candidate('Kwame', 'Mensah');
+    const chidi = await candidate('Chidi', 'Okafor');
+    const open = await created(amara, 'Notes', [await post(amara)]);
+    const partnersOnly = await created(amara, 'Partners', [
+      await post(amara, { audience: 'PARTNERS' }),
+    ]);
+    await t.prisma.userBlock.create({
+      data: { blockerId: amara.id, blockedId: chidi.id, source: 'PROFILE' },
+    });
+    for (const [person, id] of [
+      [chidi, open.id],
+      [kwame, partnersOnly.id],
+    ] as const) {
+      const response = await call('POST', '/feed/reports', person.token, {
+        type: 'collection',
+        id,
+        reason: 'spam',
+      });
+      expect(response.statusCode).toBe(404);
+      expect(errorOf(response).code).toBe('feed.not_found');
+    }
+  });
+
+  it('hides a removed collection from everyone, its owner too, and frees its name', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const kwame = await candidate('Kwame', 'Mensah');
+    const removed = await created(amara, 'Notes', [await post(amara)]);
+    const kept = await created(amara, 'Wins', [await post(amara)]);
+    await t.prisma.feedCollection.update({
+      where: { id: removed.id },
+      data: { status: 'REMOVED' },
+    });
+
+    expect((await listOf(amara, amara)).map((item) => item.id)).toEqual([kept.id]);
+    expect((await listOf(kwame, amara)).map((item) => item.id)).toEqual([kept.id]);
+    expect(
+      data<{ items: Collection[] }>(await call('GET', '/feed/collections', amara.token)).items.map(
+        (item) => item.id,
+      ),
+    ).toEqual([kept.id]);
+    for (const response of [
+      await call('GET', `/feed/collections/${removed.id}`, amara.token),
+      await call('GET', `/feed/collections/${removed.id}`, kwame.token),
+      await call('PATCH', `/feed/collections/${removed.id}`, amara.token, { title: 'Back' }),
+      await call('DELETE', `/feed/collections/${removed.id}`, amara.token),
+      await call('POST', '/feed/reports', kwame.token, {
+        type: 'collection',
+        id: removed.id,
+        reason: 'spam',
+      }),
+    ]) {
+      expect(response.statusCode).toBe(404);
+      expect(errorOf(response).code).toBe('feed.not_found');
+    }
+
+    // A removed collection doesn't hold its name or count towards the 20.
+    const again = await created(amara, 'notes', []);
+    expect(again.title).toBe('notes');
+  });
 });

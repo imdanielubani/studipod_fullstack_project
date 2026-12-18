@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -18,6 +19,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  GROUP_DIGESTS,
+  REMINDER_SLOTS,
+  type GroupDigest,
+} from '../../../modules/notifications/notification-choices';
 import {
   NOTIFICATION_GROUPS,
   NOTIFICATION_RULES as RULES,
@@ -114,6 +120,30 @@ export class UpdatePreferencesDto {
   @ValidateNested()
   @Type(() => QuietHoursDto)
   quietHours?: QuietHoursDto | null;
+
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [1440, 10],
+    description:
+      'Minutes before a booked session to get a reminder, each one of `availableReminderTimes`. An empty list turns session reminders off.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(REMINDER_SLOTS.length)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  reminderTimes?: number[];
+
+  @ApiPropertyOptional({
+    enum: GROUP_DIGESTS,
+    example: 'daily',
+    description:
+      'Study group update emails: `instant` (one by one), `daily` (08:00 in the profile’s time zone) or `weekly` (Monday 08:00).',
+  })
+  @IsOptional()
+  @IsIn(GROUP_DIGESTS)
+  groupDigest?: GroupDigest;
 }
 
 export class PushKeysDto {

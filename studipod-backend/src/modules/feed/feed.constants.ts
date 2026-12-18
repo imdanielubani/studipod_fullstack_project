@@ -71,6 +71,22 @@ export const COMMENT_REPORT_REASONS = [
   'spam',
   'other',
 ] as const satisfies readonly FeedReportReason[];
+/** A profile collection's title: 1 to this many characters. */
+export const FEED_COLLECTION_TITLE_MAX = 40;
+
+/** A collection title as saved: spaces at either end dropped, runs of spaces made one. */
+export function normaliseCollectionTitle(title: string): string {
+  return title.trim().replace(/\s+/g, ' ');
+}
+
+/** A profile collection is reported for its title: the reasons a few words can break. */
+export const COLLECTION_REPORT_REASONS = [
+  'patient',
+  'liveExam',
+  'harassment',
+  'spam',
+  'other',
+] as const satisfies readonly FeedReportReason[];
 
 export const FEED_CANDIDATE_ERROR_CODES = {
   notFound: 'feed.not_found',

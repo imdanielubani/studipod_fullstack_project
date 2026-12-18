@@ -8,6 +8,7 @@ import { AdminModule } from '../admin.module';
 import { AdminFeedAccessService } from './admin-feed-access.service';
 import { AdminFeedActionsService } from './admin-feed-actions.service';
 import { AdminFeedChallengesService } from './admin-feed-challenges.service';
+import { AdminFeedCollectionsService } from './admin-feed-collections.service';
 import { AdminFeedConfirmService } from './admin-feed-confirm.service';
 import { AdminFeedController } from './admin-feed.controller';
 import { AdminFeedItemsService } from './admin-feed-items.service';
@@ -16,7 +17,10 @@ import { AdminFeedMediaService } from './admin-feed-media.service';
 import { AdminFeedPeopleService } from './admin-feed-people.service';
 import { AdminFeedRecorder } from './admin-feed-recorder.service';
 
-/** Sidebar › Feed in the admin dashboard: posts, reels, comments, photos, posting access, activity. */
+/**
+ * Sidebar › Feed in the admin dashboard: posts, reels, comments, photos, profile collections,
+ * posting access, activity.
+ */
 @Module({
   imports: [
     AuthenticationModule,
@@ -35,6 +39,7 @@ import { AdminFeedRecorder } from './admin-feed-recorder.service';
     AdminFeedChallengesService,
     AdminFeedRecorder,
     AdminFeedActionsService,
+    AdminFeedCollectionsService,
     AdminFeedAccessService,
     AdminFeedConfirmService,
   ],

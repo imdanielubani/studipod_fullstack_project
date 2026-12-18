@@ -18,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import {
+  COLLECTION_REPORT_REASONS,
   COMMENT_REPORT_REASONS,
   FEED_ASPECTS,
   FEED_AUDIENCES,
@@ -284,9 +285,12 @@ export class DismissDto {
 }
 
 export class FeedReportDto {
-  @ApiProperty({ enum: ['post', 'comment'], description: 'A post or reel, or a comment.' })
-  @IsIn(['post', 'comment'])
-  type!: 'post' | 'comment';
+  @ApiProperty({
+    enum: ['post', 'comment', 'collection'],
+    description: 'A post or reel, a comment, or a profile collection (reported for its title).',
+  })
+  @IsIn(['post', 'comment', 'collection'])
+  type!: 'post' | 'comment' | 'collection';
 
   @ApiProperty({ example: ID })
   @IsUUID()
@@ -294,7 +298,7 @@ export class FeedReportDto {
 
   @ApiProperty({
     enum: POST_REPORT_REASONS,
-    description: `Posts and reels: ${POST_REPORT_REASONS.join(', ')}. Comments: ${COMMENT_REPORT_REASONS.join(', ')}.`,
+    description: `Posts and reels: ${POST_REPORT_REASONS.join(', ')}. Comments: ${COMMENT_REPORT_REASONS.join(', ')}. Collections: ${COLLECTION_REPORT_REASONS.join(', ')}.`,
   })
   @IsIn(POST_REPORT_REASONS)
   reason!: FeedReportReason;

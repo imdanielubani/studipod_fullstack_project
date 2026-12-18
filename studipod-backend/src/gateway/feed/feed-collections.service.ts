@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma, type FeedCollection } from '../../database/prisma/generated/client';
+import {
+  COLLECTION_REPORT_REASONS,
+  FEED_REPORT_REASONS,
+  type FeedReportReason,
+} from '../../modules/feed/feed.constants';
 import { posterContentType } from '../../modules/file-storage/feed-media';
 import { FeedContextService, type FeedViewer } from './feed-context.service';
 import {
@@ -18,7 +23,7 @@ import {
 import { FeedPresenterService } from './feed-presenter.service';
 import { postInclude, type FeedPostView } from './feed-views';
 import { visibleTo } from './feed-where';
-import { invalidField, personNotFound } from './feed.errors';
+import { feedNotAllowed, invalidField, personNotFound } from './feed.errors';
 
 export interface FeedCollectionCoverView {
   readonly kind: 'photo' | 'video';
@@ -60,6 +65,9 @@ export interface CollectionChanges {
 
 type CollectionRow = FeedCollection;
 
+/** Removed by an administrator: nobody sees it, not even its owner, until it is restored. */
+const LIVE = { status: 'LIVE' } as const satisfies Prisma.FeedCollectionWhereInput;
+
 const NOT_REMOVED = { status: { not: 'REMOVED' } } as const satisfies Prisma.FeedPostWhereInput;
 
 const COVER_SELECT = {
@@ -79,7 +87,8 @@ const COVER_SELECT = {
 /**
  * Profile collections: named sets of the candidate's own posts and reels. Everyone sees only
  * the posts in them they may see on that profile; a collection with none of those shows only
- * to its owner.
+ * to its owner. Collections show at once; one an administrator removed (after reports) shows
+ * to nobody.
  */
 @Injectable()
 export class FeedCollectionsService {
@@ -94,7 +103,7 @@ export class FeedCollectionsService {
     const viewer = await this.context.viewer(userId);
     await this.assertProfileVisible(viewer, ownerId);
     const rows = await this.prisma.feedCollection.findMany({
-      where: { ownerId },
+      where: { ownerId, ...LIVE },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     const views = await this.views(viewer, rows);
@@ -139,7 +148,7 @@ export class FeedCollectionsService {
   ): Promise<FeedCollectionView> {
     const title = normaliseTitle(input.title);
     const postIds = uniqueInOrder(input.postIds);
-    const count = await this.prisma.feedCollection.count({ where: { ownerId: userId } });
+    const count = await this.prisma.feedCollection.count({ where: { ownerId: userId, ...LIVE } });
     if (count >= RULES.maxCollections) throw collectionLimitReached();
     await this.assertTitleFree(userId, title);
     await this.assertOwnPosts(userId, postIds);
@@ -183,6 +192,40 @@ export class FeedCollectionsService {
   async remove(userId: string, collectionId: string): Promise<void> {
     await this.owned(userId, collectionId);
     await this.prisma.feedCollection.delete({ where: { id: collectionId } });
+  }
+
+  /**
+   * Reports someone else's collection, for its title, to admin Feed. Only one the candidate
+   * can open; reporting it again keeps the first report. The owner is never told who.
+   */
+  async report(
+    userId: string,
+    collectionId: string,
+    reason: FeedReportReason,
+    note: string | undefined,
+  ): Promise<void> {
+    if (!(COLLECTION_REPORT_REASONS as readonly string[]).includes(reason)) {
+      throw invalidField('reason', 'isIn', 'Choose a reason that fits a collection.');
+    }
+    const viewer = await this.context.viewer(userId);
+    const row = await this.visibleCollection(viewer, collectionId);
+    if (row.ownerId === userId) throw feedNotAllowed('You can’t report your own collection.');
+    const shown = await this.prisma.feedCollectionPost.count({
+      where: { collectionId, post: { AND: [visibleTo(viewer), NOT_REMOVED] } },
+    });
+    if (shown === 0) throw collectionNotFound();
+    const details = note?.trim() ? note.trim() : null;
+    await this.prisma.feedReport.upsert({
+      where: { reporterId_collectionId: { reporterId: userId, collectionId } },
+      create: {
+        targetType: 'COLLECTION',
+        collectionId,
+        reporterId: userId,
+        reason: FEED_REPORT_REASONS[reason],
+        note: details,
+      },
+      update: {},
+    });
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────────────
@@ -261,7 +304,7 @@ export class FeedCollectionsService {
 
   private async visibleCollection(viewer: FeedViewer, id: string): Promise<CollectionRow> {
     const row = await this.prisma.feedCollection.findUnique({ where: { id } });
-    if (!row) throw collectionNotFound();
+    if (!row || row.status !== 'LIVE') throw collectionNotFound();
     if (row.ownerId === viewer.id) return row;
     if (viewer.blockedIds.includes(row.ownerId)) throw collectionNotFound();
     const active = await this.prisma.user.count({ where: { id: row.ownerId, status: 'ACTIVE' } });
@@ -269,17 +312,17 @@ export class FeedCollectionsService {
     return row;
   }
 
-  /** The candidate's own collection; anyone else's is "not available". */
+  /** The candidate's own live collection; anyone else's (or a removed one) is "not available". */
   private async owned(userId: string, id: string): Promise<CollectionRow> {
     const row = await this.prisma.feedCollection.findUnique({ where: { id } });
-    if (!row || row.ownerId !== userId) throw collectionNotFound();
+    if (!row || row.ownerId !== userId || row.status !== 'LIVE') throw collectionNotFound();
     return row;
   }
 
   private async assertTitleFree(userId: string, title: string, exceptId?: string): Promise<void> {
-    // Titles are citext: equality ignores case.
+    // Titles are citext: equality ignores case. Removed collections don't hold their name.
     const taken = await this.prisma.feedCollection.count({
-      where: { ownerId: userId, title, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      where: { ownerId: userId, title, ...LIVE, ...(exceptId ? { id: { not: exceptId } } : {}) },
     });
     if (taken > 0) throw collectionNameTaken();
   }

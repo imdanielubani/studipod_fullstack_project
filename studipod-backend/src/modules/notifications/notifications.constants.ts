@@ -45,6 +45,8 @@ export const DELIVERY_REASONS = [
   'invalid-address',
   'expired-subscription',
   'not-resendable',
+  /** Held for the person's daily or weekly study group digest email. */
+  'in-digest',
 ] as const;
 export type DeliveryReason = (typeof DELIVERY_REASONS)[number];
 

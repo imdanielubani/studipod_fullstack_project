@@ -23,7 +23,7 @@ export const FEED_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: CODES.notFound,
     message: 'This post isn’t available.',
-    when: 'No such post, reel, comment or person, or the candidate can’t see it: deleted, removed, hidden, shared with an audience they aren’t in, or a block either way.',
+    when: 'No such post, reel, comment, collection or person, or the candidate can’t see it: deleted, removed, hidden, shared with an audience they aren’t in, or a block either way.',
   },
   emailNotVerified: {
     status: HttpStatus.FORBIDDEN,
@@ -48,7 +48,7 @@ export const FEED_DOC_ERRORS = {
     status: HttpStatus.FORBIDDEN,
     code: CODES.notAllowed,
     message: 'You can only unfollow your study partners.',
-    when: 'Hiding or reporting your own post or comment, muting yourself, or unfollowing someone who isn’t a study partner.',
+    when: 'Hiding or reporting your own post or comment, reporting your own collection, muting yourself, or unfollowing someone who isn’t a study partner.',
   },
   filesUnavailable: {
     status: HttpStatus.SERVICE_UNAVAILABLE,

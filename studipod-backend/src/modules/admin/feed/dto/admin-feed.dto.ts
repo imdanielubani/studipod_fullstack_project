@@ -14,9 +14,11 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { FEED_COLLECTION_TITLE_MAX } from '../../../feed/feed.constants';
 import {
   ACCESS_TABS,
   ACTIVITY_TABS,
+  COLLECTION_TABS,
   COMMENT_TABS,
   CONTENT_KINDS,
   CONTENT_TABS,
@@ -28,6 +30,7 @@ import {
   WHEN_RANGES,
   type AccessTab,
   type ActivityTab,
+  type CollectionTab,
   type CommentTab,
   type ContentKind,
   type ContentTab,
@@ -156,6 +159,14 @@ export class PhotosQueryDto extends FeedPageQueryDto {
   posted?: PostedRange;
 }
 
+/** `q` matches words in the title, the owner’s full name, or the number (COLLECTION-42). */
+export class CollectionsQueryDto extends FeedPageQueryDto {
+  @ApiPropertyOptional({ enum: COLLECTION_TABS, default: 'all' })
+  @IsOptional()
+  @IsIn(COLLECTION_TABS)
+  tab?: CollectionTab;
+}
+
 export class AccessQueryDto extends FeedPageQueryDto {
   @ApiPropertyOptional({ enum: ACCESS_TABS, default: 'paused' })
   @IsOptional()
@@ -228,6 +239,21 @@ export class FeedOptionalReasonDto {
   reason?: string;
 }
 
+/** Dismiss, rename, remove or restore a collection: always a reason; a title to rename. */
+export class CollectionChangeDto extends FeedReasonDto {
+  @ApiPropertyOptional({
+    example: 'Revision notes',
+    maxLength: FEED_COLLECTION_TITLE_MAX,
+    description:
+      'rename only, and needed there: the neutral name it gets. Spaces at either end are dropped.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(FEED_COLLECTION_TITLE_MAX)
+  title?: string;
+}
+
 export class FeedDecisionDto extends FeedReasonDto {
   @ApiProperty({ enum: DECISION_KINDS, example: 'remove' })
   @IsIn(DECISION_KINDS)
@@ -288,6 +314,8 @@ export const CONTENT_ACTION_PARAMS = [
 ] as const;
 export const COMMENT_ACTION_PARAMS = ['remove', 'restore', 'dismiss'] as const;
 export const PHOTO_ACTION_PARAMS = ['remove', 'restore', 'dismiss', 'ask-description'] as const;
+export const COLLECTION_ACTION_PARAMS = ['dismiss', 'rename', 'remove', 'restore'] as const;
+export type CollectionAction = (typeof COLLECTION_ACTION_PARAMS)[number];
 
 /** Ids are checked by the services: a malformed one is not found. */
 export class ContentActionParams {
@@ -315,4 +343,13 @@ export class PhotoActionParams {
 
   @IsIn(PHOTO_ACTION_PARAMS)
   action!: (typeof PHOTO_ACTION_PARAMS)[number];
+}
+
+export class CollectionActionParams {
+  @IsString()
+  @MaxLength(64)
+  id!: string;
+
+  @IsIn(COLLECTION_ACTION_PARAMS)
+  action!: CollectionAction;
 }

@@ -51,57 +51,58 @@ model Administrator {
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles                 AdministratorRole[]        @relation("AdministratorRoles")
-  rolesAssigned         AdministratorRole[]        @relation("RoleAssigner")
-  signInChallenges      AdminSignInChallenge[]
-  sessions              AdminSession[]
-  passwordResetTokens   AdminPasswordResetToken[]
-  accessRequests        AdminAccessRequest[]
-  auditLogs             AuditLog[]
-  signInReports         AdminSignInReport[]
-  catalogueExams        CatalogueExam[]            @relation("CatalogueExamEditor")
-  catalogueProfessions  CatalogueProfession[]      @relation("CatalogueProfessionEditor")
-  catalogueRequests     CatalogueRequest[]         @relation("CatalogueRequestResolver")
-  catalogueImports      CatalogueImport[]
-  supportTickets        SupportTicket[]            @relation("SupportTicketAssignee")
-  userActions           AdminUserActionChallenge[]
-  contactReveals        AdminContactReveal[]
-  deactivationsDecided  UserDeactivationRequest[]  @relation("DeactivationDecider")
-  emailBrandingEdits    EmailBranding[]            @relation("EmailBrandingEditor")
-  emailTemplateEdits    EmailTemplateOverride[]    @relation("EmailTemplateEditor")
-  matchingSettingsEdits MatchingSettings[]         @relation("MatchingSettingsEditor")
-  bookingSettingsEdits  BookingSettings[]          @relation("BookingSettingsEditor")
-  sessionsCancelled     StudySession[]             @relation("SessionAdminCanceller")
-  sessionEvents         StudySessionEvent[]
-  disputesResolved      BookingDispute[]
-  restrictionsMade      BookingRestriction[]
-  casesAssigned         ModerationCase[]           @relation("CaseAssignee")
-  reportsOpened         UserReport[]
-  casesEscalated        ModerationCase[]           @relation("CaseEscalator")
-  casesSentBack         ModerationCase[]           @relation("CaseSender")
-  casesClosed           ModerationCase[]           @relation("CaseCloser")
-  caseEvents            ModerationCaseEvent[]
-  decisionsMade         ModerationDecision[]       @relation("DecisionMaker")
-  decisionsReversed     ModerationDecision[]       @relation("DecisionReverser")
-  appealsAnswered       ModerationAppeal[]
-  moderationChallenges  ModerationChallenge[]
-  messageAccessGrants   MessageAccessGrant[]
-  notificationTemplates NotificationTemplate[]     @relation("NotificationTemplateEditor")
-  notificationSwitches  NotificationSwitch[]       @relation("NotificationSwitchEditor")
-  reminderRules         ReminderRule[]             @relation("ReminderRuleEditor")
-  announcements         Announcement[]             @relation("AnnouncementSender")
-  announcementCancels   Announcement[]             @relation("AnnouncementCanceller")
-  feedPostsModerated    FeedPost[]                 @relation("FeedPostModerator")
-  feedPhotosModerated   FeedPhoto[]                @relation("FeedPhotoModerator")
-  feedCommentsModerated FeedComment[]              @relation("FeedCommentModerator")
-  feedDecisions         FeedDecision[]             @relation("FeedDecisionMaker")
-  feedPausesCreated     FeedPostingPause[]         @relation("FeedPauseCreator")
-  feedPausesEnded       FeedPostingPause[]         @relation("FeedPauseEnder")
-  feedActivity          FeedActivity[]             @relation("FeedActivityAdmin")
-  feedChallenges        FeedChallenge[]            @relation("FeedChallengeOwner")
-  groupEvents           StudyGroupEvent[]
-  groupRemovals         GroupRemoval[]
-  groupReportsResolved  GroupReport[]
+  roles                    AdministratorRole[]        @relation("AdministratorRoles")
+  rolesAssigned            AdministratorRole[]        @relation("RoleAssigner")
+  signInChallenges         AdminSignInChallenge[]
+  sessions                 AdminSession[]
+  passwordResetTokens      AdminPasswordResetToken[]
+  accessRequests           AdminAccessRequest[]
+  auditLogs                AuditLog[]
+  signInReports            AdminSignInReport[]
+  catalogueExams           CatalogueExam[]            @relation("CatalogueExamEditor")
+  catalogueProfessions     CatalogueProfession[]      @relation("CatalogueProfessionEditor")
+  catalogueRequests        CatalogueRequest[]         @relation("CatalogueRequestResolver")
+  catalogueImports         CatalogueImport[]
+  supportTickets           SupportTicket[]            @relation("SupportTicketAssignee")
+  userActions              AdminUserActionChallenge[]
+  contactReveals           AdminContactReveal[]
+  deactivationsDecided     UserDeactivationRequest[]  @relation("DeactivationDecider")
+  emailBrandingEdits       EmailBranding[]            @relation("EmailBrandingEditor")
+  emailTemplateEdits       EmailTemplateOverride[]    @relation("EmailTemplateEditor")
+  matchingSettingsEdits    MatchingSettings[]         @relation("MatchingSettingsEditor")
+  bookingSettingsEdits     BookingSettings[]          @relation("BookingSettingsEditor")
+  sessionsCancelled        StudySession[]             @relation("SessionAdminCanceller")
+  sessionEvents            StudySessionEvent[]
+  disputesResolved         BookingDispute[]
+  restrictionsMade         BookingRestriction[]
+  casesAssigned            ModerationCase[]           @relation("CaseAssignee")
+  reportsOpened            UserReport[]
+  casesEscalated           ModerationCase[]           @relation("CaseEscalator")
+  casesSentBack            ModerationCase[]           @relation("CaseSender")
+  casesClosed              ModerationCase[]           @relation("CaseCloser")
+  caseEvents               ModerationCaseEvent[]
+  decisionsMade            ModerationDecision[]       @relation("DecisionMaker")
+  decisionsReversed        ModerationDecision[]       @relation("DecisionReverser")
+  appealsAnswered          ModerationAppeal[]
+  moderationChallenges     ModerationChallenge[]
+  messageAccessGrants      MessageAccessGrant[]
+  notificationTemplates    NotificationTemplate[]     @relation("NotificationTemplateEditor")
+  notificationSwitches     NotificationSwitch[]       @relation("NotificationSwitchEditor")
+  reminderRules            ReminderRule[]             @relation("ReminderRuleEditor")
+  announcements            Announcement[]             @relation("AnnouncementSender")
+  announcementCancels      Announcement[]             @relation("AnnouncementCanceller")
+  feedPostsModerated       FeedPost[]                 @relation("FeedPostModerator")
+  feedPhotosModerated      FeedPhoto[]                @relation("FeedPhotoModerator")
+  feedCommentsModerated    FeedComment[]              @relation("FeedCommentModerator")
+  feedCollectionsModerated FeedCollection[]           @relation("FeedCollectionModerator")
+  feedDecisions            FeedDecision[]             @relation("FeedDecisionMaker")
+  feedPausesCreated        FeedPostingPause[]         @relation("FeedPauseCreator")
+  feedPausesEnded          FeedPostingPause[]         @relation("FeedPauseEnder")
+  feedActivity             FeedActivity[]             @relation("FeedActivityAdmin")
+  feedChallenges           FeedChallenge[]            @relation("FeedChallengeOwner")
+  groupEvents              StudyGroupEvent[]
+  groupRemovals            GroupRemoval[]
+  groupReportsResolved     GroupReport[]
 
   @@map("administrators")
 }
@@ -427,6 +428,7 @@ model User {
   notifications       Notification[]
   notificationPrefs   NotificationPreference[]
   notificationSetting NotificationSettings?
+  groupDigestItems    GroupDigestItem[]
   pushSubscriptions   PushSubscription[]
   deliveries          NotificationDelivery[]
   groupsCreated       StudyGroup[]               @relation("GroupCreator")
@@ -1996,14 +1998,35 @@ model NotificationPreference {
 
 /// Per-candidate notification settings: quiet hours ("HH:mm", in the profile's time zone).
 model NotificationSettings {
-  userId     String   @id @map("user_id") @db.Uuid
-  quietStart String?  @map("quiet_start") @db.VarChar(5)
-  quietEnd   String?  @map("quiet_end") @db.VarChar(5)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId       String   @id @map("user_id") @db.Uuid
+  quietStart   String?  @map("quiet_start") @db.VarChar(5)
+  quietEnd     String?  @map("quiet_end") @db.VarChar(5)
+  /// Session reminders the person turned off: "first", "second" and/or "roomOpen" (reminder rules).
+  remindersOff String[] @default([]) @map("reminders_off") @db.VarChar(10)
+  /// Group update emails: "instant", "daily" (08:00 local) or "weekly" (Monday 08:00 local).
+  groupDigest  String   @default("instant") @map("group_digest") @db.VarChar(10)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_settings")
+}
+
+/// A study group update email held for the person's daily or weekly digest. Ids only: the
+/// words are rendered when the digest is sent. Deleted once sent or discarded.
+model GroupDigestItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// A catalogue key in the "groups" group, for example "group.made-owner".
+  key       String   @db.VarChar(60)
+  /// The ids the notice was sent with, for example { groupId }.
+  ref       Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("group_digest_items")
 }
 
 /// A browser's Web Push subscription. Removed when the push service answers 404 or 410.
@@ -2463,6 +2486,15 @@ enum FeedTargetType {
   POST
   COMMENT
   PHOTO
+  /// A profile collection: reported for its title.
+  COLLECTION
+}
+
+/// A profile collection is live, or removed by an administrator: then nobody sees it, not
+/// even its owner, until an administrator restores it.
+enum FeedCollectionStatus {
+  LIVE
+  REMOVED
 }
 
 enum FeedDecisionKind {
@@ -2480,6 +2512,7 @@ enum FeedActivityArea {
   COMMENTS
   PHOTOS
   ACCESS
+  COLLECTIONS
 }
 
 enum FeedChallengePurpose {
@@ -2757,36 +2790,41 @@ model FeedComment {
   @@map("feed_comments")
 }
 
-/// A candidate reporting a post, reel, comment or photo. Administrators never see who.
-/// Exactly one of postId, commentId and photoId is set, matching targetType.
+/// A candidate reporting a post, reel, comment, photo or profile collection. Administrators
+/// never see who. Exactly one of postId, commentId, photoId and collectionId is set, matching
+/// targetType.
 model FeedReport {
-  id         String         @id @default(uuid(7)) @db.Uuid
-  targetType FeedTargetType @map("target_type")
-  postId     String?        @map("post_id") @db.Uuid
-  commentId  String?        @map("comment_id") @db.Uuid
-  photoId    String?        @map("photo_id") @db.Uuid
-  reporterId String         @map("reporter_id") @db.Uuid
+  id           String         @id @default(uuid(7)) @db.Uuid
+  targetType   FeedTargetType @map("target_type")
+  postId       String?        @map("post_id") @db.Uuid
+  commentId    String?        @map("comment_id") @db.Uuid
+  photoId      String?        @map("photo_id") @db.Uuid
+  collectionId String?        @map("collection_id") @db.Uuid
+  reporterId   String         @map("reporter_id") @db.Uuid
   /// The reason they picked, as shown to them ("Sharing questions from a live exam").
-  reason     String         @db.VarChar(120)
+  reason       String         @db.VarChar(120)
   /// What they wrote, if anything.
-  note       String?        @db.VarChar(500)
+  note         String?        @db.VarChar(500)
   /// When a decision closed it; open reports make the item "Reported".
-  resolvedAt DateTime?      @map("resolved_at") @db.Timestamptz(3)
-  decisionId String?        @map("decision_id") @db.Uuid
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt   DateTime?      @map("resolved_at") @db.Timestamptz(3)
+  decisionId   String?        @map("decision_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  post     FeedPost?     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  comment  FeedComment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
-  photo    FeedPhoto?    @relation(fields: [photoId], references: [id], onDelete: Cascade)
-  reporter User          @relation("FeedReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  decision FeedDecision? @relation(fields: [decisionId], references: [id], onDelete: SetNull)
+  post       FeedPost?       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment    FeedComment?    @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  photo      FeedPhoto?      @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  collection FeedCollection? @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  reporter   User            @relation("FeedReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  decision   FeedDecision?   @relation(fields: [decisionId], references: [id], onDelete: SetNull)
 
   @@unique([reporterId, postId])
   @@unique([reporterId, commentId])
   @@unique([reporterId, photoId])
+  @@unique([reporterId, collectionId])
   @@index([postId, resolvedAt])
   @@index([commentId, resolvedAt])
   @@index([photoId, resolvedAt])
+  @@index([collectionId, resolvedAt])
   @@map("feed_reports")
 }
 
@@ -2904,19 +2942,32 @@ model FeedChallenge {
 }
 
 /// A named set of the candidate's own posts and reels, shown in the row on their profile.
+/// Shown as COLLECTION-42 in admin Feed.
 model FeedCollection {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  ownerId   String   @map("owner_id") @db.Uuid
-  /// 1 to 40 characters, trimmed; unique per owner whatever the case (citext).
-  title     String   @db.Citext
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String               @id @default(uuid(7)) @db.Uuid
+  number           Int                  @unique @default(autoincrement())
+  ownerId          String               @map("owner_id") @db.Uuid
+  /// 1 to 40 characters, trimmed; unique among the owner's live collections whatever the
+  /// case (citext).
+  title            String               @db.Citext
+  status           FeedCollectionStatus @default(LIVE)
+  /// Who removed it, when and why; cleared when it is restored.
+  moderatedById    String?              @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?            @map("moderated_at") @db.Timestamptz(3)
+  moderationReason String?              @map("moderation_reason") @db.VarChar(500)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner User                 @relation("FeedCollections", fields: [ownerId], references: [id], onDelete: Cascade)
-  posts FeedCollectionPost[]
+  owner       User                 @relation("FeedCollections", fields: [ownerId], references: [id], onDelete: Cascade)
+  moderatedBy Administrator?       @relation("FeedCollectionModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  posts       FeedCollectionPost[]
+  reports     FeedReport[]
 
-  @@unique([ownerId, title])
+  // Raw SQL in 20261218200000_feed_collection_moderation: a partial unique index keeps titles
+  // unique among the owner's LIVE collections (feed_collections_owner_live_title_key), so a
+  // removed one doesn't hold its name. Prisma can't declare partial indexes.
   @@index([ownerId, createdAt])
+  @@index([status, createdAt])
   @@map("feed_collections")
 }
 

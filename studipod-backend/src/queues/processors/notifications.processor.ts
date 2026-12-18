@@ -9,6 +9,9 @@ import {
   deliveryChannels,
 } from '../../modules/notifications/notification-dispatcher.service';
 import { findEntry } from '../../modules/notifications/notification-catalogue';
+import { reminderKept, type ReminderSlot } from '../../modules/notifications/notification-choices';
+import { NotificationPreferencesService } from '../../modules/notifications/notification-preferences.service';
+import { GroupDigestService } from '../../modules/notifications/group-digest.service';
 import { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
 import { NOTIFICATION_RULES as RULES } from '../../modules/notifications/notifications.constants';
 import { NotificationsService } from '../../modules/notifications/notifications.service';
@@ -22,6 +25,7 @@ import {
   type AnnouncementStartJob,
   type DataExportJob,
   type DeliverJob,
+  type GroupDigestJob,
   type JobRef,
   type MessageEmailJob,
   type PartnerWaitingJob,
@@ -80,6 +84,8 @@ export class NotificationsProcessor {
     private readonly announcements: AnnouncementSender,
     private readonly eventNotices: EventNotifications,
     private readonly scheduledNotices: ScheduledNoticesService,
+    private readonly preferences: NotificationPreferencesService,
+    private readonly groupDigests: GroupDigestService,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -123,6 +129,10 @@ export class NotificationsProcessor {
         return this.scheduledNotices.runHourly(now);
       case NOTIFICATION_JOBS.examDirectory:
         return this.scheduledNotices.runDaily(now);
+      case NOTIFICATION_JOBS.groupDigest: {
+        const digest = job.data as GroupDigestJob;
+        return this.groupDigests.send(digest.userId, new Date(digest.until), digest.period);
+      }
       default:
         this.logger.warn(`Unknown job "${job.name}" ignored`);
         return null;
@@ -278,6 +288,7 @@ export class NotificationsProcessor {
   async sessionReminder(job: SessionReminderJob): Promise<unknown> {
     const rule = (await this.settings.rules()).session;
     if (job.which === 'second' && !rule.secondBefore) return { status: 'skipped' };
+    if (!(await this.wantsReminder(job.userId, job.which))) return { status: 'turned-off' };
     if (!(await this.stillBooked(job.sessionId, job.userId, job.startsAt))) {
       return { status: 'skipped' };
     }
@@ -288,6 +299,7 @@ export class NotificationsProcessor {
   async roomOpen(job: RoomOpenJob): Promise<unknown> {
     const rule = (await this.settings.rules()).session;
     if (!rule.roomOpen) return { status: 'skipped' };
+    if (!(await this.wantsReminder(job.userId, 'roomOpen'))) return { status: 'turned-off' };
     if (!(await this.stillBooked(job.sessionId, job.userId, job.startsAt))) {
       return { status: 'skipped' };
     }
@@ -424,6 +436,16 @@ export class NotificationsProcessor {
     if (entry.channels.some((channel) => channel !== 'inApp')) {
       await this.producer.deliver({ notificationKey: entry.key, userId, ref });
     }
+  }
+
+  /**
+   * Settings › Notifications › Remind me: this person kept this reminder. Checked when it is
+   * due, so a change applies to sessions already booked, and each person of a session
+   * gets only the reminders they kept.
+   */
+  private async wantsReminder(userId: string, slot: ReminderSlot): Promise<boolean> {
+    const { remindersOff } = await this.preferences.forDelivery(userId);
+    return reminderKept(remindersOff, slot);
   }
 
   /** The session still starts when planned and this person is still in it. */

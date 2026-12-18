@@ -4,6 +4,8 @@ import type { DataExportBuilder } from '../../modules/data-export/data-export-bu
 import type { AnnouncementSender } from '../../modules/notifications/announcement-sender.service';
 import type { EventNotifications } from '../../modules/notifications/event-notifications.service';
 import type { NotificationDispatcher } from '../../modules/notifications/notification-dispatcher.service';
+import type { GroupDigestService } from '../../modules/notifications/group-digest.service';
+import type { NotificationPreferencesService } from '../../modules/notifications/notification-preferences.service';
 import type { NotificationSettingsStore } from '../../modules/notifications/notification-settings.store';
 import type { NotificationsService } from '../../modules/notifications/notifications.service';
 import type { ScheduledNoticesService } from '../../modules/notifications/scheduled-notices.service';
@@ -42,6 +44,8 @@ function setup(options: { member?: boolean; blocks?: number } = {}) {
     {} as AnnouncementSender,
     eventNotices as unknown as EventNotifications,
     {} as ScheduledNoticesService,
+    {} as NotificationPreferencesService,
+    {} as GroupDigestService,
   );
   return { processor, dispatcher, eventNotices, prisma };
 }

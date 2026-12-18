@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   ACCESS_STATUSES,
+  COLLECTION_STATUSES,
   COMMENT_STATUSES,
   CONTENT_KINDS,
   CONTENT_STATUSES,
@@ -12,7 +13,8 @@ import {
 
 const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 const AT = '2026-12-17T09:12:00.000Z';
-const AREAS = ['posts', 'reels', 'comments', 'photos', 'access'] as const;
+const AREAS = ['posts', 'reels', 'comments', 'photos', 'collections', 'access'] as const;
+const LINK_AREAS = ['posts', 'reels', 'comments', 'photos', 'collections'] as const;
 
 const LINK = 'https://files.studipod.com/feed/…?X-Amz-Signature=…';
 
@@ -53,7 +55,8 @@ export class FeedPersonDoc {
   @ApiProperty({ example: 'Oct 2026' }) joined!: string;
   @ApiProperty({
     example: 2,
-    description: 'Reports on their posts, reels, comments and photos, other than this item’s.',
+    description:
+      'Reports on their posts, reels, comments, photos and collections, other than this item’s.',
   })
   earlierReports!: number;
   @ApiProperty({ example: 14, description: 'Posts and reels they shared.' }) posts!: number;
@@ -172,6 +175,51 @@ export class FeedPhotoDoc extends ReviewableDoc {
   @ApiProperty({ type: String, nullable: true }) posterUrl!: string | null;
 }
 
+export class FeedCollectionPostDoc {
+  @ApiProperty({ example: ID, description: 'Opens at Feed › Posts or Reels.' }) id!: string;
+  @ApiProperty({ example: 'POST-3121' }) number!: string;
+  @ApiProperty({ enum: CONTENT_KINDS }) kind!: string;
+  @ApiProperty({ example: 'My cardiac physiology notes, part 1.' }) text!: string;
+  @ApiProperty({ enum: CONTENT_STATUSES }) status!: string;
+}
+
+export class FeedCollectionDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'COLLECTION-42' }) number!: string;
+  @ApiProperty({ example: 'Cardiology revision' }) title!: string;
+  @ApiProperty({ type: FeedPersonDoc, description: 'Whose profile it is on.' })
+  owner!: FeedPersonDoc;
+  @ApiProperty({
+    enum: COLLECTION_STATUSES,
+    description:
+      'reported: live with reports waiting. removed: nobody sees it, not even its owner.',
+  })
+  status!: string;
+  @ApiProperty({ example: 6, description: 'Posts and reels in it that aren’t removed.' })
+  postCount!: number;
+  @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({ example: AT }) updatedAt!: string;
+  @ApiProperty({ example: 2, description: 'Every report, handled or not.' }) reports!: number;
+  @ApiProperty({ type: FeedReportDoc, nullable: true }) report!: FeedReportDoc | null;
+  @ApiProperty({ example: false, description: 'Reported and past dueAt.' }) isOverdue!: boolean;
+  @ApiProperty({
+    type: FeedModerationDoc,
+    nullable: true,
+    description: 'Who removed it, when and why; only while it is removed.',
+  })
+  moderation!: FeedModerationDoc | null;
+  @ApiProperty({
+    type: [FeedCollectionPostDoc],
+    description: 'In the owner’s order. Empty in lists; filled on the item.',
+  })
+  posts!: FeedCollectionPostDoc[];
+  @ApiProperty({
+    type: [FeedHistoryDoc],
+    description: 'Oldest first. Empty in lists; filled on the item.',
+  })
+  history!: FeedHistoryDoc[];
+}
+
 export class FeedAccessDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ type: FeedPersonDoc }) person!: FeedPersonDoc;
@@ -184,7 +232,7 @@ export class FeedAccessDoc {
 }
 
 class ActivityLinkDoc {
-  @ApiProperty({ enum: ['posts', 'reels', 'comments', 'photos'] }) area!: string;
+  @ApiProperty({ enum: LINK_AREAS }) area!: string;
   @ApiProperty({ example: ID }) id!: string;
 }
 
@@ -277,6 +325,30 @@ export class FeedPhotoPageDoc {
   @ApiProperty({ type: PhotoStatsDoc }) stats!: PhotoStatsDoc;
 }
 
+class CollectionCountsDoc {
+  @ApiProperty({ example: 14 }) all!: number;
+  @ApiProperty({ example: 3, description: 'With any reports.' }) reported!: number;
+  @ApiProperty({ example: 1 }) removed!: number;
+}
+class CollectionStatsDoc {
+  @ApiProperty({ example: 5 }) thisWeek!: number;
+  @ApiProperty({ example: 3 }) reported!: number;
+  @ApiProperty({ example: 1 }) removed!: number;
+  @ApiProperty({ example: 0 }) overdue!: number;
+}
+export class FeedCollectionPageDoc {
+  @ApiProperty({ type: [FeedCollectionDoc] }) items!: FeedCollectionDoc[];
+  @ApiProperty({ example: 1 }) page!: number;
+  @ApiProperty({ example: 8 }) pageSize!: number;
+  @ApiProperty({ example: 14, description: 'In the tab, with the search.' }) total!: number;
+  @ApiProperty({ type: CollectionCountsDoc, description: 'Each tab, with the search.' })
+  counts!: CollectionCountsDoc;
+  @ApiProperty({ example: 14, description: 'Every collection, before tab and search.' })
+  totalInArea!: number;
+  @ApiProperty({ type: CollectionStatsDoc, description: 'Of every collection.' })
+  stats!: CollectionStatsDoc;
+}
+
 class AccessCountsDoc {
   @ApiProperty({ example: 4 }) paused!: number;
   @ApiProperty({ example: 6, description: 'Ran to their end or were ended early.' })
@@ -302,6 +374,7 @@ class ActivityCountsDoc {
   @ApiProperty({ example: 3 }) reels!: number;
   @ApiProperty({ example: 6 }) comments!: number;
   @ApiProperty({ example: 4 }) photos!: number;
+  @ApiProperty({ example: 2 }) collections!: number;
   @ApiProperty({ example: 3 }) access!: number;
 }
 class ActivityStatsDoc {
@@ -323,7 +396,8 @@ export class FeedActivityPageDoc {
 export class FeedSummaryDoc {
   @ApiProperty({
     example: 5,
-    description: 'Held posts and reels plus live items with reports waiting: the sidebar count.',
+    description:
+      'Live posts, reels, comments, photos and collections with reports waiting: the sidebar count.',
   })
   waiting!: number;
 }

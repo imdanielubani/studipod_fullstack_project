@@ -12,6 +12,7 @@ import { LIVE_SESSION_PUSH_FILTER } from '../push-notifications/session-push-sub
 import { findEntry, hrefFor, renderCopy, type CatalogueEntry } from './notification-catalogue';
 import { NotificationContentService, type Person } from './notification-content.service';
 import { NotificationDeliveryLog } from './notification-delivery-log';
+import { GroupDigestService } from './group-digest.service';
 import { channelAllowed, quietHoursDelayMs } from './notification-preferences';
 import { NotificationPreferencesService } from './notification-preferences.service';
 import { NotificationSettingsStore } from './notification-settings.store';
@@ -87,6 +88,7 @@ export class NotificationDispatcher {
     private readonly mailer: EmailService,
     private readonly producer: NotificationsProducer,
     private readonly realtime: RealtimePublisher,
+    private readonly digests: GroupDigestService,
   ) {}
 
   /**
@@ -124,6 +126,14 @@ export class NotificationDispatcher {
       ? await this.skipReason(entry, input.channel, person, rules)
       : 'deletion-only';
     if (reason) return this.finish(deliveryId, 'skipped', reason);
+    // Study group emails wait for the person's daily or weekly digest when they chose one.
+    if (
+      input.channel === 'email' &&
+      entry.group === 'groups' &&
+      (await this.digests.hold(input.userId, entry.key, input.ref))
+    ) {
+      return this.finish(deliveryId, 'skipped', 'in-digest');
+    }
     try {
       return input.channel === 'push'
         ? await this.sendPush(entry, input, person as Person, deliveryId, rules)

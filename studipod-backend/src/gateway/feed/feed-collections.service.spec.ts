@@ -23,10 +23,20 @@ const viewerOf = (id: string, blockedIds: string[] = []): FeedViewer => ({
   unfollowedIds: [],
 });
 
-const collection = (id: string, ownerId: string, title = 'Physics notes') => ({
+const collection = (
+  id: string,
+  ownerId: string,
+  title = 'Physics notes',
+  status: 'LIVE' | 'REMOVED' = 'LIVE',
+) => ({
   id,
+  number: 1,
   ownerId,
   title,
+  status,
+  moderatedById: null,
+  moderatedAt: null,
+  moderationReason: null,
   createdAt: NOW,
   updatedAt: NOW,
 });
@@ -47,8 +57,10 @@ function setup(options: { blockedIds?: string[]; viewerId?: string } = {}) {
       delete: jest.fn(() => Promise.resolve()),
     },
     feedCollectionPost: {
+      count: jest.fn(() => Promise.resolve(1)),
       findMany: jest.fn((): Promise<unknown[]> => Promise.resolve([])),
     },
+    feedReport: { upsert: jest.fn(() => Promise.resolve({})) },
   };
   const context = {
     viewer: jest.fn((id: string) =>
@@ -97,6 +109,17 @@ describe('FeedCollectionsService', () => {
         },
       });
       expect(view).toMatchObject({ title: 'Physics notes', isMine: true, postCount: 0 });
+    });
+
+    it('counts and checks names only against live collections', async () => {
+      const { service, prisma } = setup();
+      await service.create(AMARA, { title: 'Notes', postIds: [] });
+      expect(prisma.feedCollection.count).toHaveBeenNthCalledWith(1, {
+        where: { ownerId: AMARA, status: 'LIVE' },
+      });
+      expect(prisma.feedCollection.count).toHaveBeenNthCalledWith(2, {
+        where: { ownerId: AMARA, title: 'Notes', status: 'LIVE' },
+      });
     });
 
     it('refuses a 21st collection', async () => {
@@ -179,6 +202,14 @@ describe('FeedCollectionsService', () => {
       ]);
     });
 
+    it('leaves out removed collections, for their owner too', async () => {
+      const { service, prisma } = setup();
+      await service.list(AMARA, AMARA);
+      expect(prisma.feedCollection.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { ownerId: AMARA, status: 'LIVE' } }),
+      );
+    });
+
     it('is "not found" when either blocked the other', async () => {
       const { service, prisma } = setup({ blockedIds: [AMARA] });
       expect(await codeOf(service.list(KWAME, AMARA))).toBe('feed.not_found');
@@ -219,6 +250,17 @@ describe('FeedCollectionsService', () => {
       expect(page.collection.postIds).toEqual([POST_B, POST_A]);
     });
 
+    it('is "not found" once removed, for its owner too', async () => {
+      const { service, prisma } = setup();
+      prisma.feedCollection.findUnique.mockResolvedValue(
+        collection('c-1', AMARA, 'Notes', 'REMOVED'),
+      );
+      expect(await codeOf(service.get(AMARA, 'c-1', undefined))).toBe('feed.not_found');
+      expect(await codeOf(service.get(KWAME, 'c-1', undefined))).toBe('feed.not_found');
+      expect(await codeOf(service.update(AMARA, 'c-1', { title: 'Back' }))).toBe('feed.not_found');
+      expect(await codeOf(service.remove(AMARA, 'c-1'))).toBe('feed.not_found');
+    });
+
     it('refuses a cursor it did not make', async () => {
       const { service, prisma } = setup();
       prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
@@ -242,6 +284,68 @@ describe('FeedCollectionsService', () => {
       prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
       await service.remove(AMARA, 'c-1');
       expect(prisma.feedCollection.delete).toHaveBeenCalledWith({ where: { id: 'c-1' } });
+    });
+  });
+
+  describe('report', () => {
+    it('keeps one report per person, with the reason’s words and the note', async () => {
+      const { service, prisma } = setup();
+      prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
+      await service.report(KWAME, 'c-1', 'harassment', '  Names a classmate. ');
+      expect(prisma.feedReport.upsert).toHaveBeenCalledWith({
+        where: { reporterId_collectionId: { reporterId: KWAME, collectionId: 'c-1' } },
+        create: {
+          targetType: 'COLLECTION',
+          collectionId: 'c-1',
+          reporterId: KWAME,
+          reason: 'Harassment or bullying',
+          note: 'Names a classmate.',
+        },
+        update: {},
+      });
+    });
+
+    it('refuses the candidate’s own collection', async () => {
+      const { service, prisma } = setup();
+      prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
+      expect(await codeOf(service.report(AMARA, 'c-1', 'spam', undefined))).toBe(
+        'feed.not_allowed',
+      );
+      expect(prisma.feedReport.upsert).not.toHaveBeenCalled();
+    });
+
+    it('is "not found" when blocked, removed, or with nothing the reporter may see', async () => {
+      const blocked = setup({ blockedIds: [AMARA] });
+      blocked.prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
+      expect(await codeOf(blocked.service.report(KWAME, 'c-1', 'spam', undefined))).toBe(
+        'feed.not_found',
+      );
+
+      const removed = setup();
+      removed.prisma.feedCollection.findUnique.mockResolvedValueOnce(
+        collection('c-1', AMARA, 'Notes', 'REMOVED'),
+      );
+      expect(await codeOf(removed.service.report(KWAME, 'c-1', 'spam', undefined))).toBe(
+        'feed.not_found',
+      );
+
+      const empty = setup();
+      empty.prisma.feedCollection.findUnique.mockResolvedValueOnce(collection('c-1', AMARA));
+      empty.prisma.feedCollectionPost.count.mockResolvedValueOnce(0);
+      expect(await codeOf(empty.service.report(KWAME, 'c-1', 'spam', undefined))).toBe(
+        'feed.not_found',
+      );
+      for (const { prisma } of [blocked, removed, empty]) {
+        expect(prisma.feedReport.upsert).not.toHaveBeenCalled();
+      }
+    });
+
+    it('refuses a reason that doesn’t fit a title', async () => {
+      const { service, prisma } = setup();
+      expect(await codeOf(service.report(KWAME, 'c-1', 'falseInfo', undefined))).toBe(
+        'VALIDATION_FAILED',
+      );
+      expect(prisma.feedCollection.findUnique).not.toHaveBeenCalled();
     });
   });
 });

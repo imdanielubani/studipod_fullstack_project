@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { NOTIFICATION_KEYS } from '../../../modules/notifications/notification-catalogue';
+import { GROUP_DIGESTS } from '../../../modules/notifications/notification-choices';
 import { NOTIFICATION_GROUPS } from '../../../modules/notifications/notifications.constants';
 
 // Swagger shapes of the webapp Notifications responses.
@@ -71,6 +72,27 @@ export class PreferencesDoc {
   @ApiProperty({ type: [GroupPreferenceDoc] }) groups!: GroupPreferenceDoc[];
   @ApiProperty({ type: QuietHoursDoc, nullable: true }) quietHours!: QuietHoursDoc | null;
   @ApiProperty({ type: PushAvailabilityDoc }) push!: PushAvailabilityDoc;
+  @ApiProperty({
+    type: [Number],
+    example: [1440, 60, 10],
+    description:
+      'Minutes before a booked session the candidate gets a reminder, largest first. Always some of `availableReminderTimes`; empty when they turned session reminders off.',
+  })
+  reminderTimes!: number[];
+  @ApiProperty({
+    type: [Number],
+    example: [1440, 60, 10],
+    description:
+      'The lead times StudiPod’s reminder rules send now, largest first: the first reminder (2880, 1440, 720 or 360), the second (120, 60 or 30) when it is on, and 10 for “the room is open” when it is on.',
+  })
+  availableReminderTimes!: number[];
+  @ApiProperty({
+    enum: GROUP_DIGESTS,
+    example: 'instant',
+    description:
+      'How study group update emails come: one by one, or one digest daily at 08:00 or weekly on Monday at 08:00 in the profile’s time zone. In-app and push are never held.',
+  })
+  groupDigest!: string;
 }
 
 export class PushSubscriptionCreatedDoc {

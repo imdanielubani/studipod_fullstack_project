@@ -28,7 +28,7 @@ export const FEED_COLLECTION_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: FEED_CANDIDATE_ERROR_CODES.notFound,
     message: 'This collection isn’t available.',
-    when: 'No such collection; someone else’s with no posts the candidate may see, or its owner blocked either way; or, to change or delete, a collection that isn’t theirs.',
+    when: 'No such collection; one an administrator removed (for everyone, its owner too); someone else’s with no posts the candidate may see, or its owner blocked either way; or, to change or delete, a collection that isn’t theirs.',
   },
   nameTaken: {
     status: HttpStatus.CONFLICT,

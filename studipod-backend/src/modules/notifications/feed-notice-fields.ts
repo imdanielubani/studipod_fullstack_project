@@ -29,6 +29,7 @@ const ITEM_NOUNS: Record<FeedActivityArea, string> = {
   COMMENTS: 'comment',
   PHOTOS: 'photo',
   ACCESS: 'posting',
+  COLLECTIONS: 'collection',
 };
 
 const str = (value: unknown): string | null =>
@@ -74,6 +75,8 @@ export async function loadFeedLookups(
 export function feedOutcomeOf(action: string): string {
   if (action.startsWith('Dismissed')) return 'It doesn’t break the feed rules, so it stays up.';
   if (action.startsWith('Hid')) return 'We hid it from the feed.';
+  if (action.startsWith('Renamed')) return 'We gave it a new name.';
+  if (action.endsWith('collection')) return 'We removed it from their profile.';
   return 'We removed it from the feed.';
 }
 

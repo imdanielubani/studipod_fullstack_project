@@ -2,6 +2,18 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { LightMyRequestResponse } from 'fastify';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
+import { PrismaService } from '../../src/database/prisma.service';
+import { NotificationsProcessor } from '../../src/queues/processors/notifications.processor';
+import { NotificationsProducer } from '../../src/queues/producers/notifications.producer';
+import { NotificationDispatcher } from '../../src/modules/notifications/notification-dispatcher.service';
+import { NotificationPreferencesService } from '../../src/modules/notifications/notification-preferences.service';
+import { GroupDigestService } from '../../src/modules/notifications/group-digest.service';
+import { EventNotifications } from '../../src/modules/notifications/event-notifications.service';
+import { ScheduledNoticesService } from '../../src/modules/notifications/scheduled-notices.service';
+import { AnnouncementSender } from '../../src/modules/notifications/announcement-sender.service';
+import type { VerificationRemindersService } from '../../src/gateway/candidate-auth/verification-reminders.service';
+import type { DataExportBuilder } from '../../src/modules/data-export/data-export-builder.service';
+import { NotificationSettingsStore } from '../../src/modules/notifications/notification-settings.store';
 import { createTestApp, resetState, WEBAPP_ORIGIN, type TestApp } from './support/test-app';
 
 const API = '/api/v1';
@@ -64,6 +76,9 @@ interface Preferences {
   groups: { group: string; email: boolean; push: boolean; canChange: boolean }[];
   quietHours: { start: string; end: string } | null;
   push: { isAvailable: boolean; publicKey: string | null };
+  reminderTimes: number[];
+  availableReminderTimes: number[];
+  groupDigest: string;
 }
 
 async function candidate(firstName: string, lastName: string): Promise<Person> {
@@ -353,7 +368,95 @@ describe('Notification preferences', () => {
       ],
       quietHours: null,
       push: { isAvailable: false, publicKey: null },
+      // What the reminder rules send today: 24 hours, 1 hour and the room opening 10 minutes before.
+      reminderTimes: [1440, 60, 10],
+      availableReminderTimes: [1440, 60, 10],
+      groupDigest: 'instant',
     });
+  });
+
+  it('keeps the session reminders chosen, out of the ones the rules send', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const fewer = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      reminderTimes: [1440, 10],
+    });
+    expect(fewer.statusCode).toBe(200);
+    expect(data<Preferences>(fewer)).toMatchObject({
+      reminderTimes: [1440, 10],
+      availableReminderTimes: [1440, 60, 10],
+    });
+    expect(
+      await t.prisma.notificationSettings.findUnique({
+        where: { userId: chiamaka.id },
+        select: { remindersOff: true },
+      }),
+    ).toEqual({ remindersOff: ['second'] });
+
+    // None at all: no session reminders.
+    const none = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      reminderTimes: [],
+    });
+    expect(data<Preferences>(none).reminderTimes).toEqual([]);
+
+    // The administrator moves the first reminder to 48 hours: the choice follows it.
+    await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      reminderTimes: [1440, 60],
+    });
+    await t.prisma.reminderRule.upsert({
+      where: { key: 'session' },
+      create: { key: 'session', settings: { firstBefore: '48h', secondBefore: null } },
+      update: { settings: { firstBefore: '48h', secondBefore: null } },
+    });
+    t.app.get(NotificationSettingsStore, { strict: false }).invalidate();
+    try {
+      const moved = await call('GET', '/notifications/preferences', chiamaka.token);
+      expect(data<Preferences>(moved)).toMatchObject({
+        reminderTimes: [2880],
+        availableReminderTimes: [2880, 10],
+      });
+      // A time the rules don't send now can't be chosen.
+      const refused = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+        reminderTimes: [2880, 60],
+      });
+      expect(refused.statusCode).toBe(400);
+      expect(errorOf(refused)).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: [{ field: 'reminderTimes', issue: 'not_offered' }],
+      });
+    } finally {
+      await t.prisma.reminderRule.deleteMany({ where: { key: 'session' } });
+      t.app.get(NotificationSettingsStore, { strict: false }).invalidate();
+    }
+    // Back to the defaults: the second reminder they kept is still on, the room one still off.
+    const back = await call('GET', '/notifications/preferences', chiamaka.token);
+    expect(data<Preferences>(back).reminderTimes).toEqual([1440, 60]);
+
+    for (const body of [
+      { reminderTimes: [1440, 1440] },
+      { reminderTimes: ['1440'] },
+      { reminderTimes: 1440 },
+      { reminderTimes: [45] },
+    ]) {
+      const response = await call('PATCH', '/notifications/preferences', chiamaka.token, body);
+      expect(response.statusCode).toBe(400);
+      expect(errorOf(response).code).toBe('VALIDATION_FAILED');
+    }
+  });
+
+  it('saves the study group email digest', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    for (const groupDigest of ['daily', 'weekly', 'instant']) {
+      const response = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+        groupDigest,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(data<Preferences>(response).groupDigest).toBe(groupDigest);
+    }
+    const bad = await call('PATCH', '/notifications/preferences', chiamaka.token, {
+      groupDigest: 'hourly',
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(errorOf(bad).code).toBe('VALIDATION_FAILED');
   });
 
   it('changes groups and quiet hours, and keeps account notices on', async () => {
@@ -455,6 +558,92 @@ describe('Notification preferences', () => {
       endpoint: ENDPOINT,
     });
     expect(again.statusCode).toBe(204);
+  });
+});
+
+describe('Session reminders the person kept', () => {
+  /** The worker's processor, from the API's providers (the worker module isn't loaded here). */
+  function processor(): NotificationsProcessor {
+    const get = <T>(type: new (...args: never[]) => T): T => t.app.get(type, { strict: false });
+    return new NotificationsProcessor(
+      get(PrismaService),
+      get(NotificationDispatcher),
+      get(NotificationsService),
+      get(NotificationSettingsStore),
+      get(NotificationsProducer),
+      {} as VerificationRemindersService,
+      {} as DataExportBuilder,
+      get(AnnouncementSender),
+      get(EventNotifications),
+      get(ScheduledNoticesService),
+      get(NotificationPreferencesService),
+      get(GroupDigestService),
+    );
+  }
+
+  it('sends each person of a session only the reminders they kept', async () => {
+    const chiamaka = await candidate('Chiamaka', 'Eze');
+    const daniel = await candidate('Daniel', 'Ubani');
+    const startsAt = new Date(Date.now() + 2 * 86_400_000);
+    const session = await t.prisma.studySession.create({
+      data: {
+        organiserId: chiamaka.id,
+        title: 'Pharmacology practice',
+        subject: 'Pharmacology',
+        examId: 'gb-final-frca',
+        status: 'CONFIRMED',
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 3_600_000),
+        minutes: 60,
+        participants: {
+          create: [
+            { userId: chiamaka.id, role: 'ORGANISER', response: 'ACCEPTED' },
+            { userId: daniel.id, role: 'INVITEE', response: 'ACCEPTED' },
+          ],
+        },
+      },
+    });
+    // Chiamaka keeps only the 1 hour reminder; Daniel keeps the defaults.
+    await call('PATCH', '/notifications/preferences', chiamaka.token, { reminderTimes: [60] });
+
+    const worker = processor();
+    const at = startsAt.toISOString();
+    const run = async (person: Person) => [
+      await worker.sessionReminder({
+        sessionId: session.id,
+        userId: person.id,
+        which: 'first',
+        startsAt: at,
+      }),
+      await worker.sessionReminder({
+        sessionId: session.id,
+        userId: person.id,
+        which: 'second',
+        startsAt: at,
+      }),
+      await worker.roomOpen({ sessionId: session.id, userId: person.id, startsAt: at }),
+    ];
+    expect(await run(chiamaka)).toEqual([
+      { status: 'turned-off' },
+      { status: 'queued' },
+      { status: 'turned-off' },
+    ]);
+    expect(await run(daniel)).toEqual([
+      { status: 'queued' },
+      { status: 'queued' },
+      { status: 'queued' },
+    ]);
+    const types = async (person: Person) =>
+      new Set(
+        (
+          await t.prisma.notification.findMany({
+            where: { userId: person.id },
+            select: { type: true },
+          })
+        ).map((row) => row.type),
+      );
+    expect([...(await types(chiamaka))]).toEqual(['session.reminder']);
+    expect(await types(daniel)).toEqual(new Set(['session.reminder', 'session.room-open']));
   });
 });
 

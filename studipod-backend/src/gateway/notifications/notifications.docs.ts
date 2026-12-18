@@ -11,7 +11,7 @@ export const NOTIFICATIONS_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: 'VALIDATION_FAILED',
     message: 'Some fields are missing or invalid.',
-    when: 'A malformed id, cursor or `upTo` time, a limit over 50, an unknown group, turning off account notices, quiet hours not in HH:mm or with the same start and end, or a push subscription without its keys. `details[]` names the field.',
+    when: 'A malformed id, cursor or `upTo` time, a limit over 50, an unknown group, turning off account notices, quiet hours not in HH:mm or with the same start and end, a reminder time the reminder rules don’t send now (`reminderTimes`), an unknown `groupDigest`, or a push subscription without its keys. `details[]` names the field.',
   },
   notFound: {
     status: HttpStatus.NOT_FOUND,

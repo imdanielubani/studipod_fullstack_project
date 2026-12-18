@@ -25,7 +25,12 @@ import {
 export const ADMIN_SELECT = { id: true, firstName: true, lastName: true } as const;
 type NamedAdmin = { id: string; firstName: string; lastName: string };
 
-const REPORT_SELECT = { reason: true, note: true, createdAt: true, resolvedAt: true } as const;
+export const REPORT_SELECT = {
+  reason: true,
+  note: true,
+  createdAt: true,
+  resolvedAt: true,
+} as const;
 const DECISION_INCLUDE = {
   orderBy: { createdAt: 'desc' },
   take: 1,
@@ -226,11 +231,14 @@ export interface AccessView {
   readonly until: string;
 }
 
+/** Where an Activity entry's item opens in admin Feed. */
+export type LinkArea = 'posts' | 'reels' | 'comments' | 'photos' | 'collections';
+
 export interface ActivityView {
   readonly id: string;
   readonly at: string;
   readonly admin: string;
-  readonly area: 'posts' | 'reels' | 'comments' | 'photos' | 'access';
+  readonly area: LinkArea | 'access';
   readonly action: string;
   readonly target: string;
   readonly person: string;
@@ -239,10 +247,7 @@ export interface ActivityView {
   readonly detail: string | null;
   readonly told: string | null;
   readonly confirmedWithCode: boolean;
-  readonly link: {
-    readonly area: 'posts' | 'reels' | 'comments' | 'photos';
-    readonly id: string;
-  } | null;
+  readonly link: { readonly area: LinkArea; readonly id: string } | null;
 }
 
 export interface Paged<T, C extends string> {
@@ -370,7 +375,7 @@ function decisionView(decision: DecisionRecord | undefined, noun: string): FeedD
   };
 }
 
-function moderationView(
+export function moderationView(
   isTakenOff: boolean,
   record: {
     moderatedAt: Date | null;
@@ -563,7 +568,13 @@ export function accessView(record: PauseRecord, person: FeedPersonView, now: Dat
   };
 }
 
-const LINKABLE = new Set(['posts', 'reels', 'comments', 'photos']);
+const LINKABLE: ReadonlySet<string> = new Set<LinkArea>([
+  'posts',
+  'reels',
+  'comments',
+  'photos',
+  'collections',
+]);
 
 export function activityView(record: ActivityRecord, personExam: string): ActivityView {
   const area = AREA_FROM_DB[record.area] as ActivityView['area'];
@@ -583,17 +594,15 @@ export function activityView(record: ActivityRecord, personExam: string): Activi
     told: record.told,
     confirmedWithCode: record.confirmedWithCode,
     link:
-      record.itemId && LINKABLE.has(area)
-        ? { area: area as 'posts' | 'reels' | 'comments' | 'photos', id: record.itemId }
-        : null,
+      record.itemId && LINKABLE.has(area) ? { area: area as LinkArea, id: record.itemId } : null,
   };
 }
 
 // ─── History ───────────────────────────────────────────────────────────────────────────────
 
-/** Shared, reported, then every administrator action on the item, oldest first. */
+/** Shared (or made), reported, then every administrator action on the item, oldest first. */
 export function historyOf(
-  noun: 'Post' | 'Reel' | 'Comment' | 'Photo',
+  noun: 'Post' | 'Reel' | 'Comment' | 'Photo' | 'Collection',
   createdAt: Date,
   reports: readonly ReportRecord[],
   activity: ReadonlyArray<{
@@ -605,7 +614,9 @@ export function historyOf(
   }>,
 ): FeedHistoryView[] {
   const lines: FeedHistoryView[] = [
-    { at: iso(createdAt), title: `${noun} shared`, detail: 'Went live in the feed.' },
+    noun === 'Collection'
+      ? { at: iso(createdAt), title: 'Collection made', detail: 'Shown on their profile at once.' }
+      : { at: iso(createdAt), title: `${noun} shared`, detail: 'Went live in the feed.' },
   ];
   const report = reportView(reports);
   if (report) {

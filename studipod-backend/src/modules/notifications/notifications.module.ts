@@ -14,6 +14,7 @@ import { NotificationPreferencesService } from './notification-preferences.servi
 import { NotificationSettingsStore } from './notification-settings.store';
 import { NotificationsService } from './notifications.service';
 import { DigestNoticesService } from './digest-notices.service';
+import { GroupDigestService } from './group-digest.service';
 import { ScheduledNoticeSender } from './scheduled-notice-sender';
 import { ScheduledNoticesService } from './scheduled-notices.service';
 import { SetupRemindersService } from './setup-reminders.service';
@@ -35,6 +36,7 @@ import { SetupRemindersService } from './setup-reminders.service';
     NotificationEvents,
     EventNotifications,
     NotificationDispatcher,
+    GroupDigestService,
     AnnouncementSender,
     ScheduledNoticeSender,
     SetupRemindersService,
@@ -54,6 +56,7 @@ import { SetupRemindersService } from './setup-reminders.service';
     NotificationEvents,
     EventNotifications,
     NotificationDispatcher,
+    GroupDigestService,
     PushNotificationsModule,
   ],
 })

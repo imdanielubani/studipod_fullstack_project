@@ -29,6 +29,7 @@ describe('Feed notices in the catalogue', () => {
     );
     expect(emailed).toEqual([
       'feed.removed',
+      'feed.collection-removed',
       'feed.posting-paused',
       'feed.pause-changed',
       'feed.posting-restored',
@@ -39,6 +40,16 @@ describe('Feed notices in the catalogue', () => {
     expect(hrefFor('feed.removed', { feedActivityId: 'a1' })).toBe('/feed');
     expect(hrefFor('feed.posting-paused', { feedPauseId: 'p1' })).toBe('/feed');
   });
+
+  it('opens the candidate’s profile for notices about a collection', () => {
+    for (const key of [
+      'feed.collection-removed',
+      'feed.collection-renamed',
+      'feed.collection-restored',
+    ]) {
+      expect(hrefFor(key, { feedActivityId: 'a1' })).toBe('/profile');
+    }
+  });
 });
 
 describe('feedFields', () => {
@@ -47,6 +58,7 @@ describe('feedFields', () => {
       ['a1', { area: 'POSTS', action: 'Removed post', reason: 'Shares exam answers.' }],
       ['a2', { area: 'COMMENTS', action: 'Dismissed reports', reason: 'Not against the rules.' }],
       ['a3', { area: 'ACCESS', action: 'Changed pause end', reason: 'Reviewed again.' }],
+      ['a4', { area: 'COLLECTIONS', action: 'Removed collection', reason: 'Names a patient.' }],
     ]),
     pauses: new Map([
       ['p1', { until: new Date('2026-12-22T09:00:00.000Z'), reason: 'Selling answers.' }],
@@ -62,6 +74,14 @@ describe('feedFields', () => {
     expect(
       feedFields('feed.report-reviewed', { feedActivityId: 'a2' }, lookups, null).feedOutcome,
     ).toBe('It doesn’t break the feed rules, so it stays up.');
+  });
+
+  it('words a collection’s removal for its owner and for the people who reported it', () => {
+    expect(feedFields('feed.collection-removed', { feedActivityId: 'a4' }, lookups, null)).toEqual({
+      feedItem: 'collection',
+      feedReason: 'Names a patient.',
+      feedOutcome: 'We removed it from their profile.',
+    });
   });
 
   it('gives the pause end in the reader’s time zone, and the change’s own reason first', () => {
@@ -87,6 +107,8 @@ describe('feedFields', () => {
   it('says what happened from the action', () => {
     expect(feedOutcomeOf('Hid reel')).toBe('We hid it from the feed.');
     expect(feedOutcomeOf('Removed photo')).toBe('We removed it from the feed.');
+    expect(feedOutcomeOf('Renamed collection')).toBe('We gave it a new name.');
+    expect(feedOutcomeOf('Removed collection')).toBe('We removed it from their profile.');
   });
 
   it('falls back to UTC for an unknown time zone', () => {

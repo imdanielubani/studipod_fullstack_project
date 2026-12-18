@@ -1,11 +1,15 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiException } from '../../common/exceptions/api.exception';
+import {
+  FEED_COLLECTION_TITLE_MAX,
+  normaliseCollectionTitle,
+} from '../../modules/feed/feed.constants';
 import { feedNotFound } from './feed.errors';
 
 // Profile collections: limits, error codes and the pure rules, tested without a database.
 
 export const FEED_COLLECTION_RULES = {
-  titleMax: 40,
+  titleMax: FEED_COLLECTION_TITLE_MAX,
   /** Collections one candidate can have. */
   maxCollections: 20,
   /** Posts and reels in one collection. */
@@ -42,7 +46,7 @@ export const collectionLimitReached = (): ApiException =>
 
 /** Spaces at either end are dropped and runs of spaces inside become one. */
 export function normaliseTitle(title: string): string {
-  return title.trim().replace(/\s+/g, ' ');
+  return normaliseCollectionTitle(title);
 }
 
 /** The same post twice keeps its first place. */

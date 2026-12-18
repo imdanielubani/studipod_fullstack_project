@@ -8,6 +8,7 @@ import { variable, type TemplateDefinition } from './template-definition';
 const REASON =
   'You are receiving this email because an administrator changed something about your StudiPod feed. These emails are always sent.';
 const FEED_LINK = 'https://app.studipod.com/feed';
+const PROFILE_LINK = 'https://app.studipod.com/profile';
 
 const feedItem = variable('feedItem', 'Feed item', 'post');
 const feedReason = variable('feedReason', 'Reason', 'Shares answers to a live exam.');
@@ -26,6 +27,22 @@ const feedRemoved = accountEmail({
   body: 'We removed your {{feedItem}} from the StudiPod feed because it broke the feed rules.\n\nReason: {{feedReason}}\n\nYou can keep posting. Please check the feed rules before you share again.',
   buttonLabel: 'Open the feed',
   sample: { feedItem: 'post', feedReason: 'Shares answers to a live exam.', link: FEED_LINK },
+  reason: REASON,
+});
+
+const collectionRemoved = accountEmail({
+  key: 'candidate.feed-collection-removed',
+  name: 'Collection removed',
+  description:
+    'Sent when an administrator removes one of the candidate’s profile collections. Says why.',
+  group: 'Safety and moderation',
+  eyebrow: 'Feed',
+  variables: [feedReason],
+  subject: 'We removed one of your collections',
+  heading: 'We removed a collection from your profile',
+  body: 'We removed one of your collections from your StudiPod profile because it broke the feed rules. Nobody can see it now. The posts and reels in it stay on your profile.\n\nReason: {{feedReason}}\n\nPlease check the feed rules before you name a collection again.',
+  buttonLabel: 'Open your profile',
+  sample: { feedReason: 'The name shares a patient’s details.', link: PROFILE_LINK },
   reason: REASON,
 });
 
@@ -80,6 +97,7 @@ const postingRestored = accountEmail({
 
 export const FEED_EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   feedRemoved,
+  collectionRemoved,
   postingPaused,
   pauseChanged,
   postingRestored,

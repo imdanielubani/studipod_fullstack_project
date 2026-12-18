@@ -159,7 +159,7 @@ export class NotificationsController {
   @ApiOperation({
     summary: 'Notification settings',
     description:
-      'Email and push for each group (account notices can’t be changed), quiet hours, and whether push is available with the public key to subscribe with. Groups: `messages`, `groups` (study groups), `sessions`, `partners`, `reminders`, `announcements`, `account` (always on), `updates`, `feed` (in-app and push only) and `billing` (plan and payments; nothing is sent in it until billing exists, but the choice is kept). In-app notices are always on.',
+      'Email and push for each group (account notices can’t be changed), quiet hours, whether push is available with the public key to subscribe with, the session reminders the candidate keeps (`reminderTimes`) out of the ones the reminder rules send now (`availableReminderTimes`, minutes before the session), and how study group update emails come (`groupDigest`). Groups: `messages`, `groups` (study groups), `sessions`, `partners`, `reminders`, `announcements`, `account` (always on), `updates`, `feed` (in-app and push only) and `billing` (plan and payments; nothing is sent in it until billing exists, but the choice is kept). In-app notices are always on.',
   })
   @ApiDataResponse(HttpStatus.OK, PreferencesDoc, 'The settings.')
   @ApiErrorResponses(E.unauthenticated, E.rateLimited)
@@ -171,7 +171,7 @@ export class NotificationsController {
   @ApiOperation({
     summary: 'Change notification settings',
     description:
-      'Only the groups and fields sent change. `quietHours: null` turns quiet hours off; push waits until they end (session reminders don’t wait).',
+      'Only the groups and fields sent change. `quietHours: null` turns quiet hours off; push waits until they end (session reminders don’t wait). `reminderTimes` lists the session reminders to keep, each one of `availableReminderTimes` (an empty list means no session reminders; a reminder the rules don’t send now keeps its earlier choice). `groupDigest`: `daily` or `weekly` holds study group update emails (not in-app or push) for one digest at 08:00 in the profile’s time zone (weekly on Monday); nothing is held while email is off for study groups. Going back to `instant` sends what was held within the hour.',
   })
   @ApiDataResponse(HttpStatus.OK, PreferencesDoc, 'The settings.')
   @ApiErrorResponses(E.validation, E.unauthenticated, E.rateLimited)

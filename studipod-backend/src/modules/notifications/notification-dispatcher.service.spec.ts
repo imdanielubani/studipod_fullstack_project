@@ -6,6 +6,7 @@ import type { RealtimePublisher } from '../../websocket/realtime-publisher';
 import type { EmailContentService } from '../email/email-content.service';
 import type { EmailService } from '../email/email.service';
 import { PushSender, type WebPushClient } from '../push-notifications/push-sender';
+import type { GroupDigestService } from './group-digest.service';
 import type { NotificationContentService } from './notification-content.service';
 import type { NotificationDeliveryLog } from './notification-delivery-log';
 import {
@@ -39,6 +40,7 @@ function setup(
     quietHours?: QuietHours | null;
     sendResult?: () => Promise<{ statusCode: number }>;
     ignoreQuietHours?: boolean;
+    heldForDigest?: boolean;
   } = {},
 ) {
   const sendNotification = jest.fn(
@@ -74,6 +76,7 @@ function setup(
   };
   const realtime = { notificationFailed: jest.fn() };
   const producer = { deliver: jest.fn(() => Promise.resolve(true)) };
+  const digests = { hold: jest.fn(() => Promise.resolve(options.heldForDigest ?? false)) };
   const dispatcher = new NotificationDispatcher(
     prisma as unknown as PrismaService,
     {
@@ -119,8 +122,9 @@ function setup(
     {} as EmailService,
     producer as unknown as NotificationsProducer,
     realtime as unknown as RealtimePublisher,
+    digests as unknown as GroupDigestService,
   );
-  return { dispatcher, client, sendNotification, prisma, log, realtime, producer };
+  return { dispatcher, client, sendNotification, prisma, log, realtime, producer, digests };
 }
 
 const INPUT = {
@@ -314,5 +318,30 @@ describe('deliveryChannels', () => {
       }),
     ).toEqual(['email']);
     expect(deliveryChannels({ notificationKey: 'unknown', userId: 'u', ref: {} })).toEqual([]);
+  });
+});
+
+describe('NotificationDispatcher study group digest', () => {
+  const GROUP_EMAIL = {
+    key: 'group.made-owner',
+    userId: 'u1',
+    ref: { groupId: 'g1' },
+    channel: 'email' as const,
+  };
+
+  it('holds a study group email for the person’s digest and logs why', async () => {
+    const { dispatcher, digests, log } = setup({ heldForDigest: true });
+    await expect(dispatcher.deliver(GROUP_EMAIL, false)).resolves.toEqual({
+      status: 'skipped',
+      deliveryId: 'd1',
+    });
+    expect(digests.hold).toHaveBeenCalledWith('u1', 'group.made-owner', { groupId: 'g1' });
+    expect(log.update).toHaveBeenCalledWith('d1', { status: 'skipped', reason: 'in-digest' });
+  });
+
+  it('never holds push, or emails of other groups', async () => {
+    const { dispatcher, digests } = setup({ heldForDigest: true });
+    await dispatcher.deliver({ ...GROUP_EMAIL, channel: 'push' }, false);
+    expect(digests.hold).not.toHaveBeenCalled();
   });
 });
