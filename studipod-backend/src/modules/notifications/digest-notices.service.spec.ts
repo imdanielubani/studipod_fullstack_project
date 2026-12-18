@@ -91,6 +91,8 @@ describe('DigestNoticesService.newPeople', () => {
         key: 'partner.new-on-exam',
         occasion: '2026-12-16',
         ref: { examId: 'frca', count: '2' },
+        // Kept as when it was sent: the next one waits a week from this run.
+        at: now,
       },
       RULES,
     );

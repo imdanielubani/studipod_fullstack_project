@@ -1060,6 +1060,9 @@ describe('Groups: reporting a group', () => {
     const visitor = await candidate('Amara', 'Nwosu');
     const group = await createGroup(owner);
     await join(member, group.id);
+    // The owner hears that Chidi joined; reports must add nothing to that.
+    const ownerNotices = () => t.prisma.notification.count({ where: { userId: owner.id } });
+    const beforeReports = await ownerNotices();
 
     expect((await call('POST', `/groups/${group.id}/report`, undefined, {})).statusCode).toBe(401);
     const byOwner = await report(owner, group.id, { reason: 'spam' });
@@ -1099,7 +1102,7 @@ describe('Groups: reporting a group', () => {
     // Someone who found it in Discover.
     expect((await report(visitor, group.id, { reason: 'offensive' })).statusCode).toBe(204);
     // Confidential: nobody in the group is told.
-    expect(await t.prisma.notification.count({ where: { userId: owner.id } })).toBe(0);
+    expect(await ownerNotices()).toBe(beforeReports);
     expect(
       JSON.stringify(data<GroupDetail>(await call('GET', `/groups/${group.id}`, owner.token))),
     ).not.toContain(visitor.id);

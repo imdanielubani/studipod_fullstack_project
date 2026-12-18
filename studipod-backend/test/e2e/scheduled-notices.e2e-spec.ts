@@ -90,7 +90,12 @@ beforeEach(async () => {
   await t.prisma.reminderRule.deleteMany({ where: { key: { in: ['setup', 'digests'] } } });
   t.app.get(NotificationSettingsStore, { strict: false }).invalidate();
   await t.prisma.catalogueExam.create({
-    data: { id: EXAM, name: 'Final FRCA', countryCode: 'GB', createdAt: new Date('2029-01-01') },
+    data: {
+      id: EXAM,
+      name: 'Scheduled Test Exam',
+      countryCode: 'GB',
+      createdAt: new Date('2029-01-01'),
+    },
   });
 });
 
@@ -128,7 +133,7 @@ describe('Exam countdown', () => {
     const notices = await inbox(chi.token);
     expect(notices.find((n) => n.type === 'exam.countdown')).toMatchObject({
       title: '30 days until February 2030',
-      body: 'Final FRCA is in February 2030. Plan your study sessions with your partners now.',
+      body: 'Scheduled Test Exam is in February 2030. Plan your study sessions with your partners now.',
       href: `/my-exams/${EXAM}`,
     });
   });
@@ -162,8 +167,8 @@ describe('New people on your exam', () => {
     expect((await service.runHourly(now)).newPeople).toBeGreaterThanOrEqual(1);
     const notice = (await inbox(ada.token)).find((n) => n.type === 'partner.new-on-exam');
     expect(notice).toMatchObject({
-      title: 'New people preparing for Final FRCA',
-      body: '1 new person started preparing for Final FRCA. Say hello in Find partners.',
+      title: 'New people preparing for Scheduled Test Exam',
+      body: '1 new person started preparing for Scheduled Test Exam. Say hello in Find partners.',
       href: '/partners',
     });
     // Within the week: nothing more.

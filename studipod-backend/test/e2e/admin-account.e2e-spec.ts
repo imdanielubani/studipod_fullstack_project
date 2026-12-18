@@ -1,6 +1,10 @@
 import type { LightMyRequestResponse } from 'fastify';
 import sharp from 'sharp';
 import {
+  ALL_PERMISSION_KEYS,
+  SENSITIVE_PERMISSION_KEYS,
+} from '../../src/modules/admin/permissions/permission-catalogue';
+import {
   AUTH,
   createTestApp,
   DASHBOARD_ORIGIN,
@@ -230,8 +234,9 @@ describe('profile', () => {
       phoneMasked: null,
       status: 'ACTIVE',
       roles: ['super-admin'],
-      permissionCount: 31,
-      sensitivePermissionCount: 16,
+      // A super administrator holds every permission there is.
+      permissionCount: ALL_PERMISSION_KEYS.length,
+      sensitivePermissionCount: SENSITIVE_PERMISSION_KEYS.size,
       timeZone: 'Africa/Lagos',
       password: { maxAgeDays: 90 },
     });

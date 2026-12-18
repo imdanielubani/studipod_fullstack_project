@@ -328,7 +328,23 @@ describe('connected accounts', () => {
     const used = await call('POST', '/account/sign-in-methods/google', me.token, {
       code: 'theirs',
     });
-    expect(errorOf(used).code).toBe('PROVIDER_ALREADY_LINKED');
+    expect(errorOf(used).code).toBe('IDENTITY_IN_USE');
+
+    // A second Google account nobody uses: still one Google account per StudiPod account.
+    t.google.codes.set('second', {
+      ok: true,
+      identity: {
+        provider: 'google',
+        subject: 'g-3',
+        email: 'amara.second@gmail.com',
+        emailVerified: true,
+        name: null,
+      },
+    });
+    const second = await call('POST', '/account/sign-in-methods/google', me.token, {
+      code: 'second',
+    });
+    expect(errorOf(second).code).toBe('PROVIDER_ALREADY_LINKED');
 
     const last = await call(
       'DELETE',

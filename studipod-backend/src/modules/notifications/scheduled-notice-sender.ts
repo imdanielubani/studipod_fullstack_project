@@ -16,6 +16,11 @@ export interface ScheduledSend {
   readonly ref: Readonly<Record<string, string>>;
   /** Channels to leave out for this person (for example email to an unverified address). */
   readonly without?: readonly NotificationChannel[];
+  /**
+   * The time of the run, kept as when it was sent, for notices that wait a while after the
+   * last one ("New people on your exam", weekly). Left out: the time it is written.
+   */
+  readonly at?: Date;
 }
 
 /**
@@ -34,9 +39,9 @@ export class ScheduledNoticeSender {
   ) {}
 
   /** True when this run won the notice (no row existed). */
-  async claim(userId: string, key: string, occasion: string): Promise<boolean> {
+  async claim(userId: string, key: string, occasion: string, at?: Date): Promise<boolean> {
     const { count } = await this.prisma.scheduledNotice.createMany({
-      data: [{ userId, key, occasion }],
+      data: [{ userId, key, occasion, ...(at ? { createdAt: at } : {}) }],
       skipDuplicates: true,
     });
     return count === 1;
@@ -53,7 +58,7 @@ export class ScheduledNoticeSender {
       (channel) => !(notice.without ?? []).includes(channel),
     );
     if (channels.length === 0) return false;
-    if (!(await this.claim(notice.userId, notice.key, notice.occasion))) return false;
+    if (!(await this.claim(notice.userId, notice.key, notice.occasion, notice.at))) return false;
     if (channels.includes('inApp')) {
       await this.notifications.create(notice.userId, notice.key, { ...notice.ref });
     }

@@ -473,6 +473,27 @@ describe('admin route guards', () => {
   });
 });
 
+/**
+ * "Forgot password" answers at once and emails in the background: waits for a password link
+ * other than `previous` (a fixed pause fails on a busy machine), then returns it.
+ */
+async function nextLinkFor(email: string, previous?: string): Promise<string> {
+  const latest = () => {
+    try {
+      return t.email.lastLinkTokenFor(email);
+    } catch {
+      return undefined;
+    }
+  };
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const token = latest();
+    if (token && token !== previous) return token;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return t.email.lastLinkTokenFor(email);
+}
+
 describe('password reset', () => {
   it('resets with a single-use link, enforces the policy and signs out everywhere', async () => {
     await seedAdministrator(t, { email: ADMIN, password: PASSWORD });
@@ -481,8 +502,7 @@ describe('password reset', () => {
     expect((await call(`${AUTH}/password/forgot`, { body: { email: ADMIN } })).statusCode).toBe(
       202,
     );
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const token = t.email.lastLinkTokenFor(ADMIN);
+    const token = await nextLinkFor(ADMIN);
 
     const validated = await call(`${AUTH}/password/reset/validate`, { body: { token } });
     expect(json<{ data: { email: string } }>(validated).data).toEqual({ email: ADMIN });
@@ -539,13 +559,11 @@ describe('password reset', () => {
     expect((await call(`${AUTH}/password/forgot`, { body: { email: ADMIN } })).statusCode).toBe(
       202,
     );
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const first = t.email.lastLinkTokenFor(ADMIN);
+    const first = await nextLinkFor(ADMIN);
     expect(t.email.to(ADMIN).at(-1)?.subject).toBe('Set up your StudiPod Admin account');
 
     await call(`${AUTH}/password/forgot`, { body: { email: ADMIN } });
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const second = t.email.lastLinkTokenFor(ADMIN);
+    const second = await nextLinkFor(ADMIN, first);
     expect(second).not.toBe(first);
     expect(
       (await call(`${AUTH}/password/reset/validate`, { body: { token: first } })).statusCode,

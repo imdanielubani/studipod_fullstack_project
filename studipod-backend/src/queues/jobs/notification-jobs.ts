@@ -92,8 +92,12 @@ export interface DataExportJob {
   readonly exportId: string;
 }
 
+/**
+ * The queue refuses a custom id with ":" unless it has exactly three parts, so this one
+ * (two parts) uses "-".
+ */
 export const dataExportJobId = (exportId: string): string =>
-  `${NOTIFICATION_JOBS.dataExport}:${exportId}`;
+  `${NOTIFICATION_JOBS.dataExport}-${exportId}`;
 
 /** One batch of an announcement; the worker reads where it stopped from the row. */
 export interface AnnouncementJob {

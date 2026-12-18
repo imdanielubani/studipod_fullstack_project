@@ -476,6 +476,8 @@ describe('Admin reminder rules', () => {
       roomOpen: true,
       missedSession: true,
       ignoreQuietHours: true,
+      // "Rate your session" 15 minutes after a completed session.
+      rateSession: true,
       updatedAt: null,
       updatedBy: null,
     });

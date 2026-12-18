@@ -234,13 +234,14 @@ describe('Event notices: mentions and reactions', () => {
     await call('PUT', path, owner.token, { emoji: '👍' });
     expect((await inbox(owner)).some((n) => n.type === 'message.reaction')).toBe(false);
     await call('PUT', path, chidi.token, { emoji: '👍' });
-    await call('PUT', path, amara.token, { emoji: '🎉' });
+    // One of the six reactions Messages offers.
+    expect((await call('PUT', path, amara.token, { emoji: '❤️' })).statusCode).toBe(200);
 
     const reactions = (await inbox(owner)).filter((n) => n.type === 'message.reaction');
     expect(reactions).toHaveLength(1);
     expect(reactions[0]).toMatchObject({
       title: 'Amara Nwosu and 1 other reacted to your message',
-      body: '🎉 Mock exam on Saturday.',
+      body: '❤️ Mock exam on Saturday.',
       isUnread: true,
     });
 

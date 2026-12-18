@@ -26,6 +26,7 @@ import {
 } from '../../../src/modules/authentication/admin/guards/admin-auth.guard';
 import type { AuthenticatedAdministrator } from '../../../src/modules/authentication/admin/admin-session.service';
 import { AuthenticationModule } from '../../../src/modules/authentication/authentication.module';
+import { DataExportModule } from '../../../src/modules/data-export/data-export.module';
 import { PasswordHasher } from '../../../src/modules/authentication/password/password-hasher.service';
 import { EmailService, type EmailMessage } from '../../../src/modules/email/email.service';
 import { NotificationSettingsStore } from '../../../src/modules/notifications/notification-settings.store';
@@ -213,7 +214,8 @@ export async function createTestApp(): Promise<TestApp> {
   const google = new FakeGoogleVerifier();
   const moduleRef = await Test.createTestingModule({
     // AuthenticationModule exports the guards' dependencies, as it will for feature modules.
-    imports: [AppModule, AuthenticationModule],
+    // DataExportModule runs in the worker; it is loaded here so tests can build an export.
+    imports: [AppModule, AuthenticationModule, DataExportModule],
     controllers: [GuardProbeController],
   })
     .overrideProvider(EmailService)

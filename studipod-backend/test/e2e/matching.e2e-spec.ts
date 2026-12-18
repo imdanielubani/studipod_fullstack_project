@@ -278,14 +278,21 @@ describe('Find partners', () => {
     expect(wrongExam.statusCode).toBe(400);
 
     type Profile = {
-      factors: unknown[];
+      factors: { key: string }[];
       exam: { name: string; date: string };
       canMessage: boolean;
     };
     const profile = data<Profile>(
       await call('GET', `/partners/candidates/${chidi.id}`, amara.token),
     );
-    expect(profile.factors).toHaveLength(6);
+    // Exam, availability, subjects, weak areas and time zone (profession never counts).
+    expect(profile.factors.map((factor) => factor.key)).toEqual([
+      'exam',
+      'availability',
+      'subjects',
+      'weakAreas',
+      'timezone',
+    ]);
     expect(profile.exam).toEqual({ id: EXAM, name: 'Final FRCA', date: 'Sep 2027' });
     // Anyone may send Chidi a message request until Chidi allows partners only.
     expect(profile.canMessage).toBe(true);
@@ -646,7 +653,7 @@ describe('Find partners', () => {
         timezone: 'Europe/London',
       },
     });
-    // Both exams are in the Health category; only Femi lets related exams find them.
+    // Both exams are in the Medical category; only Femi lets related exams find them.
     const femi = await candidate('Femi', 'Adeyemi', {
       exam: { exams: [{ examId: FFICM, month: '2027-09' }] },
       visibility: everyone,
@@ -678,10 +685,10 @@ describe('Find partners', () => {
         examId: EXAM,
         theirExamId: FFICM,
         theirExamName: 'FFICM Final',
-        categoryName: 'Health',
+        categoryName: 'Medical',
       });
       expect(page.items[1]?.reasons[0]?.text).toBe(
-        'Preparing for a related exam: FFICM Final (Health)',
+        'Preparing for a related exam: FFICM Final (Medical)',
       );
     }
     const profile = data<{ exam: { id: string }; exams: { id: string; related: boolean }[] }>(
@@ -738,10 +745,10 @@ describe('Find partners', () => {
       {
         first: { id: EXAM, name: 'Final FRCA' },
         second: { id: FFICM, name: 'FFICM Final' },
-        category: 'Health',
+        category: 'Medical',
       },
     ]);
-    expect(related.first.exams).toEqual([{ id: EXAM, name: 'Final FRCA', category: 'Health' }]);
+    expect(related.first.exams).toEqual([{ id: EXAM, name: 'Final FRCA', category: 'Medical' }]);
     const keptToOwnExam = data<Check>(
       await call('POST', '/admin/matching/check', token, {
         firstUserId: amara.id,
@@ -1007,14 +1014,14 @@ describe('Find partners', () => {
 
     const fficm = { id: FFICM, shared: false, date: 'May 2027' };
     expect(await profileExams()).toEqual([
-      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
       expect.objectContaining(fficm),
     ]);
     const [listed] = data<{ items: { exams: Exam[] }[] }>(
       await call('GET', '/partners', amara.token),
     ).items;
     expect(listed?.exams).toEqual([
-      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true },
+      { id: EXAM, name: 'Final FRCA', date: 'Sep 2027', shared: true, related: false },
       expect.objectContaining(fficm),
     ]);
 
@@ -1639,7 +1646,8 @@ describe('Admin matching', () => {
     expect(activity.funnel.map((step) => step.users)).toEqual([1, 1, 1, 1]);
     expect(activity.daily).toHaveLength(7);
     expect(activity.daily.reduce((sum, day) => sum + day.sent, 0)).toBe(1);
-    expect(activity.scoreBands.find((band) => band.band === 'excellent')?.sent).toBe(1);
+    // 80%: same exam, study days, subjects and time zone, but not strong in Amara's weak area.
+    expect(activity.scoreBands.find((band) => band.band === 'veryGood')?.sent).toBe(1);
     expect(activity.exams).toEqual([
       { examId: EXAM, name: 'Final FRCA', candidates: 2, withoutMatches: 0 },
     ]);

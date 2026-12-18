@@ -253,7 +253,11 @@ describe('OpenAPI document', () => {
     expect(examples(op('onboarding/steps/location', 'put'), '422')).toEqual([
       'ONBOARDING_INVALID_ANSWER',
     ]);
-    expect(examples(op('onboarding/finish', 'post'), '422')).toEqual(['ONBOARDING_INCOMPLETE']);
+    // Finish re-checks the onboarding exam against Where you are, which may have changed.
+    expect(examples(op('onboarding/finish', 'post'), '422')).toEqual([
+      'ONBOARDING_INCOMPLETE',
+      'ONBOARDING_INVALID_ANSWER',
+    ]);
     expect(examples(op('onboarding/photo', 'put'), '415')).toEqual(['PHOTO_UNSUPPORTED_TYPE']);
 
     for (const path of [

@@ -93,6 +93,8 @@ export class DigestNoticesService {
             key: 'partner.new-on-exam',
             occasion: localNow(now, timeZoneOf(row.answers)).date,
             ref: { examId: best.examId, count: String(best.count) },
+            // The next one waits a week from this run.
+            at: now,
           },
           rules,
         );

@@ -39,6 +39,25 @@ describe('ScheduledNoticeSender', () => {
     });
   });
 
+  it('keeps the run’s time as when it was sent, when given', async () => {
+    const { sender, prisma } = setup();
+    const at = new Date('2030-01-02T10:00:00.000Z');
+    await sender.send(
+      {
+        userId: 'u1',
+        key: 'partner.new-on-exam',
+        occasion: '2030-01-02',
+        ref: { examId: 'e1', count: '1' },
+        at,
+      },
+      REMINDER_RULE_DEFAULTS,
+    );
+    expect(prisma.scheduledNotice.createMany).toHaveBeenCalledWith({
+      data: [{ userId: 'u1', key: 'partner.new-on-exam', occasion: '2030-01-02', createdAt: at }],
+      skipDuplicates: true,
+    });
+  });
+
   it('sends nothing when another run already claimed it (once only)', async () => {
     const { sender, notifications, producer } = setup(0);
     const ok = await sender.send(

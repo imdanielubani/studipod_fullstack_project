@@ -248,6 +248,11 @@ describe('My exams', () => {
     expect(data<MyExam[]>(again)).toHaveLength(3);
     const plab = await request('POST', '/me/exams', token, { examId: 'gb-plab-1' });
     expect(data<MyExam[]>(plab)).toHaveLength(4);
+    // The Exam directory shows it in My exams (before the list is filled below).
+    const directory = data<DirectoryExam[]>(
+      await request('GET', '/exams?q=usmle%20step%201', token),
+    );
+    expect(directory[0]).toMatchObject({ isInMyExams: true, preparing: 1 });
     // Fill the list to 1000 directly (adding them one by one would take a thousand calls).
     const full = Array.from({ length: 1000 }, (_, n) =>
       n === 0 ? { examId: 'gb-final-frca', month: null } : { examId: `filler-${n}`, month: null },
@@ -260,10 +265,6 @@ describe('My exams', () => {
     expect(over.json<{ error: { meta: { limit: number } } }>().error.meta.limit).toBe(1000);
     const unknown = await request('POST', '/me/exams', token, { examId: 'nope' });
     expect(unknown.statusCode).toBe(404);
-    const directory = data<DirectoryExam[]>(
-      await request('GET', '/exams?q=usmle%20step%201', token),
-    );
-    expect(directory[0]).toMatchObject({ isInMyExams: true, preparing: 1 });
   });
 
   it('removes an exam; removing the main one promotes the next and clears exam days', async () => {
