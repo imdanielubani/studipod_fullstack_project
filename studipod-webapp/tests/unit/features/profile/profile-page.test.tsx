@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { ProfilePage } from '@/features/profile/components/profile-page';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
@@ -54,17 +55,13 @@ describe('Account (your profile)', () => {
     expect(screen.getAllByText('followers').length).toBeGreaterThan(0);
   });
 
-  it('copies the profile link when sharing', async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.assign(navigator, { clipboard: { writeText } });
+  it('opens the Share your profile popup', () => {
     renderPage();
     fireEvent.click(screen.getAllByRole('button', { name: 'Share profile' })[0]!);
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/profile`);
-    await vi.waitFor(() =>
-      expect(notifySuccess).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Profile link copied' }),
-      ),
-    );
+    expect(useFeedUi.getState().overlay).toEqual({
+      kind: 'share',
+      target: { type: 'profile', id: 'me' },
+    });
   });
 
   it('switches between Posts, Saved and About', () => {

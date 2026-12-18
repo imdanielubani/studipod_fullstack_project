@@ -114,11 +114,9 @@ export function FiltersDrawer({
       className={cn(
         'backdrop:bg-overlay',
         'fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-canvas p-0 md:left-auto md:w-[380px] md:bg-surface md:shadow-elevation-xl',
-        'open:animate-in open:ease-drawer open:animation-duration-260 open:slide-in-from-bottom md:open:slide-in-from-right',
-        'open:backdrop:animate-in open:backdrop:animation-duration-200 open:backdrop:fade-in-0',
+        'open:animate-in open:ease-out open:animation-duration-200 open:slide-in-from-bottom md:open:slide-in-from-right',
         'data-closing:animate-out data-closing:duration-180 data-closing:ease-out data-closing:fill-mode-forwards data-closing:slide-out-to-bottom md:data-closing:slide-out-to-right',
-        'data-closing:backdrop:animate-out data-closing:backdrop:duration-150 data-closing:backdrop:fade-out-0',
-        'motion-reduce:open:fade-in-0 motion-reduce:open:slide-in-from-bottom-0 motion-reduce:md:open:slide-in-from-right-0',
+        'motion-reduce:open:slide-in-from-bottom-0 motion-reduce:md:open:slide-in-from-right-0',
       )}
     >
       {open || isClosing ? (

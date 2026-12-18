@@ -88,7 +88,6 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
       }}
       className={cn(
         'm-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-overlay focus:outline-none',
-        'open:backdrop:animate-in open:backdrop:animation-duration-150 open:backdrop:fade-in-0',
       )}
     >
       {open ? (

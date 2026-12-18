@@ -223,6 +223,45 @@ describe('reels in the Feed', () => {
   });
 });
 
+describe('comments from a Feed card', () => {
+  it('open over the Feed, not the post, and close by dragging down or tapping outside', () => {
+    globalThis.__mediaMatches = false;
+    render(
+      withIntl(
+        <>
+          <PostCard post={findPost('post-ben-heart')!} />
+          <FeedOverlayHost />
+        </>,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Comment, / }));
+    expect(useFeedUi.getState().overlay).toEqual({ kind: 'comments', postId: 'post-ben-heart' });
+    expect(screen.getByRole('group', { name: 'Quick reactions' })).toBeTruthy();
+    expect(document.querySelector('dialog[aria-label^="Post by"]')?.hasAttribute('open')).toBe(
+      false,
+    );
+
+    const header = screen.getByRole('heading', { name: /^Comments/ }).parentElement!;
+    fireEvent.pointerDown(header, { pointerId: 1, button: 0, clientY: 100 });
+    fireEvent.pointerMove(header, { pointerId: 1, clientY: 260 });
+    fireEvent.pointerUp(header, { pointerId: 1, clientY: 260 });
+    expect(useFeedUi.getState().overlay).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Comment, / }));
+    const sheet = screen.getByRole('group', { name: 'Quick reactions' }).closest('dialog')!;
+    fireEvent.click(sheet);
+    expect(useFeedUi.getState().overlay).toBeNull();
+  });
+});
+
+describe('sharing your own profile', () => {
+  it('reads Share your profile', () => {
+    render(withIntl(<FeedOverlayHost />));
+    openOverlay({ kind: 'share', target: { type: 'profile', id: 'me' } });
+    expect(screen.getByRole('heading', { name: 'Share your profile' })).toBeTruthy();
+  });
+});
+
 describe('See more', () => {
   it('shows See more only for long descriptions, and opens and folds them', () => {
     const heights = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);

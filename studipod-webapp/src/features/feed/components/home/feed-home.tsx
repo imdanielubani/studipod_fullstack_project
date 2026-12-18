@@ -26,7 +26,7 @@ import { QuickMenu } from './quick-menu';
 import { scrollFeedToTop } from './scroll';
 
 /** After Try again the sample shows the skeleton this long, then the Feed. */
-const RETRY_MS = 900;
+const RETRY_MS = 300;
 
 /** The phone bar: Feed with Back to Home, the tab bar, and Search (no Search on a removed post). */
 function useFeedPhoneHeader(view: FeedPreview) {

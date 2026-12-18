@@ -72,7 +72,7 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
 
   // The list changes height when the keyboard opens or closes, and a post can leave it: keep
   // the post that is showing in place so the visible slide is always the active one.
-  const postIds = nav.posts.map((entry) => entry.id).join(' ');
+  const postIds = nav.posts.map((entry) => entry.id).join('');
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return undefined;
@@ -108,7 +108,7 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
             hasQuickEmoji
             isSheet
             floatArea={keyboard.floatArea}
-            className="h-[62%] max-h-[640px] min-h-[min(300px,100%)] shrink-0 animate-in rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-fg shadow-elevation-xl ease-drawer animation-duration-280 slide-in-from-bottom md:h-[58%]"
+            className="h-[62%] max-h-[640px] min-h-[min(300px,100%)] shrink-0 animate-in rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-fg shadow-elevation-xl ease-out animation-duration-200 slide-in-from-bottom md:h-[58%]"
           />
         </>
       ) : (
@@ -243,7 +243,7 @@ function CommentsPreview({ post, onClose }: { post: FeedPost; onClose: () => voi
       onClick={(event) => {
         if (!isOtherButton(event.target, previewRef.current)) onClose();
       }}
-      className="relative flex min-h-0 flex-1 animate-in items-center justify-center px-4 pt-3 pb-3 ease-drawer animation-duration-280 fade-in-0 zoom-in-110"
+      className="relative flex min-h-0 flex-1 animate-in items-center justify-center px-4 pt-3 pb-3 ease-out animation-duration-200 zoom-in-110"
     >
       {/* Measures the space so the card keeps the post's shape, however wide or tall. */}
       <div className="[container-type:size] grid size-full place-items-center">

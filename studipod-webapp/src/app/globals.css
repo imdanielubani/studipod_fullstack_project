@@ -244,11 +244,12 @@
    * animation ends it leaves no transform behind, so it never traps popovers beneath
    * later content.
    */
-  /* Content arriving: fade and an 8px rise. */
-  --animate-enter: motion-enter 240ms var(--motion-ease-out) backwards;
-  /* Something appearing in place (logo, success tick): fade and grow from 96%. */
-  --animate-pop: motion-pop 260ms var(--motion-ease-out) backwards;
-  --animate-fade-in: motion-fade-in 200ms var(--motion-ease-out) backwards;
+  /* Content arriving: a quick 6px rise, no fade (simple motion only). */
+  --animate-enter: motion-enter 180ms var(--motion-ease-out) backwards;
+  /* Something appearing in place (logo, success tick): a quick grow from 97%, no fade. */
+  --animate-pop: motion-pop 180ms var(--motion-ease-out) backwards;
+  /* No fades: content that used to fade in simply appears. */
+  --animate-fade-in: none;
   /* Something dismissed in place (an invitation banner): fade and a 4px lift, faster than entering. */
   --animate-leave: motion-leave 160ms var(--motion-ease-out) forwards;
   /* Feed: a like springs 1 to 1.25 to 1, and its count rolls 8px up (or down on unlike). */
@@ -399,8 +400,8 @@
 
 /*
  * Page transitions (React <ViewTransition>, see components/motion/page-transition.tsx).
- * Old content leaves quickly so it never competes; new content arrives a beat later.
- * Steps forward slide in from the right, steps back from the left. Clicks pass through
+ * Simple and quick, with no fades: the old page goes at once and the new one slides 16px
+ * into place (160ms), from the right going forward and from the left going back. Clicks pass through
  * to the live page while a transition runs.
  */
 ::view-transition {
@@ -412,36 +413,22 @@
   animation: none;
 }
 
-::view-transition-old(.page-fade) {
-  animation: 120ms var(--motion-ease-out) both vt-fade-out;
+::view-transition-old(.page-fade),
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation: none;
+  opacity: 0;
 }
 ::view-transition-new(.page-fade) {
-  animation: 200ms var(--motion-ease-out) 60ms both vt-enter;
-}
-
-::view-transition-old(.nav-forward) {
-  --vt-offset: -40px;
-  animation:
-    120ms var(--motion-ease-out) both vt-fade-out,
-    220ms var(--motion-ease-out) both vt-slide-out;
+  animation: 160ms var(--motion-ease-out) both vt-enter;
 }
 ::view-transition-new(.nav-forward) {
-  --vt-offset: 40px;
-  animation:
-    180ms var(--motion-ease-out) 60ms both motion-fade-in,
-    260ms var(--motion-ease-out) both vt-slide-in;
-}
-::view-transition-old(.nav-back) {
-  --vt-offset: 40px;
-  animation:
-    120ms var(--motion-ease-out) both vt-fade-out,
-    220ms var(--motion-ease-out) both vt-slide-out;
+  --vt-offset: 16px;
+  animation: 160ms var(--motion-ease-out) both vt-slide-in;
 }
 ::view-transition-new(.nav-back) {
-  --vt-offset: -40px;
-  animation:
-    180ms var(--motion-ease-out) 60ms both motion-fade-in,
-    260ms var(--motion-ease-out) both vt-slide-in;
+  --vt-offset: -16px;
+  animation: 160ms var(--motion-ease-out) both vt-slide-in;
 }
 
 /* Anchors (brand panel, onboarding sidebar) stay put while the content beside them changes. */
@@ -458,14 +445,12 @@
 /* Shared keyframes, defined globally so view transitions and utilities can both use them. */
 @keyframes motion-enter {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
 }
 @keyframes motion-pop {
   from {
-    opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 }
 @keyframes motion-fade-in {
@@ -536,8 +521,7 @@
 }
 @keyframes vt-enter {
   from {
-    opacity: 0;
-    translate: 0 8px;
+    translate: 0 6px;
   }
 }
 @keyframes vt-slide-out {

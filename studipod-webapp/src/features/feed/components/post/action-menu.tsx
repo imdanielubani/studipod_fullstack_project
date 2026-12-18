@@ -215,7 +215,7 @@ function PopoverMenu({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed m-0 w-[240px] overflow-visible bg-transparent p-0 backdrop:bg-transparent open:animate-in open:animation-duration-150 open:fade-in-0 open:zoom-in-96"
+      className="fixed m-0 w-[240px] overflow-visible bg-transparent p-0 backdrop:bg-transparent open:animate-in open:animation-duration-150 open:zoom-in-96"
     >
       {open ? (
         <div className="rounded-xl border border-line bg-surface p-1.5 shadow-elevation-lg">

@@ -23,7 +23,7 @@ import { OVERLINE, SuggestedEmpty, SuggestedError, SuggestedSkeleton } from './s
 import { useSuggestions } from './use-suggestions';
 
 /** How long Try again shows the loading state before the suggestions come back. */
-const RETRY_MS = 900;
+const RETRY_MS = 300;
 
 type ViewState = 'ready' | 'loading' | 'error' | 'empty';
 

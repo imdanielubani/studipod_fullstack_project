@@ -21,12 +21,6 @@
       "soonTitle": "Highlights are coming soon",
       "soonBody": "You’ll be able to pin your best posts here."
     },
-    "share": {
-      "copiedTitle": "Profile link copied",
-      "copiedBody": "Paste it anywhere to share your profile.",
-      "failedTitle": "Couldn’t copy the link",
-      "failedBody": "Copy it from the address bar instead."
-    },
     "tabs": {
       "label": "Profile sections",
       "posts": "Posts",

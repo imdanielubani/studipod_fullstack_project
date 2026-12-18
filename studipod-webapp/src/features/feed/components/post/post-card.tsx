@@ -285,14 +285,16 @@ type PostCardProps = {
  * edge with no rounded corners; tablet and desktop: a 16px-radius card with a border. A long
  * caption shows three lines with "See more". Tapping a reel opens it on the Reels page;
  * tapping a photo or video opens the viewer, which then moves through the listed posts.
+ * Comment and "View all comments" open the comments over the Feed.
  */
 export function PostCard({ post, isPriority, sequence, className }: PostCardProps) {
   const t = useTranslations('Feed.PostCard');
   const router = useRouter();
   const openOverlay = useFeedUi((state) => state.open);
   const reel = useMemo(() => reelForPost(post), [post]);
-  const openViewer = (showComments?: boolean) =>
-    openOverlay({ kind: 'viewer', postId: post.id, showComments, sequence });
+  const openViewer = () => openOverlay({ kind: 'viewer', postId: post.id, sequence });
+  // Comments open over the Feed itself; only the photo or reel opens the post.
+  const openComments = () => openOverlay({ kind: 'comments', postId: post.id });
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
@@ -334,7 +336,7 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
           icon="comment"
           count={commentCount}
           label={`${t('comment')}, ${t('commentCount', { count: commentCount })}`}
-          onClick={() => openViewer(true)}
+          onClick={openComments}
         />
         <ActionButton
           icon="send"
@@ -356,7 +358,7 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
               {commentCount > preview.length ? (
                 <button
                   type="button"
-                  onClick={() => openViewer(true)}
+                  onClick={openComments}
                   className="w-fit cursor-pointer rounded-sm text-left text-[13px] leading-[18px] text-fg-secondary hover:underline focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   {t('viewAll', { count: commentCount })}

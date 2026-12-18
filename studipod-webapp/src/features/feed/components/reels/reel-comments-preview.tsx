@@ -37,7 +37,7 @@ export function ReelCommentsPreview({
       className={cn(
         'relative flex min-h-0 flex-1 justify-center px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:hidden',
         // Closing, the reel stays put while the sheet slides away, then takes the screen back.
-        !isClosing && 'animate-in ease-drawer animation-duration-280 fade-in-0 zoom-in-110',
+        !isClosing && 'animate-in ease-out animation-duration-200 zoom-in-110',
       )}
     >
       {/* Measures the space so the reel keeps its 9:16 shape, however little room is left. */}

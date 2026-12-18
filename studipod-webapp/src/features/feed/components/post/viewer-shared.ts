@@ -12,7 +12,7 @@ export const RATIO: Readonly<Record<AspectRatio, number>> = {
 };
 
 /** Grows the photo in from 95% over 300ms (design motion notes: photo viewer). */
-export const GROW_IN = 'animate-in fade-in-0 zoom-in-95 animation-duration-300 ease-out';
+export const GROW_IN = 'animate-in zoom-in-95 animation-duration-200 ease-out';
 
 /** What the viewer's parts can do, wired once in ViewerLayout. */
 export type Handlers = {

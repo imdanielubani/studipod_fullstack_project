@@ -172,7 +172,7 @@ export function IntroTour({ step, exam, onBack, onNext, onFinish }: IntroTourPro
             ref={cardRef}
             className={cn(
               'fixed flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-elevation-xl',
-              'animate-in duration-200 ease-out fade-in-0 motion-reduce:animate-none',
+              'animate-in duration-200 ease-out motion-reduce:animate-none',
               placement?.side === 'top' ? 'slide-in-from-bottom-1' : 'slide-in-from-left-1',
               !placement && 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
             )}

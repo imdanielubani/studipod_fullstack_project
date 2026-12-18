@@ -105,7 +105,7 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
         <div
           aria-hidden
           onClick={() => close()}
-          className="fixed inset-0 z-50 animate-in bg-[rgb(15_23_41/0.21)] animation-duration-200 fade-in-0"
+          className="fixed inset-0 z-50 bg-[rgb(15_23_41/0.21)]"
         />
       ) : null}
       <div className="fixed right-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-4 md:right-8 md:bottom-8">
@@ -157,7 +157,7 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
           <span
             key={String(isOpen)}
             aria-hidden
-            className="grid animate-in place-items-center animation-duration-200 fade-in-0 spin-in-45"
+            className="grid animate-in place-items-center animation-duration-200 spin-in-45"
           >
             <ShellIcon name={isOpen ? 'x' : 'users'} size={24} />
           </span>

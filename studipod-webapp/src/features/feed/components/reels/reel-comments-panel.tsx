@@ -85,8 +85,8 @@ export function ReelCommentsPanel({
         className={cn(
           panelClassName,
           isClosing
-            ? 'animate-out duration-200 ease-out fill-mode-forwards slide-out-to-bottom lg:duration-150 lg:fade-out-0 lg:slide-out-to-bottom-0 lg:slide-out-to-right-4'
-            : 'animate-in ease-drawer animation-duration-280 slide-in-from-bottom lg:ease-out lg:animation-duration-200 lg:fade-in-0 lg:slide-in-from-bottom-0 lg:slide-in-from-right-4',
+            ? 'animate-out duration-150 ease-in fill-mode-forwards slide-out-to-bottom lg:duration-150 lg:slide-out-to-bottom-0 lg:slide-out-to-right-4'
+            : 'animate-in ease-out animation-duration-200 slide-in-from-bottom lg:ease-out lg:animation-duration-200 lg:slide-in-from-bottom-0 lg:slide-in-from-right-4',
         )}
       >
         <div {...dragHandle} className="flex shrink-0 cursor-grab justify-center pt-2 lg:hidden">

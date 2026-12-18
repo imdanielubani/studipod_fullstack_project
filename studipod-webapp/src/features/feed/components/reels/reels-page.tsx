@@ -49,10 +49,10 @@ type ReelsPageProps = {
 type Status = 'loading' | 'error' | 'ready';
 
 /** How long "Try again" shows the loading state before the sample reels appear. */
-const RETRY_MS = 900;
+const RETRY_MS = 300;
 /** One wheel gesture moves one reel; events closer together than this belong to it. */
-const WHEEL_GAP_MS = 420;
-const COMMENTS_EXIT_MS = 200;
+const WHEEL_GAP_MS = 300;
+const COMMENTS_EXIT_MS = 150;
 
 /** The reels the list shows, without hidden ones; the empty previews show none. */
 function useVisibleReels(tab: ReelsTab, preview: ReelsPreview): readonly FeedReel[] {

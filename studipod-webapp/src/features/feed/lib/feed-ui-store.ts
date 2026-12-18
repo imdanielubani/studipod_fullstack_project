@@ -32,6 +32,8 @@ export type FeedOverlay =
        */
       sequence?: readonly string[];
     }
+  /** A post's comments over the Feed: a bottom sheet on phones and tablets, a popup on desktop. */
+  | { kind: 'comments'; postId: string }
   | { kind: 'likedBy'; postId: string }
   /** From the post viewer the popup reads "Send post"; elsewhere "Share post". */
   | { kind: 'share'; target: FeedTarget; isFromViewer?: boolean }

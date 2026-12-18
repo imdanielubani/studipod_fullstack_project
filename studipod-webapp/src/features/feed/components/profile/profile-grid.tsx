@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
@@ -12,10 +12,6 @@ import { cn } from '@/lib/utilities/cn';
 import { likeState, useFeedStore } from '../../lib/feed-store';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import type { FeedPost, FeedReel } from '../../lib/types';
-
-/** Tiles rise in 30ms apart; from the ninth on they all start together (design motion notes). */
-const STAGGER_MS = 30;
-const STAGGER_LIMIT = 9;
 
 export type GridItem =
   { kind: 'post'; post: FeedPost } | { kind: 'reel'; reel: FeedReel; href: Route };
@@ -111,16 +107,9 @@ export function PostGrid({ items, label }: { items: readonly GridItem[]; label: 
   const sequence = items.flatMap((item) => (item.kind === 'post' ? [item.post.id] : []));
   return (
     <ul aria-label={label} className="grid grid-cols-3 gap-[3px] md:gap-1">
-      {items.map((item, index) => (
-        <li
-          key={keyOf(item)}
-          className="animate-enter"
-          style={
-            {
-              animationDelay: `${Math.min(index, STAGGER_LIMIT - 1) * STAGGER_MS}ms`,
-            } satisfies CSSProperties
-          }
-        >
+      {items.map((item) => (
+        // All tiles arrive together, not one after another.
+        <li key={keyOf(item)} className="animate-enter">
           {item.kind === 'post' ? (
             <PostTile post={item.post} sequence={sequence} />
           ) : (

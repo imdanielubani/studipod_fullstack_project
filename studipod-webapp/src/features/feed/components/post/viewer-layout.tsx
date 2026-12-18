@@ -31,7 +31,7 @@ import {
 const DESKTOP = '(min-width: 1024px)';
 
 /** One wheel gesture moves one post; events closer together than this belong to it. */
-const WHEEL_GAP_MS = 420;
+const WHEEL_GAP_MS = 300;
 
 /** Wheel and keys move between posts, except over the comments or in a field. */
 const KEEPS_WHEEL = '[data-viewer-comments], input, textarea';
@@ -162,7 +162,7 @@ function DesktopViewer({
           onReport={handlers.onReport}
           onNavigate={closeForNavigation}
           floatArea={keyboard.floatArea}
-          className="ml-8 h-full max-h-[900px] w-[360px] shrink-0 animate-in overflow-hidden rounded-2xl bg-surface text-fg shadow-elevation-xl animation-duration-200 fade-in-0 slide-in-from-right-4 xl:w-[460px]"
+          className="ml-8 h-full max-h-[900px] w-[360px] shrink-0 animate-in overflow-hidden rounded-2xl bg-surface text-fg shadow-elevation-xl animation-duration-200 slide-in-from-right-4 xl:w-[460px]"
         />
       ) : null}
       {hasSiblings && !handlers.commentsOpen ? (

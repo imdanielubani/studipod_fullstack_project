@@ -5,12 +5,12 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
-import { notify } from '@/components/ui/toast';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import {
   ProfileStats,
   type ConnectionList,
 } from '@/features/feed/components/profile/profile-stats';
+import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
 import { ME_ID } from '@/features/feed/lib/sample-feed';
 import { EDIT_FROM_PROFILE_HREF } from '@/features/settings/hooks/use-return-to-profile';
 import { cn } from '@/lib/utilities/cn';
@@ -57,33 +57,10 @@ function ProfileAvatar({ profile, className }: { profile: OwnProfile; className:
   );
 }
 
+/** Share profile: the same "Share your profile" popup as on anyone's profile (partners, groups, Copy link). */
 function useShareProfile() {
-  const t = useTranslations('Profile.share');
-  const dismiss = useTranslations('Profile')('dismiss');
-  return () => {
-    const failed = () =>
-      notify.error({
-        id: 'share-profile',
-        title: t('failedTitle'),
-        description: t('failedBody'),
-        dismissLabel: dismiss,
-      });
-    const copy = navigator.clipboard?.writeText(`${window.location.origin}${SHELL_ROUTES.profile}`);
-    if (!copy) {
-      failed();
-      return;
-    }
-    copy.then(
-      () =>
-        notify.success({
-          id: 'share-profile',
-          title: t('copiedTitle'),
-          description: t('copiedBody'),
-          dismissLabel: dismiss,
-        }),
-      failed,
-    );
-  };
+  const open = useFeedUi((state) => state.open);
+  return () => open({ kind: 'share', target: { type: 'profile', id: ME_ID } });
 }
 
 /** Profession and exam, bio and place: 14px on tablet and desktop, 13px and 12px on phones. */

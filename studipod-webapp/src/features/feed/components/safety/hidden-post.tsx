@@ -42,8 +42,8 @@ export function HiddenPostNotice({ post }: { post: FeedPost }) {
         // Phones: a grey card inset from the edges, Undo first (design Post hidden).
         'm-4 flex origin-top flex-col gap-3 rounded-xl border border-line bg-subtle px-4 py-3.5 md:m-0 md:flex-row md:items-center md:rounded-2xl md:bg-surface',
         isLeaving
-          ? 'animate-out animation-duration-220 fade-out-0 fill-mode-forwards zoom-out-95'
-          : 'animate-in animation-duration-220 fade-in-0 zoom-in-[0.96]',
+          ? 'animate-out animation-duration-220 fill-mode-forwards zoom-out-95'
+          : 'animate-in animation-duration-220 zoom-in-[0.96]',
       )}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3 md:items-center">

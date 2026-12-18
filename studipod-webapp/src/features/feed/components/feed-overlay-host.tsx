@@ -1,6 +1,7 @@
 'use client';
 
 import { ComposerOverlay } from './composer/composer-overlay';
+import { CommentsOverlay } from './post/comments-overlay';
 import { LikedByOverlay } from './post/liked-by';
 import { PostViewerOverlay } from './post/post-viewer';
 import { ShareOverlay } from './post/share-overlay';
@@ -18,6 +19,7 @@ export function FeedOverlayHost() {
     <>
       <ComposerOverlay />
       <PostViewerOverlay />
+      <CommentsOverlay />
       <LikedByOverlay />
       <ShareOverlay />
       <PostMenuOverlay />

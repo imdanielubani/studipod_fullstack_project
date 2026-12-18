@@ -11,7 +11,7 @@ import { cn } from '@/lib/utilities/cn';
 import { FEED_ROUTES } from '../../lib/feed-routes';
 
 /** How long "Loading more posts" shows before the sample says there is nothing older. */
-export const LOAD_MORE_MS = 1200;
+export const LOAD_MORE_MS = 300;
 
 export type FeedEndState = 'idle' | 'loading' | 'end';
 

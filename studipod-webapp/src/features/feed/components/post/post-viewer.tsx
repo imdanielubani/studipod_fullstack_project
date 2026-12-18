@@ -81,8 +81,6 @@ function ViewerSurface({
       className={cn(
         'fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden p-0 text-white focus:outline-none',
         'bg-[radial-gradient(120%_80%_at_50%_0%,#1e293b_0%,#0b1220_55%,#050a17_100%)] backdrop:bg-[#050a17]',
-        'open:animate-in open:animation-duration-200 open:fade-in-0',
-        'data-closing:animate-out data-closing:duration-150 data-closing:fade-out-0 data-closing:fill-mode-forwards',
       )}
     >
       {open || isClosing ? children : null}
@@ -134,7 +132,7 @@ export function PostViewerOverlay() {
     >
       {shown ? (
         // A list of posts keeps one viewer while it moves through them.
-        <ViewerBody key={shown.sequence?.join(' ') ?? shown.postId} overlay={shown} />
+        <ViewerBody key={shown.sequence?.join('') ?? shown.postId} overlay={shown} />
       ) : null}
     </ViewerSurface>
   );

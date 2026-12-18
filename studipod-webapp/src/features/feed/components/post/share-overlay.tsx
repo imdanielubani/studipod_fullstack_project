@@ -10,7 +10,7 @@ import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
 import type { FeedTarget } from '../../lib/feed-ui-store';
-import { FEED_PEOPLE, findFeedPerson } from '../../lib/sample-feed';
+import { FEED_PEOPLE, findFeedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedPerson } from '../../lib/types';
 import { useSafetyToasts } from '../safety/use-safety-toasts';
 import { FeedAvatar } from '../feed-avatar';
@@ -136,9 +136,12 @@ function ShareForm({
       return next;
     });
 
+  const isOwnProfile = target.type === 'profile' && target.id === ME_ID;
   const title =
     target.type === 'profile'
-      ? t('titleProfile', { name: profileName })
+      ? isOwnProfile
+        ? t('titleOwnProfile')
+        : t('titleProfile', { name: profileName })
       : target.type === 'reel'
         ? t('titleReel')
         : isFromViewer
@@ -146,7 +149,9 @@ function ShareForm({
           : t('titleSharePost');
   const body =
     target.type === 'profile'
-      ? t('bodyProfile', { name: profileName })
+      ? isOwnProfile
+        ? t('bodyOwnProfile')
+        : t('bodyProfile', { name: profileName })
       : target.type === 'reel'
         ? t('bodyReel')
         : t('bodyPost');
