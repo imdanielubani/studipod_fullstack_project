@@ -275,7 +275,7 @@ export function DecisionForm({ item, index = 0 }: { item: CaseDetail; index?: nu
         </fieldset>
 
         {kind ? (
-          <div className="flex flex-col gap-5 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1">
+          <div className="flex flex-col gap-5 motion-safe:animate-in motion-safe:duration-200 motion-safe:slide-in-from-top-1">
             <div className="grid gap-4 sm:grid-cols-2">
               {kind === 'restrict' ? (
                 <SelectField

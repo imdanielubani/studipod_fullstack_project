@@ -294,7 +294,7 @@ export function OpenMessages({
             {(messages.data?.messages ?? []).map((message) => (
               <li
                 key={message.id}
-                className="relative overflow-hidden rounded-lg bg-canvas px-4 py-3 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0"
+                className="relative overflow-hidden rounded-lg bg-canvas px-4 py-3 motion-safe:animate-in motion-safe:duration-300 motion-safe:slide-in-from-bottom-1"
               >
                 <span
                   aria-hidden
@@ -457,7 +457,7 @@ export function ReportedFileView({ file }: { file: ReportedFile }) {
   }
   if (file.kind === 'image') {
     return (
-      <div className="relative mt-2 flex flex-col items-start gap-2 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0">
+      <div className="relative mt-2 flex flex-col items-start gap-2 motion-safe:animate-in motion-safe:duration-300 motion-safe:slide-in-from-bottom-1">
         {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed link */}
         <img
           src={file.url}
@@ -482,7 +482,7 @@ export function ReportedFileView({ file }: { file: ReportedFile }) {
     );
   }
   return (
-    <div className="relative mt-2 flex max-w-full flex-wrap items-center gap-2 motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in-0">
+    <div className="relative mt-2 flex max-w-full flex-wrap items-center gap-2 motion-safe:animate-in motion-safe:duration-300 motion-safe:slide-in-from-bottom-1">
       <a
         href={file.url}
         target="_blank"

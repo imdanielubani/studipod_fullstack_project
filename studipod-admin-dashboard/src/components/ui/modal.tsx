@@ -51,7 +51,7 @@ export function Modal({
       className={cn(
         'm-auto w-[calc(100%-32px)] max-w-[440px] rounded-xl bg-surface p-6 shadow-elevation-xl',
         'backdrop:bg-overlay backdrop:backdrop-blur-[2px]',
-        'open:animate-in open:fade-in-0 open:zoom-in-95',
+        'open:animate-in open:zoom-in-95',
         className,
       )}
     >

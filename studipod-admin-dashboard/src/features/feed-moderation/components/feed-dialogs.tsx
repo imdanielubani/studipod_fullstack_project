@@ -36,7 +36,7 @@ import { formatLongDay, pauseEnd } from '../lib/time';
 export const REASON_HELPER = 'Recorded in the activity log with your name.';
 
 /** What the popup asks for, beyond the reason. */
-export type DialogInput = { reason: string; days: PauseDays; until: string };
+export type DialogInput = { reason: string; days: PauseDays; until: string; title: string };
 
 /** One action's popup: its words, what it asks for, and the change it makes. */
 export type ActionDialogSpec = {
@@ -53,6 +53,10 @@ export type ActionDialogSpec = {
   extra?: ReactNode;
   /** A new end date for a pause (ISO). */
   changeEnd?: string;
+  /** Renaming a collection: its title now, and the longest a title can be. */
+  newTitle?: { current: string; max: number };
+  /** The server's own words explain a conflict (a collection title already in use). */
+  explainsConflicts?: boolean;
   /** Confirmed with a code emailed to the administrator. */
   codePhrase?: string;
   confirmLabel: string;
@@ -108,6 +112,8 @@ export function FeedActionDialog({
   const [reason, setReason] = useState('');
   const [days, setDays] = useState<PauseDays>(DEFAULT_DAYS);
   const [until, setUntil] = useState(spec.changeEnd ? toDateInput(new Date(spec.changeEnd)) : '');
+  const [title, setTitle] = useState('');
+  const [titleTaken, setTitleTaken] = useState<string | null>(null);
   const [hasTried, setHasTried] = useState(false);
   const [challenge, setChallenge] = useState<EmailChallenge | null>(null);
 
@@ -123,7 +129,12 @@ export function FeedActionDialog({
         ? 'Choose a date within a year.'
         : 'Choose a date after today.'
       : null;
+  const newTitle = title.trim().replace(/\s+/g, ' ');
+  const titleError =
+    (hasTried && spec.newTitle ? titleProblem(newTitle, spec.newTitle.current) : null) ??
+    titleTaken;
   const input: DialogInput = {
+    title: newTitle,
     reason: trimmed,
     days,
     until: spec.changeEnd !== undefined && until ? fromDateInput(until) : pauseEnd(days),
@@ -131,6 +142,32 @@ export function FeedActionDialog({
 
   /** Someone else changed it, it's gone, or the role can't: say so and close. */
   const handleProblem = (error: unknown): boolean => {
+    if (
+      spec.newTitle &&
+      isApiError(error) &&
+      (error.code === FEED_ERROR_CODES.invalidState ||
+        error.fieldErrors.some((field) => field.field === 'title'))
+    ) {
+      setTitleTaken(
+        error.code === FEED_ERROR_CODES.invalidState
+          ? error.message
+          : 'Enter a title that is different from the one now.',
+      );
+      return true;
+    }
+    if (
+      spec.explainsConflicts &&
+      isApiError(error) &&
+      error.code === FEED_ERROR_CODES.invalidState
+    ) {
+      notify.warning({
+        id: 'feed-problem',
+        title: 'We couldn’t make this change',
+        description: error.message,
+      });
+      onClose();
+      return true;
+    }
     const problem = isApiError(error) ? PROBLEMS[error.code] : undefined;
     if (!problem) return false;
     notify.warning({ id: 'feed-problem', ...problem });
@@ -148,6 +185,7 @@ export function FeedActionDialog({
     setHasTried(true);
     if (spec.needsReason && !trimmed) return;
     if (spec.changeEnd !== undefined && !isUntilValid) return;
+    if (spec.newTitle && titleProblem(newTitle, spec.newTitle.current)) return;
     change.mutate(spec.change(input), {
       onSuccess: (response) => {
         if ('challenge' in response) setChallenge(response.challenge);
@@ -224,6 +262,21 @@ export function FeedActionDialog({
           error={untilError ?? undefined}
         />
       ) : null}
+      {spec.newTitle ? (
+        <TextField
+          label="New title"
+          value={title}
+          maxLength={spec.newTitle.max}
+          placeholder="A neutral title, such as Revision notes"
+          onChange={(event) => {
+            setTitle(event.target.value);
+            setTitleTaken(null);
+          }}
+          helper={`Now “${spec.newTitle.current}”. Up to ${spec.newTitle.max} characters.`}
+          error={titleError ?? undefined}
+          disabled={isPending}
+        />
+      ) : null}
       {spec.needsReason ? (
         <TextAreaField
           label="Reason"
@@ -241,6 +294,13 @@ export function FeedActionDialog({
       {spec.codePhrase ? <CodeNote /> : null}
     </DialogFrame>
   );
+}
+
+/** What is wrong with a new collection title, or null. */
+function titleProblem(title: string, current: string): string | null {
+  if (!title) return 'Enter a new title before you continue.';
+  if (title === current) return 'Enter a title that is different from the one now.';
+  return null;
 }
 
 function PauseFields({

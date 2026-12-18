@@ -138,7 +138,7 @@ export function Meter({
     >
       <div
         className={cn(
-          'h-full origin-left rounded-full motion-safe:animate-in motion-safe:ease-ui-out motion-safe:animation-duration-500 motion-safe:fade-in-0 motion-safe:slide-in-from-left-4',
+          'h-full origin-left rounded-full motion-safe:animate-in motion-safe:ease-ui-out motion-safe:animation-duration-200 motion-safe:slide-in-from-left-4',
           tone === 'brand' && 'bg-action',
           tone === 'success' && 'bg-icon-success',
           tone === 'warning' && 'bg-icon-warning',

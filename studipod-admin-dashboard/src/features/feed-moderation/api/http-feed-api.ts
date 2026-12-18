@@ -7,6 +7,8 @@ import {
   accessPageSchema,
   activityPageSchema,
   commentItemSchema,
+  collectionItemSchema,
+  collectionPageSchema,
   commentPageSchema,
   contentItemSchema,
   contentPageSchema,
@@ -36,6 +38,8 @@ export function createHttpFeedApi(http: HttpClient): FeedApi {
     getComment: (id) => get(E.comment(id), commentItemSchema),
     listPhotos: (query) => get(E.photos(query), photoPageSchema),
     getPhoto: (id) => get(E.photo(id), photoItemSchema),
+    listCollections: (query) => get(E.collections(query), collectionPageSchema),
+    getCollection: (id) => get(E.collection(id), collectionItemSchema),
     listAccess: (query) => get(E.access(query), accessPageSchema),
     listActivity: (query) => get(E.activity(query), activityPageSchema),
     change: (change) => {

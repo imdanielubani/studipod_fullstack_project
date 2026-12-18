@@ -157,7 +157,7 @@ export function CollapsibleList<T>({
             className={cn(
               'min-w-0',
               index >= limit &&
-                'animate-in ease-ui-out animation-duration-200 fade-in-0 fill-mode-backwards',
+                'animate-in ease-ui-out animation-duration-200 fill-mode-backwards slide-in-from-bottom-1',
               itemClassName,
             )}
           >

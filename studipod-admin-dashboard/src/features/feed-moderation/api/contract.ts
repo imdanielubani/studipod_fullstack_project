@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Feed moderation: posts, reels, comments and photos candidates share in the feed, who may
+ * Feed moderation: posts, reels, comments, photos and profile collections candidates share, who may
  * post, and every action an administrator took. Implemented in studipod-backend under
  * /api/v1/admin/feed. Reading needs feed.view; hiding, removing, restoring, comments, photos
  * and decisions need feed.act; pausing needs feed.posting_access. Posts and reels go live at
@@ -189,10 +189,60 @@ export const accessItemSchema = z.object({
 });
 export type AccessItem = z.infer<typeof accessItemSchema>;
 
-export const ACTIVITY_AREAS = ['posts', 'reels', 'comments', 'photos', 'access'] as const;
+export const COLLECTION_STATUSES = ['live', 'reported', 'removed'] as const;
+export type CollectionStatus = (typeof COLLECTION_STATUSES)[number];
+
+/** A post or reel in a collection, in the owner's order. */
+export const collectionPostSchema = z.object({
+  id: z.string(),
+  /** "POST-3121", "REEL-2207". */
+  number: z.string(),
+  kind: z.enum(CONTENT_KINDS),
+  text: z.string(),
+  status: z.enum(CONTENT_STATUSES),
+});
+export type CollectionPost = z.infer<typeof collectionPostSchema>;
+
+/** A named set of a candidate's own posts and reels on their profile. */
+export const collectionItemSchema = z.object({
+  id: z.string(),
+  /** "COLLECTION-12". */
+  number: z.string(),
+  title: z.string(),
+  owner: feedPersonSchema,
+  status: z.enum(COLLECTION_STATUSES),
+  /** Posts and reels in it that aren't removed. */
+  postCount: int,
+  createdAt: iso,
+  updatedAt: iso,
+  reports: int,
+  report: feedReportSchema.nullable(),
+  /** Who removed it, when and why (only while removed). */
+  moderation: feedModerationSchema.nullable(),
+  /** In the owner's order. Empty in lists; filled when one collection is opened. */
+  posts: z.array(collectionPostSchema).default([]),
+  /** Oldest first. Empty in lists; filled when one collection is opened. */
+  history: z.array(feedHistorySchema),
+});
+export type CollectionItem = z.infer<typeof collectionItemSchema>;
+
+/** The longest collection title candidates can give. */
+export const COLLECTION_TITLE_MAX = 40;
+
+export const ACTIVITY_AREAS = [
+  'posts',
+  'reels',
+  'comments',
+  'photos',
+  'collections',
+  'access',
+] as const;
 export type ActivityArea = (typeof ACTIVITY_AREAS)[number];
 export const ITEM_AREAS = ['posts', 'reels', 'comments', 'photos'] as const;
 export type ItemArea = (typeof ITEM_AREAS)[number];
+/** Everything Activity can open: an item, or a collection. */
+export const LINK_AREAS = [...ITEM_AREAS, 'collections'] as const;
+export type LinkArea = (typeof LINK_AREAS)[number];
 
 export const activityEntrySchema = z.object({
   id: z.string(),
@@ -214,7 +264,7 @@ export const activityEntrySchema = z.object({
   told: z.string().nullable(),
   confirmedWithCode: z.boolean(),
   /** Where "Open" goes, when the item can be opened. */
-  link: z.object({ area: z.enum(ITEM_AREAS), id: z.string() }).nullable(),
+  link: z.object({ area: z.enum(LINK_AREAS), id: z.string() }).nullable(),
 });
 export type ActivityEntry = z.infer<typeof activityEntrySchema>;
 
@@ -223,6 +273,7 @@ export type FeedState = {
   content: ReadonlyArray<ContentItem>;
   comments: ReadonlyArray<CommentItem>;
   photos: ReadonlyArray<PhotoItem>;
+  collections: ReadonlyArray<CollectionItem>;
   access: ReadonlyArray<AccessItem>;
   activity: ReadonlyArray<ActivityEntry>;
 };
@@ -240,6 +291,7 @@ export const FEED_PAGE_SIZE = 8;
 export type ContentTab = 'all' | 'reported' | 'hidden' | 'removed';
 export type CommentTab = 'all' | 'reported' | 'removed';
 export type PhotoTab = 'all' | 'reported' | 'noDescription' | 'removed';
+export type CollectionTab = 'all' | 'reported' | 'removed';
 export type AccessTab = 'paused' | 'ended';
 export type ActivityTab = 'all' | ActivityArea;
 export type PostedRange = 'any' | 'day' | 'week' | 'month';
@@ -260,6 +312,8 @@ export type CommentQuery = PageQuery & {
   posted: PostedRange;
 };
 export type PhotoQuery = PageQuery & { tab: PhotoTab; sharedWith: string; posted: PostedRange };
+/** Search matches the title, the owner's full name or the number. */
+export type CollectionQuery = PageQuery & { tab: CollectionTab };
 /** `exam`: "all" or the id of the candidate's main exam. */
 export type AccessQuery = PageQuery & { tab: AccessTab; exam: string; ends: EndsRange };
 /** `admin`: "all" or an administrator id. */
@@ -304,6 +358,12 @@ export const photoPageSchema = pageOf(
   ['thisWeek', 'reported', 'noDescription', 'overdue'],
 );
 export type PhotoPage = z.infer<typeof photoPageSchema>;
+export const collectionPageSchema = pageOf(
+  collectionItemSchema,
+  ['all', 'reported', 'removed'],
+  ['thisWeek', 'reported', 'removed', 'overdue'],
+);
+export type CollectionPage = z.infer<typeof collectionPageSchema>;
 export const accessPageSchema = pageOf(
   accessItemSchema,
   ['paused', 'ended'],
@@ -312,7 +372,7 @@ export const accessPageSchema = pageOf(
 export type AccessPage = z.infer<typeof accessPageSchema>;
 export const activityPageSchema = pageOf(
   activityEntrySchema,
-  ['all', 'posts', 'reels', 'comments', 'photos', 'access'],
+  ['all', 'posts', 'reels', 'comments', 'photos', 'collections', 'access'],
   ['thisWeek'],
 );
 export type ActivityPage = z.infer<typeof activityPageSchema>;
@@ -347,6 +407,14 @@ export type FeedChange =
       id: string;
       action: 'remove' | 'restore' | 'dismiss' | 'askDescription';
       reason: string;
+    }
+  | {
+      kind: 'collection';
+      id: string;
+      action: 'dismiss' | 'rename' | 'remove' | 'restore';
+      reason: string;
+      /** Rename only: the new, neutral title. */
+      title?: string;
     }
   | {
       kind: 'decide';
@@ -428,6 +496,9 @@ export const FEED_ENDPOINTS = {
   photos: (q: PhotoQuery) =>
     `${BASE}/photos?${withPaging({ tab: q.tab, sharedWith: q.sharedWith, posted: q.posted }, q.search, q.page)}`,
   photo: (id: string) => `${BASE}/photos/${enc(id)}`,
+  collections: (q: CollectionQuery) =>
+    `${BASE}/collections?${withPaging({ tab: q.tab }, q.search, q.page)}`,
+  collection: (id: string) => `${BASE}/collections/${enc(id)}`,
   access: (q: AccessQuery) =>
     `${BASE}/posting-access?${withPaging({ tab: q.tab, exam: q.exam, ends: q.ends }, q.search, q.page)}`,
   activity: (q: ActivityQuery) =>
@@ -449,6 +520,14 @@ export const FEED_ENDPOINTS = {
         return {
           path: `${BASE}/photos/${enc(change.id)}/${KEBAB[change.action] ?? change.action}`,
           body: { reason: change.reason },
+        };
+      case 'collection':
+        return {
+          path: `${BASE}/collections/${enc(change.id)}/${change.action}`,
+          body:
+            change.action === 'rename'
+              ? { reason: change.reason, title: change.title ?? '' }
+              : { reason: change.reason },
         };
       case 'decide':
         return {
@@ -486,6 +565,8 @@ export interface FeedApi {
   getComment(id: string): Promise<CommentItem>;
   listPhotos(query: PhotoQuery): Promise<PhotoPage>;
   getPhoto(id: string): Promise<PhotoItem>;
+  listCollections(query: CollectionQuery): Promise<CollectionPage>;
+  getCollection(id: string): Promise<CollectionItem>;
   listAccess(query: AccessQuery): Promise<AccessPage>;
   listActivity(query: ActivityQuery): Promise<ActivityPage>;
   change(change: FeedChange): Promise<FeedChangeResponse>;

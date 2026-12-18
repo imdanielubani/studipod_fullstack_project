@@ -210,7 +210,10 @@ function GroupsList() {
             />
           </Toolbar>
 
-          <div key={status} className="animate-in ease-ui-out animation-duration-200 fade-in-0">
+          <div
+            key={status}
+            className="animate-in ease-ui-out animation-duration-200 slide-in-from-bottom-1"
+          >
             <GroupsTable
               list={list}
               status={status}

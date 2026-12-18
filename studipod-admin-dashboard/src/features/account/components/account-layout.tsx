@@ -81,7 +81,7 @@ const STAGGER_MS = 50;
 export function enter(index = 0): { className: string; style: CSSProperties } {
   return {
     className:
-      'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-backwards motion-safe:animation-duration-300 motion-safe:ease-ui-out',
+      'motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-backwards motion-safe:animation-duration-200 motion-safe:ease-ui-out',
     style: { animationDelay: `${index * STAGGER_MS}ms` },
   };
 }

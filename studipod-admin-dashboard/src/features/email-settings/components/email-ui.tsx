@@ -30,7 +30,7 @@ const STAGGER_MS = 40;
 export function enter(index = 0): { className: string; style: CSSProperties } {
   return {
     className:
-      'animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-backwards animation-duration-300 ease-ui-out',
+      'animate-in slide-in-from-bottom-1 fill-mode-backwards animation-duration-200 ease-ui-out',
     style: { animationDelay: `${index * STAGGER_MS}ms` },
   };
 }

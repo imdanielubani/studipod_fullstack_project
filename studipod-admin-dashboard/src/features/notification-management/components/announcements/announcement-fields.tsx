@@ -19,7 +19,7 @@ import {
 
 /** Opens and fades in a panel; the global reduced-motion rule turns it off. */
 const REVEAL =
-  'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200 motion-safe:ease-ui-out';
+  'motion-safe:animate-in motion-safe:slide-in-from-top-1 motion-safe:duration-200 motion-safe:ease-ui-out';
 
 /** A card with a checkbox or radio, as in "Send it as". */
 export function OptionCard({
@@ -107,7 +107,7 @@ function ChipPicker({
             key={value}
             className={cn(
               'inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-subtle py-1 pr-1 pl-3 text-body-sm text-fg',
-              'motion-safe:animate-in motion-safe:duration-150 motion-safe:fade-in-0 motion-safe:zoom-in-95',
+              'motion-safe:animate-in motion-safe:duration-150 motion-safe:zoom-in-95',
             )}
           >
             <span className="min-w-0 truncate">{labelOf(value)}</span>

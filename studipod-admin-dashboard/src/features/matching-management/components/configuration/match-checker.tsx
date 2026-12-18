@@ -151,7 +151,7 @@ function CandidatePicker({
     return (
       <div className="flex flex-col gap-1.5">
         <p className="text-caption font-medium text-fg-secondary">{label}</p>
-        <div className="flex animate-in items-center gap-3 rounded-lg border border-line bg-canvas p-3 animation-duration-200 fade-in-0">
+        <div className="flex animate-in items-center gap-3 rounded-lg border border-line bg-canvas p-3 animation-duration-200 slide-in-from-bottom-1">
           <Avatar initials={value.initials} />
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="truncate text-body-sm font-medium text-fg">{value.name}</p>
@@ -194,7 +194,7 @@ function CandidatePicker({
         />
       </div>
       {isTyping ? (
-        <div className="animate-in overflow-hidden rounded-lg border border-line bg-surface shadow-elevation-sm animation-duration-150 fade-in-0 slide-in-from-top-1">
+        <div className="animate-in overflow-hidden rounded-lg border border-line bg-surface shadow-elevation-sm animation-duration-150 slide-in-from-top-1">
           {search.isPending || (search.isFetching && settled !== term) ? (
             <div className="flex flex-col gap-2 p-3">
               <Skeleton className="h-3.5 w-40" />

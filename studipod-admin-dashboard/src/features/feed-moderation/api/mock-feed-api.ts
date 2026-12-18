@@ -3,6 +3,7 @@ import { ApiError } from '@/services/http/api-error';
 import { inRange, matches } from '../lib/format';
 import { isWithinDays } from '../lib/time';
 import {
+  COLLECTION_TITLE_MAX,
   FEED_ERROR_CODES,
   FEED_PAGE_SIZE,
   type AccessItem,
@@ -10,6 +11,9 @@ import {
   type ActivityArea,
   type ActivityEntry,
   type ActivityQuery,
+  type CollectionItem,
+  type CollectionQuery,
+  type CollectionTab,
   type CommentItem,
   type CommentQuery,
   type CommentTab,
@@ -59,7 +63,8 @@ export function waitingCount(state: FeedState): number {
   return (
     state.content.filter((item) => item.status === 'reported').length +
     state.comments.filter((item) => item.status === 'reported').length +
-    state.photos.filter((item) => item.status === 'reported').length
+    state.photos.filter((item) => item.status === 'reported').length +
+    state.collections.filter((item) => item.status === 'reported').length
   );
 }
 
@@ -117,6 +122,88 @@ const PHOTO_TABS: Record<PhotoTab, (item: PhotoItem) => boolean> = {
   noDescription: needsDescription,
   removed: (item) => item.status === 'removed',
 };
+const COLLECTION_TABS: Record<CollectionTab, (item: CollectionItem) => boolean> = {
+  all: () => true,
+  reported: (item) => item.reports > 0,
+  removed: (item) => item.status === 'removed',
+};
+
+/** A collection with its posts and history left out, as lists return it. */
+const listedCollection = (item: CollectionItem): CollectionItem => ({
+  ...item,
+  posts: [],
+  history: [],
+});
+
+function titleInvalid(issue: string): never {
+  throw new ApiError({
+    status: 400,
+    code: 'VALIDATION_FAILED',
+    message: 'Some fields are missing or invalid.',
+    requestId: 'mock_req',
+    fieldErrors: [{ field: 'title', issue }],
+  });
+}
+
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The checks the collection endpoints make before they change anything (or send a code). */
+function checkCollection(
+  collections: ReadonlyArray<CollectionItem>,
+  change: Extract<FeedChange, { kind: 'collection' }>,
+): void {
+  const item = collections.find((candidate) => candidate.id === change.id);
+  if (!item) fail(404, FEED_ERROR_CODES.notFound, 'We couldn’t find this collection.');
+  const ownerHasLive = (title: string) =>
+    collections.some(
+      (other) =>
+        other.id !== item.id &&
+        other.owner.id === item.owner.id &&
+        other.status !== 'removed' &&
+        sameTitle(other.title, title),
+    );
+  switch (change.action) {
+    case 'dismiss':
+      if (item.status !== 'reported') {
+        fail(
+          409,
+          FEED_ERROR_CODES.alreadyDecided,
+          'Nothing is waiting for a decision on this item.',
+        );
+      }
+      return;
+    case 'rename': {
+      const title = (change.title ?? '').trim();
+      if (!title || title.length > COLLECTION_TITLE_MAX) {
+        titleInvalid('length');
+      }
+      if (title === item.title) {
+        titleInvalid('unchanged');
+      }
+      if (ownerHasLive(title)) {
+        fail(409, FEED_ERROR_CODES.invalidState, 'They already have a collection with this name.');
+      }
+      return;
+    }
+    case 'remove':
+      if (item.status === 'removed') {
+        fail(409, FEED_ERROR_CODES.invalidState, 'Only live collections can be removed.');
+      }
+      return;
+    case 'restore':
+      if (item.status !== 'removed') {
+        fail(409, FEED_ERROR_CODES.invalidState, 'This collection isn’t removed.');
+      }
+      if (ownerHasLive(item.title)) {
+        fail(
+          409,
+          FEED_ERROR_CODES.invalidState,
+          'They have made another collection with this name since. Rename this one first.',
+        );
+      }
+  }
+}
+
 const isPaused = (item: AccessItem) => item.status === 'paused';
 const ACCESS_TABS = { paused: isPaused, ended: (item: AccessItem) => !isPaused(item) };
 
@@ -130,6 +217,7 @@ function needsCode(change: FeedChange): boolean {
   switch (change.kind) {
     case 'content':
     case 'comment':
+    case 'collection':
       return change.action === 'remove';
     case 'decide':
     case 'pause':
@@ -181,6 +269,8 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
         return { area: 'comments', id: change.id };
       case 'photo':
         return { area: 'photos', id: change.id };
+      case 'collection':
+        return { area: 'collections', id: change.id };
       case 'decide':
         return { area: change.area, id: change.id };
       case 'pause':
@@ -299,6 +389,33 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
 
     getPhoto: (id) => later(() => state.photos.find((item) => item.id === id) ?? notFound()),
 
+    listCollections: (query: CollectionQuery) => {
+      const now = Date.now();
+      const items = state.collections;
+      const filtered = items.filter((item) =>
+        matches(query.search, item.title, item.owner.fullName, item.number),
+      );
+      const page = pageOf(filtered, COLLECTION_TABS, query.tab, query.page);
+      return respond({
+        ...page,
+        items: page.items.map(listedCollection),
+        totalInArea: items.length,
+        stats: {
+          thisWeek: items.filter((item) => isWithinDays(item.createdAt, 7)).length,
+          reported: items.filter(COLLECTION_TABS.reported).length,
+          removed: items.filter(COLLECTION_TABS.removed).length,
+          overdue: items.filter((item) => isOverdue(item, now)).length,
+        },
+      });
+    },
+
+    getCollection: (id) =>
+      later(
+        () =>
+          state.collections.find((item) => item.id === id) ??
+          fail(404, FEED_ERROR_CODES.notFound, 'We couldn’t find this collection.'),
+      ),
+
     listAccess: (query: AccessQuery) => {
       const now = Date.now();
       const items = state.access;
@@ -334,6 +451,7 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
         reels: inArea('reels'),
         comments: inArea('comments'),
         photos: inArea('photos'),
+        collections: inArea('collections'),
         access: inArea('access'),
       };
       return respond({
@@ -345,6 +463,7 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
 
     change: (change) =>
       later(() => {
+        if (change.kind === 'collection') checkCollection(state.collections, change);
         if (!needsCode(change)) return apply(change);
         const challenge = newChallenge();
         pending = { change, challenge, attemptsLeft: CODE_ATTEMPTS };
@@ -370,6 +489,9 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
           return fail(400, CHALLENGE.incorrect, 'That code is incorrect.', { attemptsRemaining });
         }
         pending = null;
+        if (current.change.kind === 'collection') {
+          checkCollection(state.collections, current.change);
+        }
         return apply(current.change);
       }),
 

@@ -28,7 +28,13 @@ import { MediaGallery, MediaStrip, ReelPlayer } from './feed-media-view';
 import { outcomeOf, type Evidence, type ReviewModel } from './review-model';
 
 /** The author: name, who they are, and two numbers. */
-export function AuthorCard({ model, index = 0 }: { model: ReviewModel; index?: number }) {
+export function AuthorCard({
+  model,
+  index = 0,
+}: {
+  model: Pick<ReviewModel, 'author'>;
+  index?: number;
+}) {
   const motion = enter(index);
   const { author } = model;
   const numbers = [
@@ -363,7 +369,13 @@ export function EscalationCard({ model, index = 0 }: { model: ReviewModel; index
 }
 
 /** Everything that happened to it, newest first. */
-export function HistoryCard({ model, index = 0 }: { model: ReviewModel; index?: number }) {
+export function HistoryCard({
+  model,
+  index = 0,
+}: {
+  model: Pick<ReviewModel, 'history'>;
+  index?: number;
+}) {
   const entries = [...model.history].reverse();
   return (
     <SettingsCard index={index} title="History">

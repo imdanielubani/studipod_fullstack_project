@@ -56,7 +56,7 @@ export function CustomRangeForm({ from, to, serverErrors, onApply }: CustomRange
       noValidate
       onSubmit={submit}
       aria-label="Custom date range"
-      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-elevation-sm motion-safe:animate-in motion-safe:animation-duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 md:p-5"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-elevation-sm motion-safe:animate-in motion-safe:animation-duration-200 motion-safe:slide-in-from-top-1 md:p-5"
     >
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
         <TextField

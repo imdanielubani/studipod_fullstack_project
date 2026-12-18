@@ -142,7 +142,7 @@ export function ChangePlanDialog({
                   ) : isChosen ? (
                     <Check
                       aria-hidden
-                      className="size-4 text-icon-brand motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-50"
+                      className="size-4 text-icon-brand motion-safe:animate-in motion-safe:zoom-in-50"
                     />
                   ) : null}
                 </span>

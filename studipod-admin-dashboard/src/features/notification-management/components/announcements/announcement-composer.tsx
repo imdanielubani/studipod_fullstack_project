@@ -156,7 +156,7 @@ export function AnnouncementComposer({
       {isWaiting && waitUntil ? (
         <p
           role="status"
-          className="flex items-start gap-2 rounded-lg bg-warning-bg px-3.5 py-2.5 text-body-sm text-fg motion-safe:animate-in motion-safe:duration-300 motion-safe:ease-ui-out motion-safe:fade-in-0"
+          className="flex items-start gap-2 rounded-lg bg-warning-bg px-3.5 py-2.5 text-body-sm text-fg motion-safe:animate-in motion-safe:duration-300 motion-safe:ease-ui-out motion-safe:slide-in-from-bottom-1"
         >
           <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-icon-warning" />
           {waitLine(waitUntil)}

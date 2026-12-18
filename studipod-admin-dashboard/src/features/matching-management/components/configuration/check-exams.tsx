@@ -126,7 +126,7 @@ function SharedExamChip({
         <Badge
           key={who}
           tone="brand"
-          className="max-w-full whitespace-normal motion-safe:animate-in motion-safe:animation-duration-300 motion-safe:fade-in-0"
+          className="max-w-full whitespace-normal motion-safe:animate-in motion-safe:animation-duration-200 motion-safe:slide-in-from-bottom-1"
         >
           Primary for {names[who]}
         </Badge>

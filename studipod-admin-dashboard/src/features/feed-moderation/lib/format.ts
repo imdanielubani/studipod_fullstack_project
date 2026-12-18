@@ -2,6 +2,7 @@ import type { BadgeTone } from '@/components/ui/badge';
 
 import type {
   AccessStatus,
+  CollectionStatus,
   CommentItem,
   CommentStatus,
   ContentItem,
@@ -42,6 +43,12 @@ export const COMMENT_STATUS: Record<CommentStatus, BadgeCopy> = {
 };
 
 export const PHOTO_STATUS: Record<PhotoStatus, BadgeCopy> = {
+  live: CONTENT_STATUS.live,
+  reported: CONTENT_STATUS.reported,
+  removed: CONTENT_STATUS.removed,
+};
+
+export const COLLECTION_STATUS: Record<CollectionStatus, BadgeCopy> = {
   live: CONTENT_STATUS.live,
   reported: CONTENT_STATUS.reported,
   removed: CONTENT_STATUS.removed,

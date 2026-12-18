@@ -24,7 +24,7 @@ import { FEED_PAGE_SIZE } from '../api/contract';
 import { FeedLoadError } from './feed-ui';
 
 const STATE_BOX = cn('flex items-center justify-center px-5 pt-16 pb-20', FULL_STATE_HEIGHT);
-const ENTER = 'animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-300 ease-ui-out';
+const ENTER = 'animate-in slide-in-from-bottom-1 animation-duration-200 ease-ui-out';
 
 type StateCopy = { title: string; description: string };
 
@@ -68,7 +68,8 @@ export type FeedListProps<T, K extends string> = {
   search: string;
   searchPlaceholder: string;
   activeFilters: number;
-  onOpenFilters: () => void;
+  /** Lists without filters leave this out: no Filters button. */
+  onOpenFilters?: () => void;
   onClearFilters: () => void;
   isPending: boolean;
   isError: boolean;
@@ -126,12 +127,17 @@ export function FeedList<T, K extends string>(props: FeedListProps<T, K>) {
           placeholder={props.searchPlaceholder}
           label={`Search ${props.label.toLowerCase()}`}
         />
-        <Button variant="secondary" onClick={props.onOpenFilters} className="shrink-0">
-          <SlidersHorizontal aria-hidden className="size-4" />
-          {props.activeFilters > 0 ? `Filters · ${props.activeFilters}` : 'Filters'}
-        </Button>
+        {props.onOpenFilters ? (
+          <Button variant="secondary" onClick={props.onOpenFilters} className="shrink-0">
+            <SlidersHorizontal aria-hidden className="size-4" />
+            {props.activeFilters > 0 ? `Filters · ${props.activeFilters}` : 'Filters'}
+          </Button>
+        ) : null}
       </Toolbar>
-      <div key={props.tab} className="animate-in ease-ui-out animation-duration-200 fade-in-0">
+      <div
+        key={props.tab}
+        className="animate-in ease-ui-out animation-duration-200 slide-in-from-bottom-1"
+      >
         {props.isPending ? (
           <ListSkeleton columns={props.columns} label={props.loadingLabel} />
         ) : (

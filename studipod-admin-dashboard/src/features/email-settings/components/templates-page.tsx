@@ -91,7 +91,7 @@ export function EmailTemplatesPage() {
             </div>
             <div
               key={audience}
-              className="flex animate-in flex-col gap-5 ease-ui-out animation-duration-200 fade-in-0"
+              className="flex animate-in flex-col gap-5 ease-ui-out animation-duration-200 slide-in-from-bottom-1"
             >
               <BrandingSummary audience={audience} />
               {templates.isPending ? (

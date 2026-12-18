@@ -113,7 +113,7 @@ function OutcomesChart({ summary, index }: { summary: BookingSummary; index: num
                 className="relative flex h-full min-w-0 flex-1 items-end"
               >
                 <div
-                  className="flex w-full origin-bottom flex-col-reverse overflow-hidden rounded-t-sm motion-safe:animate-in motion-safe:ease-ui-out motion-safe:animation-duration-300 motion-safe:fade-in-0 motion-safe:fill-mode-backwards motion-safe:slide-in-from-bottom-2"
+                  className="flex w-full origin-bottom flex-col-reverse overflow-hidden rounded-t-sm motion-safe:animate-in motion-safe:ease-ui-out motion-safe:animation-duration-200 motion-safe:fill-mode-backwards motion-safe:slide-in-from-bottom-2"
                   style={{
                     height: `${(total / peak) * 100}%`,
                     animationDelay: `${Math.min(pointIndex * 12, 360)}ms`,

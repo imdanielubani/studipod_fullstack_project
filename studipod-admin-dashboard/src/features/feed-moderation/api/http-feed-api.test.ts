@@ -151,4 +151,28 @@ describe('createHttpFeedApi', () => {
     ]);
     expect(request.mock.calls[1]![0]).toBe('admin/feed/challenges/ch%201/resend');
   });
+
+  it('lists, opens and changes collections at their documented paths', async () => {
+    const { api, request } = setup({ area: 'collections', id: 'c 1' });
+    await api.listCollections({ tab: 'reported', search: ' soe ', page: 2 });
+    await api.getCollection('c 1').catch(() => null);
+    await api.change({
+      kind: 'collection',
+      id: 'c 1',
+      action: 'rename',
+      reason: 'Named a live exam',
+      title: 'Revision notes',
+    });
+    await api.change({ kind: 'collection', id: 'c 1', action: 'remove', reason: 'Rule 4' });
+    const calls = request.mock.calls.map(([path, options]) => [path, options.body]);
+    expect(calls).toEqual([
+      ['admin/feed/collections?tab=reported&q=soe&page=2&pageSize=8', undefined],
+      ['admin/feed/collections/c%201', undefined],
+      [
+        'admin/feed/collections/c%201/rename',
+        { reason: 'Named a live exam', title: 'Revision notes' },
+      ],
+      ['admin/feed/collections/c%201/remove', { reason: 'Rule 4' }],
+    ]);
+  });
 });

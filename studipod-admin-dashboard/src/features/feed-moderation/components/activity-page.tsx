@@ -48,6 +48,7 @@ const TAB_NOUNS: Record<ActivityTab, string> = {
   reels: 'reel',
   comments: 'comment',
   photos: 'photo',
+  collections: 'collection',
   access: 'posting access',
 };
 
@@ -152,6 +153,7 @@ function ActivityList() {
             { key: 'reels', label: 'Reels', count: count('reels') },
             { key: 'comments', label: 'Comments', count: count('comments') },
             { key: 'photos', label: 'Photos', count: count('photos') },
+            { key: 'collections', label: 'Collections', count: count('collections') },
             {
               key: 'access',
               label: 'Posting access',
@@ -252,12 +254,18 @@ const OPEN_LABELS = {
   reels: 'Open reel',
   comments: 'Open comment',
   photos: 'Open photo',
+  collections: 'Open collection',
 } as const;
+
+const PERSON_LABELS: Partial<Record<ActivityEntry['area'], string>> = {
+  access: 'Candidate',
+  collections: 'Owner',
+};
 
 /** One action in full: who, when, why, and how the person was told. */
 export function EntryDialog({ entry, onClose }: { entry: ActivityEntry; onClose: () => void }) {
   const details = [
-    `${entry.area === 'access' ? 'Candidate' : 'Author'}: ${entry.person}, ${entry.personExam}`,
+    `${PERSON_LABELS[entry.area] ?? 'Author'}: ${entry.person}, ${entry.personExam}`,
     `Reason: ${entry.reason}`,
     ...(entry.detail
       ? [

@@ -94,6 +94,7 @@ const REASON_SENTENCES: Record<string, string> = {
   'invalid-address': 'The address doesn’t exist',
   'expired-subscription': 'Their browser stopped accepting push',
   'not-resendable': 'What it said isn’t kept, so it can’t be sent again',
+  'in-digest': 'They chose a daily or weekly digest, so it goes in that email',
 };
 
 /** Why a message was skipped or failed, as a sentence. */

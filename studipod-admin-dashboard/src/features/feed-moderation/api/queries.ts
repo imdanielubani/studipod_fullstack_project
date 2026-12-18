@@ -7,6 +7,7 @@ import { isApiError } from '@/services/http/api-error';
 import type {
   AccessQuery,
   ActivityQuery,
+  CollectionQuery,
   CommentQuery,
   ContentKind,
   ContentQuery,
@@ -28,6 +29,8 @@ export const feedKeys = {
   comment: (id: string) => [...feedKeys.all, 'comment', id] as const,
   photos: (query: PhotoQuery) => [...feedKeys.all, 'photos', query] as const,
   photo: (id: string) => [...feedKeys.all, 'photo', id] as const,
+  collections: (query: CollectionQuery) => [...feedKeys.all, 'collections', query] as const,
+  collection: (id: string) => [...feedKeys.all, 'collection', id] as const,
   access: (query: AccessQuery) => [...feedKeys.all, 'access', query] as const,
   activity: (query: ActivityQuery) => [...feedKeys.all, 'activity', query] as const,
 };
@@ -91,6 +94,13 @@ export const usePhotoList = (query: PhotoQuery) =>
     placeholderData: keepWhilePaging(query),
   });
 
+export const useCollectionList = (query: CollectionQuery) =>
+  useQuery({
+    queryKey: feedKeys.collections(query),
+    queryFn: async () => (await api()).listCollections(query),
+    placeholderData: keepWhilePaging(query),
+  });
+
 export const useAccessList = (query: AccessQuery) =>
   useQuery({
     queryKey: feedKeys.access(query),
@@ -123,6 +133,13 @@ export const usePhotoItem = (id: string, enabled = true) =>
   useQuery({
     queryKey: feedKeys.photo(id),
     queryFn: async () => (await api()).getPhoto(id),
+    enabled,
+  });
+
+export const useCollectionItem = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: feedKeys.collection(id),
+    queryFn: async () => (await api()).getCollection(id),
     enabled,
   });
 

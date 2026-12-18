@@ -656,7 +656,7 @@ function SocialLinks({
           {links.map((link, index) => (
             <li
               key={link.platform}
-              className="grid animate-in items-start gap-3 rounded-lg border border-line p-3 ease-ui-out animation-duration-200 fade-in-0 slide-in-from-top-1 sm:grid-cols-[160px_1fr_auto]"
+              className="grid animate-in items-start gap-3 rounded-lg border border-line p-3 ease-ui-out animation-duration-200 slide-in-from-top-1 sm:grid-cols-[160px_1fr_auto]"
             >
               <SelectField
                 label="Platform"

@@ -171,7 +171,7 @@ export function Popover({
                 // its trigger. The duration is the animation's only (duration-* would also
                 // transition top and left, sliding it in from the measuring position).
                 placement
-                  ? 'origin-top-right animate-in ease-ui-out animation-duration-150 fade-in-0 zoom-in-95'
+                  ? 'origin-top-right animate-in ease-ui-out animation-duration-150 zoom-in-95'
                   : 'invisible',
                 className,
               )}

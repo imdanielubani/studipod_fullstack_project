@@ -55,7 +55,7 @@ describe('search destinations', () => {
   const destinations = buildSearchDestinations(filterNavigation(['*']));
 
   it('includes every permitted page and the account pages', () => {
-    expect(destinations).toHaveLength(48);
+    expect(destinations).toHaveLength(49);
     expect(destinations.at(-1)).toMatchObject({ label: 'Security', context: 'Account' });
   });
 

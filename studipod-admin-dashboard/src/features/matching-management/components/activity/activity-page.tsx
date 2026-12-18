@@ -215,7 +215,7 @@ function ChooseRangeState() {
   return (
     <div
       className={cn(
-        'flex items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface px-5 py-16 motion-safe:animate-in motion-safe:animation-duration-300 motion-safe:fade-in-0',
+        'flex items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface px-5 py-16 motion-safe:animate-in motion-safe:animation-duration-200 motion-safe:slide-in-from-bottom-1',
         SECTION_STATE_HEIGHT,
       )}
     >

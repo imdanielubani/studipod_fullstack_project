@@ -12,13 +12,16 @@ import { cn } from '@/lib/utils';
 import { formatCount, plural } from '../lib/format';
 
 export type ReviewArea = 'posts' | 'reels' | 'comments' | 'photos';
-export type FeedArea = ReviewArea | 'access' | 'activity';
+/** Pages that show one thing: an item, or a profile collection. */
+export type ItemPageArea = ReviewArea | 'collections';
+export type FeedArea = ItemPageArea | 'access' | 'activity';
 
 export const FEED_AREAS: Record<FeedArea, { label: string; href: Route }> = {
   posts: { label: 'Posts', href: '/feed/posts' as Route },
   reels: { label: 'Reels', href: '/feed/reels' as Route },
   comments: { label: 'Comments', href: '/feed/comments' as Route },
   photos: { label: 'Photos', href: '/feed/photos' as Route },
+  collections: { label: 'Collections', href: '/feed/collections' as Route },
   access: { label: 'Posting access', href: '/feed/posting-access' as Route },
   activity: { label: 'Activity', href: '/feed/activity' as Route },
 };
@@ -30,14 +33,14 @@ export const areaCrumb = (area: FeedArea) => ({
   href: FEED_AREAS[area].href,
 });
 
-export const itemHref = (area: ReviewArea, id: string) =>
+export const itemHref = (area: ItemPageArea, id: string) =>
   `${FEED_AREAS[area].href}/${encodeURIComponent(id)}` as Route;
 
 export const userHref = (id: string) => `/users/${encodeURIComponent(id)}` as Route;
 
 /** Card body for a list state: fills the rest of the screen, centred. */
 const STATE_BOX = cn('flex items-center justify-center px-5 pt-16 pb-20', FULL_STATE_HEIGHT);
-const ENTER = 'animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-300 ease-ui-out';
+const ENTER = 'animate-in slide-in-from-bottom-1 animation-duration-200 ease-ui-out';
 
 export function StatusBadge({ label, tone }: { label: string; tone: BadgeTone }) {
   return (

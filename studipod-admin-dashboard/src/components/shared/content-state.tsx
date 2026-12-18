@@ -52,7 +52,7 @@ export function ContentEmpty({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-2 p-8 text-center motion-safe:animate-in motion-safe:animation-duration-300 motion-safe:fade-in-0',
+        'flex flex-col items-center justify-center gap-2 p-8 text-center motion-safe:animate-in motion-safe:animation-duration-200 motion-safe:slide-in-from-bottom-1',
         FULL_STATE_HEIGHT,
         className,
       )}

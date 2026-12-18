@@ -25,7 +25,7 @@ import {
 
 /** Cards rise in one after another; reduced motion shows them in place. */
 export const ENTER =
-  'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both motion-safe:duration-300 motion-safe:ease-ui-out';
+  'motion-safe:animate-in motion-safe:slide-in-from-bottom-2 motion-safe:fill-mode-both motion-safe:duration-300 motion-safe:ease-ui-out';
 export const enterDelay = (index: number): CSSProperties => ({
   animationDelay: `${index * 40}ms`,
 });

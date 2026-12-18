@@ -54,6 +54,7 @@ export const REASON_CODES = [
   'invalid-address',
   'expired-subscription',
   'not-resendable',
+  'in-digest',
 ] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 

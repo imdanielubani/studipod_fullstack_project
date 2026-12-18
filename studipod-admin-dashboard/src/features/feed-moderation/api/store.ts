@@ -2,6 +2,7 @@ import { formatLongDay, pauseEnd } from '../lib/time';
 import type {
   AccessItem,
   ActivityEntry,
+  CollectionItem,
   CommentItem,
   ContentItem,
   FeedChange,
@@ -282,6 +283,73 @@ function changePhoto(
   );
 }
 
+const COLLECTION_ACTIONS = {
+  dismiss: { title: 'Reports dismissed', action: 'Dismissed reports' },
+  rename: { title: 'Renamed', action: 'Renamed collection' },
+  remove: { title: 'Removed', action: 'Removed collection' },
+  restore: { title: 'Restored', action: 'Restored collection' },
+} as const;
+
+/** Dismiss, rename, remove or restore a profile collection. */
+function changeCollection(
+  current: FeedState,
+  change: Extract<FeedChange, { kind: 'collection' }>,
+  actor: string,
+  now: Date,
+): FeedState {
+  const at = now.toISOString();
+  const item = find(current.collections, change.id);
+  const rule = COLLECTION_ACTIONS[change.action];
+  const title = change.action === 'rename' ? (change.title ?? item.title).trim() : item.title;
+  const status: CollectionItem['status'] =
+    change.action === 'remove'
+      ? 'removed'
+      : change.action === 'restore'
+        ? 'live'
+        : change.action === 'rename' && item.status === 'removed'
+          ? 'removed'
+          : 'live';
+  const detail =
+    change.action === 'rename'
+      ? `From “${item.title}” to “${title}”. ${change.reason}`
+      : change.reason;
+  const next: CollectionItem = {
+    ...item,
+    title,
+    status,
+    updatedAt: change.action === 'rename' ? at : item.updatedAt,
+    moderation:
+      change.action === 'remove'
+        ? { by: actor, at, reason: change.reason }
+        : status === 'removed'
+          ? item.moderation
+          : null,
+    history: [...item.history, historyLine(at, `${rule.title} by ${actor}`, detail)],
+  };
+  const told =
+    change.action === 'remove'
+      ? TOLD_EVERYWHERE
+      : change.action === 'dismiss' || (change.action === 'rename' && status === 'removed')
+        ? null
+        : TOLD_IN_APP;
+  return log(
+    { ...current, collections: replace(current.collections, next) },
+    {
+      area: 'collections',
+      action: rule.action,
+      target: item.number,
+      ...personRef(item.owner),
+      reason: change.reason,
+      detail: change.action === 'rename' ? `Now “${title}”` : null,
+      told,
+      confirmedWithCode: change.action === 'remove',
+      link: { area: 'collections', id: item.id },
+    },
+    actor,
+    at,
+  );
+}
+
 const NOUNS = { posts: 'post', reels: 'reel', comments: 'comment', photos: 'photo' } as const;
 
 function decide(
@@ -393,6 +461,8 @@ export function applyChange(
       return changeComment(current, change, actor, now);
     case 'photo':
       return changePhoto(current, change, actor, now);
+    case 'collection':
+      return changeCollection(current, change, actor, now);
     case 'decide':
       return decide(current, change, actor, now);
     case 'pause': {

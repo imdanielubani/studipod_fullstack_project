@@ -163,7 +163,7 @@ export function ChangesBar({
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="sticky bottom-4 z-10 mt-5 flex animate-in flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-sidebar px-5 py-3.5 shadow-elevation-lg duration-300 ease-ui-out fade-in-0 slide-in-from-bottom-2 md:px-6"
+      className="sticky bottom-4 z-10 mt-5 flex animate-in flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-sidebar px-5 py-3.5 shadow-elevation-lg duration-300 ease-ui-out slide-in-from-bottom-2 md:px-6"
     >
       <TriangleAlert aria-hidden className="size-5 shrink-0 text-icon-warning" />
       <div className="flex min-w-0 flex-1 flex-col" aria-live="polite">

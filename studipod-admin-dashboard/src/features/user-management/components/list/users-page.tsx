@@ -257,7 +257,10 @@ function UsersList() {
             )}
           </Toolbar>
 
-          <div key={tab} className="animate-in ease-ui-out animation-duration-200 fade-in-0">
+          <div
+            key={tab}
+            className="animate-in ease-ui-out animation-duration-200 slide-in-from-bottom-1"
+          >
             {isRequests ? (
               <RequestsTab
                 requests={requests}

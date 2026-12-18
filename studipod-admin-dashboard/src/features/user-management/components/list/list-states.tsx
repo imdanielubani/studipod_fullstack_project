@@ -14,7 +14,7 @@ import { isApiError } from '@/services/http/api-error';
  * (the rest of the screen, never shorter than a page of rows), centred.
  */
 const STATE_BOX = cn('flex items-center justify-center px-5 pt-16 pb-20', FULL_STATE_HEIGHT);
-const ENTER = 'animate-in fade-in-0 slide-in-from-bottom-1 animation-duration-300 ease-ui-out';
+const ENTER = 'animate-in slide-in-from-bottom-1 animation-duration-200 ease-ui-out';
 
 /** Nothing to show: empty tab, or nothing matches the search or filters. */
 export function ListState({

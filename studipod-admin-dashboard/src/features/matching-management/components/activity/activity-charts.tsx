@@ -118,7 +118,7 @@ export function DailyChart({
               className="relative flex h-full min-w-0 flex-1 items-end"
             >
               <div
-                className="relative w-full origin-bottom overflow-hidden rounded-t-sm bg-brand-soft motion-safe:animate-in motion-safe:ease-ui-out motion-safe:animation-duration-300 motion-safe:fade-in-0 motion-safe:fill-mode-backwards motion-safe:slide-in-from-bottom-2"
+                className="relative w-full origin-bottom overflow-hidden rounded-t-sm bg-brand-soft motion-safe:animate-in motion-safe:ease-ui-out motion-safe:animation-duration-200 motion-safe:fill-mode-backwards motion-safe:slide-in-from-bottom-2"
                 style={{
                   height: `${(day.sent / peak) * 100}%`,
                   animationDelay: `${Math.min(dayIndex * 12, 360)}ms`,

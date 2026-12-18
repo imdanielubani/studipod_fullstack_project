@@ -68,12 +68,16 @@ export function DialogFrame({
   const isForm = onSubmit !== undefined;
 
   // Forms start on their first field; other popups on their title, so the close
-  // button doesn't open with a focus ring. Tab then moves through the buttons.
+  // button doesn't open with a focus ring. Tab then moves through the buttons. On touch
+  // screens forms start on the title too, so the keyboard doesn't jump up uninvited.
   useEffect(() => {
     if (!open) return;
-    const field = isForm
-      ? bodyRef.current?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea')
-      : null;
+    const field =
+      isForm && !isTouchScreen()
+        ? bodyRef.current?.querySelector<HTMLElement>(
+            'input:not([type="hidden"]), select, textarea',
+          )
+        : null;
     (field ?? headingRef.current)?.focus();
   }, [open, isForm]);
 
@@ -363,5 +367,14 @@ export function FormFooter({
         {submitLabel}
       </Button>
     </>
+  );
+}
+
+/** A phone or tablet: the main pointer is a finger. */
+function isTouchScreen(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
   );
 }
