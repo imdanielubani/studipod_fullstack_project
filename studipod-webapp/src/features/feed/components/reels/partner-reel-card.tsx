@@ -215,6 +215,7 @@ export function PartnerReelCard({
         <ExpandableCaption
           text={reel.caption}
           lines={2}
+          maxChars={60}
           isOnDark
           className={cn('text-body-sm md:text-[13px] md:leading-[18px]', SHADOW)}
         />

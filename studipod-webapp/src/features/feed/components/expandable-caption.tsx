@@ -11,20 +11,32 @@ type ExpandableCaptionProps = {
   text: string;
   /** How many lines show before "See more". */
   lines?: 2 | 3;
+  /** Longer than this, the description is cut at a word and "See more" shows, on any screen. */
+  maxChars?: number;
   /** Light text on the dark viewers and reels; dark text on the white Feed. */
   isOnDark?: boolean;
   className?: string;
   textClassName?: string;
 };
 
+/** The start of `text`, cut at the last whole word that fits in `maxChars`. */
+export function shortenAtWord(text: string, maxChars: number): string | null {
+  if (text.length <= maxChars) return null;
+  const cut = text.slice(0, maxChars);
+  const lastSpace = cut.search(/\s\S*$/);
+  return `${(lastSpace > maxChars / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
 /**
- * A post's or reel's description: a few lines, then "See more" when there is more to read.
- * "See more" opens the whole description and "See less" folds it again. It only shows when
- * the words really run past the fold, measured again whenever the width changes.
+ * A post's or reel's description: the start of it, then "See more" when there is more to
+ * read. "See more" opens the whole description and "See less" folds it again. It shows when
+ * the description is longer than `maxChars`, or runs past `lines` on a narrow screen
+ * (measured again whenever the width changes).
  */
 export function ExpandableCaption({
   text,
-  lines = 3,
+  lines = 2,
+  maxChars = 90,
   isOnDark,
   className,
   textClassName,
@@ -33,6 +45,7 @@ export function ExpandableCaption({
   const textRef = useRef<HTMLParagraphElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isLong, setIsLong] = useState(false);
+  const short = shortenAtWord(text, maxChars);
 
   useLayoutEffect(() => {
     const element = textRef.current;
@@ -51,9 +64,9 @@ export function ExpandableCaption({
         ref={textRef}
         className={cn('whitespace-pre-line', !isOpen && CLAMP[lines], textClassName)}
       >
-        {text}
+        {isOpen ? text : (short ?? text)}
       </p>
-      {isLong || isOpen ? (
+      {short || isLong || isOpen ? (
         <button
           type="button"
           aria-expanded={isOpen}

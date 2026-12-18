@@ -4,12 +4,14 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { useFloatAboveKeyboard, type VisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import type { FeedComment, FeedPost } from '../../lib/types';
 import { VIEWER_CONTENT } from '../backdrop-close';
+import { useSheetDrag } from '../use-sheet-drag';
 import { useVisibleComments } from './post-card';
 import { CommentComposer, type ReplyTarget } from './comment-composer';
 import { CommentItem } from './comment-item';
@@ -28,6 +30,13 @@ type CommentsPanelProps = {
   hasHeader?: boolean;
   /** Quick emoji over the field (the viewer's comments sheet on phones and tablets). */
   hasQuickEmoji?: boolean;
+  /** A bottom sheet (phones and tablets): a grabber, and dragging the header down closes it. */
+  isSheet?: boolean;
+  /**
+   * What the open keyboard leaves visible, in layouts where the post stays behind the
+   * keyboard: the panel floats there so its field sits on top of the keyboard.
+   */
+  floatArea?: VisibleArea | null;
   className?: string;
 };
 
@@ -82,6 +91,8 @@ export function CommentsPanel({
   isFromProfile,
   hasHeader = true,
   hasQuickEmoji,
+  isSheet = false,
+  floatArea = null,
   className,
 }: CommentsPanelProps) {
   const t = useTranslations('Feed.Comments');
@@ -91,6 +102,15 @@ export function CommentsPanel({
   const [justPosted, setJustPosted] = useState<ReadonlySet<string>>(new Set());
   const author = feedPerson(post.authorId);
   const isMine = post.authorId === ME_ID;
+  const { handleProps: dragHandle, sheetStyle } = useSheetDrag(
+    () => onClose?.(),
+    isSheet && !!onClose,
+  );
+  const {
+    isFloating,
+    spacerRef,
+    style: floatStyle,
+  } = useFloatAboveKeyboard(floatArea, isSheet ? 0 : 12);
 
   let body;
   if (post.areCommentsOff) {
@@ -121,45 +141,62 @@ export function CommentsPanel({
   }
 
   return (
-    <section
-      {...VIEWER_CONTENT}
-      // The viewer leaves the wheel and arrow keys to the comments here.
-      data-viewer-comments=""
-      aria-labelledby={hasHeader ? titleId : undefined}
-      className={cn('flex min-h-0 flex-col', className)}
-    >
-      {hasHeader ? (
-        <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line pr-2.5 pl-4 lg:h-[47px] lg:pr-3.5 lg:pl-5">
-          <h2 id={titleId} className="flex-1 text-body-md font-medium text-fg">
-            {t('title')}{' '}
-            <span className="ml-1 text-[13px] font-normal text-fg-tertiary tabular-nums">
-              {count}
-            </span>
-          </h2>
-          {onClose ? (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t('close')}
-              className="grid size-9 cursor-pointer place-items-center rounded-lg text-icon-strong hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
-            >
-              <ShellIcon name="x" size={20} />
-            </button>
-          ) : null}
-        </header>
+    <>
+      {isFloating ? (
+        // Keeps the panel's place while it floats above the keyboard.
+        <div ref={spacerRef} aria-hidden className={cn('invisible', className)} />
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">{body}</div>
-      {post.areCommentsOff ? null : (
-        <CommentComposer
-          postId={post.id}
-          authorName={isFromProfile ? undefined : author.name}
-          replyTo={replyTo}
-          onCancelReply={() => setReplyTo(null)}
-          onPosted={(id) => setJustPosted((ids) => new Set([...ids, id]))}
-          hasQuickEmoji={hasQuickEmoji}
-          className="shrink-0 border-t border-line"
-        />
-      )}
-    </section>
+      <section
+        {...VIEWER_CONTENT}
+        // The viewer leaves the wheel and arrow keys to the comments here.
+        data-viewer-comments=""
+        aria-labelledby={hasHeader ? titleId : undefined}
+        style={{ ...sheetStyle, ...floatStyle }}
+        className={cn('flex min-h-0 flex-col', className)}
+      >
+        {isSheet ? (
+          <div {...dragHandle} className="flex shrink-0 cursor-grab justify-center pt-2 pb-1">
+            <span aria-hidden className="h-1 w-10 rounded-[2px] bg-line-strong" />
+          </div>
+        ) : null}
+        {hasHeader ? (
+          <header
+            {...dragHandle}
+            className="flex h-10 shrink-0 items-center gap-2 border-b border-line pr-2.5 pl-4 lg:h-[47px] lg:pr-3.5 lg:pl-5"
+          >
+            <h2 id={titleId} className="flex-1 text-body-md font-medium text-fg">
+              {t('title')}{' '}
+              <span className="ml-1 text-[13px] font-normal text-fg-tertiary tabular-nums">
+                {count}
+              </span>
+            </h2>
+            {onClose ? (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t('close')}
+                className="grid size-9 cursor-pointer place-items-center rounded-lg text-icon-strong hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none"
+              >
+                <ShellIcon name="x" size={20} />
+              </button>
+            ) : null}
+          </header>
+        ) : null}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          {body}
+        </div>
+        {post.areCommentsOff ? null : (
+          <CommentComposer
+            postId={post.id}
+            authorName={isFromProfile ? undefined : author.name}
+            replyTo={replyTo}
+            onCancelReply={() => setReplyTo(null)}
+            onPosted={(id) => setJustPosted((ids) => new Set([...ids, id]))}
+            hasQuickEmoji={hasQuickEmoji}
+            className="shrink-0 border-t border-line"
+          />
+        )}
+      </section>
+    </>
   );
 }

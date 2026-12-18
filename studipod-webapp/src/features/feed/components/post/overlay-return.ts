@@ -6,9 +6,9 @@ import { create } from 'zustand';
 import { useFeedOverlay, useFeedUi, type FeedOverlay } from '../../lib/feed-ui-store';
 
 /**
- * Only one Feed overlay is open at a time, so a popup opened from the post viewer (Send,
- * Report, Liked by) replaces it. This remembers the viewer so closing that popup brings the
- * viewer back where it was, as the design's viewer windows do.
+ * Only one Feed overlay is the open one, so a popup opened from the post viewer (Send,
+ * Report, Liked by) takes over. This remembers the viewer so it stays on screen behind the
+ * popup and is the open one again when the popup closes.
  */
 const useReturnStore = create<{ returnTo: FeedOverlay | null }>(() => ({ returnTo: null }));
 
@@ -33,6 +33,17 @@ export function closeOverlay({ isFinal = false }: { isFinal?: boolean } = {}): v
   useReturnStore.setState({ returnTo: null });
   if (returnTo && !isFinal) useFeedUi.getState().open(returnTo);
   else useFeedUi.getState().close();
+}
+
+/**
+ * The viewer a popup was opened over (Send, Report), while that popup is open: the viewer
+ * stays on screen behind it instead of closing, and is still there when the popup closes.
+ */
+export function useViewerBehind(): Extract<FeedOverlay, { kind: 'viewer' }> | null {
+  const current = useFeedUi((state) => state.overlay);
+  const returnTo = useReturnStore((state) => state.returnTo);
+  if (!current || current.kind === 'viewer' || returnTo?.kind !== 'viewer') return null;
+  return returnTo;
 }
 
 /**

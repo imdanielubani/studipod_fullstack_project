@@ -13,7 +13,7 @@ import {
 } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
-import { useVisibleArea, visibleAreaStyle } from '@/hooks/use-visual-viewport';
+import { useKeyboardLayout } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
@@ -101,8 +101,9 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
   const [optionsReel, setOptionsReel] = useState<FeedReel | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const comments = usePresence(isCommentsOpen, COMMENTS_EXIT_MS);
-  // The keyboard leaves less room: the page fits what is still visible.
-  const visibleArea = useVisibleArea(status === 'ready');
+  // Upright, the page fits what the keyboard leaves visible; in landscape the reel stays
+  // behind the keyboard and the comments float above it.
+  const keyboard = useKeyboardLayout(status === 'ready');
 
   const index = clampIndex(activeIndex, reels.length);
   const activeReel = reels[index] ?? null;
@@ -224,7 +225,7 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
       className="lg:bg-[radial-gradient(1029px_569px_at_50%_50%,#293040_0%,#191f2a_50%,#0a0d14_100%)]"
     >
       <div
-        style={visibleAreaStyle(visibleArea)}
+        style={keyboard.shrinkStyle}
         onClick={(event) => {
           if (isBackdropClick(event)) close();
         }}
@@ -337,6 +338,7 @@ export function ReelsPage({ tab, preview, startReelId }: ReelsPageProps) {
                 onCancelReply={() => setReplyTarget(null)}
                 onClose={closeComments}
                 isClosing={comments.isClosing}
+                floatArea={keyboard.floatArea}
               />
             </>
           ) : null}

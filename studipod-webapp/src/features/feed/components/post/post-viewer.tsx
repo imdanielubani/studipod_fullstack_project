@@ -9,7 +9,7 @@ import { useFeedStore } from '../../lib/feed-store';
 import type { FeedOverlay } from '../../lib/feed-ui-store';
 import { feedPerson } from '../../lib/sample-feed';
 import { isBackdropClick, VIEWER_CONTENT } from '../backdrop-close';
-import { closeOverlay, useOverlaySnapshot } from './overlay-return';
+import { closeOverlay, useOverlaySnapshot, useViewerBehind } from './overlay-return';
 import { useFeedPost } from './post-lookup';
 import { PostUnavailable } from './post-unavailable';
 import { ViewerLayout } from './viewer-layout';
@@ -19,8 +19,8 @@ type ViewerOverlay = Extract<FeedOverlay, { kind: 'viewer' }>;
 
 /**
  * The full-screen dark surface the viewer sits on (design "Overlay / Post viewer"). A native
- * modal <dialog>, so focus stays inside and Escape closes it; on tablets and desktops a click
- * on the background closes it too. It fades in over 200ms and out over 150ms.
+ * modal <dialog>, so focus stays inside and Escape closes it; a click on the background
+ * closes it too. It fades in over 200ms and out over 150ms.
  */
 function ViewerSurface({
   open,
@@ -119,7 +119,11 @@ function ViewerBody({ overlay }: { overlay: ViewerOverlay }) {
  */
 export function PostViewerOverlay() {
   const t = useTranslations('Feed.Viewer');
-  const { overlay, shown } = useOverlaySnapshot('viewer');
+  const { overlay: openViewer, shown: lastShown } = useOverlaySnapshot('viewer');
+  // Send or Report opened from the viewer: the post stays on screen behind the popup.
+  const behind = useViewerBehind();
+  const overlay = openViewer ?? behind;
+  const shown = overlay ?? lastShown;
   const post = useFeedPost(shown?.postId ?? '');
   const name = post ? feedPerson(post.authorId).name : '';
   return (
@@ -128,7 +132,10 @@ export function PostViewerOverlay() {
       label={t('label', { name })}
       onDismiss={() => closeOverlay({ isFinal: true })}
     >
-      {shown ? <ViewerBody key={shown.postId} overlay={shown} /> : null}
+      {shown ? (
+        // A list of posts keeps one viewer while it moves through them.
+        <ViewerBody key={shown.sequence?.join(' ') ?? shown.postId} overlay={shown} />
+      ) : null}
     </ViewerSurface>
   );
 }

@@ -4,12 +4,13 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 
-import { useVisibleArea, visibleAreaStyle } from '@/hooks/use-visual-viewport';
+import { TABLET_UP, useMediaQuery } from '@/hooks/use-media-query';
+import { useKeyboardLayout } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { feedPerson } from '../../lib/sample-feed';
 import type { FeedPost } from '../../lib/types';
-import { VIEWER_CONTENT } from '../backdrop-close';
+import { isOtherButton, VIEWER_CONTENT } from '../backdrop-close';
 import { ON_DARK_FOCUS, SoundButton } from '../reels/reel-controls';
 import { CommentComposer } from './comment-composer';
 import { CommentsPanel, useCommentCount } from './comments-panel';
@@ -48,7 +49,7 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
   const t = useTranslations('Feed.Viewer');
   const titleId = useId();
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const visibleArea = useVisibleArea();
+  const keyboard = useKeyboardLayout();
   const isCommentsOpen = handlers.commentsOpen;
   const indexRef = useRef(nav.index);
   const wasCommentsOpen = useRef(isCommentsOpen);
@@ -90,7 +91,7 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
 
   return (
     <div
-      style={visibleAreaStyle(visibleArea)}
+      style={keyboard.shrinkStyle}
       className="relative flex size-full flex-col pt-[env(safe-area-inset-top)]"
     >
       {isCommentsOpen ? (
@@ -105,6 +106,8 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
             onReport={handlers.onReport}
             onNavigate={closeForNavigation}
             hasQuickEmoji
+            isSheet
+            floatArea={keyboard.floatArea}
             className="h-[62%] max-h-[640px] min-h-[min(300px,100%)] shrink-0 animate-in rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] text-fg shadow-elevation-xl ease-drawer animation-duration-280 slide-in-from-bottom md:h-[58%]"
           />
         </>
@@ -169,6 +172,10 @@ function CompactSlide({
 }) {
   const commentCount = useCommentCount(post);
   const ratio = { '--ratio': RATIO[post.aspect] } as CSSProperties;
+  // Tablets show the post as a card, phones edge to edge: the dark around it is background.
+  const isCard = useMediaQuery(TABLET_UP);
+  const cardContent = isCard ? VIEWER_CONTENT : {};
+  const phoneContent = isCard ? {} : VIEWER_CONTENT;
   return (
     <section
       aria-label={label}
@@ -178,7 +185,7 @@ function CompactSlide({
       className="relative flex h-full snap-start snap-always focus:outline-none md:items-end md:justify-center md:gap-5 md:px-6 md:pb-[22px]"
     >
       <div
-        {...VIEWER_CONTENT}
+        {...cardContent}
         className={cn(
           'flex min-h-0 flex-1 flex-col md:h-full md:w-[min(584px,calc(100%-140px))] md:flex-none md:overflow-hidden md:rounded-2xl md:bg-[#0b0f19]',
           GROW_IN,
@@ -186,6 +193,7 @@ function CompactSlide({
       >
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <div
+            {...phoneContent}
             style={ratio}
             className="w-[min(100%,calc((100dvh-300px)*var(--ratio)))] md:w-[min(100%,calc((100dvh-320px)*var(--ratio)))]"
           >
@@ -197,12 +205,14 @@ function CompactSlide({
             />
           </div>
         </div>
-        <AuthorBlock
-          post={post}
-          isFromProfile={overlay.fromProfile}
-          onNavigate={closeForNavigation}
-          className="shrink-0 px-4 pt-4 pr-[72px] pb-[22px] md:pr-4 md:pb-4"
-        />
+        <div {...phoneContent} className="shrink-0">
+          <AuthorBlock
+            post={post}
+            isFromProfile={overlay.fromProfile}
+            onNavigate={closeForNavigation}
+            className="px-4 pt-4 pr-[72px] pb-[22px] md:pr-4 md:pb-4"
+          />
+        </div>
       </div>
       <ViewerRail
         post={post}
@@ -225,16 +235,21 @@ function CommentsPreview({ post, onClose }: { post: FeedPost; onClose: () => voi
   const cover = coverOf(post);
   const ratio = RATIO[post.aspect];
   const isVideo = post.media[0]?.kind === 'video';
+  const previewRef = useRef<HTMLButtonElement>(null);
   return (
     <div
       {...VIEWER_CONTENT}
+      // Anywhere above the sheet, the post or the dark around it, closes the comments.
+      onClick={(event) => {
+        if (!isOtherButton(event.target, previewRef.current)) onClose();
+      }}
       className="relative flex min-h-0 flex-1 animate-in items-center justify-center px-4 pt-3 pb-3 ease-drawer animation-duration-280 fade-in-0 zoom-in-110"
     >
       {/* Measures the space so the card keeps the post's shape, however wide or tall. */}
       <div className="[container-type:size] grid size-full place-items-center">
         <button
+          ref={previewRef}
           type="button"
-          onClick={onClose}
           aria-label={t('backToPost')}
           style={{ aspectRatio: ratio, width: `min(100cqw, calc(100cqh * ${ratio}))` }}
           className={cn(

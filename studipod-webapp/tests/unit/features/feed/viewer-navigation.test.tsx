@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ExpandableCaption } from '@/features/feed/components/expandable-caption';
+import { ExpandableCaption, shortenAtWord } from '@/features/feed/components/expandable-caption';
 import { FeedOverlayHost } from '@/features/feed/components/feed-overlay-host';
 import { PostCard } from '@/features/feed/components/post/post-card';
 import { insertAtCursor } from '@/features/feed/components/quick-emoji-row';
@@ -90,6 +90,16 @@ describe('post viewer on desktop', () => {
     expect(screen.getByRole('region', { name: 'Post 1 of 3' })).toBeTruthy();
   });
 
+  it('keeps the post on screen behind Send', () => {
+    render(withIntl(<FeedOverlayHost />));
+    openOverlay({ kind: 'viewer', postId: 'post-ben-heart', sequence: SEQUENCE });
+    fireEvent.click(screen.getByRole('button', { name: /^Send, / }));
+    expect(useFeedUi.getState().overlay?.kind).toBe('share');
+    expect(screen.getByRole('region', { name: 'Post 2 of 3', hidden: true })).toBeTruthy();
+    const viewer = document.querySelector('dialog[aria-label^="Post by"]') as HTMLDialogElement;
+    expect(viewer.open).toBe(true);
+  });
+
   it('has no arrows for a single post', () => {
     render(withIntl(<FeedOverlayHost />));
     openOverlay({ kind: 'viewer', postId: 'post-ben-heart' });
@@ -116,6 +126,18 @@ describe('post viewer on desktop', () => {
 });
 
 describe('post viewer on phones', () => {
+  it('closes when the dark around the photo is tapped, not the photo', () => {
+    globalThis.__mediaMatches = false;
+    render(withIntl(<FeedOverlayHost />));
+    openOverlay({ kind: 'viewer', postId: 'post-ben-heart' });
+    const photo = document.querySelector('dialog [data-viewer-content] img')!;
+    fireEvent.click(photo);
+    expect(useFeedUi.getState().overlay?.kind).toBe('viewer');
+    const slide = document.querySelector('dialog section')!;
+    fireEvent.click(slide.firstElementChild!);
+    expect(useFeedUi.getState().overlay).toBeNull();
+  });
+
   beforeEach(() => {
     globalThis.__mediaMatches = false;
   });
@@ -143,6 +165,19 @@ describe('post viewer on phones', () => {
     fireEvent.change(field, { target: { value: 'Great' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add a red heart' }));
     expect(field.value).toBe('Great❤️');
+
+    // Dragging the sheet down by its top closes it.
+    const header = screen.getByRole('heading', { name: /^Comments/ }).parentElement!;
+    fireEvent.pointerDown(header, { pointerId: 2, button: 0, clientY: 100 });
+    fireEvent.pointerMove(header, { pointerId: 2, clientY: 260 });
+    fireEvent.pointerUp(header, { pointerId: 2, clientY: 260 });
+    expect(screen.queryByRole('group', { name: 'Quick reactions' })).toBeNull();
+
+    // Open again: a tap on the dark above the sheet closes it too.
+    fireEvent.click(screen.getAllByRole('button', { name: /^Comments, / })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the post' }).parentElement!);
+    expect(screen.queryByRole('group', { name: 'Quick reactions' })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Comments, / })[0]!);
 
     // The shrunk photo closes the comments and the posts come back.
     fireEvent.click(screen.getByRole('button', { name: 'Back to the post' }));
@@ -201,6 +236,24 @@ describe('See more', () => {
     );
     heights.mockRestore();
     visible.mockRestore();
+  });
+
+  it('shows See more for a long description on any screen, cut at a word', () => {
+    const text =
+      'Passed the AWS Solutions Architect exam this morning. Practising out loud with a partner every week made the difference.';
+    render(withIntl(<ExpandableCaption text={text} />));
+    expect(
+      screen.getByText(
+        /^Passed the AWS Solutions Architect exam this morning\. Practising out loud with a partner…$/,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'See more' }));
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('cuts at the last whole word', () => {
+    expect(shortenAtWord('one two three four', 12)).toBe('one two…');
+    expect(shortenAtWord('short', 12)).toBeNull();
   });
 
   it('has no See more when the description fits', () => {

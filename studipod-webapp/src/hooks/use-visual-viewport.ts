@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+
+import { useMediaQuery } from './use-media-query';
 
 /** Where the visible part of the page is while the on-screen keyboard covers the rest. */
 export type VisibleArea = { top: number; height: number };
@@ -48,4 +50,67 @@ export function useVisibleArea(isActive = true): VisibleArea | null {
 export function visibleAreaStyle(area: VisibleArea | null): CSSProperties | undefined {
   if (!area) return undefined;
   return { height: area.height, transform: `translateY(${area.top}px)` };
+}
+
+/** Phones and tablets held upright: the only layouts that shrink to fit above the keyboard. */
+const PORTRAIT_COMPACT = '(max-width: 1023.98px) and (orientation: portrait)';
+
+export type KeyboardLayout = {
+  /** Upright phones and tablets: style for the layer so everything fits above the keyboard. */
+  shrinkStyle: CSSProperties | undefined;
+  /**
+   * Landscape and desktop layouts: the media stays where it is, behind the keyboard, and
+   * only the comments float in the part of the screen that is still visible.
+   */
+  floatArea: VisibleArea | null;
+};
+
+/** How a full-screen viewer makes room for the on-screen keyboard. */
+export function useKeyboardLayout(isActive = true): KeyboardLayout {
+  const area = useVisibleArea(isActive);
+  const isPortraitCompact = useMediaQuery(PORTRAIT_COMPACT);
+  return {
+    shrinkStyle: isPortraitCompact ? visibleAreaStyle(area) : undefined,
+    floatArea: isPortraitCompact ? null : area,
+  };
+}
+
+type FloatBox = { left: number; width: number };
+
+/**
+ * Lifts a panel out of the layout and pins it to the visible part of the screen while the
+ * keyboard is open, so its field sits on top of the keyboard. A hidden copy of the panel's
+ * box keeps its place, so nothing else moves. `gap` is the space left above and below.
+ */
+export function useFloatAboveKeyboard(area: VisibleArea | null, gap = 0) {
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<FloatBox | null>(null);
+
+  useLayoutEffect(() => {
+    const spacer = spacerRef.current;
+    if (!area || !spacer) return;
+    const rect = spacer.getBoundingClientRect();
+    // Measured once the copy is in place, before the panel is painted outside the layout.
+    setBox((current) =>
+      current?.left === rect.left && current.width === rect.width
+        ? current
+        : { left: rect.left, width: rect.width },
+    );
+  }, [area]);
+
+  const style: CSSProperties | undefined =
+    area && box
+      ? {
+          position: 'fixed',
+          zIndex: 40,
+          margin: 0,
+          top: area.top + gap,
+          left: box.left,
+          width: box.width,
+          height: Math.max(0, area.height - gap * 2),
+          minHeight: 0,
+          maxHeight: 'none',
+        }
+      : undefined;
+  return { isFloating: area !== null, spacerRef, style };
 }

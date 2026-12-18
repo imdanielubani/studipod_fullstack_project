@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useKeyboardLayout } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import type { FeedPost } from '../../lib/types';
@@ -58,6 +59,8 @@ function DesktopViewer({
   const hasSiblings = nav.posts.length > 1;
   const goToRef = useRef(nav.goTo);
   const indexRef = useRef(nav.index);
+  // Tablets in landscape: the post stays behind the keyboard and the comments sit above it.
+  const keyboard = useKeyboardLayout(handlers.commentsOpen);
   useEffect(() => {
     goToRef.current = nav.goTo;
     indexRef.current = nav.index;
@@ -158,6 +161,7 @@ function DesktopViewer({
           onClose={() => handlers.setCommentsOpen(false)}
           onReport={handlers.onReport}
           onNavigate={closeForNavigation}
+          floatArea={keyboard.floatArea}
           className="ml-8 h-full max-h-[900px] w-[360px] shrink-0 animate-in overflow-hidden rounded-2xl bg-surface text-fg shadow-elevation-xl animation-duration-200 fade-in-0 slide-in-from-right-4 xl:w-[460px]"
         />
       ) : null}
