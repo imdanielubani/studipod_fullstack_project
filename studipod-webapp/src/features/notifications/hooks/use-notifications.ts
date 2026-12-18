@@ -212,6 +212,13 @@ export function previewChange(
         : entry;
     }),
     quietHours: change.quietHours === undefined ? preferences.quietHours : change.quietHours,
+    reminderTimes:
+      change.reminderTimes === undefined
+        ? preferences.reminderTimes
+        : preferences.availableReminderTimes.filter((minutes) =>
+            change.reminderTimes?.includes(minutes),
+          ),
+    groupDigest: change.groupDigest ?? preferences.groupDigest,
   };
 }
 

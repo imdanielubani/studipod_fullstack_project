@@ -142,6 +142,11 @@
     "deleting": "Deleting",
     "deleteTitle": "Delete “{title}”?",
     "deleteBody": "The posts in it stay on your profile.",
+    "more": "More options for {title}",
+    "report": "Report collection",
+    "reportTitle": "Report this collection",
+    "reportBody": "{name} won’t know who reported it. A moderator reviews every report.",
+    "reportDetailsPlaceholder": "For example, what the name says",
     "errors": {
       "nameEmpty": "Give your collection a name.",
       "nameTooLong": "Use {max} characters or fewer.",
@@ -150,12 +155,17 @@
       "tooManyPosts": "A collection can hold up to {max} posts.",
       "postsChanged": "Some of these posts can’t go in a collection any more. Choose again.",
       "saveFailed": "We couldn’t save your collection. Try again.",
-      "deleteFailed": "We couldn’t delete this collection. Try again."
+      "deleteFailed": "We couldn’t delete this collection. Try again.",
+      "reportFailed": "We couldn’t send your report. Try again.",
+      "reportGone": "This collection isn’t available any more.",
+      "reportOwn": "You can’t report your own collection."
     },
     "toasts": {
       "created": "Collection created",
       "saved": "Collection saved",
-      "deleted": "Collection deleted"
+      "deleted": "Collection deleted",
+      "reported": "We’ll review the collection. {name} won’t know it was you.",
+      "reportedShort": "Thanks. We’ll review the collection."
     }
   },
   "Connections": {

@@ -19,7 +19,7 @@ import { useSessionStore } from '@/stores/session-store';
 import type { NotificationPreferences as Preferences, PreferencesChange } from '../api';
 import { useBrowserPush } from '../hooks/use-browser-push';
 import { notificationsApi, usePreferences, useUpdatePreferences } from '../hooks/use-notifications';
-import { findRow, useNotificationRows } from '../lib/notification-rows';
+import { findRow } from '../lib/notification-rows';
 import { resyncPush } from '../lib/web-push';
 import { NotificationTable, PhoneNotificationList, PhoneRowDetail } from './notification-table';
 import {
@@ -49,10 +49,6 @@ export function NotificationPreferences({ preview }: { preview: SettingsPreview 
   const isPhone = !useMediaQuery(TABLET_UP, true);
   const openRow = findRow(useSearchParams().get('row'));
   const email = useSessionStore((state) => state.session?.candidate.email ?? '');
-  const startRows = useNotificationRows((state) => state.startFor);
-  useEffect(() => {
-    startRows(email || 'guest');
-  }, [email, startRows]);
 
   // A subscription this browser already has goes to the API again (it may have been renewed).
   const isPushOn = push.state === 'on';

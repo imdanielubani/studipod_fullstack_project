@@ -1,9 +1,10 @@
 'use client';
 
 import { useMyPostsPrefetch } from '../../hooks/use-feed-prefetch';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
@@ -16,6 +17,7 @@ import { cn } from '@/lib/utilities/cn';
 import { screenId } from '../../api/adapt';
 import type { ApiCollection } from '../../api/collections-contract';
 import {
+  collectionKeys,
   toCollection,
   useCollectionMutations,
   useCollectionQuery,
@@ -26,8 +28,10 @@ import { useFeedStore } from '../../lib/feed-store';
 import { feedPerson, ME_ID } from '../../lib/sample-feed';
 import { CollectionEditor } from './collection-editor';
 import { CollectionHeader } from './collection-page';
+import { CollectionReportDialog } from './collection-report-dialog';
 import { PROFILE_COLUMN } from './person-profile-page';
 import { GridFooter, GridSkeleton, PostGrid, postItems, ProfileEmpty } from './profile-grid';
+import { ProfileMenu } from './profile-menu';
 import { ProfileError, ProfileUnavailable } from './profile-states';
 
 type DeleteDialogProps = {
@@ -109,6 +113,25 @@ function OwnerActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () =
   );
 }
 
+/** Someone else's collection: ⋯ with Report collection. */
+function VisitorActions({ title, onReport }: { title: string; onReport: () => void }) {
+  const t = useTranslations('Feed.Collections');
+  return (
+    <div className="flex animate-enter gap-2">
+      <ProfileMenu
+        label={t('more', { title })}
+        items={[{ id: 'report', label: t('report'), icon: 'alert', isDanger: true }]}
+        onSelect={onReport}
+        align="start"
+        triggerClassName={cn(ACTION, 'w-9 justify-center px-0')}
+        sheetTitle={title}
+      >
+        <ShellIcon name="more" size={16} />
+      </ProfileMenu>
+    </div>
+  );
+}
+
 type LiveCollectionPageProps = { personId: string; collectionId: string };
 
 /**
@@ -124,6 +147,8 @@ export function LiveCollectionPage({ personId, collectionId }: LiveCollectionPag
   const { remove } = useCollectionMutations();
   const [isEditing, setIsEditing] = useState(false);
   const [deleting, setDeleting] = useState<ApiCollection | null>(null);
+  const [reporting, setReporting] = useState<ApiCollection | null>(null);
+  const queryClient = useQueryClient();
   const deleted = useFeedStore((state) => state.deleted);
   const ownerId = screenId(personId);
   const cachedOwner = useFeedCache((state) => state.people[ownerId]);
@@ -135,6 +160,12 @@ export function LiveCollectionPage({ personId, collectionId }: LiveCollectionPag
     [query.data, deleted],
   );
   const backHref = profileHref(ownerId);
+  // Gone (removed by a moderator, deleted, or behind a block): every collections row loads
+  // again, so the owner's row drops it too.
+  const isGone = !view && isApiError(query.error) && query.error.status === 404;
+  useEffect(() => {
+    if (isGone) void queryClient.invalidateQueries({ queryKey: collectionKeys.lists });
+  }, [isGone, queryClient]);
 
   usePhonePageHeader({
     title: view?.title ?? (query.isPending ? t('loading') : t('unavailableTitle')),
@@ -155,7 +186,7 @@ export function LiveCollectionPage({ personId, collectionId }: LiveCollectionPag
   if (query.isError && !view) {
     return (
       <div className={PROFILE_COLUMN}>
-        {isApiError(query.error) && query.error.status === 404 ? (
+        {isGone ? (
           <ProfileUnavailable title={t('unavailableTitle')} body={t('unavailableBody')} />
         ) : (
           <ProfileError onRetry={() => void query.refetch()} />
@@ -186,7 +217,9 @@ export function LiveCollectionPage({ personId, collectionId }: LiveCollectionPag
         actions={
           view.isMine ? (
             <OwnerActions onEdit={() => setIsEditing(true)} onDelete={() => setDeleting(view)} />
-          ) : undefined
+          ) : (
+            <VisitorActions title={view.title} onReport={() => setReporting(view)} />
+          )
         }
       />
       {posts.length === 0 ? (
@@ -213,7 +246,13 @@ export function LiveCollectionPage({ personId, collectionId }: LiveCollectionPag
             onConfirm={() => void confirmDelete()}
           />
         </>
-      ) : null}
+      ) : (
+        <CollectionReportDialog
+          collection={reporting}
+          ownerName={owner.name}
+          onClose={() => setReporting(null)}
+        />
+      )}
     </div>
   );
 }

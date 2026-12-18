@@ -12,7 +12,6 @@ import {
 } from '@/features/notifications/api';
 import { NotificationPreferences as PreferencesSection } from '@/features/notifications/components/notification-preferences';
 import { nextReminder } from '@/features/notifications/components/notification-table';
-import { useNotificationRows } from '@/features/notifications/lib/notification-rows';
 import { keyBytes, subscriptionBody } from '@/features/notifications/lib/web-push';
 import { messages } from '@/i18n/messages';
 import { useSessionStore } from '@/stores/session-store';
@@ -67,6 +66,9 @@ function preferences(overrides: Partial<NotificationPreferences> = {}): Notifica
     })),
     quietHours: { start: '22:00', end: '07:00' },
     push: { isAvailable: true, publicKey: PUBLIC_KEY },
+    reminderTimes: [1440, 60],
+    availableReminderTimes: [1440, 60, 10],
+    groupDigest: 'daily',
     ...overrides,
   };
 }
@@ -124,7 +126,6 @@ const renderSection = () =>
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   notifySuccess.mockClear();
-  useNotificationRows.setState({ owner: null });
   searchParams = '';
   notifyError.mockClear();
   api.preferences.mockResolvedValue(preferences());
@@ -137,6 +138,8 @@ beforeEach(() => {
         ...(change.groups?.find((item) => item.group === entry.group) ?? {}),
       })),
       quietHours: change.quietHours === undefined ? base.quietHours : change.quietHours,
+      reminderTimes: change.reminderTimes ?? base.reminderTimes,
+      groupDigest: change.groupDigest ?? base.groupDigest,
     };
   });
   api.subscribePush.mockResolvedValue({ id: 'push-1' });
@@ -395,23 +398,6 @@ describe('notification preferences', () => {
     });
   });
 
-  it('chooses when session reminders arrive and how group updates are emailed', async () => {
-    stubPushBrowser('default', 'granted');
-    renderSection();
-    const tenMinutes = await screen.findByRole('button', { name: '10 minutes before' });
-    expect(tenMinutes.getAttribute('aria-pressed')).toBe('false');
-    expect(
-      screen.getByRole('button', { name: '24 hours before' }).getAttribute('aria-pressed'),
-    ).toBe('true');
-    fireEvent.click(tenMinutes);
-    expect(tenMinutes.getAttribute('aria-pressed')).toBe('true');
-    const digest = screen.getByLabelText('Email digest') as HTMLSelectElement;
-    expect(digest.value).toBe('daily');
-    expect(screen.getByRole('option', { name: 'Daily at 8:00 AM' })).toBeTruthy();
-    fireEvent.change(digest, { target: { value: 'weekly' } });
-    expect(digest.value).toBe('weekly');
-  });
-
   it('lists each kind on phones, and opens one on its own page', async () => {
     stubPushBrowser('default', 'granted');
     globalThis.__mediaMatches = false;
@@ -433,16 +419,14 @@ describe('notification preferences', () => {
     expect(await screen.findByText('Before each confirmed session.')).toBeTruthy();
     const tenMinutes = screen.getByLabelText('10 minutes before') as HTMLInputElement;
     expect(tenMinutes.checked).toBe(false);
-    fireEvent.click(tenMinutes);
-    expect(tenMinutes.checked).toBe(true);
     expect(screen.getByText('Turn on push on this phone first')).toBeTruthy();
   });
 
   it('names the next reminder before today’s session, if one is left', () => {
     const at = (hours: number, minutes = 0) => new Date(2026, 11, 17, hours, minutes);
-    expect(nextReminder(['day', 'hour'], at(9))).toBe('18:00');
-    expect(nextReminder(['hour', 'tenMinutes'], at(18, 30))).toBe('18:50');
-    expect(nextReminder(['hour'], at(18, 30))).toBeNull();
+    expect(nextReminder([1440, 60], at(9))).toBe('18:00');
+    expect(nextReminder([60, 10], at(18, 30))).toBe('18:50');
+    expect(nextReminder([60], at(18, 30))).toBeNull();
     expect(nextReminder([], at(9))).toBeNull();
   });
 

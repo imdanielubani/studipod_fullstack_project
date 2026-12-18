@@ -141,6 +141,9 @@ beforeEach(() => {
     groups: [],
     quietHours: null,
     push: { isAvailable: false, publicKey: null },
+    reminderTimes: [],
+    availableReminderTimes: [],
+    groupDigest: 'instant',
   });
 });
 

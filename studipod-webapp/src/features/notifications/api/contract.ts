@@ -120,16 +120,37 @@ export type GroupPreference = {
 /** "HH:mm" in the candidate's own time zone. */
 export type QuietHours = { start: string; end: string };
 
+/**
+ * How group update emails arrive: one by one, or collected into one email daily at 08:00
+ * (local time) or weekly on Monday at 08:00. In-app and push always come at once.
+ */
+export const GROUP_DIGESTS = ['instant', 'daily', 'weekly'] as const;
+export type GroupDigest = (typeof GROUP_DIGESTS)[number];
+
 export type NotificationPreferences = {
   groups: GroupPreference[];
   quietHours: QuietHours | null;
   /** Whether the API can send push at all, and the public key browsers subscribe with. */
   push: { isAvailable: boolean; publicKey: string | null };
+  /**
+   * Minutes before a booked session the candidate gets a reminder, largest first. Always
+   * some of `availableReminderTimes`; empty means no session reminders.
+   */
+  reminderTimes: number[];
+  /**
+   * Lead times StudiPod's reminder rules send now, largest first (usually 1440, 60 and 10;
+   * 10 is "the room is open"). Empty when StudiPod sends no session reminders.
+   */
+  availableReminderTimes: number[];
+  groupDigest: GroupDigest;
 };
 
 export type PreferencesChange = {
   groups?: { group: PreferenceGroup; email?: boolean; push?: boolean }[];
   quietHours?: QuietHours | null;
+  /** The whole set kept, each one of `availableReminderTimes`; empty turns them all off. */
+  reminderTimes?: number[];
+  groupDigest?: GroupDigest;
 };
 
 /** A browser's push subscription (`PushSubscription.toJSON()`). */

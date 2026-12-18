@@ -126,6 +126,10 @@ describe('contract parsing', () => {
       push: { isAvailable: true, publicKey: 'key' },
     });
     expect(parsed.groups.map((entry) => entry.group)).toEqual([...PREFERENCE_GROUPS]);
+    // An API without reminder and digest choices: nothing to offer, emails one by one.
+    expect(parsed.reminderTimes).toEqual([]);
+    expect(parsed.availableReminderTimes).toEqual([]);
+    expect(parsed.groupDigest).toBe('instant');
   });
 
   it('builds the delete paths', () => {

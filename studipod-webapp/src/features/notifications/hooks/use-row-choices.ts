@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { notify } from '@/components/ui/toast';
 
+import type { PreferencesChange } from '../api';
 import {
   channelState,
   rowChange,
@@ -27,22 +28,15 @@ export function useSavedToast() {
 }
 
 /**
- * One row's choices and how to change them: email and push from its saved groups, and a change
- * saves to every one of them. The switch moves at once; if the API refuses, it moves back with
- * an error toast. Channels that are always on or never sent don't change.
+ * Saves a preferences change: it shows at once, "Changes saved" when the API agrees, and if
+ * the API refuses it moves back with an error toast.
  */
-export function useRowChoices(entry: NotificationRow) {
+export function useSavePreferences() {
   const t = useTranslations('Notifications.Preferences');
-  const preferences = usePreferences().data;
   const update = useUpdatePreferences();
   const saved = useSavedToast();
-
-  const stateOf = (channel: Channel): ChannelState =>
-    preferences ? channelState(entry, channel, preferences) : 'always';
-
-  const set = (channel: Channel, isOn: boolean) => {
-    if (channel === 'inApp' || !preferences || stateOf(channel) !== 'switch') return;
-    update.mutate(rowChange(entry, channel, isOn), {
+  return (change: PreferencesChange) =>
+    update.mutate(change, {
       onSuccess: saved,
       onError: () =>
         notify.error({
@@ -52,6 +46,23 @@ export function useRowChoices(entry: NotificationRow) {
           dismissLabel: t('dismiss'),
         }),
     });
+}
+
+/**
+ * One row's choices and how to change them: email and push from its saved groups, and a change
+ * saves to every one of them. The switch moves at once; if the API refuses, it moves back with
+ * an error toast. Channels that are always on or never sent don't change.
+ */
+export function useRowChoices(entry: NotificationRow) {
+  const preferences = usePreferences().data;
+  const save = useSavePreferences();
+
+  const stateOf = (channel: Channel): ChannelState =>
+    preferences ? channelState(entry, channel, preferences) : 'always';
+
+  const set = (channel: Channel, isOn: boolean) => {
+    if (channel === 'inApp' || !preferences || stateOf(channel) !== 'switch') return;
+    save(rowChange(entry, channel, isOn));
   };
 
   return {

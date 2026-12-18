@@ -1,4 +1,4 @@
-import type { ApiPost } from './contract';
+import type { ApiPost, FeedReportReason } from './contract';
 
 /**
  * Profile collections of studipod-backend (`/v1/feed/collections`, `/v1/feed/people/:id/
@@ -17,6 +17,18 @@ export const COLLECTION_ERROR_CODES = {
   nameTaken: 'feed.collection_name_taken',
   limitReached: 'feed.collection_limit_reached',
 } as const;
+
+/** What a collection can be reported for: its name can't be false information. */
+export const COLLECTION_REPORT_REASONS = [
+  'patient',
+  'liveExam',
+  'harassment',
+  'spam',
+  'other',
+] as const satisfies readonly FeedReportReason[];
+export type CollectionReportReason = (typeof COLLECTION_REPORT_REASONS)[number];
+
+export type CollectionReport = { reason: CollectionReportReason; note?: string };
 
 export type ApiCollectionCover = {
   kind: 'photo' | 'video';
@@ -59,4 +71,10 @@ export type CollectionsApi = {
   create: (input: NewCollectionInput) => Promise<ApiCollection>;
   update: (id: string, changes: CollectionChanges) => Promise<ApiCollection>;
   remove: (id: string) => Promise<void>;
+  /**
+   * Reports someone else's collection to admin Feed (`POST /v1/feed/reports`, type
+   * `collection`). They never learn who reported it; reporting again keeps the first report.
+   * Your own: 403 `feed.not_allowed`. Gone, removed or blocked either way: 404.
+   */
+  report: (id: string, report: CollectionReport) => Promise<void>;
 };

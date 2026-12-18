@@ -13,23 +13,23 @@ import { settingsHref } from '@/features/settings/lib/sections';
 import { formatClock } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
+import type { NotificationPreferences } from '../api';
 import { usePreferences } from '../hooks/use-notifications';
-import { useRowChoices, useSavedToast } from '../hooks/use-row-choices';
+import { useRowChoices, useSavePreferences } from '../hooks/use-row-choices';
 import {
   CHANNELS,
   DIGESTS,
   DIGEST_TIME,
   NOTIFICATION_SECTIONS,
-  REMINDER_MINUTES,
-  REMINDER_TIMES,
   channelState,
+  reminderChange,
+  reminderLead,
   rowChoices,
   rowsIn,
-  useNotificationRows,
   type Channel,
   type ChannelState,
+  type Digest,
   type NotificationRow,
-  type ReminderTime,
   type RowId,
   type RowChoices,
 } from '../lib/notification-rows';
@@ -146,89 +146,145 @@ function TableRow({ entry, push }: { entry: NotificationRow; push: PushColumn })
         })}
       </div>
       {entry.extra === 'reminders' ? <ReminderChips /> : null}
-      {entry.extra === 'digest' ? <DigestSelect /> : null}
+      {entry.extra === 'digest' ? <DigestSelect entry={entry} /> : null}
     </li>
   );
 }
 
-/** "Remind me · ✓ 24 hours before · ✓ 1 hour before · 10 minutes before". */
+/** "24 hours before" or "10 minutes before" (`short`: "24 h", "10 min"). */
+function useReminderLabel() {
+  const t = useTranslations('Notifications.Preferences');
+  return (minutes: number, short = false) =>
+    t(short ? 'reminderShort' : 'reminderBefore', reminderLead(minutes));
+}
+
+/** Toggles one reminder lead time and saves the whole kept set. */
+function useToggleReminder() {
+  const preferences = usePreferences().data;
+  const save = useSavePreferences();
+  return (minutes: number) => {
+    if (preferences) save(reminderChange(preferences, minutes));
+  };
+}
+
+/** Why there are no chips, or that none is chosen; nothing while some are on. */
+function ReminderNote({
+  preferences,
+  className,
+}: {
+  preferences: NotificationPreferences;
+  className?: string;
+}) {
+  const t = useTranslations('Notifications.Preferences');
+  if (preferences.availableReminderTimes.length === 0) {
+    return <p className={cn('text-caption text-fg-secondary', className)}>{t('remindersOff')}</p>;
+  }
+  if (preferences.reminderTimes.length > 0) return null;
+  return (
+    <p className={cn('flex items-start gap-1.5 text-caption text-warning-fg', className)}>
+      <ShellIcon name="info" size={14} className="mt-px shrink-0" />
+      {t('noRemindersChosen')}
+    </p>
+  );
+}
+
+/** "Remind me · ✓ 24 hours before · ✓ 1 hour before · 10 minutes before", from the API. */
 function ReminderChips() {
   const t = useTranslations('Notifications.Preferences');
-  const reminders = useNotificationRows((state) => state.reminders);
-  const toggle = useNotificationRows((state) => state.toggleReminder);
-  const saved = useSavedToast();
+  const preferences = usePreferences().data;
+  const toggle = useToggleReminder();
+  const label = useReminderLabel();
   const labelId = useId();
+  if (!preferences) return null;
+  if (preferences.availableReminderTimes.length === 0) {
+    return <ReminderNote preferences={preferences} />;
+  }
   return (
-    <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-2">
-      <span id={labelId} className="text-caption text-fg-secondary">
-        {t('remindMe')}
-      </span>
-      {REMINDER_TIMES.map((time) => {
-        const isOn = reminders.includes(time);
-        return (
-          <button
-            key={time}
-            type="button"
-            aria-pressed={isOn}
-            onClick={() => {
-              toggle(time);
-              saved();
-            }}
-            className={cn(
-              'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-3 text-caption font-medium',
-              'transition-[background-color,border-color,color,transform] duration-160 ease-out active:scale-[0.97]',
-              'focus-visible:shadow-focus focus-visible:outline-none',
-              isOn
-                ? 'border-line-brand bg-brand-soft text-link'
-                : 'border-line bg-surface text-fg hover:bg-canvas',
-            )}
-          >
-            {isOn ? <ShellIcon name="check" size={12} /> : null}
-            {t(`reminders.${time}`)}
-          </button>
-        );
-      })}
+    <div className="flex flex-col gap-1.5">
+      <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-2">
+        <span id={labelId} className="text-caption text-fg-secondary">
+          {t('remindMe')}
+        </span>
+        {preferences.availableReminderTimes.map((minutes) => {
+          const isOn = preferences.reminderTimes.includes(minutes);
+          return (
+            <button
+              key={minutes}
+              type="button"
+              aria-pressed={isOn}
+              onClick={() => toggle(minutes)}
+              className={cn(
+                'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-3 text-caption font-medium',
+                'transition-[background-color,border-color,color,transform] duration-160 ease-out active:scale-[0.97]',
+                'focus-visible:shadow-focus focus-visible:outline-none',
+                isOn
+                  ? 'border-line-brand bg-brand-soft text-link'
+                  : 'border-line bg-surface text-fg hover:bg-canvas',
+              )}
+            >
+              {isOn ? <ShellIcon name="check" size={12} /> : null}
+              {label(minutes)}
+            </button>
+          );
+        })}
+      </div>
+      <ReminderNote preferences={preferences} />
     </div>
   );
 }
 
-/** "Email digest · Daily at 08:00". */
-function DigestSelect() {
+/**
+ * "Email digest · Daily at 08:00", saved to the account. Only group update emails wait for
+ * it, so it is off (with a reason) while email for group updates is off.
+ */
+function DigestSelect({ entry }: { entry: NotificationRow }) {
   const t = useTranslations('Notifications.Preferences');
-  const digest = useNotificationRows((state) => state.digest);
-  const setDigest = useNotificationRows((state) => state.setDigest);
-  const saved = useSavedToast();
+  const preferences = usePreferences().data;
+  const save = useSavePreferences();
   const id = useId();
+  const noteId = useId();
+  if (!preferences) return null;
+  const isEmailOn = rowChoices(entry, preferences).email;
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="text-caption text-fg-secondary">
-        {t('digest')}
-      </label>
-      <span className="relative">
-        <select
-          id={id}
-          value={digest}
-          onChange={(event) => {
-            setDigest(event.target.value as (typeof DIGESTS)[number]);
-            saved();
-          }}
-          className={cn(
-            'h-9 cursor-pointer appearance-none rounded-lg border border-line-strong bg-surface py-0 pr-8 pl-3 text-body-sm text-fg',
-            'focus-visible:border-focus focus-visible:shadow-focus focus-visible:outline-none',
-          )}
-        >
-          {DIGESTS.map((option) => (
-            <option key={option} value={option}>
-              {t(`digestOptions.${option}`, { time: formatClock(DIGEST_TIME) })}
-            </option>
-          ))}
-        </select>
-        <ShellIcon
-          name="chev"
-          size={14}
-          className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-icon"
-        />
-      </span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <label htmlFor={id} className="text-caption text-fg-secondary">
+          {t('digest')}
+        </label>
+        <span className="relative">
+          <select
+            id={id}
+            value={preferences.groupDigest}
+            disabled={!isEmailOn}
+            aria-describedby={isEmailOn ? undefined : noteId}
+            onChange={(event) => {
+              const next = event.target.value as Digest;
+              if (next !== preferences.groupDigest) save({ groupDigest: next });
+            }}
+            className={cn(
+              'h-9 cursor-pointer appearance-none rounded-lg border border-line-strong bg-surface py-0 pr-8 pl-3 text-body-sm text-fg',
+              'focus-visible:border-focus focus-visible:shadow-focus focus-visible:outline-none',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+            )}
+          >
+            {DIGESTS.map((option) => (
+              <option key={option} value={option}>
+                {t(`digestOptions.${option}`, { time: formatClock(DIGEST_TIME) })}
+              </option>
+            ))}
+          </select>
+          <ShellIcon
+            name="chev"
+            size={14}
+            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-icon"
+          />
+        </span>
+      </div>
+      {isEmailOn ? null : (
+        <p id={noteId} className="text-caption text-fg-secondary">
+          {t('digestNeedsEmail')}
+        </p>
+      )}
     </div>
   );
 }
@@ -251,21 +307,27 @@ function useChannelSummary() {
 
 function useRowSummary() {
   const t = useTranslations('Notifications.Preferences');
-  const reminders = useNotificationRows((state) => state.reminders);
-  const digest = useNotificationRows((state) => state.digest);
+  const label = useReminderLabel();
   const channels = useChannelSummary();
-  return (entry: NotificationRow, choices: RowChoices, stateOf: StateOf) => {
+  return (
+    entry: NotificationRow,
+    choices: RowChoices,
+    stateOf: StateOf,
+    preferences: NotificationPreferences,
+  ) => {
     if (entry.extra === 'reminders') {
-      if (reminders.length === 0) return t('noReminders');
+      if (preferences.reminderTimes.length === 0) return t('noReminders');
       const isAll = CHANNELS.every((channel) => choices[channel]);
       return t('remindSummary', {
-        times: LIST.format(reminders.map((time) => t(`remindersShort.${time}`))),
+        times: LIST.format(preferences.reminderTimes.map((minutes) => label(minutes, true))),
         channels: isAll ? t('allChannels') : channels(choices, stateOf),
       });
     }
     if (entry.extra === 'digest' && choices.email) {
       const withoutEmail = { ...choices, email: false };
-      return t(`digestSummary.${digest}`, { channels: channels(withoutEmail, stateOf) });
+      return t(`digestSummary.${preferences.groupDigest}`, {
+        channels: channels(withoutEmail, stateOf),
+      });
     }
     return channels(choices, stateOf);
   };
@@ -303,7 +365,7 @@ export function PhoneNotificationList() {
                         {t(`rows.${entry.id}.title`)}
                       </span>
                       <span className="text-caption text-fg-secondary">
-                        {summary(entry, rowChoices(entry, preferences), stateOf)}
+                        {summary(entry, rowChoices(entry, preferences), stateOf, preferences)}
                       </span>
                     </span>
                     <ShellIcon name="chev-right" size={16} className="shrink-0 text-icon" />
@@ -374,40 +436,41 @@ export function PhoneRowDetail({
         )}
       </div>
       {entry.extra === 'reminders' ? <PhoneReminders /> : null}
-      {entry.extra === 'digest' ? <DigestSelect /> : null}
+      {entry.extra === 'digest' ? <DigestSelect entry={entry} /> : null}
     </div>
   );
 }
 
 function PhoneReminders() {
   const t = useTranslations('Notifications.Preferences');
-  const reminders = useNotificationRows((state) => state.reminders);
-  const toggle = useNotificationRows((state) => state.toggleReminder);
-  const saved = useSavedToast();
+  const preferences = usePreferences().data;
+  const toggle = useToggleReminder();
+  const label = useReminderLabel();
   const headingId = useId();
-  const next = nextReminder(reminders, new Date());
+  if (!preferences) return null;
+  const next = nextReminder(preferences.reminderTimes, new Date());
   return (
     <div className="flex flex-col gap-2">
       <p id={headingId} className={cn(OVERLINE, 'px-1 text-fg-tertiary')}>
         {t('remindMe')}
       </p>
-      <div
-        role="group"
-        aria-labelledby={headingId}
-        className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4"
-      >
-        {REMINDER_TIMES.map((time) => (
-          <Checkbox
-            key={time}
-            label={t(`reminders.${time}`)}
-            checked={reminders.includes(time)}
-            onChange={() => {
-              toggle(time);
-              saved();
-            }}
-          />
-        ))}
-      </div>
+      {preferences.availableReminderTimes.length > 0 ? (
+        <div
+          role="group"
+          aria-labelledby={headingId}
+          className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4"
+        >
+          {preferences.availableReminderTimes.map((minutes) => (
+            <Checkbox
+              key={minutes}
+              label={label(minutes)}
+              checked={preferences.reminderTimes.includes(minutes)}
+              onChange={() => toggle(minutes)}
+            />
+          ))}
+        </div>
+      ) : null}
+      <ReminderNote preferences={preferences} className="px-1" />
       {next ? (
         <p className="px-1 text-caption text-fg-secondary">
           {t('nextReminder', {
@@ -421,13 +484,16 @@ function PhoneReminders() {
   );
 }
 
-/** "HH:mm" of the next reminder before today's sample session, or null if none is left. */
-export function nextReminder(reminders: readonly ReminderTime[], now: Date): string | null {
+/**
+ * "HH:mm" of the next reminder before today's sample session, from the minutes before it
+ * the person kept, or null if none is left today.
+ */
+export function nextReminder(reminderTimes: readonly number[], now: Date): string | null {
   const [hours, minutes] = SAMPLE_SESSION.time.split(':').map(Number);
   const session = new Date(now);
   session.setHours(hours ?? 0, minutes ?? 0, 0, 0);
-  const upcoming = reminders
-    .map((time) => new Date(session.getTime() - REMINDER_MINUTES[time] * 60_000))
+  const upcoming = reminderTimes
+    .map((before) => new Date(session.getTime() - before * 60_000))
     .filter((at) => at > now && at.toDateString() === now.toDateString())
     .sort((a, b) => a.getTime() - b.getTime())[0];
   if (!upcoming) return null;

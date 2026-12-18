@@ -1,6 +1,14 @@
 'use client';
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+
+import { isApiError } from '@/lib/api/api-error';
 
 import { isFeedLive } from '../api';
 import { apiId } from '../api/adapt';
@@ -8,6 +16,7 @@ import {
   getCollectionsApi,
   type ApiCollection,
   type CollectionChanges,
+  type CollectionReport,
   type NewCollectionInput,
 } from '../api/collections';
 import { findOwnSamplePost } from '../api/sample-collections-api';
@@ -24,6 +33,8 @@ import { rememberPosts } from './use-feed-queries';
 
 export const collectionKeys = {
   all: ['feed', 'collections'] as const,
+  /** Every person's collections row. */
+  lists: ['feed', 'collections', 'list'] as const,
   list: (personId: string) => ['feed', 'collections', 'list', personId] as const,
   one: (id: string) => ['feed', 'collections', 'one', id] as const,
 };
@@ -118,4 +129,28 @@ export function useCollectionMutations() {
     },
   });
   return { create, update, remove };
+}
+
+/**
+ * Reporting someone else's collection. When it turned out to be gone (removed by a moderator,
+ * deleted, or behind a block) its page and every collections row load again, so the page shows
+ * "This collection isn't available" and the row leaves it out.
+ */
+export function useReportCollection() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, report }: { id: string; report: CollectionReport }) =>
+      getCollectionsApi().report(id, report),
+    onError: (error, { id }) => {
+      if (!isApiError(error) || error.status !== 404) return;
+      forgetGoneCollection(queryClient, id);
+    },
+  });
+}
+
+/** A collection the API says is gone: its page shows unavailable and the rows drop it. */
+export function forgetGoneCollection(queryClient: QueryClient, id: string): void {
+  // Reset, not just invalidated: the page drops what it showed and loads the 404.
+  void queryClient.resetQueries({ queryKey: collectionKeys.one(id) });
+  void queryClient.invalidateQueries({ queryKey: collectionKeys.lists });
 }

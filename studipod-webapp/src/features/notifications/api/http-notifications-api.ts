@@ -5,6 +5,7 @@ import { isApiError } from '@/lib/api/api-error';
 import { apiRequest } from '@/lib/api/http-client';
 
 import {
+  GROUP_DIGESTS,
   NOTIFICATIONS_ERROR_CODES,
   NOTIFICATIONS_PAGE_SIZE,
   PREFERENCE_GROUPS,
@@ -56,26 +57,39 @@ export const notificationsPageSchema = z.object({
 const isKnownGroup = (group: string): group is PreferenceGroup =>
   (PREFERENCE_GROUPS as readonly string[]).includes(group);
 
-export const preferencesSchema = z.object({
-  // A group this app doesn't know yet (the API added one) is left out, not an error.
-  groups: z
-    .array(
-      z.object({
-        group: z.string(),
-        email: z.boolean(),
-        push: z.boolean(),
-        canChange: z.boolean(),
-      }),
-    )
-    .transform((groups) =>
-      groups.flatMap((entry) => {
-        const { group } = entry;
-        return isKnownGroup(group) ? [{ ...entry, group }] : [];
-      }),
-    ),
-  quietHours: z.object({ start: clock, end: clock }).nullable(),
-  push: z.object({ isAvailable: z.boolean(), publicKey: z.string().min(1).nullable() }),
-}) satisfies z.ZodType<NotificationPreferences>;
+export const preferencesSchema = z
+  .object({
+    // A group this app doesn't know yet (the API added one) is left out, not an error.
+    groups: z
+      .array(
+        z.object({
+          group: z.string(),
+          email: z.boolean(),
+          push: z.boolean(),
+          canChange: z.boolean(),
+        }),
+      )
+      .transform((groups) =>
+        groups.flatMap((entry) => {
+          const { group } = entry;
+          return isKnownGroup(group) ? [{ ...entry, group }] : [];
+        }),
+      ),
+    quietHours: z.object({ start: clock, end: clock }).nullable(),
+    push: z.object({ isAvailable: z.boolean(), publicKey: z.string().min(1).nullable() }),
+    // An older API without these: no reminder choices to offer, and emails one by one.
+    reminderTimes: z.array(z.number()).catch([]).default([]),
+    availableReminderTimes: z.array(z.number().int().positive()).catch([]).default([]),
+    groupDigest: z.enum(GROUP_DIGESTS).catch('instant').default('instant'),
+  })
+  .transform((preferences) => {
+    const available = [...new Set(preferences.availableReminderTimes)].sort((a, b) => b - a);
+    return {
+      ...preferences,
+      availableReminderTimes: available,
+      reminderTimes: available.filter((minutes) => preferences.reminderTimes.includes(minutes)),
+    };
+  }) satisfies z.ZodType<NotificationPreferences>;
 
 export const clearResultSchema = z.object({
   deleted: z.number().int().nonnegative(),

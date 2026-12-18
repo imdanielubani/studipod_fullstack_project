@@ -2,11 +2,12 @@ import { ApiError, COMMON_ERROR_CODES } from '@/lib/api/api-error';
 
 import {
   COLLECTION_ERROR_CODES as CODES,
+  COLLECTION_REPORT_REASONS,
   COLLECTION_RULES as RULES,
   type ApiCollection,
   type CollectionsApi,
 } from './collections-contract';
-import type { ApiPost } from './contract';
+import { FEED_ERROR_CODES, type ApiPost } from './contract';
 
 /** Shown a page at a time, like the API. */
 const PAGE_SIZE = 30;
@@ -16,8 +17,17 @@ type StoredCollection = {
   ownerId: string;
   title: string;
   postIds: string[];
+  /** Removed by a moderator: gone for everyone, the owner too. */
+  status?: 'live' | 'removed';
   createdAt: string;
   updatedAt: string;
+};
+
+/** A report the mock kept: one per person per collection, the first one wins. */
+export type MockCollectionReport = {
+  collectionId: string;
+  reason: string;
+  note: string | null;
 };
 
 export type MockCollectionsOptions = {
@@ -29,6 +39,10 @@ export type MockCollectionsOptions = {
   postById?: (id: string) => ApiPost | undefined;
   /** Collections that exist before the first call. */
   collections?: readonly Omit<StoredCollection, 'createdAt' | 'updatedAt'>[];
+  /** People blocked either way: their collections are not available. */
+  blockedIds?: readonly string[];
+  /** Filled with each report sent, for tests to read. */
+  reports?: MockCollectionReport[];
 };
 
 const notFound = () =>
@@ -98,7 +112,10 @@ export function createMockCollectionsApi(options: MockCollectionsOptions): Colle
     const lower = title.toLowerCase();
     const taken = stored.some(
       (entry) =>
-        entry.ownerId === meId && entry.id !== exceptId && entry.title.toLowerCase() === lower,
+        entry.ownerId === meId &&
+        entry.id !== exceptId &&
+        entry.status !== 'removed' &&
+        entry.title.toLowerCase() === lower,
     );
     if (taken) {
       throw new ApiError({
@@ -122,15 +139,25 @@ export function createMockCollectionsApi(options: MockCollectionsOptions): Colle
     return unique;
   };
 
+  const blocked = new Set(options.blockedIds ?? []);
+  const reports = options.reports ?? [];
+
+  /** A collection that is still up and not behind a block. */
+  const findLive = (id: string): StoredCollection | undefined =>
+    stored.find(
+      (item) => item.id === id && item.status !== 'removed' && !blocked.has(item.ownerId),
+    );
+
   const own = (id: string): StoredCollection => {
-    const entry = stored.find((item) => item.id === id);
+    const entry = findLive(id);
     if (!entry || entry.ownerId !== meId) throw notFound();
     return entry;
   };
 
   const list = (ownerId: string) => ({
     items: stored
-      .filter((entry) => entry.ownerId === ownerId)
+      .filter((entry) => entry.ownerId === ownerId && entry.status !== 'removed')
+      .filter((entry) => !blocked.has(entry.ownerId))
       .map(view)
       .filter((entry) => entry.isMine || entry.postCount > 0),
   });
@@ -139,7 +166,7 @@ export function createMockCollectionsApi(options: MockCollectionsOptions): Colle
     mine: async () => list(meId),
     personCollections: async (personId) => list(personId),
     collection: async (id, cursor) => {
-      const entry = stored.find((item) => item.id === id);
+      const entry = findLive(id);
       if (!entry) throw notFound();
       const collection = view(entry);
       if (!collection.isMine && collection.postCount === 0) throw notFound();
@@ -153,7 +180,8 @@ export function createMockCollectionsApi(options: MockCollectionsOptions): Colle
       };
     },
     create: async (input) => {
-      if (stored.filter((entry) => entry.ownerId === meId).length >= RULES.maxCollections) {
+      const live = stored.filter((entry) => entry.ownerId === meId && entry.status !== 'removed');
+      if (live.length >= RULES.maxCollections) {
         throw new ApiError({
           status: 409,
           code: CODES.limitReached,
@@ -188,6 +216,22 @@ export function createMockCollectionsApi(options: MockCollectionsOptions): Colle
     remove: async (id) => {
       own(id);
       stored = stored.filter((item) => item.id !== id);
+    },
+    report: async (id, { reason, note }) => {
+      if (!(COLLECTION_REPORT_REASONS as readonly string[]).includes(reason)) {
+        throw invalid('reason', 'isIn', 'Choose a reason that fits a collection.');
+      }
+      const entry = findLive(id);
+      if (!entry || (entry.ownerId !== meId && view(entry).postCount === 0)) throw notFound();
+      if (entry.ownerId === meId) {
+        throw new ApiError({
+          status: 403,
+          code: FEED_ERROR_CODES.notAllowed,
+          message: 'You can’t report your own collection.',
+        });
+      }
+      if (reports.some((item) => item.collectionId === id)) return;
+      reports.push({ collectionId: id, reason, note: note?.trim() || null });
     },
   };
 }

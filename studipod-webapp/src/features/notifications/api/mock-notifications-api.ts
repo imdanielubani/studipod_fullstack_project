@@ -1,3 +1,5 @@
+import { ApiError, COMMON_ERROR_CODES } from '@/lib/api/api-error';
+
 import {
   NOTIFICATIONS_PAGE_SIZE,
   PREFERENCE_GROUPS,
@@ -470,7 +472,28 @@ function defaultPreferences(): NotificationPreferences {
     })),
     quietHours: { start: '22:00', end: '07:00' },
     push: { isAvailable: true, publicKey: MOCK_PUSH_PUBLIC_KEY },
+    // The default reminder rules: 24 hours and 1 hour before, and when the room opens.
+    reminderTimes: [...MOCK_REMINDER_TIMES],
+    availableReminderTimes: [...MOCK_REMINDER_TIMES],
+    groupDigest: 'instant',
   };
+}
+
+/** Minutes before a session, as the default reminder rules send them. */
+export const MOCK_REMINDER_TIMES = [1440, 60, 10] as const;
+
+/** The API refuses a lead time it doesn't offer, or the same one twice. */
+function checkReminderTimes(preferences: NotificationPreferences, change: PreferencesChange) {
+  const times = change.reminderTimes;
+  if (times === undefined) return;
+  const isOffered = times.every((minutes) => preferences.availableReminderTimes.includes(minutes));
+  if (isOffered && new Set(times).size === times.length) return;
+  throw new ApiError({
+    status: 400,
+    code: COMMON_ERROR_CODES.validationFailed,
+    message: 'Some fields are missing or invalid.',
+    fieldErrors: [{ field: 'reminderTimes', issue: 'not_offered' }],
+  });
 }
 
 function applyChange(
@@ -485,6 +508,13 @@ function applyChange(
       return { ...entry, email: patch.email ?? entry.email, push: patch.push ?? entry.push };
     }),
     quietHours: change.quietHours === undefined ? preferences.quietHours : change.quietHours,
+    reminderTimes:
+      change.reminderTimes === undefined
+        ? preferences.reminderTimes
+        : preferences.availableReminderTimes.filter((minutes) =>
+            change.reminderTimes?.includes(minutes),
+          ),
+    groupDigest: change.groupDigest ?? preferences.groupDigest,
   };
 }
 
@@ -531,6 +561,13 @@ export function createMockNotificationsApi(
     },
     preferences: () => later(preferences),
     updatePreferences: (change) => {
+      try {
+        checkReminderTimes(preferences, change);
+      } catch (error: unknown) {
+        return new Promise<NotificationPreferences>((_resolve, reject) =>
+          setTimeout(() => reject(error), MOCK_DELAY_MS),
+        );
+      }
       preferences = applyChange(preferences, change);
       return later(preferences);
     },

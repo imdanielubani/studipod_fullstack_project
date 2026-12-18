@@ -11,6 +11,7 @@ export const COLLECTION_ENDPOINTS = {
   mine: '/feed/collections',
   person: (id: string) => `/feed/people/${encodeURIComponent(id)}/collections`,
   one: (id: string) => `/feed/collections/${encodeURIComponent(id)}`,
+  reports: '/feed/reports',
 } as const;
 
 const coverSchema = z.object({
@@ -63,6 +64,12 @@ export function createHttpCollectionsApi(baseUrl: string): CollectionsApi {
       call(COLLECTION_ENDPOINTS.one(id), collectionSchema, { method: 'PATCH', body: changes }),
     remove: async (id) => {
       await call(COLLECTION_ENDPOINTS.one(id), null, { method: 'DELETE' });
+    },
+    report: async (id, { reason, note }) => {
+      await call(COLLECTION_ENDPOINTS.reports, null, {
+        method: 'POST',
+        body: { type: 'collection', id, reason, ...(note ? { note } : {}) },
+      });
     },
   };
 }

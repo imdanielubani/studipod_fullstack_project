@@ -29,7 +29,10 @@ export const API_RELATIONSHIPS = ['you', 'partner', 'requested', 'none'] as cons
 
 export const API_POST_STATUSES = ['live', 'hidden', 'removed'] as const;
 
-/** Reasons for reporting a post or reel (comments use all but `liveExam` and `falseInfo`). */
+/**
+ * Reasons for reporting a post or reel. Comments and collections take all but `falseInfo`
+ * (COLLECTION_REPORT_REASONS).
+ */
 export const FEED_REPORT_REASONS = [
   'patient',
   'liveExam',
@@ -228,7 +231,7 @@ export type FeedApi = {
     isLiked: boolean,
   ) => Promise<{ isLiked: boolean; likeCount: number }>;
   report: (input: {
-    type: 'post' | 'comment';
+    type: 'post' | 'comment' | 'collection';
     id: string;
     reason: FeedReportReason;
     note?: string;

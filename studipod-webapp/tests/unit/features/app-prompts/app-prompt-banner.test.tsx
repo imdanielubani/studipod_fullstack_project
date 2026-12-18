@@ -87,6 +87,9 @@ function preferences(isAvailable = true): NotificationPreferences {
     groups: [],
     quietHours: null,
     push: { isAvailable, publicKey: isAvailable ? PUBLIC_KEY : null },
+    reminderTimes: [],
+    availableReminderTimes: [],
+    groupDigest: 'instant',
   };
 }
 

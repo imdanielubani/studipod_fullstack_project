@@ -290,16 +290,10 @@
       "channelsOff": "Off",
       "allChannels": "all channels",
       "remindMe": "Remind me",
-      "reminders": {
-        "day": "24 hours before",
-        "hour": "1 hour before",
-        "tenMinutes": "10 minutes before"
-      },
-      "remindersShort": {
-        "day": "24 h",
-        "hour": "1 h",
-        "tenMinutes": "10 min"
-      },
+      "reminderBefore": "{unit, select, hours {{count, plural, one {# hour before} other {# hours before}}} other {{count, plural, one {# minute before} other {# minutes before}}}}",
+      "reminderShort": "{unit, select, hours {{count} h} other {{count} min}}",
+      "noRemindersChosen": "No session reminders. You won’t be reminded before your sessions.",
+      "remindersOff": "StudiPod isn’t sending session reminders right now.",
       "remindSummary": "{times} before · {channels}",
       "noReminders": "No reminders",
       "nextReminder": "Next reminder: today at {time} for {session} with {partner}.",
@@ -315,6 +309,7 @@
         "daily": "{channels} · daily email digest",
         "weekly": "{channels} · weekly email digest"
       },
+      "digestNeedsEmail": "Turn on email for group updates to choose a digest.",
       "pushFirst": "Turn on push in this browser first",
       "pushFirstPhone": "Turn on push on this phone first",
       "notSent": "{group}: never sent by email",

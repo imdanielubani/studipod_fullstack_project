@@ -1,10 +1,10 @@
-import { create } from 'zustand';
-
-import type {
-  GroupPreference,
-  NotificationPreferences,
-  PreferencesChange,
-  PreferenceGroup,
+import {
+  GROUP_DIGESTS,
+  type GroupDigest,
+  type GroupPreference,
+  type NotificationPreferences,
+  type PreferencesChange,
+  type PreferenceGroup,
 } from '../api';
 
 /**
@@ -28,16 +28,33 @@ export const CHANNELS = ['inApp', 'email', 'push'] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type RowChoices = Record<Channel, boolean>;
 
-export const REMINDER_TIMES = ['day', 'hour', 'tenMinutes'] as const;
-export type ReminderTime = (typeof REMINDER_TIMES)[number];
-export const REMINDER_MINUTES: Record<ReminderTime, number> = {
-  day: 24 * 60,
-  hour: 60,
-  tenMinutes: 10,
-};
+const MINUTES_PER_HOUR = 60;
 
-export const DIGESTS = ['instant', 'daily', 'weekly'] as const;
-export type Digest = (typeof DIGESTS)[number];
+/** "24 hours" or "10 minutes": a lead time in whole hours where it is one. */
+export function reminderLead(minutes: number): { unit: 'hours' | 'minutes'; count: number } {
+  return minutes >= MINUTES_PER_HOUR && minutes % MINUTES_PER_HOUR === 0
+    ? { unit: 'hours', count: minutes / MINUTES_PER_HOUR }
+    : { unit: 'minutes', count: minutes };
+}
+
+/**
+ * The change that turns one reminder lead time on or off: the whole kept set, largest first,
+ * from what the API offers. Turning off the last one leaves none (no session reminders).
+ */
+export function reminderChange(
+  preferences: Pick<NotificationPreferences, 'reminderTimes' | 'availableReminderTimes'>,
+  minutes: number,
+): PreferencesChange {
+  const isOn = preferences.reminderTimes.includes(minutes);
+  return {
+    reminderTimes: preferences.availableReminderTimes.filter((each) =>
+      each === minutes ? !isOn : preferences.reminderTimes.includes(each),
+    ),
+  };
+}
+
+export const DIGESTS = GROUP_DIGESTS;
+export type Digest = GroupDigest;
 /** When the daily and weekly digests go out ("Daily at 08:00"). */
 export const DIGEST_TIME = '08:00';
 
@@ -167,34 +184,3 @@ export function rowChange(
 ): PreferencesChange {
   return { groups: entry.groups.map((group) => ({ group, [channel]: isOn })) };
 }
-
-/**
- * When session reminders come and the group updates email digest: kept on this screen for
- * now (the API has no per-person setting for them yet).
- */
-type RowsState = {
-  /** Whose choices these are; another account starts again. */
-  owner: string | null;
-  reminders: readonly ReminderTime[];
-  digest: Digest;
-  startFor: (owner: string) => void;
-  toggleReminder: (time: ReminderTime) => void;
-  setDigest: (digest: Digest) => void;
-};
-
-export const useNotificationRows = create<RowsState>((set) => ({
-  owner: null,
-  reminders: ['day', 'hour'],
-  digest: 'daily',
-  startFor: (owner) =>
-    set((state) =>
-      state.owner === owner ? state : { owner, reminders: ['day', 'hour'], digest: 'daily' },
-    ),
-  toggleReminder: (time) =>
-    set((state) => ({
-      reminders: REMINDER_TIMES.filter((each) =>
-        each === time ? !state.reminders.includes(time) : state.reminders.includes(each),
-      ),
-    })),
-  setDigest: (digest) => set({ digest }),
-}));

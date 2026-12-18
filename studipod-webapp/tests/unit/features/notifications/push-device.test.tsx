@@ -87,6 +87,9 @@ const PREFERENCES: NotificationPreferences = {
   groups: [],
   quietHours: null,
   push: { isAvailable: true, publicKey: PUBLIC_KEY },
+  reminderTimes: [1440, 60, 10],
+  availableReminderTimes: [1440, 60, 10],
+  groupDigest: 'instant',
 };
 
 function notification(overrides: Partial<NotificationView> = {}): NotificationView {
