@@ -1,12 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsIn,
+  IsInt,
+  IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   Validate,
   ValidatorConstraint,
@@ -18,6 +22,7 @@ import {
   IMPORT_LISTS,
   importRowsProblem,
   megabytes,
+  SKIPPED_PAGE,
   type ImportRowInput,
 } from '../catalogue-import-rules';
 
@@ -139,5 +144,41 @@ export class AdminImportDoc {
     description: 'Template columns, in the order of each skipped row’s values.',
   })
   columns!: string[];
-  @ApiProperty({ type: [AdminSkippedRowDoc] }) skipped!: AdminSkippedRowDoc[];
+  @ApiProperty({
+    example: 2,
+    description:
+      'How many rows were skipped. The rows themselves are read a page at a time from `GET /v1/admin/catalogue/imports/{id}/skipped`, or downloaded as CSV from `.../skipped/export`.',
+  })
+  skippedCount!: number;
+}
+
+export class AdminSkippedPageDoc {
+  @ApiProperty({ type: [AdminSkippedRowDoc], description: 'In file order.' })
+  items!: AdminSkippedRowDoc[];
+  @ApiProperty({ example: 2, description: 'Skipped rows in the whole import.' }) total!: number;
+  @ApiProperty({ example: 1 }) page!: number;
+  @ApiProperty({ example: SKIPPED_PAGE.defaultSize }) pageSize!: number;
+}
+
+export class AdminSkippedPageQueryDto {
+  @ApiPropertyOptional({ example: 1, default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(IMPORT_LIMITS.rows)
+  page?: number;
+
+  @ApiPropertyOptional({
+    example: 8,
+    default: SKIPPED_PAGE.defaultSize,
+    minimum: 1,
+    maximum: SKIPPED_PAGE.maxSize,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(SKIPPED_PAGE.maxSize)
+  pageSize?: number;
 }

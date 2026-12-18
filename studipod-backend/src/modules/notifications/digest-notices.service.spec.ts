@@ -1,5 +1,5 @@
 import type { PrismaService } from '../../database/prisma.service';
-import { bestExam, DigestNoticesService } from './digest-notices.service';
+import { bestExam, DigestNoticesService, groupByCountry, newsFor } from './digest-notices.service';
 import { REMINDER_RULE_DEFAULTS } from './reminder-rules';
 import type { ScheduledNoticeSender } from './scheduled-notice-sender';
 
@@ -154,8 +154,12 @@ describe('DigestNoticesService.weeklySummary', () => {
 
 describe('DigestNoticesService.newExams', () => {
   const now = new Date('2026-12-16T08:00:00Z');
+  const claimed = [
+    { id: 'gb-new-1', country_code: 'GB' },
+    { id: 'gb-new-2', country_code: 'GB' },
+  ];
 
-  it('claims each new exam once and tells people in its country, once a day', async () => {
+  it('claims every new exam in one statement and tells people in its country, once a day', async () => {
     const people = [
       { user_id: 'a', answers: { exam: { exams: [] } } },
       {
@@ -163,12 +167,13 @@ describe('DigestNoticesService.newExams', () => {
         answers: { exam: { exams: [{ examId: 'gb-new-1' }, { examId: 'gb-new-2' }] } },
       },
     ];
-    const { service, prisma, sender } = setup({ raw: [people] });
+    const { service, prisma, sender } = setup({ raw: [claimed, people] });
     expect(await service.newExams(RULES, now)).toBe(1);
-    expect(prisma.catalogueExam.updateMany).toHaveBeenCalledWith({
-      where: { id: 'gb-new-1', directoryNotifiedAt: null },
-      data: { directoryNotifiedAt: now },
-    });
+    const [claim] = prisma.$queryRaw.mock.calls[0] as unknown as [TemplateStringsArray];
+    expect(claim.join('?')).toContain('UPDATE catalogue_exams SET directory_notified_at');
+    expect(claim.join('?')).toContain('directory_notified_at IS NULL');
+    expect(prisma.catalogueExam.updateMany).not.toHaveBeenCalled();
+    expect(prisma.catalogueExam.findMany).not.toHaveBeenCalled();
     expect(sender.send).toHaveBeenCalledTimes(1);
     expect(sender.send).toHaveBeenCalledWith(
       {
@@ -181,8 +186,8 @@ describe('DigestNoticesService.newExams', () => {
     );
   });
 
-  it('tells nobody about exams another run already announced', async () => {
-    const { service, sender } = setup({ claimed: 0 });
+  it('tells nobody when another run already claimed the exams', async () => {
+    const { service, sender } = setup({ raw: [[]] });
     expect(await service.newExams(RULES, now)).toBe(0);
     expect(sender.send).not.toHaveBeenCalled();
   });
@@ -191,6 +196,58 @@ describe('DigestNoticesService.newExams', () => {
     const { service, prisma } = setup();
     const off = { ...RULES, digests: { ...RULES.digests, newExams: false } };
     expect(await service.newExams(off, now)).toBe(0);
-    expect(prisma.catalogueExam.updateMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('leaves out exams people asked for and looks them up in chunks', async () => {
+    const many = Array.from({ length: 12_000 }, (_, i) => ({
+      id: `gb-${String(i).padStart(5, '0')}`,
+      country_code: 'GB',
+    }));
+    const people = [{ user_id: 'a', answers: { exam: { exams: [{ examId: 'gb-00001' }] } } }];
+    const { service, prisma, sender } = setup({ raw: [many, people] });
+    prisma.catalogueRequestAsker.findMany.mockResolvedValueOnce([
+      { userId: 'a', request: { resultId: 'gb-00000' } },
+    ] as never);
+    expect(await service.newExams(RULES, now)).toBe(1);
+    expect(prisma.catalogueRequestAsker.findMany).toHaveBeenCalledTimes(3);
+    expect(sender.send).toHaveBeenCalledWith(
+      expect.objectContaining({ ref: { examId: 'gb-00002', count: '11998' } }),
+      RULES,
+    );
+  });
+});
+
+describe('newsFor', () => {
+  const ids = ['x', 'y', 'z'];
+  const fresh = new Set(ids);
+  const row = (exams: string[]) => ({
+    user_id: 'me',
+    answers: { exam: { exams: exams.map((examId) => ({ examId })) } },
+  });
+
+  it('counts the new exams the person has not chosen or asked for', () => {
+    expect(newsFor(row(['y', 'old']), ids, fresh, new Set(['x']))).toEqual({
+      first: 'z',
+      count: 1,
+    });
+  });
+
+  it('is null when every new exam is already theirs', () => {
+    expect(newsFor(row(['x', 'y']), ids, fresh, new Set(['z']))).toBeNull();
+  });
+});
+
+describe('groupByCountry', () => {
+  it('keeps directory order within each country', () => {
+    const grouped = groupByCountry([
+      { id: '1', country_code: 'GB' },
+      { id: '2', country_code: 'NG' },
+      { id: '3', country_code: 'GB' },
+    ]);
+    expect([...grouped]).toEqual([
+      ['GB', ['1', '3']],
+      ['NG', ['2']],
+    ]);
   });
 });

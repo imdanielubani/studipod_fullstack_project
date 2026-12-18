@@ -39,6 +39,9 @@ export const IMPORT_LIMITS = {
   bodyBytes: 32 * MB,
 } as const;
 
+/** Skipped rows per page: the dashboard shows 8; at most 100 so a page stays small. */
+export const SKIPPED_PAGE = { defaultSize: 50, maxSize: 100 } as const;
+
 /** "25 MB", for messages and docs. */
 export const megabytes = (bytes: number): string => `${Math.round(bytes / MB)} MB`;
 

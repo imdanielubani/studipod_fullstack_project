@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { LightMyRequestResponse } from 'fastify';
 import { BODY_LIMIT_BYTES } from '../../src/bootstrap';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
@@ -537,6 +538,15 @@ describe('imports', () => {
     '',
     live,
   ];
+  type Skipped = { row: number; note: string; values: string[] };
+  type SkippedPage = { items: Skipped[]; total: number; page: number; pageSize: number };
+  /** The import's skipped rows (first 100), read from the paged endpoint. */
+  const skippedOf = async (r: LightMyRequestResponse): Promise<Skipped[]> => {
+    const id = data<{ id: string }>(r).id;
+    const page = await call('GET', `${IMPORTS}/${id}/skipped?pageSize=100`, admin);
+    expect(page.statusCode).toBe(200);
+    return data<SkippedPage>(page).items;
+  };
 
   it('checks every row again, saves the changes together and keeps the skipped rows', async () => {
     const r = await call('POST', IMPORTS, admin, {
@@ -559,16 +569,18 @@ describe('imports', () => {
       added: number;
       updated: number;
       unchanged: number;
+      skippedCount: number;
       by: { name: string };
-      skipped: { row: number; note: string; values: string[] }[];
     }>(r);
     expect(record).toMatchObject({
       added: 1,
       updated: 1,
       unchanged: 1,
+      skippedCount: 5,
       by: { name: 'Ada Lovelace' },
     });
-    expect(record.skipped.map((s) => [s.row, s.note])).toEqual([
+    expect(record).not.toHaveProperty('skipped');
+    expect((await skippedOf(r)).map((s) => [s.row, s.note])).toEqual([
       [5, 'Unknown country code ZZ'],
       [6, 'Name is empty'],
       [7, 'Same as row 2'],
@@ -592,10 +604,10 @@ describe('imports', () => {
     expect(listed).toContain('gb-mrcem-primary');
     expect(listed).not.toContain('gb-final-frca');
 
-    const history = data<{ id: string; skipped: unknown[] }[]>(await call('GET', IMPORTS, admin));
+    const history = data<{ id: string; skippedCount: number }[]>(await call('GET', IMPORTS, admin));
     expect(history).toHaveLength(1);
-    expect(history[0]).toMatchObject({ id: record.id });
-    expect(history[0]?.skipped).toHaveLength(5);
+    expect(history[0]).toMatchObject({ id: record.id, skippedCount: 5 });
+    expect(history[0]).not.toHaveProperty('skipped');
     expect(await t.prisma.auditLog.count({ where: { action: 'catalogue.import.completed' } })).toBe(
       1,
     );
@@ -623,16 +635,15 @@ describe('imports', () => {
       ),
     });
     expect(r.statusCode).toBe(201);
-    expect(
-      data<{ added: number; updated: number; skipped: { row: number; note: string }[] }>(r),
-    ).toMatchObject({
+    expect(data<{ added: number; updated: number; skippedCount: number }>(r)).toMatchObject({
       added: 1,
       updated: 1,
-      skipped: [
-        { row: 4, note: 'Unknown category Cooking' },
-        { row: 5, note: 'Unknown month smarch' },
-      ],
+      skippedCount: 2,
     });
+    expect(await skippedOf(r)).toMatchObject([
+      { row: 4, note: 'Unknown category Cooking' },
+      { row: 5, note: 'Unknown month smarch' },
+    ]);
     expect(
       await t.prisma.catalogueExam.findUniqueOrThrow({ where: { id: 'gb-mrcem-primary' } }),
     ).toMatchObject({
@@ -682,11 +693,12 @@ describe('imports', () => {
         ['Chef', 'Kitchen', '', ''],
       ),
     });
-    expect(data<{ added: number; updated: number; skipped: { note: string }[] }>(p)).toMatchObject({
+    expect(data<{ added: number; updated: number; skippedCount: number }>(p)).toMatchObject({
       added: 1,
       updated: 1,
-      skipped: [{ note: 'Unknown group Kitchen' }],
+      skippedCount: 1,
     });
+    expect(await skippedOf(p)).toMatchObject([{ note: 'Unknown group Kitchen' }]);
     expect(
       await t.prisma.catalogueProfession.findUnique({ where: { id: 'sonographer' } }),
     ).toMatchObject({
@@ -704,13 +716,108 @@ describe('imports', () => {
       fileName: 'languages.csv',
       rows: rows(['TL', 'Tagalog', 'yes'], ['en', 'English', 'no'], ['english', 'English', 'yes']),
     });
-    expect(data<{ added: number; updated: number; skipped: unknown[] }>(l)).toMatchObject({
+    expect(data<{ added: number; updated: number }>(l)).toMatchObject({
       added: 1,
       updated: 1,
     });
     expect(
       (await t.prisma.catalogueLanguage.findUniqueOrThrow({ where: { code: 'en' } })).status,
     ).toBe('HIDDEN');
+  });
+
+  describe('skipped rows', () => {
+    /** An import with `count` skipped rows (unknown country codes), lines 2 onwards. */
+    const importSkipping = async (count: number): Promise<string> => {
+      const r = await call('POST', IMPORTS, admin, {
+        list: 'exams',
+        fileName: 'exams "bad".csv',
+        rows: rows(...Array.from({ length: count }, (_, i) => exam(`Bad ${i}`, 'ZZ', 'yes'))),
+      });
+      expect(data<{ skippedCount: number }>(r).skippedCount).toBe(count);
+      return data<{ id: string }>(r).id;
+    };
+
+    it('pages through them in file order and gives an empty page past the end', async () => {
+      const id = await importSkipping(20);
+      const page = (query: string) => call('GET', `${IMPORTS}/${id}/skipped${query}`, admin);
+      const first = data<SkippedPage>(await page(''));
+      expect(first).toMatchObject({ total: 20, page: 1, pageSize: 50 });
+      expect(first.items).toHaveLength(20);
+      const third = data<SkippedPage>(await page('?page=3&pageSize=8'));
+      expect(third).toMatchObject({ total: 20, page: 3, pageSize: 8 });
+      expect(third.items.map((s) => s.row)).toEqual([18, 19, 20, 21]);
+      expect(third.items[0]).toEqual({
+        row: 18,
+        values: exam('Bad 16', 'ZZ', 'yes'),
+        note: 'Unknown country code ZZ',
+        display: expect.objectContaining({ item: 'Bad 16' }) as unknown,
+      });
+      expect(data<SkippedPage>(await page('?page=4&pageSize=8')).items).toEqual([]);
+    });
+
+    it('downloads them as CSV named after the file', async () => {
+      const id = await importSkipping(3);
+      const r = await call('GET', `${IMPORTS}/${id}/skipped/export`, admin);
+      expect(r.statusCode).toBe(200);
+      expect(r.headers['content-type']).toBe('text/csv; charset=utf-8');
+      expect(r.headers['content-disposition']).toBe(
+        `attachment; filename="exams _bad_-skipped.csv"; filename*=UTF-8''exams%20%22bad%22-skipped.csv`,
+      );
+      const lines = r.body.split('\r\n');
+      expect(lines[0]).toBe(
+        'row,name,country_code,category,exam_body,summary,about,covers,usual_months,live,why_skipped',
+      );
+      expect(lines.slice(1)).toEqual([
+        '2,Bad 0,ZZ,,,,,,,yes,Unknown country code ZZ',
+        '3,Bad 1,ZZ,,,,,,,yes,Unknown country code ZZ',
+        '4,Bad 2,ZZ,,,,,,,yes,Unknown country code ZZ',
+        '',
+      ]);
+    });
+
+    it('is 404 for an unknown import or one older than the history, 400 for a bad id or page', async () => {
+      const id = await importSkipping(1);
+      const missing = await call('GET', `${IMPORTS}/${randomUUID()}/skipped`, admin);
+      expect(missing.statusCode).toBe(404);
+      expect(errorOf(missing).code).toBe('CATALOGUE_IMPORT_NOT_FOUND');
+      await t.prisma.catalogueImport.update({
+        where: { id },
+        data: { createdAt: new Date(Date.now() - 400 * 86_400_000) },
+      });
+      for (const path of [`${id}/skipped`, `${id}/skipped/export`]) {
+        const old = await call('GET', `${IMPORTS}/${path}`, admin);
+        expect(old.statusCode).toBe(404);
+        expect(errorOf(old).code).toBe('CATALOGUE_IMPORT_NOT_FOUND');
+      }
+      const badId = await call('GET', `${IMPORTS}/not-a-uuid/skipped`, admin);
+      expect(badId.statusCode).toBe(400);
+      expect(errorOf(badId)).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: [{ field: 'id', issue: 'isUuid' }],
+      });
+      for (const query of ['pageSize=101', 'pageSize=0', 'page=0', 'page=x']) {
+        const bad = await call('GET', `${IMPORTS}/${id}/skipped?${query}`, admin);
+        expect(bad.statusCode).toBe(400);
+        expect(errorOf(bad).code).toBe('VALIDATION_FAILED');
+      }
+    });
+
+    it('needs exams.view', async () => {
+      const id = await importSkipping(1);
+      expect((await call('GET', `${IMPORTS}/${id}/skipped`)).statusCode).toBe(401);
+      await t.prisma.role.upsert({
+        where: { key: 'no-exams' },
+        create: { key: 'no-exams', name: 'No exams', description: 'Nothing about exams' },
+        update: {},
+      });
+      await seedAdministrator(t, { email: VIEWER, password: PASSWORD, roles: ['no-exams'] });
+      const outsider = await signIn(VIEWER);
+      for (const path of [`${id}/skipped`, `${id}/skipped/export`]) {
+        const denied = await call('GET', `${IMPORTS}/${path}`, outsider);
+        expect(denied.statusCode).toBe(403);
+        expect(errorOf(denied).meta).toMatchObject({ required: ['exams.view'] });
+      }
+    });
   });
 
   it('needs exams.import to import and rejects malformed bodies', async () => {
@@ -805,9 +912,9 @@ describe('imports', () => {
 
       const added = await timed(file);
       expect(added.response.statusCode).toBe(201);
-      expect(data<{ added: number; skipped: unknown[] }>(added.response)).toMatchObject({
+      expect(data<{ added: number; skippedCount: number }>(added.response)).toMatchObject({
         added: ROWS,
-        skipped: [],
+        skippedCount: 0,
       });
       expect(
         await t.prisma.catalogueExam.count({ where: { name: { startsWith: 'Fellowship' } } }),
@@ -841,9 +948,11 @@ describe('imports', () => {
           }),
       });
       expect(updated.response.statusCode).toBe(201);
-      expect(
-        data<{ updated: number; skipped: { note: string }[] }>(updated.response),
-      ).toMatchObject({ updated: ROWS - 1, skipped: [{ note: 'Same as row 2' }] });
+      expect(data<{ updated: number; skippedCount: number }>(updated.response)).toMatchObject({
+        updated: ROWS - 1,
+        skippedCount: 1,
+      });
+      expect(await skippedOf(updated.response)).toMatchObject([{ note: 'Same as row 2' }]);
       expect(
         await t.prisma.catalogueExam.findUniqueOrThrow({ where: { id: 'gb-fellowship-exam-0' } }),
       ).toMatchObject({

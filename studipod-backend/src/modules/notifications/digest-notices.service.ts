@@ -21,6 +21,8 @@ import {
 const DAY_MS = 86_400_000;
 const PAGE = 500;
 const NO_ID = '00000000-0000-0000-0000-000000000000';
+/** Ids per `IN (...)` query: well under Postgres's 65,535 bind parameters. */
+const ID_CHUNK = 5_000;
 
 interface Newcomer {
   readonly userId: string;
@@ -30,6 +32,11 @@ interface Newcomer {
 interface CandidateRow {
   readonly user_id: string;
   readonly answers: unknown;
+}
+
+interface ClaimedExam {
+  readonly id: string;
+  readonly country_code: string;
 }
 
 /**
@@ -155,29 +162,27 @@ export class DigestNoticesService {
    */
   async newExams(rules: ReminderRules, now: Date): Promise<number> {
     if (!rules.digests.newExams) return 0;
-    const fresh = await this.prisma.catalogueExam.findMany({
-      where: {
-        status: 'LIVE',
-        directoryNotifiedAt: null,
-        createdAt: { gte: new Date(now.getTime() - NEW_EXAM_MAX_AGE_DAYS * DAY_MS) },
-      },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, countryCode: true },
-    });
-    const byCountry = new Map<string, string[]>();
-    for (const exam of fresh) {
-      const { count } = await this.prisma.catalogueExam.updateMany({
-        where: { id: exam.id, directoryNotifiedAt: null },
-        data: { directoryNotifiedAt: now },
-      });
-      if (count === 0) continue;
-      byCountry.set(exam.countryCode, [...(byCountry.get(exam.countryCode) ?? []), exam.id]);
-    }
+    const byCountry = groupByCountry(await this.claimFreshExams(now));
     let sent = 0;
     for (const [country, examIds] of byCountry) {
       sent += await this.tellCountry(country, examIds, rules, now);
     }
     return sent;
+  }
+
+  /**
+   * Claims every fresh exam in one statement: only rows still unclaimed are marked, so an
+   * exam added meanwhile or claimed by another run is never counted twice. Directory order.
+   */
+  private claimFreshExams(now: Date): Promise<ClaimedExam[]> {
+    const since = new Date(now.getTime() - NEW_EXAM_MAX_AGE_DAYS * DAY_MS);
+    return this.prisma.$queryRaw<ClaimedExam[]>`
+      WITH claimed AS (
+        UPDATE catalogue_exams SET directory_notified_at = ${now}
+        WHERE status = 'LIVE' AND directory_notified_at IS NULL AND created_at >= ${since}
+        RETURNING id, country_code, sort_order, name
+      )
+      SELECT id, country_code FROM claimed ORDER BY sort_order, name`;
   }
 
   private async tellCountry(
@@ -186,11 +191,8 @@ export class DigestNoticesService {
     rules: ReminderRules,
     now: Date,
   ): Promise<number> {
-    const askers = await this.prisma.catalogueRequestAsker.findMany({
-      where: { request: { resultId: { in: [...examIds] } } },
-      select: { userId: true, request: { select: { resultId: true } } },
-    });
-    const asked = new Set(askers.map((row) => `${row.userId}|${row.request.resultId ?? ''}`));
+    const asked = await this.askedFor(examIds);
+    const fresh = new Set(examIds);
     let sent = 0;
     let after = NO_ID;
     for (;;) {
@@ -204,16 +206,14 @@ export class DigestNoticesService {
         ORDER BY o.user_id
         LIMIT ${PAGE}`;
       for (const row of page) {
-        const has = new Set(examsOf(row.answers).map((exam) => exam.examId));
-        const news = examIds.filter((id) => !has.has(id) && !asked.has(`${row.user_id}|${id}`));
-        const [first] = news;
-        if (!first) continue;
+        const news = newsFor(row, examIds, fresh, asked.get(row.user_id));
+        if (!news) continue;
         const ok = await this.sender.send(
           {
             userId: row.user_id,
             key: 'exam.new-in-directory',
             occasion: now.toISOString().slice(0, 10),
-            ref: { examId: first, count: String(news.length) },
+            ref: { examId: news.first, count: String(news.count) },
           },
           rules,
         );
@@ -222,6 +222,24 @@ export class DigestNoticesService {
       if (page.length < PAGE) return sent;
       after = page.at(-1)?.user_id ?? after;
     }
+  }
+
+  /** Person → the new exams they asked for (in chunks, so 50,000 new exams stay within bind limits). */
+  private async askedFor(examIds: readonly string[]): Promise<Map<string, Set<string>>> {
+    const asked = new Map<string, Set<string>>();
+    for (let i = 0; i < examIds.length; i += ID_CHUNK) {
+      const rows = await this.prisma.catalogueRequestAsker.findMany({
+        where: { request: { resultId: { in: examIds.slice(i, i + ID_CHUNK) } } },
+        select: { userId: true, request: { select: { resultId: true } } },
+      });
+      for (const row of rows) {
+        if (!row.request.resultId) continue;
+        const ids = asked.get(row.userId) ?? new Set<string>();
+        ids.add(row.request.resultId);
+        asked.set(row.userId, ids);
+      }
+    }
+    return asked;
   }
 
   /** Exam id → people Find partners can show who finished onboarding since `since`. */
@@ -362,4 +380,34 @@ export function bestExam(
     if (count > 0 && (!best || count > best.count)) best = { examId, count };
   }
   return best;
+}
+
+/** Claimed exams by country, keeping their directory order. */
+export function groupByCountry(exams: readonly ClaimedExam[]): Map<string, string[]> {
+  const byCountry = new Map<string, string[]>();
+  for (const exam of exams) {
+    const ids = byCountry.get(exam.country_code) ?? [];
+    ids.push(exam.id);
+    byCountry.set(exam.country_code, ids);
+  }
+  return byCountry;
+}
+
+/**
+ * The first new exam this person doesn't have or asked for, and how many there are. Counts
+ * by subtraction, so with 50,000 new exams each person costs their own few exams, not 50,000.
+ */
+export function newsFor(
+  row: CandidateRow,
+  examIds: readonly string[],
+  fresh: ReadonlySet<string>,
+  asked: ReadonlySet<string> | undefined,
+): { first: string; count: number } | null {
+  const known = new Set<string>();
+  for (const { examId } of examsOf(row.answers)) if (fresh.has(examId)) known.add(examId);
+  for (const id of asked ?? []) if (fresh.has(id)) known.add(id);
+  const count = examIds.length - known.size;
+  if (count <= 0) return null;
+  const first = examIds.find((id) => !known.has(id));
+  return first ? { first, count } : null;
 }

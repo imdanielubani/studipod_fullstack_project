@@ -6,7 +6,6 @@ import {
   CatalogueImportList,
   CatalogueStatus,
   Prisma,
-  type CatalogueImport,
 } from '../../../../database/prisma/generated/client';
 import type { AuthenticatedAdministrator } from '../../../authentication/admin/admin-session.service';
 import { CatalogueStore } from '../../../catalogue/catalogue-store.service';
@@ -28,6 +27,7 @@ export interface SkippedRowView {
   note: string;
   display: { item: string; detail: string; flag: string };
 }
+/** One import without its skipped rows, which are read a page at a time (skippedPage). */
 export interface ImportView {
   id: string;
   fileName: string;
@@ -38,12 +38,20 @@ export interface ImportView {
   updated: number;
   unchanged: number;
   columns: string[];
-  skipped: SkippedRowView[];
+  skippedCount: number;
+}
+export interface SkippedPageView {
+  items: SkippedRowView[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 /** Imports listed: the last 12 months, newest first. */
 export const IMPORT_HISTORY_MONTHS = 12;
 export const IMPORT_HISTORY_LIMIT = 25;
+/** Skipped rows read from the database at a time for the CSV download. */
+export const SKIPPED_EXPORT_CHUNK = 2_000;
 /**
  * A 50,000-row import takes a few seconds (see the catalogue imports e2e test); the limit
  * leaves plenty of room for a slower database or a busy moment.
@@ -56,11 +64,32 @@ const TO_DB: Record<ImportListKey, CatalogueImportList> = {
   professions: CatalogueImportList.PROFESSIONS,
   languages: CatalogueImportList.LANGUAGES,
 };
+/** Everything an import's summary shows: never the `skipped` JSON, which can be tens of MB. */
+const SUMMARY_SELECT = {
+  id: true,
+  list: true,
+  fileName: true,
+  columns: true,
+  added: true,
+  updated: true,
+  unchanged: true,
+  skippedCount: true,
+  createdAt: true,
+  administrator: { select: { id: true, firstName: true, lastName: true } },
+} as const satisfies Prisma.CatalogueImportSelect;
+type ImportSummaryRow = Prisma.CatalogueImportGetPayload<{ select: typeof SUMMARY_SELECT }>;
+
 const FROM_DB: Record<CatalogueImportList, ImportListKey> = {
   EXAMS: 'exams',
   PROFESSIONS: 'professions',
   LANGUAGES: 'languages',
 };
+export const importNotFound = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.NOT_FOUND,
+    code: 'CATALOGUE_IMPORT_NOT_FOUND',
+    message: 'That import isn’t in the history any more.',
+  });
 export const importConflict = (): ApiException =>
   new ApiException({
     status: HttpStatus.CONFLICT,
@@ -79,15 +108,61 @@ export class AdminCatalogueImportsService {
   ) {}
 
   async list(): Promise<ImportView[]> {
-    const since = new Date();
-    since.setMonth(since.getMonth() - IMPORT_HISTORY_MONTHS);
     const rows = await this.prisma.catalogueImport.findMany({
-      where: { createdAt: { gte: since } },
-      include: { administrator: { select: { id: true, firstName: true, lastName: true } } },
+      where: { createdAt: { gte: historyStart() } },
+      select: SUMMARY_SELECT,
       orderBy: { createdAt: 'desc' },
       take: IMPORT_HISTORY_LIMIT,
     });
     return rows.map((r) => this.view(r));
+  }
+
+  /** One page of an import's skipped rows, sliced out of the JSON by the database. */
+  async skippedPage(id: string, page: number, pageSize: number): Promise<SkippedPageView> {
+    const found = await this.findInHistory(id);
+    const from = (page - 1) * pageSize;
+    const items =
+      from < found.skippedCount ? await this.skippedSlice(id, from, from + pageSize - 1) : [];
+    return { items, total: found.skippedCount, page, pageSize };
+  }
+
+  /**
+   * The import's file name and columns, and its skipped rows read a chunk at a time, so
+   * a download of 50,000 rows never holds them all in memory. Throws 404 before any rows.
+   */
+  async skippedForExport(id: string): Promise<{
+    fileName: string;
+    columns: string[];
+    rows: AsyncIterable<SkippedRowView[]>;
+  }> {
+    const found = await this.findInHistory(id);
+    const read = (from: number) => this.skippedSlice(id, from, from + SKIPPED_EXPORT_CHUNK - 1);
+    async function* chunks(): AsyncGenerator<SkippedRowView[]> {
+      for (let from = 0; from < found.skippedCount; from += SKIPPED_EXPORT_CHUNK) {
+        yield await read(from);
+      }
+    }
+    return { fileName: found.fileName, columns: found.columns, rows: chunks() };
+  }
+
+  private async findInHistory(
+    id: string,
+  ): Promise<{ fileName: string; columns: string[]; skippedCount: number }> {
+    const found = await this.prisma.catalogueImport.findFirst({
+      where: { id, createdAt: { gte: historyStart() } },
+      select: { fileName: true, columns: true, skippedCount: true },
+    });
+    if (!found) throw importNotFound();
+    return found;
+  }
+
+  /** Skipped rows `from`..`to` (0-based, inclusive); past the end gives fewer or none. */
+  private async skippedSlice(id: string, from: number, to: number): Promise<SkippedRowView[]> {
+    const rows = await this.prisma.$queryRaw<{ rows: unknown }[]>`
+      SELECT jsonb_path_query_array(skipped, format('$[%s to %s]', ${from}::int, ${to}::int)::jsonpath) AS rows
+      FROM catalogue_imports WHERE id = ${id}::uuid`;
+    const slice = rows[0]?.rows;
+    return Array.isArray(slice) ? (slice as SkippedRowView[]) : [];
   }
 
   async run(
@@ -97,9 +172,7 @@ export class AdminCatalogueImportsService {
   ): Promise<ImportView> {
     const list = input.list;
     const rows = [...input.rows].sort((a, b) => a.row - b.row);
-    let saved: CatalogueImport & {
-      administrator: { id: string; firstName: string; lastName: string } | null;
-    };
+    let saved: ImportSummaryRow;
     try {
       saved = await this.prisma.$transaction(
         async (tx) => {
@@ -125,7 +198,7 @@ export class AdminCatalogueImportsService {
               })),
               administratorId: actor.id,
             },
-            include: { administrator: { select: { id: true, firstName: true, lastName: true } } },
+            select: SUMMARY_SELECT,
           });
         },
         {
@@ -238,11 +311,7 @@ export class AdminCatalogueImportsService {
     };
   }
 
-  private view(
-    r: CatalogueImport & {
-      administrator: { id: string; firstName: string; lastName: string } | null;
-    },
-  ): ImportView {
+  private view(r: ImportSummaryRow): ImportView {
     return {
       id: r.id,
       fileName: r.fileName,
@@ -258,9 +327,16 @@ export class AdminCatalogueImportsService {
       updated: r.updated,
       unchanged: r.unchanged,
       columns: r.columns,
-      skipped: Array.isArray(r.skipped) ? (r.skipped as unknown as SkippedRowView[]) : [],
+      skippedCount: r.skippedCount,
     };
   }
+}
+
+/** The oldest import the history keeps. */
+function historyStart(): Date {
+  const since = new Date();
+  since.setMonth(since.getMonth() - IMPORT_HISTORY_MONTHS);
+  return since;
 }
 
 /** How many rows of each outcome, in one pass. */
