@@ -12,7 +12,7 @@ import { useFeedStore } from '../../lib/feed-store';
 import { partnerReelsHref } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
 import { FEED_REELS, feedPerson, ME_ID } from '../../lib/sample-feed';
-import type { FeedReel } from '../../lib/types';
+import type { FeedPost, FeedReel } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
 
 const TILE =
@@ -24,11 +24,87 @@ type YourReelTileProps = {
   onBlocked: () => void;
 };
 
-/** "Your reel": opens New reel. */
+/** Your reels from the last 24 hours, newest first (the ones you shared in this visit). */
+function useMyFreshReels(): readonly FeedPost[] {
+  const myPosts = useFeedStore((state) => state.myPosts);
+  const deleted = useFeedStore((state) => state.deleted);
+  return myPosts.filter((post) => {
+    const media = post.media[0];
+    return media?.kind === 'video' && !!media.isReel && !deleted[post.id] && isFresh(post);
+  });
+}
+
+/**
+ * "Your reel": opens New reel. Once you have shared a reel in the last 24 hours it shows
+ * that reel instead, like your partners' cards; tapping it plays your reels and the small +
+ * makes another.
+ */
 function YourReelTile({ isBlocked, onBlocked }: YourReelTileProps) {
   const t = useTranslations('Feed.Home.reels');
   const open = useFeedUi((state) => state.open);
   const me = feedPerson(ME_ID);
+  const mine = useMyFreshReels();
+  const latest = mine[0];
+  const create = () => (isBlocked ? onBlocked() : open({ kind: 'composer', mode: 'reel' }));
+  const plus = <ShellIcon name="plus" size={12} />;
+
+  if (latest && latest.media[0]?.kind === 'video') {
+    return (
+      <li className="relative shrink-0 snap-start">
+        <button
+          type="button"
+          aria-label={t('watchYours')}
+          aria-haspopup="dialog"
+          onClick={() =>
+            open({ kind: 'viewer', postId: latest.id, sequence: mine.map((post) => post.id) })
+          }
+          className={cn(TILE, 'group block cursor-pointer')}
+        >
+          <Image
+            src={latest.media[0].poster}
+            alt=""
+            fill
+            sizes="96px"
+            className="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04]"
+          />
+          <span
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 h-[70px] bg-linear-to-b from-black/0 to-black/65"
+          />
+          <span
+            aria-hidden
+            className="absolute inset-0 rounded-[14px] border-3 border-action-primary"
+          />
+          <span
+            aria-hidden
+            className="absolute top-[5px] left-[5px] grid size-[38px] place-items-center rounded-full border-2 border-[#3b82f6]"
+          >
+            <FeedAvatar person={me} size={32} />
+          </span>
+          <span
+            aria-hidden
+            className="absolute inset-x-2 bottom-[11px] truncate text-left text-caption text-white"
+          >
+            {t('yourReel')}
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-label={t('addAnother')}
+          aria-haspopup="dialog"
+          aria-disabled={isBlocked || undefined}
+          onClick={create}
+          className={cn(
+            'absolute top-[30px] left-[30px] grid size-[22px] cursor-pointer place-items-center rounded-full border-2 border-white bg-action-primary text-white focus-visible:shadow-focus focus-visible:outline-none',
+            isBlocked && 'opacity-40',
+          )}
+        >
+          {plus}
+        </button>
+      </li>
+    );
+  }
+
   return (
     <li className="shrink-0 snap-start">
       <button
@@ -36,7 +112,7 @@ function YourReelTile({ isBlocked, onBlocked }: YourReelTileProps) {
         aria-label={t('yourReelLabel')}
         aria-haspopup="dialog"
         aria-disabled={isBlocked || undefined}
-        onClick={() => (isBlocked ? onBlocked() : open({ kind: 'composer', mode: 'reel' }))}
+        onClick={create}
         className={cn(TILE, 'block cursor-pointer border border-line bg-subtle hover:bg-line/40')}
       >
         <span className="absolute top-[35px] left-1/2 size-[38px] -translate-x-1/2">
@@ -48,7 +124,7 @@ function YourReelTile({ isBlocked, onBlocked }: YourReelTileProps) {
               isBlocked && 'opacity-40',
             )}
           >
-            <ShellIcon name="plus" size={12} />
+            {plus}
           </span>
         </span>
         <span className="absolute inset-x-2 top-[125px] truncate text-center text-caption text-fg">
@@ -129,9 +205,10 @@ export function PartnerReels({ isPostingBlocked, onPostingBlocked, className }: 
   const seen = useFeedStore((state) => state.seenReels);
   const blocked = useFeedStore((state) => state.blocked);
   const muted = useFeedStore((state) => state.muted);
-  // Reels leave this row 24 hours after they were posted.
+  // Reels leave this row 24 hours after they were posted; yours show in the first card.
   const reels = FEED_REELS.filter(
-    (reel) => isFresh(reel) && !blocked[reel.authorId] && !muted[reel.authorId],
+    (reel) =>
+      reel.authorId !== ME_ID && isFresh(reel) && !blocked[reel.authorId] && !muted[reel.authorId],
   );
   const unseen = reels.filter((reel) => !seen[reel.id]);
   const ordered = [...unseen, ...reels.filter((reel) => seen[reel.id])];

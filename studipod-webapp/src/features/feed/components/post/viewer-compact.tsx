@@ -121,20 +121,26 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
             onScroll={(event) => nav.settle(indexFrom(event.currentTarget))}
             className="scrollbar-none min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain"
           >
-            {nav.posts.map((entry, position) => (
-              <CompactSlide
-                key={entry.id}
-                post={entry}
-                label={
-                  nav.posts.length > 1
-                    ? t('postOf', { index: position + 1, total: nav.posts.length })
-                    : undefined
-                }
-                isActive={position === nav.index}
-                overlay={overlay}
-                handlers={handlers}
-              />
-            ))}
+            {nav.posts.map((entry, position) =>
+              // Only the posts near the one showing are built, so the viewer opens at once
+              // however long the list is; the rest keep their place as empty pages.
+              Math.abs(position - nav.index) > NEARBY_SLIDES ? (
+                <div key={entry.id} aria-hidden className="h-full snap-start snap-always" />
+              ) : (
+                <CompactSlide
+                  key={entry.id}
+                  post={entry}
+                  label={
+                    nav.posts.length > 1
+                      ? t('postOf', { index: position + 1, total: nav.posts.length })
+                      : undefined
+                  }
+                  isActive={position === nav.index}
+                  overlay={overlay}
+                  handlers={handlers}
+                />
+              ),
+            )}
           </div>
           {post.areCommentsOff ? (
             <div className="h-[max(12px,env(safe-area-inset-bottom))]" />
@@ -157,6 +163,9 @@ export function CompactViewer({ post, overlay, handlers, nav }: CompactViewerPro
 }
 
 /** One post in the list: its photos and caption, with the actions over or beside them. */
+/** Posts either side of the one showing that are built ahead, so a swipe never lands on a blank page. */
+const NEARBY_SLIDES = 2;
+
 function CompactSlide({
   post,
   label,

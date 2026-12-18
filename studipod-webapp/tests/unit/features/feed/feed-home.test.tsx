@@ -220,6 +220,40 @@ describe('Feed home', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Quick.createReel }));
     expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
   });
+
+  it('saves a post from the bookmark on its card', () => {
+    renderHome();
+    expect(Object.keys(useFeedStore.getState().saved)).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole('button', { name: messages.Feed.PostCard.save })[0]!);
+    expect(Object.keys(useFeedStore.getState().saved)).toHaveLength(1);
+    const saved = screen.getAllByRole('button', { name: messages.Feed.PostCard.unsave })[0]!;
+    expect(saved.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows the reel you shared as your card in Partner reels', () => {
+    const reel = {
+      ...MY_POSTS[0]!,
+      id: 'reel-new',
+      ago: 'Just now',
+      postedAt: new Date().toISOString(),
+      media: [
+        {
+          id: 'reel-new-video',
+          kind: 'video' as const,
+          poster: '/p.jpg',
+          alt: '',
+          duration: '0:12',
+          isReel: true,
+        },
+      ],
+    };
+    act(() => useFeedStore.getState().addPost(reel));
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Home.reels.watchYours }));
+    expect(useFeedUi.getState().overlay).toMatchObject({ kind: 'viewer', postId: 'reel-new' });
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Home.reels.addAnother }));
+    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+  });
 });
 
 describe('feed activity in Notifications', () => {

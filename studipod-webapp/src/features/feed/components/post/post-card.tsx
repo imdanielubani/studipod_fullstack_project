@@ -297,6 +297,8 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
   const openComments = () => openOverlay({ kind: 'comments', postId: post.id });
   const likes = useFeedStore((state) => state.likes);
   const toggleLike = useFeedStore((state) => state.toggleLike);
+  const isSaved = useFeedStore((state) => !!state.saved[post.id]);
+  const toggleSave = useFeedStore((state) => state.toggleSave);
   const { isLiked, count } = likeState(likes, post.id, post.likeCount, post.isLikedByYou);
   const comments = useVisibleComments(post.id, post.comments);
   const addedCount = comments.length - post.comments.length;
@@ -343,6 +345,13 @@ export function PostCard({ post, isPriority, sequence, className }: PostCardProp
           count={post.shareCount}
           label={`${t('share')}, ${t('shareCount', { count: post.shareCount })}`}
           onClick={() => openOverlay({ kind: 'share', target: { type: 'post', id: post.id } })}
+        />
+        <ActionButton
+          icon={isSaved ? 'bookmark-filled' : 'bookmark'}
+          label={isSaved ? t('unsave') : t('save')}
+          isPressed={isSaved}
+          onClick={() => toggleSave(post.id)}
+          className="ml-auto min-w-10"
         />
       </div>
       <LikedByLine post={post} isLiked={isLiked} count={count} />

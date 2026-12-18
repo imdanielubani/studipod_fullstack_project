@@ -5,16 +5,16 @@ export const NAV_FORWARD = 'nav-forward';
 export const NAV_BACK = 'nav-back';
 
 /**
- * Animates a page in and out on navigation: a quick fade out, then a fade and 8px rise in.
- * Navigations tagged `nav-forward` / `nav-back` slide instead (onboarding steps). Wrap the
- * content of each page (not a layout: layouts persist, so they never enter or exit).
- * Browsers without view transitions simply swap the page.
+ * Ordinary page changes swap the page at once: no snapshot of the old page, so phones never
+ * pause on a page change (the new page's own content rises in quickly). Navigations tagged
+ * `nav-forward` / `nav-back` slide 16px (onboarding steps). Wrap the content of each page
+ * (not a layout: layouts persist, so they never enter or exit).
  */
 export function PageTransition({ children }: { children: ReactNode }) {
   return (
     <ViewTransition
-      enter={{ [NAV_FORWARD]: NAV_FORWARD, [NAV_BACK]: NAV_BACK, default: 'page-fade' }}
-      exit={{ [NAV_FORWARD]: NAV_FORWARD, [NAV_BACK]: NAV_BACK, default: 'page-fade' }}
+      enter={{ [NAV_FORWARD]: NAV_FORWARD, [NAV_BACK]: NAV_BACK, default: 'none' }}
+      exit={{ [NAV_FORWARD]: NAV_FORWARD, [NAV_BACK]: NAV_BACK, default: 'none' }}
       default="none"
     >
       {children}
