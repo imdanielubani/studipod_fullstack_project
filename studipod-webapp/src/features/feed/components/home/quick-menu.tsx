@@ -11,12 +11,13 @@ import { cn } from '@/lib/utilities/cn';
 
 import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedUi } from '../../lib/feed-ui-store';
+import { useStoryUi } from '../../lib/story-ui-store';
 import { useIsClient } from '../reels/reel-hooks';
 
 type QuickMenuProps = {
   /** Open on arrival (the `quickMenu` preview). */
   isInitiallyOpen?: boolean;
-  /** Posting is closed for now: Create post and Create reel explain why instead. */
+  /** Posting is closed for now: creating a post, reel or story explains why instead. */
   onPostingBlocked: (() => void) | null;
 };
 
@@ -52,13 +53,14 @@ function Option({ children }: { children: ReactNode }) {
 
 /**
  * The floating Quick button (design "Feed/Quick button", 56px, bottom right; on phones above
- * the tab bar). It turns into an X and opens five shortcuts over a light scrim: Create post,
- * Create reel, Watch reels, Suggested for you and My profile. Escape, a tap outside or
- * choosing one closes it, and focus goes back to the button.
+ * the tab bar). It turns into an X and opens six shortcuts over a light scrim: Create post,
+ * Create reel, Add to your story, Watch reels, Suggested for you and My profile. Escape, a tap
+ * outside or choosing one closes it, and focus goes back to the button.
  */
 export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMenuProps) {
   const t = useTranslations('Feed.Quick');
   const openOverlay = useFeedUi((state) => state.open);
+  const openStoryCreate = useStoryUi((state) => state.openCreate);
   const [isOpen, setIsOpen] = useState(isInitiallyOpen);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -87,6 +89,12 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
     close(false);
     if (onPostingBlocked) onPostingBlocked();
     else openOverlay({ kind: 'composer', mode });
+  };
+
+  const createStory = () => {
+    close(false);
+    if (onPostingBlocked) onPostingBlocked();
+    else openStoryCreate();
   };
 
   const links: readonly { href: Route; icon: ShellIconName; label: string }[] = [
@@ -134,6 +142,20 @@ export function QuickMenu({ isInitiallyOpen = false, onPostingBlocked }: QuickMe
                 className={OPTION_ROW}
               >
                 <OptionContent icon="plus" label={t('createReel')} isDimmed={!!onPostingBlocked} />
+              </button>
+            </Option>
+            <Option>
+              <button
+                type="button"
+                onClick={createStory}
+                aria-haspopup="dialog"
+                className={OPTION_ROW}
+              >
+                <OptionContent
+                  icon="story"
+                  label={t('createStory')}
+                  isDimmed={!!onPostingBlocked}
+                />
               </button>
             </Option>
             {links.map((link) => (

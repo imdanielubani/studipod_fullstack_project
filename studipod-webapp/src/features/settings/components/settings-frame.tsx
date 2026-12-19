@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 import { useShellData } from '@/features/app-shell/lib/shell-data';
@@ -89,20 +90,21 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
       // Design "Page header": 28px under the top bar on desktop, then the body 20px below.
       className="flex flex-col gap-5 lg:pt-5 xl:min-h-0 xl:flex-1"
     >
-      <header className="hidden flex-col items-start gap-1.5 md:flex">
-        <Link
-          href={SETTINGS_ROOT}
-          className="flex items-center gap-1.5 rounded-sm text-body-md font-medium text-link transition-colors duration-150 ease-out hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-        >
-          <ShellIcon name="chev-left" size={16} />
-          {t('title')}
-        </Link>
-        <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{title}</h1>
-        {unbannered ? (
-          <p className="text-body-md text-fg-secondary">{t(`Nav.pageSubtitles.${unbannered}`)}</p>
-        ) : null}
-      </header>
-      <h1 className="sr-only md:hidden">{title}</h1>
+      <PageIntro
+        title={title}
+        // Pages with a banner show their icon there; the others show it beside the title.
+        icon={unbannered ? item.icon : undefined}
+        description={unbannered ? t(`Nav.pageSubtitles.${unbannered}`) : undefined}
+        eyebrow={
+          <Link
+            href={SETTINGS_ROOT}
+            className="flex items-center gap-1.5 rounded-sm text-body-md font-medium text-link transition-colors duration-150 ease-out hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            <ShellIcon name="chev-left" size={16} />
+            {t('title')}
+          </Link>
+        }
+      />
 
       <div className="flex items-start gap-7 xl:min-h-0 xl:flex-1">
         <SideMenu

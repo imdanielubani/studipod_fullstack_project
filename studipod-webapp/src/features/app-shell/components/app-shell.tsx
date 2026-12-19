@@ -158,12 +158,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pushedPage = PUSHED_PAGES.find((href) => isActivePath(pathname, href));
   // A page can ask for Back and its own title on phones (My exams, an exam's detail).
   const storedHeader = usePageHeaderStore((state) => state.header);
-  const pageHeader = storedHeader ?? phoneHeaderForPath(pathname);
+  // A tab page that names itself (the Feed) keeps the tab-page bar.
+  const tabHeader = storedHeader?.isTabPage ? storedHeader : null;
+  const pageHeader = tabHeader ? null : (storedHeader ?? phoneHeaderForPath(pathname));
   const navId = navIdForPath(pathname);
   const mobileTitle = pushedPage
     ? t(pushedPage === SHELL_ROUTES.search ? 'MobileBar.searchTitle' : 'Notifications.title')
     : (storedHeader?.title ?? (navId ? t(`Nav.${navId}`) : t('appName')));
-  const hasTabBar = !pushedPage && (pageHeader?.hasTabBar ?? true);
+  const hasTabBar = !pushedPage && ((tabHeader ?? pageHeader)?.hasTabBar ?? true);
 
   return (
     <div
@@ -221,6 +223,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <MobileTopBar
             kind="home"
             title={mobileTitle}
+            searchHref={tabHeader?.searchHref}
+            searchLabel={tabHeader?.searchLabel}
             data={data}
             onOpenAccount={() => setIsAccountOpen(true)}
           />

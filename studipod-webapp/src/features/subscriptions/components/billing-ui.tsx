@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, type ReactNode } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { ShellIcon, type ShellIconName } from '@/features/app-shell/components/shell-icon';
 import { PhoneTitle, useAccountSummary } from '@/features/settings/components/settings-frame';
 import { settingsHref } from '@/features/settings/lib/sections';
@@ -194,21 +195,22 @@ export function SubpageHeader({
   return (
     <>
       <PhoneTitle title={phoneTitle} backHref={backHref} />
-      <header className="hidden flex-col items-start gap-1.5 md:flex">
-        <Link
-          href={backHref}
-          className={cn(
-            'flex items-center gap-1.5 rounded-sm text-body-md font-medium text-link transition-colors duration-150 ease-out hover:underline',
-            FOCUS,
-          )}
-        >
-          <ShellIcon name="chev-left" size={16} />
-          {t('back')}
-        </Link>
-        <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{title}</h1>
-        {subtitle ? <p className="text-body-md text-fg-secondary">{subtitle}</p> : null}
-      </header>
-      <h1 className="sr-only md:hidden">{title}</h1>
+      <PageIntro
+        title={title}
+        description={subtitle}
+        eyebrow={
+          <Link
+            href={backHref}
+            className={cn(
+              'flex items-center gap-1.5 rounded-sm text-body-md font-medium text-link transition-colors duration-150 ease-out hover:underline',
+              FOCUS,
+            )}
+          >
+            <ShellIcon name="chev-left" size={16} />
+            {t('back')}
+          </Link>
+        }
+      />
     </>
   );
 }

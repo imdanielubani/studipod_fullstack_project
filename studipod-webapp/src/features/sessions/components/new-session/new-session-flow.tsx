@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/components/ui/icon';
 import { notify } from '@/components/ui/toast';
@@ -206,10 +207,12 @@ export function NewSessionFlow({
       </nav>
 
       <SessionsSync />
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="sr-only text-h1 font-bold text-fg md:not-sr-only">{t('title')}</h1>
-        <WeeklyAllowance />
-      </div>
+      <PageIntro
+        title={t('title')}
+        icon="plus-square"
+        actions={<WeeklyAllowance />}
+        hasPhoneActions
+      />
 
       <Stepper step={step} />
 

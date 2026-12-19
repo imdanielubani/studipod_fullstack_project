@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Alert, AlertAction } from '@/components/ui/alert';
 import { Bone } from '@/features/app-shell/components/page-states';
 import { useOnboardingProgress } from '@/features/onboarding/hooks/use-onboarding';
@@ -31,12 +32,7 @@ export function AvailabilityPage() {
       data-fill-height={isFitted || undefined}
       className="flex flex-1 animate-fade-in flex-col gap-5 lg:min-h-0"
     >
-      <h1
-        id="availability-title"
-        className="sr-only md:not-sr-only md:text-h1 md:font-bold md:text-fg"
-      >
-        {t('title')}
-      </h1>
+      <PageIntro title={t('title')} titleId="availability-title" icon="clock" />
       {progress.data ? (
         <StudyDaysEditor progress={progress.data} />
       ) : progress.isError ? (

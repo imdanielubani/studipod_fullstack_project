@@ -18,6 +18,15 @@ export type PhonePageHeader = {
   onTitleClick?: () => void;
   /** Starts loading what the title button opens when it is touched or focused. */
   titleIntent?: IntentHandlers;
+  /**
+   * A tab page (the Feed) keeps the tab-page bar (app icon, title, Search, Notifications and
+   * the avatar) and only names itself and where its Search goes; `backHref` is then unused.
+   */
+  isTabPage?: boolean;
+  /** Where Search in a tab page's bar goes (the Feed searches the Feed). */
+  searchHref?: Route;
+  /** The name of that Search ("Search the Feed"). */
+  searchLabel?: string;
 };
 
 /**
@@ -64,9 +73,9 @@ export function phoneHeaderForPath(pathname: string): Omit<PhonePageHeader, 'tit
   if (pathname.startsWith(`${SHELL_ROUTES.groups}/`)) {
     return { backHref: SHELL_ROUTES.groups, hasTabBar: false };
   }
-  // The Feed, its search and Suggested for you keep the tab bar; reels and a post open
-  // full-screen over it, with Back to the Feed. Other people's profiles keep the tab bar too.
-  if (pathname === SHELL_ROUTES.feed) return { backHref: SHELL_ROUTES.home, hasTabBar: true };
+  // The Feed is a tab page: the tab-page bar (app icon, Notifications, the avatar). Its search
+  // and Suggested for you keep the tab bar; reels and a post open full-screen over it, with
+  // Back to the Feed. Other people's profiles keep the tab bar too.
   if (pathname === '/feed/search' || pathname === '/feed/suggested') {
     return { backHref: SHELL_ROUTES.feed, hasTabBar: true };
   }
@@ -96,11 +105,34 @@ export function usePhonePageHeader({
   trailing,
   onTitleClick,
   titleIntent,
+  isTabPage,
+  searchHref,
+  searchLabel,
 }: PhonePageHeader): void {
   useLayoutEffect(() => {
     usePageHeaderStore.setState({
-      header: { title, backHref, hasTabBar, trailing, onTitleClick, titleIntent },
+      header: {
+        title,
+        backHref,
+        hasTabBar,
+        trailing,
+        onTitleClick,
+        titleIntent,
+        isTabPage,
+        searchHref,
+        searchLabel,
+      },
     });
-  }, [title, backHref, hasTabBar, trailing, onTitleClick, titleIntent]);
+  }, [
+    title,
+    backHref,
+    hasTabBar,
+    trailing,
+    onTitleClick,
+    titleIntent,
+    isTabPage,
+    searchHref,
+    searchLabel,
+  ]);
   useLayoutEffect(() => () => usePageHeaderStore.setState({ header: null }), []);
 }

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { LogOutDialog } from '@/features/authentication/components/log-out-dialog';
 import { cn } from '@/lib/utilities/cn';
@@ -255,14 +256,14 @@ export function SettingsHomeView() {
 
   return (
     <div className="flex flex-col gap-5 md:gap-7">
-      <header className="flex flex-col gap-4 max-md:hidden lg:flex-row lg:items-end lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1 font-bold tracking-[-0.45px] text-fg">{t('title')}</h1>
-          <p className="text-body-md text-fg-secondary">{t('Home.subtitle')}</p>
-        </div>
-        <SearchBox query={query} onChange={setQuery} className="w-full lg:w-[360px]" />
-      </header>
-      <h1 className="sr-only md:hidden">{t('title')}</h1>
+      <div className="flex flex-col gap-4 max-md:contents lg:flex-row lg:items-center lg:justify-between">
+        <PageIntro title={t('title')} description={t('Home.subtitle')} icon="settings" />
+        <SearchBox
+          query={query}
+          onChange={setQuery}
+          className="w-full shrink-0 max-md:hidden lg:w-[360px]"
+        />
+      </div>
 
       <AccountHero summary={summary} />
       <SearchBox query={query} onChange={setQuery} className="md:hidden" />

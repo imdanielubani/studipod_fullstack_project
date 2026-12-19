@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { PAGE_TITLE, PageIntroIcon } from '@/components/layout/page-intro';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SessionsSync } from '@/features/sessions/components/sessions-sync';
@@ -279,7 +280,10 @@ function CalendarHeader({
 
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-3">
-      <h1 className="mr-2 text-h1 font-semibold text-fg">{t('title')}</h1>
+      <div className="mr-2 flex items-center gap-4">
+        <PageIntroIcon icon="calendar" />
+        <h1 className={cn(PAGE_TITLE, 'animate-rise motion-reduce:animate-none')}>{t('title')}</h1>
+      </div>
       <div className="flex items-center gap-2">
         <NavButton
           icon="chev-left"

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
@@ -97,23 +98,23 @@ export function SessionsPage({ preview, initialTab }: SessionsPageProps) {
         isEmpty ? null : 'pb-24 md:pb-0',
       )}
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 max-md:contents">
-        <div className="flex min-w-0 flex-col gap-1 max-md:contents">
-          {/* Phones show the title in the top bar; the heading stays for screen readers. */}
-          <h1 className="text-h2 font-semibold text-fg max-md:sr-only">{t('title')}</h1>
-          <p className="text-body-md text-fg-secondary max-md:hidden">{t('subtitle')}</p>
-        </div>
-        <div className="flex gap-3 max-md:hidden">
-          <Button variant="secondary" size="md" onClick={practiseNow}>
-            <ShellIcon name="video" size={18} />
-            {t('practiseNowButton')}
-          </Button>
-          <Link href={SESSIONS_ROUTES.newSession} className={buttonVariants({ size: 'md' })}>
-            <ShellIcon name="plus" size={18} />
-            {t('newSessionButton')}
-          </Link>
-        </div>
-      </header>
+      <PageIntro
+        title={t('title')}
+        description={t('subtitle')}
+        icon="video"
+        actions={
+          <>
+            <Button variant="secondary" size="md" onClick={practiseNow}>
+              <ShellIcon name="video" size={18} />
+              {t('practiseNowButton')}
+            </Button>
+            <Link href={SESSIONS_ROUTES.newSession} className={buttonVariants({ size: 'md' })}>
+              <ShellIcon name="plus" size={18} />
+              {t('newSessionButton')}
+            </Link>
+          </>
+        }
+      />
 
       <SessionsSync />
       {shown === 'loading' ? <SessionsLoading /> : null}

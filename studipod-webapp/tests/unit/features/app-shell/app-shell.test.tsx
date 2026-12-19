@@ -5,10 +5,16 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '@/features/app-shell/components/app-shell';
+import { MobileTopBar } from '@/features/app-shell/components/mobile-bars';
 import { PageError, PageNotFound } from '@/features/app-shell/components/page-states';
 import { ShellBanner } from '@/features/app-shell/components/shell-banner';
 import { Sidebar } from '@/features/app-shell/components/sidebar';
 import { isActivePath, navIdForPath } from '@/features/app-shell/lib/navigation';
+import {
+  phoneHeaderForPath,
+  usePageHeaderStore,
+  usePhonePageHeader,
+} from '@/features/app-shell/lib/page-header';
 import { searchResults } from '@/features/app-shell/lib/search';
 import {
   initialsOf,
@@ -305,6 +311,78 @@ describe('AppShell', () => {
       '/profile',
     );
     expect(within(sheet).getByRole('button', { name: 'Log out' })).toBeTruthy();
+  });
+});
+
+/** Names the page the way the Feed does: a tab page with its own Search. */
+function FeedTabProbe() {
+  usePhonePageHeader({
+    title: 'Feed',
+    backHref: '/home',
+    hasTabBar: true,
+    isTabPage: true,
+    searchHref: '/feed/search',
+    searchLabel: 'Search the Feed',
+  });
+  return <p>Feed</p>;
+}
+
+describe('Feed top bar on phones and tablets', () => {
+  beforeEach(() => {
+    usePageHeaderStore.setState({ header: null });
+  });
+
+  it('treats the Feed as a tab page, not a page pushed over one', () => {
+    expect(phoneHeaderForPath('/feed')).toBeNull();
+    expect(phoneHeaderForPath('/feed/reels')).toEqual({ backHref: '/feed', hasTabBar: false });
+  });
+
+  it('shows the app icon, the Feed search, the bell and the avatar on the Feed', () => {
+    pathname = '/feed';
+    globalThis.__mediaMatches = false;
+    renderWithProviders(
+      <AppShell>
+        <FeedTabProbe />
+      </AppShell>,
+    );
+    expect(screen.getByRole('link', { name: 'StudiPod home' }).getAttribute('href')).toBe('/home');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Search the Feed' }).getAttribute('href')).toBe(
+      '/feed/search',
+    );
+    // The phone bar's bell is a link to Notifications; the tablet bar's opens the panel.
+    expect(screen.getByRole('link', { name: /^Notifications/ }).getAttribute('href')).toBe(
+      '/notifications',
+    );
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toBeTruthy();
+    // Phone bar (account sheet) and tablet bar (account menu) both carry the avatar.
+    const accounts = screen.getAllByRole('button', { name: 'Account menu for Daniel Ubani' });
+    expect(accounts).toHaveLength(2);
+    expect(accounts.map((button) => button.getAttribute('aria-haspopup'))).toEqual([
+      'menu',
+      'dialog',
+    ]);
+    fireEvent.click(accounts[1]!);
+    expect(screen.getByRole('dialog', { name: 'Daniel Ubani' })).toBeTruthy();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Feed' }),
+    ).toBeTruthy();
+  });
+
+  it('shows the unread dot and your photo in the phone bar', () => {
+    const photoUrl = 'https://media.example.com/candidates/c1/photo-1.webp';
+    renderWithProviders(
+      <MobileTopBar
+        kind="home"
+        title="Feed"
+        searchHref="/feed/search"
+        data={{ ...DATA, hasUnreadNotifications: true, user: { ...DATA.user!, photoUrl } }}
+        onOpenAccount={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Notifications, new' })).toBeTruthy();
+    const account = screen.getByRole('button', { name: 'Account menu for Daniel Ubani' });
+    expect(account.querySelector('img')?.getAttribute('src')).toBe(photoUrl);
   });
 });
 

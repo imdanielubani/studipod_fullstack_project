@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
@@ -92,19 +93,17 @@ export function GroupsPage({ initialTab }: { initialTab: GroupsTab }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-4 pb-24 md:gap-6 md:pb-0">
-      <header className="flex flex-wrap items-start justify-between gap-4 max-md:contents">
-        <div className="flex min-w-0 flex-col gap-1 max-md:contents">
-          {/* Phones show the title in the top bar; the heading stays for screen readers. */}
-          <h1 className="text-h2 font-semibold text-fg max-md:sr-only">{t('title')}</h1>
-          <p className="max-w-[640px] text-body-md text-fg-secondary max-md:hidden">
-            {t('subtitle')}
-          </p>
-        </div>
-        <Button size="md" onClick={startCreate} className="max-md:hidden">
-          <ShellIcon name="plus" size={18} />
-          {t('createButton')}
-        </Button>
-      </header>
+      <PageIntro
+        title={t('title')}
+        description={t('subtitle')}
+        icon="groups"
+        actions={
+          <Button size="md" onClick={startCreate}>
+            <ShellIcon name="plus" size={18} />
+            {t('createButton')}
+          </Button>
+        }
+      />
 
       <GroupsTabs
         value={tab}

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { settingsHref } from '@/features/settings/lib/sections';
@@ -36,35 +37,33 @@ export function NotificationsPage({ preview = 'default' }: { preview?: Notificat
       aria-labelledby="notifications-title"
       className="flex animate-fade-in flex-col md:gap-5"
     >
-      <header className="flex flex-col gap-2 px-4 pt-3 pb-1 max-md:bg-surface md:flex-row md:items-end md:gap-4 md:p-0">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1
-            id="notifications-title"
-            className="sr-only md:not-sr-only md:text-h1 md:font-bold md:text-fg"
-          >
-            {t('title')}
-          </h1>
-          <p className="text-body-sm text-fg-secondary md:text-body-md">
-            {t('summary', { count })}
-          </p>
-        </div>
-        <div className="flex items-center justify-between gap-3 md:justify-end">
-          <div className="flex items-center gap-4">
-            <MarkAllReadButton className="text-body-sm" isPreview={preview !== 'default'} />
-            <ClearAllButton className="text-body-sm" isPreview={preview !== 'default'} />
+      <PageIntro
+        title={t('title')}
+        titleId="notifications-title"
+        description={t('summary', { count })}
+        keepsDescriptionOnPhone
+        icon="bell"
+        hasPhoneActions
+        className="gap-2 px-4 pt-3 pb-1 max-md:bg-surface md:p-0"
+        actions={
+          <div className="flex flex-1 items-center justify-between gap-3 md:justify-end">
+            <div className="flex items-center gap-4">
+              <MarkAllReadButton className="text-body-sm" isPreview={preview !== 'default'} />
+              <ClearAllButton className="text-body-sm" isPreview={preview !== 'default'} />
+            </div>
+            <Link
+              href={settingsHref('notifications')}
+              className={cn(
+                buttonVariants({ variant: 'secondary', size: 'md' }),
+                'gap-1.5 bg-surface',
+              )}
+            >
+              <ShellIcon name="settings" size={16} />
+              {t('settings')}
+            </Link>
           </div>
-          <Link
-            href={settingsHref('notifications')}
-            className={cn(
-              buttonVariants({ variant: 'secondary', size: 'md' }),
-              'gap-1.5 bg-surface',
-            )}
-          >
-            <ShellIcon name="settings" size={16} />
-            {t('settings')}
-          </Link>
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex items-start gap-6">
         <div className="flex min-w-0 flex-1 flex-col bg-surface pt-2 max-md:min-h-[calc(100dvh-140px)] md:overflow-hidden md:rounded-xl md:border md:border-line md:pt-1">

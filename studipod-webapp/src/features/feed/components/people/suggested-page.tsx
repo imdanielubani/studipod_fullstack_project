@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
@@ -92,18 +93,20 @@ export function SuggestedForYou({ preview, filter }: SuggestedForYouProps) {
   return (
     // Tablets: start higher, where the design puts Back to the Feed.
     <div className="flex flex-col gap-5 pb-8 md:-mt-4 lg:mt-0">
-      <header className="hidden flex-col items-start gap-1 md:flex">
-        <Link
-          href={FEED_ROUTES.feed}
-          className="flex items-center gap-1.5 rounded-sm text-[13px] leading-[18px] font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
-        >
-          <ShellIcon name="chev-left" size={16} />
-          {t('back')}
-        </Link>
-        <h1 className="mt-4 text-h1 font-bold tracking-[-0.45px] text-fg">{t('title')}</h1>
-        <p className="text-body-md text-fg-secondary">{t('subtitle')}</p>
-      </header>
-      <h1 className="sr-only md:hidden">{t('title')}</h1>
+      <PageIntro
+        title={t('title')}
+        description={t('subtitle')}
+        icon="users"
+        eyebrow={
+          <Link
+            href={FEED_ROUTES.feed}
+            className="flex items-center gap-1.5 rounded-sm text-[13px] leading-[18px] font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          >
+            <ShellIcon name="chev-left" size={16} />
+            {t('back')}
+          </Link>
+        }
+      />
 
       {!isLive && (shown === 'ready' || shown === 'loading') ? (
         <FilterChips filter={filter} suggestions={suggestions} />

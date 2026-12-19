@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
@@ -61,7 +62,7 @@ export function ExamDirectory({ params }: { params: DirectoryParams }) {
   if (filters.isError) {
     return (
       <div className="flex flex-col gap-4 md:gap-5">
-        <h1 className="sr-only text-h1 font-bold text-fg md:not-sr-only">{t('title')}</h1>
+        <PageIntro title={t('title')} description={t('subtitle')} icon="search" />
         <DirectoryError onRetry={() => void filters.refetch()} />
       </div>
     );
@@ -200,27 +201,19 @@ function DirectoryBrowser({ options, initial }: DirectoryBrowserProps) {
 
   return (
     <div className="@container/dir flex flex-col gap-4 md:gap-5">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="flex flex-col gap-1.5">
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="sr-only text-h1 font-bold text-fg focus:outline-none md:not-sr-only"
-          >
-            {t('title')}
-          </h1>
-          <p className="hidden text-body-md text-fg-secondary md:block">{t('subtitle')}</p>
-        </div>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={openRequest}
-          className="hidden h-10 shrink-0 md:inline-flex"
-        >
-          <ShellIcon name="plus" size={16} />
-          {t('request')}
-        </Button>
-      </header>
+      <PageIntro
+        title={t('title')}
+        description={t('subtitle')}
+        icon="search"
+        titleRef={headingRef}
+        isTitleFocusable
+        actions={
+          <Button variant="secondary" size="md" onClick={openRequest} className="h-10">
+            <ShellIcon name="plus" size={16} />
+            {t('request')}
+          </Button>
+        }
+      />
 
       <div
         role="search"

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { notify } from '@/components/ui/toast';
 import { newSessionHref, SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
@@ -316,7 +317,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
     const reference = isApiError(overview.error) ? (overview.error.requestId ?? '') : '';
     return (
       <div data-fill-height className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:gap-6">
-        <h1 className="text-h1 font-bold text-fg max-md:sr-only">{t('title')}</h1>
+        <PageIntro title={t('title')} description={t('subtitle')} icon="search-user" />
         <DiscoverError
           onRetry={() => void overview.refetch()}
           isRetrying={overview.isFetching}
@@ -394,11 +395,7 @@ export function FindPartners({ initialTab }: FindPartnersProps) {
     // Tablet and desktop: fills the page area, which then never scrolls. The title, tabs,
     // search and filters stay still; only the list inside the tab scrolls.
     <div data-fill-height className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:gap-6">
-      <header className="hidden shrink-0 flex-col gap-1.5 md:flex">
-        <h1 className="text-h1 font-bold text-fg">{t('title')}</h1>
-        <p className="text-body-md text-fg-secondary">{t('subtitle')}</p>
-      </header>
-      <h1 className="sr-only md:hidden">{t('title')}</h1>
+      <PageIntro title={t('title')} description={t('subtitle')} icon="search-user" />
 
       {/*
         Phones: pinned under the fixed top bar (Discover adds its search below), so only the

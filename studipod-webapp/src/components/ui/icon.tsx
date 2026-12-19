@@ -60,6 +60,7 @@ export const SHELL_ICONS = [
   'shield',
   'sidebar',
   'sparkle',
+  'story',
   'trash',
   'user',
   'users',

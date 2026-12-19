@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -23,6 +23,7 @@ import { resetStoriesApi } from '@/features/feed/api/stories';
 import { FEED_POSTS, MY_POSTS } from '@/features/feed/lib/sample-feed';
 import { kindOf, matchesFilter } from '@/features/notifications/lib/notification-kinds';
 import { messages } from '@/i18n/messages';
+import { usePageHeaderStore } from '@/features/app-shell/lib/page-header';
 
 const notifyInfo = vi.fn();
 vi.mock('@/components/ui/toast', () => ({
@@ -130,14 +131,34 @@ describe('feed order', () => {
 });
 
 describe('Feed home', () => {
-  it('shows the title, stories, composer, posts and suggestions', () => {
+  it('shows the title, stories, posts and suggestions, with no composer row', () => {
     renderHome();
     expect(screen.getByRole('heading', { level: 1, name: 'Feed' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Stories' })).toBeTruthy();
     expect(screen.getByTestId('suggestions-rail')).toBeTruthy();
     expect(screen.getByTestId('suggestions-strip')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Create a post for/ }));
-    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'post' });
+    expect(screen.queryByRole('button', { name: /Create a post for/ })).toBeNull();
+    expect(screen.queryByText(/Share a photo or video/)).toBeNull();
+    expect(screen.queryByText(/Share something with/)).toBeNull();
+  });
+
+  it('keeps the tab-page bar on phones: the app icon, bell and avatar, with the Feed search', () => {
+    renderHome();
+    expect(usePageHeaderStore.getState().header).toMatchObject({
+      title: 'Feed',
+      isTabPage: true,
+      hasTabBar: true,
+      searchHref: '/feed/search',
+      searchLabel: messages.Feed.Home.search,
+    });
+  });
+
+  it('pushes a removed post over the Feed, with Back', () => {
+    renderHome('removed');
+    expect(usePageHeaderStore.getState().header).toMatchObject({
+      backHref: '/feed',
+      isTabPage: false,
+    });
   });
 
   it('shows "N new posts" and reveals them', () => {
@@ -150,8 +171,9 @@ describe('Feed home', () => {
   it('explains why you cannot post while your email is unverified', () => {
     renderHome('verifyEmail');
     expect(screen.getByRole('button', { name: 'Resend email' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Create a post for/ }));
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Stories.tray.addStory }));
     expect(useFeedUi.getState().overlay).toBeNull();
+    expect(useStoryUi.getState().overlay).toBeNull();
     expect(notifyInfo).toHaveBeenCalledTimes(1);
   });
 
@@ -175,7 +197,7 @@ describe('Feed home', () => {
     expect(screen.queryByRole('heading', { name: 'Stories' })).toBeNull();
   });
 
-  it('keeps the composer above an empty Feed column and opens it from Write the first post', () => {
+  it('opens New post from Write the first post in an empty Feed column', () => {
     renderHome('noPostsInline');
     expect(screen.getByText(messages.Feed.Empty.noPostsInlineBody)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Empty.writeFirst }));
@@ -222,6 +244,20 @@ describe('Feed home', () => {
     renderHome('quickMenu');
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Quick.createReel }));
     expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+  });
+
+  it('offers Create post, Create reel and Add to your story in Quick, in that order', () => {
+    renderHome('quickMenu');
+    const list = screen.getByRole('list', { name: messages.Feed.Quick.menuLabel });
+    const names = Array.from(list.querySelectorAll('li')).map((item) => item.textContent);
+    expect(names.slice(0, 3)).toEqual([
+      messages.Feed.Quick.createPost,
+      messages.Feed.Quick.createReel,
+      messages.Feed.Quick.createStory,
+    ]);
+    fireEvent.click(within(list).getByRole('button', { name: messages.Feed.Quick.createStory }));
+    expect(useStoryUi.getState().overlay).toEqual({ kind: 'create' });
+    expect(screen.queryByRole('list', { name: messages.Feed.Quick.menuLabel })).toBeNull();
   });
 
   it('saves a post from the bookmark on its card', () => {

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
@@ -31,7 +32,7 @@ export function SyncPage() {
 
   return (
     <div className="flex max-w-[560px] min-w-0 flex-col gap-4 md:gap-6">
-      <h1 className="text-h2 font-semibold text-fg max-md:sr-only">{t('syncPanel.title')}</h1>
+      <PageIntro title={t('syncPanel.title')} icon="refresh" />
       <div className="flex enter-stagger flex-col gap-4">
         {sync === 'off' ? (
           <section

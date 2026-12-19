@@ -36,7 +36,8 @@ describe('SettingsFrame', () => {
     renderFrame(<p>Body</p>);
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings');
     // Blocked users is titled Muted and blocked (design 20B · Feed): it lists Feed mutes too.
-    expect(screen.getAllByRole('heading', { level: 1, name: 'Muted and blocked' }).length).toBe(2);
+    // One h1 for every size: phones keep it for screen readers (the top bar shows the name).
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Muted and blocked' }).length).toBe(1);
     expect(screen.getByRole('heading', { level: 2, name: 'Muted and blocked' })).toBeTruthy();
     expect(
       screen.getByText('People you muted in the feed and people you blocked. Nobody is told.'),

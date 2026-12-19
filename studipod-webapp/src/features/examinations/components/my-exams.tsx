@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { buttonVariants } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
@@ -111,20 +112,14 @@ export function MyExams() {
 
   return (
     <div className="@container/exams flex flex-1 flex-col gap-4 md:gap-6">
-      <header className="flex flex-col gap-1">
-        {/* Phones show the title in the top bar; the heading stays for screen readers. */}
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="sr-only text-h1 font-bold tracking-[-0.015em] text-fg outline-none md:not-sr-only"
-        >
-          {t('title')}
-        </h1>
-        <p className="text-body-sm text-fg-secondary md:text-body-md">
-          <span className="md:hidden">{t('subtitleShort')}</span>
-          <span className="hidden md:inline">{t('subtitle')}</span>
-        </p>
-      </header>
+      <PageIntro
+        title={t('title')}
+        description={t('subtitle')}
+        phoneDescription={t('subtitleShort')}
+        icon="book"
+        titleRef={headingRef}
+        isTitleFocusable
+      />
 
       {myExams.isPending ? <ExamsListSkeleton /> : null}
       {myExams.isError ? <ExamsError onRetry={retry} reference={reference} /> : null}

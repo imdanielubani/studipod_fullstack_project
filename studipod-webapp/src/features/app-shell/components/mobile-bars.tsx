@@ -1,6 +1,7 @@
 'use client';
 
 import { PrefetchLink } from './prefetch-link';
+import type { Route } from 'next';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -34,6 +35,9 @@ type MobileTopBarProps =
   | {
       kind: 'home';
       title: string;
+      /** Where Search goes when the page has its own (the Feed searches the Feed). */
+      searchHref?: Route;
+      searchLabel?: string;
       data: ShellData;
       onOpenAccount: () => void;
     }
@@ -113,8 +117,8 @@ export function MobileTopBar(props: MobileTopBarProps) {
       </PrefetchLink>
       <p className="ml-3 min-w-0 flex-1 truncate text-h4 font-semibold text-fg">{props.title}</p>
       <PrefetchLink
-        href={SHELL_ROUTES.search}
-        aria-label={t('MobileBar.search')}
+        href={props.searchHref ?? SHELL_ROUTES.search}
+        aria-label={props.searchLabel ?? t('MobileBar.search')}
         className={BAR_BUTTON}
       >
         <ShellIcon name="search" size={22} />

@@ -1,10 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { ShellIcon } from '@/components/ui/icon';
+import { PageIntro } from '@/components/layout/page-intro';
 import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
 import { usePhonePageHeader } from '@/features/app-shell/lib/page-header';
 
@@ -14,7 +13,6 @@ import { FEED_ROUTES } from '../../lib/feed-routes';
 import { useFeedStore } from '../../lib/feed-store';
 import { useEnsureFeedMe } from './feed-me';
 import { SuggestionsRail } from '../people/suggestions';
-import { ComposerRow } from './composer-row';
 import { FeedSkeleton } from './feed-skeleton';
 import {
   FeedColumnEmpty,
@@ -32,31 +30,22 @@ import { scrollFeedToTop } from './scroll';
 /** After Try again the sample shows the skeleton this long, then the Feed. */
 const RETRY_MS = 300;
 
-/** The phone bar: Feed with Back to Home, the tab bar, and Search (no Search on a removed post). */
+/**
+ * The phone bar. The Feed is a tab page: the app icon, Feed, Search (the Feed's own), the bell
+ * and your avatar, like every tab. A post's own page (removed, or no longer there) is pushed
+ * over it instead: its own title and Back to the Feed.
+ */
 function useFeedPhoneHeader(view: FeedPreview) {
   const t = useTranslations('Feed');
-  const tHome = useTranslations('Feed.Home');
   const isRemoved = view === 'removed';
-  // A post's own page (removed, or no longer there): its own title, back to the Feed, no Search.
   const isPostPage = isRemoved || view === 'postNotAvailable';
-  const trailing = useMemo(
-    () =>
-      isPostPage ? undefined : (
-        <Link
-          href={FEED_ROUTES.search}
-          aria-label={tHome('search')}
-          className="grid size-11 shrink-0 place-items-center rounded-full text-icon-strong transition-colors duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:bg-subtle"
-        >
-          <ShellIcon name="search" size={22} />
-        </Link>
-      ),
-    [isPostPage, tHome],
-  );
   usePhonePageHeader({
     title: isRemoved ? t('States.removedBar') : isPostPage ? t('States.postBar') : t('title'),
     backHref: isPostPage ? FEED_ROUTES.feed : SHELL_ROUTES.home,
     hasTabBar: true,
-    trailing,
+    isTabPage: !isPostPage,
+    searchHref: isPostPage ? undefined : FEED_ROUTES.search,
+    searchLabel: isPostPage ? undefined : t('Home.search'),
   });
 }
 
@@ -80,7 +69,7 @@ function WithRail({ children, hasRail }: { children: ReactNode; hasRail: boolean
  * The Feed home (design 20B · Feed, "Feed, Home" and every state in sections 1 and 5). Runs on
  * the sample posts and the in-memory Feed stores; `preview` picks a state from the design.
  * Tablet and desktop: the title and line under it, then the feed with Suggested for you
- * beside it from 1280px. Phones: the shell's bar says Feed, with Back, Search and the tab bar.
+ * beside it from 1280px. Phones: the shell's tab-page bar says Feed, with the tab bar.
  */
 /**
  * The Quick button shows over the working Feed only (design 20B, section 1): not while it
@@ -149,17 +138,14 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
       aria-labelledby="feed-title"
       className="flex flex-1 flex-col gap-4 max-md:-mt-4 max-md:pb-4 md:gap-5"
     >
-      <header className="flex flex-col gap-1 max-md:sr-only">
-        <h1
-          id="feed-title"
-          ref={titleRef}
-          tabIndex={-1}
-          className="text-h1 font-bold text-fg focus:outline-none"
-        >
-          {t('title')}
-        </h1>
-        <p className="text-body-md text-fg-secondary">{t('subtitle')}</p>
-      </header>
+      <PageIntro
+        title={t('title')}
+        titleId="feed-title"
+        titleRef={titleRef}
+        isTitleFocusable
+        description={t('subtitle')}
+        icon="feed"
+      />
       {view === 'offline' && !isRetrying ? (
         <OfflineBanner text={t('Home.offline.banner')} short={t('Home.offline.bannerShort')} />
       ) : null}
@@ -168,18 +154,8 @@ export function FeedHome({ preview = 'default' }: { preview?: FeedPreview }) {
       ) : (
         <WithRail hasRail>
           {isLoading ? <FeedSkeleton /> : null}
-          {!isLoading && view === 'error' ? (
-            <>
-              <ComposerRow onBlocked={onPostingBlocked} />
-              <FeedError onRetry={retry} />
-            </>
-          ) : null}
-          {!isLoading && view === 'noPostsInline' ? (
-            <>
-              <ComposerRow onBlocked={onPostingBlocked} />
-              <FeedColumnEmpty />
-            </>
-          ) : null}
+          {!isLoading && view === 'error' ? <FeedError onRetry={retry} /> : null}
+          {!isLoading && view === 'noPostsInline' ? <FeedColumnEmpty /> : null}
           {!isLoading && view !== 'error' && view !== 'noPostsInline' ? (
             <FeedStream
               view={view}

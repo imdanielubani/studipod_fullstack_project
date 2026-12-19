@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
+import { PageIntro } from '@/components/layout/page-intro';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/components/ui/icon';
 import { Avatar } from '@/features/app-shell/components/avatar';
@@ -64,10 +65,12 @@ export function FeedbackScreen({ sessionId }: { sessionId: string }) {
         </ol>
       </nav>
 
-      <header className="flex animate-enter flex-col gap-1">
-        <h1 className="text-h2 font-semibold text-fg">{t('title')}</h1>
-        <p className="text-body-md text-fg-secondary">{t('intro')}</p>
-      </header>
+      <PageIntro
+        title={t('title')}
+        description={t('intro')}
+        keepsDescriptionOnPhone
+        icon="sparkle"
+      />
 
       {query.isPending ? (
         <FeedbackLoading />

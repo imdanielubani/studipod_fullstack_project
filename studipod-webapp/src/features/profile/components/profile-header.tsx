@@ -31,7 +31,7 @@ const PHONE_BUTTON = 'h-[34px] px-3 text-caption font-medium';
 
 /**
  * The photo, or the initials on brand blue, inside a thin white and grey ring. With stories
- * the ring turns brand blue (grey once you've watched them all) and plays them.
+ * the ring turns blue and rose (grey once you've watched them all) and plays them.
  */
 function ProfileAvatar({ profile, className }: { profile: OwnProfile; className: string }) {
   return (

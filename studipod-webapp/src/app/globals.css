@@ -248,6 +248,8 @@
   --animate-enter: motion-enter 180ms var(--motion-ease-out) backwards;
   /* Something appearing in place (logo, success tick): a quick grow from 97%, no fade. */
   --animate-pop: motion-pop 180ms var(--motion-ease-out) backwards;
+  /* Page headings: the title, then its description, rise 8px into place. No fade. */
+  --animate-rise: motion-rise 180ms var(--motion-ease-out) backwards;
   /* No fades: content that used to fade in simply appears. */
   --animate-fade-in: none;
   /* Something dismissed in place (an invitation banner): fade and a 4px lift, faster than entering. */
@@ -428,6 +430,11 @@
 @keyframes motion-enter {
   from {
     transform: translateY(6px);
+  }
+}
+@keyframes motion-rise {
+  from {
+    transform: translateY(8px);
   }
 }
 @keyframes motion-pop {

@@ -11,7 +11,6 @@ import { useFeedStore } from '../../lib/feed-store';
 import { FEED_POSTS } from '../../lib/sample-feed';
 import type { FeedPost } from '../../lib/types';
 import { SuggestionsStrip } from '../people/suggestions';
-import { ComposerRow } from './composer-row';
 import { EndOfFeed, LoadingMore, useFeedEnd, useLiveFeedEnd } from './feed-end';
 import { NEW_POSTS, sharedThisVisit, visibleFeedPosts } from './feed-home-sample';
 import { FeedPostSlot } from './feed-post-slot';
@@ -68,9 +67,9 @@ type FeedStreamProps = {
 };
 
 /**
- * The Feed itself (design "Feed, Home"): Stories, any notice about posting, the
- * composer, then the posts (yours from this visit first), with Suggested for you after the
- * first post on tablet and phone, and "Loading more" then "You’ve seen everything" at the end.
+ * The Feed itself (design "Feed, Home"): Stories, any notice about posting, then the posts
+ * (yours from this visit first), with Suggested for you after the first post on tablet and
+ * phone, and "Loading more" then "You’ve seen everything" at the end.
  */
 export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: FeedStreamProps) {
   const t = useTranslations('Feed.Home');
@@ -137,9 +136,7 @@ export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: Fee
       {view === 'verifyEmail' || posting?.state === 'verifyEmail' ? <VerifyEmailNotice /> : null}
       {view === 'cantPost' || posting?.state === 'paused' ? (
         <PostingPausedNotice until={posting?.pausedUntil} />
-      ) : (
-        <ComposerRow onBlocked={onPostingBlocked} />
-      )}
+      ) : null}
       <h2 className="sr-only">{t('posts')}</h2>
       {posts.map((post, index) => (
         <div key={post.id} className="contents">

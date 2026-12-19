@@ -2,11 +2,6 @@
   "Home": {
     "search": "Search the Feed",
     "back": "Back to home",
-    "composer": {
-      "placeholder": "Share a photo or video with {exam} candidates",
-      "placeholderShort": "Share something with {exam}",
-      "label": "Create a post for {exam} candidates"
-    },
     "posts": "Posts",
     "newPosts": "{count, plural, one {# new post} other {# new posts}}",
     "newPostsLabel": "Show {count, plural, one {# new post} other {# new posts}}",
@@ -54,6 +49,7 @@
     "menuLabel": "Quick actions",
     "createPost": "Create post",
     "createReel": "Create reel",
+    "createStory": "Add to your story",
     "watchReels": "Watch reels",
     "suggested": "Suggested for you",
     "myProfile": "My profile"

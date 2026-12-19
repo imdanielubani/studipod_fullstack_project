@@ -55,7 +55,8 @@
     "create": {
       "label": "Create",
       "post": "Create post",
-      "reel": "Create reel"
+      "reel": "Create reel",
+      "story": "Add to your story"
     }
   }
 }

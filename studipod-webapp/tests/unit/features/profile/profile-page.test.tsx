@@ -7,6 +7,7 @@ import type * as CollectionsModule from '@/features/feed/api/collections';
 import type { CollectionsApi } from '@/features/feed/api/collections-contract';
 import { createSampleCollectionsApi } from '@/features/feed/api/sample-collections-api';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
+import { useStoryUi } from '@/features/feed/lib/story-ui-store';
 import { ProfilePage } from '@/features/profile/components/profile-page';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
 import { messages } from '@/i18n/messages';
@@ -80,6 +81,16 @@ describe('Account (your profile)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Create' })[0]!);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Create reel' }));
     expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+  });
+
+  it('adds to your story from the +, after Create post and Create reel', () => {
+    useStoryUi.setState({ overlay: null });
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Create' })[0]!);
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Create post', 'Create reel', 'Add to your story']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to your story' }));
+    expect(useStoryUi.getState().overlay).toEqual({ kind: 'create' });
   });
 
   it('switches between Posts, Saved and About', () => {
