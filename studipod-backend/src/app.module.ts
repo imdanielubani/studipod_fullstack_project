@@ -22,6 +22,9 @@ import { AdminModerationModule } from './modules/admin/moderation/admin-moderati
 import { AdminNotificationsModule } from './modules/admin/notifications/admin-notifications.module';
 import { AdminMatchingModule } from './modules/admin/matching/admin-matching.module';
 import { AdminUsersModule } from './modules/admin/users/admin-users.module';
+import { AdminAuditLogsModule } from './modules/admin/audit-logs/admin-audit-logs.module';
+import { AdminTeamModule } from './modules/admin/team/admin-team.module';
+import { AdminSupportModule } from './modules/admin/support/admin-support.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
 import { UsersModule } from './modules/users/users.module';
@@ -67,6 +70,9 @@ const MS_PER_SECOND = 1000;
     AdminModerationModule,
     AdminFeedModule,
     AdminNotificationsModule,
+    AdminAuditLogsModule,
+    AdminTeamModule,
+    AdminSupportModule,
     AuthenticationModule,
     GatewayModule,
     HealthModule,

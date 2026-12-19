@@ -28,8 +28,8 @@ export class PermissionCatalogueSync implements OnApplicationBootstrap {
 
     const role = await this.prisma.role.upsert({
       where: { key: SUPER_ADMIN_ROLE.key },
-      create: { ...SUPER_ADMIN_ROLE },
-      update: {},
+      create: { ...SUPER_ADMIN_ROLE, isSystem: true },
+      update: { isSystem: true },
     });
     const permissions = await this.prisma.permission.findMany({ select: { id: true } });
     const { count } = await this.prisma.rolePermission.createMany({

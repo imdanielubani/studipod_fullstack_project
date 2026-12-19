@@ -1,5 +1,5 @@
 import { isOverdue, screenshotType, ticketReference } from '../../support/support-tickets';
-import { describeActivity } from './activity-descriptions';
+import { ACTIVITY_ACTIONS, describeActivity } from './activity-descriptions';
 
 describe('describeActivity', () => {
   it('describes sign-ins with the place when known', () => {
@@ -96,5 +96,15 @@ describe('moderation activity', () => {
     );
     expect(describeActivity('admin.moderation.closed', null, null)).toBe('Closed a report');
     expect(describeActivity('admin.moderation.code_sent', null, null)).toBeNull();
+  });
+});
+
+describe('support activity', () => {
+  it('names the ticket', () => {
+    expect(describeActivity('admin.support.replied', { reference: 'TCK-1042' }, null)).toBe(
+      'Replied to ticket TCK-1042',
+    );
+    expect(describeActivity('admin.support.note_added', {}, null)).toBe('Added a note to a ticket');
+    expect(ACTIVITY_ACTIONS).toContain('admin.support.status_changed');
   });
 });

@@ -67,6 +67,11 @@ export const PERMISSION_CATALOGUE = [
   { key: 'content.approve', description: 'Approve or reject content' },
   { key: 'tickets.view', description: 'See support tickets' },
   { key: 'tickets.assign', description: 'Assign support tickets' },
+  {
+    key: 'tickets.reply',
+    description:
+      'Reply to candidates on support tickets, add internal notes and change a ticket’s status, priority and category',
+  },
   { key: 'helpcentre.manage', description: 'Edit help centre articles' },
   {
     key: 'notifications.view',
@@ -85,6 +90,11 @@ export const PERMISSION_CATALOGUE = [
   { key: 'billing.view', description: 'See subscriptions and payments' },
   { key: 'plans.manage', description: 'Change plans and prices' },
   { key: 'admins.view', description: 'See administrator accounts and roles' },
+  {
+    key: 'admins.manage',
+    description:
+      'Invite administrators, change their role, suspend, reactivate and remove them, and create, edit and delete roles',
+  },
   { key: 'security.view', description: 'See security settings and sign-in activity' },
   { key: 'audit.view', description: 'See the audit log' },
   { key: 'emails.view', description: 'See email templates and email branding' },
@@ -120,6 +130,7 @@ export const SENSITIVE_PERMISSION_KEYS: ReadonlySet<PermissionKey> = new Set<Per
   'billing.view',
   'plans.manage',
   'admins.view',
+  'admins.manage',
   'security.view',
   'audit.view',
   'emails.manage',

@@ -14,4 +14,5 @@ export const SUPPORT_ERROR_CODES = {
   screenshotTooLarge: 'SCREENSHOT_TOO_LARGE',
   screenshotUnsupported: 'SCREENSHOT_UNSUPPORTED_TYPE',
   screenshotNotAllowed: 'SCREENSHOT_NOT_ALLOWED',
+  ticketLocked: 'SUPPORT_TICKET_LOCKED',
 } as const;

@@ -395,6 +395,53 @@ describe('OpenAPI document', () => {
       ]),
     );
   });
+  it('documents Admin users, Roles & permissions and the Audit log behind the admin token', () => {
+    type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
+    const op = (path: string, method: 'get' | 'post' | 'patch') => {
+      const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
+      if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+      return found;
+    };
+    const routes: Array<[string, 'get' | 'post' | 'patch', string, string]> = [
+      ['admin/administrators', 'get', '200', 'Admin administrators'],
+      ['admin/administrators/invitations', 'post', '409', 'Admin administrators'],
+      ['admin/administrators/{id}', 'get', '404', 'Admin administrators'],
+      ['admin/administrators/{id}/role', 'post', '409', 'Admin administrators'],
+      ['admin/administrators/{id}/suspend', 'post', '409', 'Admin administrators'],
+      ['admin/administrators/{id}/reactivate', 'post', '409', 'Admin administrators'],
+      ['admin/administrators/{id}/remove', 'post', '409', 'Admin administrators'],
+      ['admin/administrators/{id}/invitation/resend', 'post', '200', 'Admin administrators'],
+      ['admin/administrators/{id}/invitation/revoke', 'post', '204', 'Admin administrators'],
+      ['admin/team/challenges/{challengeId}/confirm', 'post', '423', 'Admin administrators'],
+      ['admin/team/challenges/{challengeId}/resend', 'post', '429', 'Admin administrators'],
+      ['admin/roles', 'get', '200', 'Admin roles'],
+      ['admin/roles', 'post', '201', 'Admin roles'],
+      ['admin/roles/catalogue', 'get', '200', 'Admin roles'],
+      ['admin/roles/{id}', 'get', '404', 'Admin roles'],
+      ['admin/roles/{id}', 'patch', '409', 'Admin roles'],
+      ['admin/roles/{id}/delete', 'post', '409', 'Admin roles'],
+      ['admin/audit-logs', 'get', '200', 'Admin audit log'],
+      ['admin/audit-logs/filters', 'get', '200', 'Admin audit log'],
+      ['admin/audit-logs/export', 'get', '200', 'Admin audit log'],
+      ['admin/audit-logs/{id}', 'get', '404', 'Admin audit log'],
+    ];
+    for (const [path, method, status, tag] of routes) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual([tag]);
+      expect(Object.keys(documented.responses)).toEqual(
+        expect.arrayContaining([status, '401', '403']),
+      );
+      expect(JSON.stringify(documented.security)).toContain('accessToken');
+    }
+    // Accepting an invitation is public: the emailed token is the only credential.
+    for (const path of ['invitations/validate', 'invitations/accept']) {
+      expect(Object.keys(operation(path).responses)).toEqual(
+        expect.arrayContaining(['410', '429']),
+      );
+      expect((operation(path) as Op).security).toBeUndefined();
+    }
+  });
+
   it('documents admin Feed under its own tag, behind the admin token', () => {
     type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
     const op = (path: string, method: 'get' | 'post') =>

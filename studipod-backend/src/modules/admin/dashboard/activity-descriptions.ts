@@ -71,6 +71,24 @@ function groupLine(action: string, metadata: Metadata): string | null {
   return name ? `${doing} ${name}` : doing;
 }
 
+const SUPPORT_LINES: Record<string, string> = {
+  'admin.support.replied': 'Replied to ticket',
+  'admin.support.note_added': 'Added a note to ticket',
+  'admin.support.assigned': 'Assigned ticket',
+  'admin.support.unassigned': 'Unassigned ticket',
+  'admin.support.status_changed': 'Changed the status of ticket',
+  'admin.support.priority_changed': 'Changed the priority of ticket',
+  'admin.support.topic_changed': 'Changed the category of ticket',
+};
+
+/** "Replied to ticket TCK-1042". */
+function supportLine(action: string, metadata: Metadata): string | null {
+  const doing = SUPPORT_LINES[action];
+  if (!doing) return null;
+  const reference = text(metadata, 'reference');
+  return reference ? `${doing} ${reference}` : `${doing.replace(/ ticket$/, ' a ticket')}`;
+}
+
 const EMAIL_IMAGE_LINES: Record<string, string> = {
   'admin.emails.logo_updated': 'Changed the email logo',
   'admin.emails.logo_removed': 'Put back the default email logo',
@@ -181,6 +199,7 @@ export function describeActivity(
   if (booking) return booking;
   if (action.startsWith('admin.moderation.')) return moderationLine(action, metadata);
   if (action.startsWith('admin.groups.')) return groupLine(action, metadata);
+  if (action.startsWith('admin.support.')) return supportLine(action, metadata);
   return null;
 }
 
@@ -199,4 +218,5 @@ export const ACTIVITY_ACTIONS = [
   ...Object.keys(BOOKING_LINES),
   ...Object.keys(MODERATION_LINES),
   ...Object.keys(GROUP_LINES),
+  ...Object.keys(SUPPORT_LINES),
 ] as const;

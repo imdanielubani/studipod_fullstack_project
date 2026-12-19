@@ -76,4 +76,91 @@ export class SupportTicketDoc {
 
   @ApiProperty({ example: '2026-12-06T09:12:00.000Z' })
   createdAt!: string;
+
+  @ApiProperty({
+    example: true,
+    description: 'Support replied and the candidate hasn’t opened the ticket since.',
+  })
+  unread!: boolean;
+
+  @ApiProperty({
+    example: '2026-12-06T11:40:00.000Z',
+    description: 'The latest message or change.',
+  })
+  lastActivityAt!: string;
+}
+
+/** Help › Contact support › a ticket: the candidate answers support. */
+export class ReplySupportTicketDto {
+  @ApiProperty({
+    example: 'Thanks, that worked. The call starts now.',
+    maxLength: SUPPORT_RULES.messageMax,
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(SUPPORT_RULES.messageMax)
+  message!: string;
+}
+
+export class SupportThreadEntryDoc {
+  @ApiProperty({
+    example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e',
+    description: 'The first entry, the message the ticket was sent with, has the ticket’s id.',
+  })
+  id!: string;
+
+  @ApiProperty({ enum: ['candidate', 'support'], example: 'support' })
+  from!: 'candidate' | 'support';
+
+  @ApiProperty({
+    example: 'Grace Hopper',
+    description: 'The candidate’s full name, or the support agent’s display name.',
+  })
+  authorName!: string;
+
+  @ApiProperty({ example: 'Please refresh the page and allow camera access, then join again.' })
+  body!: string;
+
+  @ApiProperty({
+    example: false,
+    description: 'Read it from GET /support/tickets/{id}/messages/{messageId}/screenshot.',
+  })
+  hasScreenshot!: boolean;
+
+  @ApiProperty({ example: '2026-12-06T10:02:00.000Z' })
+  createdAt!: string;
+}
+
+export class SupportTicketDetailDoc extends SupportTicketDoc {
+  @ApiProperty({ type: String, nullable: true, example: null })
+  relatedSession!: string | null;
+
+  @ApiProperty({
+    example: true,
+    description: 'False once a resolved or closed ticket is past its 7-day reopen window.',
+  })
+  canReply!: boolean;
+
+  @ApiProperty({ example: true, description: 'False when the ticket is already closed.' })
+  canClose!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-13T11:40:00.000Z',
+    description: 'Resolved or closed and still in the window: until when a reply reopens it.',
+  })
+  reopenUntil!: string | null;
+
+  @ApiProperty({
+    type: [SupportThreadEntryDoc],
+    description: 'The conversation, oldest first. Internal notes of the team never appear.',
+  })
+  thread!: SupportThreadEntryDoc[];
+}
+
+export class SupportSummaryDoc {
+  @ApiProperty({ example: 1, description: 'Tickets with a support reply not opened yet.' })
+  unread!: number;
 }

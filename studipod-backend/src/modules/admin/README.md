@@ -1,6 +1,6 @@
 # Administration
 
-**Status:** accounts, roles, permissions and the audit log exist (used by administrator authentication). Administrator management screens and endpoints are not built yet.
+**Status:** accounts, roles, permissions and the audit log exist, with Admin users, Roles & permissions and the Audit log pages (endpoints below).
 
 **Responsibility:** everything the Admin Dashboard needs that candidates must never reach. All routes are served under `/api/v1/admin/*` and require an administrator token plus a permission check (`AdminAuthGuard` + `PermissionsGuard` from the authentication module).
 
@@ -9,10 +9,51 @@
 | `administrators/` | Administrator accounts (separate from candidate accounts) with resolved access         |
 | `roles/`          | Named roles that group permissions (`super-admin` is maintained automatically)         |
 | `permissions/`    | Permission catalogue (`<area>.<action>`, matching the dashboard) and its start-up sync |
-| `audit-logs/`     | Append-only record of privileged and security-relevant actions                         |
+| `audit-logs/`     | Append-only record of privileged and security-relevant actions, and its console page   |
+| `team/`           | Admin users and Roles & permissions: module, emailed codes, guard rails                |
 | `users/`          | Users › All users: candidate list, profiles, deactivation queue and account actions    |
 | `moderation/`     | Moderation: Queue, Case, Private messages, Blocks, History and appeals (see below)     |
 | `feed/`           | Feed: posts, reels, comments, photos, posting access and Activity (see below)          |
+
+## Admin users and Roles & permissions (`administrators/`, `roles/`, `team/`)
+
+- Reading needs `admins.view`; every change needs `admins.manage` (sensitive, Super Admin by
+  default). Permissions are read from the database on every request, so a change applies from
+  the administrator's next request.
+- `GET /admin/administrators` (search, status `active|invited|suspended|no_role`, role, pages
+  of 20) and `/{id}` (roles, permissions, sessions, latest activity and `can`). Removed
+  administrators are left out.
+- Invite (`POST /admin/administrators/invitations`: name, work email on `ADMIN_EMAIL_DOMAIN`,
+  role), change role, suspend, reactivate and remove each email the administrator a 6-digit
+  code; `POST /admin/team/challenges/{id}/confirm` makes the change after every check runs
+  again (same code rules as Users). Resending (`/invitation/resend`) and withdrawing
+  (`/invitation/revoke`, deletes the invited account) need no code.
+- The invitation email (`staff.account-setup`) links to `/accept-invite?token=…` (72 hours,
+  single use, newest link only). The public `POST /admin/auth/invitations/validate` and
+  `/accept` show who it is for and set the first password (reset-password rules).
+- Suspending signs them out everywhere and they can't sign in; removing also takes their roles
+  away and hides them (inviting the same address again brings the row back). Their pending
+  team codes stop working.
+- Roles: `GET /admin/roles`, `/catalogue` (grouped by sidebar module) and `/{id}`; `POST
+/admin/roles` creates one (no code: nobody has it yet); `PATCH /admin/roles/{id}` and `POST
+/{id}/delete` (with `reassignToRoleId` when someone has it) need a code. Super Admin is
+  built in (`roles.is_system`) and read-only.
+- Guard rails: nobody changes their own access or edits a role they hold; only a Super Admin
+  gives or changes Super Admin; nobody gives a role or adds permissions they don't hold; there
+  is always an active Super Admin (checked under an advisory lock).
+- Every change writes an `admin.team.*` audit entry (`targetAdministratorId`, `name`,
+  `roleId`, `roleName`, `reason`).
+
+## Audit log (`audit-logs/`)
+
+- `GET /admin/audit-logs`, `/filters`, `/{id}` and `/export` need `audit.view`. Filters:
+  administrator, area (from the event name), outcome, days (UTC), target (`targetType` +
+  `targetId`, read from the metadata) and `q` (email entered, event name, administrator).
+- Rows carry a plain-words summary (`audit-log-views.ts`, reusing the dashboard's Activity
+  lines) and a console link to what the event was about. The detail hides any code, token,
+  password or other secret in the metadata.
+- The CSV export streams at most 10,000 rows (`X-Total-Rows`, `X-Truncated`) and is itself
+  audited (`admin.audit.exported`).
 
 ## Users (`users/`)
 

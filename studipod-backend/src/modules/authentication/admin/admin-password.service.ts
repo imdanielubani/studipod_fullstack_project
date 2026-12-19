@@ -136,13 +136,14 @@ export class AdminPasswordService {
 
   /**
    * Emails a new administrator a one-time link to set their first password.
-   * Returns the link so the command-line tool can print it locally.
+   * Returns the link so the command-line tool can print it locally. Invitations from
+   * Admin users open `/accept-invite`; the command-line tool uses the reset page.
    */
-  async issueSetupLink(administratorId: string): Promise<string> {
+  async issueSetupLink(administratorId: string, path = '/reset-password'): Promise<string> {
     const administrator = await this.prisma.administrator.findUniqueOrThrow({
       where: { id: administratorId },
     });
-    const url = await this.createLink(administrator, ADMIN_AUTH_RULES.setupLinkTtlMs);
+    const url = await this.createLink(administrator, ADMIN_AUTH_RULES.setupLinkTtlMs, path);
     await this.email.send(
       await this.emails.passwordLink(
         administrator,
@@ -192,7 +193,19 @@ export class AdminPasswordService {
     );
   }
 
-  private async createLink(administrator: Administrator, ttlMs: number): Promise<string> {
+  /** The account behind a link that still works, without using it up. */
+  async inspectLink(
+    rawToken: string,
+  ): Promise<{ readonly expiresAt: Date; readonly administrator: Administrator }> {
+    const token = await this.usableToken(rawToken);
+    return { expiresAt: token.expiresAt, administrator: token.administrator };
+  }
+
+  private async createLink(
+    administrator: Administrator,
+    ttlMs: number,
+    path = '/reset-password',
+  ): Promise<string> {
     const raw = generateOpaqueToken();
     const now = new Date();
     await this.prisma.$transaction([
@@ -209,7 +222,7 @@ export class AdminPasswordService {
         },
       }),
     ]);
-    const url = new URL('/reset-password', this.app.adminDashboardUrl);
+    const url = new URL(path, this.app.adminDashboardUrl);
     url.searchParams.set('token', raw);
     return url.toString();
   }

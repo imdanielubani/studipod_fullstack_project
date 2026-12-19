@@ -48,9 +48,20 @@ model Administrator {
   passwordChangedAt DateTime?           @map("password_changed_at") @db.Timestamptz(3)
   lastSignInAt      DateTime?           @map("last_sign_in_at") @db.Timestamptz(3)
   lastActiveAt      DateTime?           @map("last_active_at") @db.Timestamptz(3)
+  /// Who invited them from Admin users; null for accounts made with the command-line tool.
+  invitedById       String?             @map("invited_by_id") @db.Uuid
+  /// Set while the account is DISABLED by another administrator (Admin users › Suspend).
+  suspendedAt       DateTime?           @map("suspended_at") @db.Timestamptz(3)
+  suspendedReason   String?             @map("suspended_reason") @db.VarChar(1000)
+  /// Removed from Admin users: no roles, DISABLED and hidden from the list. Inviting the
+  /// same address again brings the row back with a new setup link.
+  removedAt         DateTime?           @map("removed_at") @db.Timestamptz(3)
   createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  invitedBy                Administrator?             @relation("AdministratorInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  invited                  Administrator[]            @relation("AdministratorInviter")
+  teamChallenges           AdminTeamChallenge[]
   roles                    AdministratorRole[]        @relation("AdministratorRoles")
   rolesAssigned            AdministratorRole[]        @relation("RoleAssigner")
   signInChallenges         AdminSignInChallenge[]
@@ -64,6 +75,8 @@ model Administrator {
   catalogueRequests        CatalogueRequest[]         @relation("CatalogueRequestResolver")
   catalogueImports         CatalogueImport[]
   supportTickets           SupportTicket[]            @relation("SupportTicketAssignee")
+  supportTicketMessages    SupportTicketMessage[]     @relation("SupportTicketMessageAuthor")
+  supportTicketEvents      SupportTicketEvent[]       @relation("SupportTicketEventActor")
   userActions              AdminUserActionChallenge[]
   contactReveals           AdminContactReveal[]
   deactivationsDecided     UserDeactivationRequest[]  @relation("DeactivationDecider")
@@ -105,6 +118,7 @@ model Administrator {
   groupRemovals            GroupRemoval[]
   groupReportsResolved     GroupReport[]
 
+  @@index([invitedById])
   @@map("administrators")
 }
 
@@ -114,6 +128,8 @@ model Role {
   key         String   @unique @db.VarChar(64)
   name        String   @db.VarChar(100)
   description String?  @db.VarChar(500)
+  /// Built in (Super Admin): read-only in Roles & permissions and never deleted.
+  isSystem    Boolean  @default(false) @map("is_system")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -296,6 +312,40 @@ model AuditLog {
   @@index([action, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+enum AdminTeamChallengePurpose {
+  INVITE
+  CHANGE_ROLE
+  SUSPEND
+  REACTIVATE
+  REMOVE
+  UPDATE_ROLE
+  DELETE_ROLE
+}
+
+/// A change in Admin users or Roles & permissions waiting for the code emailed to the
+/// administrator making it. Only the newest challenge per administrator works.
+model AdminTeamChallenge {
+  id                String                    @id @default(uuid(7)) @db.Uuid
+  administratorId   String                    @map("administrator_id") @db.Uuid
+  purpose           AdminTeamChallengePurpose
+  /// What to carry out once the code is right.
+  payload           Json
+  codeDigest        String                    @map("code_digest") @db.VarChar(128)
+  codeExpiresAt     DateTime                  @map("code_expires_at") @db.Timestamptz(3)
+  resendAvailableAt DateTime                  @map("resend_available_at") @db.Timestamptz(3)
+  resendCount       Int                       @default(0) @map("resend_count") @db.SmallInt
+  attemptsRemaining Int                       @map("attempts_remaining") @db.SmallInt
+  expiresAt         DateTime                  @map("expires_at") @db.Timestamptz(3)
+  consumedAt        DateTime?                 @map("consumed_at") @db.Timestamptz(3)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  administrator Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+
+  @@index([administratorId, consumedAt])
+  @@map("admin_team_challenges")
 }
 
 /// A failed sign-in the administrator flagged as "This wasn't me". Kept apart
@@ -914,15 +964,28 @@ model SupportTicket {
   assignedToId     String?               @map("assigned_to_id") @db.Uuid
   firstRespondedAt DateTime?             @map("first_responded_at") @db.Timestamptz(3)
   resolvedAt       DateTime?             @map("resolved_at") @db.Timestamptz(3)
+  closedAt         DateTime?             @map("closed_at") @db.Timestamptz(3)
+  /// The latest message or change, for ordering and "last activity".
+  lastActivityAt   DateTime              @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  /// When the candidate's unanswered message arrived; null once support has answered it.
+  waitingSince     DateTime?             @default(now()) @map("waiting_since") @db.Timestamptz(3)
+  /// The latest reply from support, for the candidate's unread dot.
+  lastAgentReplyAt DateTime?             @map("last_agent_reply_at") @db.Timestamptz(3)
+  /// When the candidate last opened the ticket.
+  candidateReadAt  DateTime?             @map("candidate_read_at") @db.Timestamptz(3)
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user       User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   assignedTo Administrator?           @relation("SupportTicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   screenshot SupportTicketScreenshot?
+  messages   SupportTicketMessage[]
+  events     SupportTicketEvent[]
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([assignedToId, status])
+  @@index([lastActivityAt])
   @@map("support_tickets")
 }
 
@@ -936,6 +999,77 @@ model SupportTicketScreenshot {
   ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@map("support_ticket_screenshots")
+}
+
+/// Who wrote a message after the first one: the candidate, support (sent to the candidate),
+/// or an internal note only administrators ever see.
+enum SupportTicketMessageKind {
+  CANDIDATE
+  AGENT
+  NOTE
+}
+
+/// The conversation after the candidate's first message (which stays on the ticket).
+model SupportTicketMessage {
+  id              String                   @id @default(uuid(7)) @db.Uuid
+  ticketId        String                   @map("ticket_id") @db.Uuid
+  kind            SupportTicketMessageKind
+  /// The administrator who wrote an AGENT reply or a NOTE; null for the candidate.
+  administratorId String?                  @map("administrator_id") @db.Uuid
+  body            String                   @db.VarChar(5000)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket        SupportTicket                   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  administrator Administrator?                  @relation("SupportTicketMessageAuthor", fields: [administratorId], references: [id], onDelete: SetNull)
+  screenshot    SupportTicketMessageScreenshot?
+
+  @@index([ticketId, createdAt])
+  @@index([administratorId])
+  @@map("support_ticket_messages")
+}
+
+/// A screenshot the candidate added to a reply. Kept in the database, never in the public bucket.
+model SupportTicketMessageScreenshot {
+  messageId   String   @id @map("message_id") @db.Uuid
+  contentType String   @map("content_type") @db.VarChar(20)
+  data        Bytes
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message SupportTicketMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("support_ticket_message_screenshots")
+}
+
+enum SupportTicketEventKind {
+  ASSIGNED
+  UNASSIGNED
+  STATUS
+  PRIORITY
+  TOPIC
+  REPLIED
+  NOTE
+  CANDIDATE_REPLIED
+  REOPENED
+  CLOSED_BY_CANDIDATE
+}
+
+/// The ticket's history, shown on the admin ticket page.
+model SupportTicketEvent {
+  id              String                 @id @default(uuid(7)) @db.Uuid
+  ticketId        String                 @map("ticket_id") @db.Uuid
+  kind            SupportTicketEventKind
+  /// The administrator who made the change; null when the candidate did.
+  administratorId String?                @map("administrator_id") @db.Uuid
+  fromValue       String?                @map("from_value") @db.VarChar(120)
+  toValue         String?                @map("to_value") @db.VarChar(120)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket        SupportTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  administrator Administrator? @relation("SupportTicketEventActor", fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@index([administratorId])
+  @@map("support_ticket_events")
 }
 
 // -----------------------------------------------------------------------------

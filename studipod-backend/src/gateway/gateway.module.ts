@@ -89,6 +89,7 @@ import { SessionsController } from './sessions/sessions.controller';
 import { SessionRoomController } from './sessions/session-room.controller';
 import { SessionRoomService } from './sessions/session-room.service';
 import { SessionsService } from './sessions/sessions.service';
+import { SupportScreenshotsService } from './support/support-screenshots.service';
 import { SupportTicketsService } from './support/support-tickets.service';
 import { SupportContactController } from './support/support-contact.controller';
 import { SupportController } from './support/support.controller';
@@ -154,6 +155,7 @@ import { SupportController } from './support/support.controller';
     OnboardingPhotoService,
     CandidateExamsService,
     SupportTicketsService,
+    SupportScreenshotsService,
     AccountDeactivationService,
     AccountDetailsService,
     AccountPasswordCheck,

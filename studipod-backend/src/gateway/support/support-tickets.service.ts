@@ -1,60 +1,41 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
-import { ApiException, COMMON_ERROR_CODES } from '../../common/exceptions/api.exception';
+import { Injectable } from '@nestjs/common';
+import { ApiException } from '../../common/exceptions/api.exception';
 import { PrismaService } from '../../database/prisma.service';
-import { Prisma, type SupportTicket } from '../../database/prisma/generated/client';
-import { readUploadedFile } from '../../modules/file-storage/read-uploaded-file';
 import {
-  SCREENSHOT_RULES,
-  screenshotType,
-  STATUS_FROM_DB,
-  TOPIC_FROM_DB,
-  TOPIC_TO_DB,
-  type SupportStatus,
-  type SupportTopic,
-} from '../../modules/support/support-tickets';
+  SupportTicketEventKind,
+  SupportTicketMessageKind,
+  SupportTicketStatus,
+} from '../../database/prisma/generated/client';
+import { isUuid } from '../../modules/authentication/admin/account/uuid';
+import { candidateCanReply, TOPIC_TO_DB } from '../../modules/support/support-tickets';
 import type { CreateSupportTicketDto } from './dto/support.dto';
-import { SCREENSHOT_FIELD, SUPPORT_ERROR_CODES, SUPPORT_RULES } from './support.constants';
+import { SUPPORT_RULES } from './support.constants';
 import { SUPPORT_DOC_ERRORS as E } from './support.docs';
+import {
+  CANDIDATE_THREAD_SELECT,
+  CANDIDATE_TICKET_SELECT,
+  ticketDetailView,
+  ticketView,
+  type SupportTicketDetailView,
+  type SupportTicketView,
+} from './support-views';
 
-export interface SupportTicketView {
-  readonly id: string;
-  readonly number: number;
-  readonly topic: SupportTopic;
-  readonly subject: string;
-  readonly status: SupportStatus;
-  readonly hasScreenshot: boolean;
-  readonly createdAt: string;
-}
+export type { SupportTicketDetailView, SupportTicketView } from './support-views';
 
 const fromDoc = (error: { status: number; code: string; message: string }) =>
   new ApiException({ status: error.status, code: error.code, message: error.message });
 
-const notFound = () => fromDoc(E.notFound);
+export const supportNotFound = (): ApiException => fromDoc(E.notFound);
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FINISHED: readonly SupportTicketStatus[] = [
+  SupportTicketStatus.RESOLVED,
+  SupportTicketStatus.CLOSED,
+];
 
-const screenshotMissing = () =>
-  new ApiException({
-    status: HttpStatus.BAD_REQUEST,
-    code: COMMON_ERROR_CODES.validationFailed,
-    message: 'Send one image file in the "screenshot" field of a multipart/form-data request.',
-    details: [{ field: SCREENSHOT_FIELD, issue: 'isRequired' }],
-  });
-
-function view(ticket: SupportTicket, hasScreenshot: boolean): SupportTicketView {
-  return {
-    id: ticket.id,
-    number: ticket.number,
-    topic: TOPIC_FROM_DB[ticket.topic],
-    subject: ticket.subject,
-    status: STATUS_FROM_DB[ticket.status],
-    hasScreenshot,
-    createdAt: ticket.createdAt.toISOString(),
-  };
-}
-
-/** Tickets a candidate sends from Help › Contact support. */
+/**
+ * Tickets a candidate sends from Help › Contact support, and the conversation with the
+ * support team that follows. Internal notes of the team are never read here.
+ */
 @Injectable()
 export class SupportTicketsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -73,8 +54,9 @@ export class SupportTicketsService {
         relatedSession: input.relatedSession ? input.relatedSession : null,
         deviceDetails: input.includeDeviceDetails && userAgent ? userAgent.slice(0, 512) : null,
       },
+      select: CANDIDATE_TICKET_SELECT,
     });
-    return view(ticket, false);
+    return ticketView(ticket, false);
   }
 
   async list(userId: string): Promise<SupportTicketView[]> {
@@ -82,51 +64,130 @@ export class SupportTicketsService {
       where: { userId },
       orderBy: { createdAt: 'desc' },
       take: SUPPORT_RULES.listLimit,
-      include: { screenshot: { select: { ticketId: true } } },
+      select: CANDIDATE_TICKET_SELECT,
     });
-    return tickets.map((ticket) => view(ticket, ticket.screenshot !== null));
+    return tickets.map((ticket) => ticketView(ticket, ticket.screenshot !== null));
+  }
+
+  /** How many tickets have a support reply the candidate hasn't opened. */
+  async summary(userId: string): Promise<{ unread: number }> {
+    const fields = this.prisma.supportTicket.fields;
+    const unread = await this.prisma.supportTicket.count({
+      where: {
+        userId,
+        lastAgentReplyAt: { not: null },
+        OR: [{ candidateReadAt: null }, { lastAgentReplyAt: { gt: fields.candidateReadAt } }],
+      },
+    });
+    return { unread };
+  }
+
+  /** The ticket and its conversation. Opening it marks support's replies read. */
+  async detail(
+    userId: string,
+    ticketId: string,
+    now = new Date(),
+  ): Promise<SupportTicketDetailView> {
+    const ticket = await this.findOwn(userId, ticketId);
+    const isUnread =
+      ticket.lastAgentReplyAt !== null &&
+      (ticket.candidateReadAt === null || ticket.lastAgentReplyAt > ticket.candidateReadAt);
+    if (isUnread) {
+      await this.prisma.supportTicket.update({
+        where: { id: ticket.id },
+        data: { candidateReadAt: now },
+        select: { id: true },
+      });
+    }
+    return ticketDetailView(
+      { ...ticket, candidateReadAt: isUnread ? now : ticket.candidateReadAt },
+      ticket.screenshot !== null,
+      ticket.candidateName,
+      ticket.messages,
+      now,
+    );
   }
 
   /**
-   * Adds the optional screenshot, once, within 15 minutes of sending. Kept in the
-   * database rather than the public bucket, as it may show private details.
+   * The candidate answers. The ticket goes back to support (open); a resolved or closed
+   * ticket reopens if it was finished less than 7 days ago, otherwise it stays locked.
    */
-  async attachScreenshot(
+  async reply(
     userId: string,
     ticketId: string,
-    request: FastifyRequest,
+    message: string,
     now = new Date(),
-  ): Promise<SupportTicketView> {
-    if (!UUID.test(ticketId)) throw notFound();
-    const ticket = await this.prisma.supportTicket.findFirst({ where: { id: ticketId, userId } });
-    if (!ticket) throw notFound();
-    if (now.getTime() - ticket.createdAt.getTime() > SCREENSHOT_RULES.attachWindowMs) {
-      throw fromDoc(E.screenshotNotAllowed);
-    }
-
-    const upload = await readUploadedFile(request, SCREENSHOT_FIELD, SCREENSHOT_RULES.maxBytes);
-    if (upload.kind === 'too-large') {
-      throw new ApiException({
-        status: E.screenshotTooLarge.status,
-        code: SUPPORT_ERROR_CODES.screenshotTooLarge,
-        message: E.screenshotTooLarge.message,
-        meta: { maxBytes: SCREENSHOT_RULES.maxBytes },
+  ): Promise<SupportTicketDetailView> {
+    const ticket = await this.findOwn(userId, ticketId);
+    if (!candidateCanReply(ticket, now)) throw fromDoc(E.ticketLocked);
+    const reopening = FINISHED.includes(ticket.status);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.supportTicketMessage.create({
+        data: { ticketId: ticket.id, kind: SupportTicketMessageKind.CANDIDATE, body: message },
       });
-    }
-    if (upload.kind === 'missing') throw screenshotMissing();
-    const contentType = screenshotType(upload.body);
-    if (!contentType) throw fromDoc(E.screenshotUnsupported);
-
-    try {
-      await this.prisma.supportTicketScreenshot.create({
-        data: { ticketId: ticket.id, contentType, data: new Uint8Array(upload.body) },
+      await tx.supportTicketEvent.create({
+        data: reopening
+          ? { ticketId: ticket.id, kind: SupportTicketEventKind.REOPENED, fromValue: ticket.status }
+          : { ticketId: ticket.id, kind: SupportTicketEventKind.CANDIDATE_REPLIED },
       });
-    } catch (error: unknown) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw fromDoc(E.screenshotNotAllowed);
-      }
-      throw error;
+      await tx.supportTicket.update({
+        where: { id: ticket.id },
+        data: {
+          status: SupportTicketStatus.OPEN,
+          ...(reopening ? { resolvedAt: null, closedAt: null } : {}),
+          // Still waiting on an earlier message: the wait started then.
+          ...(ticket.status === SupportTicketStatus.OPEN ? {} : { waitingSince: now }),
+          lastActivityAt: now,
+          candidateReadAt: now,
+        },
+      });
+    });
+    return this.detail(userId, ticket.id, now);
+  }
+
+  /** The candidate closes their own ticket. Closing a closed ticket changes nothing. */
+  async close(
+    userId: string,
+    ticketId: string,
+    now = new Date(),
+  ): Promise<SupportTicketDetailView> {
+    const ticket = await this.findOwn(userId, ticketId);
+    if (ticket.status !== SupportTicketStatus.CLOSED) {
+      await this.prisma.$transaction([
+        this.prisma.supportTicket.update({
+          where: { id: ticket.id },
+          data: {
+            status: SupportTicketStatus.CLOSED,
+            closedAt: now,
+            waitingSince: null,
+            lastActivityAt: now,
+          },
+        }),
+        this.prisma.supportTicketEvent.create({
+          data: {
+            ticketId: ticket.id,
+            kind: SupportTicketEventKind.CLOSED_BY_CANDIDATE,
+            fromValue: ticket.status,
+            toValue: SupportTicketStatus.CLOSED,
+          },
+        }),
+      ]);
     }
-    return view(ticket, true);
+    return this.detail(userId, ticket.id, now);
+  }
+
+  private async findOwn(userId: string, ticketId: string) {
+    if (!isUuid(ticketId)) throw supportNotFound();
+    const ticket = await this.prisma.supportTicket.findFirst({
+      where: { id: ticketId, userId },
+      select: {
+        ...CANDIDATE_TICKET_SELECT,
+        user: { select: { firstName: true, lastName: true } },
+        messages: CANDIDATE_THREAD_SELECT,
+      },
+    });
+    if (!ticket) throw supportNotFound();
+    const candidateName = `${ticket.user.firstName} ${ticket.user.lastName}`.trim();
+    return { ...ticket, candidateName };
   }
 }

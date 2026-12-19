@@ -5,6 +5,7 @@ import { FEED_EMAIL_TEMPLATES } from './feed-email-templates';
 import { NOTIFICATION_EMAIL_TEMPLATES } from './notification-email-templates';
 import { SCHEDULED_EMAIL_TEMPLATES } from './scheduled-email-templates';
 import { STAFF_TEMPLATES } from './staff-templates';
+import { SUPPORT_EMAIL_TEMPLATES } from './support-email-templates';
 import {
   FIELD_LIMITS,
   type Copy,
@@ -20,6 +21,7 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...SCHEDULED_EMAIL_TEMPLATES,
   ...EVENT_EMAIL_TEMPLATES,
   ...FEED_EMAIL_TEMPLATES,
+  ...SUPPORT_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -79,6 +81,7 @@ export type EmailTemplateKey =
   | 'candidate.feed-pause-changed'
   | 'candidate.feed-posting-restored'
   | 'candidate.feed-collection-removed'
+  | 'candidate.support-reply'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

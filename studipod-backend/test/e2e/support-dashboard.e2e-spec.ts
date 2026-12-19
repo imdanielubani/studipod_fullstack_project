@@ -303,7 +303,7 @@ describe('OpenAPI document', () => {
   type Op = { tags?: string[]; responses: Record<string, unknown>; security?: unknown };
   it('documents Support and the Admin dashboard', () => {
     const document = SwaggerModule.createDocument(t.app, new DocumentBuilder().build());
-    const op = (path: string, method: 'get' | 'post' | 'put'): Op => {
+    const op = (path: string, method: 'get' | 'post' | 'put' | 'patch'): Op => {
       const found = (document.paths[`/api/v1/${path}`] as Record<string, Op> | undefined)?.[method];
       if (!found) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
       return found;
@@ -312,6 +312,12 @@ describe('OpenAPI document', () => {
       ['support/tickets', 'post', '201'],
       ['support/tickets', 'get', '200'],
       ['support/tickets/{id}/screenshot', 'put', '200'],
+      ['support/tickets/summary', 'get', '200'],
+      ['support/tickets/{id}', 'get', '200'],
+      ['support/tickets/{id}/replies', 'post', '201'],
+      ['support/tickets/{id}/close', 'post', '200'],
+      ['support/tickets/{id}/messages/{messageId}/screenshot', 'put', '200'],
+      ['support/tickets/{id}/messages/{messageId}/screenshot', 'get', '200'],
     ] as const) {
       const documented = op(path, method);
       expect(documented.tags).toEqual(['Support']);
@@ -322,5 +328,25 @@ describe('OpenAPI document', () => {
     expect(dashboard.tags).toEqual(['Admin dashboard']);
     expect(Object.keys(dashboard.responses)).toEqual(expect.arrayContaining(['200', '401', '403']));
     expect(document.components?.schemas).toHaveProperty('DashboardDoc');
+    for (const [path, method] of [
+      ['admin/support/summary', 'get'],
+      ['admin/support/agents', 'get'],
+      ['admin/support/tickets', 'get'],
+      ['admin/support/tickets/{id}', 'get'],
+      ['admin/support/tickets/{id}', 'patch'],
+      ['admin/support/tickets/{id}/messages/{messageId}/screenshot', 'get'],
+      ['admin/support/tickets/{id}/replies', 'post'],
+      ['admin/support/tickets/{id}/notes', 'post'],
+      ['admin/support/tickets/{id}/assign', 'post'],
+    ] as const) {
+      const documented = op(path, method);
+      expect(documented.tags).toEqual(['Admin support']);
+      expect(Object.keys(documented.responses)).toEqual(
+        expect.arrayContaining(['200', '401', '403']),
+      );
+      expect(JSON.stringify(documented.security)).toContain('accessToken');
+    }
+    expect(document.components?.schemas).toHaveProperty('AdminTicketDetailDoc');
+    expect(document.components?.schemas).toHaveProperty('SupportTicketDetailDoc');
   });
 });

@@ -61,7 +61,32 @@ export const STATUS_FROM_DB: Record<SupportTicketStatus, SupportStatus> = {
   CLOSED: 'closed',
 };
 
+export const STATUS_TO_DB: Record<SupportStatus, SupportTicketStatus> = {
+  open: SupportTicketStatus.OPEN,
+  'awaiting-candidate': SupportTicketStatus.AWAITING_CANDIDATE,
+  resolved: SupportTicketStatus.RESOLVED,
+  closed: SupportTicketStatus.CLOSED,
+};
+
+export const PRIORITY_TO_DB: Record<SupportPriority, SupportTicketPriority> = {
+  urgent: SupportTicketPriority.URGENT,
+  high: SupportTicketPriority.HIGH,
+  normal: SupportTicketPriority.NORMAL,
+  low: SupportTicketPriority.LOW,
+};
+
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Conversation rules shared by the webapp gateway and the admin dashboard. */
+export const SUPPORT_THREAD_RULES = {
+  /** A resolved or closed ticket reopens if the candidate replies within 7 days. */
+  reopenWindowMs: 7 * DAY_MS,
+  /** Most unresolved tickets one support agent should hold (shown, not enforced). */
+  agentCapacity: 8,
+  /** Longest reply or internal note from support. */
+  agentMessageMax: 5000,
+} as const;
 
 /** How soon support should first reply, by priority (agreed support targets). */
 export const REPLY_TARGET_MS: Record<SupportTicketPriority, number> = {
@@ -116,4 +141,53 @@ export function screenshotType(body: Buffer): 'image/png' | 'image/jpeg' | null 
     return 'image/jpeg';
   }
   return null;
+}
+
+interface TicketTimes {
+  status: SupportTicketStatus;
+  resolvedAt: Date | null;
+  closedAt: Date | null;
+}
+
+/**
+ * The last moment a candidate's reply reopens a resolved or closed ticket; null while
+ * the ticket is still being worked on.
+ */
+export function reopenUntil(ticket: TicketTimes): Date | null {
+  const since =
+    ticket.status === SupportTicketStatus.RESOLVED
+      ? ticket.resolvedAt
+      : ticket.status === SupportTicketStatus.CLOSED
+        ? (ticket.closedAt ?? ticket.resolvedAt)
+        : null;
+  return since ? new Date(since.getTime() + SUPPORT_THREAD_RULES.reopenWindowMs) : null;
+}
+
+/** Whether the candidate can still write on the ticket (reopening it if it was finished). */
+export function candidateCanReply(ticket: TicketTimes, now: Date): boolean {
+  if (UNRESOLVED_STATUSES.includes(ticket.status)) return true;
+  const until = reopenUntil(ticket);
+  return until !== null && now.getTime() <= until.getTime();
+}
+
+/** Support replied after the candidate last opened the ticket. */
+export function hasUnreadReply(ticket: {
+  lastAgentReplyAt: Date | null;
+  candidateReadAt: Date | null;
+}): boolean {
+  if (!ticket.lastAgentReplyAt) return false;
+  return !ticket.candidateReadAt || ticket.lastAgentReplyAt > ticket.candidateReadAt;
+}
+
+/**
+ * How a support agent is named to candidates and on tickets: their display name, else
+ * their full name. Never their email or anything else about them.
+ */
+export function agentName(
+  administrator: { displayName: string | null; firstName: string; lastName: string } | null,
+): string {
+  if (!administrator) return 'StudiPod Support';
+  const display = administrator.displayName?.trim();
+  if (display) return display;
+  return `${administrator.firstName} ${administrator.lastName}`.trim() || 'StudiPod Support';
 }

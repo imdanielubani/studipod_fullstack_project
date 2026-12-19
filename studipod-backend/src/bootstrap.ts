@@ -79,7 +79,8 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Idempotency-Key'],
-    exposedHeaders: ['X-Request-Id'],
+    // Content-Disposition names downloads; the audit log export says how many rows matched.
+    exposedHeaders: ['X-Request-Id', 'Content-Disposition', 'X-Total-Rows', 'X-Truncated'],
     maxAge: CORS_MAX_AGE_SECONDS,
   });
   await app.register(fastifyCookie, { secret: jwt.cookieSecret });
@@ -155,7 +156,7 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         )
         .addTag(
           'Support',
-          'Webapp Help › Contact support: send a ticket (with an optional screenshot) and list your own tickets. Tickets appear on the admin dashboard. Needs the candidate access token.',
+          'Webapp Help › Contact support: send a ticket (with an optional screenshot), list your own tickets, read the conversation with support, reply (with an optional screenshot; a resolved or closed ticket reopens within 7 days) and close a ticket. Internal notes of the team never appear. Needs the candidate access token.',
         )
         .addTag(
           'Account deactivation',
@@ -206,6 +207,10 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
           'Webapp Groups: study groups for an exam. My groups, Discover (open groups for My exams), creating (Plus plan and a confirmed email, admin of up to 10), editing, deleting, joining and leaving, invitations to partners, roles (admin `owner`, moderator, member), removing members and handing a group on. Each group has one chat in Messages. Needs the candidate access token.',
         )
         .addTag(
+          'Admin support',
+          'Sidebar › Support: tickets candidates send from Help › Contact support, the conversation, internal notes, assignment, status, priority and category, and the support agents. Reading needs tickets.view; replies, notes and changes need tickets.reply; assigning needs tickets.assign. Every change is audited. Replies reach the candidate in-app and by email; notes never do.',
+        )
+        .addTag(
           'Admin groups',
           'Sidebar › Groups: every study group with its group admin, members, reports and history (message contents are never returned). Reading needs groups.view. Suspend, restore, delete, removing a member and changing the group admin need groups.manage and a reason, and are audited. Members are told when a group is suspended or restored.',
         )
@@ -228,6 +233,18 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         .addTag(
           'Admin notifications',
           'Sidebar › Settings › Notifications: push and in-app wording with fields and length limits, turning a message off or on (safety notices are always on), test emails, the Delivery log (30 days, sending again after a failure), the Reminder rules and Announcements to every candidate. Reading needs notifications.view; changes need notifications.manage and are audited with a reason; announcements need notifications.announce and an emailed code.',
+        )
+        .addTag(
+          'Admin administrators',
+          'Admin & Security › Admin users: administrator accounts, invitations (72-hour links to /accept-invite), role changes, suspension, reactivation and removal. Reading needs admins.view; changes need admins.manage and an emailed code. Nobody changes their own access, only a Super Admin gives or changes Super Admin, nobody gives permissions they lack, and there is always an active Super Admin. Every change is audited.',
+        )
+        .addTag(
+          'Admin roles',
+          'Admin & Security › Roles & permissions: roles with their members and permissions, the permission catalogue grouped by module, creating, editing (with an emailed code) and deleting custom roles. Built-in roles are read-only. Changes apply from the members’ next request and are audited.',
+        )
+        .addTag(
+          'Admin audit log',
+          'Admin & Security › Audit log: every sign-in, security event and console change, newest first, with filters, a plain-words summary, a link to what it was about, the stored details (secrets hidden) and a CSV export. Needs audit.view.',
         )
         .addTag(
           'Catalogue',

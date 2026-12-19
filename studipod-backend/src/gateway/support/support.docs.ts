@@ -19,7 +19,7 @@ export const SUPPORT_DOC_ERRORS = {
     status: HttpStatus.NOT_FOUND,
     code: 'NOT_FOUND',
     message: 'This ticket doesn’t exist.',
-    when: 'No ticket of this candidate has this id.',
+    when: 'No ticket of this candidate has this id, or the message or screenshot isn’t on it.',
   },
   screenshotTooLarge: {
     status: HttpStatus.PAYLOAD_TOO_LARGE,
@@ -38,6 +38,12 @@ export const SUPPORT_DOC_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: SUPPORT_ERROR_CODES.screenshotNotAllowed,
     message: 'A screenshot can only be added once, just after sending.',
-    when: 'The ticket already has a screenshot, or was sent more than 15 minutes ago.',
+    when: 'The ticket or reply already has a screenshot, was sent more than 15 minutes ago, or the reply isn’t the candidate’s own.',
+  },
+  ticketLocked: {
+    status: HttpStatus.CONFLICT,
+    code: SUPPORT_ERROR_CODES.ticketLocked,
+    message: 'This ticket was closed more than 7 days ago. Send a new ticket instead.',
+    when: 'Replying to a resolved or closed ticket more than 7 days after it was resolved or closed.',
   },
 } as const satisfies Record<string, DocumentedError>;
