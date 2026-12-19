@@ -25,13 +25,13 @@ import {
 } from '../lib/calendar-events';
 import { rangeLabels, stepDate } from '../lib/calendar-nav';
 import { useCalendarStore } from '../lib/calendar-store';
+import { useGoogleSync } from '../lib/use-google-sync';
 import {
   CALENDAR_ROUTES,
   CALENDAR_VIEWS,
   DEFAULT_VIEW,
   EXAM_DAYS,
   EXAM_NAME,
-  googleBusy,
   initialDateFor,
   type CalendarPreview,
   type CalendarView,
@@ -195,7 +195,7 @@ function WideCalendar({
   onOpenSettings,
 }: CalendarViewProps) {
   const t = useTranslations('Calendar');
-  const syncStatus = useCalendarStore((state) => state.sync);
+  const syncStatus = useGoogleSync().status;
   const isExamMonth = view === 'month' && isSameMonth(date, FIRST_EXAM_DAY);
   // Connected: the sync settings. Off, or stopped: connect (again).
   const onSync = syncStatus === 'connected' ? onOpenSettings : onConnect;
@@ -384,9 +384,6 @@ function CalendarBody({
   onOpenDay: (date: IsoDate) => void;
 }) {
   const showSecondTimezone = useCalendarStore((state) => state.showSecondTimezone);
-  const syncStatus = useCalendarStore((state) => state.sync);
-  const blocksBusy = useCalendarStore((state) => state.settings.blockBusy);
-  const busy = syncStatus === 'connected' && blocksBusy ? googleBusy() : [];
 
   if (loadState === 'loading') return <CalendarLoadingBody />;
   if (loadState === 'error') return <CalendarError onRetry={onRetry} />;
@@ -409,7 +406,6 @@ function CalendarBody({
     <TimeGrid
       days={days}
       events={events}
-      busy={busy}
       layout={view === 'week' ? WEEK_LAYOUT : DAY_LAYOUT}
       variant={view}
       showSecondTimezone={showSecondTimezone}

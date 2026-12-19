@@ -18,7 +18,10 @@ import {
   type IsoDate,
 } from '../lib/calendar-dates';
 import type { CalendarEvent } from '../lib/calendar-events';
+import { useSyncedLine } from '@/features/settings/components/calendars/calendar-connections';
+
 import { useCalendarStore } from '../lib/calendar-store';
+import { useGoogleSync } from '../lib/use-google-sync';
 import { EXAM_DAYS, EXAM_NAME, HOME_TIMEZONE, SECOND_TIMEZONE } from '../lib/sample-calendar';
 import { CALENDAR_CARD, CARD_TITLE, EventStatusBadge, ExamBadge } from './calendar-bits';
 
@@ -128,8 +131,9 @@ function whenOf(date: IsoDate, time: string, t: ComingUpTranslate): string {
 }
 
 /**
- * Google Calendar sync. Off: "Never miss a session" with Connect. Connected: the green
- * status with Settings. Stopped: the red status with Reconnect.
+ * Google Calendar sync, from the real connection. Off: "Never miss a session" with Connect
+ * ("Not available yet" while StudiPod can't connect it). Connected: the green status, when
+ * it last synced, and Settings. Stopped: the red status with Reconnect.
  */
 export function SyncCard({
   onConnect,
@@ -139,7 +143,9 @@ export function SyncCard({
   onOpenSettings: () => void;
 }) {
   const t = useTranslations('Calendar.syncCard');
-  const sync = useCalendarStore((state) => state.sync);
+  const google = useGoogleSync();
+  const syncedLine = useSyncedLine();
+  const sync = google.status;
 
   if (sync === 'off') {
     return (
@@ -151,9 +157,13 @@ export function SyncCard({
           {t('promoTitle')}
         </h2>
         <p className="text-body-sm text-fg-secondary">{t('promoBody')}</p>
-        <Button variant="secondary" size="sm" fullWidth onClick={onConnect} className="h-9">
-          {t('connect')}
-        </Button>
+        {google.isAvailable ? (
+          <Button variant="secondary" size="sm" fullWidth onClick={onConnect} className="h-9">
+            {t('connect')}
+          </Button>
+        ) : (
+          <p className="text-body-sm font-medium text-fg-secondary">{t('unavailable')}</p>
+        )}
       </section>
     );
   }
@@ -162,7 +172,7 @@ export function SyncCard({
   return (
     <section
       aria-labelledby="calendar-sync"
-      className={cn(SIDE_CARD, 'animate-fade-in', isStopped && 'border-danger-subtle')}
+      className={cn(SIDE_CARD, 'animate-enter', isStopped && 'border-danger-subtle')}
     >
       <h2 id="calendar-sync" className={CARD_TITLE}>
         {t('title')}
@@ -191,7 +201,11 @@ export function SyncCard({
               </button>
             </span>
           ) : (
-            <span className="text-caption text-success-fg">{t('connected')}</span>
+            <span className="text-caption text-success-fg">
+              {google.connection?.status === 'connected'
+                ? syncedLine(google.connection)
+                : t('connected')}
+            </span>
           )}
         </span>
         {isStopped ? null : (

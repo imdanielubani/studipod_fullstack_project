@@ -15,21 +15,9 @@ import { cn } from '@/lib/utilities/cn';
 import { formatClock, formatClockMinutes } from '@/lib/utilities/clock';
 
 import { nowMinutes, today } from '../lib/calendar-clock';
-import {
-  dayOfMonth,
-  shortDate,
-  shortWeekday,
-  toClock,
-  toMinutes,
-  type IsoDate,
-} from '../lib/calendar-dates';
+import { dayOfMonth, shortDate, shortWeekday, toClock, type IsoDate } from '../lib/calendar-dates';
 import { eventsOn, isUpcoming, type CalendarEvent } from '../lib/calendar-events';
-import {
-  CALENDAR_ROUTES,
-  EXAM_DAYS,
-  SECOND_TIMEZONE,
-  type BusyBlock,
-} from '../lib/sample-calendar';
+import { CALENDAR_ROUTES, EXAM_DAYS, SECOND_TIMEZONE } from '../lib/sample-calendar';
 import { eventBlockClass, EventTitle, useEventLabel } from './calendar-bits';
 
 export type TimeGridLayout = {
@@ -45,7 +33,6 @@ export const DAY_LAYOUT: TimeGridLayout = { startHour: 8, endHour: 23, hourHeigh
 type TimeGridProps = {
   days: readonly IsoDate[];
   events: readonly CalendarEvent[];
-  busy: readonly BusyBlock[];
   layout: TimeGridLayout;
   variant: 'week' | 'day';
   showSecondTimezone: boolean;
@@ -57,13 +44,12 @@ type TimeGridProps = {
 
 /**
  * Week and Day views: hours down the side, a column per day, sessions placed by their start
- * and end. Today's column is tinted and carries the red "now" line; Google busy times sit
- * behind as dashed blocks. With a second timezone, its hours run down the left in blue.
+ * and end. Today's column is tinted and carries the red "now" line. With a second timezone,
+ * its hours run down the left in blue.
  */
 export function TimeGrid({
   days,
   events,
-  busy,
   layout,
   variant,
   showSecondTimezone,
@@ -123,7 +109,6 @@ export function TimeGrid({
                 key={date}
                 date={date}
                 events={eventsOn(events, date)}
-                busy={busy.filter((block) => block.date === date)}
                 layout={layout}
                 variant={variant}
                 selectedId={selectedId}
@@ -197,7 +182,6 @@ function DayHeading({ date }: { date: IsoDate }) {
 type DayColumnProps = {
   date: IsoDate;
   events: readonly CalendarEvent[];
-  busy: readonly BusyBlock[];
   layout: TimeGridLayout;
   variant: 'week' | 'day';
   selectedId: string | null;
@@ -231,8 +215,7 @@ function lanesOf(events: readonly CalendarEvent[]): Map<string, { lane: number; 
   return result;
 }
 
-function DayColumn({ date, events, busy, layout, variant, selectedId, onSelect }: DayColumnProps) {
-  const t = useTranslations('Calendar');
+function DayColumn({ date, events, layout, variant, selectedId, onSelect }: DayColumnProps) {
   const isToday = date === today();
   const isDay = variant === 'day';
   const lanes = lanesOf(events);
@@ -252,22 +235,6 @@ function DayColumn({ date, events, busy, layout, variant, selectedId, onSelect }
       )}
     >
       {slots.ghost}
-      {busy.map((block) => (
-        <div
-          key={block.id}
-          role="img"
-          aria-label={t('grid.busyLabel', {
-            start: formatClock(block.start),
-            end: formatClock(block.end),
-          })}
-          className="absolute inset-x-1 z-0 overflow-hidden rounded-md border border-dashed border-line-strong bg-subtle px-2 py-1 text-caption text-fg-secondary"
-          style={positionOf(toMinutes(block.start), toMinutes(block.end), layout)}
-        >
-          <span className="block truncate font-medium">{t('grid.busy')}</span>
-          <span className="block truncate text-fg-tertiary">{t('grid.fromGoogle')}</span>
-        </div>
-      ))}
-
       {events.map((event) => {
         const place = lanes.get(event.id) ?? { lane: 0, lanes: 1 };
         const width = 100 / place.lanes;
@@ -425,8 +392,8 @@ const SLOT_MINUTES = 30;
 
 /**
  * Empty space on a day from tomorrow on is a free slot: hovering shows "+ 7:00 PM" at the half
- * hour under the pointer and a click opens New session on that day and time. Sessions and
- * busy blocks keep their own clicks. (Keyboard users have New session in Sessions.)
+ * hour under the pointer and a click opens New session on that day and time. Sessions keep
+ * their own clicks. (Keyboard users have New session in Sessions.)
  */
 function useSlotPicker(date: IsoDate, layout: TimeGridLayout) {
   const t = useTranslations('Calendar.grid');

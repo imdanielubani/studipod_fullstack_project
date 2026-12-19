@@ -2,10 +2,14 @@ import type { Candidate } from '@/features/authentication/api/contract';
 import { ApiError } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
 
+import { visibleSignInProviders } from '../../lib/sign-in-rows';
 import {
   ACCOUNT_ERROR_CODES as CODES,
+  CALENDAR_PROVIDERS,
   type Account,
   type AccountApi,
+  type CalendarConnection,
+  type CalendarProvider,
   type DataExport,
   type DeviceSession,
   type LinkedAccount,
@@ -23,6 +27,9 @@ import {
  *
  * Two-step verification (sample): any 6-digit code works except 000000, which shows the
  * wrong-code state. The recovery codes are always the same sample set.
+ *
+ * Calendars (sample): Connect connects at once, without leaving the page, and Disconnect
+ * disconnects. Nothing is written to any calendar.
  */
 
 const SEEDED_PASSWORD = 'Password123';
@@ -171,7 +178,28 @@ export function createMockAccountApi({
     };
     return account;
   };
-  const methods = () => ({ email: account.email, hasPassword: account.hasPassword, linked });
+  const methods = () => ({
+    email: account.email,
+    hasPassword: account.hasPassword,
+    linked,
+    providers: visibleSignInProviders(linked),
+  });
+  const notConnected = (provider: CalendarProvider): CalendarConnection => ({
+    provider,
+    available: true,
+    status: 'not_connected',
+    accountEmail: null,
+    connectedAt: null,
+    lastSyncedAt: null,
+    problem: null,
+  });
+  let calendars: CalendarConnection[] = CALENDAR_PROVIDERS.map(notConnected);
+  const saveCalendar = (connection: CalendarConnection) => {
+    calendars = calendars.map((entry) =>
+      entry.provider === connection.provider ? connection : entry,
+    );
+    return connection;
+  };
   const pending = (email: string): PendingEmail => ({
     email,
     sentAt: at(0),
@@ -351,6 +379,9 @@ export function createMockAccountApi({
       await wait(popupMs);
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (linked.some((entry) => entry.provider === provider)) return methods();
+      if (linked.length > 0) {
+        throw fail(409, CODES.otherProviderLinked, 'Your account already logs in another way.');
+      }
       const [local] = account.email.split('@');
       linked = [
         ...linked,
@@ -444,6 +475,32 @@ export function createMockAccountApi({
       checkSecondFactor(proof);
       twoStep = { enabled: false, enabledAt: null, recoveryCodesLeft: 0 };
       return twoStep;
+    },
+    async calendarConnections() {
+      await wait();
+      return calendars;
+    },
+    async connectCalendar(provider) {
+      await wait();
+      const current = calendars.find((entry) => entry.provider === provider);
+      if (current?.status === 'connected') {
+        throw fail(409, CODES.calendarAlreadyConnected, 'This calendar is already connected.');
+      }
+      const [local] = account.email.split('@');
+      const connection = saveCalendar({
+        provider,
+        available: true,
+        status: 'connected',
+        accountEmail: provider === 'google' ? `${local ?? 'you'}@gmail.com` : account.email,
+        connectedAt: at(0),
+        lastSyncedAt: at(0),
+        problem: null,
+      });
+      return { kind: 'connected', connection };
+    },
+    async disconnectCalendar(provider) {
+      await wait();
+      return saveCalendar(notConnected(provider));
     },
   };
 }

@@ -8,7 +8,7 @@ import { Bone, FULL_STATE } from '@/features/app-shell/components/page-states';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 import { cn } from '@/lib/utilities/cn';
 
-import { CALENDAR_ROUTES, SAMPLE_ERROR_REFERENCE, SYNC_STOPPED_ON } from '../lib/sample-calendar';
+import { CALENDAR_ROUTES, SAMPLE_ERROR_REFERENCE } from '../lib/sample-calendar';
 import { CALENDAR_CARD } from './calendar-bits';
 
 /** Design "Calendar, loading": one bone where the calendar goes (the side cards still show). */
@@ -113,7 +113,7 @@ export function SyncStoppedBanner({ onReconnect }: { onReconnect: () => void }) 
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <p className="text-body-md font-medium text-danger-fg">{t('title')}</p>
-        <p className="text-body-sm text-fg">{t('body', { date: SYNC_STOPPED_ON })}</p>
+        <p className="text-body-sm text-fg">{t('body')}</p>
       </div>
       <Button size="md" onClick={onReconnect} className="max-md:w-full">
         {t('reconnect')}

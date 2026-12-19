@@ -28,12 +28,12 @@ import {
 } from '../lib/calendar-dates';
 import { comingUpAndRecent, eventsOn, type CalendarEvent } from '../lib/calendar-events';
 import { useCalendarStore } from '../lib/calendar-store';
+import { useGoogleSync } from '../lib/use-google-sync';
 import {
   CALENDAR_ROUTES,
   CALENDAR_VIEWS,
   EXAM_DAYS,
   EXAM_NAME,
-  googleBusy,
   type ExamDay,
 } from '../lib/sample-calendar';
 import {
@@ -80,7 +80,7 @@ export function PhoneCalendar({
   onConnect,
 }: CalendarViewProps) {
   const t = useTranslations('Calendar');
-  const syncStatus = useCalendarStore((state) => state.sync);
+  const syncStatus = useGoogleSync().status;
   const showSecondTimezone = useCalendarStore((state) => state.showSecondTimezone);
   const setShowSecondTimezone = useCalendarStore((state) => state.setShowSecondTimezone);
 
@@ -349,9 +349,6 @@ function PhoneDay({
 }: PhoneViewProps & { selectedId: string | null }) {
   const t = useTranslations('Calendar');
   const scrollRef = useRef<HTMLDivElement>(null);
-  const syncStatus = useCalendarStore((state) => state.sync);
-  const blocksBusy = useCalendarStore((state) => state.settings.blockBusy);
-  const busy = syncStatus === 'connected' && blocksBusy ? googleBusy() : [];
   const onDay = eventsOn(events, date);
 
   // Open on the part of the day that matters: now for today, else the first session.
@@ -404,7 +401,6 @@ function PhoneDay({
         <TimeGrid
           days={[date]}
           events={events}
-          busy={busy}
           layout={PHONE_DAY_LAYOUT}
           variant="day"
           showSecondTimezone={false}

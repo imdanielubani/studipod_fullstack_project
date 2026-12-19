@@ -394,10 +394,33 @@ describe('Connected accounts', () => {
     expect(screen.getByText('No password yet. Set one in Password & security.')).toBeTruthy();
   });
 
-  it('says calendars are coming soon instead of offering a connection', async () => {
+  it('shows Apple and Google until one is connected, then only that one', async () => {
     renderWithIntl(<ConnectedAccounts />);
-    expect(await screen.findAllByText('Coming soon')).toHaveLength(2);
-    expect(screen.queryByRole('link', { name: /Google Calendar/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Connect Apple' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Google' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Google connected'));
+    expect(await screen.findByRole('button', { name: 'Disconnect Google' })).toBeTruthy();
+    expect(screen.queryByText('Apple')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect Apple' })).toBeNull();
+  });
+
+  it('shows only Google to someone who logs in with Google', async () => {
+    freshAccount({ hasPassword: false });
+    renderWithIntl(<ConnectedAccounts />);
+    expect(await screen.findByText('Google')).toBeTruthy();
+    expect(screen.queryByText('Apple')).toBeNull();
+  });
+
+  it('lists Google Calendar and Outlook with Connect, never Coming soon', async () => {
+    renderWithIntl(<ConnectedAccounts />);
+    expect(await screen.findByRole('button', { name: 'Connect Google Calendar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect Microsoft Outlook' })).toBeTruthy();
+    expect(screen.queryByText('Coming soon')).toBeNull();
+    expect(
+      screen.getByText(
+        'StudiPod only adds, updates and removes your sessions. It never reads your calendar.',
+      ),
+    ).toBeTruthy();
   });
 });
 

@@ -18,11 +18,12 @@ import {
   useDisconnectProvider,
   useSignInMethods,
 } from '../../hooks/use-account';
+import { CalendarReturnToast } from '../../hooks/use-calendar-return';
 import { formatDay } from '../../lib/sample-settings';
+import { CalendarConnections } from '../calendars/calendar-connections';
 import { AsyncConfirmPopup } from '../dialogs/async-confirm-popup';
 import { useLastValue } from '../dialogs/popup';
 import {
-  Hint,
   Note,
   Pill,
   SettingRow,
@@ -69,18 +70,19 @@ export function canDisconnect(methods: SignInMethods, identityId: string): boole
 }
 
 /**
- * Connected accounts (design "Settings — connected accounts"): the ways to log in (email and
- * password, Google, Apple), read from the account. Connecting opens the same Google or Apple
- * pop-up as log in; disconnecting is offered only while another way to log in remains.
- * Calendar sync isn't built yet, so calendars say Coming soon.
+ * Connected accounts (design "Settings — connected accounts"): the ways to log in, read from
+ * the account, and the calendars sessions are added to. Log-in rows follow the API's
+ * `providers`: someone who logs in with Google sees only Google, with Apple only Apple, and
+ * an email and password account sees both until it connects one. Connecting opens the same
+ * Google or Apple pop-up as log in; disconnecting is offered only while another way to log
+ * in remains. Coming back from Google or Microsoft after connecting a calendar shows a toast.
  */
 export function ConnectedAccounts() {
-  const t = useTranslations('Settings.Connected');
-  const calendarsTitleId = useId();
   const methods = useSignInMethods();
 
   return (
     <div className="flex flex-col gap-4">
+      <CalendarReturnToast />
       {methods.isPending ? (
         <SettingsSkeleton />
       ) : methods.isError ? (
@@ -88,26 +90,7 @@ export function ConnectedAccounts() {
       ) : (
         <LogInMethods methods={methods.data} />
       )}
-
-      <SettingsCard
-        title={t('calendarsTitle')}
-        subtitle={t('calendarsSubtitle')}
-        titleId={calendarsTitleId}
-      >
-        <Rows labelledBy={calendarsTitleId}>
-          {[t('googleCalendar'), t('outlook')].map((name, index) => (
-            <Row key={name} index={index}>
-              <SettingRow
-                leading={<Badge icon="calendar" />}
-                title={name}
-                description={t('calendarSoon')}
-                action={<Pill tone="neutral">{t('comingSoon')}</Pill>}
-              />
-            </Row>
-          ))}
-        </Rows>
-        <Hint className="border-t border-line pt-3">{t('footer')}</Hint>
-      </SettingsCard>
+      <CalendarConnections />
     </div>
   );
 }
@@ -156,7 +139,9 @@ function LogInMethods({ methods }: { methods: SignInMethods }) {
               ? t('identityInUse', { provider: name })
               : code === CODES.providerAlreadyLinked
                 ? t('providerAlreadyLinked', { provider: name })
-                : t('connectFailed', { provider: name }),
+                : code === CODES.otherProviderLinked
+                  ? t('otherProviderLinked', { provider: name })
+                  : t('connectFailed', { provider: name }),
           );
         },
         onSettled: () => setConnecting(null),
@@ -242,8 +227,7 @@ function LogInMethods({ methods }: { methods: SignInMethods }) {
             description={methods.hasPassword ? methods.email : t('passwordNotSet')}
           />
         </Row>
-        {providerRow('apple', 1)}
-        {providerRow('google', 2)}
+        {methods.providers.map((provider, index) => providerRow(provider, index + 1))}
       </Rows>
       {problem ? (
         <Note tone="warning" icon="alert">

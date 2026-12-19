@@ -73,7 +73,44 @@ export type SignInMethods = {
   email: string;
   hasPassword: boolean;
   linked: LinkedAccount[];
+  /**
+   * The Google and Apple rows Connected accounts shows: both until one is connected, then
+   * only the connected one (both when both are connected). See `visibleSignInProviders`.
+   */
+  providers: SsoProvider[];
 };
+
+/** Calendars StudiPod can add sessions to (one way: it never reads them). */
+export const CALENDAR_PROVIDERS = ['google', 'microsoft'] as const;
+export type CalendarProvider = (typeof CALENDAR_PROVIDERS)[number];
+
+export type CalendarConnectionStatus = 'not_connected' | 'connected' | 'broken';
+
+/** One calendar connection (studipod-backend `GET /calendar/connections`). Never a token. */
+export type CalendarConnection = {
+  provider: CalendarProvider;
+  /** False: StudiPod can't connect this calendar yet. */
+  available: boolean;
+  status: CalendarConnectionStatus;
+  /** The calendar account's email, when known. */
+  accountEmail: string | null;
+  connectedAt: string | null;
+  /** The last time a session was written to the calendar. */
+  lastSyncedAt: string | null;
+  /** Why it is broken: access was removed or ran out. */
+  problem: 'revoked' | null;
+};
+
+/** Where the provider sends the person back to after they answer. */
+export type CalendarReturnTo = 'settings' | 'calendar';
+
+/**
+ * Connecting: the API answers with the provider's page, which the browser opens. The sample
+ * connects at once instead.
+ */
+export type CalendarConnectStart =
+  | { kind: 'redirect'; authorizeUrl: string }
+  | { kind: 'connected'; connection: CalendarConnection };
 
 export const DATA_EXPORT_STATES = ['none', 'preparing', 'ready', 'failed', 'expired'] as const;
 export type DataExportState = (typeof DATA_EXPORT_STATES)[number];
@@ -132,6 +169,9 @@ export const ACCOUNT_ERROR_CODES = {
   currentSession: 'CURRENT_SESSION',
   identityInUse: 'IDENTITY_IN_USE',
   providerAlreadyLinked: 'PROVIDER_ALREADY_LINKED',
+  otherProviderLinked: 'OTHER_PROVIDER_LINKED',
+  calendarUnavailable: 'CALENDAR_UNAVAILABLE',
+  calendarAlreadyConnected: 'CALENDAR_ALREADY_CONNECTED',
   lastSignInMethod: 'LAST_SIGN_IN_METHOD',
   ssoCancelled: 'SSO_CANCELLED',
   ssoFailed: 'SSO_FAILED',
@@ -174,4 +214,15 @@ export interface AccountApi {
   /** Needs a code from the app or the password; the old codes stop working. */
   regenerateRecoveryCodes(proof: { code?: string; password?: string }): Promise<RecoveryCodes>;
   turnOffTwoStep(proof: TwoStepTurnOff): Promise<TwoStepStatus>;
+  /** Google Calendar then Outlook. */
+  calendarConnections(): Promise<CalendarConnection[]>;
+  connectCalendar(
+    provider: CalendarProvider,
+    returnTo: CalendarReturnTo,
+  ): Promise<CalendarConnectStart>;
+  /** `removeEvents`: also delete the sessions StudiPod added to that calendar. */
+  disconnectCalendar(
+    provider: CalendarProvider,
+    removeEvents: boolean,
+  ): Promise<CalendarConnection>;
 }

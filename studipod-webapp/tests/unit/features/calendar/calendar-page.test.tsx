@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CalendarPage } from '@/features/calendar/components/calendar-page';
+import { SyncPage } from '@/features/calendar/components/sync-page';
+import { providerPage } from '@/features/settings/hooks/use-account';
 import { monthGrid, weekRangeLabel } from '@/features/calendar/lib/calendar-dates';
 import { groupFor, isoOfLabel, shiftLabels } from '@/features/sessions/lib/session-dates';
 import { buildEvents, comingUpAndRecent } from '@/features/calendar/lib/calendar-events';
 import { stepDate } from '@/features/calendar/lib/calendar-nav';
-import { DEFAULT_SYNC_SETTINGS, useCalendarStore } from '@/features/calendar/lib/calendar-store';
+import { useCalendarStore } from '@/features/calendar/lib/calendar-store';
+import type { AccountApi } from '@/features/settings/api/account';
+import { createMockAccountApi } from '@/features/settings/api/account/mock-account-api';
 import {
   initialDateFor,
   parseCalendarDate,
@@ -43,7 +47,15 @@ const replace = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace, back: vi.fn() }),
   usePathname: () => '/calendar',
+  useSearchParams: () => new URLSearchParams(),
 }));
+
+// Calendar sync reads the same connections as Settings: the in-memory sample, answering at once.
+let api: AccountApi;
+vi.mock('@/features/settings/api/account', async (importOriginal) => {
+  const actual = await importOriginal<object>();
+  return { ...actual, loadAccountApi: () => Promise.resolve(api) };
+});
 
 function renderCalendar(
   preview: CalendarPreview = 'default',
@@ -51,9 +63,13 @@ function renderCalendar(
   date: string | null = null,
 ) {
   return render(
-    <NextIntlClientProvider locale="en-GB" messages={messages}>
-      <CalendarPage preview={preview} initialView={view} initialDate={date} />
-    </NextIntlClientProvider>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <NextIntlClientProvider locale="en-GB" messages={messages}>
+        <CalendarPage preview={preview} initialView={view} initialDate={date} />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -69,6 +85,7 @@ beforeEach(() => {
   vi.setSystemTime(SAMPLE_NOW);
   useSessionsStore.getState().reset();
   useCalendarStore.getState().reset();
+  api = createMockAccountApi({ latencyMs: 0, popupMs: 0 });
   notifySuccess.mockClear();
   notifyInfo.mockClear();
   push.mockClear();
@@ -263,34 +280,68 @@ describe('Calendar on tablet and desktop', () => {
     expect(screen.getAllByText('November 2026').length).toBeGreaterThan(0);
   });
 
-  it('connects Google Calendar from the popup', () => {
+  it('connects Google Calendar from the popup, saying StudiPod never reads it', async () => {
     renderCalendar();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Google Calendar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Google Calendar' }));
     const popup = screen.getByRole('dialog', { name: 'Connect Google Calendar' });
-    const busy = within(popup).getByRole('switch', {
-      name: 'Use my busy times to block availability',
-    });
-    expect(busy.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(busy);
+    expect(within(popup).getByText('StudiPod never reads your calendar or your other events.'));
+    // Nothing to switch on: sync only adds sessions.
+    expect(within(popup).queryByRole('switch')).toBeNull();
     fireEvent.click(within(popup).getByRole('button', { name: 'Continue with Google' }));
-    expect(lastToast()).toEqual(
-      expect.objectContaining({
-        title: 'Google Calendar connected',
-        description:
-          'Your sessions are syncing, and Google busy times now block your availability.',
-      }),
+    await waitFor(() =>
+      expect(lastToast()).toEqual(expect.objectContaining({ title: 'Google Calendar connected' })),
     );
-    expect(screen.getByRole('heading', { name: 'Calendar sync' })).toBeTruthy();
-    expect(
-      screen.getByRole('img', { name: 'Busy in Google Calendar, 8:00 AM–5:30 PM' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Calendar sync' })).toBeTruthy();
+    expect(screen.getByText(/^Last synced today/)).toBeTruthy();
+    expect((await api.calendarConnections())[0]?.status).toBe('connected');
   });
 
-  it('shows the sync stopped banner and status', () => {
+  it('shows the sync stopped banner and status', async () => {
     renderCalendar('sync-stopped');
     expect(screen.getByText('Google Calendar sync stopped')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     expect(screen.getByRole('dialog', { name: 'Reconnect Google Calendar' })).toBeTruthy();
+  });
+
+  it('follows a broken connection from the API, and disconnects with sessions removed', async () => {
+    api = {
+      ...createMockAccountApi({ latencyMs: 0, popupMs: 0 }),
+      calendarConnections: () =>
+        Promise.resolve([
+          {
+            provider: 'google',
+            available: true,
+            status: 'broken',
+            accountEmail: 'daniel.ubani@gmail.com',
+            connectedAt: '2026-11-01T09:00:00.000Z',
+            lastSyncedAt: '2026-11-20T09:00:00.000Z',
+            problem: 'revoked',
+          },
+          {
+            provider: 'microsoft',
+            available: false,
+            status: 'not_connected',
+            accountEmail: null,
+            connectedAt: null,
+            lastSyncedAt: null,
+            problem: null,
+          },
+        ]),
+    };
+    renderCalendar();
+    expect(await screen.findByText('Google Calendar sync stopped')).toBeTruthy();
+  });
+
+  it('says Google Calendar isn’t available yet when StudiPod can’t connect it', async () => {
+    const sample = createMockAccountApi({ latencyMs: 0, popupMs: 0 });
+    api = {
+      ...sample,
+      calendarConnections: async () =>
+        (await sample.calendarConnections()).map((entry) => ({ ...entry, available: false })),
+    };
+    renderCalendar();
+    expect(await screen.findByText('Not available yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Connect Google Calendar' })).toBeNull();
   });
 
   it('labels the week’s hours in 12-hour time, on one line each', () => {
@@ -421,20 +472,45 @@ describe('Settings › Connected accounts and Calendar sync', () => {
     );
   }
 
-  // Calendar sync isn't built: Settings says Coming soon instead of a connection, whatever the
-  // Calendar sample shows.
-  it('says Google Calendar and Outlook are coming soon', () => {
-    renderSettings();
-    expect(screen.getAllByText('Coming soon')).toHaveLength(2);
-    expect(screen.queryByRole('link', { name: 'Connect Google Calendar' })).toBeNull();
-  });
+  it('connects from Calendar › Sync and comes back there', async () => {
+    // waitFor polls with setInterval, which the calendar tests fake.
+    vi.useRealTimers();
+    const sample = createMockAccountApi({ latencyMs: 0, popupMs: 0 });
+    const connect = vi.fn(() =>
+      Promise.resolve({
+        kind: 'redirect' as const,
+        authorizeUrl: 'https://accounts.example.test/a',
+      }),
+    );
+    api = { ...sample, connectCalendar: connect };
+    const open = vi.spyOn(providerPage, 'open').mockImplementation(() => undefined);
+    render(
+      <QueryClientProvider
+        // Earlier tests leave the shared online state as offline; this request still runs.
+        client={new QueryClient({ defaultOptions: { mutations: { networkMode: 'always' } } })}
+      >
+        <NextIntlClientProvider locale="en-GB" messages={messages}>
+          <SyncPage />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Google Calendar' }));
+    const popup = screen.getByRole('dialog', { name: 'Connect Google Calendar' });
+    fireEvent.click(within(popup).getByRole('button', { name: 'Continue with Google' }));
+    // Google's page opens, set to come back to Calendar › Sync; the button stays busy.
+    await waitFor(() => expect(open).toHaveBeenCalledWith('https://accounts.example.test/a'));
+    expect(connect).toHaveBeenCalledWith('google', 'calendar');
+    expect(within(popup).getByRole('button', { name: /Opening Google/ })).toBeTruthy();
+    open.mockRestore();
+  }, 15_000);
 
-  it('never offers Manage or Reconnect, even when the Calendar sample is connected', () => {
-    useCalendarStore.getState().connect(DEFAULT_SYNC_SETTINGS);
+  // The Calendar page and Settings show the same connection.
+  it('shows Google Calendar connected in Settings once Calendar connected it', async () => {
+    await api.connectCalendar('google', 'calendar');
     renderSettings();
-    expect(screen.queryByRole('link', { name: 'Manage Google Calendar' })).toBeNull();
-    useCalendarStore.getState().applyPreview('sync-stopped');
-    expect(screen.queryByRole('link', { name: 'Reconnect Google Calendar' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Disconnect Google Calendar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect Microsoft Outlook' })).toBeTruthy();
+    expect(screen.queryByText('Coming soon')).toBeNull();
   });
 });
 

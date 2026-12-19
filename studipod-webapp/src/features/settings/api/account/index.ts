@@ -41,6 +41,9 @@ function createUnavailableAccountApi(): AccountApi {
     confirmTwoStepSetup: unavailable,
     regenerateRecoveryCodes: unavailable,
     turnOffTwoStep: unavailable,
+    calendarConnections: unavailable,
+    connectCalendar: unavailable,
+    disconnectCalendar: unavailable,
   };
 }
 

@@ -11,6 +11,9 @@ import {
   loadAccountApi,
   type Account,
   type AccountChange,
+  type CalendarConnection,
+  type CalendarProvider,
+  type CalendarReturnTo,
   type DataExport,
   type PendingEmail,
   type TwoStepStatus,
@@ -25,6 +28,7 @@ export const accountKeys = {
   signInMethods: ['settings', 'account', 'sign-in-methods'] as const,
   dataExport: ['settings', 'account', 'data-export'] as const,
   twoStep: ['settings', 'account', 'two-step'] as const,
+  calendars: ['settings', 'account', 'calendars'] as const,
 };
 
 /** While a file is being prepared, Settings checks again this often. */
@@ -177,6 +181,74 @@ export function useDisconnectProvider() {
   return useMutation({
     mutationFn: async (identityId: string) => (await loadAccountApi()).disconnect(identityId),
     onSuccess: (methods) => queryClient.setQueryData(accountKeys.signInMethods, methods),
+  });
+}
+
+/** Google Calendar and Outlook: whether each is connected, broken or not set up yet. */
+export function useCalendarConnections() {
+  return useQuery({
+    queryKey: accountKeys.calendars,
+    queryFn: async () => (await loadAccountApi()).calendarConnections(),
+    retry: 1,
+  });
+}
+
+function replaceConnection(
+  list: CalendarConnection[] | undefined,
+  connection: CalendarConnection,
+): CalendarConnection[] | undefined {
+  return list?.map((entry) => (entry.provider === connection.provider ? connection : entry));
+}
+
+/**
+ * Connect a calendar: the browser goes to Google or Microsoft and comes back to `returnTo`
+ * (the sample connects at once and resolves with `connected`). Never sees a token.
+ */
+export function useConnectCalendar(
+  navigate: (url: string) => void = (url) => providerPage.open(url),
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      provider,
+      returnTo,
+    }: {
+      provider: CalendarProvider;
+      returnTo: CalendarReturnTo;
+    }) => (await loadAccountApi()).connectCalendar(provider, returnTo),
+    onSuccess: (started) => {
+      if (started.kind === 'redirect') {
+        navigate(started.authorizeUrl);
+        return;
+      }
+      queryClient.setQueryData<CalendarConnection[]>(accountKeys.calendars, (list) =>
+        replaceConnection(list, started.connection),
+      );
+    },
+  });
+}
+
+/** Leaving for Google's or Microsoft's page (a full page load). Tests replace `open`. */
+export const providerPage = {
+  open(url: string): void {
+    window.location.assign(url);
+  },
+};
+
+export function useDisconnectCalendar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      provider,
+      removeEvents,
+    }: {
+      provider: CalendarProvider;
+      removeEvents: boolean;
+    }) => (await loadAccountApi()).disconnectCalendar(provider, removeEvents),
+    onSuccess: (connection) =>
+      queryClient.setQueryData<CalendarConnection[]>(accountKeys.calendars, (list) =>
+        replaceConnection(list, connection),
+      ),
   });
 }
 

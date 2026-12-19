@@ -20,6 +20,8 @@ type AsyncConfirmPopupProps = {
   onCancel: () => void;
   onConfirm: () => void;
   onClosed?: () => void;
+  /** Extra choices above the buttons, such as a checkbox. */
+  children?: ReactNode;
 };
 
 /**
@@ -39,6 +41,7 @@ export function AsyncConfirmPopup({
   onCancel,
   onConfirm,
   onClosed,
+  children,
 }: AsyncConfirmPopupProps) {
   return (
     <Popup
@@ -59,6 +62,7 @@ export function AsyncConfirmPopup({
         tone={tone}
         isCancelFirst
       >
+        {children}
         {problem ? (
           <Note tone="warning" icon="alert">
             <span role="alert">{problem}</span>

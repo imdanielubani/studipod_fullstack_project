@@ -44,9 +44,6 @@
       "hours": "Hours",
       "homeShort": "GMT+0",
       "examDay": "Exam day {number}",
-      "busy": "Busy",
-      "fromGoogle": "from Google",
-      "busyLabel": "Busy in Google Calendar, {start}–{end}",
       "now": "Now, {time}",
       "openDay": "Open {date} in Day view",
       "examPill": "{exam} · {time}",
@@ -84,15 +81,16 @@
     },
     "syncCard": {
       "promoTitle": "Never miss a session",
-      "promoBody": "Sync your sessions and exam days with Google Calendar.",
+      "promoBody": "Add your confirmed sessions to Google Calendar. They stay up to date.",
       "connect": "Connect Google Calendar",
       "title": "Calendar sync",
       "google": "Google Calendar",
-      "connected": "Connected · synced 1 min ago",
+      "connected": "Connected",
       "stopped": "Sync stopped ·",
       "reconnect": "reconnect",
       "settings": "Settings",
-      "settingsLabel": "Calendar sync settings"
+      "settingsLabel": "Calendar sync settings",
+      "unavailable": "Not available yet"
     },
     "timezone": {
       "title": "Timezone",
@@ -102,36 +100,34 @@
     },
     "banner": {
       "title": "Google Calendar sync stopped",
-      "body": "Google’s permission expired on {date}. Reconnect to keep sessions and busy times in sync.",
+      "body": "StudiPod can’t reach your Google Calendar any more. Reconnect to keep your sessions in it.",
       "reconnect": "Reconnect"
     },
     "connect": {
       "title": "Connect Google Calendar",
       "reconnectTitle": "Reconnect Google Calendar",
       "close": "Close",
-      "body": "Choose what StudiPod can do with your Google Calendar. You can change this later.",
-      "sessions": "Add my sessions to Google Calendar",
-      "sessionsBody": "Confirmed sessions appear with the join link; changes update automatically.",
-      "examDays": "Add my exam days as all-day events",
-      "examDaysBody": "Wed 15 and Thu 16 Sep 2027 (Final FRCA) appear as all-day events and update if you change them in My exams.",
-      "busy": "Use my busy times to block availability",
-      "busyBody": "Off unless you switch it on. We only see busy or free, never event titles or details.",
-      "note": "You’ll pick your Google account on the next screen. Disconnect any time in Settings → Connected accounts.",
+      "body": "StudiPod keeps your sessions in your Google Calendar:",
+      "note": "You’ll pick your Google account on the next screen. Disconnect any time in Settings › Connected accounts.",
       "cancel": "Cancel",
-      "continue": "Continue with Google"
+      "continue": "Continue with Google",
+      "adds": "Confirmed sessions are added with their StudiPod link.",
+      "updates": "New times are updated, and cancelled sessions are removed.",
+      "neverReads": "StudiPod never reads your calendar or your other events.",
+      "unavailable": "Google Calendar can’t be connected yet.",
+      "opening": "Opening Google…"
     },
     "syncPanel": {
       "title": "Sync calendar",
       "close": "Close",
       "done": "Done",
       "google": "Google Calendar",
-      "connected": "Connected · synced 1 min ago",
+      "connected": "Connected",
       "stopped": "Sync stopped. Reconnect to keep syncing.",
       "reconnect": "Reconnect",
-      "sessions": "Add my sessions to Google",
-      "examDays": "Add my exam days (all-day)",
-      "busy": "Block availability when I’m busy",
-      "disconnect": "Disconnect"
+      "disconnect": "Disconnect",
+      "oneWay": "StudiPod adds your confirmed sessions with their link, updates them and removes cancelled ones. It never reads your calendar.",
+      "manage": "Manage calendars in Settings"
     },
     "details": {
       "close": "Close",
@@ -153,12 +149,7 @@
     "toasts": {
       "dismiss": "Dismiss",
       "roomSoonTitle": "Video rooms are on their way",
-      "roomSoonBody": "Video sessions open here soon. For now, message your partner to agree how to meet.",
-      "connectedTitle": "Google Calendar connected",
-      "connectedBody": "Your sessions are syncing, and Google busy times now block your availability.",
-      "connectedBodyNoBusy": "Your sessions are syncing with Google Calendar.",
-      "disconnectedTitle": "Google Calendar disconnected",
-      "disconnectedBody": "Nothing syncs now. Your sessions in StudiPod haven’t changed."
+      "roomSoonBody": "Video sessions open here soon. For now, message your partner to agree how to meet."
     },
     "states": {
       "loading": "Loading your calendar",

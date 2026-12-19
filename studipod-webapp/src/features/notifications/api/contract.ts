@@ -57,6 +57,8 @@ export const NOTIFICATION_TYPES = [
   'feed.comment-like',
   // Support answered a ticket: opens the ticket's conversation (`/help/contact/tickets/<id>`).
   'support.reply',
+  // Calendar sync stopped (access removed or expired): opens Settings › Connected accounts.
+  'calendar.sync-stopped',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

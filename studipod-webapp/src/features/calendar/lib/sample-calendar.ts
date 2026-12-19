@@ -6,7 +6,8 @@ import { fromSample, today } from './calendar-clock';
 import { isIsoDate, type IsoDate } from './calendar-dates';
 
 /**
- * Calendar sample data and settings. UI only: nothing here talks to Google or the backend.
+ * Calendar sample data and settings. Nothing here talks to Google or the backend (Google
+ * Calendar sync is in `use-google-sync.ts`).
  * Sessions themselves come from the Sessions sample (see `calendar-events.ts`), so a change
  * made in one place shows in the other.
  */
@@ -41,9 +42,6 @@ export const EMPTY_WEEK_DATE: IsoDate = '2026-12-14';
 
 export const SAMPLE_ERROR_REFERENCE = '3CL9-18';
 
-/** When Google's permission ran out in the "sync stopped" state. */
-export const SYNC_STOPPED_ON = 'Wed 25 Nov';
-
 export const HOME_TIMEZONE = { name: 'Europe/London', offset: 'GMT+0' } as const;
 
 /** The optional second timezone shown beside your own. */
@@ -68,20 +66,6 @@ export const EXAM_DAYS: readonly ExamDay[] = [
   { id: 'exam-day-1', date: '2027-09-15', time: 'Morning', number: 1 },
   { id: 'exam-day-2', date: '2027-09-16', time: '13:30', number: 2 },
 ];
-
-/** Busy times read from Google (busy or free only, never the event itself). */
-export type BusyBlock = { id: string; date: IsoDate; start: string; end: string };
-
-const SAMPLE_GOOGLE_BUSY: readonly BusyBlock[] = [
-  { id: 'busy-tue', date: '2026-11-24', start: '13:00', end: '14:00' },
-  { id: 'busy-wed', date: '2026-11-25', start: '08:00', end: '17:30' },
-  { id: 'busy-fri', date: '2026-11-27', start: '07:00', end: '17:00' },
-];
-
-/** Google's busy times, on this week like the sample sessions. */
-export function googleBusy(): BusyBlock[] {
-  return SAMPLE_GOOGLE_BUSY.map((block) => ({ ...block, date: fromSample(block.date) }));
-}
 
 /** The view in the address, or null to use the screen's default. */
 export function parseCalendarView(value: string | string[] | undefined): CalendarView | null {

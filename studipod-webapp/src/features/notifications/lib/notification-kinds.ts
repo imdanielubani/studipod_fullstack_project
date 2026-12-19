@@ -175,6 +175,13 @@ const KINDS: Record<string, KindStyle> = {
   'feed.post-removed': { ...FEED, icon: 'alert', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
   // Support replied to a ticket: opens the ticket (the href comes from the API).
   'support.reply': { ...ACCOUNT, icon: 'help', tile: 'bg-brand-soft', tint: 'text-icon-brand' },
+  // Calendar sync stopped: opens Settings › Connected accounts to reconnect.
+  'calendar.sync-stopped': {
+    ...ACCOUNT,
+    icon: 'calendar',
+    tile: 'bg-warning-bg',
+    tint: 'text-icon-warning',
+  },
   'session.feedback': {
     ...SESSION,
     icon: 'sparkle',

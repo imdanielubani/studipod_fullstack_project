@@ -7,9 +7,14 @@ import type { SsoProvider } from '@/features/authentication/api/contract';
 import { apiRequest } from '@/lib/api/http-client';
 import { useSessionStore } from '@/stores/session-store';
 
+import { visibleSignInProviders } from '../../lib/sign-in-rows';
+
 import {
+  CALENDAR_PROVIDERS,
   DATA_EXPORT_STATES,
   type Account,
+  type CalendarConnection,
+  type CalendarProvider,
   type AccountApi,
   type DataExport,
   type DeviceSession,
@@ -41,6 +46,10 @@ export const ACCOUNT_ENDPOINTS = {
   twoStepConfirm: '/account/two-step/setup/confirm',
   recoveryCodes: '/account/two-step/recovery-codes',
   twoStepDisable: '/account/two-step/disable',
+  calendarConnections: '/calendar/connections',
+  calendarConnect: (provider: CalendarProvider) => `/calendar/${provider}/connect`,
+  calendar: (provider: CalendarProvider, removeEvents: boolean) =>
+    `/calendar/${provider}?removeEvents=${removeEvents ? 'true' : 'false'}`,
 } as const;
 
 const iso = z.iso.datetime({ offset: true });
@@ -76,19 +85,38 @@ const deviceSchema: z.ZodType<DeviceSession> = z.object({
   isCurrent: z.boolean(),
 });
 
-export const signInMethodsSchema: z.ZodType<SignInMethods> = z.object({
+const linkedSchema = z.object({
+  id: z.string().min(1),
+  provider: z.enum(['google', 'apple']),
   email: z.string(),
-  hasPassword: z.boolean(),
-  linked: z.array(
-    z.object({
-      id: z.string().min(1),
-      provider: z.enum(['google', 'apple']),
-      email: z.string(),
-      linkedAt: iso,
-      lastUsedAt: iso,
-    }),
-  ),
+  linkedAt: iso,
+  lastUsedAt: iso,
 });
+
+export const signInMethodsSchema: z.ZodType<SignInMethods> = z
+  .object({
+    email: z.string(),
+    hasPassword: z.boolean(),
+    linked: z.array(linkedSchema),
+    // Older API versions don't say which rows to show: the same rule, worked out here.
+    providers: z.array(z.enum(['google', 'apple'])).optional(),
+  })
+  .transform((methods) => ({
+    ...methods,
+    providers: methods.providers ?? visibleSignInProviders(methods.linked),
+  }));
+
+export const calendarConnectionSchema: z.ZodType<CalendarConnection> = z.object({
+  provider: z.enum(CALENDAR_PROVIDERS),
+  available: z.boolean(),
+  status: z.enum(['not_connected', 'connected', 'broken']),
+  accountEmail: z.string().nullable(),
+  connectedAt: iso.nullable(),
+  lastSyncedAt: iso.nullable(),
+  problem: z.enum(['revoked']).nullable(),
+});
+
+const calendarConnectSchema = z.object({ authorizeUrl: z.url(), expiresAt: iso });
 
 export const dataExportSchema: z.ZodType<DataExport> = z.object({
   status: z.enum(DATA_EXPORT_STATES),
@@ -201,5 +229,23 @@ export function createHttpAccountApi(
       send(ACCOUNT_ENDPOINTS.recoveryCodes, recoveryCodesSchema, { method: 'POST', body: proof }),
     turnOffTwoStep: (proof) =>
       send(ACCOUNT_ENDPOINTS.twoStepDisable, twoStepStatusSchema, { method: 'POST', body: proof }),
+    calendarConnections: () =>
+      send(ACCOUNT_ENDPOINTS.calendarConnections, z.array(calendarConnectionSchema)),
+    // The answer also sets a short-lived cookie that ties the provider's reply to this browser.
+    connectCalendar: async (provider, returnTo) => {
+      const started = await send(
+        ACCOUNT_ENDPOINTS.calendarConnect(provider),
+        calendarConnectSchema,
+        {
+          method: 'POST',
+          body: { returnTo },
+        },
+      );
+      return { kind: 'redirect', authorizeUrl: started.authorizeUrl };
+    },
+    disconnectCalendar: (provider, removeEvents) =>
+      send(ACCOUNT_ENDPOINTS.calendar(provider, removeEvents), calendarConnectionSchema, {
+        method: 'DELETE',
+      }),
   };
 }
