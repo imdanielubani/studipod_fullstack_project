@@ -7,6 +7,7 @@ import {
   MailCheck,
   SearchX,
   ShieldCheck,
+  Smartphone,
   Trash2,
   Undo2,
   UserCheck,
@@ -42,6 +43,7 @@ const ACTIVITY_ICONS: Record<Activity['kind'], LucideIcon> = {
   'deactivation-requested': Trash2,
   'deactivation-cancelled': Undo2,
   'admin-action': ShieldCheck,
+  security: Smartphone,
 };
 
 /** Rows the Exams tab shows before "Show all" (candidates can have up to 1,000 exams, opened 50 at a time). */

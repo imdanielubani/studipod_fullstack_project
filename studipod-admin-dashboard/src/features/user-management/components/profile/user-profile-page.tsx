@@ -239,6 +239,7 @@ export function UserProfilePage({ id }: { id: string }) {
                   onShowContact={() => setAction('show-contact')}
                   onChangePlan={() => setIsChangingPlan(true)}
                   onSignOutEverywhere={() => setAction('sign-out-everywhere')}
+                  onResetTwoStep={() => setAction('reset-two-step')}
                 />
               </>
             ) : null}

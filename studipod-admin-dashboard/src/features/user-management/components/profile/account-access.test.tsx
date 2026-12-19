@@ -6,8 +6,10 @@ import type { UserProfile } from '../../api/contract';
 import {
   DataExportsCard,
   SignInCard,
+  canResetTwoStep,
   canSignOutEverywhere,
   formatPendingEmail,
+  formatTwoStep,
 } from './account-access';
 
 const NOW = '2026-12-15T10:00:00.000Z';
@@ -22,6 +24,7 @@ function profile(
       emailConfirmedAt: NOW,
       signIn: ['password', 'google'],
       openSessions: 3,
+      twoStep: { enabled: true, enabledAt: NOW, recoveryCodesLeft: 9 },
       pendingEmailChange: {
         maskedEmail: 'c•••@y•••.com',
         requestedAt: NOW,
@@ -39,7 +42,14 @@ function profile(
 describe('Sign-in and devices card', () => {
   it('shows devices, connected accounts (masked) and a waiting email change', () => {
     const onSignOut = vi.fn();
-    render(<SignInCard profile={profile()} canManage onSignOutEverywhere={onSignOut} />);
+    render(
+      <SignInCard
+        profile={profile()}
+        canManage
+        onSignOutEverywhere={onSignOut}
+        onResetTwoStep={vi.fn()}
+      />,
+    );
     expect(screen.getByText(/^3 devices signed in\./)).toBeTruthy();
     expect(screen.getByText(/Google · c•••@g•••\.com · since 15 Dec 2026/)).toBeTruthy();
     expect(screen.getByText('Waiting for c•••@y•••.com · link expires 16 Dec 2026')).toBeTruthy();
@@ -49,13 +59,72 @@ describe('Sign-in and devices card', () => {
 
   it('hides the action without users.manage or with nothing to sign out', () => {
     const { rerender } = render(
-      <SignInCard profile={profile()} canManage={false} onSignOutEverywhere={vi.fn()} />,
+      <SignInCard
+        profile={profile()}
+        canManage={false}
+        onSignOutEverywhere={vi.fn()}
+        onResetTwoStep={vi.fn()}
+      />,
     );
     expect(screen.queryByRole('button', { name: 'Sign out of all devices' })).toBeNull();
     rerender(
-      <SignInCard profile={profile({ openSessions: 0 })} canManage onSignOutEverywhere={vi.fn()} />,
+      <SignInCard
+        profile={profile({ openSessions: 0 })}
+        canManage
+        onSignOutEverywhere={vi.fn()}
+        onResetTwoStep={vi.fn()}
+      />,
     );
     expect(screen.queryByRole('button', { name: 'Sign out of all devices' })).toBeNull();
+  });
+
+  it('shows two-step verification, with Turn off two-step for users.manage', () => {
+    const onReset = vi.fn();
+    const { rerender } = render(
+      <SignInCard
+        profile={profile()}
+        canManage
+        onSignOutEverywhere={vi.fn()}
+        onResetTwoStep={onReset}
+      />,
+    );
+    expect(screen.getByText('On since 15 Dec 2026 · 9 recovery codes left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off two-step' }));
+    expect(onReset).toHaveBeenCalled();
+
+    rerender(
+      <SignInCard
+        profile={profile()}
+        canManage={false}
+        onSignOutEverywhere={vi.fn()}
+        onResetTwoStep={onReset}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Turn off two-step' })).toBeNull();
+    rerender(
+      <SignInCard
+        profile={profile({ twoStep: { enabled: false, enabledAt: null, recoveryCodesLeft: 0 } })}
+        canManage
+        onSignOutEverywhere={vi.fn()}
+        onResetTwoStep={onReset}
+      />,
+    );
+    expect(screen.getByText('Off')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Turn off two-step' })).toBeNull();
+  });
+
+  it('knows when support can turn off two-step', () => {
+    expect(canResetTwoStep(profile())).toBe(true);
+    expect(canResetTwoStep(profile({}, 'blocked'))).toBe(true);
+    expect(canResetTwoStep(profile({}, 'deactivated'))).toBe(false);
+    expect(
+      canResetTwoStep(
+        profile({ twoStep: { enabled: false, enabledAt: null, recoveryCodesLeft: 0 } }),
+      ),
+    ).toBe(false);
+    expect(formatTwoStep({ enabled: true, enabledAt: null, recoveryCodesLeft: 1 })).toBe(
+      'On · 1 recovery code left',
+    );
   });
 
   it('knows when signing out makes sense', () => {
@@ -127,6 +196,47 @@ describe('mock users API', () => {
       expect(result).toMatchObject({ action: 'sign-out-everywhere' });
       expect(result.sessionsEnded).toBe(before.account.openSessions);
       expect((await settle(api.getUser(first.id))).account.openSessions).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('turns off two-step verification with a reason and the code, once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const api = createMockUsersApi();
+      const settle = <T,>(promise: Promise<T>) => {
+        void vi.runAllTimersAsync();
+        return promise;
+      };
+      const { items } = await settle(
+        api.listUsers({
+          tab: 'all',
+          search: '',
+          filters: {
+            country: null,
+            exam: null,
+            plan: null,
+            status: null,
+            profession: null,
+            educationLevel: null,
+          },
+          page: 1,
+        }),
+      );
+      const profiles = await Promise.all(items.map((item) => settle(api.getUser(item.id))));
+      const withTwoStep = profiles.find(
+        (user) => user.account.twoStep.enabled && user.status === 'active',
+      )!;
+      const challenge = await settle(
+        api.startAction(withTwoStep.id, { action: 'reset-two-step', reason: 'Lost phone' }),
+      );
+      const result = await settle(api.confirmAction(challenge.challengeId, MOCK_ACTION_CODE));
+      expect(result).toMatchObject({ action: 'reset-two-step' });
+      expect((await settle(api.getUser(withTwoStep.id))).account.twoStep.enabled).toBe(false);
+      await expect(
+        settle(api.startAction(withTwoStep.id, { action: 'reset-two-step', reason: 'Again' })),
+      ).rejects.toMatchObject({ code: 'TWO_STEP_NOT_ON' });
     } finally {
       vi.useRealTimers();
     }

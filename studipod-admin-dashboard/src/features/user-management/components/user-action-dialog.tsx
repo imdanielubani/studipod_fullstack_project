@@ -7,6 +7,7 @@ import {
   LogOut,
   Mail,
   RefreshCw,
+  ShieldOff,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
@@ -191,6 +192,29 @@ function copyFor(action: UserAction, user: ActionTarget): ActionCopy {
               : `${plural(result.sessionsEnded, 'device')} signed out.`,
         }),
       };
+    case 'reset-two-step':
+      return {
+        ...reason,
+        icon: ShieldOff,
+        tone: 'warning',
+        title: `Turn off ${possessive(name)} two-step verification?`,
+        description:
+          'Only when they’ve lost their phone and their recovery codes. Check it’s really them first.',
+        effects: [
+          'They log in with just their password, Google or Apple',
+          'Their recovery codes stop working',
+          'They’re told by email and can turn it on again in Settings',
+          'Recorded in the audit log with your reason',
+        ],
+        isDestructive: false,
+        phrase: `turning off ${possessive(name)} two-step verification`,
+        confirmLabel: 'Turn off two-step',
+        pendingLabel: 'Turning off…',
+        toast: () => ({
+          title: `Two-step verification is off for ${firstName}`,
+          description: 'They’ve been told by email.',
+        }),
+      };
   }
 }
 
@@ -269,6 +293,10 @@ export function UserActionDialog({
               if (isApiError(error) && error.code === CODES.deactivationBlocked) {
                 const meta = openTicketsSchema.safeParse(error.meta);
                 onBlocked?.(meta.success ? meta.data.openTickets : []);
+                return;
+              }
+              if (isApiError(error) && error.code === CODES.twoStepNotOn) {
+                showProblem('Two-step verification is already off for this account.');
                 return;
               }
               if (isApiError(error) && error.code === CODES.actionNotAllowed) {
@@ -447,6 +475,9 @@ function CodeStep({
               return;
             case CODES.actionNotAllowed:
               setError('This account changed since you started. Close this and try again.');
+              return;
+            case CODES.twoStepNotOn:
+              setError('Two-step verification is already off for this account.');
               return;
             default:
               notifyRequestFailure(failure);

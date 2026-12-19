@@ -65,6 +65,7 @@ function buildProfile(overrides: Partial<UserProfile> = {}): UserProfile {
       emailConfirmedAt: '2025-08-14T10:05:00.000Z',
       signIn: ['password'],
       openSessions: 1,
+      twoStep: { enabled: false, enabledAt: null, recoveryCodesLeft: 0 },
       pendingEmailChange: null,
       linkedAccounts: [],
       dataExports: [],
@@ -365,6 +366,68 @@ describe('UserProfilePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide details' }));
     await waitFor(() => expect(screen.getByText('c•••@g•••.com')).toBeTruthy());
     expect(api.hideContact).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('turns off two-step verification with a reason and the emailed code', async () => {
+    const withTwoStep = buildProfile();
+    api.getUser.mockResolvedValueOnce({
+      ...withTwoStep,
+      account: {
+        ...withTwoStep.account,
+        twoStep: { enabled: true, enabledAt: '2026-11-01T09:00:00.000Z', recoveryCodesLeft: 0 },
+      },
+    });
+    api.startAction.mockResolvedValue(CHALLENGE);
+    api.confirmAction.mockResolvedValue({ action: 'reset-two-step', userId: USER_ID });
+    api.getUser.mockResolvedValue(buildProfile());
+    renderPage();
+
+    expect(await screen.findByText('On since 1 Nov 2026 · 0 recovery codes left')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off two-step' }));
+    const reasonStep = await screen.findByRole('dialog', {
+      name: /^Turn off .+ two-step verification\?$/,
+    });
+    expect(within(reasonStep).getByText('Their recovery codes stop working')).toBeTruthy();
+    fireEvent.change(within(reasonStep).getByLabelText('Reason (required)'), {
+      target: { value: 'Lost phone and codes; checked on a video call.' },
+    });
+    fireEvent.click(within(reasonStep).getByRole('button', { name: 'Continue' }));
+
+    const codeStep = await screen.findByRole('dialog', { name: 'Enter the code we emailed you' });
+    expect(api.startAction).toHaveBeenCalledWith(USER_ID, {
+      action: 'reset-two-step',
+      reason: 'Lost phone and codes; checked on a video call.',
+    });
+    await enterCode(codeStep, '502719');
+    fireEvent.click(within(codeStep).getByRole('button', { name: 'Turn off two-step' }));
+    await waitFor(() => expect(api.confirmAction).toHaveBeenCalledWith('chl_1', '502719'));
+    expect(await screen.findByText('Off')).toBeTruthy();
+  });
+
+  it('says when two-step is already off', async () => {
+    const withTwoStep = buildProfile();
+    api.getUser.mockResolvedValue({
+      ...withTwoStep,
+      account: {
+        ...withTwoStep.account,
+        twoStep: { enabled: true, enabledAt: null, recoveryCodesLeft: 3 },
+      },
+    });
+    api.startAction.mockRejectedValue(
+      new ApiError({ status: 409, code: 'TWO_STEP_NOT_ON', message: 'Already off.' }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off two-step' }));
+    const reasonStep = await screen.findByRole('dialog', {
+      name: /^Turn off .+ two-step verification\?$/,
+    });
+    fireEvent.change(within(reasonStep).getByLabelText('Reason (required)'), {
+      target: { value: 'Lost phone.' },
+    });
+    fireEvent.click(within(reasonStep).getByRole('button', { name: 'Continue' }));
+    expect(
+      await within(reasonStep).findByText('Two-step verification is already off for this account.'),
+    ).toBeTruthy();
   });
 
   it('says how many tries are left after a wrong code', async () => {

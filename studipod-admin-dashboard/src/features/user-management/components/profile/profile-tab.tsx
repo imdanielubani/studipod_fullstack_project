@@ -137,6 +137,7 @@ export function ProfileTab({
   onShowContact,
   onChangePlan,
   onSignOutEverywhere,
+  onResetTwoStep,
 }: {
   profile: UserProfile;
   canManage: boolean;
@@ -144,6 +145,8 @@ export function ProfileTab({
   onChangePlan: () => void;
   /** "Sign out of all devices" (a reason and the emailed code). */
   onSignOutEverywhere: () => void;
+  /** "Turn off two-step" for a lost phone (a reason and the emailed code). */
+  onResetTwoStep: () => void;
 }) {
   const { about, account } = profile;
   return (
@@ -228,6 +231,7 @@ export function ProfileTab({
             profile={profile}
             canManage={canManage}
             onSignOutEverywhere={onSignOutEverywhere}
+            onResetTwoStep={onResetTwoStep}
           />
           <DataExportsCard index={5} exports={account.dataExports} />
         </>

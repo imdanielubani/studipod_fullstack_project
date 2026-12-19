@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, TextButton } from '@/components/ui/button';
 
 import type { UserProfile } from '../../api/contract';
 import { formatDay, formatStamp } from '../../lib/format';
@@ -32,6 +32,21 @@ export function canSignOutEverywhere(profile: Pick<UserProfile, 'status' | 'acco
   );
 }
 
+/** True when support can turn off two-step for them (it is on, and the account isn't closed). */
+export function canResetTwoStep(profile: Pick<UserProfile, 'status' | 'account'>): boolean {
+  return (
+    profile.account.twoStep.enabled &&
+    (profile.status === 'active' || profile.status === 'suspended' || profile.status === 'blocked')
+  );
+}
+
+/** "On since 3 Dec 2026 · 9 recovery codes left", or "Off". */
+export function formatTwoStep(twoStep: Account['twoStep']): string {
+  if (!twoStep.enabled) return 'Off';
+  const since = twoStep.enabledAt ? ` since ${formatDay(twoStep.enabledAt)}` : '';
+  return `On${since} · ${plural(twoStep.recoveryCodesLeft, 'recovery code')} left`;
+}
+
 /** "3 devices signed in." (the Account card shows the bare count). */
 export function devicesLine(count: number): string {
   return count === 0 ? 'No devices signed in.' : `${plural(count, 'device')} signed in.`;
@@ -44,19 +59,22 @@ export function formatPendingEmail(pending: Account['pendingEmailChange']): stri
 }
 
 /**
- * Sign-in and devices: how they log in, the Google and Apple accounts connected (emails
- * masked), an email change waiting for its link, and the devices signed in, with "Sign out of
- * all devices" (users.manage, a reason and the emailed code).
+ * Sign-in and devices: how they log in, two-step verification, the Google and Apple accounts
+ * connected (emails masked), an email change waiting for its link, and the devices signed in,
+ * with "Sign out of all devices" and "Turn off two-step" for someone who lost their phone and
+ * recovery codes (users.manage, a reason and the emailed code each).
  */
 export function SignInCard({
   profile,
   canManage,
   onSignOutEverywhere,
+  onResetTwoStep,
   index = 0,
 }: {
   profile: UserProfile;
   canManage: boolean;
   onSignOutEverywhere: () => void;
+  onResetTwoStep: () => void;
   index?: number;
 }) {
   const { account } = profile;
@@ -76,6 +94,19 @@ export function SignInCard({
     >
       <Facts
         rows={[
+          {
+            label: 'Two-step verification',
+            value: (
+              <span className="flex flex-col items-end gap-1">
+                <span>{formatTwoStep(account.twoStep)}</span>
+                {canManage && canResetTwoStep(profile) ? (
+                  <TextButton onClick={onResetTwoStep} aria-haspopup="dialog">
+                    Turn off two-step
+                  </TextButton>
+                ) : null}
+              </span>
+            ),
+          },
           {
             label: 'Connected accounts',
             value:

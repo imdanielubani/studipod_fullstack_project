@@ -34,6 +34,7 @@ export const USER_ACTIONS = [
   'show-contact',
   'approve-deactivation',
   'sign-out-everywhere',
+  'reset-two-step',
 ] as const;
 export type UserAction = (typeof USER_ACTIONS)[number];
 
@@ -101,6 +102,7 @@ export const USERS_ERROR_CODES = {
   challengeExpired: 'CHALLENGE_EXPIRED',
   resendTooSoon: 'RESEND_TOO_SOON',
   accountLocked: 'ACCOUNT_LOCKED',
+  twoStepNotOn: 'TWO_STEP_NOT_ON',
 } as const;
 
 /** Limits the backend applies. */
@@ -192,6 +194,7 @@ export const ACTIVITY_KINDS = [
   'deactivation-requested',
   'deactivation-cancelled',
   'admin-action',
+  'security',
 ] as const;
 
 export const userProfileSchema = z.object({
@@ -230,6 +233,10 @@ export const userProfileSchema = z.object({
     emailConfirmedAt: iso.nullable(),
     signIn: z.array(z.enum(['password', 'google', 'apple'])),
     openSessions: z.number(),
+    /** Two-step verification (an authenticator app); older servers leave it out. */
+    twoStep: z
+      .object({ enabled: z.boolean(), enabledAt: iso.nullable(), recoveryCodesLeft: z.number() })
+      .default({ enabled: false, enabledAt: null, recoveryCodesLeft: 0 }),
     // Settings › Personal information, Connected accounts and Download your data in the
     // webapp; older servers leave them out.
     /** A new email waiting for its link (masked). */

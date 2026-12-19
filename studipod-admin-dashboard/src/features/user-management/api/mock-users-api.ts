@@ -66,6 +66,7 @@ const ALLOWED_FROM: Record<UserAction, ReadonlyArray<UserStatus>> = {
   'show-contact': ['active', 'pending', 'suspended', 'blocked', 'deactivation-requested'],
   'approve-deactivation': ['deactivation-requested'],
   'sign-out-everywhere': ['active', 'pending', 'suspended', 'deactivation-requested'],
+  'reset-two-step': ['active', 'suspended', 'blocked'],
 };
 
 type MockUser = UserRow & {
@@ -322,6 +323,12 @@ export function createMockUsersApi(): UsersApi {
   const reveals = new Map<string, Date>();
   /** People signed out of every device in this visit. */
   const signedOut = new Set<string>();
+  /** Two-step turned off by an administrator (the sample has it on for every third user). */
+  const twoStepReset = new Set<string>();
+  const twoStepOf = (u: MockUser, index: number) =>
+    index % 3 === 0 && !twoStepReset.has(u.id)
+      ? { enabled: true, enabledAt: u.joinedAt, recoveryCodesLeft: index === 0 ? 2 : 10 }
+      : { enabled: false, enabledAt: null, recoveryCodesLeft: 0 };
   const planChangedAt = new Map<string, string>();
 
   const find = (id: string) => {
@@ -389,6 +396,7 @@ export function createMockUsersApi(): UsersApi {
     return {
       signIn: hasGoogle ? ['password' as const, 'google' as const] : ['password' as const],
       openSessions: u.status === 'blocked' || signedOut.has(u.id) ? 0 : index === 0 ? 3 : 1,
+      twoStep: twoStepOf(u, index),
       pendingEmailChange:
         index === 0
           ? {
@@ -556,6 +564,9 @@ export function createMockUsersApi(): UsersApi {
         update(c.userId, { isOnline: false });
         return { sessionsEnded };
       }
+      case 'reset-two-step':
+        twoStepReset.add(c.userId);
+        return {};
     }
   };
 
@@ -634,6 +645,9 @@ export function createMockUsersApi(): UsersApi {
       const user = find(userId);
       if (!ALLOWED_FROM[input.action].includes(user.status)) {
         fail(409, CODES.actionNotAllowed, 'That can’t be done to this account right now.');
+      }
+      if (input.action === 'reset-two-step' && !accountExtras(user).twoStep.enabled) {
+        fail(409, CODES.twoStepNotOn, 'Two-step verification is already off.');
       }
       if (input.action === 'approve-deactivation' && user.openTickets.length > 0) {
         fail(409, CODES.deactivationBlocked, 'A support ticket is still open.', {
