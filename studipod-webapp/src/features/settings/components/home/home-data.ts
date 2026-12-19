@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 
 import { useSessionStore } from '@/stores/session-store';
 
+import { useTwoStep } from '../../hooks/use-account';
 import { isLiveProfile, useOwnPhoto, useOwnProgress } from '../../hooks/use-own-profile';
 import {
   findCountry,
@@ -37,8 +38,8 @@ export type HomeSummary = {
   isEmailVerified: boolean;
   /** "London · GMT+0": the sample's region, or the city of the saved timezone. */
   place: { name: string; offset: string } | null;
-  /** Two-step is sample only for now (as on Password & security). */
-  isTwoStepOn: boolean;
+  /** From the account's two-step status; null until it is known (no chip, no notice). */
+  isTwoStepOn: boolean | null;
   chips: Partial<Record<MenuItemId, Chip>>;
   /** Phones: the short state at the end of a row ("90%", "London", "Two-step off"). */
   values: Partial<Record<MenuItemId, Chip>>;
@@ -58,7 +59,7 @@ export function useHomeSummary(): HomeSummary {
   );
   const profile = useSettingsStore((state) => state.profile);
   const location = useSettingsStore((state) => state.location);
-  const isTwoStepOn = useSettingsStore((state) => state.security.isTwoStepOn);
+  const isTwoStepOn = useTwoStep().data?.enabled ?? null;
   const language = useTranslations('Settings.Language')('appValue');
   const isSample = !isLiveProfile();
   // With an API, the saved answers useOwnPhoto already loads (the same query, not another).
@@ -94,9 +95,10 @@ export function useHomeSummary(): HomeSummary {
       text: t('place', { place: place.name, offset: place.offset }),
       tone: 'neutral',
     };
-  chips.security = isTwoStepOn
-    ? { text: t('twoStepOn'), tone: 'success' }
-    : { text: t('twoStepOff'), tone: 'warning' };
+  if (isTwoStepOn !== null)
+    chips.security = isTwoStepOn
+      ? { text: t('twoStepOn'), tone: 'success' }
+      : { text: t('twoStepOff'), tone: 'warning' };
 
   const values: Partial<Record<MenuItemId, Chip>> = {
     language: chips.language,
@@ -105,7 +107,7 @@ export function useHomeSummary(): HomeSummary {
   if (completion !== null)
     values.profile = { text: t('percent', { percent: completion }), tone: 'neutral' };
   if (place) values.location = { text: place.name, tone: 'neutral' };
-  values.security = chips.security;
+  if (chips.security) values.security = chips.security;
 
   return {
     name: summary.name,

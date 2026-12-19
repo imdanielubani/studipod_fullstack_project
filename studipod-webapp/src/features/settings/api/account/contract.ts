@@ -91,6 +91,30 @@ export type DataExport = {
   download: { url: string; expiresAt: string } | null;
 };
 
+/** Two-step verification (an authenticator app). Never the secret once it is on. */
+export type TwoStepStatus = {
+  enabled: boolean;
+  enabledAt: string | null;
+  /** Unused recovery codes (0 while off). */
+  recoveryCodesLeft: number;
+};
+
+/** A key for the authenticator app, waiting for its first code (15 minutes). */
+export type TwoStepSetup = {
+  /** Base32, for typing into the app by hand. */
+  secret: string;
+  /** Drawn as a QR code for the app to scan. */
+  otpauthUri: string;
+  expiresAt: string;
+};
+
+/** Single-use recovery codes, shown once: the API keeps only a hash of each. */
+export type RecoveryCodes = { recoveryCodes: string[]; generatedAt: string };
+export type TwoStepEnabled = RecoveryCodes & { enabledAt: string };
+
+/** Turning off: the password (when there is one) and a code or a recovery code. */
+export type TwoStepTurnOff = { password?: string; code?: string; recoveryCode?: string };
+
 /** Stable error codes the screens branch on (`ApiError.code`). */
 export const ACCOUNT_ERROR_CODES = {
   unavailable: 'ACCOUNT_UNAVAILABLE',
@@ -114,6 +138,11 @@ export const ACCOUNT_ERROR_CODES = {
   ssoUnavailable: 'SSO_UNAVAILABLE',
   dataExportTooSoon: 'DATA_EXPORT_TOO_SOON',
   dataExportUnavailable: 'DATA_EXPORT_UNAVAILABLE',
+  twoStepAlreadyOn: 'TWO_STEP_ALREADY_ON',
+  twoStepNotOn: 'TWO_STEP_NOT_ON',
+  twoStepSetupExpired: 'TWO_STEP_SETUP_EXPIRED',
+  twoStepCodeIncorrect: 'TWO_STEP_CODE_INCORRECT',
+  twoStepConfirmationRequired: 'TWO_STEP_CONFIRMATION_REQUIRED',
 } as const;
 
 export interface AccountApi {
@@ -137,4 +166,12 @@ export interface AccountApi {
   disconnect(identityId: string): Promise<SignInMethods>;
   dataExport(): Promise<DataExport>;
   requestDataExport(): Promise<DataExport>;
+  twoStepStatus(): Promise<TwoStepStatus>;
+  /** A new key; while on, TWO_STEP_ALREADY_ON (turn it off first). */
+  startTwoStepSetup(): Promise<TwoStepSetup>;
+  /** The first code from the app turns it on and returns the recovery codes once. */
+  confirmTwoStepSetup(code: string): Promise<TwoStepEnabled>;
+  /** Needs a code from the app or the password; the old codes stop working. */
+  regenerateRecoveryCodes(proof: { code?: string; password?: string }): Promise<RecoveryCodes>;
+  turnOffTwoStep(proof: TwoStepTurnOff): Promise<TwoStepStatus>;
 }

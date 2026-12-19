@@ -10,6 +10,7 @@ import {
   type DeviceSession,
   type LinkedAccount,
   type PendingEmail,
+  type TwoStepStatus,
 } from './contract';
 
 /**
@@ -19,6 +20,9 @@ import {
  * Apple succeeds after the pop-up's usual wait; a requested data file is ready a few seconds
  * later and downloads as a small JSON file. `/confirm-email?token=sample` confirms a change
  * even after a reload; `token=expired` shows the expired link.
+ *
+ * Two-step verification (sample): any 6-digit code works except 000000, which shows the
+ * wrong-code state. The recovery codes are always the same sample set.
  */
 
 const SEEDED_PASSWORD = 'Password123';
@@ -26,6 +30,21 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const EXPORT_READY_AFTER_MS = 4_000;
 const SAMPLE_EXPORT_BYTES = 48_213;
+/** The sample key (base32) and the codes it "makes". */
+const SAMPLE_TWO_STEP_SECRET = 'K7QF2M5LXW4C3RTPK7QF2M5LXW4C3RTP';
+const WRONG_SAMPLE_CODE = '000000';
+export const SAMPLE_RECOVERY_CODES = [
+  'k7m2q-x9p4t',
+  'a3h8w-r2n6v',
+  'p5c9d-m7x2k',
+  'w4t6b-h8q3n',
+  'z2r7f-c5m9p',
+  'd8n3x-t6w4h',
+  'q9v2m-k3p7c',
+  'h6b4t-x2r8w',
+  'm3x7p-v9c5d',
+  'r8w2k-n4h6q',
+];
 
 export type MockAccountOptions = {
   latencyMs?: number;
@@ -190,6 +209,34 @@ export function createMockAccountApi({
     return exportState;
   };
 
+  let twoStep: TwoStepStatus = { enabled: false, enabledAt: null, recoveryCodesLeft: 0 };
+  let usedRecoveryCodes = new Set<string>();
+  const normaliseRecovery = (code: string) => code.toLowerCase().replace(/[\s-]/g, '');
+  /** A code from the "app" or an unused recovery code, as the API checks them. */
+  const checkSecondFactor = (proof: { code?: string; recoveryCode?: string }) => {
+    if (proof.code) {
+      if (/^\d{6}$/.test(proof.code) && proof.code !== WRONG_SAMPLE_CODE) return;
+    } else if (proof.recoveryCode) {
+      const typed = normaliseRecovery(proof.recoveryCode);
+      const match = SAMPLE_RECOVERY_CODES.find(
+        (code) => normaliseRecovery(code) === typed && !usedRecoveryCodes.has(code),
+      );
+      if (match) {
+        usedRecoveryCodes = new Set([...usedRecoveryCodes, match]);
+        return;
+      }
+    } else {
+      throw fail(400, CODES.twoStepConfirmationRequired, 'Enter a code.', { needs: 'code' });
+    }
+    throw fail(400, CODES.twoStepCodeIncorrect, 'That code isn’t right.', {
+      attemptsRemaining: 4,
+    });
+  };
+  const freshCodes = () => {
+    usedRecoveryCodes = new Set();
+    return { recoveryCodes: [...SAMPLE_RECOVERY_CODES], generatedAt: at(0) };
+  };
+
   return {
     async getAccount() {
       await wait();
@@ -350,6 +397,53 @@ export function createMockAccountApi({
         download: null,
       };
       return exportState;
+    },
+    async twoStepStatus() {
+      await wait();
+      return twoStep;
+    },
+    async startTwoStepSetup() {
+      await wait();
+      if (twoStep.enabled) throw fail(409, CODES.twoStepAlreadyOn, 'Two-step is already on.');
+      const label = encodeURIComponent(`StudiPod:${account.email}`);
+      return {
+        secret: SAMPLE_TWO_STEP_SECRET,
+        otpauthUri: `otpauth://totp/${label}?secret=${SAMPLE_TWO_STEP_SECRET}&issuer=StudiPod&algorithm=SHA1&digits=6&period=30`,
+        expiresAt: at(15 * MINUTE_MS),
+      };
+    },
+    async confirmTwoStepSetup(code) {
+      await wait();
+      if (twoStep.enabled) throw fail(409, CODES.twoStepAlreadyOn, 'Two-step is already on.');
+      checkSecondFactor({ code });
+      const codes = freshCodes();
+      twoStep = { enabled: true, enabledAt: at(0), recoveryCodesLeft: codes.recoveryCodes.length };
+      return { ...codes, enabledAt: twoStep.enabledAt ?? at(0) };
+    },
+    async regenerateRecoveryCodes(proof) {
+      await wait();
+      if (!twoStep.enabled) throw fail(409, CODES.twoStepNotOn, 'Two-step is off.');
+      if (proof.code) checkSecondFactor({ code: proof.code });
+      else if (proof.password !== undefined && account.hasPassword) checkPassword(proof.password);
+      else {
+        throw fail(400, CODES.twoStepConfirmationRequired, 'Enter a code or your password.', {
+          needs: account.hasPassword ? 'code-or-password' : 'code',
+        });
+      }
+      const codes = freshCodes();
+      twoStep = { ...twoStep, recoveryCodesLeft: codes.recoveryCodes.length };
+      return codes;
+    },
+    async turnOffTwoStep(proof) {
+      await wait();
+      if (!twoStep.enabled) throw fail(409, CODES.twoStepNotOn, 'Two-step is off.');
+      if (!proof.code && !proof.recoveryCode) {
+        throw fail(400, CODES.twoStepConfirmationRequired, 'Enter a code.', { needs: 'code' });
+      }
+      if (account.hasPassword) checkPassword(proof.password ?? '');
+      checkSecondFactor(proof);
+      twoStep = { enabled: false, enabledAt: null, recoveryCodesLeft: 0 };
+      return twoStep;
     },
   };
 }

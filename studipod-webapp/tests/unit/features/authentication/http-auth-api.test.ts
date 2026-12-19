@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Session } from '@/features/authentication/api/contract';
+import { isTwoStepRequired, type Session } from '@/features/authentication/api/contract';
 import { createHttpAuthApi } from '@/features/authentication/api/http-auth-api';
 import { ApiError } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
@@ -267,5 +267,34 @@ describe('createHttpAuthApi', () => {
 
     expect((await logIn()).candidate.homeIntroSeen).toBe(false);
     expect((await logIn()).candidate.homeIntroSeen).toBe(true);
+  });
+
+  it('turns a two-step answer into TwoStepRequired, then verifies the code with cookies', async () => {
+    const challenge = {
+      twoStepRequired: true,
+      challengeToken: 'challenge-1',
+      expiresAt: '2026-12-02T10:05:00.000Z',
+    };
+    const fetch = serve(
+      { status: 200, body: { data: challenge } },
+      { status: 200, body: { data: session('a3') } },
+    );
+    const failure = await api()
+      .logIn({ email: 'amara.okafor@example.com', password: 'Harbour#Lantern92', remember: true })
+      .catch((error: unknown) => error);
+    expect(isTwoStepRequired(failure)).toBe(true);
+    expect(isTwoStepRequired(failure) && failure.challenge).toEqual({
+      challengeToken: 'challenge-1',
+      expiresAt: '2026-12-02T10:05:00.000Z',
+    });
+
+    await expect(
+      api().verifyTwoStep({ challengeToken: 'challenge-1', recoveryCode: 'abcde-23456' }),
+    ).resolves.toEqual(session('a3'));
+    expect(sent(fetch, 1)).toMatchObject({
+      url: `${BASE}/auth/two-step/verify`,
+      body: { challengeToken: 'challenge-1', recoveryCode: 'abcde-23456' },
+      credentials: 'include',
+    });
   });
 });

@@ -118,7 +118,7 @@ function SearchBox({
 function Attention({ summary, isPhone }: { summary: HomeSummary; isPhone: boolean }) {
   const t = useTranslations('Settings.Home');
   const titleId = useId();
-  const hasTwoStep = !summary.isTwoStepOn;
+  const hasTwoStep = summary.isTwoStepOn === false;
   const hasPhoto = !isPhone && summary.photoUrl === null;
   if (!hasTwoStep && !hasPhoto) return null;
   return (

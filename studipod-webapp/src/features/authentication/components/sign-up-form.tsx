@@ -13,7 +13,7 @@ import { PasswordField, TextField } from '@/components/ui/text-field';
 import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
-import { AUTH_ERROR_CODES, loadAuthApi, type SsoProvider } from '../api';
+import { AUTH_ERROR_CODES, loadAuthApi, type SsoProvider, type TwoStepChallenge } from '../api';
 import { useSso } from '../hooks/use-sso';
 import { classifyAuthError, type AuthFailure } from '../lib/errors';
 import { PASSWORD_MAX_LENGTH } from '../lib/password';
@@ -25,6 +25,7 @@ import { PasswordRules } from './password-rules';
 import { PasswordStrength } from './password-strength';
 import { ProblemToast } from './problem-toast';
 import { SsoButtons, SsoConnecting } from './sso-buttons';
+import { TwoStepStep } from './two-step-step';
 
 type Problem =
   | { kind: 'email-taken' }
@@ -43,6 +44,11 @@ export function SignUpForm() {
   const setSession = useSessionStore((state) => state.setSession);
   const setSsoNotice = useSessionStore((state) => state.setSsoNotice);
   const [problem, setProblem] = useState<Problem | null>(null);
+  /** Google / Apple found an account with two-step on: its code step comes next. */
+  const [twoStep, setTwoStep] = useState<{
+    challenge: TwoStepChallenge;
+    provider: SsoProvider;
+  } | null>(null);
   const clearEmailTaken = useCallback(
     () => setProblem((current) => (current?.kind === 'email-taken' ? null : current)),
     [],
@@ -78,7 +84,9 @@ export function SignUpForm() {
   const sso = useSso({
     onSuccess: () => router.replace(ROUTES.onboarding),
     onProblem: (ssoProblem) => {
-      if (ssoProblem.kind === 'has-password') {
+      if (ssoProblem.kind === 'two-step') {
+        setTwoStep({ challenge: ssoProblem.challenge, provider: ssoProblem.provider });
+      } else if (ssoProblem.kind === 'has-password') {
         setSsoNotice({ provider: ssoProblem.provider, email: ssoProblem.email });
         router.push(ROUTES.login);
       } else if (ssoProblem.kind === 'failure') {
@@ -118,6 +126,19 @@ export function SignUpForm() {
       <AuthShell centreOnMobile>
         <SsoConnecting provider={sso.connecting} onCancel={sso.cancel} />
       </AuthShell>
+    );
+  }
+
+  if (twoStep) {
+    return (
+      <TwoStepStep
+        challenge={twoStep.challenge}
+        onVerified={(session) => {
+          setSession(session, twoStep.provider);
+          router.replace(ROUTES.onboarding);
+        }}
+        onRestart={() => setTwoStep(null)}
+      />
     );
   }
 

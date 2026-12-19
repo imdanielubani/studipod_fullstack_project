@@ -13,6 +13,8 @@ import {
   type AccountChange,
   type DataExport,
   type PendingEmail,
+  type TwoStepStatus,
+  type TwoStepTurnOff,
 } from '../api/account';
 import { useSettingsStore } from '../lib/settings-store';
 
@@ -22,6 +24,7 @@ export const accountKeys = {
   devices: ['settings', 'account', 'devices'] as const,
   signInMethods: ['settings', 'account', 'sign-in-methods'] as const,
   dataExport: ['settings', 'account', 'data-export'] as const,
+  twoStep: ['settings', 'account', 'two-step'] as const,
 };
 
 /** While a file is being prepared, Settings checks again this often. */
@@ -193,5 +196,55 @@ export function useRequestDataExport() {
   return useMutation({
     mutationFn: async () => (await loadAccountApi()).requestDataExport(),
     onSuccess: (state) => queryClient.setQueryData(accountKeys.dataExport, state),
+  });
+}
+
+/** Two-step verification status: Password & security and the Settings home badge. */
+export function useTwoStep() {
+  return useQuery({
+    queryKey: accountKeys.twoStep,
+    queryFn: async () => (await loadAccountApi()).twoStepStatus(),
+    retry: 1,
+  });
+}
+
+export function useStartTwoStepSetup() {
+  return useMutation({
+    mutationFn: async () => (await loadAccountApi()).startTwoStepSetup(),
+  });
+}
+
+export function useConfirmTwoStepSetup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) => (await loadAccountApi()).confirmTwoStepSetup(code),
+    onSuccess: ({ enabledAt, recoveryCodes }) =>
+      queryClient.setQueryData<TwoStepStatus>(accountKeys.twoStep, {
+        enabled: true,
+        enabledAt,
+        recoveryCodesLeft: recoveryCodes.length,
+      }),
+  });
+}
+
+export function useRegenerateRecoveryCodes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (proof: { code?: string; password?: string }) =>
+      (await loadAccountApi()).regenerateRecoveryCodes(proof),
+    onSuccess: ({ recoveryCodes }) =>
+      queryClient.setQueryData<TwoStepStatus>(accountKeys.twoStep, (current) =>
+        current ? { ...current, recoveryCodesLeft: recoveryCodes.length } : current,
+      ),
+  });
+}
+
+export function useTurnOffTwoStep() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (proof: TwoStepTurnOff) => (await loadAccountApi()).turnOffTwoStep(proof),
+    onSuccess: (status) => queryClient.setQueryData(accountKeys.twoStep, status),
+    // A refusal may mean it was already off: read the status again.
+    onError: () => void queryClient.invalidateQueries({ queryKey: accountKeys.twoStep }),
   });
 }

@@ -58,8 +58,6 @@ export type SettingsState = {
   privacy: Privacy;
   /** Shared by Privacy & visibility and Cookie settings. Off until the candidate opts in. */
   cookies: { analytics: boolean; preferences: boolean };
-  /** Two-step verification is sample only; the password and devices come from the account. */
-  security: { isTwoStepOn: boolean };
 };
 
 export const INITIAL_SETTINGS: SettingsState = {
@@ -95,7 +93,6 @@ export const INITIAL_SETTINGS: SettingsState = {
     useActivity: true,
   },
   cookies: { analytics: false, preferences: true },
-  security: { isTwoStepOn: false },
 };
 
 type Slice = keyof SettingsState;

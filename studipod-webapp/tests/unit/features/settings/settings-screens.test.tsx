@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as PartnersApiModule from '@/features/matching/api';
 import { BlockPartnerDialog } from '@/features/matching/components/my-partners/partner-dialogs';
+import { loadAccountApi } from '@/features/settings/api/account';
 import { BlockedUsers } from '@/features/settings/components/sections/blocked-users';
 import { DeleteAccount } from '@/features/settings/components/sections/delete-account';
 import { PrivacySettings } from '@/features/settings/components/sections/privacy-settings';
@@ -207,7 +208,8 @@ describe('Settings home', () => {
     ).toBeGreaterThan(0);
 
     const attention = screen.getAllByRole('region', { name: 'Needs your attention' })[0]!;
-    expect(within(attention).getByText('Two-step verification is off')).toBeTruthy();
+    // Two-step comes from the account's status (the dev mock: off).
+    expect(await within(attention).findByText('Two-step verification is off')).toBeTruthy();
     expect(within(attention).getByRole('link', { name: 'Turn on' }).getAttribute('href')).toBe(
       '/settings/security',
     );
@@ -239,11 +241,19 @@ describe('Settings home', () => {
     expect(screen.getAllByRole('link', { name: 'Notifications' }).length).toBeGreaterThan(0);
   });
 
-  it('drops the two-step notice once two-step is on', () => {
-    useSettingsStore.setState((state) => ({ ...state, security: { isTwoStepOn: true } }));
-    renderWithIntl(<SettingsHome preview="default" />);
-    expect(screen.queryByText('Two-step verification is off')).toBeNull();
-    expect(screen.getAllByText('Two-step on').length).toBeGreaterThan(0);
+  it('drops the two-step notice once two-step is on', async () => {
+    const api = await loadAccountApi();
+    await api.startTwoStepSetup();
+    await api.confirmTwoStepSetup('123456');
+    try {
+      renderWithIntl(<SettingsHome preview="default" />);
+      expect(
+        (await screen.findAllByText('Two-step on', {}, { timeout: 3_000 })).length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByText('Two-step verification is off')).toBeNull();
+    } finally {
+      await api.turnOffTwoStep({ password: 'Password123', code: '123456' });
+    }
   });
 
   it('shows the skeleton while loading', () => {

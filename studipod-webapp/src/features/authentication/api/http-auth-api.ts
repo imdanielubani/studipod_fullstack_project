@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { apiRequest } from '@/lib/api/http-client';
 import { useSessionStore } from '@/stores/session-store';
 
-import type { AuthApi, SsoProvider, VerificationChallenge } from './contract';
+import {
+  TwoStepRequired,
+  type AuthApi,
+  type Session,
+  type SsoProvider,
+  type VerificationChallenge,
+} from './contract';
 import { signInWithApple } from './firebase-sign-in';
 import { preloadGoogleSignIn, signInWithGoogle } from './google-sign-in';
 import {
@@ -32,7 +38,27 @@ export const AUTH_ENDPOINTS = {
   forgotPassword: '/auth/password/forgot',
   validateResetToken: '/auth/password/reset/validate',
   resetPassword: '/auth/password/reset',
+  verifyTwoStep: '/auth/two-step/verify',
 } as const;
+
+const twoStepChallengeSchema = z.object({
+  twoStepRequired: z.literal(true),
+  challengeToken: z.string().min(1),
+  expiresAt: z.iso.datetime({ offset: true }),
+});
+
+/** Log in answers a session, or the two-step challenge when two-step verification is on. */
+const logInAnswerSchema = z.union([twoStepChallengeSchema, sessionSchema]);
+
+function sessionOrTwoStep(answer: z.infer<typeof logInAnswerSchema>): Session {
+  if ('twoStepRequired' in answer) {
+    throw new TwoStepRequired({
+      challengeToken: answer.challengeToken,
+      expiresAt: answer.expiresAt,
+    });
+  }
+  return answer;
+}
 
 const verificationChallengeSchema: z.ZodType<VerificationChallenge> = z.object({
   resendAvailableAt: z.iso.datetime({ offset: true }),
@@ -87,14 +113,14 @@ export function createHttpAuthApi(
       // Cancelled while the pop-up was open: nothing is sent.
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       const { path, body } = providerRequest(provider, proof);
-      const session = await apiRequest(baseUrl, path, {
+      const answer = await apiRequest(baseUrl, path, {
         method: 'POST',
-        schema: sessionSchema,
+        schema: logInAnswerSchema,
         body,
       });
       // Cancelled while the API answered: the hook ignores the result.
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      return session;
+      return sessionOrTwoStep(answer);
     },
 
     signUp: (input) =>
@@ -104,8 +130,17 @@ export function createHttpAuthApi(
         body: input,
       }),
 
-    logIn: (input) =>
-      apiRequest(baseUrl, AUTH_ENDPOINTS.logIn, {
+    logIn: async (input) =>
+      sessionOrTwoStep(
+        await apiRequest(baseUrl, AUTH_ENDPOINTS.logIn, {
+          method: 'POST',
+          schema: logInAnswerSchema,
+          body: input,
+        }),
+      ),
+
+    verifyTwoStep: (input) =>
+      apiRequest(baseUrl, AUTH_ENDPOINTS.verifyTwoStep, {
         method: 'POST',
         schema: sessionSchema,
         body: input,

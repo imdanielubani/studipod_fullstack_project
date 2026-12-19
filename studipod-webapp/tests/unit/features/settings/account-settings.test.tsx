@@ -228,15 +228,147 @@ describe('Password & security', () => {
     expect(await screen.findByText(/We sent a link to set your password/)).toBeTruthy();
   });
 
-  it('turns on two-step verification with a 6-digit code', async () => {
+  it('checks the code is 6 digits before sending it', async () => {
     renderWithIntl(<SecuritySettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
     const dialog = await screen.findByRole('dialog', { name: 'Turn on two-step verification' });
     const code = within(dialog).getByLabelText('6-digit code from the app');
     fireEvent.change(code, { target: { value: '48a2' } });
     expect((code as HTMLInputElement).value).toBe('482');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and turn on' }));
     expect(within(dialog).getByText('Enter the 6-digit code from the app.')).toBeTruthy();
+  });
+});
+
+describe('Two-step verification', () => {
+  async function turnOn() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Turn on two-step verification' });
+    // The key comes from the API, drawn as a QR code and shown to type by hand.
+    expect(
+      await within(dialog).findByRole('img', { name: 'QR code for your authenticator app' }),
+    ).toBeTruthy();
+    expect(within(dialog).getByTestId('two-step-key').textContent).toMatch(
+      /^[A-Z2-7]{4}( [A-Z2-7]{4})+$/,
+    );
+    fireEvent.change(within(dialog).getByLabelText('6-digit code from the app'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and turn on' }));
+    return dialog;
+  }
+
+  it('turns on with the app, shows the recovery codes once, then says it is on', async () => {
+    renderWithIntl(<SecuritySettings />);
+    expect(await screen.findByText(/Add a code from an authenticator app/)).toBeTruthy();
+    const dialog = await turnOn();
+
+    const list = await within(dialog).findByRole('list', { name: 'Your recovery codes' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    expect(within(dialog).getByRole('button', { name: 'Download .txt' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Close' })?.hasAttribute('disabled')).toBe(
+      true,
+    );
+    const done = within(dialog).getByRole('button', { name: 'Done' });
+    expect(done.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(within(dialog).getByLabelText('I’ve saved these codes somewhere safe'));
+    fireEvent.click(done);
+
+    await waitFor(() => expect(lastToast()?.title).toBe('Two-step verification is on'));
+    expect(await screen.findByText('10 recovery codes left')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Turn off' })).toBeTruthy();
+    expect(await api.twoStepStatus()).toMatchObject({ enabled: true, recoveryCodesLeft: 10 });
+  });
+
+  it('says when the code is wrong, with the tries left', async () => {
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Turn on two-step verification' });
+    await within(dialog).findByTestId('two-step-key');
+    fireEvent.change(within(dialog).getByLabelText('6-digit code from the app'), {
+      target: { value: '000000' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify and turn on' }));
+    expect(await within(dialog).findByText(/That code isn’t right\. 4 attempts left/)).toBeTruthy();
+    expect((await api.twoStepStatus()).enabled).toBe(false);
+  });
+
+  it('makes new recovery codes with a code from the app', async () => {
+    await api.startTwoStepSetup();
+    await api.confirmTwoStepSetup('123456');
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'New recovery codes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Make new recovery codes' });
+    fireEvent.change(within(dialog).getByLabelText('6-digit code from your authenticator app'), {
+      target: { value: '654321' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+    expect(await within(dialog).findByRole('list', { name: 'Your recovery codes' })).toBeTruthy();
+  });
+
+  it('can confirm new recovery codes with the password instead', async () => {
+    await api.startTwoStepSetup();
+    await api.confirmTwoStepSetup('123456');
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'New recovery codes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Make new recovery codes' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use your password instead' }));
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'wrong-password' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+    expect(await within(dialog).findByText('That password isn’t right.')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'Password123' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Make new codes' }));
+    expect(await within(dialog).findByRole('list', { name: 'Your recovery codes' })).toBeTruthy();
+  });
+
+  it('turns off with the password and a recovery code', async () => {
+    await api.startTwoStepSetup();
+    const { recoveryCodes } = await api.confirmTwoStepSetup('123456');
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Turn off two-step verification?',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    expect(within(dialog).getByText('Enter your password.')).toBeTruthy();
+    expect(within(dialog).getByText('Enter the 6-digit code from the app.')).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText('Your password'), {
+      target: { value: 'Password123' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use a recovery code instead' }));
+    fireEvent.change(within(dialog).getByLabelText('Recovery code'), {
+      target: { value: recoveryCodes[0]!.toUpperCase() },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Two-step verification is off'));
+    expect((await api.twoStepStatus()).enabled).toBe(false);
+  });
+
+  it('turns off without a password for accounts that log in with Google', async () => {
+    freshAccount({ hasPassword: false });
+    await api.startTwoStepSetup();
+    await api.confirmTwoStepSetup('123456');
+    renderWithIntl(<SecuritySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Turn off two-step verification?',
+    });
+    expect(within(dialog).queryByLabelText('Your password')).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('6-digit code from your authenticator app'), {
+      target: { value: '000000' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    expect(await within(dialog).findByText(/That code isn’t right/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('6-digit code from your authenticator app'), {
+      target: { value: '246810' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(lastToast()?.title).toBe('Two-step verification is off'));
   });
 });
 

@@ -36,6 +36,11 @@ function createUnavailableAccountApi(): AccountApi {
     disconnect: unavailable,
     dataExport: unavailable,
     requestDataExport: unavailable,
+    twoStepStatus: unavailable,
+    startTwoStepSetup: unavailable,
+    confirmTwoStepSetup: unavailable,
+    regenerateRecoveryCodes: unavailable,
+    turnOffTwoStep: unavailable,
   };
 }
 

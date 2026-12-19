@@ -36,12 +36,10 @@ export const NAME_MAX = 50;
 export const ABOUT_MAX = 300;
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ['image/jpeg', 'image/png'] as const;
-export const TWO_STEP_CODE = /^\d{6}$/;
 /** Days a Download your data link keeps working. */
 export const EXPORT_LINK_DAYS = 7;
 
 export const SAMPLE_EXAM = { name: 'Final FRCA', date: '2027-09-15' } as const;
-export const SAMPLE_TWO_STEP_KEY = 'K7QF 2M9L XW4C 8RTP';
 export const PRIVACY_EMAIL = 'privacy@studipod.com';
 
 // Profile catalogue -----------------------------------------------------------------------

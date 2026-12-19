@@ -17,7 +17,14 @@ import { readRememberedEmail, useSessionStore, type SsoNotice } from '@/stores/s
 import { focusWithoutKeyboard } from '@/lib/utilities/focus';
 import { rememberReturnPath } from '@/features/onboarding/lib/return-path';
 
-import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
+import {
+  AUTH_ERROR_CODES,
+  isTwoStepRequired,
+  loadAuthApi,
+  type Session,
+  type SsoProvider,
+  type TwoStepChallenge,
+} from '../api';
 import { useSso } from '../hooks/use-sso';
 import { classifyAuthError, metaNumber, metaString, type AuthFailure } from '../lib/errors';
 import { logInSchema, type LogInValues } from '../schemas/auth-schemas';
@@ -26,6 +33,7 @@ import { AuthShell } from './auth-shell';
 import { FailureAlert, useMessageKey } from './failure-alert';
 import { ProblemToast } from './problem-toast';
 import { SsoButtons, SsoConnecting } from './sso-buttons';
+import { TwoStepStep } from './two-step-step';
 
 type Problem =
   | { kind: 'wrong'; attemptsRemaining: number | null }
@@ -71,6 +79,11 @@ export function LogInForm({ reason, next }: LogInFormProps) {
   const passwordRef = useRef<HTMLInputElement | null>(null);
 
   const [initialNotice] = useState(ssoNotice);
+  /** The code step, after a right password (or Google / Apple) with two-step on. */
+  const [twoStep, setTwoStep] = useState<{
+    challenge: TwoStepChallenge;
+    provider?: SsoProvider;
+  } | null>(null);
   const [problem, setProblem] = useState<Problem | null>(() =>
     initialNotice ? { kind: 'has-password', notice: initialNotice } : null,
   );
@@ -147,7 +160,9 @@ export function LogInForm({ reason, next }: LogInFormProps) {
   const sso = useSso({
     onSuccess: (session) => router.replace(pathAfterLogIn(session, next)),
     onProblem: (ssoProblem) => {
-      if (ssoProblem.kind === 'has-password') {
+      if (ssoProblem.kind === 'two-step') {
+        setTwoStep({ challenge: ssoProblem.challenge, provider: ssoProblem.provider });
+      } else if (ssoProblem.kind === 'has-password') {
         setProblem({ kind: 'has-password', notice: ssoProblem });
         setValue('email', ssoProblem.email);
         setValue('password', '');
@@ -175,6 +190,10 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       setSession(session);
       router.replace(pathAfterLogIn(session, next));
     } catch (error: unknown) {
+      if (isTwoStepRequired(error)) {
+        setTwoStep({ challenge: error.challenge });
+        return;
+      }
       const failure = classifyAuthError(error);
       if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.invalidCredentials) {
         setProblem({
@@ -203,6 +222,23 @@ export function LogInForm({ reason, next }: LogInFormProps) {
       <AuthShell centreOnMobile>
         <SsoConnecting provider={sso.connecting} onCancel={sso.cancel} />
       </AuthShell>
+    );
+  }
+
+  if (twoStep) {
+    return (
+      <TwoStepStep
+        challenge={twoStep.challenge}
+        onVerified={(session) => {
+          // Remembered so onboarding can say "Signed in with Google".
+          setSession(session, twoStep.provider);
+          router.replace(pathAfterLogIn(session, next));
+        }}
+        onRestart={() => {
+          setTwoStep(null);
+          setValue('password', '');
+        }}
+      />
     );
   }
 

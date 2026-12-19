@@ -22,6 +22,7 @@ function createUnavailableAuthApi(): AuthApi {
     signUp: unavailable,
     logIn: unavailable,
     logInWithProvider: unavailable,
+    verifyTwoStep: unavailable,
     refresh: unavailable,
     renew: unavailable,
     verifyEmail: unavailable,

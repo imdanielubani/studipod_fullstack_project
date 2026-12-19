@@ -121,4 +121,47 @@ describe('createHttpAccountApi', () => {
     expect(url).toBe(`${BASE}/auth/password/forgot`);
     expect(JSON.parse(String(init.body))).toEqual({ email: CANDIDATE.email });
   });
+
+  it('runs two-step set-up, recovery codes and turning off through the account routes', async () => {
+    useSessionStore.getState().setSession({
+      accessToken: 'token-2',
+      accessTokenExpiresAt: NOW,
+      candidate: CANDIDATE as never,
+    });
+    const codes = Array.from({ length: 10 }, (_, index) => `abcde-${23450 + index}`);
+    const fetch = serve(
+      { enabled: false, enabledAt: null, recoveryCodesLeft: 0 },
+      {
+        secret: 'JBSWY3DPEHPK3PXP',
+        otpauthUri: 'otpauth://totp/StudiPod:amara?secret=JBSWY3DPEHPK3PXP&issuer=StudiPod',
+        expiresAt: NOW,
+      },
+      { recoveryCodes: codes, generatedAt: NOW, enabledAt: NOW },
+      { recoveryCodes: codes, generatedAt: NOW },
+      { enabled: false, enabledAt: null, recoveryCodesLeft: 0 },
+    );
+    const api = createHttpAccountApi(BASE);
+    expect((await api.twoStepStatus()).enabled).toBe(false);
+    expect((await api.startTwoStepSetup()).secret).toBe('JBSWY3DPEHPK3PXP');
+    expect((await api.confirmTwoStepSetup('123456')).recoveryCodes).toHaveLength(10);
+    await api.regenerateRecoveryCodes({ password: 'Harbour#Lantern92' });
+    await api.turnOffTwoStep({ password: 'Harbour#Lantern92', code: '654321' });
+
+    const urls = fetch.mock.calls.map((_, index) => call(fetch, index)[0]);
+    expect(urls).toEqual([
+      `${BASE}/account/two-step`,
+      `${BASE}/account/two-step/setup`,
+      `${BASE}/account/two-step/setup/confirm`,
+      `${BASE}/account/two-step/recovery-codes`,
+      `${BASE}/account/two-step/disable`,
+    ]);
+    expect(JSON.parse(String(call(fetch, 2)[1].body))).toEqual({ code: '123456' });
+    expect(JSON.parse(String(call(fetch, 4)[1].body))).toEqual({
+      password: 'Harbour#Lantern92',
+      code: '654321',
+    });
+    expect((call(fetch, 0)[1].headers as Record<string, string>).Authorization).toBe(
+      'Bearer token-2',
+    );
+  });
 });

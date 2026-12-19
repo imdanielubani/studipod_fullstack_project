@@ -31,6 +31,10 @@ export const AUTH_ERROR_CODES = {
   ssoFailed: 'SSO_FAILED',
   /** No candidate authentication backend is configured for this build. */
   unavailable: 'AUTH_UNAVAILABLE',
+  /** Two-step: a wrong, old or used code; `meta.attemptsRemaining` before the pause. */
+  twoStepCodeIncorrect: 'TWO_STEP_CODE_INCORRECT',
+  /** Two-step: the log-in waited more than 5 minutes, was used, or had 5 wrong codes. */
+  twoStepChallengeInvalid: 'TWO_STEP_CHALLENGE_INVALID',
 } as const;
 
 /** `meta.reason` of SSO_FAILED. */
@@ -67,6 +71,34 @@ export type Session = {
   accountRestored?: boolean;
 };
 
+/** Logging in reached the code step: two-step verification is on for the account. */
+export type TwoStepChallenge = {
+  /** Single use, 5 minutes. Kept in memory only, never stored. */
+  challengeToken: string;
+  expiresAt: string;
+};
+
+/**
+ * Thrown by `logIn` and `logInWithProvider` when the password (or Google / Apple) was right
+ * but two-step verification is on: no session yet. `verifyTwoStep` with a code finishes.
+ */
+export class TwoStepRequired extends Error {
+  readonly challenge: TwoStepChallenge;
+
+  constructor(challenge: TwoStepChallenge) {
+    super('Two-step verification is needed to finish logging in.');
+    this.name = 'TwoStepRequired';
+    this.challenge = challenge;
+  }
+}
+
+export function isTwoStepRequired(error: unknown): error is TwoStepRequired {
+  return error instanceof TwoStepRequired;
+}
+
+/** A code from the authenticator app, or one recovery code instead. */
+export type SecondFactor = { code: string } | { recoveryCode: string };
+
 export type VerificationChallenge = {
   /** When the next "resend" is allowed (60 seconds after each send). */
   resendAvailableAt: string;
@@ -89,10 +121,18 @@ export interface AuthApi {
     password: string;
     acceptedTerms: true;
   }): Promise<Session>;
-  /** `remember` false: the session ends when the browser closes. */
+  /**
+   * `remember` false: the session ends when the browser closes. Rejects with TwoStepRequired
+   * when two-step verification is on.
+   */
   logIn(input: { email: string; password: string; remember: boolean }): Promise<Session>;
-  /** Opens the provider in a pop-up and resolves once the candidate is back. */
+  /**
+   * Opens the provider in a pop-up and resolves once the candidate is back. Rejects with
+   * TwoStepRequired when two-step verification is on.
+   */
   logInWithProvider(input: { provider: SsoProvider; signal: AbortSignal }): Promise<Session>;
+  /** The code step of logging in: starts the session as log in does. */
+  verifyTwoStep(input: { challengeToken: string } & SecondFactor): Promise<Session>;
   /**
    * Gets the provider pop-ups ready while the screen is shown (loads Google's script), so a
    * press opens the pop-up at once. Optional: builds without real providers skip it.

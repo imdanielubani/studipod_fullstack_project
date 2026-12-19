@@ -239,8 +239,8 @@ describe('settings store', () => {
   });
 
   it('resets to the sample', () => {
-    useSettingsStore.getState().update('security', { isTwoStepOn: true });
+    useSettingsStore.getState().update('cookies', { analytics: true });
     useSettingsStore.getState().reset();
-    expect(useSettingsStore.getState().security).toEqual(INITIAL_SETTINGS.security);
+    expect(useSettingsStore.getState().cookies).toEqual(INITIAL_SETTINGS.cookies);
   });
 });

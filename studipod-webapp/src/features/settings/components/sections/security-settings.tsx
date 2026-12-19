@@ -6,20 +6,21 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
-import type { Account, DeviceSession } from '../../api/account';
+import type { Account, DeviceSession, TwoStepStatus } from '../../api/account';
 import {
   useAccount,
   useDevices,
   useLogOutDevice,
   useLogOutOtherDevices,
   useSendSetPasswordLink,
+  useTwoStep,
 } from '../../hooks/use-account';
 import { formatWhen, placeOf } from '../../lib/account-format';
 import { formatDay } from '../../lib/sample-settings';
-import { useSettingsStore } from '../../lib/settings-store';
 import { AsyncConfirmPopup } from '../dialogs/async-confirm-popup';
 import { ChangePasswordDialog } from '../dialogs/change-password-dialog';
 import { useLastValue } from '../dialogs/popup';
+import { RecoveryCodesDialog } from '../dialogs/recovery-codes-dialog';
 import { TurnOffTwoStepDialog } from '../dialogs/turn-off-two-step-dialog';
 import { TwoStepDialog } from '../dialogs/two-step-dialog';
 import {
@@ -34,7 +35,10 @@ import {
 } from '../settings-ui';
 import { LoadFailed } from './load-failed';
 
-type Open = 'password' | 'two-step' | 'two-step-off' | 'others' | null;
+type Open = 'password' | 'two-step' | 'two-step-off' | 'recovery-codes' | 'others' | null;
+
+/** Fewer recovery codes than this and the card suggests making new ones. */
+const LOW_RECOVERY_CODES = 3;
 
 /**
  * Password & security (design "Settings — password & security"): the password (or, for
@@ -45,8 +49,8 @@ export function SecuritySettings() {
   const t = useTranslations('Settings.Security');
   const toast = useSettingsToast();
   const account = useAccount();
-  const isTwoStepOn = useSettingsStore((state) => state.security.isTwoStepOn);
-  const update = useSettingsStore((state) => state.update);
+  const twoStep = useTwoStep();
+  const hasPassword = account.data?.hasPassword ?? true;
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
 
@@ -60,38 +64,18 @@ export function SecuritySettings() {
         <PasswordCard account={account.data} onChange={() => setOpen('password')} />
       )}
 
-      <SettingsCard>
-        <SettingRow
-          title={
-            <span className="flex flex-wrap items-center gap-2">
-              {t('twoStepTitle')}
-              {isTwoStepOn ? (
-                <Pill tone="success" icon="check">
-                  {t('on')}
-                </Pill>
-              ) : null}
-            </span>
-          }
-          description={isTwoStepOn ? t('twoStepOn') : t('twoStepOff')}
-          action={
-            isTwoStepOn ? (
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => setOpen('two-step-off')}
-                aria-haspopup="dialog"
-              >
-                {t('turnOff')}
-              </Button>
-            ) : (
-              <Button size="md" onClick={() => setOpen('two-step')} aria-haspopup="dialog">
-                {t('turnOn')}
-              </Button>
-            )
-          }
-          className="max-sm:flex-wrap"
+      {twoStep.isPending ? (
+        <SettingsSkeleton />
+      ) : twoStep.isError ? (
+        <LoadFailed onRetry={() => void twoStep.refetch()} />
+      ) : (
+        <TwoStepCard
+          status={twoStep.data}
+          onTurnOn={() => setOpen('two-step')}
+          onTurnOff={() => setOpen('two-step-off')}
+          onNewCodes={() => setOpen('recovery-codes')}
         />
-      </SettingsCard>
+      )}
 
       <DevicesCard
         isLogOutOthersOpen={open === 'others'}
@@ -112,20 +96,106 @@ export function SecuritySettings() {
         onCancel={close}
         onTurnedOn={() => {
           close();
-          update('security', { isTwoStepOn: true });
           toast('settings-two-step', t('TwoStep.doneTitle'), t('TwoStep.doneBody'));
         }}
       />
       <TurnOffTwoStepDialog
         open={open === 'two-step-off'}
+        hasPassword={hasPassword}
         onCancel={close}
         onTurnedOff={() => {
           close();
-          update('security', { isTwoStepOn: false });
           toast('settings-two-step', t('TurnOff.doneTitle'), t('TurnOff.doneBody'));
         }}
       />
+      <RecoveryCodesDialog
+        open={open === 'recovery-codes'}
+        hasPassword={hasPassword}
+        onCancel={close}
+        onDone={() => {
+          close();
+          toast(
+            'settings-recovery-codes',
+            t('RecoveryCodes.doneTitle'),
+            t('RecoveryCodes.doneBody'),
+          );
+        }}
+      />
     </div>
+  );
+}
+
+/** Two-step verification, as the API has it: on since when, and recovery codes left. */
+function TwoStepCard({
+  status,
+  onTurnOn,
+  onTurnOff,
+  onNewCodes,
+}: {
+  status: TwoStepStatus;
+  onTurnOn: () => void;
+  onTurnOff: () => void;
+  onNewCodes: () => void;
+}) {
+  const t = useTranslations('Settings.Security');
+  const isLow = status.enabled && status.recoveryCodesLeft < LOW_RECOVERY_CODES;
+  return (
+    <SettingsCard>
+      <SettingRow
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {t('twoStepTitle')}
+            {status.enabled ? (
+              <Pill tone="success" icon="check">
+                {t('on')}
+              </Pill>
+            ) : null}
+          </span>
+        }
+        description={
+          !status.enabled
+            ? t('twoStepOff')
+            : status.enabledAt
+              ? t('twoStepOn', {
+                  date: formatDay(new Date(status.enabledAt), {
+                    withYear: true,
+                    withWeekday: false,
+                  }),
+                })
+              : t('twoStepOnNoDate')
+        }
+        action={
+          status.enabled ? (
+            <Button variant="secondary" size="md" onClick={onTurnOff} aria-haspopup="dialog">
+              {t('turnOff')}
+            </Button>
+          ) : (
+            <Button size="md" onClick={onTurnOn} aria-haspopup="dialog">
+              {t('turnOn')}
+            </Button>
+          )
+        }
+        className="max-sm:flex-wrap"
+      />
+      {status.enabled ? (
+        <div className="mt-4 flex animate-enter flex-col gap-3 border-t border-line pt-4">
+          <SettingRow
+            title={t('codesLeft', { count: status.recoveryCodesLeft })}
+            action={
+              <TextButton onClick={onNewCodes} aria-haspopup="dialog">
+                {t('newCodes')}
+              </TextButton>
+            }
+            className="max-sm:flex-wrap"
+          />
+          {isLow && status.recoveryCodesLeft > 0 ? (
+            <Note tone="warning" icon="alert">
+              {t('codesLow')}
+            </Note>
+          ) : null}
+        </div>
+      ) : null}
+    </SettingsCard>
   );
 }
 

@@ -1,7 +1,13 @@
 import { ApiError, CLIENT_ERROR_CODES } from '@/lib/api/api-error';
 import { useSessionStore } from '@/stores/session-store';
 
-import { AUTH_ERROR_CODES, type AuthApi, type Candidate, type Session } from './contract';
+import {
+  AUTH_ERROR_CODES,
+  TwoStepRequired,
+  type AuthApi,
+  type Candidate,
+  type Session,
+} from './contract';
 
 /**
  * Development-only stand-in for the candidate authentication API, so every designed state
@@ -15,6 +21,8 @@ import { AUTH_ERROR_CODES, type AuthApi, type Candidate, type Session } from './
  * - Forgot password with an email starting "error@": "Couldn't send the link".
  * - Reset link token "expired": "This link has expired"; any other token is valid.
  * - Google completes sign-in; Apple reports that the email already has a password.
+ * - Two-step account: amara.okafor@nhs.net / Password123 asks for a code after the password.
+ *   123456 (or the recovery code abcde-23456, once) finishes; 5 wrong codes pause it.
  * - The signed-in account survives a reload of the tab, as the real refresh cookie does:
  *   only the seeded account's email is kept in sessionStorage (never a token).
  */
@@ -30,6 +38,10 @@ const CORRECT_CODE = '123456';
 const EXPIRED_TOKEN = 'expired';
 const CODE_LOCK_MS = 10 * 60_000;
 const SIGNED_IN_KEY = 'studipod.mock.signed-in';
+const TWO_STEP_EMAIL = 'amara.okafor@nhs.net';
+const TWO_STEP_CODE = '123456';
+const RECOVERY_CODE = 'abcde23456';
+const CHALLENGE_TTL_MS = 5 * 60_000;
 
 function storedSignedInEmail(): string | null {
   try {
@@ -88,7 +100,26 @@ export function createMockAuthApi(): AuthApi {
         password: 'Password123',
       },
     ],
+    [
+      TWO_STEP_EMAIL,
+      {
+        id: '0192f0c4-0000-7000-8000-000000000002',
+        email: TWO_STEP_EMAIL,
+        firstName: 'Amara',
+        lastName: 'Okafor',
+        emailVerified: true,
+        onboardingCompleted: true,
+        homeIntroSeen: true,
+        plan: 'free',
+        password: 'Password123',
+      },
+    ],
   ]);
+  /** Open code steps: challenge token → the account waiting for its code. */
+  const challenges = new Map<string, { email: string; attempts: number }>();
+  let codeFailures = 0;
+  let codesLockedUntil = 0;
+  let recoveryCodeUsed = false;
   const failures = new Map<string, { count: number; lockedUntil: number }>();
   const remembered = storedSignedInEmail();
   let current: Account | null = remembered ? (accounts.get(remembered) ?? null) : null;
@@ -172,6 +203,52 @@ export function createMockAuthApi(): AuthApi {
         });
       }
       failures.delete(key(email));
+      if (key(email) === TWO_STEP_EMAIL) {
+        const challengeToken = `mock-challenge.${crypto.randomUUID()}`;
+        challenges.set(challengeToken, { email: TWO_STEP_EMAIL, attempts: 0 });
+        throw new TwoStepRequired({
+          challengeToken,
+          expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS).toISOString(),
+        });
+      }
+      return sessionFor(account);
+    },
+
+    async verifyTwoStep(input) {
+      await delay(LATENCY_MS);
+      const challenge = challenges.get(input.challengeToken);
+      if (!challenge || challenge.attempts >= CODE_ATTEMPTS) {
+        throw fail(401, AUTH_ERROR_CODES.twoStepChallengeInvalid, 'This log-in has expired.');
+      }
+      if (codesLockedUntil > Date.now()) {
+        throw fail(429, AUTH_ERROR_CODES.accountLocked, 'Code checks are paused.', {
+          lockedUntil: new Date(codesLockedUntil).toISOString(),
+        });
+      }
+      challenge.attempts += 1;
+      const isRight =
+        'code' in input
+          ? input.code === TWO_STEP_CODE
+          : !recoveryCodeUsed &&
+            input.recoveryCode.toLowerCase().replace(/[\s-]/g, '') === RECOVERY_CODE;
+      if (!isRight) {
+        codeFailures += 1;
+        if (codeFailures >= LOCK_AFTER_FAILURES) {
+          codeFailures = 0;
+          codesLockedUntil = Date.now() + LOCK_MS;
+          throw fail(429, AUTH_ERROR_CODES.accountLocked, 'Code checks are paused.', {
+            lockedUntil: new Date(codesLockedUntil).toISOString(),
+          });
+        }
+        throw fail(400, AUTH_ERROR_CODES.twoStepCodeIncorrect, 'That code isn’t right.', {
+          attemptsRemaining: LOCK_AFTER_FAILURES - codeFailures,
+        });
+      }
+      if ('recoveryCode' in input) recoveryCodeUsed = true;
+      codeFailures = 0;
+      challenges.delete(input.challengeToken);
+      const account = accounts.get(challenge.email);
+      if (!account) throw networkFailure();
       return sessionFor(account);
     },
 

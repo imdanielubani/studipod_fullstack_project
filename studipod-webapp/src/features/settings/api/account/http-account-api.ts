@@ -14,7 +14,11 @@ import {
   type DataExport,
   type DeviceSession,
   type PendingEmail,
+  type RecoveryCodes,
   type SignInMethods,
+  type TwoStepEnabled,
+  type TwoStepSetup,
+  type TwoStepStatus,
 } from './contract';
 
 /** Account settings routes of studipod-backend, relative to NEXT_PUBLIC_API_URL. */
@@ -32,6 +36,11 @@ export const ACCOUNT_ENDPOINTS = {
   link: (provider: SsoProvider) => `/account/sign-in-methods/${provider}`,
   identity: (id: string) => `/account/sign-in-methods/${encodeURIComponent(id)}`,
   dataExport: '/account/data-export',
+  twoStep: '/account/two-step',
+  twoStepSetup: '/account/two-step/setup',
+  twoStepConfirm: '/account/two-step/setup/confirm',
+  recoveryCodes: '/account/two-step/recovery-codes',
+  twoStepDisable: '/account/two-step/disable',
 } as const;
 
 const iso = z.iso.datetime({ offset: true });
@@ -89,6 +98,29 @@ export const dataExportSchema: z.ZodType<DataExport> = z.object({
   sizeBytes: z.number().int().nonnegative().nullable(),
   nextRequestAt: iso.nullable(),
   download: z.object({ url: z.url(), expiresAt: iso }).nullable(),
+});
+
+export const twoStepStatusSchema: z.ZodType<TwoStepStatus> = z.object({
+  enabled: z.boolean(),
+  enabledAt: iso.nullable(),
+  recoveryCodesLeft: z.number().int().nonnegative(),
+});
+
+const twoStepSetupSchema: z.ZodType<TwoStepSetup> = z.object({
+  secret: z.string().regex(/^[A-Z2-7]+$/),
+  otpauthUri: z.string().startsWith('otpauth://totp/'),
+  expiresAt: iso,
+});
+
+const recoveryCodesSchema: z.ZodType<RecoveryCodes> = z.object({
+  recoveryCodes: z.array(z.string().min(1)),
+  generatedAt: iso,
+});
+
+const twoStepEnabledSchema: z.ZodType<TwoStepEnabled> = z.object({
+  recoveryCodes: z.array(z.string().min(1)),
+  generatedAt: iso,
+  enabledAt: iso,
 });
 
 /** Opens a provider's pop-up and returns what the API verifies (the same as log in). */
@@ -157,5 +189,17 @@ export function createHttpAccountApi(
     dataExport: () => send(ACCOUNT_ENDPOINTS.dataExport, dataExportSchema),
     requestDataExport: () =>
       send(ACCOUNT_ENDPOINTS.dataExport, dataExportSchema, { method: 'POST' }),
+    twoStepStatus: () => send(ACCOUNT_ENDPOINTS.twoStep, twoStepStatusSchema),
+    startTwoStepSetup: () =>
+      send(ACCOUNT_ENDPOINTS.twoStepSetup, twoStepSetupSchema, { method: 'POST' }),
+    confirmTwoStepSetup: (code) =>
+      send(ACCOUNT_ENDPOINTS.twoStepConfirm, twoStepEnabledSchema, {
+        method: 'POST',
+        body: { code },
+      }),
+    regenerateRecoveryCodes: (proof) =>
+      send(ACCOUNT_ENDPOINTS.recoveryCodes, recoveryCodesSchema, { method: 'POST', body: proof }),
+    turnOffTwoStep: (proof) =>
+      send(ACCOUNT_ENDPOINTS.twoStepDisable, twoStepStatusSchema, { method: 'POST', body: proof }),
   };
 }

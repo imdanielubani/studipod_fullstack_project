@@ -230,6 +230,32 @@
       "cancel": "Cancel",
       "confirm": "Log out",
       "confirming": "Logging out…"
+    },
+    "TwoStep": {
+      "title": "Enter your code",
+      "subtitle": "Two-step verification is on. Open your authenticator app and enter the 6-digit code for StudiPod.",
+      "recoverySubtitle": "Enter one of the recovery codes you saved when you turned on two-step verification. Each one works once.",
+      "codeLabel": "6-digit code from your authenticator app",
+      "digit": "Digit {index} of {length}",
+      "recoveryLabel": "Recovery code",
+      "recoveryPlaceholder": "For example abcde-23456",
+      "submit": "Verify and log in",
+      "submitting": "Verifying…",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use your authenticator app",
+      "lostBoth": "Lost your phone and your recovery codes? Contact StudiPod support and we’ll help you back in.",
+      "wrongTitle": "That code isn’t right",
+      "wrongBody": "Check the code and try again. You have {count, plural, one {# attempt} other {# attempts}} left before code checks are paused.",
+      "wrongBodyNoCount": "Check the code and try again.",
+      "wrongRecoveryTitle": "That recovery code didn’t work",
+      "wrongRecoveryBody": "It may have been used already. You have {count, plural, one {# attempt} other {# attempts}} left before code checks are paused.",
+      "lockedTitle": "Code checks are paused",
+      "lockedBody": "After several wrong codes, we’ve paused code checks for {minutes, plural, one {# minute} other {# minutes}} to keep your account safe.",
+      "lockedButton": "Try again in {time}",
+      "expiredTitle": "This log-in has expired",
+      "expiredBody": "For your security, the code step lasts 5 minutes. Log in again to get a new one.",
+      "logInAgain": "Log in again",
+      "back": "Back to log in"
     }
   },
   "Onboarding": {

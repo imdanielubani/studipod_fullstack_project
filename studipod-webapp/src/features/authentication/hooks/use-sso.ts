@@ -4,13 +4,22 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useSessionStore } from '@/stores/session-store';
 
-import { AUTH_ERROR_CODES, loadAuthApi, type Session, type SsoProvider } from '../api';
+import {
+  AUTH_ERROR_CODES,
+  isTwoStepRequired,
+  loadAuthApi,
+  type Session,
+  type SsoProvider,
+  type TwoStepChallenge,
+} from '../api';
 import { classifyAuthError, isAbort, metaString, type AuthFailure } from '../lib/errors';
 
 export type SsoProblem =
   | { kind: 'closed'; provider: SsoProvider }
   | { kind: 'has-password'; provider: SsoProvider; email: string }
-  | { kind: 'failure'; failure: AuthFailure; provider: SsoProvider };
+  | { kind: 'failure'; failure: AuthFailure; provider: SsoProvider }
+  /** Two-step verification is on: the code step comes next (no session yet). */
+  | { kind: 'two-step'; provider: SsoProvider; challenge: TwoStepChallenge };
 
 type UseSsoOptions = {
   onSuccess: (session: Session) => void;
@@ -51,6 +60,10 @@ export function useSso({ onSuccess, onProblem }: UseSsoOptions) {
     } catch (error: unknown) {
       if (isAbort(error) || controller.signal.aborted) return;
       setProvider(null);
+      if (isTwoStepRequired(error)) {
+        onProblem({ kind: 'two-step', provider: selected, challenge: error.challenge });
+        return;
+      }
       const failure = classifyAuthError(error);
       if (failure.kind === 'code' && failure.code === AUTH_ERROR_CODES.ssoCancelled) {
         onProblem({ kind: 'closed', provider: selected });
