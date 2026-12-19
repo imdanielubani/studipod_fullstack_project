@@ -1,5 +1,5 @@
 /** What Search can look through, in the order the webapp shows the sections. */
-export const SEARCH_TYPES = ['people', 'exams', 'groups', 'sessions', 'chats'] as const;
+export const SEARCH_TYPES = ['people', 'posts', 'exams', 'groups', 'sessions', 'chats'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 export const SEARCH_RULES = {

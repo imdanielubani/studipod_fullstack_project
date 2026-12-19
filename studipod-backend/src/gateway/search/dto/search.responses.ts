@@ -10,13 +10,14 @@ class SearchItemDoc {
   @ApiProperty({
     example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e',
     description:
-      'What to open: the person (`/people/{id}`), exam (`/exams/{id}`), group (`/groups/{id}`), session (`/sessions/{id}`) or chat (`/messages/{id}`).',
+      'What to open: the person (`/people/{id}`), post or reel (`GET /v1/feed/posts/{id}`), exam (`/exams/{id}`), group (`/groups/{id}`), session (`/sessions/{id}`) or chat (`/messages/{id}`).',
   })
   id!: string;
 
   @ApiProperty({
     example: 'Sarah Kelly',
-    description: 'Full name, exam, group, session title or who the chat is with.',
+    description:
+      'Full name, exam, group, session title or who the chat is with. Posts: the caption as one line, cut to 120 characters around the first word searched for (cut ends get “…”); empty when there is no caption.',
   })
   title!: string;
 
@@ -25,7 +26,7 @@ class SearchItemDoc {
     nullable: true,
     type: String,
     description:
-      'People: the exam they share with the candidate. Exams: the body and country. Groups: their exam. Sessions: the subject. Chats: null.',
+      'People: the exam they share with the candidate. Posts: the author’s full name. Exams: the body and country. Groups: their exam. Sessions: the subject. Chats: null.',
   })
   subtitle!: string | null;
 
@@ -36,7 +37,7 @@ class SearchItemDoc {
     example: 'https://media.studipod.com/photos/0193a0b4.webp',
     nullable: true,
     type: String,
-    description: 'People and one-to-one chats: their profile photo.',
+    description: 'People and one-to-one chats: their profile photo. Posts: the author’s.',
   })
   photoUrl!: string | null;
 
@@ -61,8 +62,32 @@ class SearchItemDoc {
   @ApiPropertyOptional({ enum: SESSION_STATUSES, description: 'Sessions.' })
   status?: string;
 
-  @ApiPropertyOptional({ enum: ['direct', 'group'], description: 'Chats.' })
+  @ApiPropertyOptional({
+    enum: ['direct', 'group', 'post', 'reel'],
+    description: 'Chats: `direct` or `group`. Posts: `post` or `reel`.',
+  })
   kind?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://files.studipod.com/feed/0193a0b4.jpg?X-Amz-Signature=…',
+    nullable: true,
+    type: String,
+    description:
+      'Posts: a short-lived signed link to the first photo (a video’s cover) or the reel’s cover; null without one or when files can’t be shown.',
+  })
+  thumbnailUrl?: string | null;
+
+  @ApiPropertyOptional({
+    example: '2026-12-18T09:30:00.000Z',
+    description: 'Posts: when it was shared.',
+  })
+  createdAt?: string;
+
+  @ApiPropertyOptional({
+    example: '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e',
+    description: 'Posts: the author (`/people/{id}`).',
+  })
+  authorId?: string;
 }
 
 class SearchSectionDoc {
@@ -89,7 +114,7 @@ export class SearchDoc {
   @ApiProperty({
     type: [SearchSectionDoc],
     description:
-      'One per section asked for, in this order: people, exams, groups, sessions, chats.',
+      'One per section asked for, in this order: people, posts, exams, groups, sessions, chats.',
   })
   sections!: SearchSectionDoc[];
 }

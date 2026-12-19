@@ -3,7 +3,7 @@ import type { Relation } from '../partners/partner-views';
 import type { MatchRank } from './search-match';
 import type { SearchType } from './search.constants';
 
-/** One result. `id` is what the webapp opens: a person, exam, group, session or chat. */
+/** One result. `id` is what the webapp opens: a person, post, exam, group, session or chat. */
 export interface SearchItemView {
   readonly id: string;
   readonly title: string;
@@ -20,8 +20,14 @@ export interface SearchItemView {
   /** Sessions: when it starts, and its status as Sessions shows it. */
   readonly startsAt?: string;
   readonly status?: SessionStatus;
-  /** Chats: one-to-one or a study group's chat. */
-  readonly kind?: 'direct' | 'group';
+  /** Chats: one-to-one or a study group's chat. Posts: a post or a reel. */
+  readonly kind?: 'direct' | 'group' | 'post' | 'reel';
+  /** Posts: a preview of the first photo or the reel's cover; null without one. */
+  readonly thumbnailUrl?: string | null;
+  /** Posts: when it was shared. */
+  readonly createdAt?: string;
+  /** Posts: who shared it. */
+  readonly authorId?: string;
 }
 
 export interface SearchSectionView {

@@ -1,6 +1,12 @@
 import type { LightMyRequestResponse } from 'fastify';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
-import { createTestApp, DASHBOARD_ORIGIN, resetState, type TestApp } from './support/test-app';
+import {
+  createTestApp,
+  DASHBOARD_ORIGIN,
+  resetState,
+  TEST_PRIVATE_URL,
+  type TestApp,
+} from './support/test-app';
 
 const API = '/api/v1';
 const CONTEXT = { ipAddress: '203.0.113.7', userAgent: 'e2e', requestId: 'e2e', location: null };
@@ -30,6 +36,9 @@ interface Item {
   startsAt?: string;
   status?: string;
   kind?: string;
+  thumbnailUrl?: string | null;
+  createdAt?: string;
+  authorId?: string;
 }
 
 interface Section {
@@ -132,6 +141,57 @@ async function group(
   });
 }
 
+/** A Feed post or reel, shared `ageHours` ago (live and for everyone unless told otherwise). */
+async function feedPost(
+  author: Person,
+  text: string,
+  options: {
+    kind?: 'POST' | 'REEL';
+    audience?: 'EVERYONE' | 'EXAM' | 'PARTNERS';
+    examId?: string;
+    status?: 'LIVE' | 'HIDDEN' | 'REMOVED';
+    ageHours?: number;
+    photoKey?: string;
+    posterKey?: string;
+  } = {},
+) {
+  const at = new Date(Date.now() - (options.ageHours ?? 1) * HOUR);
+  const kind = options.kind ?? 'POST';
+  return t.prisma.feedPost.create({
+    data: {
+      kind,
+      authorId: author.id,
+      text,
+      audience: options.audience ?? 'EVERYONE',
+      status: options.status ?? 'LIVE',
+      publishedAt: at,
+      createdAt: at,
+      ...(kind === 'REEL'
+        ? {
+            videoKey: `feed/${author.id}/reel.mp4`,
+            videoContentType: 'video/mp4',
+            durationSeconds: 20,
+            posterKey: options.posterKey ?? null,
+          }
+        : {}),
+      ...(options.examId ? { exams: { create: { examId: options.examId } } } : {}),
+      ...(options.photoKey
+        ? {
+            photos: {
+              create: {
+                position: 1,
+                fileKey: options.photoKey,
+                fileName: 'photo.jpg',
+                sizeBytes: 1000,
+                contentType: 'image/jpeg',
+              },
+            },
+          }
+        : {}),
+    },
+  });
+}
+
 async function studySession(organiser: Person, invitee: Person, title: string, subject: string) {
   const startsAt = new Date(Date.now() + 24 * HOUR);
   return t.prisma.studySession.create({
@@ -194,6 +254,7 @@ describe('Global search (candidates)', () => {
     expect(trimmed.query).toBe('sarah');
     expect(trimmed.sections.map((entry) => entry.type)).toEqual([
       'people',
+      'posts',
       'exams',
       'groups',
       'sessions',
@@ -443,5 +504,160 @@ describe('Global search (candidates)', () => {
     // The pop-up's default: 5 per section.
     const popup = await search(daniel, 'q=tola');
     expect(popup.sections[0]?.items).toHaveLength(5);
+  });
+  it('finds posts and reels by caption or author, with the author, a preview and the time', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const chloe = await candidate('Chloé', 'Martin', { photoKey: 'photos/chloe.webp' });
+    const post = await feedPost(chloe, 'Pharmacology flashcards for tonight', {
+      photoKey: `feed/${chloe.id}/one.jpg`,
+    });
+    const reel = await feedPost(chloe, 'Quick pharmacology recap', {
+      kind: 'REEL',
+      posterKey: `feed/${chloe.id}/reel-cover.png`,
+      ageHours: 2,
+    });
+    await feedPost(chloe, 'Nothing to see here');
+
+    const found = await section(daniel, 'posts', 'pharmacology');
+    expect(found.map((item) => [item.id, item.kind])).toEqual([
+      [post.id, 'post'],
+      [reel.id, 'reel'],
+    ]);
+    expect(found[0]).toMatchObject({
+      title: 'Pharmacology flashcards for tonight',
+      subtitle: 'Chloé Martin',
+      initials: 'CM',
+      authorId: chloe.id,
+      createdAt: post.publishedAt?.toISOString(),
+    });
+    expect(found[0]?.photoUrl).toContain('photos/chloe.webp');
+    expect(found[0]?.thumbnailUrl).toContain(`${TEST_PRIVATE_URL}/feed/${chloe.id}/one.jpg`);
+    expect(found[1]?.thumbnailUrl).toContain(`feed/${chloe.id}/reel-cover.png`);
+    // By the author's name, accents ignored, words split between name and caption.
+    expect(await section(daniel, 'posts', 'chloe')).toHaveLength(3);
+    expect((await section(daniel, 'posts', 'recap martin')).map((item) => item.id)).toEqual([
+      reel.id,
+    ]);
+  });
+
+  it('ranks captions by match, then newest first, and finds older posts profiles keep', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const amara = await candidate('Amara', 'Obi');
+    const old = await feedPost(amara, 'Anatomy', { ageHours: 72 });
+    const newer = await feedPost(amara, 'My anatomy notes', { ageHours: 1 });
+    const older = await feedPost(amara, 'Anatomy notes', { ageHours: 5 });
+    const newest = await feedPost(amara, 'Neuroanatomy tips', { ageHours: 0.5 });
+    expect((await section(daniel, 'posts', 'anatomy')).map((item) => item.id)).toEqual([
+      old.id,
+      older.id,
+      newer.id,
+      newest.id,
+    ]);
+  });
+
+  it('keeps out what the Feed hides: muted, unfollowed, hidden, blocked either way, removed and inactive', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const muted = await candidate('Muted', 'Person');
+    const unfollowed = await candidate('Unfollowed', 'Partner');
+    const blocked = await candidate('Blocked', 'Person');
+    const blocker = await candidate('Blocker', 'Person');
+    const gone = await candidate('Deactivated', 'Person');
+    const friend = await candidate('Friendly', 'Person');
+    await partners(daniel, unfollowed);
+    await feedPost(muted, 'Cardiology muted');
+    await feedPost(unfollowed, 'Cardiology unfollowed');
+    await feedPost(blocked, 'Cardiology blocked');
+    await feedPost(blocker, 'Cardiology blocker');
+    await feedPost(gone, 'Cardiology deactivated');
+    await feedPost(friend, 'Cardiology removed', { status: 'REMOVED' });
+    await feedPost(friend, 'Cardiology hidden', { status: 'HIDDEN' });
+    const dismissed = await feedPost(friend, 'Cardiology dismissed');
+    const shown = await feedPost(friend, 'Cardiology shown');
+    await t.prisma.feedMute.create({ data: { userId: daniel.id, mutedId: muted.id } });
+    await t.prisma.feedUnfollow.create({ data: { userId: daniel.id, partnerId: unfollowed.id } });
+    await t.prisma.userBlock.create({
+      data: { blockerId: daniel.id, blockedId: blocked.id, source: 'PROFILE' },
+    });
+    await t.prisma.userBlock.create({
+      data: { blockerId: blocker.id, blockedId: daniel.id, source: 'PROFILE' },
+    });
+    await t.prisma.user.update({ where: { id: gone.id }, data: { status: 'SUSPENDED' } });
+    await t.prisma.feedDismissal.create({
+      data: { postId: dismissed.id, userId: daniel.id, kind: 'HIDE' },
+    });
+
+    expect(titles(await section(daniel, 'posts', 'cardiology'))).toEqual(['Cardiology shown']);
+    expect((await section(daniel, 'posts', 'cardiology'))[0]?.id).toBe(shown.id);
+    // Blocks work both ways: neither side finds the other's posts, only their own.
+    await feedPost(daniel, 'Oncology by Daniel');
+    await feedPost(blocked, 'Oncology by the blocked');
+    await feedPost(blocker, 'Oncology by the blocker');
+    expect(titles(await section(daniel, 'posts', 'oncology'))).toEqual(['Oncology by Daniel']);
+    for (const person of [blocked, blocker]) {
+      expect(titles(await section(person, 'posts', 'oncology'))).not.toContain(
+        'Oncology by Daniel',
+      );
+    }
+    // Muting is the searcher's own choice: others still find the muted person's posts.
+    expect(titles(await section(friend, 'posts', 'cardiology muted'))).toEqual([
+      'Cardiology muted',
+    ]);
+  });
+
+  it('follows the audience: partners only for partners, exam posts for that exam', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const partner = await candidate('Tunde', 'Bello');
+    const stranger = await candidate('Ngozi', 'Eze', { exam: OTHER_EXAM });
+    await partners(daniel, partner);
+    await feedPost(partner, 'Revision partners only', { audience: 'PARTNERS' });
+    await feedPost(stranger, 'Revision partners stranger', { audience: 'PARTNERS' });
+    await feedPost(stranger, 'Revision for my exam', { audience: 'EXAM', examId: OTHER_EXAM });
+    await feedPost(stranger, 'Revision for your exam', { audience: 'EXAM', examId: EXAM });
+    expect(titles(await section(daniel, 'posts', 'revision')).sort()).toEqual([
+      'Revision for your exam',
+      'Revision partners only',
+    ]);
+  });
+
+  it('finds the candidate’s own live posts, never their removed or hidden ones', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    await feedPost(daniel, 'Surgery checklist', { audience: 'PARTNERS' });
+    await feedPost(daniel, 'Surgery removed', { status: 'REMOVED' });
+    await feedPost(daniel, 'Surgery hidden', { status: 'HIDDEN' });
+    expect(titles(await section(daniel, 'posts', 'surgery'))).toEqual(['Surgery checklist']);
+  });
+
+  it('takes % and _ in post searches as typed, and cuts long captions around the match', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const amara = await candidate('Amara', 'Obi');
+    await feedPost(amara, 'Scored 100% on the mock');
+    await feedPost(amara, 'Scored 1000 on the mock');
+    await feedPost(amara, 'file_name for notes');
+    await feedPost(amara, 'filename for notes');
+    expect(titles(await section(daniel, 'posts', '100%'))).toEqual(['Scored 100% on the mock']);
+    expect(titles(await section(daniel, 'posts', 'file_name'))).toEqual(['file_name for notes']);
+    const long = `${'Plenty of words before it. '.repeat(10)}Endocrinology is the topic ${'with lots after. '.repeat(10)}`;
+    await feedPost(amara, long);
+    const [cut] = await section(daniel, 'posts', 'endocrinology');
+    expect(cut?.title).toContain('Endocrinology is the topic');
+    expect(cut?.title.startsWith('…')).toBe(true);
+    expect(cut?.title.length).toBeLessThanOrEqual(122);
+  });
+
+  it('pages posts with the cursor', async () => {
+    const daniel = await candidate('Daniel', 'Ubani');
+    const amara = await candidate('Amara', 'Obi');
+    for (let index = 0; index < 7; index += 1) {
+      await feedPost(amara, `Histology slide ${index}`, { ageHours: index + 1 });
+    }
+    const first = await search(daniel, 'q=histology&types=posts&limit=5');
+    expect(first.sections[0]?.items).toHaveLength(5);
+    expect(first.sections[0]?.nextCursor).toBe('5');
+    const next = await search(daniel, 'q=histology&types=posts&limit=5&cursor=5');
+    expect(titles(next.sections[0]?.items ?? [])).toEqual([
+      'Histology slide 5',
+      'Histology slide 6',
+    ]);
+    expect(next.sections[0]?.nextCursor).toBeNull();
   });
 });

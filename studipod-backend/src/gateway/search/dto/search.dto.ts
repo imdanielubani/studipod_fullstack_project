@@ -33,7 +33,7 @@ export class SearchQueryDto {
     minLength: SEARCH_RULES.minLength,
     maxLength: SEARCH_RULES.maxLength,
     description:
-      'What to find, 2 to 100 characters after trimming. Any case; accents are ignored on people’s names and exams. Every word must appear.',
+      'What to find, 2 to 100 characters after trimming. Any case; accents are ignored on people’s names, exams and posts. Every word must appear.',
   })
   @Transform(trim)
   @IsString()

@@ -11,6 +11,7 @@ import type { SearchQueryDto } from './dto/search.dto';
 import { SearchChatsService } from './search-chats.service';
 import { bestRank, byRank, MATCH_RANK, normalise, searchWords } from './search-match';
 import { SearchPeopleService } from './search-people.service';
+import { SearchPostsService } from './search-posts.service';
 import { SEARCH_RULES, SEARCH_TYPES, type SearchType } from './search.constants';
 import type { RankedItem, SearchRequest, SearchSectionView, SearchView } from './search.types';
 
@@ -35,11 +36,12 @@ export const cursorNeedsOneType = (): ApiException =>
   });
 
 /**
- * Global search in the webapp: people, exams, study groups, the candidate's sessions and
- * chats, each section ranked (exact name, then starts with, then a word starting with, then
- * containing) and cut to `limit`. Who and what may be shown follows the rules of the screen
- * that owns it: Find partners for people, the Exam directory for exams, Groups for groups,
- * Sessions and Messages for the candidate's own sessions and chats.
+ * Global search in the webapp: people, Feed posts and reels, exams, study groups, the
+ * candidate's sessions and chats, each section ranked (exact name, then starts with, then a
+ * word starting with, then containing) and cut to `limit`. Who and what may be shown follows
+ * the rules of the screen that owns it: Find partners for people, the Feed for posts, the
+ * Exam directory for exams, Groups for groups, Sessions and Messages for the candidate's own
+ * sessions and chats.
  */
 @Injectable()
 export class SearchService {
@@ -49,6 +51,7 @@ export class SearchService {
     private readonly groups: GroupsService,
     private readonly people: SearchPeopleService,
     private readonly chats: SearchChatsService,
+    private readonly posts: SearchPostsService,
   ) {}
 
   async search(userId: string, query: SearchQueryDto): Promise<SearchView> {
@@ -82,6 +85,8 @@ export class SearchService {
     switch (type) {
       case 'people':
         return this.people.search(request);
+      case 'posts':
+        return this.posts.search(request);
       case 'exams':
         return this.exams(request);
       case 'groups':

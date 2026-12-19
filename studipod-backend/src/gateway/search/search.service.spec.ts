@@ -4,6 +4,7 @@ import type { CatalogueStore } from '../../modules/catalogue/catalogue-store.ser
 import type { GroupsService } from '../groups/groups.service';
 import type { SearchChatsService } from './search-chats.service';
 import type { SearchPeopleService } from './search-people.service';
+import type { SearchPostsService } from './search-posts.service';
 import { MATCH_RANK } from './search-match';
 import { SearchService } from './search.service';
 import type { RankedItem, SearchRequest } from './search.types';
@@ -13,7 +14,7 @@ const person = (id: string, title: string, rank: RankedItem['rank']): RankedItem
   item: { id, title, subtitle: null, initials: null, photoUrl: null },
 });
 
-function build(people: RankedItem[] = []) {
+function build(people: RankedItem[] = [], posts: RankedItem[] = []) {
   const seen: SearchRequest[] = [];
   const catalogue = {
     snapshot: jest.fn().mockResolvedValue({
@@ -44,6 +45,7 @@ function build(people: RankedItem[] = []) {
       },
     } as unknown as SearchPeopleService,
     { search: () => Promise.resolve([]) } as unknown as SearchChatsService,
+    { search: () => Promise.resolve(posts) } as unknown as SearchPostsService,
   );
   return { service, seen };
 }
@@ -71,6 +73,29 @@ describe('SearchService', () => {
       cursor: '2',
     });
     expect(next.sections[0]).toMatchObject({ items: [{ id: '1' }], nextCursor: null });
+  });
+
+  it('ranks posts, keeping newest first within a rank, and pages them', async () => {
+    const { service } = build(
+      [],
+      [
+        person('new', 'Anatomy flashcards for tonight', MATCH_RANK.startsWith),
+        person('old', 'Anatomy', MATCH_RANK.exact),
+        person('older', 'Anatomy notes', MATCH_RANK.startsWith),
+      ],
+    );
+    const first = await service.search('me', { q: 'anatomy', types: ['posts'], limit: 2 });
+    expect(first.sections[0]).toMatchObject({
+      type: 'posts',
+      items: [{ id: 'old' }, { id: 'new' }],
+      nextCursor: '2',
+    });
+  });
+
+  it('shows posts right after people, whatever order the types were asked in', async () => {
+    const { service } = build();
+    const result = await service.search('me', { q: 'sarah', types: ['posts', 'people'] });
+    expect(result.sections.map((section) => section.type)).toEqual(['people', 'posts']);
   });
 
   it('refuses a cursor without exactly one section', async () => {
