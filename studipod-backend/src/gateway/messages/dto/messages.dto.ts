@@ -76,6 +76,28 @@ export class MessagesQueryDto {
   limit?: number;
 }
 
+export class StoryReplyDto {
+  @ApiProperty({
+    example: ID,
+    description:
+      'A study partner’s story that is live now and that the candidate can see (neither blocked the other).',
+  })
+  @IsUUID()
+  storyId!: string;
+
+  @ApiProperty({
+    example: 'Good luck with the viva!',
+    minLength: 1,
+    maxLength: MESSAGING_RULES.textMax,
+    description: 'The reply: text, or one emoji from the quick reactions (1 to 2000 characters).',
+  })
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(MESSAGING_RULES.textMax)
+  text!: string;
+}
+
 export class SendMessageDto {
   @ApiProperty({
     example: 'Are we still on for 7pm?',

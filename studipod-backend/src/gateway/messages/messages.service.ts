@@ -52,6 +52,7 @@ import type {
 } from './dto/messages.dto';
 import { shareablePost } from '../feed/feed-shared-posts';
 import { shareableProfile } from '../feed/feed-shared-profiles';
+import { repliableStory } from '../feed/feed-story-replies';
 import { messageViews, receiptsOffIn, type MessageView } from './message-views';
 import {
   conversationNotFound,
@@ -88,10 +89,20 @@ export interface OutgoingFile {
   readonly fileName: string | undefined;
 }
 
-/** A Feed post or a candidate's profile sent to the chat as a card (at most one). */
+/**
+ * A Feed post or a candidate's profile sent to the chat as a card (at most one), or the study
+ * partner's story the message replies to.
+ */
 export interface SharedTarget {
   readonly postId?: string;
   readonly profileId?: string;
+  readonly storyId?: string;
+}
+
+/** A reply to a partner's story: the message, and the conversation it went to. */
+export interface StoryReplyResult {
+  readonly conversationId: string;
+  readonly message: MessageView;
 }
 
 export { acceptsRequests } from '../../modules/messaging/message-policy';
@@ -427,7 +438,7 @@ export class MessagesService {
     mentions?: readonly string[],
     shared: SharedTarget = {},
   ): Promise<MessageView> {
-    const { postId: sharedPostId, profileId: sharedProfileId } = shared;
+    const { postId: sharedPostId, profileId: sharedProfileId, storyId } = shared;
     const isSharing = Boolean(sharedPostId || sharedProfileId);
     const row = await this.member(userId, conversationId);
     const now = new Date();
@@ -483,6 +494,7 @@ export class MessagesService {
     if (sharedProfileId && !(await shareableProfile(this.prisma, userId, sharedProfileId))) {
       throw invalidField('sharedProfileId', 'unavailable', 'This profile can’t be shared.');
     }
+    if (storyId) await this.checkStoryReply(userId, row, storyId, isSharing || Boolean(outgoing));
     // Study group chats only: people named "@Full Name" who are in the group.
     const mentionIds = isDirect(row)
       ? []
@@ -516,6 +528,7 @@ export class MessagesService {
             replyToId: replyToId ?? null,
             sharedPostId: sharedPostId ?? null,
             sharedProfileId: sharedProfileId ?? null,
+            storyId: storyId ?? null,
           },
         });
         if (stored) {
@@ -557,6 +570,31 @@ export class MessagesService {
     const [view] = await messageViews(this.prisma, this.storage, [message], userId);
     if (!view) throw messageNotFound();
     return view;
+  }
+
+  /**
+   * Replies to a study partner's story, like Instagram: a normal message in the one-to-one
+   * conversation with the story's owner (opened if needed), carrying a preview of the story.
+   * Only a live story the person may see now (a partner's, neither blocked); every rule of
+   * starting a chat and sending a message applies.
+   */
+  async replyToStory(userId: string, storyId: string, text: string): Promise<StoryReplyResult> {
+    const story = await repliableStory(this.prisma, userId, storyId);
+    if (!story) throw storyUnavailable();
+    if (story.ownerId === userId) {
+      throw invalidField('storyId', 'own', 'You can’t reply to your own story.');
+    }
+    const conversation = await this.start(userId, story.ownerId);
+    const message = await this.send(
+      userId,
+      conversation.id,
+      text,
+      undefined,
+      undefined,
+      undefined,
+      { storyId },
+    );
+    return { conversationId: conversation.id, message };
   }
 
   /**
@@ -899,6 +937,26 @@ export class MessagesService {
   }
 
   /** Puts the file in the private bucket; returns what its attachment row records. */
+  /**
+   * A story reply goes to the story's owner in their one-to-one conversation, as text only,
+   * while the story is live and the sender may still see it.
+   */
+  private async checkStoryReply(
+    userId: string,
+    row: ConversationRow,
+    storyId: string,
+    withOther: boolean,
+  ): Promise<void> {
+    if (withOther) {
+      throw invalidField('storyId', 'conflict', 'A story reply is text only.');
+    }
+    const story = await repliableStory(this.prisma, userId, storyId);
+    if (!story) throw storyUnavailable();
+    if (!isDirect(row) || story.ownerId !== otherMember(row, userId)) {
+      throw invalidField('storyId', 'unavailable', 'You can only reply to their story here.');
+    }
+  }
+
   private async storeFile(conversationId: string, outgoing: OutgoingFile) {
     if (!this.storage.isPrivateConfigured()) throw filesUnavailable();
     const { file } = outgoing;
@@ -1059,4 +1117,9 @@ function notAllowedMessage(reason: CantMessageReason, request: RequestState): st
   return request === 'sent'
     ? 'You can send more once they accept your message request.'
     : 'Accept the message request to reply.';
+}
+
+/** The same answer whether the story ran out, was removed, or was never theirs to see. */
+function storyUnavailable() {
+  return invalidField('storyId', 'unavailable', 'This story is no longer available.');
 }

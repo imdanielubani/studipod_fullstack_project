@@ -45,6 +45,8 @@ interface MessageFacts {
   readonly sharedPostId?: string | null;
   /** A candidate's profile sent to the chat. */
   readonly sharedProfileId?: string | null;
+  /** A study partner's story it replies to. */
+  readonly storyId?: string | null;
 }
 
 /** Everything the items of one page (or one delivery) refer to, loaded together. */
@@ -159,6 +161,7 @@ export class NotificationContentService {
                 attachment: { select: { kind: true, fileName: true } },
                 sharedPostId: true,
                 sharedProfileId: true,
+                storyId: true,
               },
             }),
         this.prisma.candidateOnboarding.findMany({
@@ -260,11 +263,16 @@ export class NotificationContentService {
 
 /**
  * A file's caption, else "Sent a photo" or "Sent a PDF: notes.pdf"; without a note, a shared
- * post's "Shared a post" and a shared profile's "Shared a profile".
+ * post's "Shared a post" and a shared profile's "Shared a profile". A reply to the reader's
+ * story reads "Replied to your story: <text>".
  */
 export function previewText(
-  message: Pick<MessageFacts, 'body' | 'attachment' | 'sharedPostId' | 'sharedProfileId'>,
+  message: Pick<
+    MessageFacts,
+    'body' | 'attachment' | 'sharedPostId' | 'sharedProfileId' | 'storyId'
+  >,
 ): string {
+  if (message.storyId) return `Replied to your story: ${message.body.trim()}`;
   if (!message.body.trim() && message.sharedPostId) return 'Shared a post';
   if (!message.body.trim() && message.sharedProfileId) return 'Shared a profile';
   if (message.body.trim() || !message.attachment) return message.body;

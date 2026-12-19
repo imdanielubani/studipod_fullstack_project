@@ -10,7 +10,7 @@ export const MESSAGES_DOC_ERRORS = {
     status: HttpStatus.BAD_REQUEST,
     code: 'VALIDATION_FAILED',
     message: 'Some fields are missing or invalid.',
-    when: 'A field is missing or not allowed: empty or too long text (a caption may be empty), no file in a file message, a reply to a message that was removed or deleted, an emoji not offered, a reason not offered for this kind of report, details missing for "other", a message that isn’t the other person’s in this conversation, or a study group report without messages or with messages from more than one member. `details[]` names the field.',
+    when: 'A field is missing or not allowed: empty or too long text (a caption may be empty), no file in a file message, a reply to a message that was removed or deleted, an emoji not offered, a reason not offered for this kind of report, details missing for "other", a message that isn’t the other person’s in this conversation, a study group report without messages or with messages from more than one member, or a story reply to a story that is no longer available (ran out, removed, not a partner’s, or blocked either way: `storyId` "unavailable") or to the candidate’s own story (`storyId` "own"). `details[]` names the field.',
   },
   unauthenticated: ONBOARDING_DOC_ERRORS.unauthenticated,
   rateLimited: ONBOARDING_DOC_ERRORS.rateLimited,

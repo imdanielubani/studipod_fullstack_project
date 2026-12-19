@@ -37,6 +37,15 @@ describe('previewText', () => {
       previewText({ body: 'Study with them', attachment: null, sharedProfileId: 'user-1' }),
     ).toBe('Study with them');
   });
+
+  it('says a reply to the reader’s story is one, with its words or emoji', () => {
+    expect(previewText({ body: 'Good luck!', attachment: null, storyId: 'story-1' })).toBe(
+      'Replied to your story: Good luck!',
+    );
+    expect(previewText({ body: ' 🔥 ', attachment: null, storyId: 'story-1' })).toBe(
+      'Replied to your story: 🔥',
+    );
+  });
 });
 
 describe('NotificationContentService.fields', () => {

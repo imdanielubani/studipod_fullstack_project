@@ -169,6 +169,35 @@ export class SharedProfileDoc {
   isMe!: boolean;
 }
 
+export class StoryReplyPreviewDoc {
+  @ApiProperty({ example: ID, description: 'The story’s id.' }) id!: string;
+  @ApiProperty({
+    example: true,
+    description:
+      'False once the story ran out (24 hours), was deleted or removed, or the person reading may no longer see it (no longer partners, or blocked either way). Checked on every read; the other fields are then null. The reply’s text stays.',
+  })
+  isAvailable!: boolean;
+  @ApiProperty({ enum: ['photo', 'video'], nullable: true, example: 'photo' })
+  kind!: 'photo' | 'video' | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description:
+      'The photo or the video’s cover still, for the small preview. Signed: lasts a few minutes, and never given once the story is unavailable.',
+  })
+  imageUrl!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: ID,
+    description: 'Whose story it is (to open it in the story viewer). Null when unavailable.',
+  })
+  ownerId!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: AT, description: 'When it runs out.' })
+  expiresAt!: string | null;
+}
+
 class LastMessageDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({
@@ -204,6 +233,12 @@ class LastMessageDoc {
     description: 'It carries a candidate’s profile ("Shared a profile" when the text is empty).',
   })
   isSharedProfile!: boolean;
+  @ApiProperty({
+    example: false,
+    description:
+      'It replies to a study partner’s story: "Replied to your story: <text>" for the story’s owner, "You replied to their story" for the sender.',
+  })
+  isStoryReply!: boolean;
   @ApiProperty({
     type: MessageSenderDoc,
     nullable: true,
@@ -369,6 +404,13 @@ export class MessageDoc {
       'A candidate’s profile sent with it (the text is then an optional note). Each person in the chat sees it as they may: unavailable when blocked either way or the account is closed. Null when none, or removed or deleted.',
   })
   sharedProfile!: SharedProfileDoc | null;
+  @ApiProperty({
+    type: StoryReplyPreviewDoc,
+    nullable: true,
+    description:
+      'The study partner’s story this message replies to (the text is the reply): "Replied to your story" for its owner, "You replied to their story" for the sender. Null when none, or removed or deleted.',
+  })
+  story!: StoryReplyPreviewDoc | null;
   @ApiProperty({ example: AT }) at!: string;
   @ApiProperty({
     enum: DELIVERY_STATUSES,
@@ -407,6 +449,13 @@ export class MessageDoc {
       'In a study group’s chat: the candidate blocked its sender (the app can hide or collapse it). Only ever says whether the candidate blocked them, never the other way round. False in one-to-one conversations and on the candidate’s own messages.',
   })
   senderBlockedByYou!: boolean;
+}
+
+export class StoryReplyDoc {
+  @ApiProperty({ example: ID, description: 'The one-to-one conversation it went to.' })
+  conversationId!: string;
+  @ApiProperty({ type: MessageDoc, description: 'The reply, with its `story` preview.' })
+  message!: MessageDoc;
 }
 
 export class MessagePageDoc {

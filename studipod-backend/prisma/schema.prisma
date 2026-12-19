@@ -1575,6 +1575,9 @@ model Message {
   /// A candidate's profile sent to the chat. No foreign key: when the account goes the
   /// message stays and shows the profile is no longer available.
   sharedProfileId String?   @map("shared_profile_id") @db.Uuid
+  /// A study partner's story this message replies to. No foreign key: when the story runs out
+  /// or is deleted the message stays and shows the story is no longer available.
+  storyId         String?   @map("story_id") @db.Uuid
 
   conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
@@ -1591,6 +1594,7 @@ model Message {
   @@index([senderId, createdAt])
   @@index([sharedPostId])
   @@index([sharedProfileId])
+  @@index([storyId])
   @@map("messages")
 }
 

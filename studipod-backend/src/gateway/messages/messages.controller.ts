@@ -39,6 +39,7 @@ import {
   ReportMessagesDto,
   SendMessageDto,
   StartConversationDto,
+  StoryReplyDto,
   UpdateConversationDto,
 } from './dto/messages.dto';
 import {
@@ -48,6 +49,7 @@ import {
   MessagePageDoc,
   PresenceSettingsDoc,
   SearchPageDoc,
+  StoryReplyDoc,
   UnreadDoc,
 } from './dto/messages.responses';
 import { MessageChangesService } from './message-changes.service';
@@ -61,6 +63,7 @@ import {
   type ConversationView,
   type MessageView,
   type MessagingSettingsView,
+  type StoryReplyResult,
 } from './messages.service';
 
 type Candidate = AuthenticatedCandidate;
@@ -181,6 +184,21 @@ export class MessagesController {
     @Body() body: StartConversationDto,
   ): Promise<ConversationView> {
     return this.messages.start(candidate.id, body.partnerId);
+  }
+
+  @Post('story-replies')
+  @ApiOperation({
+    summary: 'Reply to a partner’s story',
+    description:
+      'Sends a direct message to the story’s owner, like replying to a story on Instagram: text, or one of the quick reaction emojis. It goes to their one-to-one conversation (opened if needed) and carries a `story` preview that both people see ("Replied to your story" / "You replied to their story"). The story must be live and the candidate a study partner of its owner, neither blocking the other; not their own story. Every rule of sending a message applies (30 a minute, restrictions, who can message). The owner gets it over Socket.IO (`message:created` on /chat) and the usual new message notice ("Replied to your story: <text>").',
+  })
+  @ApiDataResponse(HttpStatus.CREATED, StoryReplyDoc, 'The reply and its conversation.')
+  @ApiErrorResponses(E.validation, E.unauthenticated, E.notAllowed, E.restricted, E.sendRateLimited)
+  replyToStory(
+    @CurrentCandidate() candidate: Candidate,
+    @Body() body: StoryReplyDto,
+  ): Promise<StoryReplyResult> {
+    return this.messages.replyToStory(candidate.id, body.storyId, body.text);
   }
 
   @Post('conversations/:id/accept')

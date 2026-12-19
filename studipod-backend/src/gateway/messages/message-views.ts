@@ -24,6 +24,7 @@ import {
   unavailableProfile,
   type SharedProfileView,
 } from '../feed/feed-shared-profiles';
+import { storyReplyCards, unavailableStory, type StoryReplyView } from '../feed/feed-story-replies';
 
 export {
   ATTACHMENT_SELECT,
@@ -97,6 +98,11 @@ export interface MessageView {
    * the message was removed or deleted.
    */
   readonly sharedProfile: SharedProfileView | null;
+  /**
+   * The study partner's story this message replies to (the text is the reply); null when
+   * none, or the message was removed or deleted.
+   */
+  readonly story: StoryReplyView | null;
   readonly at: string;
   readonly status: DeliveryStatus | null;
   /** Removed by StudiPod. */
@@ -133,6 +139,8 @@ export interface MessageRow {
   readonly sharedPostId?: string | null;
   /** A candidate's profile sent to the chat. */
   readonly sharedProfileId?: string | null;
+  /** A study partner's story it replies to. */
+  readonly storyId?: string | null;
 }
 
 interface QuotedRow {
@@ -165,6 +173,8 @@ export interface MessageDetails {
   readonly sharedPosts?: ReadonlyMap<string, SharedPostView>;
   /** Shared profiles as the person reading may see them, by user id. */
   readonly sharedProfiles?: ReadonlyMap<string, SharedProfileView>;
+  /** Stories replied to, as the person reading may see them, by story id. */
+  readonly stories?: ReadonlyMap<string, StoryReplyView>;
 }
 
 const NO_DETAILS: MessageDetails = {
@@ -235,6 +245,10 @@ export function messageView(
         ? null
         : (details.sharedProfiles?.get(row.sharedProfileId) ??
           unavailableProfile(row.sharedProfileId)),
+    story:
+      gone || !row.storyId
+        ? null
+        : (details.stories?.get(row.storyId) ?? unavailableStory(row.storyId)),
     at: row.createdAt.toISOString(),
     // Study groups show "sent" only: no delivered or seen ticks.
     status: !fromMe
@@ -403,24 +417,29 @@ export async function messageViews(
   const profileIds = rows.flatMap((row) =>
     row.sharedProfileId && !isGone(row) ? [row.sharedProfileId] : [],
   );
-  const [details, receiptsOff, blockedByMe, sharedPosts, sharedProfiles] = await Promise.all([
-    loadDetails(prisma, storage, rows),
-    receiptsOffIn(
-      prisma,
-      rows.map((row) => row.conversationId),
-    ),
-    blockedByMeIn(
-      prisma,
-      userId,
-      rows.map((row) => row.senderId),
-    ),
-    sharedIds.length === 0
-      ? Promise.resolve(undefined)
-      : sharedPostCards(prisma, storage, userId, sharedIds),
-    profileIds.length === 0
-      ? Promise.resolve(undefined)
-      : sharedProfileCards(prisma, storage, userId, profileIds),
-  ]);
+  const storyIds = rows.flatMap((row) => (row.storyId && !isGone(row) ? [row.storyId] : []));
+  const [details, receiptsOff, blockedByMe, sharedPosts, sharedProfiles, stories] =
+    await Promise.all([
+      loadDetails(prisma, storage, rows),
+      receiptsOffIn(
+        prisma,
+        rows.map((row) => row.conversationId),
+      ),
+      blockedByMeIn(
+        prisma,
+        userId,
+        rows.map((row) => row.senderId),
+      ),
+      sharedIds.length === 0
+        ? Promise.resolve(undefined)
+        : sharedPostCards(prisma, storage, userId, sharedIds),
+      profileIds.length === 0
+        ? Promise.resolve(undefined)
+        : sharedProfileCards(prisma, storage, userId, profileIds),
+      storyIds.length === 0
+        ? Promise.resolve(undefined)
+        : storyReplyCards(prisma, storage, userId, storyIds),
+    ]);
   return rows.map((row) =>
     messageView(row, userId, {
       ...details,
@@ -428,6 +447,7 @@ export async function messageViews(
       blockedByMe,
       sharedPosts,
       sharedProfiles,
+      stories,
     }),
   );
 }

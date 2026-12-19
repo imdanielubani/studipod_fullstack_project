@@ -3,6 +3,7 @@ import { CandidateSessionService } from '../../src/gateway/candidate-auth/candid
 import { FEED_STORY_RULES } from '../../src/modules/feed/feed.constants';
 import { FeedStorySweeper } from '../../src/modules/feed/feed-story-sweeper.service';
 import type { ObjectStorage } from '../../src/integrations/cloudflare-r2/object-storage';
+import { RealtimePublisher } from '../../src/websocket/realtime-publisher';
 import {
   createTestApp,
   DASHBOARD_ORIGIN,
@@ -427,6 +428,175 @@ describe('Views, deleting and reporting', () => {
       reason: 'spam',
     });
     expect(stranger.statusCode).toBe(404);
+  });
+});
+
+describe('Replying to a story', () => {
+  interface StoryPreview {
+    id: string;
+    isAvailable: boolean;
+    kind: string | null;
+    imageUrl: string | null;
+    ownerId: string | null;
+  }
+  interface ChatMessage {
+    id: string;
+    fromMe: boolean;
+    text: string | null;
+    story: StoryPreview | null;
+  }
+  interface Reply {
+    conversationId: string;
+    message: ChatMessage;
+  }
+  interface ChatList {
+    items: {
+      id: string;
+      lastMessage: { text: string | null; fromMe: boolean; isStoryReply: boolean } | null;
+    }[];
+  }
+
+  const reply = (from: Person, storyId: string, text: string) =>
+    call('POST', '/messages/story-replies', from.token, { storyId, text });
+  const thread = async (person: Person, conversationId: string) =>
+    data<{ items: ChatMessage[] }>(
+      await call('GET', `/messages/conversations/${conversationId}/messages`, person.token),
+    ).items;
+  const unavailable = (response: LightMyRequestResponse) => {
+    expect(response.statusCode).toBe(400);
+    expect(
+      response.json<{ error: { details: { field: string; issue: string }[] } }>().error.details,
+    ).toEqual([{ field: 'storyId', issue: 'unavailable' }]);
+  };
+
+  it('sends a direct message with a preview of the story, live to the owner', async () => {
+    const created = jest.spyOn(t.app.get(RealtimePublisher), 'messageCreated');
+    const story = await share(tobi, 'Day 3');
+    const response = await reply(sarah, story.id, '  Good luck with the viva!  ');
+    expect(response.statusCode).toBe(201);
+    const sent = data<Reply>(response);
+    expect(sent.message).toMatchObject({
+      fromMe: true,
+      text: 'Good luck with the viva!',
+      story: { id: story.id, isAvailable: true, kind: 'photo', ownerId: tobi.id },
+    });
+    expect(sent.message.story?.imageUrl).toContain('feed/');
+
+    // Both people see it in their one-to-one chat with the preview.
+    const theirs = await thread(tobi, sent.conversationId);
+    expect(theirs.at(-1)).toMatchObject({
+      fromMe: false,
+      text: 'Good luck with the viva!',
+      story: { id: story.id, isAvailable: true },
+    });
+    expect(created).toHaveBeenCalledWith([sarah.id, tobi.id], {
+      conversationId: sent.conversationId,
+      messageId: sent.message.id,
+    });
+    created.mockRestore();
+
+    // The usual new message notice, and the list says it was a story reply.
+    const notices = data<{ items: { type: string; body: string }[] }>(
+      await call('GET', '/notifications', tobi.token),
+    ).items;
+    expect(notices[0]).toMatchObject({
+      type: 'message.received',
+      body: 'Replied to your story: Good luck with the viva!',
+    });
+    const chats = data<ChatList>(await call('GET', '/messages/conversations', tobi.token));
+    expect(chats.items.find((item) => item.id === sent.conversationId)?.lastMessage).toMatchObject({
+      fromMe: false,
+      isStoryReply: true,
+    });
+
+    // A quick reaction is just its emoji.
+    const emoji = await reply(sarah, story.id, '🔥');
+    expect(data<Reply>(emoji).message).toMatchObject({ text: '🔥', story: { id: story.id } });
+    expect(data<Reply>(emoji).conversationId).toBe(sent.conversationId);
+  });
+
+  it('shows "story unavailable" once the story runs out or is deleted, keeping the text', async () => {
+    const story = await share(tobi);
+    const sent = data<Reply>(await reply(sarah, story.id, 'Nice notes'));
+    await t.prisma.feedStory.update({
+      where: { id: story.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    for (const person of [sarah, tobi]) {
+      expect((await thread(person, sent.conversationId)).at(-1)).toMatchObject({
+        text: 'Nice notes',
+        story: { id: story.id, isAvailable: false, imageUrl: null, ownerId: null },
+      });
+    }
+    unavailable(await reply(sarah, story.id, 'Too late'));
+
+    const second = await share(tobi);
+    const again = data<Reply>(await reply(sarah, second.id, 'Love it'));
+    expect((await call('DELETE', `/feed/stories/${second.id}`, tobi.token)).statusCode).toBe(204);
+    expect((await thread(sarah, again.conversationId)).at(-1)?.story).toMatchObject({
+      isAvailable: false,
+      imageUrl: null,
+    });
+  });
+
+  it('hides the preview once StudiPod removes the story', async () => {
+    const story = await share(tobi);
+    const sent = data<Reply>(await reply(sarah, story.id, 'Hi'));
+    await t.prisma.feedStory.update({ where: { id: story.id }, data: { status: 'REMOVED' } });
+    expect((await thread(tobi, sent.conversationId)).at(-1)?.story?.isAvailable).toBe(false);
+  });
+
+  it('refuses people who aren’t partners, blocks either way and your own story', async () => {
+    const story = await share(tobi);
+    unavailable(await reply(lin, story.id, 'Hello'));
+    const own = await reply(tobi, story.id, 'Me');
+    expect(own.statusCode).toBe(400);
+    expect(errorOf(own)).toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    await t.prisma.userBlock.create({
+      data: { blockerId: tobi.id, blockedId: sarah.id, source: 'PROFILE' },
+    });
+    unavailable(await reply(sarah, story.id, 'Hello'));
+    expect(await t.prisma.message.count({ where: { storyId: story.id } })).toBe(0);
+
+    // A message already sent shows the story unavailable to someone blocked afterwards.
+    await partners(amara, tobi);
+    const sent = data<Reply>(await reply(amara, story.id, 'Before'));
+    await t.prisma.userBlock.create({
+      data: { blockerId: amara.id, blockedId: tobi.id, source: 'PROFILE' },
+    });
+    expect((await thread(amara, sent.conversationId)).at(-1)?.story?.isAvailable).toBe(false);
+  });
+
+  it('checks the text and counts towards 30 messages a minute', async () => {
+    const story = await share(tobi);
+    expect((await reply(sarah, story.id, '   ')).statusCode).toBe(400);
+    expect((await reply(sarah, story.id, 'x'.repeat(2001))).statusCode).toBe(400);
+    const first = data<Reply>(await reply(sarah, story.id, 'One'));
+    await t.prisma.message.createMany({
+      data: Array.from({ length: 29 }, (_, i) => ({
+        conversationId: first.conversationId,
+        senderId: sarah.id,
+        body: `quick ${i}`,
+      })),
+    });
+    const limited = await reply(sarah, story.id, 'One more');
+    expect(limited.statusCode).toBe(429);
+    expect(errorOf(limited).code).toBe('messages.rate_limited');
+  });
+
+  it('won’t attach a story to a chat with someone else through the send endpoint', async () => {
+    const story = await share(tobi);
+    const opened = await call('POST', '/messages/conversations', sarah.token, {
+      partnerId: amara.id,
+    });
+    const conversationId = data<{ id: string }>(opened).id;
+    // The story id is not a field of the send endpoint: it is ignored or refused, never stored.
+    await call('POST', `/messages/conversations/${conversationId}/messages`, sarah.token, {
+      text: 'Look',
+      storyId: story.id,
+    });
+    expect(await t.prisma.message.count({ where: { storyId: story.id } })).toBe(0);
   });
 });
 
