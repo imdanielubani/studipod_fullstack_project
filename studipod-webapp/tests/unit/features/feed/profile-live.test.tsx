@@ -326,7 +326,7 @@ describe('your Saved with the API', () => {
 });
 
 describe('people search with the API', () => {
-  it('finds people through Discover and posts already loaded', async () => {
+  it('finds people through Discover', async () => {
     partners.discover.mockResolvedValue({
       total: 1,
       facets: null,
@@ -347,16 +347,6 @@ describe('people search with the API', () => {
         },
       ],
     });
-    useFeedCache.getState().remember({
-      posts: [
-        {
-          id: 'loaded',
-          authorId: 'p-chidi',
-          caption: 'Grace and I ran a mock oral',
-        } as never,
-      ],
-    });
-
     const { result } = renderHook(() => useLivePeopleSearch('grace', true), {
       wrapper: Providers,
     });
@@ -365,6 +355,5 @@ describe('people search with the API', () => {
     expect(partners.discover).toHaveBeenCalledWith(
       expect.objectContaining({ q: 'grace', offset: 0 }),
     );
-    expect(result.current.posts.map((p) => p.id)).toEqual(['loaded']);
   });
 });

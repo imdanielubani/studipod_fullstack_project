@@ -18,6 +18,7 @@ import type { FeedMedia, FeedPerson, FeedPost } from '../../lib/types';
 import { ActionButton, LikeButton } from '../post/post-actions';
 import { LikedByLine, PostHeader } from '../post/post-card';
 import { SuggestionRow } from './follow-button';
+import { LivePostResults } from './live-post-results';
 import {
   SEARCH_PANEL_ID,
   searchTabId,
@@ -26,6 +27,7 @@ import {
   type SearchResults,
   type SearchTab,
 } from './people-logic';
+import type { LivePostSearch } from './use-live-post-search';
 
 /** Top shows a few people and posts; their tabs show everyone and everything. */
 const TOP_PEOPLE = 3;
@@ -38,6 +40,8 @@ type SearchResultsPanelProps = {
   onSeeAllPeople: () => void;
   /** Opening a result keeps the search among your recent searches. */
   onOpenResult: () => void;
+  /** With the API: posts from the server's search, in place of `results.posts`. */
+  livePosts?: LivePostSearch;
 };
 
 /** The selected tab's results (design "Search results (Top)"). */
@@ -47,6 +51,7 @@ export function SearchResultsPanel({
   results,
   onSeeAllPeople,
   onOpenResult,
+  livePosts,
 }: SearchResultsPanelProps) {
   const t = useTranslations('Feed.Search');
   const showPeople = tab !== 'posts';
@@ -70,7 +75,9 @@ export function SearchResultsPanel({
           onOpen={onOpenResult}
         />
       ) : null}
-      {showPosts ? (
+      {showPosts && livePosts ? (
+        <LivePostsArea tab={tab} query={query} search={livePosts} onOpen={onOpenResult} />
+      ) : showPosts ? (
         posts.length > 0 ? (
           <PostResults query={query} posts={posts} onOpen={onOpenResult} />
         ) : tab === 'posts' ? (
@@ -80,6 +87,59 @@ export function SearchResultsPanel({
         ) : null
       ) : null}
     </div>
+  );
+}
+
+/** The server's posts, or on the Posts tab why there are none yet. */
+function LivePostsArea({
+  tab,
+  query,
+  search,
+  onOpen,
+}: {
+  tab: SearchTab;
+  query: string;
+  search: LivePostSearch;
+  onOpen: () => void;
+}) {
+  const t = useTranslations('Feed.Search');
+  if (search.posts.length > 0) {
+    return (
+      <LivePostResults
+        query={query}
+        search={search}
+        limit={tab === 'top' ? TOP_POSTS : undefined}
+        onOpen={onOpen}
+      />
+    );
+  }
+  // Top: people may be all there is, so only a failure is worth a word.
+  if (tab !== 'posts' && !search.isError) return null;
+  if (search.isLoading) {
+    return (
+      <p role="status" className="py-6 text-center text-body-md text-fg-secondary">
+        {t('searching')}
+      </p>
+    );
+  }
+  if (search.isError) {
+    return (
+      <div role="alert" className="flex animate-enter flex-col items-center gap-2 py-6">
+        <p className="text-body-md text-fg-secondary">{t('postsError')}</p>
+        <button
+          type="button"
+          onClick={search.retry}
+          className="h-9 cursor-pointer rounded-lg border border-line bg-surface px-4 text-body-md font-medium text-fg transition-[background-color,transform] duration-150 ease-out hover:bg-subtle focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none"
+        >
+          {t('tryAgain')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <p className="py-6 text-center text-body-md text-fg-secondary">
+      {t('noPosts', { query: query.trim() })}
+    </p>
   );
 }
 

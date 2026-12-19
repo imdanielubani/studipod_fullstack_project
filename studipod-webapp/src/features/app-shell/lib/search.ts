@@ -5,12 +5,13 @@ import type { ShellIconName } from '../components/shell-icon';
 import { SHELL_ROUTES } from './navigation';
 
 /**
- * Search sections in the order they show. People, exams, groups, sessions and chats come
- * from the server; pages, help and actions are found on the device; resources exist only in
+ * Search sections in the order they show. People, posts, exams, groups, sessions and chats
+ * come from the server; pages, help and actions are found on the device; resources exist only in
  * the built-in examples.
  */
 export const SEARCH_SECTIONS = [
   'people',
+  'posts',
   'exams',
   'groups',
   'sessions',
@@ -32,6 +33,8 @@ export type SearchResult = {
   /** People show their photo (else initials); everything else an icon. */
   avatar?: { initials: string; tone: AvatarTone; photoUrl?: string | null };
   icon?: ShellIconName;
+  /** Posts: a small preview of the photo or the reel's cover, after the label. */
+  thumbnailUrl?: string | null;
 };
 
 /**

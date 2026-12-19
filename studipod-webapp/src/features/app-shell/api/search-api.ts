@@ -7,7 +7,14 @@ import { ApiError } from '@/lib/api/api-error';
 import { apiRequest } from '@/lib/api/http-client';
 
 /** What the server searches, in its section order (`GET /v1/search`). */
-export const REMOTE_SEARCH_TYPES = ['people', 'exams', 'groups', 'sessions', 'chats'] as const;
+export const REMOTE_SEARCH_TYPES = [
+  'people',
+  'posts',
+  'exams',
+  'groups',
+  'sessions',
+  'chats',
+] as const;
 export type RemoteSearchType = (typeof REMOTE_SEARCH_TYPES)[number];
 
 export const SEARCH_ENDPOINT = '/search';
@@ -28,7 +35,10 @@ const itemSchema = z.object({
   memberCount: z.number().optional().catch(undefined),
   startsAt: z.string().optional().catch(undefined),
   status: z.string().optional().catch(undefined),
-  kind: z.enum(['direct', 'group']).optional().catch(undefined),
+  kind: z.enum(['direct', 'group', 'post', 'reel']).optional().catch(undefined),
+  thumbnailUrl: z.string().nullable().optional().catch(null),
+  createdAt: z.string().optional().catch(undefined),
+  authorId: z.string().optional().catch(undefined),
 });
 
 const sectionSchema = z.object({

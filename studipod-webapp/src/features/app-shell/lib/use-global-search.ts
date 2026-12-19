@@ -42,6 +42,10 @@ export type RemoteLabels = {
   chat: (kind: 'direct' | 'group') => string;
   members: (count: number) => string;
   date: (iso: string) => string;
+  /** Posts without a caption: "Post" or "Reel". */
+  post: (kind: 'post' | 'reel') => string;
+  /** Posts: how long ago it was shared ("3 hours ago"). */
+  ago: (iso: string) => string;
 };
 
 const enc = encodeURIComponent;
@@ -66,6 +70,20 @@ function remoteResult(
         ...base,
         href: `/people/${enc(item.id)}` as Route,
         avatar,
+        ...(subtitle ? { subtitle } : {}),
+      };
+    }
+    case 'posts': {
+      const kind = item.kind === 'reel' ? 'reel' : 'post';
+      const subtitle = [item.subtitle, item.createdAt ? labels.ago(item.createdAt) : null]
+        .filter(Boolean)
+        .join(' · ');
+      return {
+        ...base,
+        label: item.title || labels.post(kind),
+        href: `${SHELL_ROUTES.feed}/posts/${enc(item.id)}` as Route,
+        avatar: { ...avatar, tone: toneFor(item.authorId ?? item.id) },
+        thumbnailUrl: item.thumbnailUrl ?? null,
         ...(subtitle ? { subtitle } : {}),
       };
     }
@@ -97,7 +115,7 @@ function remoteResult(
       };
     }
     case 'chats': {
-      const kind = item.kind ?? 'direct';
+      const kind = item.kind === 'group' ? 'group' : 'direct';
       return {
         ...base,
         href: `${SHELL_ROUTES.messages}/${enc(item.id)}` as Route,
@@ -145,6 +163,8 @@ export function useRemoteLabels(): RemoteLabels {
           hour: 'numeric',
           minute: '2-digit',
         }),
+      post: (kind) => t(`post.${kind}`),
+      ago: (iso) => format.relativeTime(new Date(iso)),
     }),
     [t, format],
   );
@@ -170,8 +190,8 @@ export type GlobalSearch = {
 };
 
 /**
- * Global search for the pop-up and the Search page. With the API, people, exams, groups,
- * sessions and chats come from the server (asked 200ms after typing stops; an answer no
+ * Global search for the pop-up and the Search page. With the API, people, Feed posts, exams,
+ * groups, sessions and chats come from the server (asked 200ms after typing stops; an answer no
  * longer needed is cancelled; each search is kept for 30 seconds), merged with the pages,
  * Settings, Help articles and actions found on the device. Without the API the built-in
  * examples stand in for the server.

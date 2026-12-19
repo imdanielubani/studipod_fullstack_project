@@ -56,6 +56,7 @@
       "noResults": "No results for “{query}”. Try a name, an exam or a group.",
       "sections": {
         "people": "People",
+        "posts": "Posts",
         "exams": "Exams",
         "groups": "Groups",
         "sessions": "Sessions",
@@ -71,10 +72,10 @@
         "close": "esc to close"
       },
       "clear": "Clear search",
-      "idleHint": "Search people, exams, study groups, your sessions and chats.",
+      "idleHint": "Search people, posts, exams, study groups, your sessions and chats.",
       "shortHint": "Type at least 2 characters.",
       "loading": "Searching",
-      "error": "We couldn’t search people, groups and chats just now.",
+      "error": "We couldn’t search people, posts, groups and chats just now.",
       "retry": "Try again",
       "showMore": "Show more",
       "showMoreError": "We couldn’t load more. Try again.",
@@ -93,7 +94,11 @@
           "direct": "Chat",
           "group": "Group chat"
         },
-        "members": "{count, plural, one {# member} other {# members}}"
+        "members": "{count, plural, one {# member} other {# members}}",
+        "post": {
+          "post": "Post",
+          "reel": "Reel"
+        }
       }
     },
     "Account": {

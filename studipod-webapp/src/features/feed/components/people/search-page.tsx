@@ -22,6 +22,7 @@ import {
 import { RecentSearches } from './search-recent';
 import { NoResults, SearchResultsPanel } from './search-results';
 import { useLivePeopleSearch } from './use-live-people';
+import { useLivePostSearch } from './use-live-post-search';
 
 type FeedSearchProps = { initialQuery: string; initialTab: SearchTab };
 
@@ -37,6 +38,8 @@ function writeUrl(query: string, tab: SearchTab) {
 /**
  * Feed search (design 20B · Feed, "Search and people"): results as you type, on Top, People
  * and Posts tabs; nothing typed shows your recent searches. Matches stand out in captions.
+ * With the API, people come from Discover and posts from the server's search (every post you
+ * could open, not only those on screen).
  */
 export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
   const t = useTranslations('Feed.Search');
@@ -51,6 +54,7 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
   const deleted = useFeedStore((state) => state.deleted);
   const isLive = isFeedLive();
   const live = useLivePeopleSearch(query, isLive);
+  const livePosts = useLivePostSearch(query, isLive);
   const sampleResults = useMemo(
     () => (isLive ? null : searchFeed({ query, myPosts, blocked, hidden, deleted })),
     [isLive, query, myPosts, blocked, hidden, deleted],
@@ -59,13 +63,20 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
     () =>
       sampleResults ?? {
         people: live.people,
-        posts: live.posts,
+        posts: [],
         postAuthorIds: new Set<string>(),
       },
-    [sampleResults, live.people, live.posts],
+    [sampleResults, live.people],
   );
+  const postCount = isLive ? livePosts.posts.length : results.posts.length;
   const hasQuery = query.trim().length > 0;
-  const hasResults = results.people.length > 0 || results.posts.length > 0;
+  const hasResults = results.people.length > 0 || postCount > 0;
+  const isSearching = isLive && (live.isLoading || livePosts.isLoading);
+  const isFailed = isLive && (live.isError || livePosts.isError);
+  const retry = () => {
+    if (live.isError) live.retry();
+    if (livePosts.isError) livePosts.retry();
+  };
 
   const change = (next: string, nextTab: SearchTab = tab) => {
     setQuery(next);
@@ -100,7 +111,7 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
         <>
           <SearchTabs value={tab} onChange={(next) => change(query, next)} />
           <p aria-live="polite" className="sr-only">
-            {t('results', { people: results.people.length, posts: results.posts.length })}
+            {t('results', { people: results.people.length, posts: postCount })}
           </p>
           {hasResults ? (
             <SearchResultsPanel
@@ -110,13 +121,14 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
               results={results}
               onSeeAllPeople={() => change(query, 'people')}
               onOpenResult={() => addRecentSearch(query)}
+              {...(isLive ? { livePosts } : {})}
             />
-          ) : isLive && live.isError ? (
-            <LiveSearchError onRetry={live.retry} />
-          ) : isLive && live.isLoading ? (
+          ) : isSearching ? (
             <p role="status" className="py-10 text-center text-body-sm text-fg-secondary">
               {t('searching')}
             </p>
+          ) : isFailed ? (
+            <LiveSearchError onRetry={retry} />
           ) : (
             <NoResults query={query} onSearch={searchFor} />
           )}
@@ -128,7 +140,7 @@ export function FeedSearch({ initialQuery, initialTab }: FeedSearchProps) {
   );
 }
 
-/** People couldn't be looked up (the API didn't answer), with Try again. */
+/** People or posts couldn't be looked up (the API didn't answer), with Try again. */
 function LiveSearchError({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations('Feed.Search');
   return (

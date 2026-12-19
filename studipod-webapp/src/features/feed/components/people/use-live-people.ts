@@ -10,7 +10,7 @@ import { useDebouncedValue } from '@/features/onboarding/components/profession/u
 import { screenId, toneFor } from '../../api/adapt';
 import { useFeedCache } from '../../lib/feed-cache';
 import { useFeedStore } from '../../lib/feed-store';
-import type { FeedPerson, FeedPost, Relationship } from '../../lib/types';
+import type { FeedPerson, Relationship } from '../../lib/types';
 import type { Suggestions } from './people-logic';
 
 /**
@@ -106,20 +106,17 @@ const SEARCH_DELAY_MS = 250;
 
 export type LivePeopleSearch = {
   people: readonly FeedPerson[];
-  /** Posts already loaded in this visit that match (the API has no post search). */
-  posts: readonly FeedPost[];
   isLoading: boolean;
   isError: boolean;
   retry: () => void;
 };
 
-/** People whose name or details match what you typed (Discover's search). */
+/**
+ * People whose name or details match what you typed (Discover's search). Posts come from
+ * the server's search (`useLivePostSearch`).
+ */
 export function useLivePeopleSearch(text: string, enabled: boolean): LivePeopleSearch {
   const blocked = useFeedStore((state) => state.blocked);
-  const hidden = useFeedStore((state) => state.hidden);
-  const deleted = useFeedStore((state) => state.deleted);
-  const cachedPosts = useFeedCache((state) => state.posts);
-  const cachedPeople = useFeedCache((state) => state.people);
   const q = useDebouncedValue(text.trim(), SEARCH_DELAY_MS);
   const query = enabled && q ? discoverQuery(defaultFilters(), q, 'best', SEARCH_FETCHED) : null;
   const discover = useDiscover(query);
@@ -132,20 +129,8 @@ export function useLivePeopleSearch(text: string, enabled: boolean): LivePeopleS
     () => (q ? found.filter((person) => !blocked[person.id]) : []),
     [found, blocked, q],
   );
-  const posts = useMemo(() => {
-    const needle = text.trim().toLowerCase();
-    if (!enabled || !needle) return [];
-    return Object.values(cachedPosts).filter((post) => {
-      if (blocked[post.authorId] || hidden[post.id] || deleted[post.id]) return false;
-      const author = cachedPeople[post.authorId];
-      return [post.caption, author?.name ?? '', author?.exam ?? ''].some((field) =>
-        field.toLowerCase().includes(needle),
-      );
-    });
-  }, [enabled, text, cachedPosts, cachedPeople, blocked, hidden, deleted]);
   return {
     people,
-    posts,
     isLoading: query !== null && discover.isFetching && !discover.isFetchingNextPage,
     isError: discover.isError,
     retry: () => void discover.refetch(),

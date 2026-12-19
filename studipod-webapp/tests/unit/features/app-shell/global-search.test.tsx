@@ -85,6 +85,20 @@ const LABELS: RemoteLabels = {
   chat: (kind) => `chat:${kind}`,
   members: (count) => `${count} members`,
   date: () => '20 Dec, 18:00',
+  post: (kind) => `kind:${kind}`,
+  ago: () => '3 hours ago',
+};
+
+const POST_ITEM = {
+  id: 'post1',
+  title: 'Pharmacology flashcards for tonight',
+  subtitle: 'Chloé Martin',
+  initials: 'CM',
+  photoUrl: 'https://media.example.com/chloe.webp',
+  thumbnailUrl: 'https://private.example.com/feed/one.jpg?signed=1',
+  createdAt: '2026-12-19T09:00:00.000Z',
+  kind: 'post' as const,
+  authorId: 'u9',
 };
 
 beforeEach(() => {
@@ -130,6 +144,29 @@ describe('search helpers', () => {
     expect(rows[0]?.avatar?.photoUrl).toBe('https://media.example.com/u1.webp');
   });
 
+  it('shows a post with its author, preview and time, opening the post', () => {
+    const rows = toSearchResults(
+      [
+        {
+          type: 'posts',
+          items: [POST_ITEM, { ...POST_ITEM, id: 'reel1', title: '', kind: 'reel' }],
+          nextCursor: null,
+        },
+      ],
+      LABELS,
+    );
+    expect(rows[0]).toMatchObject({
+      section: 'posts',
+      label: 'Pharmacology flashcards for tonight',
+      subtitle: 'Chloé Martin · 3 hours ago',
+      href: '/feed/posts/post1',
+      thumbnailUrl: 'https://private.example.com/feed/one.jpg?signed=1',
+      avatar: { initials: 'CM', photoUrl: 'https://media.example.com/chloe.webp' },
+    });
+    // No caption: it reads as a post or a reel.
+    expect(rows[1]).toMatchObject({ label: 'kind:reel', href: '/feed/posts/reel1' });
+  });
+
   it('merges server and device results in section order, once per label', () => {
     const row = (id: string, section: SearchResult['section'], label: string): SearchResult => ({
       id,
@@ -143,6 +180,11 @@ describe('search helpers', () => {
       [row('5', 'actions', 'add availability')],
     );
     expect(merged.map((result) => result.id)).toEqual(['2', '1', '4', '3']);
+    const withPost = mergeResults(
+      [row('6', 'exams', 'Pharm'), row('7', 'posts', 'Pharm notes')],
+      [row('8', 'people', 'Pharm Person')],
+    );
+    expect(withPost.map((result) => result.section)).toEqual(['people', 'posts', 'exams']);
   });
 
   it('marks what matched, ignoring case and accents', () => {
@@ -246,7 +288,7 @@ describe('search pop-up and page', () => {
     render(<SearchPalette open onClose={() => undefined} />, { wrapper });
     const input = screen.getByRole('combobox', { name: 'Search StudiPod' });
     expect(document.activeElement).toBe(input);
-    expect(screen.getByText(/Search people, exams/)).toBeTruthy();
+    expect(screen.getByText(/Search people, posts, exams/)).toBeTruthy();
     fireEvent.change(input, { target: { value: 's' } });
     expect(screen.getByText('Type at least 2 characters.')).toBeTruthy();
     fireEvent.change(input, { target: { value: 'sarah' } });
@@ -262,6 +304,35 @@ describe('search pop-up and page', () => {
     ).toBe('true');
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(push).toHaveBeenCalledWith('/messages/c1');
+  });
+
+  it('lists posts after people, with the match marked, and opens the post', async () => {
+    searchMock.mockResolvedValue({
+      query: 'pharmacology',
+      sections: [
+        { type: 'people', items: [], nextCursor: null },
+        { type: 'posts', items: [POST_ITEM], nextCursor: null },
+        { type: 'exams', items: [{ ...item('e1'), title: 'Pharmacology MCQ' }], nextCursor: null },
+      ],
+    });
+    render(<SearchPalette open onClose={() => undefined} />, { wrapper });
+    const input = screen.getByRole('combobox', { name: 'Search StudiPod' });
+    fireEvent.change(input, { target: { value: 'pharmacology' } });
+    const post = await screen.findByRole('option', {
+      name: /Pharmacology flashcards for tonight · Chloé Martin/,
+    });
+    const groups = screen
+      .getAllByRole('group')
+      .map((group) => group.getAttribute('aria-labelledby'));
+    expect(groups.findIndex((id) => id?.endsWith('-posts'))).toBeLessThan(
+      groups.findIndex((id) => id?.endsWith('-exams')),
+    );
+    expect(screen.getByText('Posts')).toBeTruthy();
+    expect(post.querySelector('mark')?.textContent).toBe('Pharmacology');
+    expect(post.querySelector('img[src*="feed/one.jpg"]')).toBeTruthy();
+    expect(post.getAttribute('href')).toBe('/feed/posts/post1');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(push).toHaveBeenCalledWith('/feed/posts/post1');
   });
 
   it('says when nothing matches', async () => {

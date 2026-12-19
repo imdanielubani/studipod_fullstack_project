@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import { ShimmerBone } from '@/features/feed/components/home/feed-skeleton';
 import { cn } from '@/lib/utilities/cn';
@@ -117,12 +117,36 @@ export function SearchRow({
           </>
         ) : null}
       </span>
+      {result.thumbnailUrl ? (
+        <Thumbnail url={result.thumbnailUrl} size={isPalette ? 28 : 32} />
+      ) : null}
       {isActive ? (
         <span aria-hidden className="font-medium text-info-fg">
           ↵
         </span>
       ) : null}
     </Link>
+  );
+}
+
+/** A post's photo or a reel's cover, small and square; nothing when it fails to load. */
+function Thumbnail({ url, size }: { url: string; size: 28 | 32 }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  if (url === failedUrl) return null;
+  return (
+    // A short-lived signed link from private storage, already sized by the backend.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={url}
+      alt=""
+      aria-hidden
+      loading="lazy"
+      onError={() => setFailedUrl(url)}
+      className={cn(
+        'shrink-0 rounded-sm bg-subtle object-cover',
+        size === 28 ? 'size-7' : 'size-8',
+      )}
+    />
   );
 }
 
@@ -182,7 +206,7 @@ function SearchError({ onRetry, compact }: { onRetry?: () => void; compact: bool
 }
 
 /**
- * Grouped search results: People, Exams, Groups, Sessions, Chats, then Pages, Help articles
+ * Grouped search results: People, Posts, Exams, Groups, Sessions, Chats, then Pages, Help articles
  * and Actions. Each row is a link. Shows a hint before 2 characters, skeleton rows while the
  * server answers, and a way to try again when it can't.
  */
