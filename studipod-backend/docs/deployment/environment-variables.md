@@ -65,13 +65,25 @@ The API, the WebSocket gateway and the worker share `REDIS_URL` and `REDIS_KEY_P
 | `JWT_ADMIN_REFRESH_SECRET` **S**                         | HMAC key for stored admin refresh tokens, sign-in codes and reset links; must differ from the access secret                          |
 | `JWT_ADMIN_REFRESH_TTL`                                  | Admin session idle limit (default 24h)                                                                                               |
 | `COOKIE_SECRET` **S**                                    | Cookie signing secret (`@fastify/cookie`)                                                                                            |
-| `TWO_STEP_ENCRYPTION_KEY` **S**                          | Encrypts candidates' two-step secrets (AES-256-GCM): 32 random bytes, base64 (`openssl rand -base64 32`). Checked at start-up         |
+| `TWO_STEP_ENCRYPTION_KEY` **S**                          | Encrypts candidates' two-step secrets (AES-256-GCM): 32 random bytes, base64 (`openssl rand -base64 32`). Checked at start-up        |
 | `ADMIN_EMAIL_DOMAIN`                                     | Only this domain can hold admin accounts (default `studipod.com`)                                                                    |
 | `PASSWORD_BREACH_CHECK_ENABLED`                          | Check new passwords against Have I Been Pwned (default `true`)                                                                       |
 | `GOOGLE_CLIENT_ID`                                       | Google sign-in for candidates: Google Cloud OAuth client ID (public; same value as the webapp's `NEXT_PUBLIC_GOOGLE_CLIENT_ID`)      |
 | `GOOGLE_CLIENT_SECRET` **S**                             | That client's secret; exchanges the sign-in code (`POST /auth/oauth/google`). Without both, Google sign-in answers `SSO_UNAVAILABLE` |
 
 In staging and production the API refuses to start if an admin secret is missing, still a placeholder, or shorter than 32 characters.
+
+### Calendars (`calendar`)
+
+Settings › Connected accounts › Calendars (`src/modules/calendar/README.md`). All optional: a provider without a client ID and secret is listed with `available: false` (the webapp shows Not available yet) and the API starts as usual. Tokens are encrypted with a key derived from `TWO_STEP_ENCRYPTION_KEY`, so there is no separate key to set. Redirect URIs to register: `<APP_PUBLIC_URL>/api/v1/calendar/google/callback` and `<APP_PUBLIC_URL>/api/v1/calendar/microsoft/callback`.
+
+| Variable                                 | Description                                                                                                                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CALENDAR_CLIENT_ID`              | Google Cloud OAuth client (Web application) for Google Calendar. Empty: the sign-in client (`GOOGLE_CLIENT_ID`) is used, which needs the calendar redirect URI and the `calendar.events` scope added to it |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` **S**    | That client's secret. Empty: `GOOGLE_CLIENT_SECRET`                                                                                                                                                        |
+| `MICROSOFT_CALENDAR_CLIENT_ID`           | Microsoft Entra app registration (Web platform) for Outlook. Delegated Microsoft Graph permission `Calendars.ReadWrite` (plus `offline_access`, `openid`, `email`)                                         |
+| `MICROSOFT_CALENDAR_CLIENT_SECRET` **S** | That app's client secret (it expires: rotate it before its end date)                                                                                                                                       |
+| `MICROSOFT_CALENDAR_TENANT`              | Which accounts can connect (default `common`: work, school and personal Microsoft accounts)                                                                                                                |
 
 ### Storage (`storage`)
 

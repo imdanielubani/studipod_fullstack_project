@@ -28,6 +28,7 @@ import { AdminSupportModule } from './modules/admin/support/admin-support.module
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
 import { UsersModule } from './modules/users/users.module';
+import { CalendarQueueModule } from './queues/producers/calendar.producer';
 import { FeedMediaQueueModule } from './queues/producers/feed-media.producer';
 import { QueuesModule } from './queues/producers/notifications.producer';
 import { REDIS_CLIENT, RedisModule } from './shared/redis/redis.module';
@@ -45,6 +46,7 @@ const MS_PER_SECOND = 1000;
     RealtimeModule,
     QueuesModule,
     FeedMediaQueueModule,
+    CalendarQueueModule,
     ThrottlerModule.forRootAsync({
       inject: [appConfig.KEY, REDIS_CLIENT],
       useFactory: (app: ConfigType<typeof appConfig>, redis: Redis) => ({

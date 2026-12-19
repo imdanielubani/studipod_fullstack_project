@@ -5,7 +5,7 @@ import type { GoogleSignInVerifier } from '../../integrations/google/google-sign
 import type { SignInVerification } from '../../integrations/sign-in-identity';
 import type { AuditLogService } from '../../modules/admin/audit-logs/audit-log.service';
 import type { AccountSettingsEmails } from './account-settings.emails';
-import { canUnlink, SignInMethodsService } from './sign-in-methods.service';
+import { canUnlink, shownProviders, SignInMethodsService } from './sign-in-methods.service';
 
 const NOW = new Date('2026-12-15T10:00:00Z');
 const IDENTITY_ID = '019a7c1e-5b2d-7c40-9a1e-2f3b4c5d6e70';
@@ -24,7 +24,7 @@ interface SetupOptions {
   readonly passwordHash?: string | null;
   readonly identities?: { id: string; provider: IdentityProvider; email: string }[];
   readonly existing?: { userId: string } | null;
-  readonly sameProvider?: number;
+  readonly linkedProviders?: IdentityProvider[];
   readonly verification?: SignInVerification;
 }
 
@@ -32,7 +32,7 @@ function setup({
   passwordHash = 'hash',
   identities = [],
   existing = null,
-  sameProvider = 0,
+  linkedProviders = [],
   verification = GOOGLE_OK,
 }: SetupOptions = {}) {
   const user = {
@@ -50,7 +50,7 @@ function setup({
     user: { findUnique: jest.fn(() => Promise.resolve(user)) },
     userIdentity: {
       findUnique: jest.fn(() => Promise.resolve(existing)),
-      count: jest.fn(() => Promise.resolve(sameProvider)),
+      findMany: jest.fn(() => Promise.resolve(linkedProviders.map((provider) => ({ provider })))),
       create: jest.fn(() => Promise.resolve({})),
       deleteMany: jest.fn(() => Promise.resolve({ count: 1 })),
     },
@@ -77,6 +77,34 @@ describe('canUnlink', () => {
     expect(canUnlink(true, 0)).toBe(true);
     expect(canUnlink(false, 1)).toBe(true);
     expect(canUnlink(false, 0)).toBe(false);
+  });
+});
+
+describe('shownProviders', () => {
+  it('offers both while nothing is connected (email and password accounts)', () => {
+    expect(shownProviders([])).toEqual(['apple', 'google']);
+  });
+
+  it('shows only the connected one: Google never sees Apple and the other way round', () => {
+    expect(shownProviders([{ provider: 'google' }])).toEqual(['google']);
+    expect(shownProviders([{ provider: 'apple' }])).toEqual(['apple']);
+  });
+
+  it('shows both when an older account has both, so one can be disconnected', () => {
+    expect(shownProviders([{ provider: 'google' }, { provider: 'apple' }])).toEqual([
+      'apple',
+      'google',
+    ]);
+  });
+});
+
+describe('SignInMethodsService.list', () => {
+  it('returns the rows to show with the methods', async () => {
+    const { service } = setup({
+      passwordHash: null,
+      identities: [{ id: IDENTITY_ID, provider: IdentityProvider.GOOGLE, email: 'a@gmail.com' }],
+    });
+    expect(await service.list('u1')).toMatchObject({ hasPassword: false, providers: ['google'] });
   });
 });
 
@@ -111,9 +139,17 @@ describe('SignInMethodsService.link', () => {
     await expect(
       setup({ existing: { userId: 'u2' } }).service.linkGoogle('u1', 'code'),
     ).rejects.toMatchObject({ code: 'IDENTITY_IN_USE' });
-    await expect(setup({ sameProvider: 1 }).service.linkGoogle('u1', 'code')).rejects.toMatchObject(
-      { code: 'PROVIDER_ALREADY_LINKED' },
-    );
+    await expect(
+      setup({ linkedProviders: [IdentityProvider.GOOGLE] }).service.linkGoogle('u1', 'code'),
+    ).rejects.toMatchObject({ code: 'PROVIDER_ALREADY_LINKED' });
+  });
+
+  it('refuses Google while Apple is connected: one of the two', async () => {
+    const { service, prisma } = setup({ linkedProviders: [IdentityProvider.APPLE] });
+    await expect(service.linkGoogle('u1', 'code')).rejects.toMatchObject({
+      code: 'OTHER_PROVIDER_LINKED',
+    });
+    expect(prisma.userIdentity.create).not.toHaveBeenCalled();
   });
 
   it('passes on what the provider said', async () => {

@@ -386,6 +386,94 @@ describe('connected accounts', () => {
   });
 });
 
+describe('connected accounts › which log-in rows show', () => {
+  type Methods = { hasPassword: boolean; providers: string[]; linked: { id: string }[] };
+  const identity = (provider: 'google' | 'apple', subject: string) =>
+    ({
+      ok: true,
+      identity: {
+        provider,
+        subject,
+        email: `${subject}@example.net`,
+        emailVerified: true,
+        name: null,
+      },
+    }) as const;
+
+  it('offers both to an email and password account, then only the one it connected', async () => {
+    const me = await candidate();
+    const before = data<Methods>(await call('GET', '/account/sign-in-methods', me.token));
+    expect(before.providers).toEqual(['apple', 'google']);
+
+    t.google.codes.set('mine', identity('google', 'g-1'));
+    const linked = await call('POST', '/account/sign-in-methods/google', me.token, {
+      code: 'mine',
+    });
+    expect(data<Methods>(linked).providers).toEqual(['google']);
+
+    // Apple isn't offered any more, and the API refuses it too.
+    t.firebase.tokens.set('apple-token', identity('apple', 'a-1'));
+    const apple = await call('POST', '/account/sign-in-methods/apple', me.token, {
+      idToken: 'apple-token',
+    });
+    expect(apple.statusCode).toBe(409);
+    expect(errorOf(apple).code).toBe('OTHER_PROVIDER_LINKED');
+  });
+
+  it('shows a Google account only Google and an Apple account only Apple', async () => {
+    const me = await candidate({ password: false });
+    await t.prisma.userIdentity.create({
+      data: {
+        userId: me.id,
+        provider: 'APPLE',
+        providerSubject: 'a-9',
+        email: 'amara@privaterelay.appleid.com',
+        lastUsedAt: new Date(),
+      },
+    });
+    const methods = data<Methods>(await call('GET', '/account/sign-in-methods', me.token));
+    expect(methods).toMatchObject({ hasPassword: false, providers: ['apple'] });
+
+    await t.prisma.userIdentity.updateMany({
+      where: { userId: me.id },
+      data: { provider: 'GOOGLE', providerSubject: 'g-9' },
+    });
+    const google = data<Methods>(await call('GET', '/account/sign-in-methods', me.token));
+    expect(google.providers).toEqual(['google']);
+  });
+
+  it('shows both when an account already has both, and one can still be disconnected', async () => {
+    const me = await candidate({ password: false });
+    for (const [provider, subject] of [
+      ['GOOGLE', 'g-5'],
+      ['APPLE', 'a-5'],
+    ] as const) {
+      await t.prisma.userIdentity.create({
+        data: {
+          userId: me.id,
+          provider,
+          providerSubject: subject,
+          email: `${subject}@example.net`,
+          lastUsedAt: new Date(),
+        },
+      });
+    }
+    const both = data<Methods>(await call('GET', '/account/sign-in-methods', me.token));
+    expect(both.providers).toEqual(['apple', 'google']);
+    const removed = await call(
+      'DELETE',
+      `/account/sign-in-methods/${both.linked[0]?.id}`,
+      me.token,
+    );
+    expect(removed.statusCode).toBe(200);
+    const left = data<Methods>(removed);
+    expect(left.providers).toHaveLength(1);
+    // The last way in stays.
+    const last = await call('DELETE', `/account/sign-in-methods/${left.linked[0]?.id}`, me.token);
+    expect(errorOf(last).code).toBe('LAST_SIGN_IN_METHOD');
+  });
+});
+
 describe('download your data', () => {
   it('builds the file once a day, emails a 7-day link and shows it in Settings', async () => {
     const me = await candidate();

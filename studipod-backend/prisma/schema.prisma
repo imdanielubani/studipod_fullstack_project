@@ -516,6 +516,7 @@ model User {
   feedStoryViews      FeedStoryView[]            @relation("FeedStoryViews")
   twoStep             UserTwoStep?
   recoveryCodes       UserRecoveryCode[]
+  calendarConnections CalendarConnection[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -629,6 +630,74 @@ model UserRecoveryCode {
 
   @@unique([userId, codeDigest])
   @@map("user_recovery_codes")
+}
+
+// -----------------------------------------------------------------------------
+// Calendars: Settings › Connected accounts › Calendars. One-way: confirmed sessions are
+// written to the candidate's Google Calendar or Outlook; StudiPod never reads the calendar.
+// See src/modules/calendar/README.md.
+// -----------------------------------------------------------------------------
+
+enum CalendarProvider {
+  GOOGLE
+  MICROSOFT
+}
+
+enum CalendarConnectionStatus {
+  /// Sessions are being written to the calendar.
+  CONNECTED
+  /// Access was removed or expired: nothing is written until the candidate reconnects.
+  BROKEN
+}
+
+/// A candidate's Google Calendar or Outlook, connected with OAuth (authorization code and
+/// PKCE). Both tokens are encrypted with AES-256-GCM under a key derived from
+/// TWO_STEP_ENCRYPTION_KEY, bound to the candidate and provider, and never returned.
+model CalendarConnection {
+  id                   String                   @id @default(uuid(7)) @db.Uuid
+  userId               String                   @map("user_id") @db.Uuid
+  provider             CalendarProvider
+  status               CalendarConnectionStatus @default(CONNECTED)
+  /// The calendar account's email, from the provider's ID token; shown in Settings.
+  accountEmail         String?                  @map("account_email") @db.VarChar(320)
+  accessToken          String                   @map("access_token")
+  accessTokenExpiresAt DateTime                 @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshToken         String                   @map("refresh_token")
+  /// The scopes the provider granted, space separated.
+  scope                String                   @db.VarChar(1000)
+  /// Why it is BROKEN ("REVOKED"); null while connected.
+  problem              String?                  @db.VarChar(40)
+  brokenAt             DateTime?                @map("broken_at") @db.Timestamptz(3)
+  /// The last successful write to the calendar.
+  lastSyncedAt         DateTime?                @map("last_synced_at") @db.Timestamptz(3)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events CalendarEvent[]
+
+  @@unique([userId, provider])
+  @@index([status])
+  @@map("calendar_connections")
+}
+
+/// A StudiPod session written to a connected calendar: the provider's event id and a hash of
+/// what was written, so unchanged sessions aren't written again.
+model CalendarEvent {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  connectionId    String   @map("connection_id") @db.Uuid
+  /// The session. No foreign key: when a session is deleted its events must still be removed.
+  sessionId       String   @map("session_id") @db.Uuid
+  providerEventId String   @map("provider_event_id") @db.VarChar(1024)
+  contentHash     String   @map("content_hash") @db.VarChar(64)
+  syncedAt        DateTime @map("synced_at") @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  connection CalendarConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, sessionId])
+  @@index([sessionId])
+  @@map("calendar_events")
 }
 
 model UserSession {

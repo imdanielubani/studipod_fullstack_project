@@ -254,6 +254,29 @@ describe('OpenAPI document', () => {
     ).toEqual(['TWO_STEP_SETUP_EXPIRED']);
   });
 
+  it('documents the calendar connections behind the candidate token, but not the callback', () => {
+    type Documented = Operation & { tags?: string[]; security?: unknown[] };
+    const routes: ReadonlyArray<readonly [string, 'get' | 'post' | 'delete', string]> = [
+      ['calendar/connections', 'get', '200'],
+      ['calendar/{provider}/connect', 'post', '200'],
+      ['calendar/{provider}', 'delete', '200'],
+    ];
+    for (const [path, method, status] of routes) {
+      const op = (document.paths[`/api/v1/${path}`] as Record<string, Documented> | undefined)?.[
+        method
+      ];
+      if (!op) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+      expect(op.tags).toEqual(['Calendars']);
+      expect(Object.keys(op.responses)).toContain(status);
+      expect(op.security).toEqual([{ candidateAccessToken: [] }]);
+    }
+    const connect = document.paths['/api/v1/calendar/{provider}/connect']?.post as Documented;
+    expect(
+      Object.keys(connect.responses['503']?.content?.['application/json']?.examples ?? {}),
+    ).toEqual(['CALENDAR_UNAVAILABLE']);
+    expect(document.paths['/api/v1/calendar/{provider}/callback']).toBeUndefined();
+  });
+
   it('documents onboarding and the catalogue', () => {
     type Op = Operation & { tags?: string[]; security?: Array<Record<string, string[]>> };
     const op = (path: string, method: 'get' | 'put' | 'post' | 'delete'): Op => {

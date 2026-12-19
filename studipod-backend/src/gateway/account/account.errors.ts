@@ -93,6 +93,14 @@ export const providerAlreadyLinked = (): ApiException =>
     message: 'Another account from this provider is already connected. Disconnect it first.',
   });
 
+export const otherProviderLinked = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.otherProviderLinked,
+    message:
+      'You already log in with another account. Only one of Google or Apple can be connected.',
+  });
+
 export const identityNotFound = (): ApiException =>
   new ApiException({
     status: HttpStatus.NOT_FOUND,

@@ -1,4 +1,5 @@
 import { ACCOUNT_SETTINGS_TEMPLATES } from './account-settings-templates';
+import { CALENDAR_EMAIL_TEMPLATES } from './calendar-email-templates';
 import { CANDIDATE_TEMPLATES } from './candidate-templates';
 import { EVENT_EMAIL_TEMPLATES } from './event-email-templates';
 import { FEED_EMAIL_TEMPLATES } from './feed-email-templates';
@@ -22,6 +23,7 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...EVENT_EMAIL_TEMPLATES,
   ...FEED_EMAIL_TEMPLATES,
   ...SUPPORT_EMAIL_TEMPLATES,
+  ...CALENDAR_EMAIL_TEMPLATES,
   ...STAFF_TEMPLATES,
 ];
 
@@ -87,6 +89,7 @@ export type EmailTemplateKey =
   | 'candidate.feed-posting-restored'
   | 'candidate.feed-collection-removed'
   | 'candidate.support-reply'
+  | 'candidate.calendar-sync-stopped'
   | 'staff.sign-in-code'
   | 'staff.password-reset'
   | 'staff.account-setup'

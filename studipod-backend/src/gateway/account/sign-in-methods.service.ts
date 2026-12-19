@@ -23,6 +23,7 @@ import {
   identityInUse,
   identityNotFound,
   lastSignInMethod,
+  otherProviderLinked,
   providerAlreadyLinked,
 } from './account.errors';
 
@@ -51,6 +52,23 @@ export interface SignInMethodsView {
   readonly email: string;
   readonly hasPassword: boolean;
   readonly linked: readonly LinkedAccountView[];
+  /** The Google and Apple rows Settings shows (see {@link shownProviders}). */
+  readonly providers: readonly SignInProvider[];
+}
+
+const PROVIDER_ORDER: readonly SignInProvider[] = ['apple', 'google'];
+
+/**
+ * Which of Google and Apple an account sees in Connected accounts. Nothing linked (an email
+ * and password account): both, to connect one. Otherwise only what is linked, so someone who
+ * signs in with Google never sees Apple and the other way round. An older account with both
+ * linked sees both, so it can still disconnect one.
+ */
+export function shownProviders(
+  linked: readonly { readonly provider: SignInProvider }[],
+): SignInProvider[] {
+  if (linked.length === 0) return [...PROVIDER_ORDER];
+  return PROVIDER_ORDER.filter((provider) => linked.some((entry) => entry.provider === provider));
 }
 
 export function linkedAccountView(identity: UserIdentity): LinkedAccountView {
@@ -71,8 +89,9 @@ export function canUnlink(hasPassword: boolean, otherIdentities: number): boolea
 /**
  * Google and Apple logins linked to the account. Connecting uses the same pop-ups as log in
  * (Google's code, Apple's Firebase ID token), verified the same way, and attaches the identity
- * to the signed-in account; one that belongs to another account is refused. The owner is
- * emailed about every new connection. Disconnecting is allowed only while another way to log
+ * to the signed-in account; one that belongs to another account is refused, and so is the
+ * other provider once one is connected (one of Google or Apple). The owner is emailed about
+ * every new connection. Disconnecting is allowed only while another way to log
  * in remains.
  */
 @Injectable()
@@ -91,10 +110,12 @@ export class SignInMethodsService {
       include: { identities: { orderBy: { createdAt: 'asc' } } },
     });
     if (!user) throw candidateUnauthenticated();
+    const linked = user.identities.map(linkedAccountView);
     return {
       email: user.email,
       hasPassword: user.passwordHash !== null,
-      linked: user.identities.map(linkedAccountView),
+      linked,
+      providers: shownProviders(linked),
     };
   }
 
@@ -151,10 +172,13 @@ export class SignInMethodsService {
     // Connecting the same account again changes nothing.
     if (existing?.userId === userId) return this.list(userId);
     if (existing) throw identityInUse();
-    const sameProvider = await this.prisma.userIdentity.count({
-      where: { userId, provider: dbProvider },
+    const current = await this.prisma.userIdentity.findMany({
+      where: { userId },
+      select: { provider: true },
     });
-    if (sameProvider > 0) throw providerAlreadyLinked();
+    if (current.some((entry) => entry.provider === dbProvider)) throw providerAlreadyLinked();
+    // One of Google or Apple: once one is connected the other isn't offered (or accepted).
+    if (current.length > 0) throw otherProviderLinked();
 
     const now = new Date();
     try {

@@ -101,6 +101,13 @@ export const ACCOUNT_DOC_ERRORS = {
     message: 'Another account from this provider is already connected. Disconnect it first.',
     when: 'One Google and one Apple account per StudiPod account.',
   },
+  otherProviderLinked: {
+    status: HttpStatus.CONFLICT,
+    code: CODES.otherProviderLinked,
+    message:
+      'You already log in with another account. Only one of Google or Apple can be connected.',
+    when: 'Connecting Google while Apple is connected, or Apple while Google is. Settings shows only the connected one.',
+  },
   identityNotFound: {
     status: HttpStatus.NOT_FOUND,
     code: 'NOT_FOUND',

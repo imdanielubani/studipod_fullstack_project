@@ -47,6 +47,7 @@ export const ACCOUNT_ERROR_CODES = {
   currentSession: 'CURRENT_SESSION',
   identityInUse: 'IDENTITY_IN_USE',
   providerAlreadyLinked: 'PROVIDER_ALREADY_LINKED',
+  otherProviderLinked: 'OTHER_PROVIDER_LINKED',
   lastSignInMethod: 'LAST_SIGN_IN_METHOD',
   dataExportTooSoon: 'DATA_EXPORT_TOO_SOON',
   dataExportUnavailable: 'DATA_EXPORT_UNAVAILABLE',

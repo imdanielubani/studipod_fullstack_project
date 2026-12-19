@@ -8,11 +8,13 @@ import { GoogleModule } from '../integrations/google/google.module';
 import { AdminModule } from '../modules/admin/admin.module';
 import { CatalogueModule } from '../modules/catalogue/catalogue.module';
 import { BookingsModule } from '../modules/bookings/bookings.module';
+import { CalendarModule } from '../modules/calendar/calendar.module';
 import { MatchingModule } from '../modules/matching/matching.module';
 import { ModerationModule } from '../modules/moderation/moderation.module';
 import { NotificationsModule } from '../modules/notifications/notifications.module';
 import { UsersModule } from '../modules/users/users.module';
 import { AccountController } from './account/account.controller';
+import { CalendarController } from './calendar/calendar.controller';
 import { AccountDetailsService } from './account/account-details.service';
 import { AccountPasswordCheck } from './account/account-password-check';
 import { AccountPasswordService } from './account/account-password.service';
@@ -121,9 +123,11 @@ import { TwoStepService } from './two-step/two-step.service';
     BookingsModule,
     ModerationModule,
     NotificationsModule,
+    CalendarModule,
   ],
   controllers: [
     CandidateAuthController,
+    CalendarController,
     OnboardingController,
     CatalogueController,
     ExamsController,

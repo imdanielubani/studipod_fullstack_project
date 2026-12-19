@@ -56,6 +56,12 @@ people using the link from their email. Since they can't log in to reach Help, t
 (`supportEmail`) and the link errors (`meta.supportEmail`) carry the support address
 (`EMAIL_SUPPORT_ADDRESS`). Rules: `src/modules/moderation/README.md`.
 
+Calendars (`calendar/`): `GET /api/v1/calendar/connections`, `POST
+/api/v1/calendar/{google|microsoft}/connect`, `DELETE /api/v1/calendar/{provider}` (candidate
+access token; changes need a trusted origin) and `GET /api/v1/calendar/{provider}/callback`
+(the OAuth redirect URI, answers with a redirect to the webapp). One-way sync of sessions into
+Google Calendar and Outlook: `src/modules/calendar/README.md`.
+
 Account deactivation (`account-deactivation/`): `GET`, `POST` and `DELETE
 /api/v1/account/deactivation-request` (candidate access token). Candidates can't delete their
 own account: they ask, and an administrator answers within 30 days (Users › All users ›

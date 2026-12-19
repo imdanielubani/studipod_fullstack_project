@@ -171,6 +171,15 @@ export class SignInMethodsDoc {
 
   @ApiProperty({ type: [LinkedAccountDoc] })
   linked!: LinkedAccountDoc[];
+
+  @ApiProperty({
+    enum: ['apple', 'google'],
+    isArray: true,
+    example: ['google'],
+    description:
+      'The Google and Apple rows to show. Nothing connected: both (connect one). Otherwise only the connected ones: a Google account never sees Apple and the other way round.',
+  })
+  providers!: ('apple' | 'google')[];
 }
 
 export class DataExportDownloadDoc {

@@ -4,15 +4,16 @@ Each integration gets a thin wrapper in `src/integrations/<vendor>/` exposing on
 
 > **Status:** SDKs are installed and configuration namespaces exist. No wrapper is implemented.
 
-| Integration    | Package(s)                                                     | Config namespace | Used by                                              |
-| -------------- | -------------------------------------------------------------- | ---------------- | ---------------------------------------------------- |
-| LiveKit Cloud  | `livekit-server-sdk`                                           | `video`          | `video-sessions`                                     |
-| Cloudflare R2  | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `sharp` | `storage`        | `file-storage`, `profiles`, `resources`, `messaging` |
-| Stripe         | `stripe`                                                       | `payment`        | `subscriptions`, `payments`                          |
-| Resend         | `resend`                                                       | `email`          | `email` (via the `email` queue)                      |
-| Web Push       | `web-push`                                                     | `push`           | `push-notifications`                                 |
-| Firebase (FCM) | `firebase-admin`                                               | `push`           | `push-notifications`                                 |
-| Google sign-in | `google-auth-library`                                          | `auth`           | `gateway/candidate-auth`                             |
+| Integration                      | Package(s)                                                     | Config namespace | Used by                                              |
+| -------------------------------- | -------------------------------------------------------------- | ---------------- | ---------------------------------------------------- |
+| LiveKit Cloud                    | `livekit-server-sdk`                                           | `video`          | `video-sessions`                                     |
+| Cloudflare R2                    | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `sharp` | `storage`        | `file-storage`, `profiles`, `resources`, `messaging` |
+| Stripe                           | `stripe`                                                       | `payment`        | `subscriptions`, `payments`                          |
+| Resend                           | `resend`                                                       | `email`          | `email` (via the `email` queue)                      |
+| Web Push                         | `web-push`                                                     | `push`           | `push-notifications`                                 |
+| Firebase (FCM)                   | `firebase-admin`                                               | `push`           | `push-notifications`                                 |
+| Google sign-in                   | `google-auth-library`                                          | `auth`           | `gateway/candidate-auth`                             |
+| Google Calendar, Microsoft Graph | `fetch` (no SDK)                                               | `calendar`       | `calendar` (via the `calendar` queue)                |
 
 ## LiveKit Cloud (video)
 
@@ -141,3 +142,39 @@ so they keep working.
    `client_email` and `private_key` go into the API's `FIREBASE_*` variables (secret).
 
 Cost: Google sign-in is free. Apple sign-in needs the paid Apple Developer Program.
+
+## Calendars: Google Calendar and Outlook
+
+Code: `src/modules/calendar` (rules in its README), routes in `src/gateway/calendar`. One-way:
+StudiPod writes confirmed sessions into the candidate's calendar and never reads it. OAuth 2.0
+authorization code with PKCE; the provider redirects the browser to the API, which redirects
+it back to the webapp. Optional: without a client ID and secret a calendar is listed as not
+available and nothing else changes.
+
+### Setting up Google Calendar (done by a project owner)
+
+1. Google Cloud console, the StudiPod project: **APIs & Services > Library > Google Calendar
+   API > Enable**.
+2. **OAuth consent screen > Data access > Add or remove scopes**: add
+   `https://www.googleapis.com/auth/calendar.events` (with `openid` and `email`, already there
+   for sign-in). It is a sensitive scope: Google reviews the app before people outside the
+   test users can connect.
+3. **Credentials**: either reuse the sign-in client (leave `GOOGLE_CALENDAR_CLIENT_ID` and
+   `GOOGLE_CALENDAR_CLIENT_SECRET` empty) or create another **Web application** client and
+   set both. On the client used, add the **Authorised redirect URI**
+   `https://apidev.studipod.com/api/v1/calendar/google/callback` (development API) and the
+   production one, `https://<api host>/api/v1/calendar/google/callback`.
+
+### Setting up Outlook (done by a project owner)
+
+1. Microsoft Entra admin center (portal.azure.com > Microsoft Entra ID) > **App
+   registrations > New registration**: name StudiPod, supported account types **Accounts in
+   any organizational directory and personal Microsoft accounts**, redirect URI platform
+   **Web**: `https://apidev.studipod.com/api/v1/calendar/microsoft/callback` (add the
+   production one too).
+2. **API permissions > Add a permission > Microsoft Graph > Delegated**: `Calendars.ReadWrite`,
+   `offline_access`, `openid`, `email`. Remove `User.Read` (not needed).
+3. **Certificates & secrets > New client secret**. Set `MICROSOFT_CALENDAR_CLIENT_ID` (the
+   Application (client) ID) and `MICROSOFT_CALENDAR_CLIENT_SECRET` (the secret's Value). The
+   secret expires: put the date in the calendar and rotate it before then.
+4. Leave `MICROSOFT_CALENDAR_TENANT` as `common`.

@@ -1,5 +1,6 @@
 import { appConfig } from './app.config';
 import { authConfig } from './auth.config';
+import { calendarConfig } from './calendar.config';
 import { databaseConfig } from './database.config';
 import { emailConfig } from './email.config';
 import { jwtConfig } from './jwt.config';
@@ -21,4 +22,5 @@ export const configurations = [
   emailConfig,
   videoConfig,
   pushConfig,
+  calendarConfig,
 ];

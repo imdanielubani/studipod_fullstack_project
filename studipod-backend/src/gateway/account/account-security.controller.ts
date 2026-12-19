@@ -100,7 +100,7 @@ export class AccountSecurityController {
   @ApiOperation({
     summary: 'Connect Google',
     description:
-      'The webapp opens the same Google pop-up as log in and sends its one-time code; the API verifies it with Google and connects that Google account, whatever its email. A Google account that already logs in to another StudiPod account is refused (IDENTITY_IN_USE); one Google account per StudiPod account. Connecting the same one again changes nothing. The candidate is emailed. Audited.',
+      'The webapp opens the same Google pop-up as log in and sends its one-time code; the API verifies it with Google and connects that Google account, whatever its email. A Google account that already logs in to another StudiPod account is refused (IDENTITY_IN_USE); one Google account per StudiPod account, and not while Apple is connected (OTHER_PROVIDER_LINKED). Connecting the same one again changes nothing. The candidate is emailed. Audited.',
   })
   @ApiDataResponse(HttpStatus.OK, SignInMethodsDoc, 'Connected.')
   @ApiErrorResponses(
@@ -109,6 +109,7 @@ export class AccountSecurityController {
     E.unauthenticated,
     E.identityInUse,
     E.providerAlreadyLinked,
+    E.otherProviderLinked,
     E.rateLimited,
     E.ssoUnavailable,
   )
@@ -134,6 +135,7 @@ export class AccountSecurityController {
     E.unauthenticated,
     E.identityInUse,
     E.providerAlreadyLinked,
+    E.otherProviderLinked,
     E.rateLimited,
     E.ssoUnavailable,
   )

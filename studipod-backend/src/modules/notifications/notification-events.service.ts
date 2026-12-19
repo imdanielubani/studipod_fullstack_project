@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { FEEDBACK_RULES } from '../feedback/feedback.constants';
+import { CalendarProducer } from '../../queues/producers/calendar.producer';
 import { NotificationsProducer } from '../../queues/producers/notifications.producer';
 import { ChatPresence } from '../../websocket/presence';
 import { RealtimePublisher } from '../../websocket/realtime-publisher';
@@ -72,6 +73,8 @@ export class NotificationEvents {
     private readonly producer: NotificationsProducer,
     private readonly presence: ChatPresence,
     private readonly settings: NotificationSettingsStore,
+    /** Connected calendars follow every session change (absent in some unit tests). */
+    @Optional() private readonly calendars?: CalendarProducer,
   ) {}
 
   // Messages
@@ -333,7 +336,15 @@ export class NotificationEvents {
 
   // Sessions
 
+  /**
+   * Every change to a session comes through here (booked, accepted, moved, declined, left,
+   * cancelled, no-show, by candidates or administrators): live updates, reminders, notices,
+   * and a sync of the connected calendars of the people in it.
+   */
   async sessionChanged(sessionId: string, change: SessionChange): Promise<void> {
+    await this.safely('calendar sync', async () => {
+      await this.calendars?.sessionChanged(sessionId);
+    });
     await this.safely(`session ${change.key ?? 'updated'}`, async () => {
       const participants = await this.prisma.studySessionParticipant.findMany({
         where: { sessionId },

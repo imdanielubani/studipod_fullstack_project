@@ -15,13 +15,20 @@ import { TEMPLATE_LIMITS } from './notifications.constants';
 describe('notification catalogue', () => {
   it('has the 21 contract keys, each once', () => {
     expect(NOTIFICATION_CATALOGUE.map((entry) => entry.key)).toEqual([...NOTIFICATION_KEYS]);
-    expect(new Set(NOTIFICATION_KEYS).size).toBe(59);
+    expect(new Set(NOTIFICATION_KEYS).size).toBe(60);
   });
 
   it('opens group notifications on the group chat, the invitations or the group', () => {
     expect(hrefFor('group.message', { conversationId: 'c1' })).toBe('/messages/c1');
     expect(hrefFor('group.invited', { groupId: 'g1' })).toBe('/groups?tab=invitations');
     expect(hrefFor('group.suspended', { groupId: 'g1' })).toBe('/groups/g1');
+  });
+
+  it('opens a stopped calendar sync on Settings › Connected accounts', () => {
+    expect(hrefFor('calendar.sync-stopped', { provider: 'google' })).toBe(
+      '/settings/connected-accounts',
+    );
+    expect(getEntry('calendar.sync-stopped').isAlwaysOn).toBe(true);
   });
 
   it('opens partner requests on Find partners and announcements on Notifications', () => {

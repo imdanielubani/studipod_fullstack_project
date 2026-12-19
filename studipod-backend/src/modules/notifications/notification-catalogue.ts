@@ -10,6 +10,7 @@ import { SCHEDULED_NOTIFICATIONS, scheduledHrefFor } from './scheduled-notificat
 import { FEEDBACK_NOTIFICATIONS, feedbackHrefFor } from './feedback-notification-catalogue';
 import { FEED_NOTIFICATIONS, feedHrefFor } from './feed-notification-catalogue';
 import { SUPPORT_NOTIFICATIONS, supportHrefFor } from './support-notification-catalogue';
+import { CALENDAR_NOTIFICATIONS, calendarHrefFor } from './calendar-notification-catalogue';
 
 // Every notification StudiPod sends, with the default push and in-app words. Keys are used
 // everywhere: the Notification rows, the delivery log, the admin Templates list and the
@@ -75,6 +76,7 @@ export const NOTIFICATION_KEYS = [
   'feed.pause-changed',
   'feed.posting-restored',
   'support.reply',
+  'calendar.sync-stopped',
 ] as const;
 export type NotificationKey = (typeof NOTIFICATION_KEYS)[number];
 
@@ -441,6 +443,7 @@ export const NOTIFICATION_CATALOGUE: readonly CatalogueEntry[] = [
   ...FEEDBACK_NOTIFICATIONS,
   ...FEED_NOTIFICATIONS,
   ...SUPPORT_NOTIFICATIONS,
+  ...CALENDAR_NOTIFICATIONS,
 ];
 
 const BY_KEY = new Map<string, CatalogueEntry>(NOTIFICATION_CATALOGUE.map((e) => [e.key, e]));
@@ -561,6 +564,8 @@ export function hrefFor(key: string, data: Readonly<Record<string, unknown>>): s
   if (feedHref) return feedHref;
   const supportHref = supportHrefFor(key, data);
   if (supportHref) return supportHref;
+  const calendarHref = calendarHrefFor(key);
+  if (calendarHref) return calendarHref;
   if (key.startsWith('group.') && typeof data.groupId === 'string') {
     return `/groups/${data.groupId}`;
   }
