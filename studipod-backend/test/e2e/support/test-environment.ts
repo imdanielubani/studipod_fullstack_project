@@ -67,6 +67,8 @@ export function applyTestEnvironment(): void {
     JWT_ACCESS_TTL: '15m',
     JWT_REFRESH_TTL: '30d',
     COOKIE_SECRET: 'e2e-cookie-secret-0123456789abcdef0123',
+    // A test-only key (32 bytes, base64) for two-step secrets.
+    TWO_STEP_ENCRYPTION_KEY: 'ZTJlLXR3by1zdGVwLWtleS0wMTIzNDU2Nzg5YWJjZGU=',
     // Never send real email from tests, even when .env configures SMTP.
     EMAIL_PROVIDER: 'log',
     SMTP_HOST: '',

@@ -75,6 +75,7 @@ export const USER_ACTIONS = [
   'show-contact',
   'approve-deactivation',
   'sign-out-everywhere',
+  'reset-two-step',
 ] as const;
 export type UserActionKind = (typeof USER_ACTIONS)[number];
 
@@ -90,4 +91,5 @@ export const ADMIN_USERS_AUDIT = {
   deactivationDeclined: 'admin.users.deactivation_declined',
   planChanged: 'admin.users.plan_changed',
   signedOutEverywhere: 'admin.users.signed_out_everywhere',
+  twoStepReset: 'admin.users.two_step_reset',
 } as const;

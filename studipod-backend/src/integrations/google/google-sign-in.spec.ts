@@ -27,6 +27,7 @@ const SETTINGS: Settings = {
   breachedPasswordCheckEnabled: false,
   googleClientId: 'client-123.apps.googleusercontent.com',
   googleClientSecret: 'test-only-secret',
+  twoStepEncryptionKey: '',
 };
 
 const PAYLOAD: TokenPayload = {

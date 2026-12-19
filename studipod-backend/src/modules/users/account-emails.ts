@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from '../../config/app.config';
-import { formatEmailDate } from '../email/content/format';
+import { formatEmailDate, formatUtc } from '../email/content/format';
 import type { TemplateData } from '../email/content/template-definition';
 import type { EmailTemplateKey } from '../email/content/template-registry';
 import { EmailContentService } from '../email/email-content.service';
@@ -55,6 +55,30 @@ export class AccountEmails {
 
   accountUnblocked(to: AccountEmailPerson): void {
     this.send('candidate.account-unblocked', to, { link: this.logInUrl });
+  }
+
+  /** Two-step verification: turned on or off in Settings, or reset by StudiPod support. */
+  twoStepOn(to: AccountEmailPerson, at: Date): void {
+    this.send('candidate.two-step-on', to, { when: formatUtc(at) });
+  }
+
+  twoStepOff(to: AccountEmailPerson, at: Date): void {
+    this.send('candidate.two-step-off', to, { when: formatUtc(at) });
+  }
+
+  twoStepReset(to: AccountEmailPerson, at: Date): void {
+    this.send('candidate.two-step-reset', to, { when: formatUtc(at) });
+  }
+
+  recoveryCodesRegenerated(to: AccountEmailPerson, at: Date): void {
+    this.send('candidate.recovery-codes-regenerated', to, { when: formatUtc(at) });
+  }
+
+  recoveryCodeUsed(to: AccountEmailPerson, at: Date, codesLeft: number): void {
+    this.send('candidate.recovery-code-used', to, {
+      when: formatUtc(at),
+      codesLeft: String(codesLeft),
+    });
   }
 
   /** Rendering and sending failures are logged and never reach the request. */

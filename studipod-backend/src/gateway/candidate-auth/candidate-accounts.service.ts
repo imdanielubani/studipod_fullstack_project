@@ -1,25 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestContext } from '../../common/utils/request-context';
 import { PrismaService } from '../../database/prisma.service';
-import { Prisma, UserStatus, type User } from '../../database/prisma/generated/client';
+import { Prisma, type User } from '../../database/prisma/generated/client';
 import { PasswordHasher } from '../../modules/authentication/password/password-hasher.service';
-import { AccountReopenService } from '../../modules/users/account-reopen.service';
-import {
-  accountLocked,
-  accountUnavailable,
-  emailAlreadyRegistered,
-  invalidCredentials,
-} from './candidate-auth.errors';
+import { TwoStepSignInService, type SignInOutcome } from '../two-step/two-step-sign-in.service';
+import { accountLocked, emailAlreadyRegistered, invalidCredentials } from './candidate-auth.errors';
 import { CandidateEmailVerificationService } from './candidate-email-verification.service';
 import { CandidateLoginLockout } from './candidate-login-lockout.service';
 import { CandidateSessionService, type IssuedCandidateSession } from './candidate-session.service';
+import { normaliseEmail } from './normalise-email';
 import type { CandidateLogInDto, CandidateSignUpDto } from './dto/candidate-auth.dto';
 
 const UNIQUE_VIOLATION = 'P2002';
 
-export function normaliseEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
+export { normaliseEmail } from './normalise-email';
 
 /**
  * Candidate accounts: sign up and log in with a password. Deleting an account is a
@@ -33,7 +27,7 @@ export class CandidateAccountsService {
     private readonly sessions: CandidateSessionService,
     private readonly verification: CandidateEmailVerificationService,
     private readonly lockout: CandidateLoginLockout,
-    private readonly reopen: AccountReopenService,
+    private readonly signIn: TwoStepSignInService,
   ) {}
 
   /**
@@ -72,9 +66,10 @@ export class CandidateAccountsService {
 
   /**
    * Checks the password. Unknown emails and wrong passwords get the same answer, and
-   * the 5-try pause applies to any address, so neither reveals who has an account.
+   * the 5-try pause applies to any address, so neither reveals who has an account. With
+   * two-step on, the answer is a challenge for the code step instead of a session.
    */
-  async logIn(input: CandidateLogInDto, context: RequestContext): Promise<IssuedCandidateSession> {
+  async logIn(input: CandidateLogInDto, context: RequestContext): Promise<SignInOutcome> {
     const email = normaliseEmail(input.email);
     const reservation = await this.lockout.reserveAttempt(email);
     if (!reservation.allowed) throw accountLocked(reservation.lockedUntil);
@@ -91,20 +86,13 @@ export class CandidateAccountsService {
     }
 
     await this.lockout.clearFailures(email);
-    // Logging in within 30 days of an approved deactivation keeps the account.
-    const { user: current, reopened } = await this.reopen.reopenIfClosed(user);
-    // Only someone who knows the password learns that the account can't be used.
-    if (current.status !== UserStatus.ACTIVE) throw accountUnavailable(current.status);
-    if (current.passwordHash && this.hasher.needsRehash(current.passwordHash)) {
+    if (this.hasher.needsRehash(user.passwordHash ?? '')) {
       await this.prisma.user.update({
-        where: { id: current.id },
+        where: { id: user.id },
         data: { passwordHash: await this.hasher.hash(input.password) },
       });
     }
-    return this.sessions.start(current, context, {
-      persistent: input.remember,
-      accountRestored: reopened,
-    });
+    return this.signIn.finish(user, context, { persistent: input.remember });
   }
 }
 

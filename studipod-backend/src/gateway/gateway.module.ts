@@ -94,6 +94,9 @@ import { SupportScreenshotsService } from './support/support-screenshots.service
 import { SupportTicketsService } from './support/support-tickets.service';
 import { SupportContactController } from './support/support-contact.controller';
 import { SupportController } from './support/support.controller';
+import { TwoStepSignInService } from './two-step/two-step-sign-in.service';
+import { TwoStepController } from './two-step/two-step.controller';
+import { TwoStepService } from './two-step/two-step.service';
 
 /**
  * The webapp gateway: every endpoint the candidate webapp (PWA) calls lives in
@@ -130,6 +133,7 @@ import { SupportController } from './support/support.controller';
     AccountDeactivationController,
     AccountController,
     AccountSecurityController,
+    TwoStepController,
     EmailChangeLinkController,
     DataExportController,
     PartnersController,
@@ -147,6 +151,8 @@ import { SupportController } from './support/support.controller';
     SearchController,
   ],
   providers: [
+    TwoStepService,
+    TwoStepSignInService,
     CandidateSessionService,
     CandidateAccountsService,
     CandidatePasswordService,

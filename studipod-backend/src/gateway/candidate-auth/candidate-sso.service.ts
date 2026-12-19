@@ -1,25 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestContext } from '../../common/utils/request-context';
 import { PrismaService } from '../../database/prisma.service';
-import {
-  IdentityProvider,
-  Prisma,
-  UserStatus,
-  type User,
-} from '../../database/prisma/generated/client';
+import { IdentityProvider, Prisma, type User } from '../../database/prisma/generated/client';
 import { FirebaseAuthVerifier } from '../../integrations/firebase/firebase-auth';
 import { GoogleSignInVerifier } from '../../integrations/google/google-sign-in';
 import type { SignInIdentity, SignInVerification } from '../../integrations/sign-in-identity';
-import { AccountReopenService } from '../../modules/users/account-reopen.service';
-import { normaliseEmail } from './candidate-accounts.service';
+import { TwoStepSignInService, type SignInOutcome } from '../two-step/two-step-sign-in.service';
+import { normaliseEmail } from './normalise-email';
 import { CandidateAuthEmails } from './candidate-auth.emails';
-import {
-  accountUnavailable,
-  ssoEmailHasPassword,
-  ssoFailed,
-  ssoUnavailable,
-} from './candidate-auth.errors';
-import { CandidateSessionService, type IssuedCandidateSession } from './candidate-session.service';
+import { ssoEmailHasPassword, ssoFailed, ssoUnavailable } from './candidate-auth.errors';
 
 const PROVIDERS: Readonly<Record<SignInIdentity['provider'], IdentityProvider>> = {
   google: IdentityProvider.GOOGLE,
@@ -56,6 +45,9 @@ export function namesFrom(name: string | null, email: string): { first: string; 
  *
  * The first time an account's email becomes verified here, the "email verified" email is
  * sent once (only the request that made the change sends it).
+ *
+ * Two-step verification protects the account whichever way it logs in: with it on, the answer
+ * is a challenge for the code step, as after a password.
  */
 @Injectable()
 export class CandidateSsoService {
@@ -63,22 +55,18 @@ export class CandidateSsoService {
     private readonly prisma: PrismaService,
     private readonly google: GoogleSignInVerifier,
     private readonly firebase: FirebaseAuthVerifier,
-    private readonly sessions: CandidateSessionService,
-    private readonly reopen: AccountReopenService,
+    private readonly signIn: TwoStepSignInService,
     private readonly emails: CandidateAuthEmails,
   ) {}
 
   /** Google: the one-time code from Google's pop-up. */
-  async logInWithGoogle(code: string, context: RequestContext): Promise<IssuedCandidateSession> {
+  async logInWithGoogle(code: string, context: RequestContext): Promise<SignInOutcome> {
     if (!this.google.isConfigured()) throw ssoUnavailable();
     return this.complete(await this.google.verify(code), context);
   }
 
   /** Apple (through Firebase): the Firebase ID token. */
-  async logInWithFirebase(
-    idToken: string,
-    context: RequestContext,
-  ): Promise<IssuedCandidateSession> {
+  async logInWithFirebase(idToken: string, context: RequestContext): Promise<SignInOutcome> {
     if (!this.firebase.isConfigured()) throw ssoUnavailable();
     return this.complete(await this.firebase.verify(idToken), context);
   }
@@ -86,7 +74,7 @@ export class CandidateSsoService {
   private async complete(
     verification: SignInVerification,
     context: RequestContext,
-  ): Promise<IssuedCandidateSession> {
+  ): Promise<SignInOutcome> {
     if (!verification.ok) {
       if (verification.reason === 'UNREACHABLE') throw ssoUnavailable();
       throw ssoFailed(verification.reason);
@@ -99,13 +87,11 @@ export class CandidateSsoService {
       if (isUniqueViolation(error)) return this.findOrCreate(identity);
       throw error;
     });
-    // Logging in within 30 days of an approved deactivation keeps the account.
-    const { user: current, reopened } = await this.reopen.reopenIfClosed(found.user);
-    if (current.status !== UserStatus.ACTIVE) throw accountUnavailable(current.status);
+    const outcome = await this.signIn.finish(found.user, context, { persistent: true });
     if (found.newlyVerified) {
-      this.emails.deliverLater(this.emails.accountVerified(current));
+      this.emails.deliverLater(this.emails.accountVerified(found.user));
     }
-    return this.sessions.start(current, context, { persistent: true, accountRestored: reopened });
+    return outcome;
   }
 
   private async findOrCreate(identity: SignInIdentity): Promise<FoundAccount> {

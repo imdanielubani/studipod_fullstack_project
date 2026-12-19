@@ -2,9 +2,8 @@ import type { PrismaService } from '../../database/prisma.service';
 import type { FirebaseAuthVerifier } from '../../integrations/firebase/firebase-auth';
 import type { GoogleSignInVerifier } from '../../integrations/google/google-sign-in';
 import type { SignInVerification } from '../../integrations/sign-in-identity';
-import type { AccountReopenService } from '../../modules/users/account-reopen.service';
+import type { TwoStepSignInService } from '../two-step/two-step-sign-in.service';
 import type { CandidateAuthEmails } from './candidate-auth.emails';
-import type { CandidateSessionService } from './candidate-session.service';
 import { CandidateSsoService } from './candidate-sso.service';
 
 const CONTEXT = { ip: '127.0.0.1', userAgent: 'jest' } as never;
@@ -31,7 +30,17 @@ function account(emailVerifiedAt: Date | null, passwordHash: string | null = nul
   };
 }
 
-function setup(state: { linked?: unknown; existing?: unknown; transitioned?: number }) {
+const CHALLENGE = {
+  kind: 'two-step',
+  challenge: { twoStepRequired: true, challengeToken: 't', expiresAt: '2026-12-19T10:05:00Z' },
+} as const;
+
+function setup(state: {
+  linked?: unknown;
+  existing?: unknown;
+  transitioned?: number;
+  twoStep?: boolean;
+}) {
   const prisma = {
     userIdentity: {
       findUnique: jest.fn(() => Promise.resolve(state.linked ?? null)),
@@ -46,6 +55,14 @@ function setup(state: { linked?: unknown; existing?: unknown; transitioned?: num
     },
   };
   const emails = { deliverLater: jest.fn(), accountVerified: jest.fn(() => Promise.resolve({})) };
+  // The real finish refuses accounts that aren't active and answers a challenge with two-step on.
+  const signIn = {
+    finish: jest.fn((user: { status: string }) =>
+      user.status !== 'ACTIVE'
+        ? Promise.reject(new Error('ACCOUNT_SUSPENDED'))
+        : Promise.resolve(state.twoStep ? CHALLENGE : { kind: 'session', issued: {} }),
+    ),
+  };
   const service = new CandidateSsoService(
     prisma as unknown as PrismaService,
     {
@@ -53,13 +70,10 @@ function setup(state: { linked?: unknown; existing?: unknown; transitioned?: num
       verify: () => Promise.resolve(VERIFIED),
     } as unknown as GoogleSignInVerifier,
     {} as FirebaseAuthVerifier,
-    { start: jest.fn(() => Promise.resolve({})) } as unknown as CandidateSessionService,
-    {
-      reopenIfClosed: (user: unknown) => Promise.resolve({ user, reopened: false }),
-    } as unknown as AccountReopenService,
+    signIn as unknown as TwoStepSignInService,
     emails as unknown as CandidateAuthEmails,
   );
-  return { service, prisma, emails };
+  return { service, prisma, emails, signIn };
 }
 
 describe('CandidateSsoService: the "email verified" email', () => {
@@ -105,5 +119,18 @@ describe('CandidateSsoService: the "email verified" email', () => {
     });
     await expect(service.logInWithGoogle('code', CONTEXT)).rejects.toBeDefined();
     expect(emails.deliverLater).not.toHaveBeenCalled();
+  });
+});
+
+describe('CandidateSsoService: two-step verification', () => {
+  it('answers the challenge instead of a session when two-step is on', async () => {
+    const { service, signIn } = setup({
+      linked: { id: 'i1', user: account(new Date()) },
+      twoStep: true,
+    });
+    await expect(service.logInWithGoogle('code', CONTEXT)).resolves.toEqual(CHALLENGE);
+    expect(signIn.finish).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), CONTEXT, {
+      persistent: true,
+    });
   });
 });

@@ -181,12 +181,13 @@ export class AdminUsersController {
   @StrictRateLimit()
   @change(
     'Start a change',
-    'Checks the change is allowed and emails you a 6-digit code (10 minutes). Only your newest confirmation works. Approving a deactivation needs every support ticket closed first.',
+    'Checks the change is allowed and emails you a 6-digit code (10 minutes). Only your newest confirmation works. Approving a deactivation needs every support ticket closed first. `reset-two-step` turns off the candidate’s two-step verification (they lost their authenticator app): it needs it on, deletes the secret and recovery codes, and emails the candidate.',
     E.validation,
     E.notFound,
     E.notAllowed,
     E.noRequest,
     E.deactivationBlocked,
+    E.twoStepNotOn,
   )
   @ApiDataResponse(HttpStatus.CREATED, AdminUserChallengeDoc, 'The code was emailed to you.')
   start(

@@ -199,6 +199,15 @@ class DataExportRequestDoc {
   expiresAt!: string | null;
 }
 
+class TwoStepDoc {
+  @ApiProperty({ example: true, description: 'Logging in also needs an authenticator code.' })
+  enabled!: boolean;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  enabledAt!: string | null;
+  @ApiProperty({ example: 9, description: 'Unused recovery codes (0 while off).' })
+  recoveryCodesLeft!: number;
+}
+
 class AccountDoc {
   @ApiProperty({ format: 'date-time', nullable: true, type: String })
   emailConfirmedAt!: string | null;
@@ -219,6 +228,12 @@ class AccountDoc {
       'Download your data requests, newest first (up to 10). Never the file or its link.',
   })
   dataExports!: DataExportRequestDoc[];
+  @ApiProperty({
+    type: TwoStepDoc,
+    description:
+      'Two-step verification (an authenticator app). Never the secret or the codes. `reset-two-step` turns it off.',
+  })
+  twoStep!: TwoStepDoc;
 }
 
 class RestrictionDoc {
@@ -256,6 +271,7 @@ class ActivityDoc {
       'ticket-sent',
       'deactivation-requested',
       'deactivation-cancelled',
+      'security',
       'admin-action',
     ],
   })

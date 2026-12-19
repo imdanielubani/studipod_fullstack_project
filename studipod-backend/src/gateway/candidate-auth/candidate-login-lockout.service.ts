@@ -11,6 +11,23 @@ import { CANDIDATE_AUTH_RULES as RULES } from './candidate-auth.constants';
 
 const HOUR_MS = 60 * 60 * 1000;
 
+interface LockoutKeys {
+  readonly failures: string;
+  readonly lock: string;
+}
+
+function passwordKeys(email: string): LockoutKeys {
+  const key = emailKey(email);
+  return { failures: `candidate-auth:failures:${key}`, lock: `candidate-auth:lock:${key}` };
+}
+
+function codeKeys(userId: string): LockoutKeys {
+  return {
+    failures: `candidate-auth:two-step-failures:${userId}`,
+    lock: `candidate-auth:two-step-lock:${userId}`,
+  };
+}
+
 /**
  * Wrong-password counting and the 15-minute pause for candidates, in Valkey so every
  * replica sees them. Uses the same atomic script as administrators, with separate keys.
@@ -21,13 +38,44 @@ export class CandidateLoginLockout {
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
   /** Counts a password attempt before it is checked; refuses while paused. */
-  async reserveAttempt(email: string): Promise<AttemptReservation> {
-    const key = emailKey(email);
+  reserveAttempt(email: string): Promise<AttemptReservation> {
+    return this.reserve(passwordKeys(email));
+  }
+
+  /** The reserved attempt failed: report what is left, pausing on the last one. */
+  registerFailure(email: string, attempt: number): Promise<FailureOutcome> {
+    return this.fail(passwordKeys(email), attempt);
+  }
+
+  async clearFailures(email: string): Promise<void> {
+    const keys = passwordKeys(email);
+    await this.redis.del(keys.failures, keys.lock);
+  }
+
+  /**
+   * Two-step codes (authenticator or recovery) follow the same rule as passwords: 5 wrong
+   * codes for an account pause every code check on it for 15 minutes, wherever they were
+   * typed (logging in or Settings). Counted per account, as the account is already known.
+   */
+  reserveCodeAttempt(userId: string): Promise<AttemptReservation> {
+    return this.reserve(codeKeys(userId));
+  }
+
+  registerCodeFailure(userId: string, attempt: number): Promise<FailureOutcome> {
+    return this.fail(codeKeys(userId), attempt);
+  }
+
+  async clearCodeFailures(userId: string): Promise<void> {
+    const keys = codeKeys(userId);
+    await this.redis.del(keys.failures);
+  }
+
+  private async reserve(keys: LockoutKeys): Promise<AttemptReservation> {
     const [allowed, attempt, lockedUntil] = (await this.redis.eval(
       RESERVE_SCRIPT,
       2,
-      `candidate-auth:failures:${key}`,
-      `candidate-auth:lock:${key}`,
+      keys.failures,
+      keys.lock,
       RULES.maxFailedLogIns,
       RULES.failureWindowMs,
       RULES.lockDurationMs,
@@ -38,32 +86,19 @@ export class CandidateLoginLockout {
       : { allowed: false, lockedUntil: new Date(lockedUntil) };
   }
 
-  /** The reserved attempt failed: report what is left, pausing on the last one. */
-  async registerFailure(email: string, attempt: number): Promise<FailureOutcome> {
+  private async fail(keys: LockoutKeys, attempt: number): Promise<FailureOutcome> {
     if (attempt < RULES.maxFailedLogIns) {
       return { locked: false, attemptsRemaining: RULES.maxFailedLogIns - attempt };
     }
-    const key = emailKey(email);
     const lockedUntil = new Date(Date.now() + RULES.lockDurationMs);
     await this.redis
       .multi()
-      .set(
-        `candidate-auth:lock:${key}`,
-        String(lockedUntil.getTime()),
-        'PX',
-        RULES.lockDurationMs,
-        'NX',
-      )
-      .del(`candidate-auth:failures:${key}`)
+      .set(keys.lock, String(lockedUntil.getTime()), 'PX', RULES.lockDurationMs, 'NX')
+      .del(keys.failures)
       .exec();
-    const stored = await this.redis.get(`candidate-auth:lock:${key}`);
+    const stored = await this.redis.get(keys.lock);
     const until = stored ? Number.parseInt(stored, 10) : Number.NaN;
     return { locked: true, lockedUntil: Number.isFinite(until) ? new Date(until) : lockedUntil };
-  }
-
-  async clearFailures(email: string): Promise<void> {
-    const key = emailKey(email);
-    await this.redis.del(`candidate-auth:failures:${key}`, `candidate-auth:lock:${key}`);
   }
 
   /** Limits reset emails per address; true while under the hourly limit. */

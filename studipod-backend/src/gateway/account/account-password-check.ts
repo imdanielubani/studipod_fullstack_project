@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PasswordHasher } from '../../modules/authentication/password/password-hasher.service';
-import { normaliseEmail } from '../candidate-auth/candidate-accounts.service';
+import { normaliseEmail } from '../candidate-auth/normalise-email';
 import { accountLocked, passwordIncorrect } from '../candidate-auth/candidate-auth.errors';
 import { CandidateLoginLockout } from '../candidate-auth/candidate-login-lockout.service';
 

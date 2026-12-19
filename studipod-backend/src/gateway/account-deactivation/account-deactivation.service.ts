@@ -15,7 +15,7 @@ import {
   type DeactivationReason,
 } from '../../modules/users/account-deactivation';
 import { AccountEmails } from '../../modules/users/account-emails';
-import { normaliseEmail } from '../candidate-auth/candidate-accounts.service';
+import { normaliseEmail } from '../candidate-auth/normalise-email';
 import {
   accountLocked,
   candidateUnauthenticated,

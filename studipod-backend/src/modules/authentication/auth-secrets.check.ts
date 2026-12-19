@@ -1,7 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from '../../config/app.config';
+import { authConfig } from '../../config/auth.config';
 import { jwtConfig } from '../../config/jwt.config';
+import { twoStepKeyProblems } from './two-step/two-step-cipher';
 
 const MIN_DEPLOYED_SECRET_LENGTH = 32;
 const PLACEHOLDER_MARKERS = ['change-me', '<generated>'];
@@ -56,6 +58,7 @@ export class AuthSecretsCheck implements OnModuleInit {
   constructor(
     @Inject(appConfig.KEY) private readonly app: ConfigType<typeof appConfig>,
     @Inject(jwtConfig.KEY) private readonly jwt: ConfigType<typeof jwtConfig>,
+    @Inject(authConfig.KEY) private readonly auth: ConfigType<typeof authConfig>,
   ) {}
 
   onModuleInit(): void {
@@ -71,6 +74,7 @@ export class AuthSecretsCheck implements OnModuleInit {
       strict,
     );
     problems.push(...findReusedSecrets(this.jwt));
+    problems.push(...twoStepKeyProblems(this.auth.twoStepEncryptionKey, strict));
     if (strict && this.app.trustProxyHops < 1) {
       // Behind Cloudflare and Traefik, 0 hops makes every client share the proxy's IP:
       // one rate-limit bucket for everyone and wrong IPs in the audit log.

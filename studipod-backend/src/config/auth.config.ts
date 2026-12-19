@@ -15,4 +15,10 @@ export const authConfig = registerAs('auth', () => ({
    */
   googleClientId: readString('GOOGLE_CLIENT_ID'),
   googleClientSecret: readString('GOOGLE_CLIENT_SECRET'),
+  /**
+   * Encrypts candidates' two-step (authenticator app) secrets at rest with AES-256-GCM:
+   * 32 random bytes, base64 (`openssl rand -base64 32`). Checked at start-up. Changing it
+   * makes every saved secret unreadable, so those candidates need an administrator reset.
+   */
+  twoStepEncryptionKey: readString('TWO_STEP_ENCRYPTION_KEY'),
 }));

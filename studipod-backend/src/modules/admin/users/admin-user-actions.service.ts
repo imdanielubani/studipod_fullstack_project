@@ -13,6 +13,7 @@ import {
   type User,
 } from '../../../database/prisma/generated/client';
 import { isUuid } from '../../authentication/admin/account/uuid';
+import { TwoStepStore } from '../../authentication/two-step/two-step.store';
 import type { AuthenticatedAdministrator } from '../../authentication/admin/admin-session.service';
 import { maskEmail as maskAdminEmail } from '../../authentication/admin/admin-sign-in.service';
 import { accountLocked } from '../../authentication/admin/admin-auth.errors';
@@ -40,6 +41,7 @@ import {
   deactivationBlocked,
   noDeactivationRequest,
   resendTooSoon,
+  twoStepNotOn,
   userNotFound,
 } from './admin-users.errors';
 import { forgetPushOfEndedSessions } from '../../push-notifications/session-push-subscriptions';
@@ -82,6 +84,7 @@ const TO_DB: Record<UserActionKind, AdminUserAction> = {
   'show-contact': AdminUserAction.SHOW_CONTACT,
   'approve-deactivation': AdminUserAction.APPROVE_DEACTIVATION,
   'sign-out-everywhere': AdminUserAction.SIGN_OUT_EVERYWHERE,
+  'reset-two-step': AdminUserAction.RESET_TWO_STEP,
 };
 const FROM_DB = Object.fromEntries(Object.entries(TO_DB).map(([kind, db]) => [db, kind])) as Record<
   AdminUserAction,
@@ -96,6 +99,7 @@ const ALLOWED_FROM: Record<UserActionKind, readonly UserStatus[]> = {
   'show-contact': [UserStatus.ACTIVE, UserStatus.SUSPENDED, UserStatus.BLOCKED],
   'approve-deactivation': [UserStatus.ACTIVE],
   'sign-out-everywhere': [UserStatus.ACTIVE, UserStatus.SUSPENDED],
+  'reset-two-step': [UserStatus.ACTIVE, UserStatus.SUSPENDED, UserStatus.BLOCKED],
 };
 
 const MS_PER_MINUTE = 60_000;
@@ -115,6 +119,8 @@ export function actionPhrase(action: UserActionKind, name: string): string {
       return `deactivating ${name}’s account`;
     case 'sign-out-everywhere':
       return `signing ${name} out of every device`;
+    case 'reset-two-step':
+      return `turning off ${name}’s two-step verification`;
   }
 }
 
@@ -132,6 +138,7 @@ export class AdminUserActionsService {
     private readonly accountEmails: AccountEmails,
     @Inject(jwtConfig.KEY) private readonly jwtSettings: ConfigType<typeof jwtConfig>,
     private readonly content: EmailContentService,
+    private readonly twoStep: TwoStepStore,
   ) {}
 
   async start(
@@ -472,6 +479,14 @@ export class AdminUserActionsService {
         });
         return { action, userId: user.id, sessionsEnded: count };
       }
+      case 'reset-two-step': {
+        // The candidate lost their authenticator app: the secret and recovery codes go, and
+        // they log in with just their password (or Google or Apple) until they set it up again.
+        if (!(await this.twoStep.turnOff(user.id))) throw twoStepNotOn();
+        await this.audit.record({ ...auditBase, action: ADMIN_USERS_AUDIT.twoStepReset, metadata });
+        this.accountEmails.twoStepReset(user, now);
+        return { action, userId: user.id };
+      }
     }
   }
 
@@ -489,6 +504,9 @@ export class AdminUserActionsService {
 
   private async checkAllowed(action: UserActionKind, user: User): Promise<void> {
     if (!ALLOWED_FROM[action].includes(user.status)) throw actionNotAllowed(user.status);
+    if (action === 'reset-two-step' && !(await this.twoStep.isEnabled(user.id))) {
+      throw twoStepNotOn();
+    }
     if (action !== 'approve-deactivation') return;
     const request = await this.prisma.userDeactivationRequest.findUnique({
       where: { userId: user.id },

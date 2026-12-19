@@ -11,7 +11,7 @@ import {
 } from './candidate-auth.constants';
 import { CandidateAuthEmails } from './candidate-auth.emails';
 import { resetLinkInvalid } from './candidate-auth.errors';
-import { normaliseEmail } from './candidate-accounts.service';
+import { normaliseEmail } from './normalise-email';
 import { CandidateLoginLockout } from './candidate-login-lockout.service';
 import { CandidateSessionService } from './candidate-session.service';
 

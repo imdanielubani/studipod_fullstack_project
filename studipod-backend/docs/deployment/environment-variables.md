@@ -65,6 +65,7 @@ The API, the WebSocket gateway and the worker share `REDIS_URL` and `REDIS_KEY_P
 | `JWT_ADMIN_REFRESH_SECRET` **S**                         | HMAC key for stored admin refresh tokens, sign-in codes and reset links; must differ from the access secret                          |
 | `JWT_ADMIN_REFRESH_TTL`                                  | Admin session idle limit (default 24h)                                                                                               |
 | `COOKIE_SECRET` **S**                                    | Cookie signing secret (`@fastify/cookie`)                                                                                            |
+| `TWO_STEP_ENCRYPTION_KEY` **S**                          | Encrypts candidates' two-step secrets (AES-256-GCM): 32 random bytes, base64 (`openssl rand -base64 32`). Checked at start-up         |
 | `ADMIN_EMAIL_DOMAIN`                                     | Only this domain can hold admin accounts (default `studipod.com`)                                                                    |
 | `PASSWORD_BREACH_CHECK_ENABLED`                          | Check new passwords against Have I Been Pwned (default `true`)                                                                       |
 | `GOOGLE_CLIENT_ID`                                       | Google sign-in for candidates: Google Cloud OAuth client ID (public; same value as the webapp's `NEXT_PUBLIC_GOOGLE_CLIENT_ID`)      |

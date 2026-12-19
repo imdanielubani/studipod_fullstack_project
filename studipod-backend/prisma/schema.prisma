@@ -514,6 +514,8 @@ model User {
   feedCollections     FeedCollection[]           @relation("FeedCollections")
   feedStories         FeedStory[]                @relation("FeedStories")
   feedStoryViews      FeedStoryView[]            @relation("FeedStoryViews")
+  twoStep             UserTwoStep?
+  recoveryCodes       UserRecoveryCode[]
 
   @@index([status, createdAt])
   @@index([plan])
@@ -593,6 +595,42 @@ model UserPasswordResetToken {
 }
 
 /// One signed-in browser or installed app. Its refresh tokens form one rotation family.
+/// Two-step verification with an authenticator app (Settings › Password & security). The TOTP
+/// secret is encrypted with AES-256-GCM under TWO_STEP_ENCRYPTION_KEY and never returned once
+/// set up. A row with only a pending secret is a set-up waiting for its first code.
+model UserTwoStep {
+  userId           String    @id @map("user_id") @db.Uuid
+  /// The confirmed secret (encrypted); null while two-step is off.
+  secret           String?   @db.VarChar(255)
+  enabledAt        DateTime? @map("enabled_at") @db.Timestamptz(3)
+  /// The 30-second time step of the last accepted code, so a code can't be used twice.
+  lastUsedStep     Int?      @map("last_used_step")
+  /// A set-up in progress (encrypted); replaced by every new set-up.
+  pendingSecret    String?   @map("pending_secret") @db.VarChar(255)
+  pendingExpiresAt DateTime? @map("pending_expires_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_two_step")
+}
+
+/// Single-use recovery codes for two-step verification. Only an HMAC of each code is kept;
+/// the codes are shown once, when they are made.
+model UserRecoveryCode {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  codeDigest String    @map("code_digest") @db.VarChar(64)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeDigest])
+  @@map("user_recovery_codes")
+}
+
 model UserSession {
   id            String    @id @default(uuid(7)) @db.Uuid
   userId        String    @map("user_id") @db.Uuid
@@ -1124,6 +1162,8 @@ enum AdminUserAction {
   APPROVE_DEACTIVATION
   /// Ends every signed-in session of the candidate (Users › a profile › Account).
   SIGN_OUT_EVERYWHERE
+  /// Turns off the candidate's two-step verification (they lost their authenticator app).
+  RESET_TWO_STEP
 }
 
 /// A sensitive change waiting for the code emailed to the administrator. Only the

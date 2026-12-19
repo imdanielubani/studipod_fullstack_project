@@ -10,8 +10,8 @@ import {
   type TemplateDefinition,
 } from './template-definition';
 
-// Emails from the webapp's Settings: changing the email, connecting Google or Apple, and
-// Download your data. Short and friendly; links and dates always come from the code.
+// Emails from the webapp's Settings: changing the email, connecting Google or Apple, two-step
+// verification, and Download your data. Short and friendly; links and dates always come from the code.
 
 const REASON = 'You are receiving this email because you have a StudiPod account.';
 const firstName = variable('firstName', 'First name', 'Chiamaka');
@@ -146,6 +146,124 @@ const signInMethodAdded: TemplateDefinition = {
   }),
 };
 
+const when = variable('when', 'Date and time', '15 Dec 2026, 10:15 AM UTC');
+const SAMPLE_WHEN = '15 Dec 2026, 10:15 AM UTC';
+
+/** A security notice with a "Wasn't you?" warning, the shape every two-step email shares. */
+function securityNotice(options: {
+  readonly key: TemplateDefinition['key'];
+  readonly name: string;
+  readonly description: string;
+  readonly subject: string;
+  readonly preview: string;
+  readonly heading: string;
+  readonly intro: string;
+  readonly noticeText: string;
+  readonly extra?: readonly ReturnType<typeof variable>[];
+  readonly sample?: Readonly<Record<string, string>>;
+}): TemplateDefinition {
+  return {
+    key: options.key,
+    audience: 'candidate',
+    group: 'Your account',
+    name: options.name,
+    description: options.description,
+    variables: [firstName, when, ...(options.extra ?? [])],
+    fields: [
+      common.subject(options.subject),
+      common.preview(options.preview),
+      common.eyebrow('Security'),
+      common.heading(options.heading),
+      common.greeting(),
+      text('intro', 'Message', options.intro),
+      line('noticeTitle', 'Warning title', 'Wasn’t you?'),
+      text('noticeText', 'Warning', options.noticeText),
+      common.reason(REASON),
+    ],
+    sample: { firstName: 'Chiamaka', when: SAMPLE_WHEN, ...options.sample },
+    build: (c) => ({
+      ...frame(c),
+      blocks: [
+        ...paragraphs(c.greeting ?? ''),
+        ...paragraphs(c.intro ?? ''),
+        ...notice(c.noticeTitle ?? '', c.noticeText ?? ''),
+      ],
+    }),
+  };
+}
+
+const twoStepOn = securityNotice({
+  key: 'candidate.two-step-on',
+  name: 'Two-step verification turned on',
+  description:
+    'Sent when a candidate turns on two-step verification in Settings. From then on, logging in also needs a code from their authenticator app.',
+  subject: 'Two-step verification is on',
+  preview: 'Logging in to StudiPod now also needs a code from your authenticator app.',
+  heading: 'Two-step verification is on',
+  intro:
+    'On {{when}} two-step verification was turned on for your StudiPod account. From now on, logging in also needs a code from your authenticator app. Keep your recovery codes somewhere safe in case you lose your phone.',
+  noticeText:
+    'Change your password straight away, then contact StudiPod support so we can check your account.',
+});
+
+const twoStepOff = securityNotice({
+  key: 'candidate.two-step-off',
+  name: 'Two-step verification turned off',
+  description:
+    'Sent when a candidate turns off two-step verification in Settings. Their recovery codes stop working.',
+  subject: 'Two-step verification is off',
+  preview: 'Logging in to StudiPod no longer needs a code from your authenticator app.',
+  heading: 'Two-step verification is off',
+  intro:
+    'On {{when}} two-step verification was turned off for your StudiPod account. Logging in no longer needs a code, and your recovery codes no longer work. You can turn it back on in Settings, then Password & security.',
+  noticeText:
+    'Change your password straight away, turn two-step verification back on, and contact StudiPod support.',
+});
+
+const twoStepReset = securityNotice({
+  key: 'candidate.two-step-reset',
+  name: 'Two-step verification reset by StudiPod',
+  description:
+    'Sent when StudiPod support turns off a candidate’s two-step verification, usually because they lost their authenticator app.',
+  subject: 'StudiPod support turned off your two-step verification',
+  preview: 'You can log in with just your password now. Turn it back on in Settings.',
+  heading: 'Your two-step verification was reset',
+  intro:
+    'On {{when}} StudiPod support turned off two-step verification for your account, as you asked. You can log in without a code now. Once you’re in, turn it back on in Settings, then Password & security, with your new phone.',
+  noticeText:
+    'If you didn’t ask StudiPod support for this, change your password straight away and reply to this email.',
+});
+
+const recoveryCodesRegenerated = securityNotice({
+  key: 'candidate.recovery-codes-regenerated',
+  name: 'New recovery codes made',
+  description:
+    'Sent when a candidate makes a new set of two-step recovery codes in Settings. The old codes stop working.',
+  subject: 'You have new StudiPod recovery codes',
+  preview: 'Your old recovery codes no longer work.',
+  heading: 'You have new recovery codes',
+  intro:
+    'On {{when}} a new set of recovery codes was made for your StudiPod account. Your old codes no longer work, so keep the new ones somewhere safe.',
+  noticeText:
+    'Change your password straight away, then make new recovery codes again in Settings, then Password & security.',
+});
+
+const recoveryCodeUsed = securityNotice({
+  key: 'candidate.recovery-code-used',
+  name: 'A recovery code was used',
+  description:
+    'Sent when a candidate logs in with a recovery code instead of their authenticator app. Each code works once.',
+  subject: 'A recovery code was used on your StudiPod account',
+  preview: 'You have {{codesLeft}} recovery codes left.',
+  heading: 'A recovery code was used',
+  intro:
+    'On {{when}} one of your recovery codes was used on your StudiPod account. Each code works once. You have {{codesLeft}} left; you can make a new set in Settings, then Password & security.',
+  noticeText:
+    'Change your password straight away, make new recovery codes, and contact StudiPod support.',
+  extra: [variable('codesLeft', 'Recovery codes left', '9')],
+  sample: { codesLeft: '9' },
+});
+
 /** Download your data: the file is ready, with a link that works for 7 days. */
 const dataExportReady: TemplateDefinition = {
   key: 'candidate.data-export-ready',
@@ -190,5 +308,10 @@ export const ACCOUNT_SETTINGS_TEMPLATES: readonly TemplateDefinition[] = [
   emailChangeConfirm,
   emailChangeNotice,
   signInMethodAdded,
+  twoStepOn,
+  twoStepOff,
+  twoStepReset,
+  recoveryCodesRegenerated,
+  recoveryCodeUsed,
   dataExportReady,
 ];

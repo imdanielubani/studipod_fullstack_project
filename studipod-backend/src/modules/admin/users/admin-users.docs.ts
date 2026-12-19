@@ -40,6 +40,12 @@ export const ADMIN_USERS_DOC_ERRORS = {
     message: 'This request was already answered or cancelled.',
     when: 'There is no waiting deactivation request for this account.',
   },
+  twoStepNotOn: {
+    status: HttpStatus.CONFLICT,
+    code: 'TWO_STEP_NOT_ON',
+    message: 'Two-step verification is already off for this account.',
+    when: '`reset-two-step` for an account without two-step verification on.',
+  },
   deactivationBlocked: {
     status: HttpStatus.CONFLICT,
     code: 'DEACTIVATION_BLOCKED',

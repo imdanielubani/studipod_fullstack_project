@@ -163,6 +163,7 @@ describe('OpenAPI document', () => {
       ['password/forgot', '202', null],
       ['password/reset/validate', '200', null],
       ['password/reset', '204', null],
+      ['two-step/verify', '200', null],
     ];
     const examples = (op: Documented, status: string) =>
       Object.keys(op.responses[status]?.content?.['application/json']?.examples ?? {}).sort();
@@ -188,6 +189,20 @@ describe('OpenAPI document', () => {
     ]);
     expect(examples(ops['email/resend'] as Documented, '429')).toEqual(['RESEND_TOO_SOON']);
     expect(examples(ops['password/reset'] as Documented, '410')).toEqual(['RESET_LINK_INVALID']);
+    expect(examples(ops['two-step/verify'] as Documented, '401')).toEqual([
+      'TWO_STEP_CHALLENGE_INVALID',
+    ]);
+    expect(examples(ops['two-step/verify'] as Documented, '400')).toEqual([
+      'TWO_STEP_CODE_INCORRECT',
+      'TWO_STEP_CONFIRMATION_REQUIRED',
+      'VALIDATION_FAILED',
+    ]);
+    // Log in answers either the session or the two-step challenge.
+    for (const path of ['log-in', 'oauth/google', 'oauth/firebase']) {
+      const ok = JSON.stringify((ops[path] as Documented).responses['200']);
+      expect(ok).toContain('CandidateSessionDoc');
+      expect(ok).toContain('TwoStepChallengeDoc');
+    }
     for (const sso of ['oauth/google', 'oauth/firebase']) {
       expect(examples(ops[sso] as Documented, '409')).toEqual(['SSO_EMAIL_HAS_PASSWORD']);
       expect(examples(ops[sso] as Documented, '401')).toEqual(['SSO_FAILED']);
@@ -213,6 +228,30 @@ describe('OpenAPI document', () => {
         'CandidateVerificationChallengeDoc',
       ]),
     );
+  });
+
+  it('documents two-step verification in Settings behind the candidate token', () => {
+    type Documented = Operation & { tags?: string[]; security?: unknown[] };
+    const routes: ReadonlyArray<readonly [string, 'get' | 'post', string]> = [
+      ['account/two-step', 'get', '200'],
+      ['account/two-step/setup', 'post', '200'],
+      ['account/two-step/setup/confirm', 'post', '200'],
+      ['account/two-step/recovery-codes', 'post', '200'],
+      ['account/two-step/disable', 'post', '200'],
+    ];
+    for (const [path, method, status] of routes) {
+      const op = (document.paths[`/api/v1/${path}`] as Record<string, Documented> | undefined)?.[
+        method
+      ];
+      if (!op) throw new Error(`${method.toUpperCase()} ${path} is not documented`);
+      expect(op.tags).toEqual(['Account settings']);
+      expect(Object.keys(op.responses)).toContain(status);
+      expect(op.security).toEqual([{ candidateAccessToken: [] }]);
+    }
+    const confirm = document.paths['/api/v1/account/two-step/setup/confirm']?.post as Documented;
+    expect(
+      Object.keys(confirm.responses['410']?.content?.['application/json']?.examples ?? {}),
+    ).toEqual(['TWO_STEP_SETUP_EXPIRED']);
   });
 
   it('documents onboarding and the catalogue', () => {
@@ -384,6 +423,7 @@ describe('OpenAPI document', () => {
     expect(examples(op('admin/users/{id}/actions', 'post'), '409')).toEqual([
       'DEACTIVATION_BLOCKED',
       'NO_DEACTIVATION_REQUEST',
+      'TWO_STEP_NOT_ON',
       'USER_ACTION_NOT_ALLOWED',
     ]);
     expect(Object.keys(document.components?.schemas ?? {})).toEqual(

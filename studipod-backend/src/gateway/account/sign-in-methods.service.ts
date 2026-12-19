@@ -11,7 +11,7 @@ import { GoogleSignInVerifier } from '../../integrations/google/google-sign-in';
 import type { SignInProvider, SignInVerification } from '../../integrations/sign-in-identity';
 import { AuditLogService } from '../../modules/admin/audit-logs/audit-log.service';
 import { isUuid } from '../../modules/authentication/admin/account/uuid';
-import { normaliseEmail } from '../candidate-auth/candidate-accounts.service';
+import { normaliseEmail } from '../candidate-auth/normalise-email';
 import {
   candidateUnauthenticated,
   ssoFailed,

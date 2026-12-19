@@ -24,6 +24,7 @@ import { StrictRateLimit } from '../../common/decorators/strict-rate-limit.decor
 import { ApiException } from '../../common/exceptions/api.exception';
 import { TrustedOriginGuard } from '../../common/guards/trusted-origin.guard';
 import {
+  ApiDataOneOfResponse,
   ApiDataResponse,
   ApiErrorResponses,
   ApiTrustedOriginHeaders,
@@ -39,6 +40,14 @@ import {
 import { requestContext } from '../../common/utils/request-context';
 import { appConfig } from '../../config/app.config';
 import { jwtConfig } from '../../config/jwt.config';
+import { TWO_STEP_DOC_ERRORS as T } from '../two-step/two-step.docs';
+import { VerifyTwoStepDto } from '../two-step/dto/two-step.dto';
+import { TwoStepChallengeDoc } from '../two-step/dto/two-step.responses';
+import {
+  TwoStepSignInService,
+  type SignInOutcome,
+  type TwoStepChallengeView,
+} from '../two-step/two-step-sign-in.service';
 import { CandidateAccountsService } from './candidate-accounts.service';
 import { CandidateSsoService } from './candidate-sso.service';
 import { CANDIDATE_AUTH_DOC_ERRORS as E } from './candidate-auth.docs';
@@ -94,6 +103,7 @@ export class CandidateAuthController {
     private readonly verification: CandidateEmailVerificationService,
     private readonly passwords: CandidatePasswordService,
     private readonly sso: CandidateSsoService,
+    private readonly twoStep: TwoStepSignInService,
     @Inject(appConfig.KEY) app: ConfigType<typeof appConfig>,
     @Inject(jwtConfig.KEY) jwt: ConfigType<typeof jwtConfig>,
   ) {
@@ -133,9 +143,13 @@ export class CandidateAuthController {
   @ApiOperation({
     summary: 'Log in with email and password',
     description:
-      'Returns the session and sets the `studipod_refresh` cookie: 30 days from the last use with `remember: true`, until the browser closes with `remember: false`. Unknown emails and wrong passwords get the same answer; 5 wrong passwords pause logging in for 15 minutes.',
+      'Returns the session and sets the `studipod_refresh` cookie: 30 days from the last use with `remember: true`, until the browser closes with `remember: false`. Unknown emails and wrong passwords get the same answer; 5 wrong passwords pause logging in for 15 minutes. With two-step verification on, no session starts: the answer is `{ twoStepRequired: true, challengeToken, expiresAt }` and `POST /auth/two-step/verify` finishes logging in.',
   })
-  @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
+  @ApiDataOneOfResponse(
+    HttpStatus.OK,
+    [CandidateSessionDoc, TwoStepChallengeDoc],
+    'Logged in (the refresh cookie is set), or the two-step challenge.',
+  )
   @ApiErrorResponses(
     E.validation,
     E.invalidCredentials,
@@ -149,8 +163,8 @@ export class CandidateAuthController {
     @Body() body: CandidateLogInDto,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<CandidateSessionView> {
-    return this.issue(reply, await this.accounts.logIn(body, requestContext(request)));
+  ): Promise<CandidateSessionView | TwoStepChallengeView> {
+    return this.respond(reply, await this.accounts.logIn(body, requestContext(request)));
   }
 
   @Post('oauth/google')
@@ -161,9 +175,13 @@ export class CandidateAuthController {
   @ApiOperation({
     summary: 'Log in with Google',
     description:
-      "The webapp opens Google's own sign-in pop-up (Google Identity Services, authorization code flow, `ux_mode: popup`) and sends the one-time code. The API exchanges it with Google using the server's client secret, verifies the returned ID token (Google's signature, issued for this client ID, not expired) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD. No third party is involved and Google holds no StudiPod session.",
+      "The webapp opens Google's own sign-in pop-up (Google Identity Services, authorization code flow, `ux_mode: popup`) and sends the one-time code. The API exchanges it with Google using the server's client secret, verifies the returned ID token (Google's signature, issued for this client ID, not expired) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD. No third party is involved and Google holds no StudiPod session. With two-step verification on, no session starts: the answer is `{ twoStepRequired: true, challengeToken, expiresAt }` and `POST /auth/two-step/verify` finishes logging in.",
   })
-  @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
+  @ApiDataOneOfResponse(
+    HttpStatus.OK,
+    [CandidateSessionDoc, TwoStepChallengeDoc],
+    'Logged in (the refresh cookie is set), or the two-step challenge.',
+  )
   @ApiErrorResponses(
     E.validation,
     E.ssoFailed,
@@ -178,8 +196,8 @@ export class CandidateAuthController {
     @Body() body: CandidateGoogleLogInDto,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<CandidateSessionView> {
-    return this.issue(reply, await this.sso.logInWithGoogle(body.code, requestContext(request)));
+  ): Promise<CandidateSessionView | TwoStepChallengeView> {
+    return this.respond(reply, await this.sso.logInWithGoogle(body.code, requestContext(request)));
   }
 
   @Post('oauth/firebase')
@@ -190,9 +208,13 @@ export class CandidateAuthController {
   @ApiOperation({
     summary: 'Log in with Apple (Firebase)',
     description:
-      'The webapp signs in with Firebase Authentication (Apple pop-up) and sends the Firebase ID token. The API verifies it with the Firebase Admin SDK (signature, this project, expiry, not revoked) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). Only Apple sign-ins are accepted here; Google uses `POST /auth/oauth/google` (a Firebase token from Google answers SSO_FAILED with reason UNSUPPORTED_PROVIDER). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD.',
+      'The webapp signs in with Firebase Authentication (Apple pop-up) and sends the Firebase ID token. The API verifies it with the Firebase Admin SDK (signature, this project, expiry, not revoked) and starts a normal StudiPod session: returns the session and sets the `studipod_refresh` cookie (30 days). Only Apple sign-ins are accepted here; Google uses `POST /auth/oauth/google` (a Firebase token from Google answers SSO_FAILED with reason UNSUPPORTED_PROVIDER). A new email creates an account with the email already verified. An email that already has a password answers SSO_EMAIL_HAS_PASSWORD. With two-step verification on, no session starts: the answer is `{ twoStepRequired: true, challengeToken, expiresAt }` and `POST /auth/two-step/verify` finishes logging in.',
   })
-  @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
+  @ApiDataOneOfResponse(
+    HttpStatus.OK,
+    [CandidateSessionDoc, TwoStepChallengeDoc],
+    'Logged in (the refresh cookie is set), or the two-step challenge.',
+  )
   @ApiErrorResponses(
     E.validation,
     E.ssoFailed,
@@ -207,10 +229,47 @@ export class CandidateAuthController {
     @Body() body: CandidateFirebaseLogInDto,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<CandidateSessionView | TwoStepChallengeView> {
+    return this.respond(
+      reply,
+      await this.sso.logInWithFirebase(body.idToken, requestContext(request)),
+    );
+  }
+
+  @Post('two-step/verify')
+  @HttpCode(HttpStatus.OK)
+  @StrictRateLimit()
+  @UseGuards(TrustedOriginGuard)
+  @ApiTrustedOriginHeaders()
+  @ApiOperation({
+    summary: 'Finish logging in with a two-step code',
+    description:
+      'After log in (password, Google or Apple) answered `twoStepRequired`: send the `challengeToken` with the 6-digit code from the authenticator app, or with one recovery code instead. Starts the session exactly as log in does: returns it and sets the `studipod_refresh` cookie (30 days, or until the browser closes when "Keep me logged in" was off). The challenge works once and for 5 minutes; 5 wrong codes end it. Wrong codes also count toward the account\'s 15-minute pause. Each authenticator code works once. Using a recovery code emails the candidate.',
+  })
+  @ApiDataResponse(HttpStatus.OK, CandidateSessionDoc, 'Logged in. The refresh cookie is set.')
+  @ApiErrorResponses(
+    T.validation,
+    T.codeIncorrect,
+    T.confirmationRequired,
+    T.challengeInvalid,
+    T.forbiddenOrigin,
+    T.accountSuspended,
+    T.accountBlocked,
+    T.accountLocked,
+    T.rateLimited,
+  )
+  async verifyTwoStep(
+    @Body() body: VerifyTwoStepDto,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<CandidateSessionView> {
     return this.issue(
       reply,
-      await this.sso.logInWithFirebase(body.idToken, requestContext(request)),
+      await this.twoStep.verify(
+        body.challengeToken,
+        { code: body.code, recoveryCode: body.recoveryCode },
+        requestContext(request),
+      ),
     );
   }
 
@@ -350,6 +409,14 @@ export class CandidateAuthController {
   @ApiErrorResponses(E.validation, E.resetLinkInvalid, E.rateLimited)
   resetPassword(@Body() body: CandidateResetPasswordDto): Promise<void> {
     return this.passwords.reset(body.token, body.password, body.logOutOtherDevices);
+  }
+
+  /** A session sets the cookie; a two-step challenge sets nothing. */
+  private respond(
+    reply: FastifyReply,
+    outcome: SignInOutcome,
+  ): CandidateSessionView | TwoStepChallengeView {
+    return outcome.kind === 'session' ? this.issue(reply, outcome.issued) : outcome.challenge;
   }
 
   /** Sets the refresh cookie for a new or refreshed session and returns its view. */

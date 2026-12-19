@@ -5,7 +5,7 @@ import { jwtConfig } from '../../config/jwt.config';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditOutcome, Prisma, UserStatus } from '../../database/prisma/generated/client';
 import { AuditLogService } from '../../modules/admin/audit-logs/audit-log.service';
-import { normaliseEmail } from '../candidate-auth/candidate-accounts.service';
+import { normaliseEmail } from '../candidate-auth/normalise-email';
 import {
   candidateUnauthenticated,
   emailAlreadyRegistered,

@@ -22,6 +22,7 @@ import { AuthSecretsCheck } from './auth-secrets.check';
 import { BreachedPasswordChecker } from './password/breached-password.checker';
 import { PasswordHasher } from './password/password-hasher.service';
 import { PasswordPolicy } from './password/password-policy.service';
+import { TwoStepStore } from './two-step/two-step.store';
 
 /**
  * Authentication. Currently the administrator realm only (sign-in, sessions,
@@ -51,6 +52,7 @@ import { PasswordPolicy } from './password/password-policy.service';
     AdminAuthGuard,
     PermissionsGuard,
     TrustedOriginGuard,
+    TwoStepStore,
   ],
   exports: [
     AdminSessionService,
@@ -59,6 +61,7 @@ import { PasswordPolicy } from './password/password-policy.service';
     PermissionsGuard,
     PasswordHasher,
     SignInLockoutService,
+    TwoStepStore,
   ],
 })
 export class AuthenticationModule {}

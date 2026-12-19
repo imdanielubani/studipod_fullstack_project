@@ -29,6 +29,8 @@ import {
   type Plan,
   type UserListStatus,
 } from './admin-users.constants';
+import { TWO_STEP_AUDIT } from '../../authentication/two-step/two-step-audit';
+import { TwoStepStore } from '../../authentication/two-step/two-step.store';
 import { userNotFound } from './admin-users.errors';
 import { profileExtrasOf, type AboutAnswers, type PartnerLevel } from './admin-user-about';
 import { countryOf, professionOf } from './admin-users.service';
@@ -58,6 +60,7 @@ export type ActivityKind =
   | 'ticket-sent'
   | 'deactivation-requested'
   | 'deactivation-cancelled'
+  | 'security'
   | 'admin-action';
 
 export interface ActivityView {
@@ -160,6 +163,12 @@ export interface UserProfileView {
       readonly readyAt: string | null;
       readonly expiresAt: string | null;
     }[];
+    /** Two-step verification; never the secret or the codes. */
+    readonly twoStep: {
+      readonly enabled: boolean;
+      readonly enabledAt: string | null;
+      readonly recoveryCodesLeft: number;
+    };
   };
   readonly restriction: UserRestrictionView | null;
   readonly exams: readonly UserExamView[];
@@ -177,6 +186,15 @@ const ADMIN_ACTION_TITLES: Record<string, string> = {
   [ADMIN_USERS_AUDIT.deactivationApproved]: 'Account closed on request',
   [ADMIN_USERS_AUDIT.planChanged]: 'Plan changed by StudiPod',
   [ADMIN_USERS_AUDIT.signedOutEverywhere]: 'Signed out of every device by StudiPod',
+  [ADMIN_USERS_AUDIT.twoStepReset]: 'Two-step verification turned off by StudiPod',
+};
+
+/** The candidate's own two-step changes, shown in Recent activity. */
+const SECURITY_TITLES: Record<string, string> = {
+  [TWO_STEP_AUDIT.enabled]: 'Turned on two-step verification',
+  [TWO_STEP_AUDIT.disabled]: 'Turned off two-step verification',
+  [TWO_STEP_AUDIT.recoveryCodesRegenerated]: 'Made new recovery codes',
+  [TWO_STEP_AUDIT.recoveryCodeUsed]: 'Logged in with a recovery code',
 };
 
 const currentMonth = (now: Date): string =>
@@ -188,6 +206,7 @@ export class AdminUserProfileService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalogue: CatalogueStore,
+    private readonly twoStep: TwoStepStore,
   ) {}
 
   async profile(
@@ -244,7 +263,7 @@ export class AdminUserProfileService {
     });
     if (!user) throw userNotFound();
 
-    const [catalogue, reveal, audit] = await Promise.all([
+    const [catalogue, reveal, audit, twoStep] = await Promise.all([
       this.catalogue.snapshot(),
       this.prisma.adminContactReveal.findFirst({
         where: { administratorId, userId: id, expiresAt: { gt: now } },
@@ -253,7 +272,11 @@ export class AdminUserProfileService {
       this.prisma.auditLog.findMany({
         where: {
           action: {
-            in: [...Object.keys(ADMIN_ACTION_TITLES), ...Object.values(DEACTIVATION_AUDIT)],
+            in: [
+              ...Object.keys(ADMIN_ACTION_TITLES),
+              ...Object.keys(SECURITY_TITLES),
+              ...Object.values(DEACTIVATION_AUDIT),
+            ],
           },
           metadata: { path: ['userId'], equals: id },
         },
@@ -261,6 +284,7 @@ export class AdminUserProfileService {
         take: RULES.activityLimit,
         include: { administrator: { select: { firstName: true, lastName: true } } },
       }),
+      this.twoStep.status(id),
     ]);
 
     const answers = (user.onboarding?.answers ?? {}) as ProfileAnswers;
@@ -393,6 +417,11 @@ export class AdminUserProfileService {
           readyAt: request.readyAt?.toISOString() ?? null,
           expiresAt: request.expiresAt?.toISOString() ?? null,
         })),
+        twoStep: {
+          enabled: twoStep.enabled,
+          enabledAt: twoStep.enabledAt?.toISOString() ?? null,
+          recoveryCodesLeft: twoStep.recoveryCodesLeft,
+        },
       },
       restriction: restrictionOf(user, blockedEntry),
       exams: examsOf(answers, catalogue, now),
@@ -452,6 +481,10 @@ function activityFromAudit(entry: AuditEntry): {
       title: 'Asked to delete their account',
       detail: null,
     };
+  }
+  const security = SECURITY_TITLES[entry.action];
+  if (security) {
+    return { id: entry.id, kind: 'security', at: entry.createdAt, title: security, detail: null };
   }
   if (entry.action === DEACTIVATION_AUDIT.cancelled) {
     return {

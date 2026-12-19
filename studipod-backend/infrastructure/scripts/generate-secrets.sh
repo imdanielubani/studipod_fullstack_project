@@ -19,6 +19,7 @@ jwt_refresh=$(secret)
 jwt_admin_access=$(secret)
 jwt_admin_refresh=$(secret)
 cookie=$(secret)
+two_step_key=$(openssl rand -base64 32 | tr -d '\n')
 
 cat <<EOF
 POSTGRES_PASSWORD=${postgres_password}
@@ -28,6 +29,7 @@ JWT_REFRESH_SECRET=${jwt_refresh}
 JWT_ADMIN_ACCESS_SECRET=${jwt_admin_access}
 JWT_ADMIN_REFRESH_SECRET=${jwt_admin_refresh}
 COOKIE_SECRET=${cookie}
+TWO_STEP_ENCRYPTION_KEY=${two_step_key}
 EOF
 
 echo

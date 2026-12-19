@@ -9,6 +9,7 @@ export const ADMIN_USERS_ERROR_CODES = {
   codeExpired: 'CODE_EXPIRED',
   challengeExpired: 'CHALLENGE_EXPIRED',
   resendTooSoon: 'RESEND_TOO_SOON',
+  twoStepNotOn: 'TWO_STEP_NOT_ON',
 } as const;
 const CODES = ADMIN_USERS_ERROR_CODES;
 
@@ -26,6 +27,14 @@ export const actionNotAllowed = (status: string): ApiException =>
     code: CODES.actionNotAllowed,
     message: 'This account changed. Refresh the page and try again.',
     meta: { status },
+  });
+
+/** Reset two-step: the candidate doesn't have it on (any more). */
+export const twoStepNotOn = (): ApiException =>
+  new ApiException({
+    status: HttpStatus.CONFLICT,
+    code: CODES.twoStepNotOn,
+    message: 'Two-step verification is already off for this account.',
   });
 
 export const noDeactivationRequest = (): ApiException =>

@@ -34,7 +34,7 @@ describe('email template catalogue', () => {
   it('has 51 candidate and 9 staff emails with unique keys', () => {
     const keys = EMAIL_TEMPLATES.map((t) => t.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'candidate')).toHaveLength(54);
+    expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'candidate')).toHaveLength(59);
     expect(EMAIL_TEMPLATES.filter((t) => t.audience === 'staff')).toHaveLength(9);
     for (const template of EMAIL_TEMPLATES) {
       expect(template.key.startsWith(`${template.audience}.`)).toBe(true);

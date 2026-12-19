@@ -74,6 +74,26 @@ export function ApiDataResponse(status: number, model: Type<unknown>, descriptio
   );
 }
 
+/** A success response whose body is `{ "data": <one of the models> }`. */
+export function ApiDataOneOfResponse(
+  status: number,
+  models: readonly Type<unknown>[],
+  description: string,
+) {
+  return applyDecorators(
+    ApiExtraModels(...models),
+    ApiResponse({
+      status,
+      description,
+      schema: {
+        type: 'object',
+        required: ['data'],
+        properties: { data: { oneOf: models.map((model) => ({ $ref: getSchemaPath(model) })) } },
+      },
+    }),
+  );
+}
+
 /** A success response whose body is `{ "data": [<model>, …] }`. */
 export function ApiDataListResponse(status: number, model: Type<unknown>, description: string) {
   return applyDecorators(
