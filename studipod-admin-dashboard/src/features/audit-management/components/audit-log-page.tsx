@@ -202,12 +202,21 @@ function AuditLog() {
 
   const runExport = () => {
     exporter.mutate(filters, {
-      onSuccess: (csv) => {
-        downloadCsv(exportFileName(), csv);
-        notify.success({
-          title: 'Audit log exported',
-          description: `Newest first, with your filters, up to ${formatCount(AUDIT_LIMITS.exportRows)} events.`,
-        });
+      onSuccess: (file) => {
+        downloadCsv(file.fileName ?? exportFileName(), file.csv);
+        if (file.truncated) {
+          const matched = file.totalRows === null ? 'more' : formatCount(file.totalRows);
+          notify.warning({
+            title: `Exported the newest ${formatCount(AUDIT_LIMITS.exportRows)} of ${matched} events`,
+            description:
+              'One file holds up to that many. Narrow the filters, for example a shorter date range, to export the rest.',
+          });
+        } else {
+          notify.success({
+            title: 'Audit log exported',
+            description: 'Newest first, with your filters.',
+          });
+        }
         // The export itself is written to the log.
         void queryClient.invalidateQueries({ queryKey: auditKeys.lists() });
       },

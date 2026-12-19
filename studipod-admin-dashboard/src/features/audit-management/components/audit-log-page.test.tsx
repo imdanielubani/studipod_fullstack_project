@@ -160,10 +160,28 @@ describe('AuditLogPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(exportCsv).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'failure' }));
-    expect(download.mock.calls[0]?.[0]).toMatch(/^audit-log-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(download.mock.calls[0]?.[0]).toBe('audit-log.csv');
     expect(toast.success).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Audit log exported' }),
     );
+  });
+
+  it('warns when the export left rows out, and falls back to a dated file name', async () => {
+    vi.spyOn(api, 'exportCsv').mockResolvedValue({
+      csv: 'Time (UTC)\r\n',
+      fileName: null,
+      totalRows: 12_500,
+      truncated: true,
+    });
+    renderWithQueries(<AuditLogPage />);
+    await screen.findByRole('table', { name: 'Audit events' });
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
+    expect(download.mock.calls[0]?.[0]).toMatch(/^audit-log-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Exported the newest 10,000 of 12,500 events' }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('tells the administrator when the export fails', async () => {

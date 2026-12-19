@@ -56,8 +56,10 @@ describe('createMockAuditApi', () => {
 
   it('exports the filtered log as CSV and records the export', async () => {
     const api = createMockAuditApi({ latencyMs: 0 });
-    const csv = await api.exportCsv({ ...NO_AUDIT_FILTERS, outcome: 'failure' });
-    const lines = csv.trim().split('\r\n');
+    const file = await api.exportCsv({ ...NO_AUDIT_FILTERS, outcome: 'failure' });
+    const lines = file.csv.trim().split('\r\n');
+    expect(file).toMatchObject({ fileName: 'audit-log.csv', truncated: false });
+    expect(file.totalRows).toBe(lines.length - 1);
     expect(lines[0]).toContain('Time (UTC),Administrator');
     expect(lines.slice(1).every((line) => line.includes('Failed'))).toBe(true);
     const audit = await api.listEvents({ ...all, area: 'audit' });

@@ -41,7 +41,7 @@ export const useAuditEvent = (id: string | null) =>
     enabled: id !== null,
   });
 
-/** The CSV text of the filtered log. */
+/** The filtered log as a CSV file, with its name and whether rows were left out. */
 export const useExportAudit = () =>
   useMutation({
     mutationFn: async (filters: AuditFilters) => (await loadAuditApi()).exportCsv(filters),

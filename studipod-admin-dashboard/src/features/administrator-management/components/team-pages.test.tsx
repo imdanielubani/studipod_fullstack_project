@@ -121,9 +121,9 @@ describe('AdministratorsPage', () => {
     fireEvent.change(within(dialog).getByLabelText('Work email'), {
       target: { value: 'zainab.lawal@studipod.com' },
     });
-    const role = within(dialog).getByRole('combobox', { name: 'Role' });
-    await waitFor(() => expect(within(role).getByText('Moderator')).toBeInTheDocument());
-    fireEvent.change(role, { target: { value: 'role-moderator' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Role/ }));
+    fireEvent.click(await within(dialog).findByRole('option', { name: 'Moderator' }));
+    expect(within(dialog).getByRole('button', { name: 'Role Moderator' })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
 
     await screen.findByText('Enter the code we emailed you');

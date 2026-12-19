@@ -147,9 +147,12 @@ describe('RoleEditorPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
     expect(await within(dialog).findByText('Choose a role to move them to.')).toBeVisible();
 
-    const target = within(dialog).getByRole('combobox', { name: 'Move 2 people to' });
-    await waitFor(() => expect(within(target).getByText('Feed Moderator')).toBeInTheDocument());
-    fireEvent.change(target, { target: { value: 'role-feed-moderator' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Move 2 people to/ }));
+    const list = await within(dialog).findByRole('listbox', { name: 'Move 2 people to' });
+    const feed = await within(list).findByRole('option', { name: 'Feed Moderator' });
+    // The role being deleted is not offered.
+    expect(within(list).queryByRole('option', { name: 'Moderator' })).toBeNull();
+    fireEvent.click(feed);
     fireEvent.change(within(dialog).getByLabelText('Reason (required)'), {
       target: { value: 'Merged into Feed Moderator' },
     });

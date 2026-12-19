@@ -13,17 +13,15 @@ import {
 import { teamProblem } from '@/features/administrator-management/lib/errors';
 import { plural } from '@/features/administrator-management/lib/format';
 import { notifyRequestFailure } from '@/features/authentication/lib/feedback';
-import {
-  SelectField,
-  TextAreaField,
-} from '@/features/examination-management/components/shared/controls';
+import { TextAreaField } from '@/features/examination-management/components/shared/controls';
 import {
   DialogFrame,
   EffectList,
 } from '@/features/examination-management/components/shared/dialogs';
 
 import { ROLE_LIMITS, type RoleDetail, type TeamChallenge } from '../api/contract';
-import { useAllRoles, useDeleteRole } from '../api/queries';
+import { useDeleteRole } from '../api/queries';
+import { RolePicker } from './role-picker';
 
 /**
  * Deletes a custom role: with members, first choose the role they move to. A reason, then
@@ -39,9 +37,8 @@ export function DeleteRoleDialog({
   onDeleted: () => void;
 }) {
   const hasMembers = role.memberCount > 0;
-  const roles = useAllRoles(hasMembers);
   const remove = useDeleteRole();
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
   const [reason, setReason] = useState('');
   const [hasTried, setHasTried] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -49,14 +46,18 @@ export function DeleteRoleDialog({
 
   const targetError = hasTried && hasMembers && !target ? 'Choose a role to move them to.' : null;
   const reasonError = hasTried && !reason.trim() ? 'Enter a reason before you continue.' : null;
-  const targetName = roles.data?.items.find((r) => r.id === target)?.name;
+  const targetName = target?.name;
 
   const submit = () => {
     setHasTried(true);
     setProblem(null);
     if (!reason.trim() || (hasMembers && !target)) return;
     remove.mutate(
-      { id: role.id, reason: reason.trim(), reassignToRoleId: hasMembers ? target : null },
+      {
+        id: role.id,
+        reason: reason.trim(),
+        reassignToRoleId: hasMembers && target ? target.id : null,
+      },
       {
         onSuccess: setChallenge,
         onError: (error) => {
@@ -93,9 +94,6 @@ export function DeleteRoleDialog({
     );
   }
 
-  const options = (roles.data?.items ?? [])
-    .filter((r) => r.id !== role.id)
-    .map((r) => ({ value: r.id, label: r.name }));
   const isPending = remove.isPending;
   return (
     <DialogFrame
@@ -118,15 +116,14 @@ export function DeleteRoleDialog({
       }
     >
       {hasMembers ? (
-        <SelectField
+        <RolePicker
           label={`Move ${plural(role.memberCount, 'person', 'people')} to`}
-          options={options}
-          value={target}
-          onChange={setTarget}
-          placeholder={roles.isPending ? 'Loading roles…' : 'Choose a role'}
+          value={target?.id ?? ''}
+          onChange={(next) => setTarget({ id: next.id, name: next.name })}
+          excludeIds={[role.id]}
           error={targetError}
           helper="You can only choose a role whose permissions you have yourself."
-          disabled={isPending || roles.isPending}
+          disabled={isPending}
         />
       ) : null}
       <EffectList

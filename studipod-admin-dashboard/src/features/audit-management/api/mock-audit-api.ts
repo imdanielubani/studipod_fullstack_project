@@ -139,9 +139,8 @@ export function createMockAuditApi({ latencyMs = DEFAULT_LATENCY_MS } = {}): Aud
     async exportCsv(filters) {
       await wait();
       check(filters);
-      const found = events
-        .filter((event) => matches(event, filters))
-        .slice(0, AUDIT_LIMITS.exportRows);
+      const matched = events.filter((event) => matches(event, filters));
+      const found = matched.slice(0, AUDIT_LIMITS.exportRows);
       const me = AUDIT_ADMINISTRATORS.daniel;
       events.unshift({
         ...(events[0] as AuditDetail),
@@ -157,7 +156,7 @@ export function createMockAuditApi({ latencyMs = DEFAULT_LATENCY_MS } = {}): Aud
         target: null,
         metadata: { rows: found.length },
       });
-      return (
+      const csv =
         csvLine(CSV_HEADER) +
         found
           .map((event) =>
@@ -176,8 +175,13 @@ export function createMockAuditApi({ latencyMs = DEFAULT_LATENCY_MS } = {}): Aud
               event.device ?? '',
             ]),
           )
-          .join('')
-      );
+          .join('');
+      return {
+        csv,
+        fileName: 'audit-log.csv',
+        totalRows: matched.length,
+        truncated: matched.length > found.length,
+      };
     },
   };
 }

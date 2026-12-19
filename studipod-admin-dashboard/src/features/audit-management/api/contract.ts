@@ -191,10 +191,21 @@ export const auditFilterOptionsSchema = z.object({
 });
 export type AuditFilterOptions = z.infer<typeof auditFilterOptionsSchema>;
 
+/** A CSV export: the file, its name and whether rows were left out. */
+export type AuditExport = {
+  csv: string;
+  /** From the server's Content-Disposition; null when it sent none. */
+  fileName: string | null;
+  /** How many events matched the filters (X-Total-Rows); null when unknown. */
+  totalRows: number | null;
+  /** True when more events matched than one file holds (X-Truncated). */
+  truncated: boolean;
+};
+
 export interface AuditApi {
   listEvents(query: AuditListQuery): Promise<AuditPage>;
   getFilterOptions(): Promise<AuditFilterOptions>;
   getEvent(id: string): Promise<AuditDetail>;
   /** CSV text of the filtered log, newest first, at most 10,000 rows. Audited. */
-  exportCsv(filters: AuditFilters): Promise<string>;
+  exportCsv(filters: AuditFilters): Promise<AuditExport>;
 }

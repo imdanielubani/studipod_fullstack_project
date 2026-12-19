@@ -1,8 +1,14 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
-import type { RoleInput, RoleListQuery } from './contract';
+import type { RoleInput, RoleListQuery, RolePage } from './contract';
 import { loadRolesApi } from './index';
 
 /** Query keys for the roles screens. */
@@ -10,6 +16,8 @@ export const rolesKeys = {
   all: ['roles'] as const,
   lists: () => [...rolesKeys.all, 'list'] as const,
   list: (query: RoleListQuery) => [...rolesKeys.lists(), query] as const,
+  /** Role pickers: every page for one search (under lists, so saves refresh them). */
+  picker: (search: string) => [...rolesKeys.lists(), 'picker', search] as const,
   role: (id: string) => [...rolesKeys.all, 'role', id] as const,
   catalogue: () => [...rolesKeys.all, 'catalogue'] as const,
 };
@@ -24,8 +32,23 @@ export const useRoleList = (query: RoleListQuery, enabled = true) =>
     enabled,
   });
 
-/** Every role on one page (for role pickers); roles are few. */
+/** The first page of roles (the administrators list's role filter). */
 export const useAllRoles = (enabled = true) => useRoleList({ search: '', page: 1 }, enabled);
+
+/** The page after this one, or undefined when this page reaches the total. */
+export const nextRolePage = (last: RolePage): number | undefined =>
+  last.page * last.pageSize < last.total ? last.page + 1 : undefined;
+
+/** Role pickers: pages of roles matching `search`, loaded one at a time. */
+export const useRolePickerPages = (search: string, enabled = true) =>
+  useInfiniteQuery({
+    queryKey: rolesKeys.picker(search),
+    queryFn: async ({ pageParam }) => (await loadRolesApi()).listRoles({ search, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: nextRolePage,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
 
 export const useRole = (id: string, enabled = true) =>
   useQuery({

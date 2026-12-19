@@ -11,10 +11,16 @@ import {
 } from './contract';
 import { createHttpAuditApi } from './http-audit-api';
 
-function client() {
+function client(headers: Record<string, string> = {}) {
   const request = vi.fn().mockResolvedValue({});
-  const requestText = vi.fn().mockResolvedValue('Time (UTC),Administrator\r\n');
-  return { http: { request, requestText } as unknown as HttpClient, request, requestText };
+  const requestTextDownload = vi
+    .fn()
+    .mockResolvedValue({ text: 'Time (UTC),Administrator\r\n', headers: new Headers(headers) });
+  return {
+    http: { request, requestTextDownload } as unknown as HttpClient,
+    request,
+    requestTextDownload,
+  };
 }
 
 describe('AUDIT_ENDPOINTS', () => {
@@ -73,17 +79,34 @@ describe('createHttpAuditApi', () => {
     });
   });
 
-  it('downloads the CSV as text', async () => {
-    const { http, requestText } = client();
-    const csv = await createHttpAuditApi(http).exportCsv({
+  it('downloads the CSV with the server file name and row counts', async () => {
+    const { http, requestTextDownload } = client({
+      'Content-Disposition': 'attachment; filename="audit-log.csv"',
+      'X-Total-Rows': '12500',
+      'X-Truncated': 'true',
+    });
+    const file = await createHttpAuditApi(http).exportCsv({
       ...NO_AUDIT_FILTERS,
       outcome: 'success',
     });
-    expect(csv).toContain('Time (UTC)');
-    expect(requestText).toHaveBeenCalledWith('admin/audit-logs/export?outcome=success', {
+    expect(file).toEqual({
+      csv: 'Time (UTC),Administrator\r\n',
+      fileName: 'audit-log.csv',
+      totalRows: 12500,
+      truncated: true,
+    });
+    expect(requestTextDownload).toHaveBeenCalledWith('admin/audit-logs/export?outcome=success', {
       authenticated: true,
       timeoutMs: 60_000,
     });
+  });
+});
+
+describe('exportCsv without export headers', () => {
+  it('leaves the name and total unknown and the file complete', async () => {
+    const { http } = client({ 'X-Total-Rows': 'lots' });
+    const file = await createHttpAuditApi(http).exportCsv(NO_AUDIT_FILTERS);
+    expect(file).toMatchObject({ fileName: null, totalRows: null, truncated: false });
   });
 });
 

@@ -8,12 +8,11 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { notify } from '@/components/ui/toast';
 import { notifyRequestFailure } from '@/features/authentication/lib/feedback';
-import { SelectField } from '@/features/examination-management/components/shared/controls';
 import {
   DialogFrame,
   EffectList,
 } from '@/features/examination-management/components/shared/dialogs';
-import { useAllRoles } from '@/features/role-management/api/queries';
+import { RolePicker } from '@/features/role-management/components/role-picker';
 
 import { STAFF_EMAIL_DOMAIN, TEAM_LIMITS, type TeamChallenge } from '../../api/contract';
 import { useInviteAdministrator } from '../../api/queries';
@@ -45,7 +44,6 @@ export function checkInvite(values: Values): Errors {
  * inviter. The invited person gets a link to set their password (it lasts 72 hours).
  */
 export function InviteDialog({ onClose }: { onClose: () => void }) {
-  const roles = useAllRoles();
   const invite = useInviteAdministrator();
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -116,10 +114,6 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
   }
 
   const isPending = invite.isPending;
-  const roleOptions = (roles.data?.items ?? []).map((role) => ({
-    value: role.id,
-    label: role.name,
-  }));
   return (
     <DialogFrame
       open
@@ -173,15 +167,13 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
         disabled={isPending}
         autoComplete="off"
       />
-      <SelectField
+      <RolePicker
         label="Role"
-        options={roleOptions}
         value={values.roleId}
-        onChange={set('roleId')}
-        placeholder={roles.isPending ? 'Loading roles…' : 'Choose a role'}
+        onChange={(role) => set('roleId')(role.id)}
         error={errors.roleId}
         helper="You can only give a role whose permissions you have yourself."
-        disabled={isPending || roles.isPending}
+        disabled={isPending}
       />
       <EffectList
         title="What happens next"

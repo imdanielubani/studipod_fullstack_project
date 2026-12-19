@@ -102,6 +102,29 @@ function linkAbortSignals(timeoutMs: number, external?: AbortSignal) {
   };
 }
 
+/** A text download with the response headers (file name, row counts and similar). */
+export type TextDownload = { text: string; headers: Headers };
+
+/**
+ * The file name from a Content-Disposition header (`filename*=UTF-8''…` wins over
+ * `filename="…"`), without any folder part. Null when there is none.
+ */
+export function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header)?.[1];
+  let name: string | undefined;
+  if (encoded) {
+    try {
+      name = decodeURIComponent(encoded.trim());
+    } catch {
+      name = undefined;
+    }
+  }
+  name ??= /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(header)?.slice(1).find(Boolean);
+  const base = name?.trim().split(/[\\/]/).pop()?.trim();
+  return base ? base : null;
+}
+
 export type HttpClient = {
   request<TSchema extends z.ZodType | undefined = undefined>(
     path: string,
@@ -109,6 +132,11 @@ export type HttpClient = {
   ): Promise<ResponseData<TSchema>>;
   /** A plain-text response (for example a CSV export); errors still map to ApiError. */
   requestText(path: string, options?: Omit<RequestOptions<undefined>, 'schema'>): Promise<string>;
+  /** Like requestText, plus the response headers (for example Content-Disposition). */
+  requestTextDownload(
+    path: string,
+    options?: Omit<RequestOptions<undefined>, 'schema'>,
+  ): Promise<TextDownload>;
   /** Raw bytes (for example a private screenshot shown through an object URL). */
   requestBlob(path: string, options?: Omit<RequestOptions<undefined>, 'schema'>): Promise<Blob>;
 };
@@ -208,16 +236,23 @@ export function createHttpClient(baseUrl: string): HttpClient {
     return parsed.data.data as ResponseData<TSchema>;
   }
 
-  async function requestText(
+  async function requestTextDownload(
     path: string,
     options: Omit<RequestOptions<undefined>, 'schema'> = {},
-  ): Promise<string> {
+  ): Promise<TextDownload> {
     const { response, requestId } = await sendWithRefresh(path, {
       ...options,
       headers: { Accept: 'text/csv, text/plain', ...options.headers },
     });
     if (!response.ok) throw toApiError(response.status, await parseJson(response), requestId);
-    return response.text();
+    return { text: await response.text(), headers: response.headers };
+  }
+
+  async function requestText(
+    path: string,
+    options: Omit<RequestOptions<undefined>, 'schema'> = {},
+  ): Promise<string> {
+    return (await requestTextDownload(path, options)).text;
   }
 
   async function requestBlob(
@@ -232,5 +267,5 @@ export function createHttpClient(baseUrl: string): HttpClient {
     return response.blob();
   }
 
-  return { request, requestText, requestBlob };
+  return { request, requestText, requestTextDownload, requestBlob };
 }

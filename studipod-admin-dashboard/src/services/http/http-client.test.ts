@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { ApiError } from './api-error';
-import { createHttpClient, registerAuthBridge } from './http-client';
+import { createHttpClient, fileNameFromDisposition, registerAuthBridge } from './http-client';
 
 const BASE_URL = 'https://api.example.test/api/v1/';
 
@@ -183,6 +183,51 @@ describe('createHttpClient', () => {
       status: 403,
       code: 'FORBIDDEN',
     });
+  });
+
+  it('returns text with the response headers for downloads and still maps errors', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('Time (UTC),Administrator\r\n', {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv',
+          'Content-Disposition': 'attachment; filename="audit-log.csv"',
+          'X-Total-Rows': '12000',
+          'X-Truncated': 'true',
+        },
+      }),
+    );
+    const http = createHttpClient(BASE_URL);
+
+    const file = await http.requestTextDownload('/admin/audit-logs/export');
+
+    expect(file.text).toBe('Time (UTC),Administrator\r\n');
+    expect(file.headers.get('X-Total-Rows')).toBe('12000');
+    expect(file.headers.get('X-Truncated')).toBe('true');
+    expect(fileNameFromDisposition(file.headers.get('Content-Disposition'))).toBe('audit-log.csv');
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Accept')).toBe('text/csv, text/plain');
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(429, { error: { code: 'RATE_LIMITED', message: 'Slow down.' } }),
+    );
+    await expect(http.requestTextDownload('/admin/audit-logs/export')).rejects.toMatchObject({
+      status: 429,
+      code: 'RATE_LIMITED',
+    });
+  });
+
+  it('reads the file name from Content-Disposition', () => {
+    expect(fileNameFromDisposition(null)).toBeNull();
+    expect(fileNameFromDisposition('attachment')).toBeNull();
+    expect(fileNameFromDisposition('attachment; filename=report.csv')).toBe('report.csv');
+    expect(fileNameFromDisposition('attachment; filename="../../etc/log.csv"')).toBe('log.csv');
+    expect(
+      fileNameFromDisposition(
+        `attachment; filename="plain.csv"; filename*=UTF-8''r%C3%A9sum%C3%A9.csv`,
+      ),
+    ).toBe('résumé.csv');
+    expect(fileNameFromDisposition(`attachment; filename*=UTF-8''%E0%A4%A`)).toBeNull();
   });
 
   it('returns raw bytes for a blob request and maps errors', async () => {

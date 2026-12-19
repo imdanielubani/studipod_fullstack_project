@@ -7,16 +7,13 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/toast';
 import { notifyRequestFailure } from '@/features/authentication/lib/feedback';
-import {
-  SelectField,
-  TextAreaField,
-} from '@/features/examination-management/components/shared/controls';
+import { TextAreaField } from '@/features/examination-management/components/shared/controls';
 import {
   DialogFrame,
   EffectList,
   type DialogTone,
 } from '@/features/examination-management/components/shared/dialogs';
-import { useAllRoles } from '@/features/role-management/api/queries';
+import { RolePicker } from '@/features/role-management/components/role-picker';
 
 import {
   TEAM_LIMITS,
@@ -134,7 +131,6 @@ export function AdministratorActionDialog({
 }) {
   const change = useChangeAdministrator();
   const isRoleChange = action === 'changeRole';
-  const roles = useAllRoles(isRoleChange);
   const currentRole = person.roles[0]?.id ?? '';
   const [roleId, setRoleId] = useState('');
   const [reason, setReason] = useState('');
@@ -188,10 +184,6 @@ export function AdministratorActionDialog({
   }
 
   const isPending = change.isPending;
-  const roleOptions = (roles.data?.items ?? []).map((role) => ({
-    value: role.id,
-    label: role.id === currentRole ? `${role.name} (current)` : role.name,
-  }));
   return (
     <DialogFrame
       open
@@ -218,15 +210,14 @@ export function AdministratorActionDialog({
       }
     >
       {isRoleChange ? (
-        <SelectField
+        <RolePicker
           label="New role"
-          options={roleOptions}
           value={roleId}
-          onChange={setRoleId}
-          placeholder={roles.isPending ? 'Loading roles…' : 'Choose a role'}
+          onChange={(role) => setRoleId(role.id)}
+          currentRoleId={currentRole}
           error={roleError}
           helper="You can only give a role whose permissions you have yourself."
-          disabled={isPending || roles.isPending}
+          disabled={isPending}
         />
       ) : null}
       <EffectList
