@@ -9,9 +9,11 @@ import { BlockOverlay } from './safety/block-overlay';
 import { DeletePostOverlay } from './safety/delete-post';
 import { PostMenuOverlay } from './safety/post-menu';
 import { ReportOverlay } from './safety/report-overlay';
+import { StoryCreateOverlay } from './stories/story-create';
+import { StoryViewerOverlay } from './stories/story-viewer';
 
 /**
- * Every Feed popup and sheet, mounted once by the Feed and profile layouts. Each overlay
+ * Every Feed popup and sheet (stories too), mounted once by the Feed and profile layouts. Each overlay
  * reads `useFeedUi` and shows itself when it is the open one, so any screen can open them.
  */
 export function FeedOverlayHost() {
@@ -26,6 +28,8 @@ export function FeedOverlayHost() {
       <DeletePostOverlay />
       <ReportOverlay />
       <BlockOverlay />
+      <StoryViewerOverlay />
+      <StoryCreateOverlay />
     </>
   );
 }

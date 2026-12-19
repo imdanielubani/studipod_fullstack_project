@@ -18,6 +18,8 @@ import {
 import { useFeedStore } from '@/features/feed/lib/feed-store';
 import { isFresh } from '@/features/feed/lib/expiry';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
+import { useStoryUi } from '@/features/feed/lib/story-ui-store';
+import { resetStoriesApi } from '@/features/feed/api/stories';
 import { FEED_POSTS, MY_POSTS } from '@/features/feed/lib/sample-feed';
 import { kindOf, matchesFilter } from '@/features/notifications/lib/notification-kinds';
 import { messages } from '@/i18n/messages';
@@ -64,6 +66,8 @@ function renderHome(preview?: Parameters<typeof FeedHome>[0]['preview']) {
 beforeEach(() => {
   useFeedStore.setState(INITIAL_FEED, true);
   useFeedUi.setState({ overlay: null });
+  useStoryUi.setState({ overlay: null });
+  resetStoriesApi();
   notifyInfo.mockClear();
 });
 
@@ -126,10 +130,10 @@ describe('feed order', () => {
 });
 
 describe('Feed home', () => {
-  it('shows the title, reels, composer, posts and suggestions', () => {
+  it('shows the title, stories, composer, posts and suggestions', () => {
     renderHome();
     expect(screen.getByRole('heading', { level: 1, name: 'Feed' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Partner reels' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Stories' })).toBeTruthy();
     expect(screen.getByTestId('suggestions-rail')).toBeTruthy();
     expect(screen.getByTestId('suggestions-strip')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Create a post for/ }));
@@ -157,7 +161,7 @@ describe('Feed home', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.States.tryAgain }));
     expect(screen.getByRole('status')).toBeTruthy();
     act(() => vi.advanceTimersByTime(1000));
-    expect(screen.getByRole('heading', { name: 'Partner reels' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Stories' })).toBeTruthy();
   });
 
   it.each([
@@ -168,7 +172,7 @@ describe('Feed home', () => {
   ] as const)('shows the %s empty state', (preview, action) => {
     renderHome(preview);
     expect(screen.getByText(action)).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Partner reels' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Stories' })).toBeNull();
   });
 
   it('keeps the composer above an empty Feed column and opens it from Write the first post', () => {
@@ -229,29 +233,13 @@ describe('Feed home', () => {
     expect(saved.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('shows the reel you shared as your card in Partner reels', () => {
-    const reel = {
-      ...MY_POSTS[0]!,
-      id: 'reel-new',
-      ago: 'Just now',
-      postedAt: new Date().toISOString(),
-      media: [
-        {
-          id: 'reel-new-video',
-          kind: 'video' as const,
-          poster: '/p.jpg',
-          alt: '',
-          duration: '0:12',
-          isReel: true,
-        },
-      ],
-    };
-    act(() => useFeedStore.getState().addPost(reel));
+  it("opens New story from Your story and a partner's stories from their circle", async () => {
     renderHome();
-    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Home.reels.watchYours }));
-    expect(useFeedUi.getState().overlay).toMatchObject({ kind: 'viewer', postId: 'reel-new' });
-    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Home.reels.addAnother }));
-    expect(useFeedUi.getState().overlay).toEqual({ kind: 'composer', mode: 'reel' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Watch Chidi Okafor’s story, new' }));
+    expect(useStoryUi.getState().overlay).toMatchObject({ kind: 'viewer' });
+    act(() => useStoryUi.getState().close());
+    fireEvent.click(screen.getByRole('button', { name: messages.Feed.Stories.tray.addStory }));
+    expect(useStoryUi.getState().overlay).toEqual({ kind: 'create' });
   });
 });
 

@@ -2,17 +2,6 @@
   "Home": {
     "search": "Search the Feed",
     "back": "Back to home",
-    "reels": {
-      "title": "Partner reels",
-      "description": "Short videos from your study partners. A blue outline means something new. Tap a card to watch, then swipe to the next partner.",
-      "yourReel": "Your reel",
-      "yourReelLabel": "Create your reel",
-      "watchYours": "Watch your reel",
-      "addAnother": "Create another reel",
-      "watch": "Watch {name}’s reels",
-      "watchNew": "Watch {name}’s reels, new",
-      "listLabel": "Reels from your study partners"
-    },
     "composer": {
       "placeholder": "Share a photo or video with {exam} candidates",
       "placeholderShort": "Share something with {exam}",

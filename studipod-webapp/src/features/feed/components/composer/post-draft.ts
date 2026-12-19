@@ -44,6 +44,7 @@ export type PostDraftAction =
   | { type: 'ratio'; id: string; ratio: number }
   | { type: 'video'; id: string; poster: string | null; duration: string }
   | { type: 'tick'; step: number }
+  | { type: 'preparing'; id: string; progress: number }
   | { type: 'fail'; id: string }
   | { type: 'progress'; id: string; progress: number }
   | { type: 'sent'; id: string }
@@ -132,15 +133,25 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
         media: update(draft.media, action.id, (item) => ({
           ...item,
           status: 'failed',
+          isPreparing: false,
           isFinishing: false,
         })),
+      };
+    case 'preparing':
+      return {
+        ...draft,
+        media: update(draft.media, action.id, (item) =>
+          item.status === 'uploading'
+            ? { ...item, progress: action.progress, isPreparing: true, isFinishing: false }
+            : item,
+        ),
       };
     case 'progress':
       return {
         ...draft,
         media: update(draft.media, action.id, (item) =>
           item.status === 'uploading'
-            ? { ...item, progress: action.progress, isFinishing: false }
+            ? { ...item, progress: action.progress, isPreparing: false, isFinishing: false }
             : item,
         ),
       };
@@ -148,7 +159,9 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
       return {
         ...draft,
         media: update(draft.media, action.id, (item) =>
-          item.status === 'uploading' ? { ...item, progress: 100, isFinishing: true } : item,
+          item.status === 'uploading'
+            ? { ...item, progress: 100, isPreparing: false, isFinishing: true }
+            : item,
         ),
       };
     case 'uploaded':
@@ -158,6 +171,7 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
           ...item,
           status: 'ready',
           progress: 100,
+          isPreparing: false,
           isFinishing: false,
           uploadId: action.uploadId,
         })),
@@ -168,6 +182,7 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
         media: update(draft.media, action.id, (item) => ({
           ...item,
           status: 'tooBig',
+          isPreparing: false,
           isFinishing: false,
         })),
       };
@@ -178,6 +193,7 @@ export function postDraftReducer(draft: PostDraft, action: PostDraftAction): Pos
           ...item,
           status: 'uploading',
           progress: 0,
+          isPreparing: false,
           isFinishing: false,
         })),
       };

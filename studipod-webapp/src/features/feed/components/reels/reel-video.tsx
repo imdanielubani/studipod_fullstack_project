@@ -9,6 +9,7 @@ import { cn } from '@/lib/utilities/cn';
 import { useFeedStore } from '../../lib/feed-store';
 import type { FeedReel } from '../../lib/types';
 import { hasReachedEnd, isOutsideWindow, playbackRatio, trimWindow } from './reel-playback';
+import { useStableVideoSrc } from './stable-video-src';
 
 /** Whether a reel plays as a real video (and the state its player reports back). */
 export type ReelVideo = {
@@ -73,6 +74,7 @@ function ReelVideoPlayer({
   onStarted,
 }: ReelPlayback & { reel: FeedReel; video: ReelVideo }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const { src, retryWithLatest } = useStableVideoSrc(reel.src);
   const isMuted = useFeedStore((state) => state.isMuted);
   const setMuted = useFeedStore((state) => state.setMuted);
   const callbacks = useRef({ onEnd, onStarted });
@@ -131,7 +133,7 @@ function ReelVideoPlayer({
   return (
     <video
       ref={videoRef}
-      src={reel.src}
+      src={src}
       poster={reel.poster || undefined}
       muted={isMuted}
       playsInline
@@ -165,6 +167,8 @@ function ReelVideoPlayer({
       onStalled={() => setIsBuffering(true)}
       onCanPlay={() => setIsBuffering(false)}
       onError={() => {
+        // An expired link: carry on with the newest one before giving up on the file.
+        if (retryWithLatest()) return;
         setIsBuffering(false);
         onFailed(reel.src ?? '');
       }}

@@ -73,10 +73,11 @@ function useLiveUploads(
         kind: item.kind,
         src: item.src,
         signal: controller.signal,
+        onPreparing: (progress) => dispatch({ type: 'preparing', id: item.id, progress }),
         onProgress: (progress) => dispatch({ type: 'progress', id: item.id, progress }),
         onSent: () => dispatch({ type: 'sent', id: item.id }),
       })
-        .then((uploadId) => dispatch({ type: 'uploaded', id: item.id, uploadId }))
+        .then((uploaded) => dispatch({ type: 'uploaded', id: item.id, uploadId: uploaded.id }))
         .catch((error: unknown) => {
           if (isAbort(error) || controller.signal.aborted) return;
           dispatch(

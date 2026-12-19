@@ -7,7 +7,9 @@ import { ShellIcon } from '@/components/ui/icon';
 import { cn } from '@/lib/utilities/cn';
 
 import { FeedAvatar } from '../feed-avatar';
+import { ProfileStoryRing } from '../stories/profile-story-ring';
 import { partnerReelsHref } from '../../lib/feed-routes';
+import { useStoryRing } from '../../hooks/use-story-queries';
 import { useFeedStore } from '../../lib/feed-store';
 import type { FeedPerson } from '../../lib/types';
 import { BlockToggle, PersonActions } from './person-actions';
@@ -38,6 +40,7 @@ function PersonAvatar({
   const t = useTranslations('Feed.PersonProfile');
   const seenReels = useFeedStore((state) => state.seenReels);
   const isNew = live ? live.hasNewReel : hasNewReel(person.id, seenReels);
+  const { hasStories } = useStoryRing(person.id, person.relationship);
   const avatar = (
     <span
       className={cn(
@@ -51,6 +54,16 @@ function PersonAvatar({
       </span>
     </span>
   );
+  if (hasStories) {
+    // Stories take the ring: it plays them (reels stay on the Reels tab of the profile).
+    return (
+      <ProfileStoryRing person={person} className={className}>
+        <span className="grid size-full place-items-center rounded-full bg-surface p-[3px]">
+          <FeedAvatar person={person} size={128} className={cn('size-full', textClassName)} />
+        </span>
+      </ProfileStoryRing>
+    );
+  }
   if (!isNew) return avatar;
   return (
     <Link

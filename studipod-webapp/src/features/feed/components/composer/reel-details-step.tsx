@@ -23,6 +23,8 @@ type ReelDetailsStepProps = {
   stills: readonly CoverStill[];
   frames: readonly string[] | null;
   isSharing: boolean;
+  /** 0 to 100 while the video is made smaller on this device (with the API); null otherwise. */
+  prepareProgress?: number | null;
   /** 0 to 100 while the video uploads (with the API); null otherwise. */
   uploadProgress?: number | null;
   /** The video is sent; the server is checking it and the reel is being shared. */
@@ -51,6 +53,7 @@ const ROW =
  */
 export function ReelDetailsStep(props: ReelDetailsStepProps) {
   const { draft, titleId, stills, frames, isSharing, uploadProgress = null } = props;
+  const prepareProgress = props.prepareProgress ?? null;
   const t = useTranslations('Feed.ReelComposer');
   const captionId = useId();
   const footerId = useId();
@@ -91,9 +94,26 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
         />
       </header>
 
-      {uploadProgress !== null && props.isUploadFinishing ? <FinishingProgress /> : null}
-      {uploadProgress !== null && !props.isUploadFinishing ? (
-        <UploadProgress percent={uploadProgress} onCancel={props.onCancel} />
+      {prepareProgress !== null ? (
+        <UploadProgress
+          key="preparing"
+          percent={prepareProgress}
+          text={t('preparing', { percent: prepareProgress })}
+          label={t('preparingLabel')}
+          onCancel={props.onCancel}
+        />
+      ) : null}
+      {prepareProgress === null && uploadProgress !== null && props.isUploadFinishing ? (
+        <FinishingProgress />
+      ) : null}
+      {prepareProgress === null && uploadProgress !== null && !props.isUploadFinishing ? (
+        <UploadProgress
+          key="uploading"
+          percent={uploadProgress}
+          text={t('uploading', { percent: uploadProgress })}
+          label={t('uploadingLabel')}
+          onCancel={props.onCancel}
+        />
       ) : null}
       <div className="grid gap-6 px-6 max-md:grid-cols-[108px_1fr] max-md:gap-3 max-md:px-4 max-md:pt-2 md:grid-cols-[300px_1fr]">
         <div className="flex flex-col gap-3">
@@ -193,10 +213,6 @@ export function ReelDetailsStep(props: ReelDetailsStepProps) {
   );
 }
 
-/**
- * The video on its way: "Uploading your reel 45%" with a bar that fills. Phones (no Cancel
- * in a footer) get Cancel upload beside it.
- */
 /** After 100%: the server checks the video and shares the reel; no percentage to show. */
 function FinishingProgress() {
   const t = useTranslations('Feed.ReelComposer');
@@ -214,13 +230,28 @@ function FinishingProgress() {
   );
 }
 
-function UploadProgress({ percent, onCancel }: { percent: number; onCancel?: () => void }) {
+/**
+ * The video on its way: "Preparing your video 30%" while it is made smaller on this device,
+ * then "Uploading your reel 45%", each with a bar that fills. Each phase slides in. Phones
+ * (no Cancel in a footer) get Cancel upload beside it.
+ */
+function UploadProgress({
+  percent,
+  text,
+  label,
+  onCancel,
+}: {
+  percent: number;
+  text: string;
+  label: string;
+  onCancel?: () => void;
+}) {
   const t = useTranslations('Feed.ReelComposer');
   return (
-    <div className="flex flex-col gap-1.5 px-6 pb-4 max-md:px-4 max-md:pt-2">
+    <div className="flex animate-enter flex-col gap-1.5 px-6 pb-4 max-md:px-4 max-md:pt-2">
       <div className="flex items-center gap-3">
         <p aria-live="polite" className="flex-1 text-body-sm text-fg-secondary tabular-nums">
-          {t('uploading', { percent })}
+          {text}
         </p>
         {onCancel ? (
           <button
@@ -234,7 +265,7 @@ function UploadProgress({ percent, onCancel }: { percent: number; onCancel?: () 
       </div>
       <span
         role="progressbar"
-        aria-label={t('uploadingLabel')}
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}

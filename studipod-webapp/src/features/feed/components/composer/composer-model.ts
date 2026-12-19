@@ -51,6 +51,8 @@ export type DraftMedia = {
   progress: number;
   /** Uploading, with every byte sent: the server is checking and saving it ("Finishing"). */
   isFinishing?: boolean;
+  /** Uploading, but a video is still being made smaller on this device ("Preparing"). */
+  isPreparing?: boolean;
   /** Made with `URL.createObjectURL`, so it must be revoked when no longer shown. */
   isObjectUrl: boolean;
   /** Natural width / height, once known (for "Original"). */

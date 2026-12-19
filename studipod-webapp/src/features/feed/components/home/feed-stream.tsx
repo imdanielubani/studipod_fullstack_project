@@ -17,9 +17,9 @@ import { NEW_POSTS, sharedThisVisit, visibleFeedPosts } from './feed-home-sample
 import { FeedPostSlot } from './feed-post-slot';
 import type { FeedPreview } from './feed-preview';
 import { NewPostsPill } from './new-posts-pill';
-import { PartnerReels } from './partner-reels';
 import { PostingPausedNotice, VerifyEmailNotice } from './posting-notices';
 import { scrollFeedToTop } from './scroll';
+import { StoriesTray } from '../stories/stories-tray';
 
 /** The sample posts for a preview: Chidi's shows as edited under "3 new posts". */
 function samplePosts(view: FeedPreview): readonly FeedPost[] {
@@ -68,7 +68,7 @@ type FeedStreamProps = {
 };
 
 /**
- * The Feed itself (design "Feed, Home"): Partner reels, any notice about posting, the
+ * The Feed itself (design "Feed, Home"): Stories, any notice about posting, the
  * composer, then the posts (yours from this visit first), with Suggested for you after the
  * first post on tablet and phone, and "Loading more" then "You’ve seen everything" at the end.
  */
@@ -130,7 +130,7 @@ export function FeedStream({ view, posting, onPostingBlocked, onBackToTop }: Fee
           }}
         />
       ) : null}
-      <PartnerReels
+      <StoriesTray
         isPostingBlocked={onPostingBlocked !== null}
         onPostingBlocked={() => onPostingBlocked?.()}
       />

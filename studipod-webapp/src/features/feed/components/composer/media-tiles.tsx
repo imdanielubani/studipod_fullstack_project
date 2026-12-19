@@ -113,6 +113,8 @@ export function MediaTile({
   if (item.status === 'uploading') label = t('uploading', { kind: item.kind, index: number });
   if (item.status === 'uploading' && item.isFinishing)
     label = t('finishingTile', { kind: item.kind, index: number });
+  if (item.status === 'uploading' && item.isPreparing && !item.isFinishing)
+    label = t('preparingTile', { index: number });
 
   const onDragOver = (event: DragEvent) => {
     if (!Array.from(event.dataTransfer.types).includes(TILE_DRAG_TYPE)) return;
@@ -149,13 +151,7 @@ export function MediaTile({
       >
         <MediaThumb item={item} onRatio={item.ratio ? undefined : onRatio} />
         {item.kind === 'video' ? <DurationBadge duration={item.duration} /> : null}
-        {item.status === 'uploading' ? (
-          item.isFinishing ? (
-            <FinishingOverlay label={t('finishing')} />
-          ) : (
-            <UploadOverlay progress={item.progress} />
-          )
-        ) : null}
+        {item.status === 'uploading' ? <UploadState item={item} /> : null}
         {item.status === 'failed' ? (
           <span className="absolute inset-0 grid place-items-center bg-black/55 text-white">
             <span className="flex flex-col items-center gap-1 text-caption font-medium">
@@ -185,6 +181,16 @@ export function MediaTile({
   );
 }
 
+/** Preparing (made smaller on this device), uploading with its percentage, or finishing. */
+function UploadState({ item }: { item: DraftMedia }) {
+  const t = useTranslations('Feed.Composer.media');
+  if (item.isFinishing) return <FinishingOverlay label={t('finishing')} />;
+  if (item.isPreparing) {
+    return <UploadOverlay key="preparing" progress={item.progress} label={t('preparing')} />;
+  }
+  return <UploadOverlay key="uploading" progress={item.progress} />;
+}
+
 /** Sent, and the server is checking and saving it: no percentage, a moving bar. */
 function FinishingOverlay({ label }: { label: string }) {
   return (
@@ -197,10 +203,16 @@ function FinishingOverlay({ label }: { label: string }) {
   );
 }
 
-function UploadOverlay({ progress }: { progress: number }) {
+/** A percentage and a bar that fills; with `label`, the phase it is in ("Preparing…"). */
+function UploadOverlay({ progress, label }: { progress: number; label?: string }) {
   return (
     <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 px-3 text-white">
-      <span className="text-body-sm font-semibold tabular-nums">{progress}%</span>
+      {label ? (
+        <span aria-live="polite" className="animate-enter text-body-sm font-semibold">
+          {label}
+        </span>
+      ) : null}
+      <span className="animate-enter text-body-sm font-semibold tabular-nums">{progress}%</span>
       <span
         role="progressbar"
         aria-valuemin={0}

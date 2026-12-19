@@ -1,0 +1,100 @@
+{
+  "Stories": {
+    "tray": {
+      "title": "Stories",
+      "description": "Photos and short videos from your study partners. They go after 24 hours. A blue ring means something new.",
+      "listLabel": "Stories from your study partners",
+      "yourStory": "Your story",
+      "addStory": "Add to your story",
+      "watchYours": "Watch your story",
+      "watch": "Watch {name}’s story",
+      "watchNew": "Watch {name}’s story, new",
+      "empty": "When your study partners share a story, it shows here.",
+      "loadError": "Stories didn’t load.",
+      "tryAgain": "Try again"
+    },
+    "viewer": {
+      "label": "Stories",
+      "close": "Close",
+      "previous": "Previous story",
+      "next": "Next story",
+      "pause": "Pause",
+      "play": "Play",
+      "soundOn": "Turn sound on",
+      "soundOff": "Turn sound off",
+      "progress": "Story {current} of {total}",
+      "yours": "Your story",
+      "leftHours": "{count, plural, one {# hour left} other {# hours left}}",
+      "leftMinutes": "{count, plural, one {# minute left} other {# minutes left}}",
+      "seenBy": "{count, plural, =0 {No views yet} one {Seen by # partner} other {Seen by # partners}}",
+      "delete": "Delete story",
+      "report": "Report story",
+      "reply": "Message {name}",
+      "loading": "Loading stories",
+      "goneTitle": "This story is gone",
+      "goneBody": "It may have been deleted, or its 24 hours are up.",
+      "errorTitle": "This story didn’t load",
+      "errorBody": "Check your connection and try again.",
+      "tryAgain": "Try again",
+      "backToFeed": "Close"
+    },
+    "viewers": {
+      "title": "Seen by",
+      "body": "Only you can see who opened your story.",
+      "empty": "No partners have seen it yet.",
+      "more": "Show more",
+      "close": "Close",
+      "error": "We couldn’t load who saw it.",
+      "tryAgain": "Try again"
+    },
+    "deleteDialog": {
+      "title": "Delete this story?",
+      "body": "It goes from your profile and your partners’ Feed at once. You can’t undo this.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "report": {
+      "title": "Report this story",
+      "body": "{name} won’t know who reported it. A moderator reviews every report.",
+      "detailsPlaceholder": "For example, what the story shows"
+    },
+    "create": {
+      "title": "New story",
+      "body": "A photo, or a video up to 60 seconds. Only your study partners see it, for 24 hours.",
+      "choose": "Choose a photo or video",
+      "change": "Choose another",
+      "textLabel": "Words on your story (optional)",
+      "textPlaceholder": "Add a few words",
+      "share": "Share story",
+      "cancel": "Cancel",
+      "close": "Close",
+      "preview": "Your story preview",
+      "preparing": "Getting your video ready, {percent}%",
+      "uploading": "Uploading, {percent}%",
+      "saving": "Almost done",
+      "failed": "Your story didn’t upload.",
+      "retry": "Retry",
+      "tooBig": "This file is too big. Choose one up to 50 MB.",
+      "videoTooLong": "Videos in a story can be up to 60 seconds. Choose a shorter one.",
+      "wrongType": "Choose a photo or a video.",
+      "tooMany": "You’ve shared as many stories as you can today. Try again tomorrow.",
+      "cantPost": "You can’t share stories right now."
+    },
+    "toasts": {
+      "shared": "Story shared",
+      "sharedBody": "Your study partners can see it for 24 hours.",
+      "deleted": "Story deleted",
+      "deleteFailed": "We couldn’t delete your story. Try again.",
+      "reported": "Thanks for telling us. A moderator will review {name}’s story.",
+      "reportedShort": "A moderator will review it.",
+      "reportGone": "This story is gone.",
+      "reportOwn": "You can’t report your own story.",
+      "reportFailed": "Your report didn’t send. Try again."
+    },
+    "profile": {
+      "ring": "View {name}’s story",
+      "ringNew": "View {name}’s story, new",
+      "ringYours": "View your story"
+    }
+  }
+}

@@ -98,6 +98,8 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
   const [isCoverOpen, setIsCoverOpen] = useState(false);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  /** 0 to 100 while the video is made smaller on this device, before it uploads. */
+  const [prepareProgress, setPrepareProgress] = useState<number | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   /** The video is sent; the server is checking it and the reel is being shared. */
   const [isUploadFinishing, setIsUploadFinishing] = useState(false);
@@ -198,36 +200,52 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
     const controller = new AbortController();
     upload.current = controller;
     setUploadProgress(0);
+    setPrepareProgress(null);
     setIsUploadFinishing(false);
+    // The trim when Share was pressed: a converted video holds only this part.
+    const range = { start: draft.start, end: draft.end };
     try {
       const cover = stills[draft.coverIndex]?.src ?? '';
       const poster = cover.startsWith('data:') ? (dataUrlToBlob(cover) ?? undefined) : undefined;
-      const uploadId = await uploadFile({
+      const uploaded = await uploadFile({
         file,
         kind: 'video',
         src,
         ...(poster ? { poster } : {}),
+        trim: range,
         signal: controller.signal,
+        onPreparing: (percent) => {
+          if (!controller.signal.aborted) setPrepareProgress(percent);
+        },
         onProgress: (percent) => {
           if (controller.signal.aborted) return;
+          setPrepareProgress(null);
           setIsUploadFinishing(false);
           setUploadProgress(percent);
         },
         onSent: () => {
-          if (!controller.signal.aborted) setIsUploadFinishing(true);
+          if (controller.signal.aborted) return;
+          setPrepareProgress(null);
+          setIsUploadFinishing(true);
         },
       });
       // Cancelled just as it finished: the reel is not shared.
       if (controller.signal.aborted) return;
       if (upload.current === controller) upload.current = null;
+      setPrepareProgress(null);
       setUploadProgress(100);
       setIsUploadFinishing(true);
-      const post = await shareReel(draft, uploadId, myExams);
+      // A converted reel is only the trimmed part: it plays from its start to its end.
+      const sent = uploaded.isTrimmed
+        ? { ...draft, start: 0, end: range.end - range.start }
+        : { ...draft, ...range };
+      const post = await shareReel(sent, uploaded.id, myExams);
       useFeedStore.getState().addPost(post);
       announce(post.id);
       refreshFeed();
       setIsSharing(false);
       setUploadProgress(null);
+      setPrepareProgress(null);
       setIsUploadFinishing(false);
       onClose();
     } catch (error: unknown) {
@@ -235,6 +253,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
       if (isAbort(error) || controller.signal.aborted) return;
       setIsSharing(false);
       setUploadProgress(null);
+      setPrepareProgress(null);
       setIsUploadFinishing(false);
       failed(
         isApiError(error) && error.status >= 400 && error.status < 500
@@ -286,6 +305,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
     controller.abort();
     setIsSharing(false);
     setUploadProgress(null);
+    setPrepareProgress(null);
     setIsUploadFinishing(false);
     const src = draft.video?.isObjectUrl ? draft.video.src : null;
     if (src) {
@@ -345,6 +365,7 @@ export function ReelComposer({ open, preview, onClose, onClosed }: ReelComposerP
           stills={stills}
           frames={frames}
           isSharing={isSharing}
+          prepareProgress={prepareProgress}
           uploadProgress={uploadProgress}
           isUploadFinishing={isUploadFinishing}
           onBack={() => setStep(isTabletUp ? 'choose' : 'edit')}

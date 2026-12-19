@@ -11,6 +11,7 @@ import {
   type ConnectionList,
 } from '@/features/feed/components/profile/profile-stats';
 import { useFeedUi } from '@/features/feed/lib/feed-ui-store';
+import { ProfileStoryRing } from '@/features/feed/components/stories/profile-story-ring';
 import { ME_ID } from '@/features/feed/lib/sample-feed';
 import { EDIT_FROM_PROFILE_HREF } from '@/features/settings/hooks/use-return-to-profile';
 import { cn } from '@/lib/utilities/cn';
@@ -28,8 +29,22 @@ const BUTTON = cn(
 /** Phones: 34px high with 12px labels (design "Mobile / Account — Your profile"). */
 const PHONE_BUTTON = 'h-[34px] px-3 text-caption font-medium';
 
-/** The photo, or the initials on brand blue, inside a thin white and grey ring. */
+/**
+ * The photo, or the initials on brand blue, inside a thin white and grey ring. With stories
+ * the ring turns brand blue (grey once you've watched them all) and plays them.
+ */
 function ProfileAvatar({ profile, className }: { profile: OwnProfile; className: string }) {
+  return (
+    <ProfileStoryRing
+      person={{ id: ME_ID, name: profile.name, relationship: 'you' }}
+      className={className}
+    >
+      <ProfilePhoto profile={profile} className={className} />
+    </ProfileStoryRing>
+  );
+}
+
+function ProfilePhoto({ profile, className }: { profile: OwnProfile; className: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const hasPhoto = profile.photoUrl !== null && profile.photoUrl !== failedUrl;
   return (

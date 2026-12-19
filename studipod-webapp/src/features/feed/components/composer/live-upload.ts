@@ -2,6 +2,7 @@ import { getFeedApi, FEED_ERROR_CODES } from '../../api';
 import { isApiError } from '@/lib/api/api-error';
 
 import { shrinkPhoto, shrinkPoster } from '../../lib/photo-shrink';
+import { prepareVideo } from '../../lib/video-shrink';
 
 import type { DraftMediaStatus, MediaKind } from './composer-model';
 import { readVideo } from './video-frames';
@@ -9,8 +10,9 @@ import { readVideo } from './video-frames';
 /**
  * Real uploads for New post and New reel: each file goes on its own with its progress, so a
  * tile can show it and Retry can send it again. Photos and cover stills are made smaller on
- * this device first (lib/photo-shrink); videos go straight to storage when they can (see
- * api/direct-upload).
+ * this device first (lib/photo-shrink). Videos are prepared first (lib/video-shrink: made
+ * smaller and fast to start when the browser can), then go straight to storage when they can
+ * (see api/direct-upload).
  */
 
 /** A JPEG data URL (a still drawn on this device) as a file to send. */
@@ -39,6 +41,10 @@ export type UploadInput = {
   src: string;
   /** A cover already chosen (reels); otherwise a video sends its first frame. */
   poster?: Blob;
+  /** A reel's trim, in seconds: only that part is converted when the video is. */
+  trim?: { start: number; end: number };
+  /** 0 to 100 while a video is being prepared on this device, before it uploads. */
+  onPreparing?: (percent: number) => void;
   /** 0 to 100. */
   onProgress: (percent: number) => void;
   /** Every byte is sent; the server is checking and saving it. */
@@ -46,12 +52,30 @@ export type UploadInput = {
   signal: AbortSignal;
 };
 
+export type UploadedFile = {
+  /** The API's upload id. */
+  id: string;
+  /** The video sent holds only the trimmed part, so it plays from its start to its end. */
+  isTrimmed: boolean;
+};
+
+/** A video made smaller and fast to start, or the original (see lib/video-shrink). */
+async function preparedVideo(input: UploadInput) {
+  input.onPreparing?.(0);
+  return prepareVideo(input.file, {
+    signal: input.signal,
+    ...(input.trim ? { trim: input.trim } : {}),
+    onProgress: (fraction) => input.onPreparing?.(Math.min(99, Math.round(fraction * 100))),
+  });
+}
+
 /** Sends one file; resolves with the API's upload id. */
-export async function uploadFile(input: UploadInput): Promise<string> {
+export async function uploadFile(input: UploadInput): Promise<UploadedFile> {
   const still =
     input.kind === 'video' ? (input.poster ?? (await firstFrame(input.src))) : undefined;
   const poster = still ? await shrinkPoster(still) : undefined;
-  const file = input.kind === 'photo' ? await shrinkPhoto(input.file) : input.file;
+  const video = input.kind === 'video' ? await preparedVideo(input) : null;
+  const file = video ? video.file : await shrinkPhoto(input.file);
   if (input.signal.aborted) throw new DOMException('The upload was cancelled.', 'AbortError');
   const upload = await getFeedApi().upload(file, file.name, {
     signal: input.signal,
@@ -59,7 +83,7 @@ export async function uploadFile(input: UploadInput): Promise<string> {
     onProgress: (fraction) => input.onProgress(Math.min(99, Math.round(fraction * 100))),
     ...(input.onSent ? { onSent: input.onSent } : {}),
   });
-  return upload.id;
+  return { id: upload.id, isTrimmed: video?.isTrimmed ?? false };
 }
 
 /** What a failed upload shows: too big (413), or failed with Retry. */

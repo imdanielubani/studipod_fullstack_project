@@ -40,6 +40,8 @@
       "uploading": "Uploading {kind, select, photo {photo} other {video}} {index}",
       "finishing": "Finishing…",
       "finishingTile": "Finishing {kind, select, photo {photo} other {video}} {index}",
+      "preparing": "Preparing…",
+      "preparingTile": "Preparing video {index}",
       "retryShort": "Retry",
       "moved": "Moved to position {position} of {total}."
     },
@@ -169,6 +171,8 @@
     "share": "Share",
     "shareReel": "Share reel",
     "sharing": "Sharing",
+    "preparing": "Preparing your video {percent}%",
+    "preparingLabel": "Preparing your video",
     "uploading": "Uploading your reel {percent}%",
     "uploadingLabel": "Uploading your reel",
     "finishing": "Finishing your reel…",
@@ -184,9 +188,9 @@
     "chosen": "{name}, {duration}",
     "tips": {
       "fullTitle": "Full screen and vertical",
-      "fullBody": "Reels fill the whole screen, like a story. Film upright for the best result.",
-      "partnersTitle": "Shown in Partner reels",
-      "partnersBody": "Your reel appears at the top of the feed with a coloured ring until people watch it.",
+      "fullBody": "Reels fill the whole screen. Film upright for the best result.",
+      "partnersTitle": "Shown in the Feed and Reels",
+      "partnersBody": "Your reel appears in the Feed and in Reels for 24 hours, and stays on your profile.",
       "audienceTitle": "You choose who sees it",
       "audienceBody": "Everyone on StudiPod, your study partners, or candidates of the exams you pick."
     },
@@ -224,7 +228,7 @@
     "discardBody": "Your video and caption will be lost.",
     "keep": "Keep editing",
     "discard": "Discard",
-    "toastTitle": "Reel shared. Your partners will see it in Partner reels.",
+    "toastTitle": "Reel shared. It’s now in the Feed and in Reels.",
     "view": "View",
     "dismiss": "Dismiss"
   }
