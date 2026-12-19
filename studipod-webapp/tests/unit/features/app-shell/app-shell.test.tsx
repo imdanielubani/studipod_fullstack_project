@@ -94,8 +94,8 @@ describe('search', () => {
   it('finds results containing every word, grouped in section order', () => {
     const results = searchResults('pharm');
     expect(results.map((result) => result.section)).toEqual([
-      'partners',
-      'partners',
+      'people',
+      'people',
       'groups',
       'resources',
       'actions',

@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utilities/cn';
 import { raisesKeyboard } from '@/lib/utilities/focus';
 
-import { searchResults } from '../lib/search';
+import { useGlobalSearch } from '../lib/use-global-search';
 import { SearchResults } from './search-results';
 import { ShellIcon } from './shell-icon';
 
@@ -19,6 +19,8 @@ type SearchPaletteProps = {
 /**
  * Search palette (design "Desktop / Search open (⌘K)"): 640px, 96px from the top, over the
  * main column on a scrim. Arrow keys move through the results, Enter opens one, Esc closes.
+ * Results come from `useGlobalSearch`: the server's people, exams, groups, sessions and chats
+ * with the pages and help found on the device.
  *
  * Motion: it is opened often and from the keyboard, so it appears at once; only the scrim
  * fades (150ms) to soften the dimming.
@@ -32,7 +34,8 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const results = searchResults(query);
+  const search = useGlobalSearch(query);
+  const { results } = search;
   const active = results.find((result) => result.id === activeId) ?? results[0] ?? null;
 
   useEffect(() => {
@@ -129,7 +132,9 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
               <SearchResults
                 listId={listId}
                 results={results}
-                query={query}
+                query={search.query}
+                status={search.status}
+                onRetry={search.retry}
                 activeId={active?.id ?? null}
                 onHover={setActiveId}
                 onChoose={close}

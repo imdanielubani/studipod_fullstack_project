@@ -47,17 +47,22 @@
       "refreshing": "Refreshing…"
     },
     "Search": {
-      "placeholder": "Search partners, exams, groups",
+      "placeholder": "Search people, exams, groups and more",
       "shortcut": "⌘K",
       "dialogLabel": "Search",
       "inputLabel": "Search StudiPod",
       "resultsLabel": "Results",
       "escKey": "esc",
-      "noResults": "No results for “{query}”. Try a partner’s name, an exam or a group.",
+      "noResults": "No results for “{query}”. Try a name, an exam or a group.",
       "sections": {
-        "partners": "Partners",
+        "people": "People",
+        "exams": "Exams",
         "groups": "Groups",
+        "sessions": "Sessions",
+        "chats": "Chats",
         "resources": "Resources",
+        "pages": "Pages",
+        "help": "Help articles",
         "actions": "Actions"
       },
       "hints": {
@@ -65,7 +70,31 @@
         "open": "↵ to open",
         "close": "esc to close"
       },
-      "clear": "Clear search"
+      "clear": "Clear search",
+      "idleHint": "Search people, exams, study groups, your sessions and chats.",
+      "shortHint": "Type at least 2 characters.",
+      "loading": "Searching",
+      "error": "We couldn’t search people, groups and chats just now.",
+      "retry": "Try again",
+      "showMore": "Show more",
+      "showMoreError": "We couldn’t load more. Try again.",
+      "local": {
+        "profile": "Your profile",
+        "bookSession": "Book a study session",
+        "addAvailability": "Add availability"
+      },
+      "labels": {
+        "relation": {
+          "connected": "Study partner",
+          "requested": "Request sent",
+          "received": "Wants to connect"
+        },
+        "chat": {
+          "direct": "Chat",
+          "group": "Group chat"
+        },
+        "members": "{count, plural, one {# member} other {# members}}"
+      }
     },
     "Account": {
       "open": "Account menu for {name}",

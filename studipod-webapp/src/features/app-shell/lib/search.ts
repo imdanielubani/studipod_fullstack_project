@@ -4,39 +4,51 @@ import type { AvatarTone } from '../components/avatar';
 import type { ShellIconName } from '../components/shell-icon';
 import { SHELL_ROUTES } from './navigation';
 
-export type SearchSection = 'partners' | 'groups' | 'resources' | 'actions';
-export const SEARCH_SECTIONS: readonly SearchSection[] = [
-  'partners',
+/**
+ * Search sections in the order they show. People, exams, groups, sessions and chats come
+ * from the server; pages, help and actions are found on the device; resources exist only in
+ * the built-in examples.
+ */
+export const SEARCH_SECTIONS = [
+  'people',
+  'exams',
   'groups',
+  'sessions',
+  'chats',
   'resources',
+  'pages',
+  'help',
   'actions',
-];
+] as const;
+export type SearchSection = (typeof SEARCH_SECTIONS)[number];
 
 export type SearchResult = {
   id: string;
   section: SearchSection;
   label: string;
+  /** A muted detail after the label: their exam, the exam body, a session's subject. */
+  subtitle?: string;
   href: Route;
-  /** Partners show their photo (else initials); everything else an icon. */
+  /** People show their photo (else initials); everything else an icon. */
   avatar?: { initials: string; tone: AvatarTone; photoUrl?: string | null };
   icon?: ShellIconName;
 };
 
 /**
- * Example results from the design. Search has no API yet, so the palette and the phone
- * Search page filter these on the device until the search service exists.
+ * Example results for development and tests without an API: the pop-up and the Search page
+ * filter these on the device. With the API, people, groups and the rest come from the server.
  */
 export const SAMPLE_SEARCH_RESULTS: readonly SearchResult[] = [
   {
     id: 'p-sk',
-    section: 'partners',
+    section: 'people',
     label: 'Sarah Kelly · Pharmacology, Physiology',
     href: SHELL_ROUTES.partners,
     avatar: { initials: 'SK', tone: 'rose' },
   },
   {
     id: 'p-mt',
-    section: 'partners',
+    section: 'people',
     label: 'Maya Thompson · Pharmacology',
     href: SHELL_ROUTES.partners,
     avatar: { initials: 'MT', tone: 'green' },
@@ -71,15 +83,77 @@ export const SAMPLE_SEARCH_RESULTS: readonly SearchResult[] = [
   },
 ];
 
-/** Results whose label contains every word of the query (case-insensitive), in section order. */
+/** Lower case without accents, so "chloe" finds "Chloé". */
+export function normaliseSearch(text: string): string {
+  return text
+    .toLocaleLowerCase('en-GB')
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '');
+}
+
+/** The words of a search, normalised, each once. */
+export function searchWords(query: string): string[] {
+  return [...new Set(normaliseSearch(query).split(/\s+/).filter(Boolean))];
+}
+
+/** Every word of the query appears in the text (any case, accents ignored). */
+export function matchesSearch(text: string, query: string): boolean {
+  const words = searchWords(query);
+  const haystack = normaliseSearch(text);
+  return words.length > 0 && words.every((word) => haystack.includes(word));
+}
+
+/** Results in section order, keeping each section's own order. */
+export function inSectionOrder(results: readonly SearchResult[]): SearchResult[] {
+  return SEARCH_SECTIONS.flatMap((section) => results.filter((r) => r.section === section));
+}
+
+/** Results whose label (or detail) contains every word of the query, in section order. */
 export function searchResults(
   query: string,
   results: readonly SearchResult[] = SAMPLE_SEARCH_RESULTS,
 ): readonly SearchResult[] {
-  const words = query.trim().toLocaleLowerCase('en-GB').split(/\s+/).filter(Boolean);
-  const matches = results.filter((result) => {
-    const label = result.label.toLocaleLowerCase('en-GB');
-    return words.every((word) => label.includes(word));
+  if (searchWords(query).length === 0) return [];
+  return inSectionOrder(
+    results.filter((result) => matchesSearch(`${result.label} ${result.subtitle ?? ''}`, query)),
+  );
+}
+
+export type HighlightPart = { text: string; isMatch: boolean };
+
+/**
+ * The label cut into plain and matching parts, so what matched can stand out. Accents and
+ * case are ignored, as when searching.
+ */
+export function highlightParts(text: string, query: string): HighlightPart[] {
+  const words = searchWords(query);
+  if (words.length === 0 || text === '') return [{ text, isMatch: false }];
+  // Each original character's normalised form, so matches map back to the original text.
+  const chars = [...text];
+  let folded = '';
+  const owner: number[] = [];
+  chars.forEach((char, index) => {
+    const plain = normaliseSearch(char);
+    folded += plain;
+    for (let i = 0; i < plain.length; i += 1) owner.push(index);
   });
-  return SEARCH_SECTIONS.flatMap((section) => matches.filter((r) => r.section === section));
+  const marked = chars.map(() => false);
+  for (const word of words) {
+    let from = folded.indexOf(word);
+    while (from !== -1) {
+      for (let i = from; i < from + word.length; i += 1) {
+        const index = owner[i];
+        if (index !== undefined) marked[index] = true;
+      }
+      from = folded.indexOf(word, from + word.length);
+    }
+  }
+  const parts: HighlightPart[] = [];
+  chars.forEach((char, index) => {
+    const isMatch = marked[index] ?? false;
+    const last = parts.at(-1);
+    if (last && last.isMatch === isMatch) last.text += char;
+    else parts.push({ text: char, isMatch });
+  });
+  return parts;
 }

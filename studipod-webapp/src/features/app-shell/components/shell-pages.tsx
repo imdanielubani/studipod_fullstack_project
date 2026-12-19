@@ -3,24 +3,28 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { REMOTE_SEARCH_TYPES, type RemoteSearchType } from '../api/search-api';
+
 import { cn } from '@/lib/utilities/cn';
 import { focusWithoutKeyboard, keepFocus } from '@/lib/utilities/focus';
 
-import { searchResults } from '../lib/search';
-import { SearchResults } from './search-results';
+import type { SearchSection } from '../lib/search';
+import { PAGE_LIMIT, useGlobalSearch, useSearchSectionMore } from '../lib/use-global-search';
+import { SearchResults, SearchRow } from './search-results';
 import { ShellIcon } from './shell-icon';
 
 /**
  * Search page: the phone destination of the top-bar search (design "Mobile / Search"). The
  * field is focused on arrival (not on touch screens, where the keyboard waits for a tap on
- * it); results group by Partners, Groups, Resources and Actions.
+ * it); results group by People, Exams, Groups, Sessions, Chats, Pages, Help articles and
+ * Actions. Each server section with more results offers "Show more".
  */
 export function SearchPage() {
   const t = useTranslations('Shell.Search');
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [query, setQuery] = useState('');
-  const results = searchResults(query);
+  const search = useGlobalSearch(query, PAGE_LIMIT);
   useEffect(() => {
     focusWithoutKeyboard(inputRef.current);
   }, []);
@@ -70,11 +74,73 @@ export function SearchPage() {
       </div>
       <SearchResults
         listId={listId}
-        results={results}
-        query={query}
+        results={search.results}
+        query={search.query}
+        status={search.status}
+        onRetry={search.retry}
         onChoose={() => undefined}
+        renderSectionFooter={(section) => {
+          const cursor = isRemote(section) ? search.cursors[section] : undefined;
+          return cursor && isRemote(section) ? (
+            <SectionMore
+              key={`${search.query}-${cursor}`}
+              listId={listId}
+              query={search.query}
+              type={section}
+              cursor={cursor}
+            />
+          ) : null;
+        }}
         density="page"
       />
     </section>
+  );
+}
+
+const isRemote = (section: SearchSection): section is RemoteSearchType =>
+  (REMOTE_SEARCH_TYPES as readonly string[]).includes(section);
+
+type SectionMoreProps = {
+  listId: string;
+  query: string;
+  type: RemoteSearchType;
+  cursor: string;
+};
+
+/** "Show more" under a server section: the next results of that section only. */
+function SectionMore({ listId, query, type, cursor }: SectionMoreProps) {
+  const t = useTranslations('Shell.Search');
+  const [isAsked, setIsAsked] = useState(false);
+  const more = useSearchSectionMore(query, type, cursor, isAsked);
+  const canAsk = !isAsked || more.hasMore;
+  return (
+    <>
+      {more.results.map((result) => (
+        <SearchRow
+          key={result.id}
+          listId={listId}
+          result={result}
+          query={query}
+          onChoose={() => undefined}
+          density="page"
+        />
+      ))}
+      {more.isError ? (
+        <p role="alert" className="py-2 text-body-sm text-fg-secondary">
+          {t('showMoreError')}
+        </p>
+      ) : null}
+      {canAsk || more.isError ? (
+        <button
+          type="button"
+          disabled={more.isLoading}
+          aria-busy={more.isLoading}
+          onClick={() => (isAsked ? more.loadMore() : setIsAsked(true))}
+          className="min-h-11 cursor-pointer self-start rounded-md px-2 text-body-md font-medium text-link transition-transform duration-150 ease-out focus-visible:shadow-focus focus-visible:outline-none active:scale-[0.97] disabled:cursor-default disabled:text-fg-tertiary"
+        >
+          {t('showMore')}
+        </button>
+      ) : null}
+    </>
   );
 }
