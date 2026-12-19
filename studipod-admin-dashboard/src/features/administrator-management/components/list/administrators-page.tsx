@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { useDebouncedValue } from '@/features/email-settings/lib/hooks';
 import { Toolbar } from '@/features/examination-management/components/shared/catalogue-page';
 import {
-  FilterMenu,
   RowMenu,
   SearchField,
   SegmentedTabs,
@@ -21,7 +20,6 @@ import {
   ListSkeleton,
   Pagination,
 } from '@/features/examination-management/components/shared/data-list';
-import { useAllRoles } from '@/features/role-management/api/queries';
 import { ListError, ListState } from '@/features/user-management/components/list/list-states';
 import { cn } from '@/lib/utils';
 
@@ -39,9 +37,9 @@ import { useTeamPermissions } from '../../lib/permissions';
 import { ADMINS_CRUMB, NoTeamAccess, administratorHref } from '../team-ui';
 import { ADMINISTRATOR_COLUMNS } from './administrator-columns';
 import { InviteDialog } from './invite-dialog';
+import { RoleFilter, type RoleChoice } from './role-filter';
 
 const SEARCH_DELAY_MS = 300;
-const ANY = '';
 
 /** Platform › Admin users: everyone who can use the console, their roles and invitations. */
 export function AdministratorsPage() {
@@ -100,7 +98,9 @@ function AdministratorsList() {
   const [status, setStatus] = useState<AdministratorFilter>('all');
   const [searchInput, setSearchInput] = useState('');
   const search = useDebouncedValue(searchInput, SEARCH_DELAY_MS).trim();
-  const [roleId, setRoleId] = useState<string | null>(null);
+  const [role, setRole] = useState<RoleChoice | null>(null);
+  const roleId = role?.id ?? null;
+  const roleLabel = role?.name ?? null;
   const [pageState, setPageState] = useState({ page: 1, key: '' });
   const [isInviting, setIsInviting] = useState(false);
 
@@ -110,20 +110,7 @@ function AdministratorsList() {
   const query: AdministratorListQuery = { status, search, roleId, page };
   const list = useAdministratorList(query);
   const summary = useAdministratorList(DEFAULT_ADMINISTRATOR_QUERY);
-  const roles = useAllRoles();
   const counts = list.data?.counts;
-
-  const roleOptions = [
-    { value: ANY, label: 'All roles' },
-    ...(roles.data?.items ?? []).map((role) => ({
-      value: role.id,
-      label: role.name,
-      count: role.memberCount,
-    })),
-  ];
-  const roleLabel = roleId
-    ? (roleOptions.find((option) => option.value === roleId)?.label ?? 'One role')
-    : null;
 
   const inviteButton = canManage ? (
     <Button onClick={() => setIsInviting(true)}>
@@ -161,13 +148,7 @@ function AdministratorsList() {
               placeholder="Name or email"
               label="Search administrators"
             />
-            <FilterMenu
-              label="Role"
-              phoneLabel="Role"
-              options={roleOptions}
-              value={roleId ?? ANY}
-              onChange={(next) => setRoleId(next || null)}
-            />
+            <RoleFilter value={role} onChange={setRole} />
           </Toolbar>
 
           <div
@@ -183,7 +164,7 @@ function AdministratorsList() {
               onPage={(next) => setPageState({ page: next, key: listKey })}
               onOpen={(row) => router.push(administratorHref(row.id))}
               onClearSearch={() => setSearchInput('')}
-              onClearRole={() => setRoleId(null)}
+              onClearRole={() => setRole(null)}
               onInvite={canManage ? () => setIsInviting(true) : null}
             />
           </div>

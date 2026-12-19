@@ -184,6 +184,12 @@ export type FilterOption = {
 /** Lists longer than the designed ones (about ten options) get a search box. */
 const SEARCHABLE_FROM = 16;
 
+/** The toolbar filter button ("All countries"), shared by filters with their own panel. */
+export const FILTER_TRIGGER_CLASS = cn(
+  'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-body-md font-medium whitespace-nowrap text-fg',
+  'hover:bg-action-secondary-hover focus-visible:shadow-focus focus-visible:outline-none',
+);
+
 /**
  * Toolbar button that opens a single-choice list ("All countries"). The chosen
  * option is shaded. Phones show `phoneLabel` on the button ("Country").
@@ -215,11 +221,7 @@ export function FilterMenu({
       label={label}
       width={width}
       gap={6}
-      triggerClassName={cn(
-        'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-body-md font-medium whitespace-nowrap text-fg',
-        'hover:bg-action-secondary-hover focus-visible:shadow-focus focus-visible:outline-none',
-        className,
-      )}
+      triggerClassName={cn(FILTER_TRIGGER_CLASS, className)}
       triggerContent={
         <>
           <span className="sr-only">{`${label}: `}</span>

@@ -32,9 +32,6 @@ export const useRoleList = (query: RoleListQuery, enabled = true) =>
     enabled,
   });
 
-/** The first page of roles (the administrators list's role filter). */
-export const useAllRoles = (enabled = true) => useRoleList({ search: '', page: 1 }, enabled);
-
 /** The page after this one, or undefined when this page reaches the total. */
 export const nextRolePage = (last: RolePage): number | undefined =>
   last.page * last.pageSize < last.total ? last.page + 1 : undefined;
