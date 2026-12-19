@@ -2,15 +2,19 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
+import { sessionsOverviewOptions } from '@/features/sessions/hooks/use-sessions';
 import { PhoneTitle } from '@/features/settings/components/settings-frame';
+import { isLiveProfile } from '@/features/settings/hooks/use-own-profile';
+import { useSavedTimezone } from '@/features/settings/hooks/use-saved-timezone';
 import { settingsHref } from '@/features/settings/lib/sections';
-import { formatClock } from '@/lib/utilities/clock';
+import { formatClock, formatClockAt } from '@/lib/utilities/clock';
 import { cn } from '@/lib/utilities/cn';
 
 import type { NotificationPreferences } from '../api';
@@ -33,6 +37,7 @@ import {
   type RowId,
   type RowChoices,
 } from '../lib/notification-rows';
+import { nextSessionReminder, reminderDay } from '../lib/next-reminder';
 
 /** Where push stands in this browser, for the Push column. */
 export type PushColumn = { isOn: boolean; isAvailable: boolean; hasNote: boolean };
@@ -45,7 +50,7 @@ const ROW_PADDING = 'px-4 md:px-5';
 /** "24 h, 1 h and 10 min". */
 const LIST = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-/** The sample session the reminder note is about (design: Sarah Kelly at 19:00). */
+/** The built-in sample's session the reminder note is about (Sarah Kelly at 19:00). */
 const SAMPLE_SESSION = { time: '19:00', partner: 'Sarah Kelly' } as const;
 
 /**
@@ -448,7 +453,6 @@ function PhoneReminders() {
   const label = useReminderLabel();
   const headingId = useId();
   if (!preferences) return null;
-  const next = nextReminder(preferences.reminderTimes, new Date());
   return (
     <div className="flex flex-col gap-2">
       <p id={headingId} className={cn(OVERLINE, 'px-1 text-fg-tertiary')}>
@@ -471,17 +475,48 @@ function PhoneReminders() {
         </div>
       ) : null}
       <ReminderNote preferences={preferences} className="px-1" />
-      {next ? (
-        <p className="px-1 text-caption text-fg-secondary">
-          {t('nextReminder', {
-            time: formatClock(next),
-            session: t('sampleSession'),
-            partner: SAMPLE_SESSION.partner,
-          })}
-        </p>
-      ) : null}
+      <NextReminderLine reminderTimes={preferences.reminderTimes} />
     </div>
   );
+}
+
+/**
+ * "Next reminder: today at 6:00 PM for Pharmacology with Amara Okafor." With the API, the
+ * candidate's next confirmed session and its soonest reminder still to come, in their saved
+ * time zone; nothing while sessions load, if they fail, or with no session ahead. The
+ * built-in sample keeps its own session.
+ */
+function NextReminderLine({ reminderTimes }: { reminderTimes: readonly number[] }) {
+  const t = useTranslations('Notifications.Preferences');
+  const isLive = isLiveProfile();
+  const sessions = useQuery({ ...sessionsOverviewOptions(), enabled: isLive });
+  const timeZone = useSavedTimezone();
+  const now = new Date();
+  let text: string | null = null;
+  if (!isLive) {
+    const next = nextReminder(reminderTimes, now);
+    text = next
+      ? t('nextReminder', {
+          day: 'today',
+          date: '',
+          time: formatClock(next),
+          session: t('sampleSession'),
+          partner: SAMPLE_SESSION.partner,
+        })
+      : null;
+  } else if (sessions.data) {
+    const next = nextSessionReminder(sessions.data.upcoming, reminderTimes, now);
+    text = next
+      ? t('nextReminder', {
+          ...reminderDay(next.at, now, timeZone),
+          time: formatClockAt(next.at, timeZone),
+          session: next.title,
+          partner: next.partner,
+        })
+      : null;
+  }
+  if (!text) return null;
+  return <p className="px-1 text-caption text-fg-secondary">{text}</p>;
 }
 
 /**
