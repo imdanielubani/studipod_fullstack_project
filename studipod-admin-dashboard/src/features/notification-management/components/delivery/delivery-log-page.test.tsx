@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithQueries, signInWith } from '@/features/examination-management/test-utils';
 import { emitAdminEvent } from '@/services/realtime/admin-events';
@@ -51,6 +51,13 @@ async function openFailed(person: string) {
 }
 
 describe('DeliveryLogPage', () => {
+  // Sample messages are dated minutes before now; pin midday so "today" never crosses midnight.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 18, 13, 0) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('lists today’s messages with the failed count', async () => {
     renderWithQueries(<DeliveryLogPage />);
     const list = await table();

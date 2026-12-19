@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isApiError } from '@/services/http/api-error';
 
@@ -118,6 +118,13 @@ describe('createMockNotificationApi templates', () => {
 });
 
 describe('createMockNotificationApi deliveries', () => {
+  // Sample messages are dated minutes before now; pin midday so "today" never crosses midnight.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 18, 13, 0) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it('lists newest first with today’s counts, and filters failed and by channel', async () => {
     const all = await api.listDeliveries({ status: 'all', channel: 'all', search: '', page: 1 });
     expect(all.items).toHaveLength(8);
