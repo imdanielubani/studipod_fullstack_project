@@ -519,6 +519,20 @@ export class GroupsService {
     }
   }
 
+  /**
+   * The groups Search may show this person: the ones they are in (not deleted) and the ones
+   * Discover would list them (open, active, for one of their exams, no block with the owner).
+   */
+  async searchableWhere(userId: string): Promise<Prisma.StudyGroupWhereInput> {
+    const mine: Prisma.StudyGroupWhereInput = {
+      status: { not: StudyGroupStatus.DELETED },
+      members: { some: { userId } },
+    };
+    const examIds = await this.myExamIds(userId);
+    if (examIds.length === 0) return mine;
+    return { OR: [mine, await this.discoverableWhere(userId, examIds)] };
+  }
+
   /** Open, active groups for these exams that they aren't in, no block either way with the owner. */
   private async discoverableWhere(
     userId: string,

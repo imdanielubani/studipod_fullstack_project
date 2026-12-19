@@ -78,6 +78,10 @@ import { PartnerRequestsService } from './partners/partner-requests.service';
 import { PartnersContextService } from './partners/partners-context.service';
 import { PartnersDiscoverService } from './partners/partners-discover.service';
 import { PartnersController } from './partners/partners.controller';
+import { SearchChatsService } from './search/search-chats.service';
+import { SearchPeopleService } from './search/search-people.service';
+import { SearchController } from './search/search.controller';
+import { SearchService } from './search/search.service';
 import { SessionFeedbackController } from './feedback/session-feedback.controller';
 import { SessionFeedbackService } from './feedback/session-feedback.service';
 import { SessionActionsService } from './sessions/session-actions.service';
@@ -138,6 +142,7 @@ import { SupportController } from './support/support.controller';
     HomeController,
     ModerationController,
     NotificationsController,
+    SearchController,
   ],
   providers: [
     CandidateSessionService,
@@ -188,6 +193,9 @@ import { SupportController } from './support/support.controller';
     MessagePresenceService,
     ChatPresence,
     ModerationService,
+    SearchService,
+    SearchPeopleService,
+    SearchChatsService,
     CandidateLoginLockout,
     CandidateAuthGuard,
     TrustedOriginGuard,

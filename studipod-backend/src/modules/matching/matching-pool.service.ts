@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { ACCENTED, likeContains, normalise, UNACCENTED } from '../../shared/helpers/search-text';
 import type { MatchAnswers } from './match-score';
 
 /** Every onboarding answer matching shows (the same shape as the stored answers). */
@@ -93,6 +94,11 @@ export interface PoolOptions {
    * never lists them), so they don't take places under `limit`.
    */
   readonly excludeTied?: boolean;
+  /**
+   * Global search: only people whose full name holds every one of these words (any case,
+   * accents ignored, `%` and `_` taken literally).
+   */
+  readonly nameWords?: readonly string[];
 }
 
 /** The pool's order before `limit`, as `eligible` sorts in SQL (see `compareExamTier`). */
@@ -147,6 +153,10 @@ export class MatchingPoolService {
     const ranked = [...new Set(options.rankExamIds ?? examIds)];
     const primary = ranked[0] ?? '';
     const excludeTied = options.excludeTied ?? false;
+    const namePatterns = (options.nameWords ?? [])
+      .map((word) => normalise(word))
+      .filter(Boolean)
+      .map(likeContains);
     const rows = await this.prisma.$queryRaw<{ user_id: string }[]>`
       SELECT o.user_id
       FROM candidate_onboarding o
@@ -184,6 +194,11 @@ export class MatchingPoolService {
             AND r.sender_id = o.user_id AND r.recipient_id = ${viewer}::uuid
         ))
         AND (m.exact OR (m.related AND o.answers -> 'visibility' ->> 'visibility' = 'everyone'))
+        AND (
+          cardinality(${namePatterns}::text[]) = 0
+          OR translate(lower(u.first_name || ' ' || u.last_name), ${ACCENTED}, ${UNACCENTED})
+            LIKE ALL (${namePatterns}::text[])
+        )
       ORDER BY m.exact DESC NULLS LAST, m.shared DESC, m.on_primary DESC, o.finished_at DESC
       LIMIT ${options.limit ?? POOL_LIMIT}`;
     return this.members(rows.map((row) => row.user_id));
