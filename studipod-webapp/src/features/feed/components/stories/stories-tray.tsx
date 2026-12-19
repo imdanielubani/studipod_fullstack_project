@@ -177,7 +177,6 @@ export function StoriesTray({ isPostingBlocked, onPostingBlocked, className }: S
       >
         {t('title')}
       </h2>
-      <p className="px-4 text-caption text-fg-secondary md:px-0">{t('description')}</p>
       <ul
         aria-label={t('listLabel')}
         aria-busy={tray.isPending || undefined}
@@ -212,9 +211,6 @@ export function StoriesTray({ isPostingBlocked, onPostingBlocked, className }: S
             {t('tryAgain')}
           </button>
         </p>
-      ) : null}
-      {tray.isSuccess && people.length === 0 ? (
-        <p className="px-4 text-caption text-fg-tertiary md:px-0">{t('empty')}</p>
       ) : null}
     </section>
   );

@@ -2,14 +2,12 @@
   "Stories": {
     "tray": {
       "title": "Stories",
-      "description": "Photos and short videos from your study partners. They go after 24 hours. A blue ring means something new.",
       "listLabel": "Stories from your study partners",
       "yourStory": "Your story",
       "addStory": "Add to your story",
       "watchYours": "Watch your story",
       "watch": "Watch {name}’s story",
       "watchNew": "Watch {name}’s story, new",
-      "empty": "When your study partners share a story, it shows here.",
       "loadError": "Stories didn’t load.",
       "tryAgain": "Try again"
     },
