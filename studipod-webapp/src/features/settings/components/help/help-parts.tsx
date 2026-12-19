@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
@@ -19,6 +19,7 @@ import {
   type ArticleText,
   type HelpArticleId,
 } from '../../lib/help-articles';
+import { useSupportTicketsStore } from '../../lib/support-tickets-store';
 
 /** Home with its intro replaying, for "Take the tour again". */
 export const TOUR_HREF = `${SHELL_ROUTES.home}?preview=tour` as Route;
@@ -107,6 +108,26 @@ export function ArticleLink({ id, title }: { id: HelpArticleId; title: string })
   );
 }
 
+/**
+ * A small count on Contact support when support has replied to a ticket the candidate
+ * hasn't opened yet ("2 new replies" to screen readers).
+ */
+function UnreadReplies() {
+  const t = useTranslations('Help');
+  const unread = useSupportTicketsStore((state) => state.unread);
+  const loadSummary = useSupportTicketsStore((state) => state.loadSummary);
+  useEffect(() => {
+    void loadSummary();
+  }, [loadSummary]);
+  if (unread <= 0) return null;
+  return (
+    <span className="ml-0.5 inline-flex h-5 min-w-5 animate-pop items-center justify-center rounded-full bg-surface px-1.5 text-caption font-semibold text-link tabular-nums">
+      <span aria-hidden>{unread}</span>
+      <span className="sr-only">{`, ${t('contactUnread', { count: unread })}`}</span>
+    </span>
+  );
+}
+
 /** "Still stuck?" with Contact support, and the status line. */
 export function StillStuck() {
   const t = useTranslations('Help');
@@ -129,6 +150,7 @@ export function StillStuck() {
         >
           <ShellIcon name="message" size={16} />
           {t('contact')}
+          <UnreadReplies />
         </Link>
       </section>
       <p className="flex items-center justify-center gap-2 text-body-sm text-fg-secondary md:justify-start">

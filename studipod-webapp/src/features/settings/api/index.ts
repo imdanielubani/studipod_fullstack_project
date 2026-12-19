@@ -29,6 +29,12 @@ function createUnavailableSupportApi(): SupportApi {
     createTicket: unavailable,
     listTickets: unavailable,
     attachScreenshot: unavailable,
+    summary: unavailable,
+    getTicket: unavailable,
+    reply: unavailable,
+    attachReplyScreenshot: unavailable,
+    closeTicket: unavailable,
+    screenshot: unavailable,
   };
 }
 

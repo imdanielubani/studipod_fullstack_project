@@ -10,7 +10,41 @@ export type SupportTicket = {
   status: 'open' | 'awaiting-candidate' | 'resolved' | 'closed';
   hasScreenshot: boolean;
   createdAt: string;
+  /** Support replied and the candidate hasn't opened the ticket since. */
+  unread: boolean;
+  /** The latest message or change. */
+  lastActivityAt: string;
 };
+
+export type SupportTicketStatus = SupportTicket['status'];
+
+/** One message in a ticket's conversation; internal notes never reach the candidate. */
+export type SupportThreadMessage = {
+  /** The first message's id is the ticket's id (the original message). */
+  id: string;
+  from: 'candidate' | 'support';
+  /** The candidate's full name, or the support agent's display name. */
+  authorName: string;
+  body: string;
+  hasScreenshot: boolean;
+  createdAt: string;
+};
+
+/** A ticket with its conversation (opening it marks support's replies read). */
+export type SupportTicketDetail = SupportTicket & {
+  relatedSession: string | null;
+  /** False once a resolved or closed ticket is past its reopen window. */
+  canReply: boolean;
+  /** True while open, waiting on the candidate or resolved. */
+  canClose: boolean;
+  /** Resolved or closed and still in the window: the last moment a reply reopens it. */
+  reopenUntil: string | null;
+  /** Oldest first. */
+  thread: SupportThreadMessage[];
+};
+
+/** A reply is 1 to 2000 characters. */
+export const SUPPORT_REPLY_MAX = 2000;
 
 export type NewSupportTicket = {
   topic: SupportTopic;
@@ -27,6 +61,9 @@ export const SUPPORT_ERROR_CODES = {
   screenshotTooLarge: 'SCREENSHOT_TOO_LARGE',
   screenshotUnsupportedType: 'SCREENSHOT_UNSUPPORTED_TYPE',
   screenshotNotAllowed: 'SCREENSHOT_NOT_ALLOWED',
+  /** A resolved or closed ticket past its 7-day window: send a new ticket instead. */
+  ticketLocked: 'SUPPORT_TICKET_LOCKED',
+  notFound: 'NOT_FOUND',
 } as const;
 
 /**
@@ -48,6 +85,22 @@ export interface SupportApi {
   listTickets(): Promise<SupportTicket[]>;
   /** Adds a JPG or PNG to a ticket sent in the last 15 minutes. */
   attachScreenshot(ticketId: string, file: File): Promise<SupportTicket>;
+  /** How many tickets have a support reply the candidate hasn't read. */
+  summary(): Promise<{ unread: number }>;
+  /** A ticket and its conversation; marks support's replies read. */
+  getTicket(ticketId: string): Promise<SupportTicketDetail>;
+  /** Adds the candidate's reply (reopens a resolved or closed ticket within its window). */
+  reply(ticketId: string, message: string): Promise<SupportTicketDetail>;
+  /** Adds a JPG or PNG to the candidate's own reply, within 15 minutes of sending it. */
+  attachReplyScreenshot(
+    ticketId: string,
+    messageId: string,
+    file: File,
+  ): Promise<SupportTicketDetail>;
+  /** Closes the ticket (a reply within 7 days reopens it). */
+  closeTicket(ticketId: string): Promise<SupportTicketDetail>;
+  /** A message's screenshot, as image bytes (never a public link). */
+  screenshot(ticketId: string, messageId: string): Promise<Blob>;
 }
 
 /** Why the candidate wants to leave (studipod-backend `src/modules/users/account-deactivation.ts`). */

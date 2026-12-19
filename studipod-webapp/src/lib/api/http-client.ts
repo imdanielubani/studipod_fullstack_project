@@ -104,6 +104,51 @@ export async function apiRequest<T>(
   return parsed.data.data;
 }
 
+/**
+ * Downloads a file the API serves as raw bytes (a private image), with the same headers,
+ * cookies and timeout as apiRequest. Failures still arrive as the JSON error envelope and
+ * become an ApiError.
+ */
+export async function apiBlobRequest(
+  baseUrl: string,
+  path: string,
+  {
+    accessToken,
+    signal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  }: Pick<RequestOptions<never>, 'accessToken' | 'signal' | 'timeoutMs'> = {},
+): Promise<Blob> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const requestId = crypto.randomUUID();
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'image/*, application/json',
+        'X-Request-Id': requestId,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+  } catch (error: unknown) {
+    if (signal?.aborted) throw error;
+    const timedOut = timeout.aborted;
+    throw new ApiError({
+      status: 0,
+      code: timedOut ? CLIENT_ERROR_CODES.timeout : CLIENT_ERROR_CODES.network,
+      message: timedOut ? 'The request timed out.' : 'Could not reach the server.',
+      requestId,
+    });
+  }
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => undefined);
+    throw toApiError(response.status, payload, requestId);
+  }
+  return response.blob();
+}
+
 function toApiError(status: number, body: unknown, requestId: string): ApiError {
   const envelope = errorEnvelopeSchema.safeParse(body);
   if (!envelope.success) {

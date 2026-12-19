@@ -28,6 +28,7 @@ import { HELP_ROOT } from '../../lib/sections';
 import { photoProblem } from '../sections/profile-photo';
 import { PhoneTitle, useAccountSummary } from '../settings-frame';
 import { Note, SettingsCard, useSettingsToast } from '../settings-ui';
+import { MyTickets } from './tickets/my-tickets';
 
 type Draft = { topic: SupportTopic; session: string; subject: string; message: string };
 const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: '' };
@@ -35,7 +36,7 @@ const EMPTY: Draft = { topic: 'video', session: 'none', subject: '', message: ''
 /**
  * Contact support (design "Help — contact support"): topic, an optional related session,
  * subject and message, an optional screenshot and device details. Sending shows the ticket
- * number and returns to Help. A screenshot is attached once the ticket exists; if that
+ * number and returns to Help. My tickets lists what was sent before. A screenshot is attached once the ticket exists; if that
  * fails the message still counts as sent. `?preview=error` fails the first send.
  */
 export function ContactSupport({ preview }: { preview: SettingsPreview }) {
@@ -311,6 +312,8 @@ export function ContactSupport({ preview }: { preview: SettingsPreview }) {
           </div>
         </form>
       </SettingsCard>
+
+      <MyTickets />
 
       <OtherWays />
 

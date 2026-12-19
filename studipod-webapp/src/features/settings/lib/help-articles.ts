@@ -115,6 +115,11 @@ export function articlesIn(topic: HelpTopic, { listedOnly = true } = {}): HelpAr
 
 export const HELP_CONTACT = `${HELP_ROOT}/contact` as Route;
 
+/** A support ticket's conversation (in-app notifications and reply emails open it too). */
+export function ticketHref(ticketId: string): Route {
+  return `${HELP_CONTACT}/tickets/${encodeURIComponent(ticketId)}` as Route;
+}
+
 export function articleHref(id: HelpArticleId): Route {
   return `${HELP_ROOT}/articles/${id}` as Route;
 }

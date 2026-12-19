@@ -55,6 +55,8 @@ export const NOTIFICATION_TYPES = [
   'feed.comment',
   'feed.reply',
   'feed.comment-like',
+  // Support answered a ticket: opens the ticket's conversation (`/help/contact/tickets/<id>`).
+  'support.reply',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

@@ -173,6 +173,8 @@ const KINDS: Record<string, KindStyle> = {
   },
   'feed.follow': { ...FEED, isRequest: true, icon: 'user' },
   'feed.post-removed': { ...FEED, icon: 'alert', tile: 'bg-danger-bg', tint: 'text-icon-danger' },
+  // Support replied to a ticket: opens the ticket (the href comes from the API).
+  'support.reply': { ...ACCOUNT, icon: 'help', tile: 'bg-brand-soft', tint: 'text-icon-brand' },
   'session.feedback': {
     ...SESSION,
     icon: 'sparkle',

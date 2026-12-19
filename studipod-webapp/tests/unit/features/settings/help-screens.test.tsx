@@ -10,6 +10,7 @@ import {
   HelpTopicView,
 } from '@/features/settings/components/help/help-views';
 import { useSettingsStore } from '@/features/settings/lib/settings-store';
+import { useSupportTicketsStore } from '@/features/settings/lib/support-tickets-store';
 import { messages } from '@/i18n/messages';
 import { ApiError } from '@/lib/api/api-error';
 
@@ -21,9 +22,11 @@ vi.mock('@/components/ui/toast', () => ({
 const createTicket = vi.fn();
 const attachScreenshot = vi.fn();
 const contactDetails = vi.fn();
+const listTickets = vi.fn();
+const summary = vi.fn();
 vi.mock('@/features/settings/api', () => ({
   loadSupportApi: () =>
-    Promise.resolve({ contactDetails, createTicket, attachScreenshot, listTickets: vi.fn() }),
+    Promise.resolve({ contactDetails, createTicket, attachScreenshot, listTickets, summary }),
 }));
 
 const TICKET = {
@@ -34,6 +37,8 @@ const TICKET = {
   status: 'open',
   hasScreenshot: false,
   createdAt: '2026-12-05T10:00:00.000Z',
+  unread: false,
+  lastActivityAt: '2026-12-05T10:00:00.000Z',
 };
 
 const push = vi.fn();
@@ -53,6 +58,9 @@ function renderWithIntl(ui: ReactNode) {
 
 beforeEach(() => {
   useSettingsStore.getState().reset();
+  useSupportTicketsStore.getState().reset();
+  listTickets.mockReset().mockResolvedValue([]);
+  summary.mockReset().mockResolvedValue({ unread: 0 });
   notifySuccess.mockClear();
   push.mockClear();
   createTicket.mockReset().mockResolvedValue(TICKET);
@@ -96,6 +104,53 @@ describe('Help centre', () => {
     unmount();
     renderWithIntl(<HelpHome query="zebra" />);
     expect(screen.getByText('No results for “zebra”')).toBeTruthy();
+  });
+});
+
+describe('Support replies', () => {
+  it('counts unread replies on Contact support', async () => {
+    summary.mockResolvedValue({ unread: 2 });
+    renderWithIntl(<HelpHome query="" />);
+    const link = await screen.findByRole('link', { name: 'Contact support, 2 new replies' });
+    expect(link.getAttribute('href')).toBe('/help/contact');
+  });
+
+  it('lists My tickets with a dot on unread replies, each opening its ticket', async () => {
+    listTickets.mockResolvedValue([
+      {
+        ...TICKET,
+        id: 'ticket-old',
+        number: 1041,
+        subject: 'Refund for Plus',
+        status: 'resolved',
+        lastActivityAt: '2026-12-04T10:00:00.000Z',
+      },
+      {
+        ...TICKET,
+        status: 'awaiting-candidate',
+        unread: true,
+        lastActivityAt: '2026-12-06T09:30:00.000Z',
+      },
+    ]);
+    renderWithIntl(<ContactSupport preview="default" />);
+    const unread = await screen.findByRole('link', {
+      name: 'Ticket #1042: My call paused after 18 minutes, New reply',
+    });
+    expect(unread.getAttribute('href')).toBe(`/help/contact/tickets/${TICKET.id}`);
+    expect(unread.querySelector('.bg-action-primary')).toBeTruthy();
+    const read = screen.getByRole('link', { name: 'Ticket #1041: Refund for Plus' });
+    expect(read.getAttribute('href')).toBe('/help/contact/tickets/ticket-old');
+    expect(read.querySelector('.bg-action-primary')).toBeNull();
+    // Most recent activity first, with its status.
+    const rows = screen.getAllByRole('link', { name: /^Ticket #/ });
+    expect(rows[0]).toBe(unread);
+    expect(unread.textContent).toContain('Support replied');
+    expect(read.textContent).toContain('Resolved');
+  });
+
+  it('says so when there are no tickets yet', async () => {
+    renderWithIntl(<ContactSupport preview="default" />);
+    expect(await screen.findByText(/You haven’t sent a ticket yet/)).toBeTruthy();
   });
 });
 
