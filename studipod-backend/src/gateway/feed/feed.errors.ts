@@ -102,3 +102,21 @@ export const invalidField = (field: string, issue: string, message: string): Api
     message,
     details: [{ field, issue }],
   });
+
+export const storyNotFound = (): ApiException => feedNotFound('This story isn’t available.');
+
+export const storyVideoTooLong = (maxSeconds: number): ApiException =>
+  new ApiException({
+    status: HttpStatus.BAD_REQUEST,
+    code: CODES.videoTooLong,
+    message: `Videos in a story can be up to ${maxSeconds} seconds long. Choose a shorter one.`,
+    meta: { maxSeconds },
+  });
+
+export const tooManyStories = (max: number): ApiException =>
+  new ApiException({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    code: CODES.tooManyStories,
+    message: `You can share up to ${max} stories a day. Try again later.`,
+    meta: { max },
+  });

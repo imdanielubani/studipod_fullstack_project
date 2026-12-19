@@ -34,6 +34,11 @@ const REPEATABLE = [
     pattern: SCHEDULES.dataExportSweep,
   },
   {
+    id: 'feed-story-sweep',
+    name: NOTIFICATION_JOBS.storySweep,
+    pattern: SCHEDULES.storySweep,
+  },
+  {
     id: 'notifications-announcement-sweep',
     name: NOTIFICATION_JOBS.announcementSweep,
     pattern: SCHEDULES.announcementSweep,

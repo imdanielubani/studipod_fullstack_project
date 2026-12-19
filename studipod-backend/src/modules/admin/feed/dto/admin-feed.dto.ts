@@ -27,6 +27,7 @@ import {
   FEED_RULES as RULES,
   PHOTO_TABS,
   POSTED_RANGES,
+  STORY_TABS,
   WHEN_RANGES,
   type AccessTab,
   type ActivityTab,
@@ -38,6 +39,7 @@ import {
   type EndsRange,
   type PauseDays,
   type PhotoTab,
+  type StoryTab,
   type PostedRange,
   type WhenRange,
 } from '../admin-feed.constants';
@@ -165,6 +167,14 @@ export class CollectionsQueryDto extends FeedPageQueryDto {
   @IsOptional()
   @IsIn(COLLECTION_TABS)
   tab?: CollectionTab;
+}
+
+/** `q` matches the story’s words, the owner’s full name, or the number (STORY-12). */
+export class StoriesQueryDto extends FeedPageQueryDto {
+  @ApiPropertyOptional({ enum: STORY_TABS, default: 'all' })
+  @IsOptional()
+  @IsIn(STORY_TABS)
+  tab?: StoryTab;
 }
 
 export class AccessQueryDto extends FeedPageQueryDto {
@@ -316,6 +326,8 @@ export const COMMENT_ACTION_PARAMS = ['remove', 'restore', 'dismiss'] as const;
 export const PHOTO_ACTION_PARAMS = ['remove', 'restore', 'dismiss', 'ask-description'] as const;
 export const COLLECTION_ACTION_PARAMS = ['dismiss', 'rename', 'remove', 'restore'] as const;
 export type CollectionAction = (typeof COLLECTION_ACTION_PARAMS)[number];
+export const STORY_ACTION_PARAMS = ['dismiss', 'remove', 'restore'] as const;
+export type StoryAction = (typeof STORY_ACTION_PARAMS)[number];
 
 /** Ids are checked by the services: a malformed one is not found. */
 export class ContentActionParams {
@@ -352,4 +364,13 @@ export class CollectionActionParams {
 
   @IsIn(COLLECTION_ACTION_PARAMS)
   action!: CollectionAction;
+}
+
+export class StoryActionParams {
+  @IsString()
+  @MaxLength(64)
+  id!: string;
+
+  @IsIn(STORY_ACTION_PARAMS)
+  action!: StoryAction;
 }

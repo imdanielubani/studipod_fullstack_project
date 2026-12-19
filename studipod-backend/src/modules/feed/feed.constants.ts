@@ -96,6 +96,31 @@ export const COLLECTION_REPORT_REASONS = [
   'other',
 ] as const satisfies readonly FeedReportReason[];
 
+/**
+ * Stories: one photo or short video shared with study partners for 24 hours. Kept in step
+ * with the story composer and viewer in the webapp.
+ */
+export const FEED_STORY_RULES = {
+  /** A story shows this long after it is shared. */
+  lifetimeMs: 24 * HOUR_MS,
+  /** Optional words over the photo or video. */
+  textMax: 200,
+  /** Videos in a story: up to this long. */
+  videoMaxSeconds: 60,
+  /** Stories one candidate can share in any 24 hours. */
+  maxPerDay: 30,
+  /** A story with reports waiting is kept this long after it runs out, for admin Feed. */
+  reportedKeepMs: 7 * 24 * HOUR_MS,
+  viewersPageSize: 50,
+  /** Stories read for the tray at most (owners with many stories still show once). */
+  trayMaxStories: 2000,
+  /** Expired stories the hourly sweep deletes in one go. */
+  sweepBatch: 200,
+} as const;
+
+/** A story is reported like a post. */
+export const STORY_REPORT_REASONS = POST_REPORT_REASONS;
+
 export const FEED_CANDIDATE_ERROR_CODES = {
   notFound: 'feed.not_found',
   emailNotVerified: 'feed.email_not_verified',
@@ -110,4 +135,5 @@ export const FEED_CANDIDATE_ERROR_CODES = {
   uploadNotFound: 'feed.upload_not_found',
   tooManyUploads: 'feed.too_many_uploads',
   alreadyReported: 'feed.already_reported',
+  tooManyStories: 'feed.too_many_stories',
 } as const;

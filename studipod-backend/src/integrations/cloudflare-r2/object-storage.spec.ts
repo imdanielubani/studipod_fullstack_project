@@ -151,6 +151,25 @@ describe('ObjectStorage', () => {
     );
   });
 
+  it('lets the browser cache a feed video for as long as its link works', async () => {
+    const storage = new ObjectStorage(CONFIGURED);
+    const early = await storage.signedPrivateViewUrl(
+      'feed/u/1.mp4',
+      'video/mp4',
+      new Date(1_000_000),
+    );
+    const late = await storage.signedPrivateViewUrl(
+      'feed/u/1.mp4',
+      'video/mp4',
+      new Date(1_199_000),
+    );
+    expect(late).toBe(early);
+    const url = new URL(early);
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('600');
+    expect(url.searchParams.get('response-cache-control')).toBe('private, max-age=600');
+    expect(url.searchParams.get('response-content-type')).toBe('video/mp4');
+  });
+
   it('names files safely for every browser', () => {
     expect(inlineDisposition('Résumé "final".pdf')).toBe(
       `inline; filename="R_sum_ _final_.pdf"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%22final%22.pdf`,

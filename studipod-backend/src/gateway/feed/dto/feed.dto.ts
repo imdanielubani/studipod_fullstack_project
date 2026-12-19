@@ -314,11 +314,12 @@ export class DismissDto {
 
 export class FeedReportDto {
   @ApiProperty({
-    enum: ['post', 'comment', 'collection'],
-    description: 'A post or reel, a comment, or a profile collection (reported for its title).',
+    enum: ['post', 'comment', 'collection', 'story'],
+    description:
+      'A post or reel, a comment, a profile collection (reported for its title), or a partner’s story.',
   })
-  @IsIn(['post', 'comment', 'collection'])
-  type!: 'post' | 'comment' | 'collection';
+  @IsIn(['post', 'comment', 'collection', 'story'])
+  type!: 'post' | 'comment' | 'collection' | 'story';
 
   @ApiProperty({ example: ID })
   @IsUUID()
@@ -326,7 +327,7 @@ export class FeedReportDto {
 
   @ApiProperty({
     enum: POST_REPORT_REASONS,
-    description: `Posts and reels: ${POST_REPORT_REASONS.join(', ')}. Comments: ${COMMENT_REPORT_REASONS.join(', ')}. Collections: ${COLLECTION_REPORT_REASONS.join(', ')}.`,
+    description: `Posts, reels and stories: ${POST_REPORT_REASONS.join(', ')}. Comments: ${COMMENT_REPORT_REASONS.join(', ')}. Collections: ${COLLECTION_REPORT_REASONS.join(', ')}.`,
   })
   @IsIn(POST_REPORT_REASONS)
   reason!: FeedReportReason;

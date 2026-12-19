@@ -18,6 +18,8 @@ export const NOTIFICATION_JOBS = {
   dataExport: 'data-export',
   /** Hourly: build lost requests and delete files whose 7 days are up. */
   dataExportSweep: 'data-export-sweep',
+  /** Hourly: delete Feed stories that ran out, with their files. */
+  storySweep: 'feed-story-sweep',
   /** An administrator's announcement: one batch of people per job. */
   announcement: 'announcement',
   /** A scheduled announcement: starts sending at its time (a delayed job). */
@@ -177,6 +179,8 @@ export const SCHEDULES = {
   verifyReminders: '20 * * * *',
   /** Hourly: Download your data files that were lost or have run out. */
   dataExportSweep: '40 * * * *',
+  /** Hourly: Feed stories that ran out, and their files. */
+  storySweep: '25 * * * *',
   /** Every 5 minutes: scheduled announcements whose start job was lost. */
   announcementSweep: '*/5 * * * *',
   /** Hourly: partner requests that expire within 24 hours. */

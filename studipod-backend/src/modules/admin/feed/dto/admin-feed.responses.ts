@@ -7,14 +7,15 @@ import {
   CONTENT_STATUSES,
   DECISION_KINDS,
   PHOTO_STATUSES,
+  STORY_STATUSES,
 } from '../admin-feed.constants';
 
 // Swagger shapes of admin Feed responses.
 
 const ID = '0193a0b4-6f1e-7c3a-9d2e-5b8f1a2c3d4e';
 const AT = '2026-12-17T09:12:00.000Z';
-const AREAS = ['posts', 'reels', 'comments', 'photos', 'collections', 'access'] as const;
-const LINK_AREAS = ['posts', 'reels', 'comments', 'photos', 'collections'] as const;
+const AREAS = ['posts', 'reels', 'comments', 'photos', 'collections', 'stories', 'access'] as const;
+const LINK_AREAS = ['posts', 'reels', 'comments', 'photos', 'collections', 'stories'] as const;
 
 const LINK = 'https://files.studipod.com/feed/…?X-Amz-Signature=…';
 
@@ -220,6 +221,43 @@ export class FeedCollectionDoc {
   history!: FeedHistoryDoc[];
 }
 
+export class FeedStoryDoc {
+  @ApiProperty({ example: ID }) id!: string;
+  @ApiProperty({ example: 'STORY-12' }) number!: string;
+  @ApiProperty({ enum: ['photo', 'video'] }) kind!: string;
+  @ApiProperty({ example: 'Day 12 of revision', description: 'Empty when there are none.' })
+  text!: string;
+  @ApiProperty({ type: FeedPersonDoc, description: 'Who shared it.' }) owner!: FeedPersonDoc;
+  @ApiProperty({
+    enum: STORY_STATUSES,
+    description:
+      'reported: live with reports waiting. removed: nobody sees it, not even its owner. expired: it ran out (24 hours), so nobody sees it.',
+  })
+  status!: string;
+  @ApiProperty({ type: String, nullable: true, example: LINK, description: 'Signed, short-lived.' })
+  url!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Videos: the cover still.' })
+  posterUrl!: string | null;
+  @ApiProperty({ type: Number, nullable: true, example: null }) durationSeconds!: number | null;
+  @ApiProperty({ example: 4, description: 'Study partners who opened it.' }) viewCount!: number;
+  @ApiProperty({ example: AT }) createdAt!: string;
+  @ApiProperty({ example: AT, description: '24 hours after it was shared.' }) expiresAt!: string;
+  @ApiProperty({ example: 2, description: 'Every report, handled or not.' }) reports!: number;
+  @ApiProperty({ type: FeedReportDoc, nullable: true }) report!: FeedReportDoc | null;
+  @ApiProperty({ example: false, description: 'Reported and past dueAt.' }) isOverdue!: boolean;
+  @ApiProperty({
+    type: FeedModerationDoc,
+    nullable: true,
+    description: 'Who removed it, when and why; only while it is removed.',
+  })
+  moderation!: FeedModerationDoc | null;
+  @ApiProperty({
+    type: [FeedHistoryDoc],
+    description: 'Oldest first. Empty in lists; filled on the item.',
+  })
+  history!: FeedHistoryDoc[];
+}
+
 export class FeedAccessDoc {
   @ApiProperty({ example: ID }) id!: string;
   @ApiProperty({ type: FeedPersonDoc }) person!: FeedPersonDoc;
@@ -349,6 +387,30 @@ export class FeedCollectionPageDoc {
   stats!: CollectionStatsDoc;
 }
 
+class StoryCountsDoc {
+  @ApiProperty({ example: 14 }) all!: number;
+  @ApiProperty({ example: 3, description: 'With any reports.' }) reported!: number;
+  @ApiProperty({ example: 1 }) removed!: number;
+}
+class StoryStatsDoc {
+  @ApiProperty({ example: 5, description: 'Shared in the last 24 hours.' }) today!: number;
+  @ApiProperty({ example: 3 }) reported!: number;
+  @ApiProperty({ example: 1 }) removed!: number;
+  @ApiProperty({ example: 0 }) overdue!: number;
+}
+export class FeedStoryPageDoc {
+  @ApiProperty({ type: [FeedStoryDoc] }) items!: FeedStoryDoc[];
+  @ApiProperty({ example: 1 }) page!: number;
+  @ApiProperty({ example: 8 }) pageSize!: number;
+  @ApiProperty({ example: 14, description: 'In the tab, with the search.' }) total!: number;
+  @ApiProperty({ type: StoryCountsDoc, description: 'Each tab, with the search.' })
+  counts!: StoryCountsDoc;
+  @ApiProperty({ example: 14, description: 'Every story admin Feed holds, before tab and search.' })
+  totalInArea!: number;
+  @ApiProperty({ type: StoryStatsDoc, description: 'Of every story.' })
+  stats!: StoryStatsDoc;
+}
+
 class AccessCountsDoc {
   @ApiProperty({ example: 4 }) paused!: number;
   @ApiProperty({ example: 6, description: 'Ran to their end or were ended early.' })
@@ -375,6 +437,7 @@ class ActivityCountsDoc {
   @ApiProperty({ example: 6 }) comments!: number;
   @ApiProperty({ example: 4 }) photos!: number;
   @ApiProperty({ example: 2 }) collections!: number;
+  @ApiProperty({ example: 1 }) stories!: number;
   @ApiProperty({ example: 3 }) access!: number;
 }
 class ActivityStatsDoc {
@@ -397,7 +460,7 @@ export class FeedSummaryDoc {
   @ApiProperty({
     example: 5,
     description:
-      'Live posts, reels, comments, photos and collections with reports waiting: the sidebar count.',
+      'Live posts, reels, comments, photos, collections and stories with reports waiting: the sidebar count.',
   })
   waiting!: number;
 }

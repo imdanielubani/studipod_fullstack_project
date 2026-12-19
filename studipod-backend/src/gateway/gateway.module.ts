@@ -69,6 +69,8 @@ import { FeedPeopleService } from './feed/feed-people.service';
 import { FeedPostingService } from './feed/feed-posting.service';
 import { FeedPresenterService } from './feed/feed-presenter.service';
 import { FeedReadService } from './feed/feed-read.service';
+import { FeedStoriesController } from './feed/feed-stories.controller';
+import { FeedStoriesService } from './feed/feed-stories.service';
 import { FeedUploadsService } from './feed/feed-uploads.service';
 import { FeedController } from './feed/feed.controller';
 import { PartnerConnectionsService } from './partners/partner-connections.service';
@@ -127,6 +129,7 @@ import { SupportController } from './support/support.controller';
     PartnersController,
     FeedController,
     FeedCollectionsController,
+    FeedStoriesController,
     SessionsController,
     SessionRoomController,
     SessionFeedbackController,
@@ -168,6 +171,7 @@ import { SupportController } from './support/support.controller';
     FeedCommentsService,
     FeedPeopleService,
     FeedCollectionsService,
+    FeedStoriesService,
     SessionsService,
     SessionActionsService,
     SessionRoomService,

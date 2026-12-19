@@ -74,6 +74,7 @@ import {
 } from './feed-people.service';
 import { FeedPostingService, type FeedPostingStatusView } from './feed-posting.service';
 import { FeedReadService, type FeedPageView, type PartnerReelsView } from './feed-read.service';
+import { FeedStoriesService } from './feed-stories.service';
 import {
   FeedUploadsService,
   type FeedDirectUploadView,
@@ -112,6 +113,7 @@ export class FeedController {
     private readonly comments: FeedCommentsService,
     private readonly people: FeedPeopleService,
     private readonly collections: FeedCollectionsService,
+    private readonly stories: FeedStoriesService,
   ) {}
 
   // ─── Reading ──────────────────────────────────────────────────────────────────────────
@@ -219,7 +221,7 @@ export class FeedController {
   @ApiOperation({
     summary: 'A profile',
     description:
-      'A candidate’s profile header: counts, whether they have a reel the candidate hasn’t watched, whether they are muted or unfollowed, and mutual partners ("Followed by …"). Followers and following are study partners.',
+      'A candidate’s profile header: counts, whether they have a reel the candidate hasn’t watched, their stories for the ring on the photo (`storyCount` and `hasUnseenStory`; always 0 and false unless they are a study partner or the candidate), whether they are muted or unfollowed, and mutual partners ("Followed by …"). Followers and following are study partners.',
   })
   @ApiDataResponse(HttpStatus.OK, FeedProfileDoc, 'The profile.')
   @ApiErrorResponses(E.unauthenticated, E.notFound, E.rateLimited)
@@ -664,9 +666,9 @@ export class FeedController {
   @Post('reports')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
-    summary: 'Report a post, reel, comment or collection',
+    summary: 'Report a post, reel, comment, collection or story',
     description:
-      'Goes to admin Feed. The author is never told who reported it. Reporting the same thing again keeps the first report. A collection is reported for its title; only someone else’s collection the candidate can open.',
+      'Goes to admin Feed. The author is never told who reported it. Reporting the same thing again keeps the first report. A collection is reported for its title; only someone else’s collection the candidate can open. A story: only a study partner’s story that hasn’t run out.',
   })
   @ApiNoContentResponse({ description: 'Reported.' })
   @ApiErrorResponses(E.validation, E.unauthenticated, E.notFound, E.notAllowed, E.rateLimited)
@@ -676,6 +678,10 @@ export class FeedController {
   ): Promise<void> {
     if (body.type === 'collection') {
       await this.collections.report(candidate.id, body.id, body.reason, body.note);
+      return;
+    }
+    if (body.type === 'story') {
+      await this.stories.report(candidate.id, body.id, body.reason, body.note);
       return;
     }
     await this.engage.report(

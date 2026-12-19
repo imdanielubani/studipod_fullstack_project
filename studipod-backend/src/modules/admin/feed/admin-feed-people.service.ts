@@ -50,7 +50,7 @@ export class AdminFeedPeopleService {
     return (await this.load([id])).get(id) ?? UNKNOWN_PERSON;
   }
 
-  /** Reports on each person's posts, reels, comments, photos and profile collections. */
+  /** Reports on each person's posts, reels, comments, photos, collections and stories. */
   private async reportCounts(ids: readonly string[]): Promise<Map<string, number>> {
     const rows = await this.prisma.$queryRaw<{ author_id: string; total: number }[]>`
       SELECT author_id, count(*)::int AS total FROM (
@@ -68,6 +68,10 @@ export class AdminFeedPeopleService {
         SELECT fc.owner_id AS author_id FROM feed_reports r
           JOIN feed_collections fc ON fc.id = r.collection_id
           WHERE fc.owner_id = ANY(${[...ids]}::uuid[])
+        UNION ALL
+        SELECT fs.owner_id AS author_id FROM feed_reports r
+          JOIN feed_stories fs ON fs.id = r.story_id
+          WHERE fs.owner_id = ANY(${[...ids]}::uuid[])
       ) AS reported
       GROUP BY author_id`;
     return new Map(rows.map((row) => [row.author_id, row.total]));

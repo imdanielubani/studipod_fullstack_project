@@ -95,6 +95,7 @@ model Administrator {
   feedPhotosModerated      FeedPhoto[]                @relation("FeedPhotoModerator")
   feedCommentsModerated    FeedComment[]              @relation("FeedCommentModerator")
   feedCollectionsModerated FeedCollection[]           @relation("FeedCollectionModerator")
+  feedStoriesModerated     FeedStory[]                @relation("FeedStoryModerator")
   feedDecisions            FeedDecision[]             @relation("FeedDecisionMaker")
   feedPausesCreated        FeedPostingPause[]         @relation("FeedPauseCreator")
   feedPausesEnded          FeedPostingPause[]         @relation("FeedPauseEnder")
@@ -461,6 +462,8 @@ model User {
   feedUnfollowsGot    FeedUnfollow[]             @relation("FeedUnfollowsAgainst")
   feedReelViews       FeedReelView[]             @relation("FeedReelViews")
   feedCollections     FeedCollection[]           @relation("FeedCollections")
+  feedStories         FeedStory[]                @relation("FeedStories")
+  feedStoryViews      FeedStoryView[]            @relation("FeedStoryViews")
 
   @@index([status, createdAt])
   @@index([plan])
@@ -2489,11 +2492,20 @@ enum FeedTargetType {
   PHOTO
   /// A profile collection: reported for its title.
   COLLECTION
+  /// A story: a photo or short video partners see for 24 hours.
+  STORY
 }
 
 /// A profile collection is live, or removed by an administrator: then nobody sees it, not
 /// even its owner, until an administrator restores it.
 enum FeedCollectionStatus {
+  LIVE
+  REMOVED
+}
+
+/// A story is live, or removed by an administrator: then nobody sees it, not even its owner,
+/// until an administrator restores it (while it hasn't run out).
+enum FeedStoryStatus {
   LIVE
   REMOVED
 }
@@ -2514,6 +2526,7 @@ enum FeedActivityArea {
   PHOTOS
   ACCESS
   COLLECTIONS
+  STORIES
 }
 
 enum FeedChallengePurpose {
@@ -2811,9 +2824,9 @@ model FeedComment {
   @@map("feed_comments")
 }
 
-/// A candidate reporting a post, reel, comment, photo or profile collection. Administrators
-/// never see who. Exactly one of postId, commentId, photoId and collectionId is set, matching
-/// targetType.
+/// A candidate reporting a post, reel, comment, photo, profile collection or story.
+/// Administrators never see who. Exactly one of postId, commentId, photoId, collectionId and
+/// storyId is set, matching targetType.
 model FeedReport {
   id           String         @id @default(uuid(7)) @db.Uuid
   targetType   FeedTargetType @map("target_type")
@@ -2821,6 +2834,7 @@ model FeedReport {
   commentId    String?        @map("comment_id") @db.Uuid
   photoId      String?        @map("photo_id") @db.Uuid
   collectionId String?        @map("collection_id") @db.Uuid
+  storyId      String?        @map("story_id") @db.Uuid
   reporterId   String         @map("reporter_id") @db.Uuid
   /// The reason they picked, as shown to them ("Sharing questions from a live exam").
   reason       String         @db.VarChar(120)
@@ -2835,6 +2849,7 @@ model FeedReport {
   comment    FeedComment?    @relation(fields: [commentId], references: [id], onDelete: Cascade)
   photo      FeedPhoto?      @relation(fields: [photoId], references: [id], onDelete: Cascade)
   collection FeedCollection? @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  story      FeedStory?      @relation(fields: [storyId], references: [id], onDelete: Cascade)
   reporter   User            @relation("FeedReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   decision   FeedDecision?   @relation(fields: [decisionId], references: [id], onDelete: SetNull)
 
@@ -2842,10 +2857,12 @@ model FeedReport {
   @@unique([reporterId, commentId])
   @@unique([reporterId, photoId])
   @@unique([reporterId, collectionId])
+  @@unique([reporterId, storyId])
   @@index([postId, resolvedAt])
   @@index([commentId, resolvedAt])
   @@index([photoId, resolvedAt])
   @@index([collectionId, resolvedAt])
+  @@index([storyId, resolvedAt])
   @@map("feed_reports")
 }
 
@@ -3007,4 +3024,60 @@ model FeedCollectionPost {
   @@index([collectionId, position])
   @@index([postId])
   @@map("feed_collection_posts")
+}
+
+/// A story: one photo or short video a candidate shares with their study partners for 24
+/// hours, shown as a circle at the top of the Feed and on their profile. Shown as STORY-12 in
+/// admin Feed. Its file is deleted when it runs out (kept up to 7 days longer while reports
+/// on it wait), then the row goes too.
+model FeedStory {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  number           Int             @unique @default(autoincrement())
+  ownerId          String          @map("owner_id") @db.Uuid
+  kind             FeedMediaKind
+  /// Object key in the private storage bucket, from the candidate's feed upload.
+  fileKey          String          @map("file_key") @db.VarChar(255)
+  contentType      String          @map("content_type") @db.VarChar(60)
+  sizeBytes        Int             @map("size_bytes")
+  width            Int?
+  height           Int?
+  /// Videos: the cover still and the length.
+  posterKey        String?         @map("poster_key") @db.VarChar(255)
+  durationSeconds  Int?            @map("duration_seconds") @db.SmallInt
+  /// Optional words over the photo or video.
+  text             String?         @db.VarChar(200)
+  status           FeedStoryStatus @default(LIVE)
+  /// 24 hours after it was shared: from then nobody sees it.
+  expiresAt        DateTime        @map("expires_at") @db.Timestamptz(3)
+  /// Who removed it, when and why; cleared when it is restored.
+  moderatedById    String?         @map("moderated_by_id") @db.Uuid
+  moderatedAt      DateTime?       @map("moderated_at") @db.Timestamptz(3)
+  moderationReason String?         @map("moderation_reason") @db.VarChar(500)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner       User            @relation("FeedStories", fields: [ownerId], references: [id], onDelete: Cascade)
+  moderatedBy Administrator?  @relation("FeedStoryModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  views       FeedStoryView[]
+  reports     FeedReport[]
+
+  @@index([ownerId, expiresAt])
+  @@index([expiresAt])
+  @@index([status, createdAt])
+  @@map("feed_stories")
+}
+
+/// A partner who opened a story: the owner sees who, and the circle turns grey for them.
+model FeedStoryView {
+  storyId   String   @map("story_id") @db.Uuid
+  viewerId  String   @map("viewer_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  story  FeedStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User      @relation("FeedStoryViews", fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@id([storyId, viewerId])
+  @@index([viewerId])
+  @@index([storyId, createdAt])
+  @@map("feed_story_views")
 }

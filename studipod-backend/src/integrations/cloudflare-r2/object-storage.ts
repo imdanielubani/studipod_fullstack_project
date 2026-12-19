@@ -258,7 +258,9 @@ export class ObjectStorage implements OnModuleDestroy {
   /**
    * One signed link that shows a private object in the page (feed photos and videos). Same
    * fixed windows as signedPrivateUrl, so a file keeps the same link (and the browser's cached
-   * copy) for a whole window. Videos stream from it with range requests.
+   * copy) for a whole window. Videos stream from it with range requests. The browser may keep
+   * what it fetched for as long as the link works, so scrolling back to a reel or reopening a
+   * post plays from its cache instead of downloading the video again.
    */
   async signedPrivateViewUrl(
     key: string,
@@ -267,6 +269,7 @@ export class ObjectStorage implements OnModuleDestroy {
   ): Promise<string> {
     const windowMs = this.settings.signedUrlTtlSeconds * 1000;
     const signingDate = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+    const expiresIn = this.settings.signedUrlTtlSeconds * 2;
     return getSignedUrl(
       this.requireClient(),
       new GetObjectCommand({
@@ -274,9 +277,9 @@ export class ObjectStorage implements OnModuleDestroy {
         Key: key,
         ResponseContentType: contentType,
         ResponseContentDisposition: 'inline',
-        ResponseCacheControl: 'private, max-age=300',
+        ResponseCacheControl: `private, max-age=${expiresIn}`,
       }),
-      { expiresIn: this.settings.signedUrlTtlSeconds * 2, signingDate },
+      { expiresIn, signingDate },
     );
   }
 

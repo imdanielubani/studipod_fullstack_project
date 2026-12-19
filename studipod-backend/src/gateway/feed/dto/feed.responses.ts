@@ -204,6 +204,13 @@ export class FeedProfileDoc {
   @ApiProperty({ example: 6 }) followerCount!: number;
   @ApiProperty({ example: 6 }) followingCount!: number;
   @ApiProperty({ example: true }) hasUnseenReel!: boolean;
+  @ApiProperty({
+    example: 2,
+    description: 'Their stories the candidate may see now (partners and yourself only).',
+  })
+  storyCount!: number;
+  @ApiProperty({ example: true, description: 'A story the candidate hasn’t opened: the ring.' })
+  hasUnseenStory!: boolean;
   @ApiProperty({ example: false }) isMuted!: boolean;
   @ApiProperty({ example: false }) isUnfollowed!: boolean;
   @ApiProperty({ type: [FeedPersonDoc] }) followedBy!: FeedPersonDoc[];

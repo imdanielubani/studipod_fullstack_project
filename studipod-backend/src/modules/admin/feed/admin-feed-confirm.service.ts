@@ -17,6 +17,7 @@ import {
   AdminFeedChallengesService,
   type FeedChallengeView,
 } from './admin-feed-challenges.service';
+import { AdminFeedStoriesService, type StoryCodePayload } from './admin-feed-stories.service';
 import { feedNotAllowed } from './admin-feed.errors';
 
 const NEEDS: Record<FeedChallengePurpose, PermissionKey> = {
@@ -34,6 +35,7 @@ export class AdminFeedConfirmService {
     private readonly actions: AdminFeedActionsService,
     private readonly access: AdminFeedAccessService,
     private readonly collections: AdminFeedCollectionsService,
+    private readonly stories: AdminFeedStoriesService,
   ) {}
 
   /** Checks the code, then makes the change it was for. Permissions are checked again. */
@@ -48,9 +50,13 @@ export class AdminFeedConfirmService {
     if (challenge.purpose === 'PAUSE' || challenge.purpose === 'CHANGE_END') {
       return this.access.confirmed(admin, challenge.payload as unknown as AccessPayload, context);
     }
-    const payload = challenge.payload as unknown as CodePayload | CollectionCodePayload;
+    const payload = challenge.payload as unknown as
+      CodePayload | CollectionCodePayload | StoryCodePayload;
     if (payload.kind === 'collection') {
       return this.collections.confirmed(admin, payload, context);
+    }
+    if (payload.kind === 'story') {
+      return this.stories.confirmed(admin, payload, context);
     }
     return this.actions.confirmed(admin, payload, context);
   }

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { FEED_CANDIDATE_RULES as RULES } from '../../modules/feed/feed.constants';
 import { FeedContextService, type FeedPersonView, type FeedViewer } from './feed-context.service';
+import { FeedStoriesService } from './feed-stories.service';
 import { personNotFound } from './feed.errors';
 import { freshFor, visibleTo } from './feed-where';
 
@@ -15,6 +16,10 @@ export interface FeedProfileView {
   readonly followingCount: number;
   /** A reel from the last 24 hours the viewer hasn't watched: the ring on the photo. */
   readonly hasUnseenReel: boolean;
+  /** Their stories the viewer may see now: 0 unless a study partner or themselves. */
+  readonly storyCount: number;
+  /** A story the viewer hasn't opened: the story ring on the photo. */
+  readonly hasUnseenStory: boolean;
   readonly isMuted: boolean;
   /** A partner whose posts the viewer stopped seeing. */
   readonly isUnfollowed: boolean;
@@ -42,37 +47,41 @@ export class FeedPeopleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly context: FeedContextService,
+    private readonly stories: FeedStoriesService,
   ) {}
 
   async profile(userId: string, personId: string): Promise<FeedProfileView> {
     const viewer = await this.context.viewer(userId);
     await this.requireVisible(viewer, personId);
     const now = new Date();
-    const [account, partners, unfollowedBy, unfollows, postCount, unseen] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: personId }, select: { createdAt: true } }),
-      this.partnersOf(personId),
-      this.prisma.feedUnfollow.findMany({
-        where: { partnerId: personId },
-        select: { userId: true },
-      }),
-      this.prisma.feedUnfollow.findMany({
-        where: { userId: personId },
-        select: { partnerId: true },
-      }),
-      this.prisma.feedPost.count({ where: { AND: [{ authorId: personId }, visibleTo(viewer)] } }),
-      personId === userId
-        ? Promise.resolve(0)
-        : this.prisma.feedPost.count({
-            where: {
-              AND: [
-                { authorId: personId, kind: 'REEL', status: 'LIVE' },
-                visibleTo(viewer),
-                freshFor(now),
-                { reelViews: { none: { userId } } },
-              ],
-            },
-          }),
-    ]);
+    const [account, partners, unfollowedBy, unfollows, postCount, unseen, ring] = await Promise.all(
+      [
+        this.prisma.user.findUnique({ where: { id: personId }, select: { createdAt: true } }),
+        this.partnersOf(personId),
+        this.prisma.feedUnfollow.findMany({
+          where: { partnerId: personId },
+          select: { userId: true },
+        }),
+        this.prisma.feedUnfollow.findMany({
+          where: { userId: personId },
+          select: { partnerId: true },
+        }),
+        this.prisma.feedPost.count({ where: { AND: [{ authorId: personId }, visibleTo(viewer)] } }),
+        personId === userId
+          ? Promise.resolve(0)
+          : this.prisma.feedPost.count({
+              where: {
+                AND: [
+                  { authorId: personId, kind: 'REEL', status: 'LIVE' },
+                  visibleTo(viewer),
+                  freshFor(now),
+                  { reelViews: { none: { userId } } },
+                ],
+              },
+            }),
+        this.stories.ringFor(viewer, personId),
+      ],
+    );
     const stoppedFollowing = new Set(unfollowedBy.map((row) => row.userId));
     const theyUnfollowed = new Set(unfollows.map((row) => row.partnerId));
     const mutual = personId === userId ? [] : partners.filter((id) => viewer.partnerIds.has(id));
@@ -88,6 +97,8 @@ export class FeedPeopleService {
       followerCount: partners.filter((id) => !stoppedFollowing.has(id)).length,
       followingCount: partners.filter((id) => !theyUnfollowed.has(id)).length,
       hasUnseenReel: unseen > 0,
+      storyCount: ring.storyCount,
+      hasUnseenStory: ring.hasUnseen,
       isMuted: viewer.mutedIds.includes(personId),
       isUnfollowed: viewer.unfollowedIds.includes(personId),
       followedBy: mutual.slice(0, FOLLOWED_BY_SHOWN).flatMap((id) => {

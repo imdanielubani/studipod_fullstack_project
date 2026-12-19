@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { VerificationRemindersService } from '../../gateway/candidate-auth/verification-reminders.service';
 import { DataExportBuilder } from '../../modules/data-export/data-export-builder.service';
+import { FeedStorySweeper } from '../../modules/feed/feed-story-sweeper.service';
 import { AnnouncementSender } from '../../modules/notifications/announcement-sender.service';
 import {
   NotificationDispatcher,
@@ -86,6 +87,7 @@ export class NotificationsProcessor {
     private readonly scheduledNotices: ScheduledNoticesService,
     private readonly preferences: NotificationPreferencesService,
     private readonly groupDigests: GroupDigestService,
+    @Optional() private readonly storySweeper?: FeedStorySweeper,
   ) {}
 
   async process(job: ProcessedJob, now = new Date()): Promise<unknown> {
@@ -119,6 +121,8 @@ export class NotificationsProcessor {
         );
       case NOTIFICATION_JOBS.dataExportSweep:
         return this.dataExports.sweep(now);
+      case NOTIFICATION_JOBS.storySweep:
+        return this.storySweeper?.sweep(now) ?? null;
       case NOTIFICATION_JOBS.announcement:
         return this.announcements.sendBatch((job.data as AnnouncementJob).announcementId, now);
       case NOTIFICATION_JOBS.announcementStart:

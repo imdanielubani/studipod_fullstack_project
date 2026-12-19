@@ -43,7 +43,7 @@ export type PhotoAction = 'remove' | 'restore' | 'dismiss' | 'askDescription';
 
 /** What changed: the dashboard reloads the lists and that item. */
 export interface FeedChangeResult {
-  readonly area: ItemArea | 'collections' | 'access';
+  readonly area: ItemArea | 'collections' | 'stories' | 'access';
   readonly id: string;
 }
 export type FeedChangeResponse = FeedChangeResult | { readonly challenge: FeedChallengeView };

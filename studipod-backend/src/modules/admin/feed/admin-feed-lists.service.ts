@@ -94,9 +94,9 @@ export class AdminFeedListsService {
     private readonly files: AdminFeedMediaService,
   ) {}
 
-  /** Feed in the sidebar: everything with reports waiting, profile collections included. */
+  /** Feed in the sidebar: everything with reports waiting, collections and stories included. */
   async waiting(): Promise<number> {
-    const [content, comments, photos, collections] = await Promise.all([
+    const [content, comments, photos, collections, stories] = await Promise.all([
       this.prisma.feedPost.count({
         where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
       }),
@@ -109,8 +109,11 @@ export class AdminFeedListsService {
       this.prisma.feedCollection.count({
         where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
       }),
+      this.prisma.feedStory.count({
+        where: { status: 'LIVE', reports: { some: OPEN_REPORT } },
+      }),
     ]);
-    return content + comments + photos + collections;
+    return content + comments + photos + collections + stories;
   }
 
   async filters(): Promise<FeedFilters> {
@@ -399,6 +402,7 @@ export class AdminFeedListsService {
       comments: { area: 'COMMENTS' },
       photos: { area: 'PHOTOS' },
       collections: { area: 'COLLECTIONS' },
+      stories: { area: 'STORIES' },
       access: { area: 'ACCESS' },
     };
     const kept = { createdAt: { gte: daysAgo(RULES.activityDays, now) } };

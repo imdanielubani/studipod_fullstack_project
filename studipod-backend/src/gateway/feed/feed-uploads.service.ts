@@ -11,7 +11,9 @@ import {
   processFeedPhoto,
   type ProcessedFeedPhoto,
 } from '../../modules/file-storage/feed-media';
+import { fastStartBuffer } from '../../modules/file-storage/feed-video-fast-start';
 import { probeFeedVideo } from '../../modules/file-storage/feed-video-probe';
+import { FeedMediaProducer } from '../../queues/producers/feed-media.producer';
 import { FeedContextService } from './feed-context.service';
 import {
   fileMissing,
@@ -155,6 +157,10 @@ async function readPosterPart(request: FastifyRequest): Promise<{
  * Photos and videos added in the composer. Each is uploaded on its own (so the webapp shows
  * real progress), checked from its contents, and kept in the private bucket. Sharing the
  * post uses them; anything not shared within a day is deleted.
+ *
+ * Videos are kept "fast start" (the movie index before the media) so they play from the
+ * first bytes: one sent through the API is reordered before it is saved; one sent straight
+ * to storage is reordered by the worker after it is finished (FeedMediaProcessor).
  */
 @Injectable()
 export class FeedUploadsService {
@@ -165,6 +171,7 @@ export class FeedUploadsService {
     private readonly storage: ObjectStorage,
     private readonly context: FeedContextService,
     private readonly posting: FeedPostingService,
+    private readonly media: FeedMediaProducer,
   ) {}
 
   async upload(userId: string, request: FastifyRequest): Promise<FeedUploadView> {
@@ -220,9 +227,11 @@ export class FeedUploadsService {
     const poster = await processPoster(posterBody);
     const id = randomUUID();
     const key = `feed/${userId}/${id}.${video.extension}`;
+    // Same size and frames; only the order of the boxes changes.
+    const body = await fastStartBuffer(file.body);
     await this.storage.putPrivateObject({
       key,
-      body: file.body,
+      body,
       contentType: video.contentType,
     });
     const posterKey = await this.savePoster(`feed/${userId}/${id}`, poster);
@@ -233,7 +242,7 @@ export class FeedUploadsService {
         fileKey: key,
         contentType: video.contentType,
         fileName: feedFileName(file.fileName, video.extension, 'video'),
-        sizeBytes: file.body.length,
+        sizeBytes: body.length,
         width: poster?.width ?? null,
         height: poster?.height ?? null,
         posterKey,
@@ -328,7 +337,10 @@ export class FeedUploadsService {
           },
         });
       });
-      return await this.view(record);
+      const view = await this.view(record);
+      // Phones put the movie index last; the worker moves it to the front.
+      await this.media.fastStart({ ownerId: userId, fileKey: record.fileKey });
+      return view;
     } catch (error: unknown) {
       if (posterKey) await this.storage.deletePrivateObjectSafely(posterKey);
       throw error;

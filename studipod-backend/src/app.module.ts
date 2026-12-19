@@ -25,6 +25,7 @@ import { AdminUsersModule } from './modules/admin/users/admin-users.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { HealthModule } from './modules/health/health.module';
 import { UsersModule } from './modules/users/users.module';
+import { FeedMediaQueueModule } from './queues/producers/feed-media.producer';
 import { QueuesModule } from './queues/producers/notifications.producer';
 import { REDIS_CLIENT, RedisModule } from './shared/redis/redis.module';
 import { RedisThrottlerStorage } from './shared/redis/redis-throttler.storage';
@@ -40,6 +41,7 @@ const MS_PER_SECOND = 1000;
     // Live updates go out through Valkey to the WebSocket gateway; jobs go to the worker.
     RealtimeModule,
     QueuesModule,
+    FeedMediaQueueModule,
     ThrottlerModule.forRootAsync({
       inject: [appConfig.KEY, REDIS_CLIENT],
       useFactory: (app: ConfigType<typeof appConfig>, redis: Redis) => ({

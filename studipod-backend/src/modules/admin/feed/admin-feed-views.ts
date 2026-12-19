@@ -232,7 +232,7 @@ export interface AccessView {
 }
 
 /** Where an Activity entry's item opens in admin Feed. */
-export type LinkArea = 'posts' | 'reels' | 'comments' | 'photos' | 'collections';
+export type LinkArea = 'posts' | 'reels' | 'comments' | 'photos' | 'collections' | 'stories';
 
 export interface ActivityView {
   readonly id: string;
@@ -574,6 +574,7 @@ const LINKABLE: ReadonlySet<string> = new Set<LinkArea>([
   'comments',
   'photos',
   'collections',
+  'stories',
 ]);
 
 export function activityView(record: ActivityRecord, personExam: string): ActivityView {
@@ -602,7 +603,7 @@ export function activityView(record: ActivityRecord, personExam: string): Activi
 
 /** Shared (or made), reported, then every administrator action on the item, oldest first. */
 export function historyOf(
-  noun: 'Post' | 'Reel' | 'Comment' | 'Photo' | 'Collection',
+  noun: 'Post' | 'Reel' | 'Comment' | 'Photo' | 'Collection' | 'Story',
   createdAt: Date,
   reports: readonly ReportRecord[],
   activity: ReadonlyArray<{
@@ -616,7 +617,13 @@ export function historyOf(
   const lines: FeedHistoryView[] = [
     noun === 'Collection'
       ? { at: iso(createdAt), title: 'Collection made', detail: 'Shown on their profile at once.' }
-      : { at: iso(createdAt), title: `${noun} shared`, detail: 'Went live in the feed.' },
+      : noun === 'Story'
+        ? {
+            at: iso(createdAt),
+            title: 'Story shared',
+            detail: 'Shown to their study partners at once, for 24 hours.',
+          }
+        : { at: iso(createdAt), title: `${noun} shared`, detail: 'Went live in the feed.' },
   ];
   const report = reportView(reports);
   if (report) {

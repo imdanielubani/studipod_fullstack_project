@@ -70,6 +70,9 @@ export const PHOTO_STATUSES = ['live', 'reported', 'removed'] as const;
 export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
 export const COLLECTION_STATUSES = ['live', 'reported', 'removed'] as const;
 export type CollectionStatus = (typeof COLLECTION_STATUSES)[number];
+/** Stories also run out (expired) 24 hours after they are shared. */
+export const STORY_STATUSES = ['live', 'reported', 'removed', 'expired'] as const;
+export type StoryStatus = (typeof STORY_STATUSES)[number];
 export const ACCESS_STATUSES = ['paused', 'ended', 'restoredEarly'] as const;
 export type AccessStatus = (typeof ACCESS_STATUSES)[number];
 
@@ -81,6 +84,8 @@ export const PHOTO_TABS = ['all', 'reported', 'noDescription', 'removed'] as con
 export type PhotoTab = (typeof PHOTO_TABS)[number];
 export const COLLECTION_TABS = ['all', 'reported', 'removed'] as const;
 export type CollectionTab = (typeof COLLECTION_TABS)[number];
+export const STORY_TABS = ['all', 'reported', 'removed'] as const;
+export type StoryTab = (typeof STORY_TABS)[number];
 export const ACCESS_TABS = ['paused', 'ended'] as const;
 export type AccessTab = (typeof ACCESS_TABS)[number];
 export const ACTIVITY_TABS = [
@@ -90,6 +95,7 @@ export const ACTIVITY_TABS = [
   'comments',
   'photos',
   'collections',
+  'stories',
   'access',
 ] as const;
 export type ActivityTab = (typeof ACTIVITY_TABS)[number];
@@ -160,21 +166,24 @@ export const AREA_FROM_DB: Record<FeedActivityArea, ActivityTab> = {
   PHOTOS: 'photos',
   ACCESS: 'access',
   COLLECTIONS: 'collections',
+  STORIES: 'stories',
 };
 
 export const STATUS_LIVE: FeedItemStatus = 'LIVE';
 
-/** POST-3121, REEL-2207, COMMENT-8841, PHOTO-5530, COLLECTION-42. */
+/** POST-3121, REEL-2207, COMMENT-8841, PHOTO-5530, COLLECTION-42, STORY-12. */
 export function itemNumber(
-  prefix: 'POST' | 'REEL' | 'COMMENT' | 'PHOTO' | 'COLLECTION',
+  prefix: 'POST' | 'REEL' | 'COMMENT' | 'PHOTO' | 'COLLECTION' | 'STORY',
   number: number,
 ): string {
   return `${prefix}-${number}`;
 }
 
-/** The number in "POST-3121", "post 3121", "COLLECTION-42" or "3121", or null. */
+/** The number in "POST-3121", "post 3121", "COLLECTION-42", "STORY-12" or "3121", or null. */
 export function numberIn(text: string): number | null {
-  const match = /^(?:(?:post|reel|comment|photo|collection)[-\s]?)?(\d{1,9})$/i.exec(text.trim());
+  const match = /^(?:(?:post|reel|comment|photo|collection|story)[-\s]?)?(\d{1,9})$/i.exec(
+    text.trim(),
+  );
   return match ? Number(match[1]) : null;
 }
 

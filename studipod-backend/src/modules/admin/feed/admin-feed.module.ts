@@ -9,6 +9,7 @@ import { AdminFeedAccessService } from './admin-feed-access.service';
 import { AdminFeedActionsService } from './admin-feed-actions.service';
 import { AdminFeedChallengesService } from './admin-feed-challenges.service';
 import { AdminFeedCollectionsService } from './admin-feed-collections.service';
+import { AdminFeedStoriesService } from './admin-feed-stories.service';
 import { AdminFeedConfirmService } from './admin-feed-confirm.service';
 import { AdminFeedController } from './admin-feed.controller';
 import { AdminFeedItemsService } from './admin-feed-items.service';
@@ -40,6 +41,7 @@ import { AdminFeedRecorder } from './admin-feed-recorder.service';
     AdminFeedRecorder,
     AdminFeedActionsService,
     AdminFeedCollectionsService,
+    AdminFeedStoriesService,
     AdminFeedAccessService,
     AdminFeedConfirmService,
   ],

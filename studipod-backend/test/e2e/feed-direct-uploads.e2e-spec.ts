@@ -1,6 +1,10 @@
 import type { LightMyRequestResponse } from 'fastify';
 import sharp from 'sharp';
 import { CandidateSessionService } from '../../src/gateway/candidate-auth/candidate-session.service';
+import type { ObjectStorage } from '../../src/integrations/cloudflare-r2/object-storage';
+import type { RemoveReplacedJob } from '../../src/queues/jobs/feed-media-jobs';
+import { FeedMediaProcessor } from '../../src/queues/processors/feed-media.processor';
+import { FeedMediaProducer } from '../../src/queues/producers/feed-media.producer';
 import { FEED_CANDIDATE_RULES as RULES } from '../../src/modules/feed/feed.constants';
 import {
   createTestApp,
@@ -323,5 +327,107 @@ describe('Feed video uploads straight to storage', () => {
     const capped = await start(amara, { contentType: 'video/mp4', sizeBytes: 100 });
     expect(capped.statusCode).toBe(429);
     expect(errorOf(capped).code).toBe('feed.too_many_uploads');
+  });
+});
+
+/** The order of a file's top-level boxes. */
+function boxesOf(file: Buffer): string[] {
+  const types: string[] = [];
+  for (let at = 0; at + 8 <= file.length; at += file.readUInt32BE(at) || file.length - at) {
+    types.push(file.toString('ascii', at + 4, at + 8));
+  }
+  return types;
+}
+
+/** POST /feed/uploads with one file, as the composer does when storage can't take it directly. */
+function uploadThroughApi(person: Person, file: Buffer): Promise<LightMyRequestResponse> {
+  const boundary = `----studipod${Math.random().toString(16).slice(2)}`;
+  const payload = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="clip.mp4"\r\nContent-Type: video/mp4\r\n\r\n`,
+    ),
+    file,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  return t.app.inject({
+    method: 'POST',
+    url: `${API}/feed/uploads`,
+    headers: { ...headers(person), 'content-type': `multipart/form-data; boundary=${boundary}` },
+    payload,
+  });
+}
+
+describe('Feed videos start playing at once (fast start)', () => {
+  it('saves a phone video sent through the API with its movie box first', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const file = clip(20, 4096);
+    expect(boxesOf(file)).toEqual(['ftyp', 'mdat', 'moov']);
+    const response = await uploadThroughApi(amara, file);
+    expect(response.statusCode).toBe(201);
+    const upload = await t.prisma.feedUpload.findFirstOrThrow();
+    const stored = t.storage.privateObjects.get(upload.fileKey)!.body;
+    expect(boxesOf(stored)).toEqual(['ftyp', 'moov', 'mdat']);
+    expect(stored.length).toBe(file.length);
+    expect(upload.sizeBytes).toBe(file.length);
+  });
+
+  it('has the worker fast start a direct upload and swap it in without breaking links', async () => {
+    const amara = await candidate('Amara', 'Nwosu');
+    const producer = t.app.get(FeedMediaProducer);
+    const queued = jest.spyOn(producer, 'fastStart');
+    const direct = await send(amara, clip(20, 4096));
+    const done = await complete(amara, direct.id);
+    expect(done.statusCode).toBe(201);
+    const oldKey = keyOf(direct);
+    expect(queued).toHaveBeenCalledWith({ ownerId: amara.id, fileKey: oldKey });
+    queued.mockRestore();
+
+    // The worker's job, with its follow-up captured instead of queued.
+    const later: RemoveReplacedJob[] = [];
+    const worker = new FeedMediaProcessor(
+      t.prisma,
+      t.storage as unknown as ObjectStorage,
+      {
+        removeReplaced: (job: RemoveReplacedJob) => {
+          later.push(job);
+          return Promise.resolve(true);
+        },
+      } as unknown as FeedMediaProducer,
+      { signedUrlTtlSeconds: 300 } as never,
+    );
+    expect(await worker.fastStart({ ownerId: amara.id, fileKey: oldKey })).toBe('rewritten');
+    const upload = await t.prisma.feedUpload.findFirstOrThrow();
+    expect(upload.fileKey).toBe(oldKey.replace(/\.mp4$/, '-faststart.mp4'));
+    expect(boxesOf(t.storage.privateObjects.get(upload.fileKey)!.body)).toEqual([
+      'ftyp',
+      'moov',
+      'mdat',
+    ]);
+    // Links already given out still work until they expire.
+    expect(t.storage.privateObjects.has(oldKey)).toBe(true);
+    expect(await worker.fastStart({ ownerId: amara.id, fileKey: upload.fileKey })).toBe('ready');
+
+    // Shared now, the reel plays the fast-start copy.
+    const reel = await t.app.inject({
+      method: 'POST',
+      url: `${API}/feed/reels`,
+      headers: headers(amara),
+      payload: {
+        audience: 'everyone',
+        examIds: [],
+        commentsOff: false,
+        uploadId: done.json<{ data: Upload }>().data.id,
+        caption: 'Bohr effect',
+        startMs: 0,
+        endMs: 12_000,
+      },
+    });
+    expect(reel.statusCode).toBe(201);
+    expect(await t.prisma.feedPost.findFirstOrThrow()).toMatchObject({ videoKey: upload.fileKey });
+
+    expect(later).toEqual([{ ownerId: amara.id, oldKey, newKey: upload.fileKey, round: 1 }]);
+    expect(await worker.removeReplaced(later[0]!)).toBe('deleted');
+    expect(t.storage.privateObjects.has(oldKey)).toBe(false);
+    expect(t.storage.privateObjects.has(upload.fileKey)).toBe(true);
   });
 });

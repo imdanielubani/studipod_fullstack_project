@@ -30,6 +30,7 @@ const ITEM_NOUNS: Record<FeedActivityArea, string> = {
   PHOTOS: 'photo',
   ACCESS: 'posting',
   COLLECTIONS: 'collection',
+  STORIES: 'story',
 };
 
 const str = (value: unknown): string | null =>
@@ -77,6 +78,7 @@ export function feedOutcomeOf(action: string): string {
   if (action.startsWith('Hid')) return 'We hid it from the feed.';
   if (action.startsWith('Renamed')) return 'We gave it a new name.';
   if (action.endsWith('collection')) return 'We removed it from their profile.';
+  if (action.endsWith('story')) return 'We removed their story.';
   return 'We removed it from the feed.';
 }
 
