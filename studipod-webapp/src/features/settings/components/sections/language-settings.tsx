@@ -9,7 +9,8 @@ import { SelectField } from '@/components/ui/select-field';
 import { formatClock } from '@/lib/utilities/clock';
 
 import { settingsHref } from '../../lib/sections';
-import { findCountry, findRegion, formatDay, isoDay } from '../../lib/sample-settings';
+import { useSavedTimezone } from '../../hooks/use-saved-timezone';
+import { formatDay, isoDay } from '../../lib/sample-settings';
 import {
   useSettingsStore,
   type DateFormat,
@@ -49,9 +50,8 @@ export function LanguageSettings() {
   const timeLabelId = useId();
   const timeFormatRef = useRef<HTMLDivElement>(null);
   const language = useSettingsStore((state) => state.language);
-  const location = useSettingsStore((state) => state.location);
   const update = useSettingsStore((state) => state.update);
-  const region = findRegion(findCountry(location.countryCode), location.regionId);
+  const timezone = useSavedTimezone();
 
   const change = (patch: Partial<typeof language>) => {
     if (patch.timeFormat && patch.timeFormat !== language.timeFormat) {
@@ -125,7 +125,7 @@ export function LanguageSettings() {
       </div>
 
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-body-sm text-fg-secondary">
-        {t('timezone', { zone: region.timezone })}
+        {t('timezone', { zone: timezone })}
         <Link
           href={settingsHref('location')}
           className="font-medium text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none"

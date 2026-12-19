@@ -6,8 +6,7 @@ import { useId, useMemo, useState } from 'react';
 import { SelectField } from '@/components/ui/select-field';
 import { PopupForm, Popup } from '@/features/settings/components/dialogs/popup';
 import { TextButton } from '@/features/settings/components/settings-ui';
-import { findCountry, findRegion } from '@/features/settings/lib/sample-settings';
-import { useSettingsStore } from '@/features/settings/lib/settings-store';
+import { useSavedTimezone } from '@/features/settings/hooks/use-saved-timezone';
 import { formatClock } from '@/lib/utilities/clock';
 
 import type { QuietHours } from '../api';
@@ -21,12 +20,6 @@ type QuietHoursCardProps = {
   onChange: (quietHours: QuietHours | null) => void;
 };
 
-/** The time zone quiet hours follow: the one for the region in Location & timezone. */
-function useQuietTimezone() {
-  const location = useSettingsStore((state) => state.location);
-  return findRegion(findCountry(location.countryCode), location.regionId).timezone;
-}
-
 /**
  * Quiet hours (design card): push waits until they end, in-app still appears and session
  * reminders still arrive on time. The switch turns them on with 22:00 to 07:00; "Edit times"
@@ -34,7 +27,8 @@ function useQuietTimezone() {
  */
 export function QuietHoursCard({ quietHours, onChange }: QuietHoursCardProps) {
   const t = useTranslations('Notifications.Preferences');
-  const timezone = useQuietTimezone();
+  // Quiet hours follow the region saved in Location & timezone.
+  const timezone = useSavedTimezone();
   const [isEditing, setIsEditing] = useState(false);
   const [openCount, setOpenCount] = useState(0);
   const switchId = useId();

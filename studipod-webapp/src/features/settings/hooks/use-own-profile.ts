@@ -89,14 +89,13 @@ export function useSaveAnswers(change: ProfileChange) {
 const noop = () => undefined;
 
 /**
- * The signed-in candidate's photo and profile completion, for the shell and Settings menu.
- * Reads the shared progress query and loads it once when nothing has yet; works without a
- * query client too (tests and pages outside the app), where it reads as nothing saved.
+ * The saved onboarding progress from the shared query, loaded once when nothing has yet.
+ * Works without a query client too (tests and pages outside the app), and with the built-in
+ * sample, where it reads as nothing saved.
  */
-export function useOwnPhoto(): { photoUrl: string | null; completion: number | null } {
+export function useSharedProgress(): OnboardingProgress | undefined {
   const isLive = isLiveProfile();
   const queryClient = useContext(QueryClientContext);
-  const sample = useSettingsStore((state) => state.profile);
   const client = isLive ? queryClient : undefined;
   const subscribe = useCallback(
     (onChange: () => void) => client?.getQueryCache().subscribe(onChange) ?? noop,
@@ -117,6 +116,13 @@ export function useOwnPhoto(): { photoUrl: string | null; completion: number | n
     });
   }, [client]);
 
-  if (!isLive) return { photoUrl: sample.photoUrl, completion: profileCompletion(sample) };
+  return progress;
+}
+
+/** The signed-in candidate's photo and profile completion, for the shell and Settings menu. */
+export function useOwnPhoto(): { photoUrl: string | null; completion: number | null } {
+  const sample = useSettingsStore((state) => state.profile);
+  const progress = useSharedProgress();
+  if (!isLiveProfile()) return { photoUrl: sample.photoUrl, completion: profileCompletion(sample) };
   return { photoUrl: progress?.photoUrl ?? null, completion: progress?.completion ?? null };
 }
