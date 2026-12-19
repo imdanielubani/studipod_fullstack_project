@@ -6,6 +6,7 @@ import type {
   MessageMention,
   MessagesPage,
   MessageView,
+  StoryReplyView,
 } from '../api';
 
 import {
@@ -90,6 +91,8 @@ type MessagesActions = {
       file?: File;
       /** Group chats: the people it names, highlighted while it sends. */
       mentions?: readonly MessageMention[];
+      /** A reply to a partner's story: its preview shows above the words. */
+      story?: StoryReplyView;
     },
   ) => string;
   /** Live: you accepted a message request; both of you can write. */
@@ -401,7 +404,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
           : { ...conversation, unread: 0, isMarkedUnread: false, hasOpened: true },
       ),
 
-    send: (id, text, { isOffline, replyTo, file, mentions }) => {
+    send: (id, text, { isOffline, replyTo, file, mentions, story }) => {
       const messageId = newId('m');
       const attachment = file ? localAttachment(file) : null;
       const clock = get().clock + 1;
@@ -424,6 +427,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
             at: Date.now(),
             ...(replyTo ? { replyTo } : {}),
             ...(mentions && mentions.length > 0 ? { mentions } : {}),
+            ...(story ? { story } : {}),
             ...(attachment && file ? { attachment, file } : {}),
             ...(get().mode === 'live' ? { isPending: !isOffline } : {}),
           },
@@ -436,6 +440,7 @@ export const useMessagesStore = create<MessagesState & MessagesActions>((set, ge
                 ...(attachment
                   ? { attachment: { kind: attachment.kind, name: attachment.name } }
                   : {}),
+                ...(story ? { isStoryReply: true } : {}),
               },
             }
           : {}),

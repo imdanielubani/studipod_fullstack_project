@@ -373,6 +373,11 @@ const CONVERSATIONS: Readonly<Record<string, string>> = {
   'grace-eze': 'grace',
 };
 
+/** The sample: the id of your chat with a sample partner (null when there is none). */
+export function sampleChatId(personId: string): string | null {
+  return CONVERSATIONS[personId] ?? null;
+}
+
 export function messageHref(personId: string): Route {
   const conversation = CONVERSATIONS[personId];
   return conversation

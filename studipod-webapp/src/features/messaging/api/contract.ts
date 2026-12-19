@@ -157,6 +157,11 @@ export type LastMessage = {
   isSharedPost?: boolean;
   /** It carries someone's profile ("Shared a profile" when its text is empty). */
   isSharedProfile?: boolean;
+  /**
+   * It replies to a study partner's story: "Replied to your story: …" for the story's owner,
+   * "You replied to their story" for you (missing from older APIs means no).
+   */
+  isStoryReply?: boolean;
 };
 
 /** A message request waiting for an answer; `fromMe` when you sent it. */
@@ -244,6 +249,31 @@ export type SharedProfileView = {
   isMe: boolean;
 };
 
+/**
+ * The study partner's story a message replies to, as you may see it. Not available once it
+ * ran out (24 hours), was deleted or removed, or you may no longer see it: the other fields
+ * are then null and the reply's words stay.
+ */
+export type StoryReplyView = {
+  id: string;
+  isAvailable: boolean;
+  kind: 'photo' | 'video' | null;
+  /** The photo or the video's cover still; signed and short-lived. */
+  imageUrl: string | null;
+  /** Whose story it is (to open it in the story viewer). */
+  ownerId: string | null;
+  expiresAt: string | null;
+};
+
+/** A reply to a partner's story: the message and the one-to-one chat it went to. */
+export type StoryReplyResult = { conversationId: string; message: MessageView };
+
+/**
+ * Sample and mock only: which chat a sample story's reply goes to, and its preview (the
+ * sample's stories aren't known to the mock Messages). The API ignores it.
+ */
+export type SampleStoryReply = { partnerId: string; preview: StoryReplyView };
+
 /** Someone named "@Full Name" in a study group message; `isMe` when it's you. */
 export type MessageMention = { userId: string; name: string; isMe: boolean };
 
@@ -260,6 +290,8 @@ export type MessageView = {
   sharedPost?: SharedPostView | null;
   /** Someone's profile sent with it (its text is the optional note). */
   sharedProfile?: SharedProfileView | null;
+  /** The study partner's story it replies to (its text is the reply). */
+  story?: StoryReplyView | null;
   at: string;
   /** Only on your own messages. Always "sent" in group chats (no delivered or seen). */
   status: MessageStatus | null;
@@ -354,6 +386,11 @@ export interface MessagesApi {
       sharedProfileId?: string;
     },
   ): Promise<MessageView>;
+  /**
+   * Replies to a study partner's live story: a message in your one-to-one chat with them
+   * (started if needed) carrying a preview of the story. `sample`: sample and mock only.
+   */
+  replyToStory(storyId: string, text: string, sample?: SampleStoryReply): Promise<StoryReplyResult>;
   /** One photo or PDF with an optional caption (`text`). */
   sendFile(
     id: string,

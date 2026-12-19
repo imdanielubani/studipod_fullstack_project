@@ -20,8 +20,9 @@ import { findFeedPerson, ME_ID } from '@/features/feed/lib/sample-feed';
 import type { FeedMedia } from '@/features/feed/lib/types';
 import { cn } from '@/lib/utilities/cn';
 
-import type { SharedPostView, SharedProfileView } from '../api/contract';
+import type { SharedPostView, SharedProfileView, StoryReplyView } from '../api/contract';
 import { personOf, type PersonId, type SharedPostRef } from '../lib/sample-messages';
+import { BigEmoji, isEmojiOnly, StoryReplyPreview } from './story-reply-preview';
 
 const coverOf = (media: FeedMedia) => (media.kind === 'photo' ? media.src : media.poster);
 
@@ -226,21 +227,31 @@ type TextBodyWithPostProps = {
   post: SharedPostRef | undefined;
   /** Someone's profile it shares (live chats). */
   profile?: SharedProfileView | undefined;
+  /** The partner's story it replies to. */
+  story?: StoryReplyView | undefined;
+  /** The reply's words: an emoji-only story reply shows large, without a bubble. */
+  text?: string;
   isMine: boolean;
   /** False when the post was sent without a note: only the card shows. */
   showsBubble?: boolean;
   children: ReactNode;
 };
 
-/** A message's bubble, with the post or profile it shares (if any) as a card above it. */
+/**
+ * A message's bubble, with the post or profile it shares (if any) as a card above it, or the
+ * story it replies to.
+ */
 export function TextBodyWithPost({
   post,
   profile,
+  story,
+  text = '',
   isMine,
   showsBubble = true,
   children,
 }: TextBodyWithPostProps) {
-  if (!post && !profile) return <>{children}</>;
+  if (!post && !profile && !story) return <>{children}</>;
+  const isBigEmoji = story !== undefined && isEmojiOnly(text);
   return (
     <div className={cn('flex flex-col gap-1.5', isMine ? 'items-end' : 'items-start')}>
       {post ? (
@@ -251,7 +262,8 @@ export function TextBodyWithPost({
         )
       ) : null}
       {profile ? <LiveSharedProfileCard card={profile} /> : null}
-      {showsBubble ? children : null}
+      {story ? <StoryReplyPreview story={story} isMine={isMine} /> : null}
+      {isBigEmoji ? <BigEmoji text={text} /> : showsBubble ? children : null}
     </div>
   );
 }

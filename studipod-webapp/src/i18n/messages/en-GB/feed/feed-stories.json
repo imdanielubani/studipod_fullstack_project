@@ -27,14 +27,21 @@
       "seenBy": "{count, plural, =0 {No views yet} one {Seen by # partner} other {Seen by # partners}}",
       "delete": "Delete story",
       "report": "Report story",
-      "reply": "Message {name}",
       "loading": "Loading stories",
       "goneTitle": "This story is gone",
       "goneBody": "It may have been deleted, or its 24 hours are up.",
       "errorTitle": "This story didn’t load",
       "errorBody": "Check your connection and try again.",
       "tryAgain": "Try again",
-      "backToFeed": "Close"
+      "backToFeed": "Close",
+      "replyPlaceholder": "Send message",
+      "replyLabel": "Reply to {name}’s story",
+      "replySend": "Send",
+      "replySending": "Sending",
+      "replySent": "Sent",
+      "replyFailed": "Your reply didn’t send. Try again.",
+      "reactionsLabel": "Quick reactions",
+      "reactWith": "React with {emoji}"
     },
     "viewers": {
       "title": "Seen by",

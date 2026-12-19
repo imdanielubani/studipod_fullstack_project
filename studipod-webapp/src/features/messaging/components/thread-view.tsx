@@ -600,6 +600,8 @@ export function ThreadView({ conversation: stored, highlightId, isLive = false }
         <TextBodyWithPost
           post={isGone ? undefined : item.sharedPost}
           profile={isGone ? undefined : item.sharedProfile}
+          story={isGone ? undefined : item.story}
+          text={item.text}
           isMine={isMine}
           showsBubble={Boolean(item.text || item.attachment || replyTo || item.status === 'failed')}
         >

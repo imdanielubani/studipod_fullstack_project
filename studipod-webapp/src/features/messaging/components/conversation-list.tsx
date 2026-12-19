@@ -545,6 +545,8 @@ function usePreviewText() {
         }
         return preview.by === 'me' ? t('you', { text: words }) : words;
       }
+      case 'storyReply':
+        return preview.byMe ? t('storyReplyMine') : t('storyReply', { text: preview.text });
       case 'requestDraft':
         return t('requestDraft');
       case 'removed':

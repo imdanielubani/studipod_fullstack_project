@@ -55,10 +55,21 @@ type Dialogs = 'viewers' | 'delete' | 'report' | null;
 export function StoryViewerOverlay() {
   const overlay = useStoryUi((state) => state.overlay);
   if (overlay?.kind !== 'viewer') return null;
-  return <StoryViewer personIds={overlay.personIds} personIndex={overlay.index} />;
+  return (
+    <StoryViewer
+      personIds={overlay.personIds}
+      personIndex={overlay.index}
+      {...(overlay.storyId ? { startStoryId: overlay.storyId } : {})}
+    />
+  );
 }
 
-type StoryViewerProps = { personIds: readonly string[]; personIndex: number };
+type StoryViewerProps = {
+  personIds: readonly string[];
+  personIndex: number;
+  /** Start the first person at this story (a reply in Messages opens the one it answered). */
+  startStoryId?: string;
+};
 
 /**
  * Stories, full screen on phones and a centred card on tablet and desktop: bars along the top
@@ -66,7 +77,7 @@ type StoryViewerProps = { personIds: readonly string[]; personIndex: number };
  * hold to pause, swipe down or Escape to close. Photos show for five seconds; videos play to
  * their end. After a person's last story the next person's start; after the last, it closes.
  */
-export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
+export function StoryViewer({ personIds, personIndex, startStoryId }: StoryViewerProps) {
   const t = useTranslations('Feed.Stories.viewer');
   const tToasts = useTranslations('Feed.Stories.toasts');
   const dismissLabel = useTranslations('Feed.Toasts')('dismiss');
@@ -86,7 +97,11 @@ export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
   // Where this person's stories start: their first unseen one (yours from the first).
   const [start, setStart] = useState<{ personId: string; story: number } | null>(null);
   if (query.isSuccess && start?.personId !== personId) {
-    setStart({ personId, story: isMine ? 0 : firstUnseenIndex(stories) });
+    const asked = startStoryId ? stories.findIndex((entry) => entry.id === startStoryId) : -1;
+    setStart({
+      personId,
+      story: asked >= 0 ? asked : isMine ? 0 : firstUnseenIndex(stories),
+    });
   }
   const [storyIndex, setStoryIndex] = useState<{ personId: string; index: number } | null>(null);
   const index =
@@ -100,6 +115,8 @@ export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
 
   const [isPaused, setIsPaused] = useState(false);
   const [isHeld, setIsHeld] = useState(false);
+  // Writing a reply (or "Sent" showing) holds the story still.
+  const [isReplying, setIsReplying] = useState(false);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [videoProgress, setVideoProgress] = useState({ id: '', value: 0 });
   // Sideways slide direction for the next person's card.
@@ -126,7 +143,7 @@ export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
   const goNext = () => go(nextStep(position, stories.length, personIds.length));
   const goPrevious = () => go(previousStep(position));
 
-  const isRunning = !!story && !isPaused && !isHeld && dialog === null;
+  const isRunning = !!story && !isPaused && !isHeld && !isReplying && dialog === null;
   const isVideo = story?.kind === 'video' && !!story.url;
   const photoProgress = useStoryClock({
     storyKey: story?.id ?? '',
@@ -212,6 +229,8 @@ export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // Keys typed in the reply field are words, not story controls.
+    if ((event.target as HTMLElement).closest('input, textarea')) return;
     const isControl = !!(event.target as HTMLElement).closest('button, a');
     if (event.key === 'Escape') shut();
     else if (event.key === 'ArrowRight') goNext();
@@ -334,7 +353,12 @@ export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
                   onEnded={goNext}
                 />
                 {story.text ? (
-                  <p className="absolute inset-x-6 bottom-28 mx-auto w-fit max-w-full rounded-xl bg-black/55 px-3 py-2 text-center text-body-md font-medium break-words text-white">
+                  <p
+                    className={cn(
+                      'absolute inset-x-6 mx-auto w-fit max-w-full rounded-xl bg-black/55 px-3 py-2 text-center text-body-md font-medium break-words text-white',
+                      isMine ? 'bottom-28' : 'bottom-44',
+                    )}
+                  >
                     {story.text}
                   </p>
                 ) : null}
@@ -360,6 +384,7 @@ export function StoryViewer({ personIds, personIndex }: StoryViewerProps) {
                 onViewers={() => setDialog('viewers')}
                 onDelete={() => setDialog('delete')}
                 onReport={() => setDialog('report')}
+                onReplyActive={setIsReplying}
               />
             </>
           )}

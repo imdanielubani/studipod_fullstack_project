@@ -53,6 +53,8 @@
       "pdf": "PDF: {name}",
       "sharedPost": "Shared a post",
       "sharedProfile": "Shared a profile",
+      "storyReply": "Replied to your story: {text}",
+      "storyReplyMine": "You replied to their story",
       "requestSent": "Message request sent",
       "requestDraft": "Message request, say hello",
       "requestsRow": "Message requests",
@@ -414,6 +416,15 @@
       "viewProfileLabel": "View {name}’s profile",
       "viewOwnProfileLabel": "View your profile",
       "unavailable": "This profile isn’t available any more."
+    },
+    "storyReply": {
+      "theirs": "Replied to your story",
+      "mine": "You replied to their story",
+      "open": "Open the story",
+      "openLabel": "Open the story you replied to",
+      "openYoursLabel": "Open your story they replied to",
+      "unavailable": "Story unavailable",
+      "video": "Video"
     },
     "freshChat": {
       "body": "This is the start of your conversation with {name}."

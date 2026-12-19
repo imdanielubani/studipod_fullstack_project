@@ -11,6 +11,7 @@ import type {
   MessageRequest,
   SharedPostView,
   SharedProfileView,
+  StoryReplyView,
 } from '../api/contract';
 
 /** Design states reachable with `?preview=` (UI only, on sample data). */
@@ -288,6 +289,8 @@ export type ThreadItem =
       sharedPost?: SharedPostRef;
       /** Live: someone's profile shared with the message, shown as a card above the words. */
       sharedProfile?: SharedProfileView;
+      /** A reply to a partner's story: its preview shows above the words. */
+      story?: StoryReplyView;
     }
   | {
       kind: 'invite';
@@ -388,6 +391,8 @@ export type Conversation = {
     isSharedPost?: boolean;
     /** It carries someone's profile ("Shared a profile" without a note). */
     isSharedProfile?: boolean;
+    /** It replies to a story ("Replied to your story: …" / "You replied to their story"). */
+    isStoryReply?: boolean;
   } | null;
   /** Live: why new messages can't be sent; null when they can. */
   cantMessage?: CantMessageReason | null;
@@ -878,6 +883,8 @@ export type Preview =
   | { kind: 'sharedPost'; by: 'me' | 'other' | 'member'; firstName?: string }
   /** Someone's profile sent without a note. */
   | { kind: 'sharedProfile'; by: 'me' | 'other' | 'member'; firstName?: string }
+  /** A reply to a story: theirs to yours (with its words), or yours to theirs. */
+  | { kind: 'storyReply'; byMe: boolean; text: string }
   /** A message request you opened and haven't sent yet. */
   | { kind: 'requestDraft' }
   | { kind: 'invite'; byMe: boolean; short: string }
@@ -912,6 +919,9 @@ export function previewOf(conversation: Conversation): Preview {
   if (last.kind === 'text' && last.isDeleted) return { kind: 'deleted', byMe: last.from === ME };
   if (last.kind === 'text' && last.isRemoved) return { kind: 'removed' };
   if (last.kind === 'text' && last.isFromBlocked) return { kind: 'fromBlocked' };
+  if (last.kind === 'text' && last.story) {
+    return { kind: 'storyReply', byMe: last.from === ME, text: last.text };
+  }
   const text = last.kind === 'resource' ? last.title : last.text;
   if (last.from === ME) return { kind: 'text', by: 'me', text };
   if (conversation.kind === 'group') {
@@ -933,6 +943,9 @@ function livePreviewOf(conversation: Conversation): Preview {
   const isMember = conversation.kind === 'group' && !summary.fromMe && summary.senderFirstName;
   const by = summary.fromMe ? 'me' : isMember ? 'member' : 'other';
   const firstName = isMember ? { firstName: summary.senderFirstName } : {};
+  if (summary.isStoryReply) {
+    return { kind: 'storyReply', byMe: summary.fromMe, text: summary.text };
+  }
   if (!summary.text && summary.attachment) {
     return { kind: 'file', by, ...firstName, file: summary.attachment };
   }

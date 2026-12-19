@@ -1,25 +1,17 @@
 'use client';
 
-import type { Route } from 'next';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
-import { notify } from '@/components/ui/toast';
-import { SHELL_ROUTES } from '@/features/app-shell/lib/navigation';
-import { useLiveMessages } from '@/features/messaging/hooks/use-live-messages';
 import { cn } from '@/lib/utilities/cn';
 
-import { isFeedLive } from '../../api';
 import { agoText } from '../../api/adapt';
 import type { ApiStory } from '../../api/stories';
-import { useStoryUi } from '../../lib/story-ui-store';
 import type { FeedPerson } from '../../lib/types';
 import { FeedAvatar } from '../feed-avatar';
-import { messageHref } from '../profile/profile-data';
 import { ON_DARK_FOCUS, PauseGlyph, PlayGlyph, PLAIN_CONTROL } from '../reels/reel-controls';
+import { StoryReplyBar } from './story-reply-bar';
 import { storyTimeLeft } from './story-steps';
 
 const PILL = cn(
@@ -135,55 +127,6 @@ export function StoryHeader({
   );
 }
 
-/** With the API: opens your chat with them, starting one if there is none. */
-function LiveReplyButton({ person }: { person: FeedPerson }) {
-  const t = useTranslations('Feed.Stories.viewer');
-  const tm = useTranslations('Messages');
-  const messages = useLiveMessages();
-  const router = useRouter();
-  const close = useStoryUi((state) => state.close);
-  const [isOpening, setIsOpening] = useState(false);
-  const open = async () => {
-    setIsOpening(true);
-    try {
-      const conversationId = await messages.start(person.id);
-      close();
-      router.push(`${SHELL_ROUTES.messages}/${conversationId}` as Route);
-    } catch {
-      setIsOpening(false);
-      notify.error({
-        id: 'story-message',
-        title: tm('toasts.startFailedTitle'),
-        description: tm('toasts.startFailedBody'),
-        dismissLabel: tm('toastDismiss'),
-      });
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={() => void open()}
-      disabled={isOpening}
-      aria-busy={isOpening}
-      className={PILL}
-    >
-      <ShellIcon name="message" size={18} />
-      {t('reply', { name: person.name })}
-    </button>
-  );
-}
-
-function ReplyLink({ person }: { person: FeedPerson }) {
-  const t = useTranslations('Feed.Stories.viewer');
-  const close = useStoryUi((state) => state.close);
-  return (
-    <Link href={messageHref(person.id)} onClick={close} className={PILL}>
-      <ShellIcon name="message" size={18} />
-      {t('reply', { name: person.name })}
-    </Link>
-  );
-}
-
 type StoryFooterProps = {
   person: FeedPerson | undefined;
   isMine: boolean;
@@ -191,9 +134,14 @@ type StoryFooterProps = {
   onViewers: () => void;
   onDelete: () => void;
   onReport: () => void;
+  /** A partner's: writing a reply holds the story still. */
+  onReplyActive: (isActive: boolean) => void;
 };
 
-/** Yours: who saw it, the time left and Delete. A partner's: Message them and Report. */
+/**
+ * Yours: who saw it, the time left and Delete. A partner's: quick reactions, a reply field
+ * that sends them a message, and Report.
+ */
 export function StoryFooter({
   person,
   isMine,
@@ -201,9 +149,21 @@ export function StoryFooter({
   onViewers,
   onDelete,
   onReport,
+  onReplyActive,
 }: StoryFooterProps) {
   const t = useTranslations('Feed.Stories.viewer');
   const timeLeft = useTimeLeft(story.expiresAt);
+  const reportButton = (
+    <button
+      type="button"
+      onClick={onReport}
+      aria-haspopup="dialog"
+      aria-label={t('report')}
+      className={cn(PLAIN_CONTROL, 'pointer-events-auto size-10 shrink-0')}
+    >
+      <ShellIcon name="flag" size={20} />
+    </button>
+  );
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-linear-to-t from-black/60 to-black/0 px-3 pt-10 pb-[max(16px,env(safe-area-inset-bottom))]">
       {isMine ? (
@@ -228,23 +188,16 @@ export function StoryFooter({
             <ShellIcon name="trash" size={20} />
           </button>
         </>
+      ) : person ? (
+        <StoryReplyBar
+          key={story.id}
+          person={person}
+          story={story}
+          onActiveChange={onReplyActive}
+          trailing={reportButton}
+        />
       ) : (
-        <>
-          {person ? (
-            <span className="pointer-events-auto min-w-0">
-              {isFeedLive() ? <LiveReplyButton person={person} /> : <ReplyLink person={person} />}
-            </span>
-          ) : null}
-          <button
-            type="button"
-            onClick={onReport}
-            aria-haspopup="dialog"
-            aria-label={t('report')}
-            className={cn(PLAIN_CONTROL, 'pointer-events-auto ml-auto size-10')}
-          >
-            <ShellIcon name="flag" size={20} />
-          </button>
-        </>
+        <span className="ml-auto">{reportButton}</span>
       )}
     </div>
   );

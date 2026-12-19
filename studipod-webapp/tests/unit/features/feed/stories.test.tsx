@@ -284,7 +284,7 @@ describe('Story viewer', () => {
     act(() => useStoryUi.getState().openViewer(['sarah-kelly'], 'sarah-kelly'));
     await screen.findByText('Library until six');
     expect(screen.queryByRole('button', { name: copy.viewer.delete })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Message Sarah Kelly' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Reply to Sarah Kelly’s story' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: copy.viewer.report }));
     fireEvent.click(screen.getByRole('radio', { name: messages.Feed.Report.reasons.spam }));
     fireEvent.click(screen.getByRole('button', { name: messages.Feed.Report.send }));

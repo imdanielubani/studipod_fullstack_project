@@ -176,6 +176,7 @@ export function mapConversations(
             ...(view.lastMessage.senderBlockedByYou ? { isFromBlocked: true } : {}),
             ...(view.lastMessage.isSharedPost ? { isSharedPost: true } : {}),
             ...(view.lastMessage.isSharedProfile ? { isSharedProfile: true } : {}),
+            ...(view.lastMessage.isStoryReply ? { isStoryReply: true } : {}),
           }
         : null,
       cantMessage: view.cantMessageReason,
@@ -215,6 +216,7 @@ export function mapMessages(
         ? { sharedPost: { postId: view.sharedPost.id, card: view.sharedPost } }
         : {}),
       ...(view.sharedProfile ? { sharedProfile: view.sharedProfile } : {}),
+      ...(view.story ? { story: view.story } : {}),
       ...(view.replyTo
         ? {
             replyTo: {

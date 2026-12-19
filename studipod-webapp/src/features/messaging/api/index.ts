@@ -35,6 +35,7 @@ export function createUnavailableMessagesApi(): MessagesApi {
     conversation: unavailable,
     messages: unavailable,
     send: unavailable,
+    replyToStory: unavailable,
     sendFile: unavailable,
     edit: unavailable,
     deleteForEveryone: unavailable,

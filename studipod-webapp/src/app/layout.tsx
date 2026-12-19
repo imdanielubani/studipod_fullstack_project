@@ -40,6 +40,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // The on-screen keyboard covers the page instead of shrinking it (already what iOS and
+  // Chrome do), so full-screen views such as stories keep their size and inputs that should
+  // sit on the keyboard follow window.visualViewport.
+  interactiveWidget: 'resizes-visual',
   themeColor: BRAND_DARK,
 };
 

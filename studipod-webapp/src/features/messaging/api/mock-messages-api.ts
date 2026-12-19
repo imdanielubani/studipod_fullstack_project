@@ -29,6 +29,7 @@ import {
   type MessagesPerson,
   type MessageStatus,
   type MessageView,
+  type StoryReplyView,
 } from './contract';
 
 /**
@@ -118,7 +119,22 @@ type StoredMessage = {
   senderId?: string;
   /** Group chats: members written as "@Full Name" in it, by id. */
   mentionIds?: string[];
+  /** A reply to the partner's story: its preview as it was when you replied. */
+  story?: StoryReplyView;
 };
+
+/** Like the API: a story's preview only while it hasn't run out. */
+const storyNow = (story: StoryReplyView): StoryReplyView =>
+  story.isAvailable && story.expiresAt && Date.parse(story.expiresAt) > Date.now()
+    ? story
+    : {
+        id: story.id,
+        isAvailable: false,
+        kind: null,
+        imageUrl: null,
+        ownerId: null,
+        expiresAt: null,
+      };
 
 type StoredConversation = {
   id: string;
@@ -466,6 +482,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
                 : { kind: last.attachment.kind, name: last.attachment.name },
             sender: group && last.senderId ? senderOf(group, last.senderId) : null,
             senderBlockedByYou: isFromBlocked(last),
+            isStoryReply: !lastDeleted && last.story !== undefined,
           }
         : null,
       unreadCount,
@@ -507,6 +524,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
       sender: senderFor(message),
       text: isDeleted ? null : message.text,
       attachment: isDeleted ? null : (message.attachment ?? null),
+      story: isDeleted || !message.story ? null : storyNow(message.story),
       at: new Date(message.at).toISOString(),
       status: message.fromMe ? statusOf(conversation, message) : null,
       isRemoved: false,
@@ -660,7 +678,7 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
       }, 150);
     });
 
-  return {
+  const api: MessagesApi = {
     conversations: (filter = 'all') =>
       delay(() => {
         const views = listed();
@@ -788,6 +806,20 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         if (isRequest && conversation.request) conversation.request.sentAt = now();
         return messageView(conversation, message);
       }),
+    replyToStory: async (storyId, text, sample) => {
+      const preview = sample?.preview;
+      if (!sample || !preview || preview.id !== storyId || !storyNow(preview).isAvailable) {
+        throw fail(COMMON_ERROR_CODES.validationFailed, 'This story is no longer available.', 400);
+      }
+      const conversation = await api.start(sample.partnerId);
+      const message = await api.send(conversation.id, text);
+      const stored = find(conversation.id).messages.find((entry) => entry.id === message.id);
+      if (stored) stored.story = preview;
+      return {
+        conversationId: conversation.id,
+        message: { ...message, story: storyNow(preview) },
+      };
+    },
     sendFile: (id, file, options = {}) =>
       delay(() => {
         const conversation = findVisible(id);
@@ -949,4 +981,5 @@ export function createMockMessagesApi(now: () => number = () => Date.now()): Mes
         }
       }),
   };
+  return api;
 }

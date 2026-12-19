@@ -41,6 +41,7 @@ const api = {
   conversation: vi.fn<MessagesApi['conversation']>(),
   messages: vi.fn<MessagesApi['messages']>(),
   send: vi.fn<MessagesApi['send']>(),
+  replyToStory: vi.fn<MessagesApi['replyToStory']>(),
   sendFile: vi.fn<MessagesApi['sendFile']>(),
   accept: vi.fn<MessagesApi['accept']>(),
   decline: vi.fn<MessagesApi['decline']>(),

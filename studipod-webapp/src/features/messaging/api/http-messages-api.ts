@@ -16,6 +16,8 @@ import {
   type QuotedMessage,
   type SharedPostView,
   type SharedProfileView,
+  type StoryReplyResult,
+  type StoryReplyView,
   type ConversationListFilter,
   type ConversationsPage,
   type ConversationView,
@@ -31,6 +33,7 @@ export const MESSAGES_ENDPOINTS = {
   unread: '/messages/unread',
   reports: '/messages/reports',
   search: '/messages/search',
+  storyReplies: '/messages/story-replies',
   presence: '/messages/presence',
   conversation: (id: string) => `/messages/conversations/${encodeURIComponent(id)}`,
   messages: (id: string) => `/messages/conversations/${encodeURIComponent(id)}/messages`,
@@ -120,6 +123,7 @@ export const conversationSchema = z
         senderBlockedByYou: z.boolean().default(false),
         isSharedPost: z.boolean().default(false),
         isSharedProfile: z.boolean().default(false),
+        isStoryReply: z.boolean().default(false),
       })
       .nullable(),
     unreadCount: z.number().int().nonnegative(),
@@ -176,6 +180,15 @@ export const sharedProfileSchema = z.object({
   isMe: z.boolean().default(false),
 }) satisfies z.ZodType<SharedProfileView>;
 
+export const storyReplySchema = z.object({
+  id: z.string().min(1),
+  isAvailable: z.boolean(),
+  kind: z.enum(['photo', 'video']).nullable().default(null),
+  imageUrl: z.string().nullable().default(null),
+  ownerId: z.string().nullable().default(null),
+  expiresAt: isoDate.nullable().default(null),
+}) satisfies z.ZodType<StoryReplyView>;
+
 // Fields added later default, so an older API still reads.
 export const messageSchema = z.object({
   id: z.string().min(1),
@@ -185,6 +198,7 @@ export const messageSchema = z.object({
   attachment: attachmentSchema.nullable().default(null),
   sharedPost: sharedPostSchema.nullable().default(null),
   sharedProfile: sharedProfileSchema.nullable().default(null),
+  story: storyReplySchema.nullable().default(null),
   at: isoDate,
   status,
   isRemoved: z.boolean(),
@@ -280,6 +294,15 @@ export function createHttpMessagesApi(baseUrl: string): MessagesApi {
           ...(options.sharedProfileId ? { sharedProfileId: options.sharedProfileId } : {}),
         },
       }),
+    replyToStory: (storyId, text) =>
+      call(
+        MESSAGES_ENDPOINTS.storyReplies,
+        z.object({
+          conversationId: z.string().min(1),
+          message: messageSchema,
+        }) satisfies z.ZodType<StoryReplyResult>,
+        { method: 'POST', body: { storyId, text } },
+      ),
     sendFile: (id, file, options = {}) => {
       const form = new FormData();
       if (options.text) form.append('text', options.text);
