@@ -29,7 +29,7 @@ type Status = 'idle' | 'sending' | 'sent';
 type StoryReplyBarProps = {
   person: FeedPerson;
   story: ApiStory;
-  /** Writing, sending or showing "Sent": the story holds still meanwhile. */
+  /** Writing, sending or showing "Sent": the story stays on screen (a video keeps playing). */
   onActiveChange: (isActive: boolean) => void;
   /** Report, at the end of the row. */
   trailing?: ReactNode;
@@ -37,7 +37,7 @@ type StoryReplyBarProps = {
 
 /**
  * Under a partner's story, like Instagram: quick reactions and a "Send message" field. Typing
- * holds the story still; the reply goes to them as a direct message with the story's preview,
+ * keeps the story on screen (a video plays on behind the keyboard, looping at its end); the reply goes to them as a direct message with the story's preview,
  * "Sent" shows for a moment and the story plays on. On phones and tablets the field sits on top
  * of the on-screen keyboard while the story stays behind it, unmoved. It never focuses itself.
  */

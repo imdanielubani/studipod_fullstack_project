@@ -30,6 +30,11 @@ type ReelSlideProps = {
   /** "No comments yet" preview: the sample comments are left out. */
   hasNoSampleComments: boolean;
   isCommentsOpen: boolean;
+  /**
+   * Phones and tablets with comments open: the reel shrinks to a 9:16 card above the sheet
+   * and keeps playing; tapping it (`onTogglePause`) closes the comments.
+   */
+  isShrunk?: boolean;
   onOpenComments: () => void;
   onOpenOptions: () => void;
 };
@@ -38,7 +43,8 @@ type ReelSlideProps = {
  * One reel on the Reels page (design "Reels"). Phones: the still fills the screen,
  * with the actions down the right over it. Tablet and desktop: a 9:16 card with rounded
  * corners and the actions beside it. Tapping the reel pauses it (a big play button shows);
- * the line at the top shows how far it has played.
+ * the line at the top shows how far it has played. With comments open on phones and tablets
+ * the same slide shrinks above the sheet, so its video never stops or starts again.
  */
 export function ReelSlide({
   reel,
@@ -51,10 +57,12 @@ export function ReelSlide({
   isPartner,
   hasNoSampleComments,
   isCommentsOpen,
+  isShrunk = false,
   onOpenComments,
   onOpenOptions,
 }: ReelSlideProps) {
   const t = useTranslations('Feed.Reels');
+  const tComments = useTranslations('Feed.ReelComments');
   const author = feedPerson(reel.authorId);
   const barRef = useRef<HTMLSpanElement>(null);
   const markReelSeen = useFeedStore((state) => state.markReelSeen);
@@ -81,9 +89,19 @@ export function ReelSlide({
       aria-label={`${t('reelOf', { index: index + 1, total })}, ${t('reelBy', { name: author.name })}`}
       aria-hidden={!isActive || undefined}
       inert={!isActive}
-      className="relative flex h-full snap-start snap-always justify-center md:items-center md:pt-2.5 md:pb-[22px] lg:pt-0 lg:pb-[62px]"
+      className={cn(
+        'relative flex h-full snap-start snap-always justify-center',
+        isShrunk
+          ? 'items-center px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3'
+          : 'md:items-center md:pt-2.5 md:pb-[22px] lg:pt-0 lg:pb-[62px]',
+      )}
     >
-      <div className="relative flex h-full w-full items-end justify-center md:w-auto md:gap-5 lg:gap-6">
+      <div
+        className={cn(
+          'relative flex h-full justify-center',
+          isShrunk ? 'w-auto max-w-full' : 'w-full items-end md:w-auto md:gap-5 lg:gap-6',
+        )}
+      >
         {/* Desktop: balances the actions so the reel sits in the middle (tablets centre both). */}
         <span
           aria-hidden
@@ -91,7 +109,12 @@ export function ReelSlide({
         />
         <div
           {...VIEWER_CONTENT}
-          className="relative h-full w-full overflow-hidden bg-[#1e293b] md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl"
+          className={cn(
+            'relative h-full overflow-hidden bg-[#1e293b]',
+            isShrunk
+              ? 'aspect-[9/16] w-auto max-w-full animate-in rounded-2xl ease-out animation-duration-200 zoom-in-110'
+              : 'w-full md:aspect-[9/16] md:w-auto md:max-w-[calc(100vw-160px)] md:rounded-2xl',
+          )}
         >
           <ReelMedia
             reel={reel}
@@ -102,8 +125,8 @@ export function ReelSlide({
           />
           <button
             type="button"
-            aria-label={isPaused ? t('play') : t('pause')}
-            aria-pressed={isPaused}
+            aria-label={isShrunk ? tComments('backToReel') : isPaused ? t('play') : t('pause')}
+            aria-pressed={isShrunk ? undefined : isPaused}
             onClick={onTogglePause}
             className="absolute inset-0 cursor-pointer focus-visible:shadow-[inset_0_0_0_3px_rgb(255_255_255/0.7)] focus-visible:outline-none"
           />
@@ -111,13 +134,18 @@ export function ReelSlide({
             aria-hidden
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/45 to-transparent"
           />
+          {isShrunk ? null : (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/70 via-black/30 to-transparent"
+            />
+          )}
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/70 via-black/30 to-transparent"
-          />
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-3 top-[62px] h-0.5 overflow-hidden rounded-full bg-white/30 md:top-2.5"
+            className={cn(
+              'pointer-events-none absolute inset-x-3 h-0.5 overflow-hidden rounded-full bg-white/30',
+              isShrunk ? 'top-2.5' : 'top-[62px] md:top-2.5',
+            )}
           >
             <span
               ref={barRef}
@@ -134,28 +162,36 @@ export function ReelSlide({
               </span>
             </span>
           ) : null}
-          <SoundButton className="absolute top-6 right-3 hidden md:grid" />
-          <ReelCaption
-            reel={reel}
-            isPartner={isPartner}
-            className="absolute inset-x-0 bottom-0 pr-[72px] pb-4 pl-4 md:pr-4"
-          />
+          {isShrunk ? (
+            <SoundButton className="absolute right-3 bottom-3 size-10" />
+          ) : (
+            <>
+              <SoundButton className="absolute top-6 right-3 hidden md:grid" />
+              <ReelCaption
+                reel={reel}
+                isPartner={isPartner}
+                className="absolute inset-x-0 bottom-0 pr-[72px] pb-4 pl-4 md:pr-4"
+              />
+              <ReelRail
+                reel={reel}
+                hasNoSampleComments={hasNoSampleComments}
+                onOpenComments={onOpenComments}
+                onOpenOptions={onOpenOptions}
+                className="absolute right-4 bottom-[22px] md:hidden"
+              />
+            </>
+          )}
+        </div>
+        {isShrunk ? null : (
           <ReelRail
             reel={reel}
             hasNoSampleComments={hasNoSampleComments}
             onOpenComments={onOpenComments}
             onOpenOptions={onOpenOptions}
-            className="absolute right-4 bottom-[22px] md:hidden"
+            hasThumbnail={!isPartner}
+            className="hidden w-11 shrink-0 md:flex lg:w-12"
           />
-        </div>
-        <ReelRail
-          reel={reel}
-          hasNoSampleComments={hasNoSampleComments}
-          onOpenComments={onOpenComments}
-          onOpenOptions={onOpenOptions}
-          hasThumbnail={!isPartner}
-          className="hidden w-11 shrink-0 md:flex lg:w-12"
-        />
+        )}
       </div>
     </section>
   );

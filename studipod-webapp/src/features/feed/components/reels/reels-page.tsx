@@ -13,7 +13,8 @@ import {
 } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
-import { useKeyboardLayout } from '@/hooks/use-visual-viewport';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { useKeyboardInset, useVisibleArea } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { isFeedLive } from '../../api';
@@ -26,7 +27,6 @@ import type { FeedReel } from '../../lib/types';
 import { isBackdropClick, VIEWER_CONTENT } from '../backdrop-close';
 import { focusVisibleCommentInput, ReelCommentInput, type ReplyTarget } from './reel-comment-input';
 import { ReelCommentsPanel } from './reel-comments-panel';
-import { ReelCommentsPreview } from './reel-comments-preview';
 import { ScreenButton } from './reel-controls';
 import { clampIndex, isReelVisible, type ReelsPreview, type ReelsTab } from './reel-data';
 import { usePresence, useReelComments } from './reel-hooks';
@@ -100,9 +100,11 @@ function useVisibleReels(
  * background with no app chrome. One reel at a time, snapping vertically; swipe, scroll, the
  * arrow keys or the up and down buttons move between them. "Reels" lists people preparing
  * for your exams, "Partners" your study partners. Comments open beside the reel on desktop;
- * on tablets and phones the reel shrinks to the top and the comments sheet fills the rest,
- * staying above the keyboard. On tablets and desktops, clicking the dark background around
- * the reel closes Reels, like the X.
+ * on tablets and phones the reel shrinks to the top and the comments sheet fills the rest.
+ * Like Instagram, the reel keeps playing through all of it: opening comments only changes the
+ * size of the same video, and the keyboard never resizes the list (the comment fields ride on
+ * top of the keyboard while the reel stays behind it). On tablets and desktops, clicking the
+ * dark background around the reel closes Reels, like the X.
  */
 export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPageProps) {
   const t = useTranslations('Feed.Reels');
@@ -139,11 +141,17 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
   const [optionsReel, setOptionsReel] = useState<FeedReel | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const comments = usePresence(isCommentsOpen, COMMENTS_EXIT_MS);
-  // Upright, the page fits what the keyboard leaves visible; in landscape the reel stays
-  // behind the keyboard and the comments float above it.
-  const keyboard = useKeyboardLayout(status === 'ready');
+  // The reel stays where it is, behind the keyboard: the comments sheet floats in the part of
+  // the screen the keyboard leaves visible, and the field under the reel rides on top of it.
+  const keyboardArea = useVisibleArea(status === 'ready');
+  const keyboardInset = useKeyboardInset(status === 'ready');
+  const isSheetLayout = !useMediaQuery('(min-width: 1024px)');
 
   const index = clampIndex(activeIndex, reels.length);
+  const indexRef = useRef(index);
+  useEffect(() => {
+    indexRef.current = index;
+  });
   const activeReel = reels[index] ?? null;
   const isReady = status === 'ready' && activeReel !== null;
   // A notification about a comment opens the linked reel's comments once it is showing.
@@ -170,6 +178,11 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
 
   const close = () => router.push(FEED_ROUTES.feed);
 
+  const hasCompactComments = isReady && comments.isMounted;
+  // Phones and tablets: the reel on screen shrinks above the sheet (still playing) and the
+  // list is held on it until the comments close.
+  const isShrunk = hasCompactComments && isSheetLayout;
+
   const settle = (next: number) => {
     visible.loadMoreNear(next);
     if (next === index) return;
@@ -181,7 +194,8 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
   const goTo = (next: number) => {
     const scroller = scrollerRef.current;
     const target = clampIndex(next, reels.length);
-    if (!scroller || target === index) return;
+    // Phones and tablets keep the shrunk reel while comments are open.
+    if (!scroller || target === index || isShrunk) return;
     const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     scroller.scrollTo({
       top: target * scroller.clientHeight,
@@ -219,20 +233,50 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
     return () => scroller.removeEventListener('wheel', onWheel);
   }, [isReady]);
 
+  // The list's height when it last settled. When it changes (comments opening, the keyboard
+  // in a browser that resizes the page, turning the device) the reel on screen stays the
+  // same: the browser's own scroll from the resize must not count as moving to another reel.
+  const listHeight = useRef(0);
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return undefined;
+    listHeight.current = scroller.clientHeight;
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      if (scroller.clientHeight === listHeight.current) return;
+      listHeight.current = scroller.clientHeight;
+      scroller.scrollTop = indexRef.current * scroller.clientHeight;
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [isReady]);
+
+  const onListScroll = (scroller: HTMLElement) => {
+    if (scroller.clientHeight !== listHeight.current) {
+      listHeight.current = scroller.clientHeight;
+      scroller.scrollTop = index * scroller.clientHeight;
+      return;
+    }
+    // Held on the shrunk reel while comments are open.
+    if (isShrunk) return;
+    settle(activeIndexFrom(scroller));
+  };
+
   const closeComments = () => {
     setIsCommentsOpen(false);
     setReplyTarget(null);
   };
 
-  // Phones and tablets hide the list while comments are open; back at full size it returns
-  // to the reel that was showing.
-  const hasCompactComments = isReady && comments.isMounted;
+  // Opening or closing the comments changes the list's size: the reel that was showing stays.
   const hadCompactComments = useRef(false);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    if (scroller && !hasCompactComments) {
+    if (scroller) {
+      listHeight.current = scroller.clientHeight;
       scroller.scrollTop = index * scroller.clientHeight;
-      // The Comments button that opened them was hidden with the list: give focus back to it.
+    }
+    if (scroller && !hasCompactComments) {
+      // The Comments button that opened them was hidden while they were open: focus it again.
       if (hadCompactComments.current) {
         const slide = scroller.querySelectorAll<HTMLElement>(':scope > section')[index];
         [...(slide?.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]') ?? [])]
@@ -277,7 +321,6 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
       className="lg:bg-[radial-gradient(1029px_569px_at_50%_50%,#293040_0%,#191f2a_50%,#0a0d14_100%)]"
     >
       <div
-        style={keyboard.shrinkStyle}
         onClick={(event) => {
           if (isBackdropClick(event)) close();
         }}
@@ -300,11 +343,21 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
             id={panelId}
             role="tabpanel"
             aria-label={tab === 'forYou' ? t('forYou') : t('partners')}
+            // Above the sheet, the reel or the dark around it closes the comments.
+            onClick={
+              isShrunk
+                ? (event) => {
+                    event.stopPropagation();
+                    closeComments();
+                  }
+                : undefined
+            }
             className={cn(
               'h-full w-full',
-              // The reel, a 24px gap and the 48px actions.
+              // Phones and tablets: the space above the sheet. Desktop: the reel, a 24px gap
+              // and the 48px actions.
               hasCompactComments &&
-                'max-lg:hidden lg:w-[calc((100dvh-124px)*9/16+72px)] lg:flex-none',
+                'max-lg:h-auto max-lg:min-h-0 max-lg:flex-1 lg:w-[calc((100dvh-124px)*9/16+72px)] lg:flex-none',
             )}
           >
             {status === 'loading' ? (
@@ -347,8 +400,11 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
             ) : (
               <div
                 ref={scrollerRef}
-                onScroll={(event) => settle(activeIndexFrom(event.currentTarget))}
-                className="scrollbar-none h-full snap-y snap-mandatory overflow-y-auto overscroll-contain"
+                onScroll={(event) => onListScroll(event.currentTarget)}
+                className={cn(
+                  'scrollbar-none h-full snap-y snap-mandatory overflow-y-auto overscroll-contain',
+                  isShrunk && 'overflow-hidden',
+                )}
               >
                 {reels.map((reel, position) => (
                   <ReelSlide
@@ -359,10 +415,11 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
                     isActive={position === index}
                     isNear={Math.abs(position - index) <= 1}
                     isPaused={isPaused}
-                    onTogglePause={() => setIsPaused((value) => !value)}
+                    onTogglePause={isShrunk ? closeComments : () => setIsPaused((value) => !value)}
                     isPartner={tab === 'partners'}
                     hasNoSampleComments={hasNoSampleComments}
                     isCommentsOpen={comments.isMounted}
+                    isShrunk={isShrunk}
                     onOpenComments={() => setIsCommentsOpen(true)}
                     onOpenOptions={() => setOptionsReel(reel)}
                   />
@@ -372,26 +429,19 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
           </div>
 
           {hasCompactComments ? (
-            <>
-              <ReelCommentsPreview
-                reel={activeReel}
-                onClose={closeComments}
-                isClosing={comments.isClosing}
-              />
-              <ReelCommentsPanel
-                reel={activeReel}
-                threads={threads}
-                total={total}
-                load={load}
-                replyTarget={replyTarget}
-                onReply={onReply}
-                onCancelReply={() => setReplyTarget(null)}
-                onClose={closeComments}
-                isClosing={comments.isClosing}
-                floatArea={keyboard.floatArea}
-                focusCommentId={isOnLinkedReel ? focusCommentId : null}
-              />
-            </>
+            <ReelCommentsPanel
+              reel={activeReel}
+              threads={threads}
+              total={total}
+              load={load}
+              replyTarget={replyTarget}
+              onReply={onReply}
+              onCancelReply={() => setReplyTarget(null)}
+              onClose={closeComments}
+              isClosing={comments.isClosing}
+              floatArea={keyboardArea}
+              focusCommentId={isOnLinkedReel ? focusCommentId : null}
+            />
           ) : null}
 
           {isReady && !comments.isMounted && reels.length > 1 ? (
@@ -420,9 +470,16 @@ export function ReelsPage({ tab, preview, startReelId, focusCommentId }: ReelsPa
 
         {isReady && !comments.isMounted ? (
           // Phones and tablets: the comment field under the reel (the sheet has its own).
+          // With the keyboard open it rides on top of it; the reel stays put behind.
           <div
             {...VIEWER_CONTENT}
-            className="relative z-30 shrink-0 border-t border-white/10 bg-[#0b1120] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:border-0 md:bg-transparent md:px-6 lg:hidden"
+            data-testid="reel-comment-bar"
+            style={
+              keyboardInset > 0
+                ? { transform: `translateY(-${keyboardInset}px)`, background: '#0b1120' }
+                : undefined
+            }
+            className="relative z-30 shrink-0 border-t border-white/10 bg-[#0b1120] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-[180ms] ease-out motion-reduce:transition-none md:border-0 md:bg-transparent md:px-6 lg:hidden"
           >
             <ReelCommentInput
               key={activeReel.id}

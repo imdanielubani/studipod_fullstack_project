@@ -260,7 +260,8 @@ export function PartnerReelsViewer({ personId }: { personId: string }) {
           group={group}
           reelIndex={position.reel}
           isPaused={isPaused}
-          isHeld={isReplying || optionsReel !== null || isOverlayOpen}
+          isHeld={optionsReel !== null || isOverlayOpen}
+          isReplying={isReplying}
           onTogglePause={() => setIsPaused((value) => !value)}
           onPrevious={goPrevious}
           onNext={goNext}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
 import { loadMessagesApi, messagesSource, type StoryReplyView } from '@/features/messaging/api';
 import { messagesKeys } from '@/features/messaging/hooks/use-messages';
@@ -11,11 +11,11 @@ import { isFeedLive } from '../../api';
 import type { ApiStory } from '../../api/stories';
 import { sampleChatId } from '../profile/profile-data';
 
+/** The reply field rides the keyboard; the hook lives with the other keyboard helpers. */
+export { useKeyboardInset } from '@/hooks/use-visual-viewport';
+
 /** Quick reactions under a partner's story: tapping one sends it as the reply. */
 export const STORY_REACTIONS = ['❤️', '😂', '😮', '👏', '🔥', '🙌'] as const;
-
-/** Below this many pixels covered, the visual viewport moved for another reason. */
-const KEYBOARD_MIN_PX = 80;
 
 /** The preview a sample reply carries (the API draws its own). */
 function samplePreview(story: ApiStory, ownerId: string): StoryReplyView {
@@ -65,34 +65,4 @@ export function useSendStoryReply() {
     },
     [client],
   );
-}
-
-/** The layout viewport's height: what the story fills, whatever the keyboard does. */
-function layoutHeight(): number {
-  return document.documentElement.clientHeight || window.innerHeight;
-}
-
-/**
- * How many pixels of the screen the on-screen keyboard covers, from window.visualViewport
- * (0 without a keyboard, or where the browser has no visual viewport). The reply field moves
- * up by this much and sits on the keyboard; the story behind stays where it is.
- */
-export function useKeyboardInset(): number {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return undefined;
-    const update = () => {
-      const covered = layoutHeight() - (viewport.height + viewport.offsetTop);
-      setInset(covered >= KEYBOARD_MIN_PX ? Math.round(covered) : 0);
-    };
-    update();
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
-    return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
-    };
-  }, []);
-  return inset;
 }

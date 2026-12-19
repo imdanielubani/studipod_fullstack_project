@@ -203,6 +203,8 @@ describe('Reels page', () => {
 
   it('shrinks the reel above the comments sheet, with quick emoji in the sheet', () => {
     vi.useFakeTimers();
+    // Phones and tablets: the sheet, with the reel itself shrunk above it.
+    globalThis.__mediaMatches = false;
     renderWithIntl(<ReelsPage tab="forYou" preview="default" />);
     fireEvent.click(screen.getAllByRole('button', { name: 'Comments, 14 comments' })[0]!);
     const panel = screen.getByRole('region', { name: 'Comments' });

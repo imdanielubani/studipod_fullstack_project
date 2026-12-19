@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
 import { notify } from '@/components/ui/toast';
+import { FOCUS_WITHOUT_SCROLL } from '@/hooks/use-visual-viewport';
 import { isApiError } from '@/lib/api/api-error';
 import { cn } from '@/lib/utilities/cn';
 
@@ -142,6 +143,8 @@ export function ReelCommentInput({
         ref={inputRef}
         id={id}
         {...{ [COMMENT_INPUT_ATTRIBUTE]: '' }}
+        // Tapping it never scrolls the reel behind out of place.
+        {...FOCUS_WITHOUT_SCROLL}
         value={text}
         maxLength={MAX_COMMENT_LENGTH}
         onChange={(event) => setText(event.target.value)}

@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import { ShellIcon } from '@/components/ui/icon';
+import { FOCUS_WITHOUT_SCROLL } from '@/hooks/use-visual-viewport';
 import { cn } from '@/lib/utilities/cn';
 
 import { useFeedStore } from '../../lib/feed-store';
@@ -124,6 +125,8 @@ export function CommentComposer({
           autoComplete="off"
           enterKeyHint="send"
           onChange={(event) => setText(event.target.value)}
+          // Under a viewer's post: tapping it never scrolls the post behind out of place.
+          {...(isOnDark ? FOCUS_WITHOUT_SCROLL : {})}
           placeholder={placeholder}
           className={cn(
             'h-10 min-w-0 flex-1 rounded-full px-4 text-body-sm transition-[box-shadow] duration-150 ease-out focus:shadow-focus focus:outline-none',

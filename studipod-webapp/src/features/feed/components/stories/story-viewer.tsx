@@ -115,7 +115,8 @@ export function StoryViewer({ personIds, personIndex, startStoryId }: StoryViewe
 
   const [isPaused, setIsPaused] = useState(false);
   const [isHeld, setIsHeld] = useState(false);
-  // Writing a reply (or "Sent" showing) holds the story still.
+  // Writing a reply (or "Sent" showing) holds the story on screen: it doesn't move on, but a
+  // video keeps playing (looping at its end) behind the keyboard, like Instagram.
   const [isReplying, setIsReplying] = useState(false);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [videoProgress, setVideoProgress] = useState({ id: '', value: 0 });
@@ -143,7 +144,9 @@ export function StoryViewer({ personIds, personIndex, startStoryId }: StoryViewe
   const goNext = () => go(nextStep(position, stories.length, personIds.length));
   const goPrevious = () => go(previousStep(position));
 
-  const isRunning = !!story && !isPaused && !isHeld && !isReplying && dialog === null;
+  // Playing: the video runs. Running: the story also moves on by itself when it is done.
+  const isPlaying = !!story && !isPaused && !isHeld && dialog === null;
+  const isRunning = isPlaying && !isReplying;
   const isVideo = story?.kind === 'video' && !!story.url;
   const photoProgress = useStoryClock({
     storyKey: story?.id ?? '',
@@ -347,7 +350,8 @@ export function StoryViewer({ personIds, personIndex, startStoryId }: StoryViewe
               >
                 <StoryMedia
                   story={story}
-                  isRunning={isRunning}
+                  isPlaying={isPlaying}
+                  isLooping={isReplying}
                   isMuted={isMuted}
                   onProgress={(value) => setVideoProgress({ id: story.id, value })}
                   onEnded={goNext}

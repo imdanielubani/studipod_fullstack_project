@@ -6,7 +6,10 @@ import type { ApiStory } from '../../api/stories';
 
 type StoryMediaProps = {
   story: ApiStory;
-  isRunning: boolean;
+  /** The video plays (not paused, held or behind a dialog). */
+  isPlaying: boolean;
+  /** Writing a reply: the video plays again from its start instead of moving on. */
+  isLooping: boolean;
   isMuted: boolean;
   /** A video's progress, 0 to 1. */
   onProgress: (fraction: number) => void;
@@ -15,17 +18,25 @@ type StoryMediaProps = {
 
 /**
  * A story's photo or video, filling the card without cropping. Videos play inline from their
- * start, pause while the story is held, and move on when they end.
+ * start, pause while the story is held, and move on when they end; while a reply is being
+ * written they keep playing and start again at the end instead.
  */
-export function StoryMedia({ story, isRunning, isMuted, onProgress, onEnded }: StoryMediaProps) {
+export function StoryMedia({
+  story,
+  isPlaying,
+  isLooping,
+  isMuted,
+  onProgress,
+  onEnded,
+}: StoryMediaProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (isRunning) void video.play?.()?.catch(() => undefined);
+    if (isPlaying) void video.play?.()?.catch(() => undefined);
     else video.pause?.();
-  }, [isRunning, story.id]);
+  }, [isPlaying, story.id]);
 
   if (story.kind === 'video' && story.url) {
     return (
@@ -38,11 +49,21 @@ export function StoryMedia({ story, isRunning, isMuted, onProgress, onEnded }: S
         playsInline
         autoPlay
         preload="auto"
+        loop={isLooping}
         onTimeUpdate={(event) => {
           const { currentTime, duration } = event.currentTarget;
           if (duration > 0) onProgress(currentTime / duration);
         }}
-        onEnded={onEnded}
+        onEnded={(event) => {
+          if (!isLooping) {
+            onEnded();
+            return;
+          }
+          // Some browsers still end a looping video once: start it again.
+          const video = event.currentTarget;
+          video.currentTime = 0;
+          void video.play?.()?.catch(() => undefined);
+        }}
         className="absolute inset-0 size-full object-contain"
       />
     );

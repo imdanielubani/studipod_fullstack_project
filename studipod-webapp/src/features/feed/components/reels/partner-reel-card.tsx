@@ -27,8 +27,13 @@ type PartnerReelCardProps = {
   group: PartnerReelGroup;
   reelIndex: number;
   isPaused: boolean;
-  /** Typing a reply, or a popup over the reel, holds it still. */
+  /** A popup over the reel (options, Send) holds it still. */
   isHeld: boolean;
+  /**
+   * Writing a reply: the reel stays on screen and doesn't move on, but its video keeps playing
+   * (from the start again at its end) behind the keyboard. A still holds.
+   */
+  isReplying?: boolean;
   onTogglePause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -58,6 +63,7 @@ export function PartnerReelCard({
   reelIndex,
   isPaused,
   isHeld,
+  isReplying = false,
   onTogglePause,
   onPrevious,
   onNext,
@@ -80,7 +86,7 @@ export function PartnerReelCard({
   const playback = {
     isActive: true,
     isPlaying: !isPaused && !isHeld,
-    isLooping: false,
+    isLooping: isReplying,
     barRef,
     onEnd: onNext,
     onStarted,
@@ -88,7 +94,7 @@ export function PartnerReelCard({
   useReelProgress(barRef, {
     durationMs: reel ? durationMs(reel.duration) : 0,
     isActive: !video.usesVideo,
-    isPlaying: !isPaused && !isHeld,
+    isPlaying: !isPaused && !isHeld && !isReplying,
     onEnd: onNext,
   });
   if (!reel) return null;

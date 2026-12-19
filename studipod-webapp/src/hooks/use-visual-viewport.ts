@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 
 import { useMediaQuery } from './use-media-query';
 
@@ -153,3 +160,52 @@ export function usePinAboveKeyboard(area: VisibleArea | null, pad = 12) {
   };
   return { spacerRef, spacerStyle, style };
 }
+
+/** The layout viewport's height: what a full-screen layer fills, whatever the keyboard does. */
+function layoutHeight(): number {
+  return document.documentElement.clientHeight || window.innerHeight;
+}
+
+/**
+ * How many pixels of the screen the on-screen keyboard covers, from window.visualViewport
+ * (0 without a keyboard, or where the browser has no visual viewport). A field at the bottom
+ * of a full-screen viewer moves up by this much and sits on the keyboard, while the photo,
+ * reel or story behind it stays exactly where it is (it never resizes, so it keeps playing).
+ */
+export function useKeyboardInset(isActive = true): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!isActive || !viewport) return undefined;
+    const update = () => {
+      const covered = layoutHeight() - (viewport.height + viewport.offsetTop);
+      setInset(covered >= KEYBOARD_MIN_PX ? Math.round(covered) : 0);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  }, [isActive]);
+  return isActive ? inset : 0;
+}
+
+/**
+ * For a field over a full-screen viewer: a touch focuses it without the browser scrolling the
+ * page (or the list behind it) to the field, so the media behind stays put while typing.
+ */
+export const FOCUS_WITHOUT_SCROLL = {
+  onPointerDown: (event: PointerEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const field = event.currentTarget;
+    if (event.pointerType === 'mouse' || document.activeElement === field || field.disabled) {
+      return;
+    }
+    event.preventDefault();
+    field.focus({ preventScroll: true });
+  },
+  onFocus: () => {
+    if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
+  },
+};
