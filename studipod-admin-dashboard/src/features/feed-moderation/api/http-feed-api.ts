@@ -19,6 +19,8 @@ import {
   feedSummarySchema,
   photoItemSchema,
   photoPageSchema,
+  storyItemSchema,
+  storyPageSchema,
   type FeedApi,
 } from './contract';
 
@@ -40,6 +42,8 @@ export function createHttpFeedApi(http: HttpClient): FeedApi {
     getPhoto: (id) => get(E.photo(id), photoItemSchema),
     listCollections: (query) => get(E.collections(query), collectionPageSchema),
     getCollection: (id) => get(E.collection(id), collectionItemSchema),
+    listStories: (query) => get(E.stories(query), storyPageSchema),
+    getStory: (id) => get(E.story(id), storyItemSchema),
     listAccess: (query) => get(E.access(query), accessPageSchema),
     listActivity: (query) => get(E.activity(query), activityPageSchema),
     change: (change) => {

@@ -236,3 +236,44 @@ export function MediaThumb({ src, isVideo = false }: { src: string | null; isVid
     </span>
   );
 }
+
+/** A story's photo or video as the owner's study partners see it, upright and full height. */
+export function StoryMedia({
+  kind,
+  url,
+  posterUrl,
+}: {
+  kind: 'photo' | 'video';
+  url: string | null;
+  posterUrl: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  const frame = 'relative aspect-[9/16] w-full max-w-[280px] overflow-hidden rounded-lg bg-canvas';
+  if (kind === 'photo') {
+    return (
+      <div className={frame}>
+        <Still src={url} alt="The story photo" sizes="280px" contain />
+      </div>
+    );
+  }
+  if (!url || failed) {
+    return (
+      <div className={frame}>
+        <Unavailable label={url ? 'Couldn’t load the video' : 'No video file'} />
+      </div>
+    );
+  }
+  return (
+    <video
+      src={url}
+      poster={posterUrl ?? undefined}
+      controls
+      muted
+      playsInline
+      preload="metadata"
+      aria-label="The story video"
+      onError={() => setFailed(true)}
+      className="aspect-[9/16] w-full max-w-[280px] rounded-lg bg-black object-contain"
+    />
+  );
+}

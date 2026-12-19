@@ -49,6 +49,7 @@ const TAB_NOUNS: Record<ActivityTab, string> = {
   comments: 'comment',
   photos: 'photo',
   collections: 'collection',
+  stories: 'story',
   access: 'posting access',
 };
 
@@ -154,6 +155,7 @@ function ActivityList() {
             { key: 'comments', label: 'Comments', count: count('comments') },
             { key: 'photos', label: 'Photos', count: count('photos') },
             { key: 'collections', label: 'Collections', count: count('collections') },
+            { key: 'stories', label: 'Stories', count: count('stories') },
             {
               key: 'access',
               label: 'Posting access',
@@ -255,11 +257,13 @@ const OPEN_LABELS = {
   comments: 'Open comment',
   photos: 'Open photo',
   collections: 'Open collection',
+  stories: 'Open story',
 } as const;
 
 const PERSON_LABELS: Partial<Record<ActivityEntry['area'], string>> = {
   access: 'Candidate',
   collections: 'Owner',
+  stories: 'Owner',
 };
 
 /** One action in full: who, when, why, and how the person was told. */

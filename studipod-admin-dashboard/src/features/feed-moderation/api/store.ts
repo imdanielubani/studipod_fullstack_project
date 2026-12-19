@@ -11,6 +11,7 @@ import type {
   FeedPerson,
   FeedState,
   PhotoItem,
+  StoryItem,
 } from './contract';
 import { decisionLabel } from '../lib/format';
 
@@ -350,6 +351,48 @@ function changeCollection(
   );
 }
 
+const STORY_ACTIONS = {
+  dismiss: { title: 'Reports dismissed', action: 'Dismissed reports on story', told: null },
+  remove: { title: 'Removed', action: 'Removed story', told: TOLD_EVERYWHERE },
+  restore: { title: 'Restored', action: 'Restored story', told: TOLD_IN_APP },
+} as const;
+
+/** Dismiss the reports on a story, remove it or restore it. */
+function changeStory(
+  current: FeedState,
+  change: Extract<FeedChange, { kind: 'story' }>,
+  actor: string,
+  now: Date,
+): FeedState {
+  const at = now.toISOString();
+  const item = find(current.stories, change.id);
+  const rule = STORY_ACTIONS[change.action];
+  const isRemoving = change.action === 'remove';
+  const next: StoryItem = {
+    ...item,
+    status: isRemoving ? 'removed' : 'live',
+    isOverdue: false,
+    moderation: isRemoving ? { by: actor, at, reason: change.reason } : null,
+    history: [...item.history, historyLine(at, `${rule.title} by ${actor}`, change.reason)],
+  };
+  return log(
+    { ...current, stories: replace(current.stories, next) },
+    {
+      area: 'stories',
+      action: rule.action,
+      target: item.number,
+      ...personRef(item.owner),
+      reason: change.reason,
+      detail: null,
+      told: rule.told,
+      confirmedWithCode: isRemoving,
+      link: { area: 'stories', id: item.id },
+    },
+    actor,
+    at,
+  );
+}
+
 const NOUNS = { posts: 'post', reels: 'reel', comments: 'comment', photos: 'photo' } as const;
 
 function decide(
@@ -463,6 +506,8 @@ export function applyChange(
       return changePhoto(current, change, actor, now);
     case 'collection':
       return changeCollection(current, change, actor, now);
+    case 'story':
+      return changeStory(current, change, actor, now);
     case 'decide':
       return decide(current, change, actor, now);
     case 'pause': {

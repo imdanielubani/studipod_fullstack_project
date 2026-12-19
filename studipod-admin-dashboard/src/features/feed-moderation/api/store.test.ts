@@ -49,8 +49,9 @@ describe('sample feed', () => {
   });
 
   it('counts reported items for the sidebar', () => {
-    // 4 reported posts and reels, 6 reported comments, 2 reported photos, 2 reported collections.
-    expect(waitingCount(sample())).toBe(14);
+    // 4 reported posts and reels, 6 reported comments, 2 reported photos, 2 reported collections,
+    // 2 reported stories.
+    expect(waitingCount(sample())).toBe(16);
   });
 });
 

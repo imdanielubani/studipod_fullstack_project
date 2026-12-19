@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 /**
- * Feed moderation: posts, reels, comments, photos and profile collections candidates share, who may
- * post, and every action an administrator took. Implemented in studipod-backend under
+ * Feed moderation: posts, reels, comments, photos, profile collections and stories candidates
+ * share, who may post, and every action an administrator took. Implemented in studipod-backend under
  * /api/v1/admin/feed. Reading needs feed.view; hiding, removing, restoring, comments, photos
  * and decisions need feed.act; pausing needs feed.posting_access. Posts and reels go live at
  * once; moderation only follows reports. People who report something are never named, only
@@ -229,19 +229,59 @@ export type CollectionItem = z.infer<typeof collectionItemSchema>;
 /** The longest collection title candidates can give. */
 export const COLLECTION_TITLE_MAX = 40;
 
+/** `reported`: live with reports waiting. `expired`: its 24 hours ran out, so nobody sees it. */
+export const STORY_STATUSES = ['live', 'reported', 'removed', 'expired'] as const;
+export type StoryStatus = (typeof STORY_STATUSES)[number];
+
+/**
+ * A photo or short video (up to 60 seconds) a candidate shares with their study partners for
+ * 24 hours. Ones that ran out stay while reports on them wait (up to 7 days), then are deleted.
+ */
+export const storyItemSchema = z.object({
+  id: z.string(),
+  /** "STORY-12". */
+  number: z.string(),
+  kind: z.enum(['photo', 'video']),
+  /** Empty when the owner added no words. */
+  text: z.string(),
+  owner: feedPersonSchema,
+  status: z.enum(STORY_STATUSES),
+  /** Signed and short-lived. */
+  url: z.string().nullable(),
+  /** Videos: the cover still. */
+  posterUrl: z.string().nullable(),
+  durationSeconds: z.number().nullable(),
+  /** Study partners who opened it. */
+  viewCount: int,
+  createdAt: iso,
+  /** 24 hours after it was shared. */
+  expiresAt: iso,
+  /** Every report, handled or not. */
+  reports: int,
+  report: feedReportSchema.nullable(),
+  /** Reported and past the due time. */
+  isOverdue: z.boolean(),
+  /** Who removed it, when and why (only while removed). */
+  moderation: feedModerationSchema.nullable(),
+  /** Oldest first. Empty in lists; filled when one story is opened. */
+  history: z.array(feedHistorySchema),
+});
+export type StoryItem = z.infer<typeof storyItemSchema>;
+
 export const ACTIVITY_AREAS = [
   'posts',
   'reels',
   'comments',
   'photos',
   'collections',
+  'stories',
   'access',
 ] as const;
 export type ActivityArea = (typeof ACTIVITY_AREAS)[number];
 export const ITEM_AREAS = ['posts', 'reels', 'comments', 'photos'] as const;
 export type ItemArea = (typeof ITEM_AREAS)[number];
-/** Everything Activity can open: an item, or a collection. */
-export const LINK_AREAS = [...ITEM_AREAS, 'collections'] as const;
+/** Everything Activity can open: an item, a collection or a story. */
+export const LINK_AREAS = [...ITEM_AREAS, 'collections', 'stories'] as const;
 export type LinkArea = (typeof LINK_AREAS)[number];
 
 export const activityEntrySchema = z.object({
@@ -274,6 +314,7 @@ export type FeedState = {
   comments: ReadonlyArray<CommentItem>;
   photos: ReadonlyArray<PhotoItem>;
   collections: ReadonlyArray<CollectionItem>;
+  stories: ReadonlyArray<StoryItem>;
   access: ReadonlyArray<AccessItem>;
   activity: ReadonlyArray<ActivityEntry>;
 };
@@ -292,6 +333,7 @@ export type ContentTab = 'all' | 'reported' | 'hidden' | 'removed';
 export type CommentTab = 'all' | 'reported' | 'removed';
 export type PhotoTab = 'all' | 'reported' | 'noDescription' | 'removed';
 export type CollectionTab = 'all' | 'reported' | 'removed';
+export type StoryTab = 'all' | 'reported' | 'removed';
 export type AccessTab = 'paused' | 'ended';
 export type ActivityTab = 'all' | ActivityArea;
 export type PostedRange = 'any' | 'day' | 'week' | 'month';
@@ -314,6 +356,8 @@ export type CommentQuery = PageQuery & {
 export type PhotoQuery = PageQuery & { tab: PhotoTab; sharedWith: string; posted: PostedRange };
 /** Search matches the title, the owner's full name or the number. */
 export type CollectionQuery = PageQuery & { tab: CollectionTab };
+/** Search matches the story's words, the owner's full name or the number. */
+export type StoryQuery = PageQuery & { tab: StoryTab };
 /** `exam`: "all" or the id of the candidate's main exam. */
 export type AccessQuery = PageQuery & { tab: AccessTab; exam: string; ends: EndsRange };
 /** `admin`: "all" or an administrator id. */
@@ -364,6 +408,13 @@ export const collectionPageSchema = pageOf(
   ['thisWeek', 'reported', 'removed', 'overdue'],
 );
 export type CollectionPage = z.infer<typeof collectionPageSchema>;
+/** `today`: stories shared in the last 24 hours. */
+export const storyPageSchema = pageOf(
+  storyItemSchema,
+  ['all', 'reported', 'removed'],
+  ['today', 'reported', 'removed', 'overdue'],
+);
+export type StoryPage = z.infer<typeof storyPageSchema>;
 export const accessPageSchema = pageOf(
   accessItemSchema,
   ['paused', 'ended'],
@@ -372,7 +423,7 @@ export const accessPageSchema = pageOf(
 export type AccessPage = z.infer<typeof accessPageSchema>;
 export const activityPageSchema = pageOf(
   activityEntrySchema,
-  ['all', 'posts', 'reels', 'comments', 'photos', 'collections', 'access'],
+  ['all', 'posts', 'reels', 'comments', 'photos', 'collections', 'stories', 'access'],
   ['thisWeek'],
 );
 export type ActivityPage = z.infer<typeof activityPageSchema>;
@@ -416,6 +467,7 @@ export type FeedChange =
       /** Rename only: the new, neutral title. */
       title?: string;
     }
+  | { kind: 'story'; id: string; action: 'dismiss' | 'remove' | 'restore'; reason: string }
   | {
       kind: 'decide';
       area: ItemArea;
@@ -499,6 +551,8 @@ export const FEED_ENDPOINTS = {
   collections: (q: CollectionQuery) =>
     `${BASE}/collections?${withPaging({ tab: q.tab }, q.search, q.page)}`,
   collection: (id: string) => `${BASE}/collections/${enc(id)}`,
+  stories: (q: StoryQuery) => `${BASE}/stories?${withPaging({ tab: q.tab }, q.search, q.page)}`,
+  story: (id: string) => `${BASE}/stories/${enc(id)}`,
   access: (q: AccessQuery) =>
     `${BASE}/posting-access?${withPaging({ tab: q.tab, exam: q.exam, ends: q.ends }, q.search, q.page)}`,
   activity: (q: ActivityQuery) =>
@@ -528,6 +582,11 @@ export const FEED_ENDPOINTS = {
             change.action === 'rename'
               ? { reason: change.reason, title: change.title ?? '' }
               : { reason: change.reason },
+        };
+      case 'story':
+        return {
+          path: `${BASE}/stories/${enc(change.id)}/${change.action}`,
+          body: { reason: change.reason },
         };
       case 'decide':
         return {
@@ -567,6 +626,8 @@ export interface FeedApi {
   getPhoto(id: string): Promise<PhotoItem>;
   listCollections(query: CollectionQuery): Promise<CollectionPage>;
   getCollection(id: string): Promise<CollectionItem>;
+  listStories(query: StoryQuery): Promise<StoryPage>;
+  getStory(id: string): Promise<StoryItem>;
   listAccess(query: AccessQuery): Promise<AccessPage>;
   listActivity(query: ActivityQuery): Promise<ActivityPage>;
   change(change: FeedChange): Promise<FeedChangeResponse>;

@@ -14,6 +14,7 @@ import type {
 } from './contract';
 import { sampleCollectionActivity, sampleCollections } from './sample-collections';
 import { person } from './sample-people';
+import { sampleStories, sampleStoryActivity } from './sample-stories';
 
 /**
  * Sample feed for mock mode and tests. Times are relative to when the page
@@ -1349,6 +1350,7 @@ function seedActivity(state: Omit<FeedState, 'activity'>): ActivityEntry[] {
     }
   }
   entries.push(...sampleCollectionActivity(state.collections));
+  entries.push(...sampleStoryActivity(state.stories));
   return entries
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((entry, index) => ({ ...entry, id: `activity-${String(index + 1).padStart(4, '0')}` }));
@@ -1370,6 +1372,7 @@ export function createSampleFeed(base: Date = new Date()): FeedState {
     access: ACCESS.map((seed, index) => access(seed, index, base)),
   };
   const collections = sampleCollections(state.content, base);
+  const stories = sampleStories(base);
   const photos = state.photos.map((item) => ({
     ...item,
     postId: postOf(item, state.content)?.id ?? null,
@@ -1378,7 +1381,8 @@ export function createSampleFeed(base: Date = new Date()): FeedState {
     ...state,
     photos,
     collections,
-    activity: seedActivity({ ...state, photos, collections }),
+    stories,
+    activity: seedActivity({ ...state, photos, collections, stories }),
   };
 }
 

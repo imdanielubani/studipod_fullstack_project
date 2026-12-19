@@ -175,4 +175,21 @@ describe('createHttpFeedApi', () => {
       ['admin/feed/collections/c%201/remove', { reason: 'Rule 4' }],
     ]);
   });
+
+  it('lists, opens and changes stories at their documented paths', async () => {
+    const { api, request } = setup({ area: 'stories', id: 's 1' });
+    await api.listStories({ tab: 'removed', search: ' musa ', page: 3 });
+    await api.getStory('s 1').catch(() => null);
+    await api.change({ kind: 'story', id: 's 1', action: 'dismiss', reason: 'Fine' });
+    await api.change({ kind: 'story', id: 's 1', action: 'remove', reason: 'Rule 4' });
+    await api.change({ kind: 'story', id: 's 1', action: 'restore', reason: 'Reviewed again' });
+    const calls = request.mock.calls.map(([path, options]) => [path, options.body]);
+    expect(calls).toEqual([
+      ['admin/feed/stories?tab=removed&q=musa&page=3&pageSize=8', undefined],
+      ['admin/feed/stories/s%201', undefined],
+      ['admin/feed/stories/s%201/dismiss', { reason: 'Fine' }],
+      ['admin/feed/stories/s%201/remove', { reason: 'Rule 4' }],
+      ['admin/feed/stories/s%201/restore', { reason: 'Reviewed again' }],
+    ]);
+  });
 });

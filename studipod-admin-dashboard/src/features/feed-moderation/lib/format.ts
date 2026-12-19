@@ -10,6 +10,8 @@ import type {
   DecisionKind,
   FeedReport,
   PhotoStatus,
+  StoryItem,
+  StoryStatus,
 } from '../api/contract';
 import { isWithinDays } from './time';
 
@@ -54,6 +56,13 @@ export const COLLECTION_STATUS: Record<CollectionStatus, BadgeCopy> = {
   removed: CONTENT_STATUS.removed,
 };
 
+export const STORY_STATUS: Record<StoryStatus, BadgeCopy> = {
+  live: CONTENT_STATUS.live,
+  reported: CONTENT_STATUS.reported,
+  removed: CONTENT_STATUS.removed,
+  expired: { label: 'Expired', tone: 'neutral' },
+};
+
 export const ACCESS_STATUS: Record<AccessStatus, BadgeCopy> = {
   paused: { label: 'Paused', tone: 'warning' },
   ended: { label: 'Ended', tone: 'neutral' },
@@ -73,6 +82,25 @@ export function contentWhere(item: ContentItem): string {
   if (item.sharedWith === 'Everyone') return `${kind} shared with everyone`;
   if (item.sharedWith === PARTNERS) return `${kind} shared with study partners`;
   return `${kind} in ${item.sharedWith}`;
+}
+
+/** "0:42" from seconds. */
+export function formatSeconds(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/** "Photo", or "Video · 0:42". */
+export function storyKindLine(item: Pick<StoryItem, 'kind' | 'durationSeconds'>): string {
+  if (item.kind === 'photo') return 'Photo';
+  return item.durationSeconds === null ? 'Video' : `Video · ${formatSeconds(item.durationSeconds)}`;
+}
+
+/** The story's words, or what it is when the owner added none. */
+export function storyTitle(item: Pick<StoryItem, 'kind' | 'text'>): string {
+  const text = item.text.trim();
+  if (text) return text;
+  return item.kind === 'video' ? 'Video with no words' : 'Photo with no words';
 }
 
 /** "3 people, not shown". */

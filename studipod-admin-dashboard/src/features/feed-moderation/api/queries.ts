@@ -15,6 +15,7 @@ import type {
   FeedChangeResponse,
   FeedChangeResult,
   PhotoQuery,
+  StoryQuery,
 } from './contract';
 import { loadFeedApi } from './index';
 
@@ -31,6 +32,8 @@ export const feedKeys = {
   photo: (id: string) => [...feedKeys.all, 'photo', id] as const,
   collections: (query: CollectionQuery) => [...feedKeys.all, 'collections', query] as const,
   collection: (id: string) => [...feedKeys.all, 'collection', id] as const,
+  stories: (query: StoryQuery) => [...feedKeys.all, 'stories', query] as const,
+  story: (id: string) => [...feedKeys.all, 'story', id] as const,
   access: (query: AccessQuery) => [...feedKeys.all, 'access', query] as const,
   activity: (query: ActivityQuery) => [...feedKeys.all, 'activity', query] as const,
 };
@@ -101,6 +104,13 @@ export const useCollectionList = (query: CollectionQuery) =>
     placeholderData: keepWhilePaging(query),
   });
 
+export const useStoryList = (query: StoryQuery) =>
+  useQuery({
+    queryKey: feedKeys.stories(query),
+    queryFn: async () => (await api()).listStories(query),
+    placeholderData: keepWhilePaging(query),
+  });
+
 export const useAccessList = (query: AccessQuery) =>
   useQuery({
     queryKey: feedKeys.access(query),
@@ -140,6 +150,13 @@ export const useCollectionItem = (id: string, enabled = true) =>
   useQuery({
     queryKey: feedKeys.collection(id),
     queryFn: async () => (await api()).getCollection(id),
+    enabled,
+  });
+
+export const useStoryItem = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: feedKeys.story(id),
+    queryFn: async () => (await api()).getStory(id),
     enabled,
   });
 

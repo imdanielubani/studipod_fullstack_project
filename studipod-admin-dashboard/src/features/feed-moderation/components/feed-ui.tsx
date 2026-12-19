@@ -12,8 +12,8 @@ import { cn } from '@/lib/utils';
 import { formatCount, plural } from '../lib/format';
 
 export type ReviewArea = 'posts' | 'reels' | 'comments' | 'photos';
-/** Pages that show one thing: an item, or a profile collection. */
-export type ItemPageArea = ReviewArea | 'collections';
+/** Pages that show one thing: an item, a profile collection or a story. */
+export type ItemPageArea = ReviewArea | 'collections' | 'stories';
 export type FeedArea = ItemPageArea | 'access' | 'activity';
 
 export const FEED_AREAS: Record<FeedArea, { label: string; href: Route }> = {
@@ -22,6 +22,7 @@ export const FEED_AREAS: Record<FeedArea, { label: string; href: Route }> = {
   comments: { label: 'Comments', href: '/feed/comments' as Route },
   photos: { label: 'Photos', href: '/feed/photos' as Route },
   collections: { label: 'Collections', href: '/feed/collections' as Route },
+  stories: { label: 'Stories', href: '/feed/stories' as Route },
   access: { label: 'Posting access', href: '/feed/posting-access' as Route },
   activity: { label: 'Activity', href: '/feed/activity' as Route },
 };

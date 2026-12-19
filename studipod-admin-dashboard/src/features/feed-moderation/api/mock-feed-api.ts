@@ -28,6 +28,9 @@ import {
   type PhotoItem,
   type PhotoQuery,
   type PhotoTab,
+  type StoryItem,
+  type StoryQuery,
+  type StoryTab,
 } from './contract';
 import { createSampleFeed } from './sample-data';
 import { applyChange } from './store';
@@ -58,13 +61,14 @@ function fail(status: number, code: string, message: string, meta: object = {}):
   throw new ApiError({ status, code, message, requestId: 'mock_req', meta: { ...meta } });
 }
 
-/** Reported posts, reels, comments and photos: the sidebar count. */
+/** Reported posts, reels, comments, photos, collections and stories: the sidebar count. */
 export function waitingCount(state: FeedState): number {
   return (
     state.content.filter((item) => item.status === 'reported').length +
     state.comments.filter((item) => item.status === 'reported').length +
     state.photos.filter((item) => item.status === 'reported').length +
-    state.collections.filter((item) => item.status === 'reported').length
+    state.collections.filter((item) => item.status === 'reported').length +
+    state.stories.filter((item) => item.status === 'reported').length
   );
 }
 
@@ -204,6 +208,51 @@ function checkCollection(
   }
 }
 
+const STORY_TABS: Record<StoryTab, (item: StoryItem) => boolean> = {
+  all: () => true,
+  reported: (item) => item.reports > 0,
+  removed: (item) => item.status === 'removed',
+};
+
+const storyNotFound = (): never =>
+  fail(404, FEED_ERROR_CODES.notFound, 'We couldn’t find this story.');
+
+/** The checks the story endpoints make before they change anything (or send a code). */
+function checkStory(
+  stories: ReadonlyArray<StoryItem>,
+  change: Extract<FeedChange, { kind: 'story' }>,
+  now: number,
+): void {
+  const item = stories.find((candidate) => candidate.id === change.id) ?? storyNotFound();
+  switch (change.action) {
+    case 'dismiss':
+      if (item.status !== 'reported') {
+        fail(
+          409,
+          FEED_ERROR_CODES.alreadyDecided,
+          'Nothing is waiting for a decision on this item.',
+        );
+      }
+      return;
+    case 'remove':
+      if (item.status !== 'live' && item.status !== 'reported') {
+        fail(409, FEED_ERROR_CODES.invalidState, 'Only live stories can be removed.');
+      }
+      return;
+    case 'restore':
+      if (item.status !== 'removed') {
+        fail(409, FEED_ERROR_CODES.invalidState, 'This story isn’t removed.');
+      }
+      if (Date.parse(item.expiresAt) <= now) {
+        fail(
+          409,
+          FEED_ERROR_CODES.invalidState,
+          'This story ran out, so nobody can see it any more.',
+        );
+      }
+  }
+}
+
 const isPaused = (item: AccessItem) => item.status === 'paused';
 const ACCESS_TABS = { paused: isPaused, ended: (item: AccessItem) => !isPaused(item) };
 
@@ -218,6 +267,7 @@ function needsCode(change: FeedChange): boolean {
     case 'content':
     case 'comment':
     case 'collection':
+    case 'story':
       return change.action === 'remove';
     case 'decide':
     case 'pause':
@@ -271,6 +321,8 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
         return { area: 'photos', id: change.id };
       case 'collection':
         return { area: 'collections', id: change.id };
+      case 'story':
+        return { area: 'stories', id: change.id };
       case 'decide':
         return { area: change.area, id: change.id };
       case 'pause':
@@ -416,6 +468,28 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
           fail(404, FEED_ERROR_CODES.notFound, 'We couldn’t find this collection.'),
       ),
 
+    listStories: (query: StoryQuery) => {
+      const now = Date.now();
+      const items = state.stories;
+      const filtered = items.filter((item) =>
+        matches(query.search, item.text, item.owner.fullName, item.number),
+      );
+      const page = pageOf(filtered, STORY_TABS, query.tab, query.page);
+      return respond({
+        ...page,
+        items: page.items.map((item) => ({ ...item, history: [] })),
+        totalInArea: items.length,
+        stats: {
+          today: items.filter((item) => isWithinDays(item.createdAt, 1)).length,
+          reported: items.filter(STORY_TABS.reported).length,
+          removed: items.filter(STORY_TABS.removed).length,
+          overdue: items.filter((item) => isOverdue(item, now)).length,
+        },
+      });
+    },
+
+    getStory: (id) => later(() => state.stories.find((item) => item.id === id) ?? storyNotFound()),
+
     listAccess: (query: AccessQuery) => {
       const now = Date.now();
       const items = state.access;
@@ -452,6 +526,7 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
         comments: inArea('comments'),
         photos: inArea('photos'),
         collections: inArea('collections'),
+        stories: inArea('stories'),
         access: inArea('access'),
       };
       return respond({
@@ -464,6 +539,7 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
     change: (change) =>
       later(() => {
         if (change.kind === 'collection') checkCollection(state.collections, change);
+        if (change.kind === 'story') checkStory(state.stories, change, Date.now());
         if (!needsCode(change)) return apply(change);
         const challenge = newChallenge();
         pending = { change, challenge, attemptsLeft: CODE_ATTEMPTS };
@@ -491,6 +567,9 @@ export function createMockFeedApi({ latencyMs = LATENCY_MS } = {}): FeedApi {
         pending = null;
         if (current.change.kind === 'collection') {
           checkCollection(state.collections, current.change);
+        }
+        if (current.change.kind === 'story') {
+          checkStory(state.stories, current.change, Date.now());
         }
         return apply(current.change);
       }),

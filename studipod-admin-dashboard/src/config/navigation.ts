@@ -297,6 +297,13 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             hasDedicatedPage: true,
           },
           {
+            key: 'feed-stories',
+            label: 'Stories',
+            href: '/feed/stories',
+            permission: 'feed.view',
+            hasDedicatedPage: true,
+          },
+          {
             key: 'feed-posting-access',
             label: 'Posting access',
             href: '/feed/posting-access',
