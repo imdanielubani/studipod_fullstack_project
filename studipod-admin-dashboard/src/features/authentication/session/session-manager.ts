@@ -15,7 +15,7 @@ const authBroadcastSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('signed-in') }),
   z.object({
     type: z.literal('signed-out'),
-    notice: z.enum(['signed-out', 'session-expired', 'password-changed']),
+    notice: z.enum(['signed-out', 'session-expired', 'password-changed', 'invite-accepted']),
   }),
 ]);
 type AuthBroadcast = z.infer<typeof authBroadcastSchema>;

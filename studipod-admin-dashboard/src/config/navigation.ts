@@ -324,18 +324,28 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
         label: 'Support',
         icon: LifeBuoy,
         pages: [
-          { key: 'tickets', label: 'Tickets', href: '/support', permission: 'tickets.view' },
+          {
+            key: 'tickets',
+            label: 'Tickets',
+            href: '/support',
+            permission: 'tickets.view',
+            hasDedicatedPage: true,
+          },
           {
             key: 'support-agents',
             label: 'Support agents',
             href: '/support/agents',
             permission: 'tickets.assign',
+            hasDedicatedPage: true,
           },
           {
             key: 'help-centre',
             label: 'Help centre',
             href: '/support/help-centre',
             permission: 'helpcentre.manage',
+            // Not built yet: its page shows the same "not available yet" screen as the
+            // catch-all, but it needs its own route so /support/[id] doesn't take it.
+            hasDedicatedPage: true,
           },
         ],
       },
@@ -483,14 +493,22 @@ export const NAVIGATION: ReadonlyArray<NavSection> = [
             label: 'Admin users',
             href: '/administrators',
             permission: 'admins.view',
+            hasDedicatedPage: true,
           },
           {
             key: 'roles-permissions',
             label: 'Roles & permissions',
             href: '/roles-permissions',
             permission: 'admins.view',
+            hasDedicatedPage: true,
           },
-          { key: 'audit-log', label: 'Audit log', href: '/audit-logs', permission: 'audit.view' },
+          {
+            key: 'audit-log',
+            label: 'Audit log',
+            href: '/audit-logs',
+            permission: 'audit.view',
+            hasDedicatedPage: true,
+          },
           { key: 'security', label: 'Security', href: '/security', permission: 'security.view' },
         ],
       },

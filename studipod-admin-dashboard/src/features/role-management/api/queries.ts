@@ -1,0 +1,78 @@
+'use client';
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { RoleInput, RoleListQuery } from './contract';
+import { loadRolesApi } from './index';
+
+/** Query keys for the roles screens. */
+export const rolesKeys = {
+  all: ['roles'] as const,
+  lists: () => [...rolesKeys.all, 'list'] as const,
+  list: (query: RoleListQuery) => [...rolesKeys.lists(), query] as const,
+  role: (id: string) => [...rolesKeys.all, 'role', id] as const,
+  catalogue: () => [...rolesKeys.all, 'catalogue'] as const,
+};
+
+const HOUR_MS = 3_600_000;
+
+export const useRoleList = (query: RoleListQuery, enabled = true) =>
+  useQuery({
+    queryKey: rolesKeys.list(query),
+    queryFn: async () => (await loadRolesApi()).listRoles(query),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+/** Every role on one page (for role pickers); roles are few. */
+export const useAllRoles = (enabled = true) => useRoleList({ search: '', page: 1 }, enabled);
+
+export const useRole = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: rolesKeys.role(id),
+    queryFn: async () => (await loadRolesApi()).getRole(id),
+    enabled,
+  });
+
+/** The permission catalogue, grouped by module. It only changes with a release. */
+export const usePermissionCatalogue = (enabled = true) =>
+  useQuery({
+    queryKey: rolesKeys.catalogue(),
+    queryFn: async () => (await loadRolesApi()).getCatalogue(),
+    staleTime: HOUR_MS,
+    enabled,
+  });
+
+export function useCreateRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: RoleInput) => (await loadRolesApi()).createRole(input),
+    onSuccess: (role) => {
+      queryClient.setQueryData(rolesKeys.role(role.id), role);
+      void queryClient.invalidateQueries({ queryKey: rolesKeys.lists() });
+    },
+  });
+}
+
+/** Step 1 of saving a role: emails a code (confirmed with the team code dialog). */
+export function useUpdateRole() {
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: RoleInput & { reason: string } }) =>
+      (await loadRolesApi()).updateRole(id, input),
+  });
+}
+
+/** Step 1 of deleting a role: emails a code. */
+export function useDeleteRole() {
+  return useMutation({
+    mutationFn: async ({
+      id,
+      reason,
+      reassignToRoleId,
+    }: {
+      id: string;
+      reason: string;
+      reassignToRoleId: string | null;
+    }) => (await loadRolesApi()).deleteRole(id, { reason, reassignToRoleId }),
+  });
+}

@@ -6,10 +6,10 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { AppShell, type ShellAdministrator } from '@/components/layout/app-shell';
 import type { NavCounts } from '@/components/navigation/nav-list';
 import { hasPermission } from '@/config/navigation';
-import { useDashboardOverview } from '@/features/dashboard-overview/api/queries';
 import { useRequestCounts } from '@/features/examination-management/api/queries';
 import { useFeedWaitingCount } from '@/features/feed-moderation/api/queries';
 import { useLiveOpenReports } from '@/features/moderation-management/api/use-live-open-reports';
+import { useSupportSummary } from '@/features/support-management/api/queries';
 import { useAdminRealtimeConnection } from '@/services/realtime/use-admin-realtime';
 
 import { describeAdministrator, describeSignIn } from '../lib/identity';
@@ -36,13 +36,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     : false;
   const requestCounts = useRequestCounts(canSeeCatalogue && !hasEnded);
   const waiting = canSeeCatalogue ? (requestCounts.data?.waiting ?? 0) : 0;
-  // Tickets waiting for a first reply, from the dashboard overview (refreshed every minute).
+  // Tickets waiting for a first reply, from the support summary (refreshed every minute).
   const canSeeTickets = administrator
-    ? hasPermission(administrator.permissions, 'dashboard.view') &&
-      hasPermission(administrator.permissions, 'tickets.view')
+    ? hasPermission(administrator.permissions, 'tickets.view')
     : false;
-  const overview = useDashboardOverview(canSeeTickets && !hasEnded);
-  const pendingTickets = canSeeTickets ? (overview.data?.pendingTickets?.total ?? 0) : 0;
+  const supportSummary = useSupportSummary(canSeeTickets && !hasEnded);
+  const pendingTickets = canSeeTickets ? (supportSummary.data?.waitingFirstReply ?? 0) : 0;
   // One /admin socket while signed in (none without NEXT_PUBLIC_WS_URL).
   useAdminRealtimeConnection(Boolean(administrator) && !hasEnded);
   // Open reports in the moderation queue: live from the socket, refreshed every minute.

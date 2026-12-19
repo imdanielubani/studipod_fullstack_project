@@ -109,6 +109,8 @@ export type HttpClient = {
   ): Promise<ResponseData<TSchema>>;
   /** A plain-text response (for example a CSV export); errors still map to ApiError. */
   requestText(path: string, options?: Omit<RequestOptions<undefined>, 'schema'>): Promise<string>;
+  /** Raw bytes (for example a private screenshot shown through an object URL). */
+  requestBlob(path: string, options?: Omit<RequestOptions<undefined>, 'schema'>): Promise<Blob>;
 };
 
 /**
@@ -218,5 +220,17 @@ export function createHttpClient(baseUrl: string): HttpClient {
     return response.text();
   }
 
-  return { request, requestText };
+  async function requestBlob(
+    path: string,
+    options: Omit<RequestOptions<undefined>, 'schema'> = {},
+  ): Promise<Blob> {
+    const { response, requestId } = await sendWithRefresh(path, {
+      ...options,
+      headers: { Accept: 'image/*, application/octet-stream', ...options.headers },
+    });
+    if (!response.ok) throw toApiError(response.status, await parseJson(response), requestId);
+    return response.blob();
+  }
+
+  return { request, requestText, requestBlob };
 }

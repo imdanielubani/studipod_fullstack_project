@@ -184,4 +184,28 @@ describe('createHttpClient', () => {
       code: 'FORBIDDEN',
     });
   });
+
+  it('returns raw bytes for a blob request and maps errors', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([137, 80, 78, 71]), {
+        status: 200,
+        headers: { 'Content-Type': 'image/png' },
+      }),
+    );
+    const http = createHttpClient(BASE_URL);
+
+    const blob = await http.requestBlob('/admin/screenshot');
+
+    expect(blob.size).toBe(4);
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Accept')).toBe('image/*, application/octet-stream');
+
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'No screenshot.' } }),
+    );
+    await expect(http.requestBlob('/admin/screenshot')).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+  });
 });

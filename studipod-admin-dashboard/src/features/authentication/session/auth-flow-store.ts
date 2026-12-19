@@ -3,7 +3,8 @@ import { create } from 'zustand';
 import type { AccessDeniedMeta, SignInChallenge } from '../api/contract';
 
 /** One-off messages shown on the sign-in screen after a redirect. */
-export type SignInNotice = 'signed-out' | 'session-expired' | 'password-changed';
+export type SignInNotice =
+  'signed-out' | 'session-expired' | 'password-changed' | 'invite-accepted';
 
 export type AccessDeniedState = AccessDeniedMeta & { reference: string | null };
 

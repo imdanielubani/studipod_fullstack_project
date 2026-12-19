@@ -13,7 +13,7 @@ import {
   UserPlus,
   type LucideIcon,
 } from 'lucide-react';
-
+import type { Route } from 'next';
 import { useId } from 'react';
 
 import {
@@ -182,7 +182,10 @@ export function SupportTab({ tickets }: { tickets: UserProfile['support'] }) {
       subtitle="Click a ticket to open it in Support."
       rows={tickets}
       rowKey={(ticket) => ticket.id}
-      href={(ticket) => ({ href: '/support', label: `Open ${ticket.reference} in Support` })}
+      href={(ticket) => ({
+        href: `/support/${encodeURIComponent(ticket.id)}` as Route,
+        label: `Open ${ticket.reference} in Support`,
+      })}
       columns={[
         {
           key: 'ticket',

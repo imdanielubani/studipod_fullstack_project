@@ -40,6 +40,10 @@ const NOTICE_TOASTS: Partial<Record<SignInNotice, { title: string; description: 
     title: 'Password changed',
     description: 'Other devices were signed out for your security.',
   },
+  'invite-accepted': {
+    title: 'Your password is set',
+    description: 'Sign in with it to finish setting up your account.',
+  },
 };
 
 function attemptsCopy(attemptsRemaining: number | null): string {
