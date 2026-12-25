@@ -2,6 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 
+import { useLegalDocuments } from '@/features/legal/hooks/use-legal';
+import { lastUpdatedDay, newestPublishedAt } from '@/features/legal/lib/legal-format';
 import { useSessionStore } from '@/stores/session-store';
 
 import { useTwoStep } from '../../hooks/use-account';
@@ -9,17 +11,14 @@ import { isLiveProfile, useOwnPhoto, useOwnProgress } from '../../hooks/use-own-
 import {
   findCountry,
   findRegion,
-  formatDay,
   gmtOffset,
   labelOf,
-  parseDay,
   PROFESSIONS,
   SAMPLE_EXAM,
 } from '../../lib/sample-settings';
 import type { MenuItemId } from '../../lib/sections';
 import { useSettingsStore } from '../../lib/settings-store';
 import { useAccountSummary } from '../settings-frame';
-import { TERMS_UPDATED } from '../sections/terms-settings';
 
 /** How a tile's chip reads: its colour follows the design (green good, amber to do…). */
 export type ChipTone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral';
@@ -75,7 +74,7 @@ export function useHomeSummary(): HomeSummary {
   const studyLine = isSample ? [profession, SAMPLE_EXAM.name].filter(Boolean).join(' · ') : null;
   const words = summary.name.split(' ').filter(Boolean);
   const initials = `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase();
-  const updated = formatDay(parseDay(TERMS_UPDATED), { withYear: true, withWeekday: false });
+  const termsUpdatedAt = newestPublishedAt(useLegalDocuments().data ?? []);
 
   const chips: Partial<Record<MenuItemId, Chip>> = {
     personal: isEmailVerified
@@ -86,8 +85,9 @@ export function useHomeSummary(): HomeSummary {
     data: { text: t('dataSpeed'), tone: 'neutral' },
     delete: { text: t('deleteGrace'), tone: 'danger' },
     help: { text: t('replies', { plan: summary.planId }), tone: 'neutral' },
-    terms: { text: t('updated', { date: updated }), tone: 'neutral' },
   };
+  if (termsUpdatedAt)
+    chips.terms = { text: t('updated', { date: lastUpdatedDay(termsUpdatedAt) }), tone: 'neutral' };
   if (completion !== null)
     chips.profile = { text: t('complete', { percent: completion }), tone: 'brand' };
   if (place)

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TOAST_DURATION_MS } from '@/components/ui/toast';
 import { PasswordField, TextField } from '@/components/ui/text-field';
-import { PLACEHOLDER_HREF, ROUTES } from '@/constants/routes';
+import { ROUTES } from '@/constants/routes';
 import { useSessionStore } from '@/stores/session-store';
 
 import { AUTH_ERROR_CODES, loadAuthApi, type SsoProvider, type TwoStepChallenge } from '../api';
@@ -245,12 +245,12 @@ export function SignUpForm() {
           error={messageFor(errors.acceptedTerms?.message)}
           label={t.rich('SignUp.terms', {
             terms: (chunks) => (
-              <TextLink href={PLACEHOLDER_HREF} className="font-medium">
+              <TextLink href={ROUTES.terms} newTab className="font-medium">
                 {chunks}
               </TextLink>
             ),
             privacy: (chunks) => (
-              <TextLink href={PLACEHOLDER_HREF} className="font-medium">
+              <TextLink href={ROUTES.privacy} newTab className="font-medium">
                 {chunks}
               </TextLink>
             ),

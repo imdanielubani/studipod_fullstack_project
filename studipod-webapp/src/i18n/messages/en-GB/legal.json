@@ -1,0 +1,17 @@
+{
+  "Legal": {
+    "updated": "Last updated {date} · Version {version}",
+    "loading": "Loading the document…",
+    "loadFailedTitle": "We couldn’t load this document",
+    "loadFailedBody": "Check your connection and try again.",
+    "notFoundTitle": "This document isn’t available",
+    "notFoundBody": "It may not have been published yet. The other documents are listed below.",
+    "retry": "Try again",
+    "home": "StudiPod home",
+    "logoAlt": "StudiPod",
+    "otherDocuments": "Other documents",
+    "logIn": "Log in",
+    "signUp": "Sign up",
+    "contactLead": "Questions about your data? Email"
+  }
+}

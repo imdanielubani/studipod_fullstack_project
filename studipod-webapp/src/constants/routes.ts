@@ -19,11 +19,16 @@ export const ROUTES = {
   howItWorks: '/how-it-works' as Route,
   pricing: '/pricing' as Route,
   help: '/help' as Route,
-  terms: '/terms' as Route,
-  privacy: '/privacy' as Route,
+  terms: '/legal/terms' as Route,
+  privacy: '/legal/privacy' as Route,
 } as const satisfies Record<string, Route>;
 
-/** Stand-in for links whose destination isn't decided yet (auth panel, Terms, Privacy, Contact support). */
+/** A legal document anyone can read, signed in or not: `/legal/<key>`. */
+export function legalHref(key: string): Route {
+  return `/legal/${encodeURIComponent(key)}` as Route;
+}
+
+/** Stand-in for links whose destination isn't decided yet (auth panel, Contact support). */
 export const PLACEHOLDER_HREF = '#' as Route;
 
 /** Public marketing site ("Go to studipod.com" after deleting an account). */

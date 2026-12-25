@@ -78,19 +78,22 @@ export function AuthNote({ children }: { children: ReactNode }) {
   return <p className="text-center text-caption text-fg-tertiary">{children}</p>;
 }
 
-/** Inline brand link with the shared focus ring. */
+/** Inline brand link with the shared focus ring. `newTab` keeps the current form open. */
 export function TextLink({
   href,
   className,
   children,
+  newTab = false,
 }: {
   href: Route;
   className?: string;
   children: ReactNode;
+  newTab?: boolean;
 }) {
   return (
     <Link
       href={href}
+      {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className={cn(
         'rounded-sm text-link hover:underline focus-visible:shadow-focus focus-visible:outline-none',
         className,

@@ -7,7 +7,11 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ShellIcon } from '@/features/app-shell/components/shell-icon';
 
-import { PRIVACY_EMAIL, formatDay, parseDay } from '../../lib/sample-settings';
+import { LegalDocumentContent } from '@/features/legal/components/legal-document';
+import { useLegalDocuments } from '@/features/legal/hooks/use-legal';
+import { lastUpdatedDay } from '@/features/legal/lib/legal-format';
+
+import { PRIVACY_EMAIL } from '../../lib/sample-settings';
 import {
   settingsHref,
   TERMS_DOCUMENTS,
@@ -16,16 +20,11 @@ import {
 } from '../../lib/sections';
 import { useSettingsStore } from '../../lib/settings-store';
 import { CookieSettingsDialog } from '../dialogs/cookie-settings-dialog';
-import { Note, SettingsCard, useSettingsToast } from '../settings-ui';
-
-/** When the documents last changed (sample: all on the same day). */
-export const TERMS_UPDATED = '2026-11-01';
-
-const updatedOn = () => formatDay(parseDay(TERMS_UPDATED), { withYear: true, withWeekday: false });
+import { SettingsCard, useSettingsToast } from '../settings-ui';
 
 /**
- * Terms & privacy (design "Settings — terms & privacy"): each document with when it last
- * changed, cookie settings, and who to write to about data.
+ * Terms & privacy (design "Settings — terms & privacy"): each document with when it was last
+ * published (from the API), cookie settings, and who to write to about data.
  */
 export function TermsSettings() {
   const t = useTranslations('Settings.Terms');
@@ -33,30 +32,36 @@ export function TermsSettings() {
   const titleId = useId();
   const analytics = useSettingsStore((state) => state.cookies.analytics);
   const [isCookiesOpen, setIsCookiesOpen] = useState(false);
+  const published = useLegalDocuments().data;
 
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard title={t('title')} subtitle={t('subtitle')} titleId={titleId}>
         <ul aria-labelledby={titleId} className="-mx-2 -my-1 flex enter-stagger flex-col">
-          {TERMS_DOCUMENTS.map((document) => (
-            <li key={document}>
-              <Link
-                href={termsDocumentHref(document)}
-                className="flex items-center gap-3 rounded-lg px-2 py-3 transition-colors duration-150 ease-out hover:bg-canvas focus-visible:shadow-focus focus-visible:outline-none"
-              >
-                <ShellIcon name="book" size={18} className="text-icon-strong" />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-body-md font-medium text-fg">
-                    {t(`documents.${document}`)}
+          {TERMS_DOCUMENTS.map((document) => {
+            const summary = published?.find((item) => item.key === document);
+            return (
+              <li key={document}>
+                <Link
+                  href={termsDocumentHref(document)}
+                  className="flex items-center gap-3 rounded-lg px-2 py-3 transition-colors duration-150 ease-out hover:bg-canvas focus-visible:shadow-focus focus-visible:outline-none"
+                >
+                  <ShellIcon name="book" size={18} className="text-icon-strong" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-body-md font-medium text-fg">
+                      {summary?.title ?? t(`documents.${document}`)}
+                    </span>
+                    {summary ? (
+                      <span className="text-body-sm text-fg-secondary">
+                        {t('updated', { date: lastUpdatedDay(summary.publishedAt) })}
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="text-body-sm text-fg-secondary">
-                    {t('updated', { date: updatedOn() })}
-                  </span>
-                </span>
-                <ShellIcon name="chev-right" size={18} className="text-icon" />
-              </Link>
-            </li>
-          ))}
+                  <ShellIcon name="chev-right" size={18} className="text-icon" />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </SettingsCard>
 
@@ -99,9 +104,8 @@ export function TermsSettings() {
 }
 
 /**
- * One legal document (design "Settings — privacy policy"): breadcrumb, title and date, then
- * the text. Only the privacy policy has its draft text so far; the others say the full
- * document will follow.
+ * One legal document (design "Settings — privacy policy"): breadcrumb, then the published
+ * title, when it was last updated, its version and the text.
  */
 export function TermsDocumentView({ document }: { document: TermsDocument }) {
   const t = useTranslations('Settings.Terms');
@@ -123,48 +127,7 @@ export function TermsDocumentView({ document }: { document: TermsDocument }) {
           </li>
         </ol>
       </nav>
-      <header className="flex flex-col gap-1">
-        <h2 className="text-h2 font-semibold text-fg">{title}</h2>
-        <p className="text-body-sm text-fg-secondary">
-          {t('documentUpdated', { date: updatedOn() })}
-        </p>
-      </header>
-      <Note tone="warning" icon="info">
-        {t('legalNote')}
-      </Note>
-      {document === 'privacy' ? (
-        <PrivacyPolicy />
-      ) : (
-        <p className="text-body-md text-fg-secondary">{t('pendingDocument')}</p>
-      )}
+      <LegalDocumentContent documentKey={document} fallbackTitle={title} />
     </article>
-  );
-}
-
-const SHORT = ['matching', 'partners', 'notes', 'calls', 'control'] as const;
-const SECTIONS = ['collect', 'use', 'share'] as const;
-
-function PrivacyPolicy() {
-  const t = useTranslations('Settings.Terms.Privacy');
-  return (
-    <div className="flex flex-col gap-5 text-body-md text-fg">
-      <section className="flex flex-col gap-2 rounded-xl bg-brand-soft p-4">
-        <h3 className="text-h4 font-semibold">{t('shortTitle')}</h3>
-        <ul className="flex flex-col gap-1.5">
-          {SHORT.map((point) => (
-            <li key={point} className="flex items-start gap-2.5">
-              <ShellIcon name="check" size={16} className="mt-0.5 text-icon-brand" />
-              {t(`short.${point}`)}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {SECTIONS.map((section) => (
-        <section key={section} className="flex flex-col gap-1.5">
-          <h3 className="text-h4 font-semibold">{t(`${section}Title`)}</h3>
-          <p className="text-fg-secondary">{t(`${section}Body`)}</p>
-        </section>
-      ))}
-    </div>
   );
 }
